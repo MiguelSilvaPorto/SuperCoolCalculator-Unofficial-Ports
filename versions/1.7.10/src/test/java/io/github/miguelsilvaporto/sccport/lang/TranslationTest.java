@@ -58,7 +58,9 @@ class TranslationTest {
 
     static {
         ALLOWED_EQUAL.put("container.scc_interface", "proper name Interface");
-        ALLOWED_EQUAL.put("tile.interface.name", "proper name Interface");
+        ALLOWED_EQUAL.put("tile.scc_interface.name", "proper name Interface");
+        ALLOWED_EQUAL.put("itemGroup.scc_unofficial", "name of the mod");
+        ALLOWED_EQUAL.put("scc.help.details", "symbolic expression");
         ALLOWED_EQUAL.put("item.interface.name", "proper name Interface");
         ALLOWED_EQUAL.put("scc.gui.interface.title", "proper name Interface");
         ALLOWED_EQUAL.put("item.chronon.name", "proper name Chronon");
@@ -281,6 +283,9 @@ class TranslationTest {
             while (matcher.find()) {
                 String raw = matcher.group(1);
                 String candidate = unescapeJava(raw);
+                if ("gui.recipe".equals(candidate) || "gui.usage".equals(candidate)) {
+                    continue; // names of NEI's key bindings, not texts
+                }
                 if (!looksLikeKey(candidate) || vanillaKeys.contains(candidate)) {
                     continue;
                 }
