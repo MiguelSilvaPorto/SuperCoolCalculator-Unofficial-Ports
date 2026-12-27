@@ -84,6 +84,7 @@ public final class ForgeContainerTransfer {
     }
 
     private static boolean sameStack(ItemStack a, ItemStack b) {
-        return a.getItem() == b.getItem() && a.getItemDamage() == b.getItemDamage() && ItemStack.areItemStackTagsEqual(a, b);
+        return a.getItem() == b.getItem() && a.getItemDamage() == b.getItemDamage()
+            && ItemStack.areItemStackTagsEqual(a, b);
     }
 }

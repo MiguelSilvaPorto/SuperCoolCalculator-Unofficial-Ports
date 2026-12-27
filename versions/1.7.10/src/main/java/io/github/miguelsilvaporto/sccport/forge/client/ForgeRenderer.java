@@ -11,7 +11,10 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.forge.BlockFocusPylon;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarAnvil;
+import io.github.miguelsilvaporto.sccport.forge.BlockStarForge;
+import io.github.miguelsilvaporto.sccport.forge.BlockStarForgeFrame;
 import io.github.miguelsilvaporto.sccport.forge.ForgeBlockIcons;
 
 /**
@@ -27,8 +30,8 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
         { 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1 }, { 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0 },
         { 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0 }, { 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1 },
         { 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1 }, { 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0 } };
-    private static final double[][] FACE_NORMALS = { { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 },
-        { -1, 0, 0 }, { 1, 0, 0 } };
+    private static final double[][] FACE_NORMALS = { { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 }, { -1, 0, 0 },
+        { 1, 0, 0 } };
     private static final float[] FACE_SHADE = { 0.5F, 1.0F, 0.8F, 0.8F, 0.6F, 0.6F };
 
     private final int renderId;
@@ -50,24 +53,38 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
     @Override
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId,
         RenderBlocks renderer) {
-        if (block instanceof BlockStarAnvil) {
-            boolean savedAO = renderer.enableAO;
-            renderer.enableAO = false;
-            try {
-                Tessellator tessellator = Tessellator.instance;
-                tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
-                drawAnvil(tessellator, x, y, z, BlockStarAnvil.isXAxis(world.getBlockMetadata(x, y, z)));
-            } finally {
-                renderer.enableAO = savedAO;
-            }
-            return true;
+        boolean known = block instanceof BlockStarAnvil || block instanceof BlockStarForge
+            || block instanceof BlockStarForgeFrame
+            || block instanceof BlockFocusPylon;
+        if (!known) {
+            return false;
         }
-        return false;
+        boolean savedAO = renderer.enableAO;
+        renderer.enableAO = false;
+        try {
+            Tessellator tessellator = Tessellator.instance;
+            tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
+            int meta = world.getBlockMetadata(x, y, z);
+            if (block instanceof BlockStarAnvil) {
+                drawAnvil(tessellator, x, y, z, BlockStarAnvil.isXAxis(meta));
+            } else if (block instanceof BlockStarForge) {
+                drawStarForge(tessellator, x, y, z, BlockStarForge.isFormed(meta), BlockStarForge.isLit(meta));
+            } else if (block instanceof BlockStarForgeFrame) {
+                drawFrame(tessellator, x, y, z, BlockStarForgeFrame.isFormed(meta));
+            } else {
+                drawPylon(tessellator, x, y, z, BlockFocusPylon.isFormed(meta));
+            }
+        } finally {
+            renderer.enableAO = savedAO;
+        }
+        return true;
     }
 
     @Override
     public void renderInventoryBlock(Block block, int metadata, int modelId, RenderBlocks renderer) {
-        if (!(block instanceof BlockStarAnvil)) {
+        if (!(block instanceof BlockStarAnvil) && !(block instanceof BlockStarForge)
+            && !(block instanceof BlockStarForgeFrame)
+            && !(block instanceof BlockFocusPylon)) {
             return;
         }
         boolean savedAO = renderer.enableAO;
@@ -77,12 +94,127 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
         try {
             Tessellator tessellator = Tessellator.instance;
             tessellator.startDrawingQuads();
-            drawAnvil(tessellator, 0.0D, 0.0D, 0.0D, BlockStarAnvil.isXAxis(metadata));
+            if (block instanceof BlockStarAnvil) {
+                drawAnvil(tessellator, 0.0D, 0.0D, 0.0D, BlockStarAnvil.isXAxis(metadata));
+            } else if (block instanceof BlockStarForge) {
+                drawStarForge(tessellator, 0.0D, 0.0D, 0.0D, false, false);
+            } else if (block instanceof BlockStarForgeFrame) {
+                drawFrame(tessellator, 0.0D, 0.0D, 0.0D, false);
+            } else {
+                drawPylon(tessellator, 0.0D, 0.0D, 0.0D, false);
+            }
             tessellator.draw();
         } finally {
             GL11.glPopMatrix();
             renderer.enableAO = savedAO;
         }
+    }
+
+    private static void drawStarForge(Tessellator tessellator, double ox, double oy, double oz, boolean formed,
+        boolean lit) {
+        IIcon steel = ForgeBlockIcons.forgeSteel;
+        IIcon plate = ForgeBlockIcons.forgePlate;
+        IIcon trim = ForgeBlockIcons.forgeTrim;
+        IIcon vent = lit ? ForgeBlockIcons.forgeVentLit : ForgeBlockIcons.forgeVent;
+        IIcon core = lit ? ForgeBlockIcons.forgeCoreLit : ForgeBlockIcons.forgeCore;
+        if (!formed) {
+            drawBox(tessellator, ox, oy, oz, 0, 0, 0, 16, 4, 16, plate, steel, steel);
+            drawBox(tessellator, ox, oy, oz, 1, 4, 1, 15, 11, 15, vent, steel, core);
+            drawBox(tessellator, ox, oy, oz, 5, 11, 5, 11, 12, 11, core, steel, core);
+        } else {
+            drawBox(tessellator, ox, oy, oz, 0, 0, 0, 16, 9, 16, plate, steel, steel);
+            IIcon crystal = lit ? ForgeBlockIcons.forgeCrystalLit : ForgeBlockIcons.forgeCrystal;
+            drawBox(tessellator, ox, oy, oz, 6, 9, 6, 10, 12.5, 10, crystal, steel, core);
+            IIcon corner = lit ? ForgeBlockIcons.forgeCrystalLit : ForgeBlockIcons.forgeConduit;
+            drawBox(tessellator, ox, oy, oz, 2, 9, 2, 4, 10.5, 4, corner, steel, trim);
+            drawBox(tessellator, ox, oy, oz, 12, 9, 2, 14, 10.5, 4, corner, steel, trim);
+            drawBox(tessellator, ox, oy, oz, 12, 9, 12, 14, 10.5, 14, corner, steel, trim);
+            drawBox(tessellator, ox, oy, oz, 2, 9, 12, 4, 10.5, 14, corner, steel, trim);
+        }
+    }
+
+    private static void drawFrame(Tessellator tessellator, double ox, double oy, double oz, boolean formed) {
+        if (formed) {
+            drawBox(
+                tessellator,
+                ox,
+                oy,
+                oz,
+                0,
+                0,
+                0,
+                16,
+                5,
+                16,
+                ForgeBlockIcons.forgePlate,
+                ForgeBlockIcons.forgeSteel,
+                ForgeBlockIcons.forgeTrim);
+        } else {
+            drawBox(
+                tessellator,
+                ox,
+                oy,
+                oz,
+                0,
+                0,
+                0,
+                16,
+                16,
+                16,
+                ForgeBlockIcons.forgePlate,
+                ForgeBlockIcons.forgeTread,
+                ForgeBlockIcons.forgeSteel);
+        }
+    }
+
+    private static void drawPylon(Tessellator tessellator, double ox, double oy, double oz, boolean formed) {
+        IIcon crystal = formed ? ForgeBlockIcons.forgeCrystalLit : ForgeBlockIcons.forgeCrystal;
+        if (crystal == null) {
+            crystal = ForgeBlockIcons.forgeCrystal;
+        }
+        drawBox(
+            tessellator,
+            ox,
+            oy,
+            oz,
+            2,
+            0,
+            2,
+            14,
+            3,
+            14,
+            ForgeBlockIcons.forgeTrim,
+            ForgeBlockIcons.forgeSteel,
+            ForgeBlockIcons.forgeSteel);
+        drawBox(
+            tessellator,
+            ox,
+            oy,
+            oz,
+            4,
+            3,
+            4,
+            12,
+            5,
+            12,
+            ForgeBlockIcons.forgeJoint,
+            ForgeBlockIcons.forgeJoint,
+            ForgeBlockIcons.forgeJoint);
+        drawBox(tessellator, ox, oy, oz, 5, 5, 5, 11, 13.5, 11, crystal, crystal, crystal);
+        drawBox(
+            tessellator,
+            ox,
+            oy,
+            oz,
+            6,
+            13.5,
+            6,
+            10,
+            16,
+            10,
+            ForgeBlockIcons.forgeRing,
+            ForgeBlockIcons.forgeTrim,
+            ForgeBlockIcons.forgeTrim);
     }
 
     private static void drawAnvil(Tessellator tessellator, double ox, double oy, double oz, boolean xAxis) {
@@ -107,8 +239,8 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
         }
     }
 
-    private static void drawBox(Tessellator tessellator, double ox, double oy, double oz, double x1, double y1, double z1,
-        double x2, double y2, double z2, IIcon top, IIcon bottom, IIcon side) {
+    private static void drawBox(Tessellator tessellator, double ox, double oy, double oz, double x1, double y1,
+        double z1, double x2, double y2, double z2, IIcon top, IIcon bottom, IIcon side) {
         double minX = ox + x1 / 16.0D;
         double minY = oy + y1 / 16.0D;
         double minZ = oz + z1 / 16.0D;

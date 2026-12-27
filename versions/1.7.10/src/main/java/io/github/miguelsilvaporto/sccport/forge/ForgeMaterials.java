@@ -28,22 +28,42 @@ public final class ForgeMaterials {
     public static final Item STELLAR_STEEL_INGOT = item("stellar_steel_ingot", 64, EnumRarity.uncommon, null, false);
     public static final Item STAR_SHARD = item("star_shard", 64, EnumRarity.uncommon, "scc.star_shard.tip", false);
 
-    public static final Item RED_DWARF_EMBER = item("red_dwarf_ember", 64, EnumRarity.uncommon, "scc.tip.red_dwarf_ember", false);
+    public static final Item RED_DWARF_EMBER = item(
+        "red_dwarf_ember",
+        64,
+        EnumRarity.uncommon,
+        "scc.tip.red_dwarf_ember",
+        false);
     public static final Item SUN_CORE = item("sun_core", 64, EnumRarity.uncommon, "scc.tip.sun_core", false);
     public static final Item BLUE_PLASMA = item("blue_plasma", 64, EnumRarity.uncommon, "scc.tip.blue_plasma", false);
     public static final Item NEUTRONIUM = item("neutronium", 64, EnumRarity.rare, "scc.tip.neutronium", false);
     public static final Item DARK_MATTER = item("dark_matter", 64, EnumRarity.epic, "scc.tip.dark_matter", false);
     public static final Item CHRONON = item("chronon", 64, EnumRarity.epic, "scc.tip.chronon", false);
 
-    public static final Item PROTOSTAR_SHELL = item("protostar_shell", 16, EnumRarity.common, "scc.tip.protostar_shell", false);
-    public static final Item RED_DWARF_SEED = item("red_dwarf_seed", 16, EnumRarity.uncommon, "scc.tip.red_dwarf_seed", false);
+    public static final Item PROTOSTAR_SHELL = item(
+        "protostar_shell",
+        16,
+        EnumRarity.common,
+        "scc.tip.protostar_shell",
+        false);
+    public static final Item RED_DWARF_SEED = item(
+        "red_dwarf_seed",
+        16,
+        EnumRarity.uncommon,
+        "scc.tip.red_dwarf_seed",
+        false);
     public static final Item YELLOW_STAR_SEED = item(
         "yellow_star_seed",
         16,
         EnumRarity.uncommon,
         "scc.tip.yellow_star_seed",
         false);
-    public static final Item BLUE_GIANT_SEED = item("blue_giant_seed", 16, EnumRarity.rare, "scc.tip.blue_giant_seed", false);
+    public static final Item BLUE_GIANT_SEED = item(
+        "blue_giant_seed",
+        16,
+        EnumRarity.rare,
+        "scc.tip.blue_giant_seed",
+        false);
 
     public static final StarCoreItem STAR_CORE_RED_DWARF = new StarCoreItem(SccTier.RED_DWARF);
     public static final StarCoreItem STAR_CORE_YELLOW_STAR = new StarCoreItem(SccTier.YELLOW_STAR);
@@ -52,12 +72,27 @@ public final class ForgeMaterials {
     public static final StarCoreItem STAR_CORE_SINGULARITY = new StarCoreItem(SccTier.SINGULARITY);
 
     public static final Item SOLAR_PRISM = item("solar_prism", 64, EnumRarity.uncommon, "scc.tip.solar_prism", false);
-    public static final Item PLASMA_PRISM = item("plasma_prism", 64, EnumRarity.uncommon, "scc.tip.plasma_prism", false);
+    public static final Item PLASMA_PRISM = item(
+        "plasma_prism",
+        64,
+        EnumRarity.uncommon,
+        "scc.tip.plasma_prism",
+        false);
     public static final Item PULSAR_PRISM = item("pulsar_prism", 64, EnumRarity.rare, "scc.tip.pulsar_prism", false);
     public static final Item HORIZON_PRISM = item("horizon_prism", 64, EnumRarity.epic, "scc.tip.horizon_prism", false);
 
-    public static final Item FORGE_OVERCLOCK = item("forge_overclock", 64, EnumRarity.common, "scc.tip.forge_overclock", false);
-    public static final Item FORGE_REGULATOR = item("forge_regulator", 64, EnumRarity.common, "scc.tip.forge_regulator", false);
+    public static final Item FORGE_OVERCLOCK = item(
+        "forge_overclock",
+        64,
+        EnumRarity.common,
+        "scc.tip.forge_overclock",
+        false);
+    public static final Item FORGE_REGULATOR = item(
+        "forge_regulator",
+        64,
+        EnumRarity.common,
+        "scc.tip.forge_regulator",
+        false);
 
     private static final Map<String, Item> BY_NAME;
     private static final List<Item> ALL;
@@ -88,7 +123,10 @@ public final class ForgeMaterials {
         add(byName, "forge_overclock", FORGE_OVERCLOCK);
         add(byName, "forge_regulator", FORGE_REGULATOR);
         BY_NAME = Collections.unmodifiableMap(byName);
-        ALL = Collections.unmodifiableList(Arrays.asList(byName.values().toArray(new Item[0])));
+        ALL = Collections.unmodifiableList(
+            Arrays.asList(
+                byName.values()
+                    .toArray(new Item[0])));
     }
 
     private ForgeMaterials() {}

@@ -13,7 +13,6 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
-import io.github.miguelsilvaporto.sccport.gear.StellarModuleItem;
 
 /**
  * Star Anvil window container, adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -56,7 +55,8 @@ public class ContainerStarAnvil extends Container {
         addSlotToContainer(new AnvilSlot(this.tile, 1, CORE_X, CORE_Y, false));
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
-                addSlotToContainer(new Slot(this.playerInventory, column + row * 9 + 9, INV_X + column * 18, INV_Y + row * 18));
+                addSlotToContainer(
+                    new Slot(this.playerInventory, column + row * 9 + 9, INV_X + column * 18, INV_Y + row * 18));
             }
         }
         for (int column = 0; column < 9; column++) {

@@ -24,7 +24,8 @@ public class StarCoreItem extends ForgeItem {
         super(
             "star_core_" + tier.id(),
             16,
-            tier == SccTier.SINGULARITY ? EnumRarity.epic : (tier == SccTier.NEUTRON_STAR ? EnumRarity.rare : EnumRarity.uncommon),
+            tier == SccTier.SINGULARITY ? EnumRarity.epic
+                : (tier == SccTier.NEUTRON_STAR ? EnumRarity.rare : EnumRarity.uncommon),
             null,
             tier == SccTier.SINGULARITY);
         this.tier = tier;

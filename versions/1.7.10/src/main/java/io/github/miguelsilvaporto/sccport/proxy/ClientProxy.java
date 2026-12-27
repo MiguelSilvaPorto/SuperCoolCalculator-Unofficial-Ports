@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.proxy;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -20,11 +21,13 @@ import io.github.miguelsilvaporto.sccport.client.CableRenderer;
 import io.github.miguelsilvaporto.sccport.client.gear.GearClient;
 import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarAnvil;
+import io.github.miguelsilvaporto.sccport.forge.ContainerStarForge;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRendererIds;
 import io.github.miguelsilvaporto.sccport.forge.TileEntityStarAnvil;
+import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.forge.client.ForgeRenderer;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarAnvil;
-import net.minecraft.tileentity.TileEntity;
+import io.github.miguelsilvaporto.sccport.forge.client.GuiStarForge;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
@@ -63,6 +66,12 @@ public class ClientProxy extends CommonProxy {
             TileEntityStarAnvil anvil = tile instanceof TileEntityStarAnvil ? (TileEntityStarAnvil) tile
                 : new TileEntityStarAnvil();
             return new GuiStarAnvil(new ContainerStarAnvil(player.inventory, anvil, world, x, y, z));
+        }
+        if (id == SccPort.GUI_STAR_FORGE && player != null && world != null) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            TileEntityStarForge forge = tile instanceof TileEntityStarForge ? (TileEntityStarForge) tile
+                : new TileEntityStarForge();
+            return new GuiStarForge(new ContainerStarForge(player.inventory, forge, world, x, y, z));
         }
         return null;
     }

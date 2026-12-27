@@ -71,13 +71,17 @@ class AnvilLogicTest {
         assertEquals(3, StellarGear.resonance(tool));
         assertEquals(GearEffect.EMBER.bit(), StellarGear.off(tool));
         assertEquals(1, GearModules.count(tool, StellarModule.EFFICIENCY));
-        assertEquals("Broca de Teste", tool.getTagCompound()
-            .getCompoundTag("display")
-            .getString("Name"));
+        assertEquals(
+            "Broca de Teste",
+            tool.getTagCompound()
+                .getCompoundTag("display")
+                .getString("Name"));
         assertEquals(3, EnchantmentHelper.getEnchantmentLevel(Enchantment.unbreaking.effectId, tool));
-        assertEquals(1, tool.getTagCompound()
-            .getTagList("ench", 10)
-            .tagCount());
+        assertEquals(
+            1,
+            tool.getTagCompound()
+                .getTagList("ench", 10)
+                .tagCount());
 
         ItemStack wrong = stack(ForgeMaterials.STAR_CORE_SINGULARITY, 1);
         assertFalse(AnvilLogic.canUpgrade(tool, wrong));
@@ -161,9 +165,11 @@ class AnvilLogicTest {
             assertEquals(1, modules.stackSize);
             assertEquals(2, GearModules.count(drill, StellarModule.EFFICIENCY));
             assertEquals(9999, StellarGear.energy(drill));
-            assertEquals("Módulo", drill.getTagCompound()
-                .getCompoundTag("display")
-                .getString("Name"));
+            assertEquals(
+                "Módulo",
+                drill.getTagCompound()
+                    .getCompoundTag("display")
+                    .getString("Name"));
 
             ItemStack incompatible = stack(moduleItem, 1);
             ItemStack blade = stack(new StellarBladeItem(), 1);
@@ -179,9 +185,11 @@ class AnvilLogicTest {
             assertEquals(1, removed.stackSize);
             assertEquals(1, GearModules.count(drill, StellarModule.EFFICIENCY));
             assertEquals(9999, StellarGear.energy(drill));
-            assertEquals("Módulo", drill.getTagCompound()
-                .getCompoundTag("display")
-                .getString("Name"));
+            assertEquals(
+                "Módulo",
+                drill.getTagCompound()
+                    .getCompoundTag("display")
+                    .getString("Name"));
 
             GearModules.ITEMS.remove(StellarModule.EFFICIENCY);
             ItemStack unresolved = AnvilLogic.takeModule(drill, StellarModule.EFFICIENCY);

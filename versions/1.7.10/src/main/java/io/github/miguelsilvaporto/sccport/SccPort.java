@@ -42,6 +42,7 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerConfigFile;
 import io.github.miguelsilvaporto.sccport.controller.ControllerNetwork;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.forge.ForgeRecipes;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
@@ -72,6 +73,7 @@ public class SccPort {
     /** Ids 0 to 6 belong to the connector, see {@link GuiHandler}. */
     public static final int GUI_TERMINAL = 7;
     public static final int GUI_STAR_ANVIL = 8;
+    public static final int GUI_STAR_FORGE = 9;
 
     @Mod.Instance(MODID)
     public static SccPort instance;
@@ -187,6 +189,7 @@ public class SccPort {
         config.load();
         config.setCategoryComment(SccRecipes.CATEGORY, "Every crafting table recipe of this mod can be switched off.");
         SccRecipes.register(config, Item.getItemFromBlock(cable), Item.getItemFromBlock(storageConnector));
+        ForgeRecipes.register(config, Item.getItemFromBlock(cable));
         if (config.hasChanged()) {
             config.save();
         }

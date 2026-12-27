@@ -34,8 +34,8 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 class ForgeMaterialsTest {
 
-    private static final String[] ANIMATED = { "blue_plasma", "dark_matter", "neutronium", "red_dwarf_ember", "sun_core",
-        "solar_prism", "plasma_prism", "pulsar_prism", "horizon_prism", "chronon" };
+    private static final String[] ANIMATED = { "blue_plasma", "dark_matter", "neutronium", "red_dwarf_ember",
+        "sun_core", "solar_prism", "plasma_prism", "pulsar_prism", "horizon_prism", "chronon" };
 
     @Test
     void materialsMatchTheOriginalNamesStacksAndRarities() {
@@ -63,18 +63,29 @@ class ForgeMaterialsTest {
         stacks.put("horizon_prism", 64);
         stacks.put("forge_overclock", 64);
         stacks.put("forge_regulator", 64);
-        assertEquals(23, ForgeMaterials.all().size());
-        assertEquals(stacks.keySet(), ForgeMaterials.byName()
-            .keySet());
+        assertEquals(
+            23,
+            ForgeMaterials.all()
+                .size());
+        assertEquals(
+            stacks.keySet(),
+            ForgeMaterials.byName()
+                .keySet());
         for (Map.Entry<String, Integer> entry : stacks.entrySet()) {
             Item item = ForgeMaterials.byName()
                 .get(entry.getKey());
             assertNotNull(item, entry.getKey());
             assertEquals("item." + entry.getKey(), item.getUnlocalizedName());
-            assertEquals(entry.getValue()
-                .intValue(), item.getItemStackLimit(), entry.getKey());
-            assertEquals(entry.getValue()
-                .intValue(), new ItemStack(item).getMaxStackSize(), entry.getKey());
+            assertEquals(
+                entry.getValue()
+                    .intValue(),
+                item.getItemStackLimit(),
+                entry.getKey());
+            assertEquals(
+                entry.getValue()
+                    .intValue(),
+                new ItemStack(item).getMaxStackSize(),
+                entry.getKey());
             assertEquals(entry.getKey(), ForgeMaterials.name(item));
             assertFalse(item.getHasSubtypes(), entry.getKey());
         }
@@ -110,7 +121,8 @@ class ForgeMaterialsTest {
             assertFalse(lines.isEmpty(), cores[i].getUnlocalizedName());
             assertTrue(
                 lines.get(0)
-                    .contains("Bigorna Estelar") || lines.get(0)
+                    .contains("Bigorna Estelar")
+                    || lines.get(0)
                         .contains("Star Anvil"),
                 "core tooltip starts with the tier step: " + lines.get(0));
         }
@@ -118,8 +130,9 @@ class ForgeMaterialsTest {
 
     @Test
     void starMaterialsAreNotInTheOreDictionary() {
-        assertTrue(ForgeMaterials.oreDictionaryNames()
-            .isEmpty());
+        assertTrue(
+            ForgeMaterials.oreDictionaryNames()
+                .isEmpty());
         Set<String> forbidden = new HashSet<String>(ForgeCompatibility.FORBIDDEN_ORE_NAMES);
         assertTrue(forbidden.contains("ingotNeutronium"));
         assertTrue(forbidden.contains("dustNeutronium"));
@@ -145,9 +158,7 @@ class ForgeMaterialsTest {
             }
             assertNotNull(image, "bad PNG " + path);
             assertEquals(16, image.getWidth(), path);
-            assertTrue(
-                image.getHeight() >= 16 && image.getHeight() % 16 == 0,
-                path + " height " + image.getHeight());
+            assertTrue(image.getHeight() >= 16 && image.getHeight() % 16 == 0, path + " height " + image.getHeight());
             String metaPath = "assets/scc_unofficial/textures/items/" + id + ".png.mcmeta";
             InputStream meta = getClass().getClassLoader()
                 .getResourceAsStream(metaPath);
@@ -196,17 +207,17 @@ class ForgeMaterialsTest {
         for (String block : new String[] { "star_forge", "star_forge_frame", "focus_pylon", "star_anvil" }) {
             assertHas(en, pt, "tile." + block + ".name");
         }
-        String[] required = { "scc.star_shard.tip", "scc.tip.red_dwarf_ember", "scc.tip.sun_core", "scc.tip.blue_plasma",
-            "scc.tip.neutronium", "scc.tip.dark_matter", "scc.tip.chronon", "scc.tip.protostar_shell",
-            "scc.tip.red_dwarf_seed", "scc.tip.yellow_star_seed", "scc.tip.blue_giant_seed", "scc.tip.solar_prism",
-            "scc.tip.plasma_prism", "scc.tip.pulsar_prism", "scc.tip.horizon_prism", "scc.tip.forge_overclock",
-            "scc.tip.forge_regulator", "scc.tip.star_forge", "scc.tip.star_forge_frame", "scc.tip.focus_pylon",
-            "itemGroup.scc_unofficial_forge", "scc.gear.core.tip", "scc.gear.core.blade", "scc.gear.core.drill",
-            "scc.gear.core.helmet", "scc.gear.core.chestplate", "scc.gear.core.leggings", "scc.gear.core.boots",
-            "scc.gear.core.bow", "scc.gear.core.shield", "scc.gear.anvil.upgrade", "scc.gear.anvil.resonance.button",
-            "scc.gear.anvil.resonance.need", "scc.gear.anvil.wrongcore", "scc.gear.anvil.module.title",
-            "scc.gui.forge.title", "scc.gui.forge.state.idle", "scc.gui.forge.state.charging",
-            "scc.gui.forge.slot.work", "subtitles.scc.forge_laser" };
+        String[] required = { "scc.star_shard.tip", "scc.tip.red_dwarf_ember", "scc.tip.sun_core",
+            "scc.tip.blue_plasma", "scc.tip.neutronium", "scc.tip.dark_matter", "scc.tip.chronon",
+            "scc.tip.protostar_shell", "scc.tip.red_dwarf_seed", "scc.tip.yellow_star_seed", "scc.tip.blue_giant_seed",
+            "scc.tip.solar_prism", "scc.tip.plasma_prism", "scc.tip.pulsar_prism", "scc.tip.horizon_prism",
+            "scc.tip.forge_overclock", "scc.tip.forge_regulator", "scc.tip.star_forge", "scc.tip.star_forge_frame",
+            "scc.tip.focus_pylon", "itemGroup.scc_unofficial_forge", "scc.gear.core.tip", "scc.gear.core.blade",
+            "scc.gear.core.drill", "scc.gear.core.helmet", "scc.gear.core.chestplate", "scc.gear.core.leggings",
+            "scc.gear.core.boots", "scc.gear.core.bow", "scc.gear.core.shield", "scc.gear.anvil.upgrade",
+            "scc.gear.anvil.resonance.button", "scc.gear.anvil.resonance.need", "scc.gear.anvil.wrongcore",
+            "scc.gear.anvil.module.title", "scc.gui.forge.title", "scc.gui.forge.state.idle",
+            "scc.gui.forge.state.charging", "scc.gui.forge.slot.work", "subtitles.scc.forge_laser" };
         for (String key : required) {
             assertHas(en, pt, key);
         }

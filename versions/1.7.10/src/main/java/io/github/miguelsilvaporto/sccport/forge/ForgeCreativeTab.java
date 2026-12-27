@@ -12,6 +12,12 @@ public class ForgeCreativeTab extends CreativeTabs {
 
     @Override
     public Item getTabIconItem() {
-        return ForgeBlocks.STAR_ANVIL != null ? Item.getItemFromBlock(ForgeBlocks.STAR_ANVIL) : ForgeMaterials.RED_DWARF_EMBER;
+        if (ForgeBlocks.STAR_FORGE != null) {
+            return Item.getItemFromBlock(ForgeBlocks.STAR_FORGE);
+        }
+        if (ForgeBlocks.STAR_ANVIL != null) {
+            return Item.getItemFromBlock(ForgeBlocks.STAR_ANVIL);
+        }
+        return ForgeMaterials.RED_DWARF_EMBER;
     }
 }

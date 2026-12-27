@@ -7,6 +7,7 @@ import java.util.List;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -21,12 +22,11 @@ import io.github.miguelsilvaporto.sccport.gear.StellarExoItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 import io.github.miguelsilvaporto.sccport.gear.StellarModuleItem;
-import io.github.miguelsilvaporto.sccport.tier.OmniMiningUpgradeItem;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
-import net.minecraft.util.EnumChatFormatting;
+import io.github.miguelsilvaporto.sccport.tier.OmniMiningUpgradeItem;
 
 /**
  * Star Anvil window adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -37,10 +37,6 @@ import net.minecraft.util.EnumChatFormatting;
 public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
 
     private final ContainerStarAnvil anvil;
-    private int lastSeed = 1;
-    private int rightPanelLeft;
-    private int rightPanelWidth;
-    private int resonanceTop;
 
     public GuiStarAnvil(ContainerStarAnvil anvil) {
         super(anvil);
@@ -69,7 +65,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
     }
 
     private int seed() {
-        return lastSeed = (anvil.posX() * 73856093) ^ (anvil.posY() * 19349663) ^ (anvil.posZ() * 83492791);
+        return (anvil.posX() * 73856093) ^ (anvil.posY() * 19349663) ^ (anvil.posZ() * 83492791);
     }
 
     @Override
@@ -81,9 +77,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         SccGui.panel(guiLeft, guiTop, xSize, ySize, SccGui.BG);
         SccGui.header(guiLeft + 1, guiTop + 1, xSize - 2, 14);
         StarFx.stage(guiLeft + 5, guiTop + 18, 44, 132, rgb, seed());
-        rightPanelLeft = guiLeft + 50;
-        rightPanelWidth = xSize - 50 - 6;
-        SccGui.inset(rightPanelLeft, guiTop + 18, rightPanelWidth, 132);
+        SccGui.inset(guiLeft + 50, guiTop + 18, xSize - 50 - 6, 132);
 
         SccGui.slotsAround(guiLeft + ContainerStarAnvil.TOOL_X, guiTop + ContainerStarAnvil.TOOL_Y, 1, 1);
         SccGui.slotsAround(guiLeft + ContainerStarAnvil.CORE_X, guiTop + ContainerStarAnvil.CORE_Y, 1, 1);
@@ -99,7 +93,12 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
             SccGui.rect(connectorX - 1, connectorTop, connectorX + 1, connectorBottom, 0xFF000000 | rgb);
             StarFx.glow(connectorX, (connectorTop + connectorBottom) / 2, 7, rgb, 0.55F);
         }
-        StarFx.glow(guiLeft + ContainerStarAnvil.TOOL_X + 8, guiTop + ContainerStarAnvil.TOOL_Y + 8, 11, rgb, ready ? 0.75F : 0.25F);
+        StarFx.glow(
+            guiLeft + ContainerStarAnvil.TOOL_X + 8,
+            guiTop + ContainerStarAnvil.TOOL_Y + 8,
+            11,
+            rgb,
+            ready ? 0.75F : 0.25F);
         if (addon != null) {
             int addonColor = AnvilLogic.canUpgrade(tool, addon) ? 0xFF000000 | rgb : 0xFF4A5568;
             StarFx.glow(
@@ -127,7 +126,8 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         boolean canUpgrade = AnvilLogic.canUpgrade(tool, addon);
         upgrade.active(canUpgrade)
             .hidden(!canUpgrade)
-            .tipLines(Collections.singletonList(EnumChatFormatting.GRAY + ForgeText.tr("scc.gear.anvil.upgrade.tip", "")));
+            .tipLines(
+                Collections.singletonList(EnumChatFormatting.GRAY + ForgeText.tr("scc.gear.anvil.upgrade.tip", "")));
         addButton(upgrade);
 
         if (tool != null && tool.getItem() instanceof StellarBladeItem && ForgeConfig.resonanceCap() != 0) {
@@ -145,14 +145,14 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
             resonate.bounds(buttonX, guiTop + 128, textWidth, 14);
             resonate.active(AnvilLogic.canResonate(tool));
             List<String> tips = new ArrayList<String>(3);
-            tips.add(EnumChatFormatting.LIGHT_PURPLE + ForgeText.tr("scc.gear.anvil.resonance.title", "Chronon Resonance"));
+            tips.add(
+                EnumChatFormatting.LIGHT_PURPLE + ForgeText.tr("scc.gear.anvil.resonance.title", "Chronon Resonance"));
             tips.add(EnumChatFormatting.GRAY + ForgeText.tr("scc.gear.anvil.resonance.tip", ""));
             tips.add(
-                (resonate.isActive() ? EnumChatFormatting.AQUA : EnumChatFormatting.RED)
-                    + ForgeText.trf(
-                        resonate.isActive() ? "scc.gear.anvil.resonance.cost" : "scc.gear.anvil.resonance.max",
-                        resonate.isActive() ? "Next: %s Chronon" : "This blade has reached the server limit.",
-                        cost));
+                (resonate.isActive() ? EnumChatFormatting.AQUA : EnumChatFormatting.RED) + ForgeText.trf(
+                    resonate.isActive() ? "scc.gear.anvil.resonance.cost" : "scc.gear.anvil.resonance.max",
+                    resonate.isActive() ? "Next: %s Chronon" : "This blade has reached the server limit.",
+                    cost));
             resonate.tipLines(tips);
             addButton(resonate);
         }
@@ -251,11 +251,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         int installed = GearModules.usedSlots(tool);
         SccGui.clippedText(
             font,
-            ForgeText.trf(
-                "scc.gear.anvil.module.title",
-                "Modules %s / %s",
-                installed,
-                GearModules.slots(tool)),
+            ForgeText.trf("scc.gear.anvil.module.title", "Modules %s / %s", installed, GearModules.slots(tool)),
             left,
             y,
             right - left,
@@ -303,7 +299,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         }
 
         if (tool.getItem() instanceof StellarBladeItem && ForgeConfig.resonanceCap() != 0) {
-            resonanceTop = guiTop + 124;
+            int resonanceTop = guiTop + 124;
             int resonanceWidth = xSize - 52 - 8;
             int resonanceLeft = guiLeft + 52;
             SccGui.inset(resonanceLeft, resonanceTop, resonanceWidth, 24);
@@ -344,7 +340,12 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
             } else {
                 fill = Math.max(0.0F, Math.min(1.0F, (float) res / Math.max(1, cap)));
             }
-            SccGui.rect(resonanceLeft + 1, resonanceTop + 22, resonanceLeft + resonanceWidth - 1, resonanceTop + 23, 0xFF1E1E1E);
+            SccGui.rect(
+                resonanceLeft + 1,
+                resonanceTop + 22,
+                resonanceLeft + resonanceWidth - 1,
+                resonanceTop + 23,
+                0xFF1E1E1E);
             int fillRight = resonanceLeft + 1 + Math.round((resonanceWidth - 2) * fill);
             if (fillRight > resonanceLeft + 1) {
                 SccGui.rect(resonanceLeft + 1, resonanceTop + 22, fillRight, resonanceTop + 23, 0xFFD4A6FF);
@@ -386,7 +387,8 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
             if (tier >= StellarGear.MAX_TIER) {
                 return ForgeText.tr("scc.gear.anvil.max", "Highest tier reached");
             }
-            String needed = ForgeText.tr("item.star_core_" + StellarGear.tierId(tier + 1) + ".name", StellarGear.tierName(tier + 1));
+            String needed = ForgeText
+                .tr("item.star_core_" + StellarGear.tierId(tier + 1) + ".name", StellarGear.tierName(tier + 1));
             return ForgeText.trf("scc.gear.anvil.wrongcore", "Wrong core - needs %s", needed);
         }
         if (addon != null && addon.getItem() instanceof OmniMiningUpgradeItem) {
@@ -404,7 +406,8 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         if (tier >= StellarGear.MAX_TIER) {
             return ForgeText.tr("scc.gear.anvil.max", "Highest tier reached");
         }
-        String needed = ForgeText.tr("item.star_core_" + StellarGear.tierId(tier + 1) + ".name", StellarGear.tierName(tier + 1));
+        String needed = ForgeText
+            .tr("item.star_core_" + StellarGear.tierId(tier + 1) + ".name", StellarGear.tierName(tier + 1));
         return ForgeText.trf("scc.gear.anvil.needs", "Needs: Star Core (%s)", needed);
     }
 
@@ -422,8 +425,12 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         if (slot != null && !slot.getHasStack() && (slot == anvil.getSlot(0) || slot == anvil.getSlot(1))) {
             boolean toolSlot = slot == anvil.getSlot(0);
             List<String> tips = new ArrayList<String>(3);
-            tips.add(EnumChatFormatting.WHITE + ForgeText.tr(toolSlot ? "scc.gear.anvil.slot.tool" : "scc.gear.anvil.slot.core", ""));
-            tips.add(EnumChatFormatting.GRAY + ForgeText.tr(toolSlot ? "scc.gear.anvil.slot.tool.tip" : "scc.gear.anvil.slot.core.tip", ""));
+            tips.add(
+                EnumChatFormatting.WHITE
+                    + ForgeText.tr(toolSlot ? "scc.gear.anvil.slot.tool" : "scc.gear.anvil.slot.core", ""));
+            tips.add(
+                EnumChatFormatting.GRAY
+                    + ForgeText.tr(toolSlot ? "scc.gear.anvil.slot.tool.tip" : "scc.gear.anvil.slot.core.tip", ""));
             if (!toolSlot) {
                 tips.add(EnumChatFormatting.LIGHT_PURPLE + ForgeText.tr("scc.gear.anvil.module.slot", ""));
                 tips.add(EnumChatFormatting.LIGHT_PURPLE + ForgeText.tr("scc.gear.anvil.slot.core.wings", ""));

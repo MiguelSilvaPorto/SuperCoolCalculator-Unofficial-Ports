@@ -13,8 +13,6 @@ import java.nio.charset.StandardCharsets;
 
 import javax.imageio.ImageIO;
 
-import net.minecraft.block.Block;
-
 import org.junit.jupiter.api.Test;
 
 import com.google.gson.JsonObject;
@@ -59,13 +57,16 @@ class StarAnvilAssetsAndBlockTest {
             "star_anvil_side", "star_anvil_top" };
         for (String name : names) {
             String path = "assets/scc_unofficial/textures/blocks/" + name + ".png";
-            InputStream stream = getClass().getClassLoader().getResourceAsStream(path);
+            InputStream stream = getClass().getClassLoader()
+                .getResourceAsStream(path);
             assertNotNull(stream, "missing " + path);
             try {
                 BufferedImage image = ImageIO.read(stream);
                 assertNotNull(image, "bad PNG " + path);
                 assertEquals(16, image.getWidth(), path);
-                assertTrue(image.getHeight() >= 16 && image.getHeight() % 16 == 0, path + " should be square or an animation strip");
+                assertTrue(
+                    image.getHeight() >= 16 && image.getHeight() % 16 == 0,
+                    path + " should be square or an animation strip");
             } finally {
                 stream.close();
             }
@@ -77,7 +78,9 @@ class StarAnvilAssetsAndBlockTest {
             JsonObject json = new JsonParser().parse(new InputStreamReader(meta, StandardCharsets.UTF_8))
                 .getAsJsonObject();
             assertTrue(json.has("animation"));
-            assertTrue(json.getAsJsonObject("animation").has("frametime"));
+            assertTrue(
+                json.getAsJsonObject("animation")
+                    .has("frametime"));
         } finally {
             meta.close();
         }

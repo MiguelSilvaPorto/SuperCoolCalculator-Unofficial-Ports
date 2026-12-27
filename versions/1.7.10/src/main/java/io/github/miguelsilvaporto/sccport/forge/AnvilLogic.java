@@ -5,12 +5,12 @@ import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
+import io.github.miguelsilvaporto.sccport.gear.StellarBladeItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarDrillItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarExoItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 import io.github.miguelsilvaporto.sccport.gear.StellarModuleItem;
-import io.github.miguelsilvaporto.sccport.gear.StellarBladeItem;
 import io.github.miguelsilvaporto.sccport.tier.OmniMiningUpgradeItem;
 import io.github.miguelsilvaporto.sccport.tier.StarAnvilUpgrade;
 
@@ -58,7 +58,8 @@ public final class AnvilLogic {
     }
 
     public static boolean canInstallOmni(ItemStack tool, ItemStack addon) {
-        return tool != null && addon != null && tool.getItem() instanceof StellarDrillItem
+        return tool != null && addon != null
+            && tool.getItem() instanceof StellarDrillItem
             && !StellarGear.hasOmni(tool)
             && addon.getItem() instanceof OmniMiningUpgradeItem;
     }
@@ -75,7 +76,8 @@ public final class AnvilLogic {
         }
         if (StellarGear.isGear(tool) && addon.getItem() instanceof StarCoreItem) {
             int tier = StellarGear.tier(tool);
-            return tier < StellarGear.MAX_TIER && ((StarCoreItem) addon.getItem()).tier().ordinal() == tier + 1;
+            return tier < StellarGear.MAX_TIER && ((StarCoreItem) addon.getItem()).tier()
+                .ordinal() == tier + 1;
         }
         return false;
     }
@@ -109,7 +111,8 @@ public final class AnvilLogic {
         }
         if (StellarGear.isGear(tool) && addon.getItem() instanceof StarCoreItem) {
             int tier = StellarGear.tier(tool);
-            if (tier < StellarGear.MAX_TIER && ((StarCoreItem) addon.getItem()).tier().ordinal() == tier + 1) {
+            if (tier < StellarGear.MAX_TIER && ((StarCoreItem) addon.getItem()).tier()
+                .ordinal() == tier + 1) {
                 StellarGear.setTier(tool, tier + 1);
                 addon.stackSize--;
                 return UpgradeKind.TIER;
@@ -238,6 +241,7 @@ public final class AnvilLogic {
     }
 
     private static boolean canStack(ItemStack a, ItemStack b) {
-        return a.getItem() == b.getItem() && a.getItemDamage() == b.getItemDamage() && ItemStack.areItemStackTagsEqual(a, b);
+        return a.getItem() == b.getItem() && a.getItemDamage() == b.getItemDamage()
+            && ItemStack.areItemStackTagsEqual(a, b);
     }
 }

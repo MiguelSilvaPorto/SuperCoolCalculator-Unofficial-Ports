@@ -426,3 +426,33 @@ Star Anvil and its window (1.7.10 port):
 - Anvil and Star Forge window texts from x/assets/scc/lang/en_us.json and pt_br.json
   -> versions/1.7.10/src/main/resources/assets/scc_forge/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_forge/lang/pt_BR.lang
+Star Forge blocks, multiblock, recipes, energy and window (1.7.10 port):
+- de/scc/calculator/star/StarForgeBlock.java, StarForgeFrameBlock.java, FocusPylonBlock.java
+  (shapes, light, facing/multiblock activation and break handling)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/BlockStarForge.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/BlockStarForgeFrame.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/BlockFocusPylon.java
+- de/scc/calculator/star/StarForgeBlockEntity.java, StarForgingRecipe.java
+  (survey, formed mask, energy/time/upgrade formulas, charging, finish, abort, NBT progress,
+  output room, custom name and block entity tag copy)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/TileEntityStarForge.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/StarForgeRules.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeRecipe.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeIngredient.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeRecipes.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeCrafting.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgePower.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeSounds.java
+- de/scc/calculator/star/StarForgeMenu.java and client/screen/StarForgeScreen.java
+  (slots, coordinates, direction/status colours, core orb, progress bar and upgrade pips)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ContainerStarForge.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/client/GuiStarForge.java
+- de/scc/calculator/client/star/StarForgeRenderer.java and ForgeClient.java (simplified box
+  model, lit textures, particles and sounds; no shaders/meshes)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/client/ForgeRenderer.java
+- x/assets/scc/textures/block/star_forge/*.png (19 textures)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/star_forge/
+- x/assets/scc/sounds/forge_{laser,charge,complete,supernova,collapse}.ogg and the matching
+  entries in x/assets/scc/sounds.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/sounds/
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/sounds.json

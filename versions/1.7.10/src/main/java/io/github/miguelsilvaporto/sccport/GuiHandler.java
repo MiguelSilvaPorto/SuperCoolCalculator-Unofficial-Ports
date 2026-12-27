@@ -8,7 +8,9 @@ import cpw.mods.fml.common.network.IGuiHandler;
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
 import io.github.miguelsilvaporto.sccport.client.GuiConnector;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarAnvil;
+import io.github.miguelsilvaporto.sccport.forge.ContainerStarForge;
 import io.github.miguelsilvaporto.sccport.forge.TileEntityStarAnvil;
+import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalGuiHandler;
 
@@ -38,6 +40,16 @@ public class GuiHandler implements IGuiHandler {
             }
             return new ContainerStarAnvil(player.inventory, (TileEntityStarAnvil) tile, world, x, y, z);
         }
+        if (id == SccPort.GUI_STAR_FORGE) {
+            if (player == null || world == null) {
+                return null;
+            }
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (!(tile instanceof TileEntityStarForge)) {
+                return null;
+            }
+            return new ContainerStarForge(player.inventory, (TileEntityStarForge) tile, world, x, y, z);
+        }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
             return null;
         }
@@ -54,7 +66,7 @@ public class GuiHandler implements IGuiHandler {
         if (id == SccPort.GUI_TERMINAL) {
             return terminal.getClientGuiElement(id, player, world, x, y, z);
         }
-        if (id == SccPort.GUI_STAR_ANVIL) {
+        if (id == SccPort.GUI_STAR_ANVIL || id == SccPort.GUI_STAR_FORGE) {
             return SccPort.proxy == null ? null : SccPort.proxy.getClientGuiElement(id, player, world, x, y, z);
         }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
