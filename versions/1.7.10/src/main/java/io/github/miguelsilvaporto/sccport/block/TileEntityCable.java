@@ -196,7 +196,7 @@ public class TileEntityCable extends TileEntity {
             if (worldObj.getBlock(xCoord, yCoord, zCoord) == SccPort.cable) {
                 hasCable = BlockCable.hasCable(worldObj.getBlockMetadata(xCoord, yCoord, zCoord));
             }
-            NetworkCache.invalidate(worldObj);
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
     }
 
@@ -204,7 +204,7 @@ public class TileEntityCable extends TileEntity {
     public void invalidate() {
         super.invalidate();
         if (worldObj != null && !worldObj.isRemote) {
-            NetworkCache.invalidate(worldObj);
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
     }
 
@@ -212,7 +212,7 @@ public class TileEntityCable extends TileEntity {
     public void onChunkUnload() {
         super.onChunkUnload();
         if (worldObj != null && !worldObj.isRemote) {
-            NetworkCache.invalidate(worldObj);
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
     }
 

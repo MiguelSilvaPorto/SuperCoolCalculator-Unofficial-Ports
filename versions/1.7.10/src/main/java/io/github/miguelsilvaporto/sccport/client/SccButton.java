@@ -11,6 +11,7 @@ public final class SccButton {
     public int w;
     public int h;
     public String glyph;
+    public String icon;
     public String label;
     public String role;
     public boolean selected;
@@ -20,6 +21,11 @@ public final class SccButton {
     public SccButton(String role, Runnable action) {
         this.role = role;
         this.action = action;
+    }
+
+    public SccButton icon(String icon) {
+        this.icon = icon;
+        return this;
     }
 
     public SccButton bounds(int x, int y, int w, int h) {
@@ -57,7 +63,9 @@ public final class SccButton {
         int border = selected ? SccGui.ACCENT : (hover ? SccGui.ACCENT : SccGui.BORDER);
         SccGui.raised(x, y, w, h, top, bottom, border);
         int textColor = selected ? SccGui.BTN_SEL_TEXT : SccGui.TEXT;
-        if (glyph != null && SccGui.hasGlyph(glyph)) {
+        if (icon != null && SccIcons.has(icon)) {
+            SccIcons.draw(icon, x, y, w, h);
+        } else if (glyph != null && SccGui.hasGlyph(glyph)) {
             SccGui.glyph(glyph, x, y, w, h, textColor);
         } else if (label != null && !label.isEmpty()) {
             int width = font.getStringWidth(label);

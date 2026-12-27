@@ -1,8 +1,12 @@
 package io.github.miguelsilvaporto.sccport.block;
 
+import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.storage.BlockAccessStorageWorld;
 import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
+import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
 
 /**
  * Link rule of the Network Cable: it joins another SCC network block on each of its six sides and
@@ -20,6 +24,16 @@ public final class CableWiring {
         int ny = y + direction.offsetY;
         int nz = z + direction.offsetZ;
         return world != null && world.isLoaded(nx, ny, nz) && world.isNetworkNode(nx, ny, nz);
+    }
+
+    /** The arm rule for a world or a render {@link IBlockAccess} such as a ChunkCache. */
+    public static int armMaskForRender(IBlockAccess world, int x, int y, int z) {
+        if (world == null) {
+            return 0;
+        }
+        StorageWorld storage = world instanceof World ? new WorldStorageWorld((World) world)
+            : new BlockAccessStorageWorld(world);
+        return armMask(storage, x, y, z);
     }
 
     /** Bit mask of the six arms, bit side = ForgeDirection ordinal (down, up, north, south, west, east). */

@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.client;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.block.Block;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.RenderHelper;
@@ -20,14 +21,16 @@ import io.github.miguelsilvaporto.sccport.ModNetwork;
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
+import io.github.miguelsilvaporto.sccport.storage.ConnectorStatus;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 
 /**
- * Storage Connector window in the look of the original (SccGui colours, frames, buttons and side
- * rail). Shows the supported settings only: flow, store/take priority, whitelist/blacklist, 27
- * filter slots with exclude and ore dictionary entries, filter-hides and the pattern box. The
- * original's fluid lock, void mode, drain and energy warning are intentionally not present.
- * Adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), StorageConnectorScreen.
+ * Storage Connector window in the look of the original (SccGui colours, frames, buttons, side
+ * rail and stage). Shows the supported settings only: flow, store/take priority, whitelist/
+ * blacklist, 27 filter slots with exclude and ore dictionary entries, filter-hides and the
+ * pattern box, plus the stage that shows how full the touched container is. The original's fluid
+ * lock, void mode, drain and energy warning are intentionally not present. Adapted from Super
+ * Cool Calculator 1.7.3 (MIT, XxRonaldxX), StorageConnectorScreen.
  */
 public class GuiConnector extends GuiContainer {
 
@@ -41,6 +44,18 @@ public class GuiConnector extends GuiContainer {
     private static final int PRIORITY_X = 122;
     private static final int PRIORITY_Y = 66;
     private static final int RAIL_W = 22;
+    private static final int STAGE_X = 7;
+    private static final int STAGE_Y = 18;
+    private static final int STAGE_W = IMAGE_W - 14;
+    private static final int STAGE_H = 44;
+    private static final int TEXT_X = STAGE_X + 70;
+    private static final int TEXT_W = IMAGE_W - 7 - 6 - 70;
+    private static final int STAGE_TEXT_Y = STAGE_Y + 6;
+    private static final int STAGE_BAR_Y = STAGE_Y + 26;
+    private static final int STAGE_FLOW_Y = STAGE_Y + STAGE_H - 10;
+    private static final int STATUS_Y = 99;
+    private static final int ITEM_RGB = 6277624;
+    private static final int BLOCKED_RGB = 6122890;
 
     private final World world;
     private final int blockX;
@@ -52,6 +67,7 @@ public class GuiConnector extends GuiContainer {
     private SccButton flowButton;
     private SccButton listButton;
     private SccButton hideButton;
+    private final StageFill fill = new StageFill();
 
     public GuiConnector(InventoryPlayer inventory, World world, int x, int y, int z, int encodedSide) {
         super(new ContainerConnector(inventory, world, x, y, z, encodedSide));
@@ -62,6 +78,7 @@ public class GuiConnector extends GuiContainer {
         this.encodedSide = encodedSide;
         this.xSize = IMAGE_W;
         this.ySize = IMAGE_H;
+        ConnectorInfoClient.remove(world, x, y, z, encodedSide);
     }
 
     private ConnectorRef connector() {
@@ -71,8 +88,20 @@ public class GuiConnector extends GuiContainer {
         return ConnectorLookup.find(mc.theWorld, blockX, blockY, blockZ, encodedSide);
     }
 
+    private ConnectorInfoClient.Info info() {
+        return world == null ? null : ConnectorInfoClient.get(world, blockX, blockY, blockZ, encodedSide);
+    }
+
+    public int wantedGuiScale() {
+        return SccGuiScale.wanted(0, IMAGE_W, IMAGE_H);
+    }
+
     @Override
     public void initGui() {
+        int wanted = wantedGuiScale();
+        if (wanted > 0 && SccGuiScale.apply(wanted)) {
+            return;
+        }
         super.initGui();
         buttons.clear();
         int railLeft = guiLeft - 2 - RAIL_W;
@@ -83,30 +112,36 @@ public class GuiConnector extends GuiContainer {
         buttons.add(listButton);
         buttons.add(hideButton);
 
-        buttons.add(new SccButton("prio_minus", () -> changePriority(-step())).bounds(PRIORITY_X, PRIORITY_Y, 14, 14));
-        buttons
-            .add(new SccButton("prio_plus", () -> changePriority(step())).bounds(PRIORITY_X + 16, PRIORITY_Y, 14, 14));
-        buttons.add(new SccButton("prio_zero", () -> resetPriority()).bounds(PRIORITY_X + 32, PRIORITY_Y, 14, 14));
+        int priorityX = guiLeft + PRIORITY_X;
+        int priorityY = guiTop + PRIORITY_Y;
         buttons.add(
-            new SccButton("take_minus", () -> changeTakePriority(-step())).bounds(PRIORITY_X, PRIORITY_Y + 16, 14, 14));
+            new SccButton("prio_minus", () -> changePriority(-step())).icon("minus")
+                .bounds(priorityX, priorityY, 14, 14));
         buttons.add(
-            new SccButton("take_plus", () -> changeTakePriority(step()))
-                .bounds(PRIORITY_X + 16, PRIORITY_Y + 16, 14, 14));
+            new SccButton("prio_plus", () -> changePriority(step())).icon("plus")
+                .bounds(priorityX + 16, priorityY, 14, 14));
         buttons.add(
-            new SccButton("take_same", () -> clearTakePriority()).bounds(PRIORITY_X + 32, PRIORITY_Y + 16, 14, 14));
+            new SccButton("prio_zero", () -> resetPriority()).icon("zero")
+                .bounds(priorityX + 32, priorityY, 14, 14));
+        buttons.add(
+            new SccButton("take_minus", () -> changeTakePriority(-step())).icon("minus")
+                .bounds(priorityX, priorityY + 16, 14, 14));
+        buttons.add(
+            new SccButton("take_plus", () -> changeTakePriority(step())).icon("plus")
+                .bounds(priorityX + 16, priorityY + 16, 14, 14));
+        buttons.add(
+            new SccButton("take_same", () -> clearTakePriority()).icon("equal")
+                .bounds(priorityX + 32, priorityY + 16, 14, 14));
 
-        flowButton.bounds(railLeft + 3, guiTop + 3, 16, 16);
-        listButton.bounds(railLeft + 3, guiTop + 21, 16, 16);
-        hideButton.bounds(railLeft + 3, guiTop + 39, 16, 16);
-        for (SccButton button : buttons) {
-            if (button.role.startsWith("prio_") || button.role.startsWith("take_")) {
-                button.x += guiLeft;
-                button.y += guiTop;
-            }
-        }
         pattern = new GuiTextField(fontRendererObj, guiLeft + 44, guiTop + 112, 124, 12);
         pattern.setMaxStringLength(200);
         pattern.setText("");
+    }
+
+    @Override
+    public void onGuiClosed() {
+        super.onGuiClosed();
+        SccGuiScale.restore();
     }
 
     private static int step() {
@@ -297,45 +332,281 @@ public class GuiConnector extends GuiContainer {
         return StatCollector.translateToLocal(key);
     }
 
+    private static String tr(String key, Object... args) {
+        return StatCollector.translateToLocalFormatted(key, args);
+    }
+
     private String flowLabel(ConnectorState.Flow flow) {
         return tr("scc.gui.connector.flow." + flow.id());
+    }
+
+    private static String unit(long count) {
+        return tr("scc.gui.connector.fill.items", SccGui.num(count));
+    }
+
+    private void renderStageGraphic(int left, int top, ConnectorState state, ConnectorInfoClient.Info info, long now) {
+        int stageX = left + STAGE_X;
+        int stageY = top + STAGE_Y;
+        int frameRgb = SccGui.ACCENT & 0xffffff;
+        long seed = (((long) blockX * 3129871L) ^ ((long) blockZ * 116129781L) ^ (long) blockY) * 31L + encodedSide;
+        StarFx.stage(stageX, stageY, STAGE_W, STAGE_H, frameRgb, seed);
+
+        fill.update(
+            info == null ? null : info.reason(),
+            info == null ? 0L : info.fillUsed(),
+            info == null ? 0L : info.fillTotal(),
+            now);
+        boolean endless = fill.endless();
+        float shownFill = fill.shownFill();
+        boolean moved = fill.moved(now);
+        float time = StarFx.time();
+        int kind = ITEM_RGB;
+        int centerX = stageX + 18;
+        int vesselTop = stageY + 5;
+        int vesselBottom = stageY + STAGE_H - 5;
+        int spread = 7;
+        StarFx.glow(centerX, (vesselTop + vesselBottom) / 2, 18, kind, moved ? 0.9F : 0.45F);
+        int innerTop = vesselTop + 5;
+        int innerBottom = vesselBottom - 5;
+        int fillTop = innerBottom - Math.round((innerBottom - innerTop) * shownFill);
+        for (int y = vesselTop; y < vesselBottom; y++) {
+            int half = y < innerTop ? Math.round(spread * (y - vesselTop + 1) / 6.0F)
+                : (y >= innerBottom ? Math.round(spread * (vesselBottom - y) / 6.0F) : spread);
+            if (half <= 0) {
+                continue;
+            }
+            SccGui.rect(centerX - half, y, centerX + half + 1, y + 1, StarFx.argb(12572912, 0.1F));
+            if (y >= fillTop && y < innerBottom || y >= innerBottom && shownFill > 0.01F) {
+                float ratio = (float) (y - fillTop) / Math.max(1, vesselBottom - fillTop);
+                int color = StarFx.blend(0xFF000000 | kind, -16117728, 0.15F + 0.45F * ratio);
+                SccGui.rect(centerX - half, y, centerX + half + 1, y + 1, color);
+            }
+            SccGui.rect(centerX - half, y, centerX - half + 1, y + 1, StarFx.argb(14546175, 0.55F));
+            SccGui.rect(centerX + half, y, centerX + half + 1, y + 1, StarFx.argb(14546175, 0.35F));
+        }
+        if (shownFill > 0.01F && shownFill < 0.995F) {
+            for (int dx = -spread + 1; dx < spread; dx++) {
+                float wave = (float) Math.sin(time * 0.15F + dx * 0.9F);
+                SccGui.rect(
+                    centerX + dx,
+                    fillTop,
+                    centerX + dx + 1,
+                    fillTop + 1,
+                    StarFx.argb(16777215, 0.35F + 0.25F * wave));
+            }
+        }
+        if (moved) {
+            float progress = time * 0.05F % 1.0F;
+            int starY = innerBottom - Math.round(progress * (innerBottom - innerTop));
+            StarFx.star(
+                centerX - 2 + Math.round((float) Math.sin(time * 0.2F) * 2.0F),
+                starY,
+                2,
+                StarFx.argb(16777215, 0.9F));
+        }
+        SccGui.rect(centerX - 2, vesselTop + 2, centerX - 1, vesselBottom - 2, StarFx.argb(16777215, 0.18F));
+        ConnectorState.Flow flow = state == null ? ConnectorState.Flow.BOTH : state.flow();
+        boolean topLane = flow != ConnectorState.Flow.IMPORT;
+        boolean bottomLane = flow != ConnectorState.Flow.EXPORT;
+        int laneStart = centerX + spread + 5;
+        int laneEnd = stageX + 70 - 10;
+        int movedDir = fill.movedDir();
+        lane(laneStart, laneEnd, stageY + STAGE_H / 2 - 7, -1, topLane, moved && movedDir > 0, kind, time);
+        lane(laneStart, laneEnd, stageY + STAGE_H / 2 + 6, 1, bottomLane, moved && movedDir < 0, kind, time);
+        if (endless) {
+            fontRendererObj.drawString(
+                "\u221e",
+                centerX - fontRendererObj.getStringWidth("\u221e") / 2 + 1,
+                stageY + STAGE_H / 2 - 4,
+                -1,
+                false);
+        }
+    }
+
+    private static void lane(int x1, int x2, int y, int direction, boolean active, boolean moving, int rgb,
+        float time) {
+        SccGui.rect(x1, y, x2, y + 1, StarFx.argb(active ? rgb : BLOCKED_RGB, active ? 0.25F : 0.15F));
+        int step = 8;
+        float speed = moving ? 0.6F : 0.12F;
+        int phase = Math.round(time * speed % step);
+        for (int x = x1 + 2; x < x2 - 2; x += step) {
+            int arrowX = direction > 0 ? x + phase : x + step - 1 - phase;
+            if (arrowX >= x1 + 1 && arrowX <= x2 - 3) {
+                float alpha = !active ? 0.18F : (moving ? 0.95F : 0.4F);
+                int color = StarFx.argb(
+                    active ? StarFx.blend(0xFF000000 | rgb, -1, moving ? 0.4F : 0.0F) & 0xffffff : BLOCKED_RGB,
+                    alpha);
+                SccGui.rect(arrowX, y - 2, arrowX + 1, y - 1, color);
+                SccGui.rect(arrowX + direction, y - 1, arrowX + direction + 1, y, color);
+                SccGui.rect(arrowX + 2 * direction, y, arrowX + 2 * direction + 1, y + 1, color);
+                SccGui.rect(arrowX + direction, y + 1, arrowX + direction + 1, y + 2, color);
+                SccGui.rect(arrowX, y + 2, arrowX + 1, y + 3, color);
+            }
+        }
+        if (!active) {
+            int middle = (x1 + x2) / 2;
+            int bad = StarFx.argb(SccGui.BAD & 0xffffff, 0.8F);
+            for (int d = -3; d <= 3; d++) {
+                SccGui.rect(middle + d, y + d, middle + d + 1, y + d + 1, bad);
+                SccGui.rect(middle + d, y - d, middle + d + 1, y - d + 1, bad);
+            }
+        }
+    }
+
+    private static String fillText(ConnectorInfoClient.Info info) {
+        if (info == null || info.reason() != ConnectorStatus.Reason.OK) {
+            return null;
+        }
+        if (info.fillTotal() <= 0L) {
+            return tr("scc.gui.connector.fill.endless", unit(info.fillUsed()));
+        }
+        return tr("scc.gui.connector.fill", unit(info.fillUsed()), unit(info.fillTotal()));
+    }
+
+    private void drawStageLabels(ConnectorState state, ConnectorInfoClient.Info info) {
+        if (info != null && info.reason() == ConnectorStatus.Reason.OK) {
+            long used = info.fillUsed();
+            long total = info.fillTotal();
+            boolean endless = total <= 0L;
+            String text = fillText(info);
+            if (!endless && fontRendererObj.getStringWidth(text) > TEXT_W) {
+                String shorter = SccGui.num(used) + " / " + unit(total);
+                if (fontRendererObj.getStringWidth(shorter) <= TEXT_W) {
+                    text = shorter;
+                }
+            }
+            int color = endless ? 0xFF000000 | ITEM_RGB : SccGui.TEXT;
+            List<String> lines = fontRendererObj.listFormattedStringToWidth(text, TEXT_W);
+            for (int line = 0; line < Math.min(2, lines.size()); line++) {
+                fontRendererObj.drawString(lines.get(line), TEXT_X, STAGE_TEXT_Y + line * 10, color);
+            }
+            float ratio = !endless && total > 0L ? Math.min(1.0F, (float) used / (float) total) : 0.0F;
+            boolean tight = !endless && total > 0L && used * 10L >= total * 9L;
+            String percent = !endless && total > 0L ? (int) Math.floor(ratio * 100.0F) + "%" : "";
+            int percentWidth = percent.isEmpty() ? 0 : fontRendererObj.getStringWidth(percent) + 3;
+            StarFx.glassBar(
+                TEXT_X,
+                STAGE_BAR_Y,
+                Math.max(1, TEXT_W - percentWidth),
+                6,
+                ratio,
+                tight ? SccGui.BAR_TIGHT & 0xffffff : ITEM_RGB);
+            if (!percent.isEmpty()) {
+                fontRendererObj.drawString(
+                    percent,
+                    TEXT_X + TEXT_W - fontRendererObj.getStringWidth(percent),
+                    STAGE_BAR_Y - 1,
+                    SccGui.STAGE_HINT);
+            }
+        }
+        String flow = flowLabel(state == null ? ConnectorState.Flow.BOTH : state.flow());
+        SccGui.clipped(fontRendererObj, flow, TEXT_X, STAGE_FLOW_Y, TEXT_W, SccGui.STAGE_HINT);
+    }
+
+    private static String blockName(String key) {
+        if (key == null || key.isEmpty()) {
+            return tr("scc.gui.connector.unknown");
+        }
+        String translated = StatCollector.translateToLocal(key + ".name");
+        if (!translated.equals(key + ".name")) {
+            return translated;
+        }
+        translated = StatCollector.translateToLocal(key);
+        return translated.equals(key) ? key : translated;
+    }
+
+    private String localBlockName(int x, int y, int z) {
+        try {
+            if (world != null && world.blockExists(x, y, z)) {
+                Block block = world.getBlock(x, y, z);
+                if (block != null) {
+                    return block.getLocalizedName();
+                }
+            }
+        } catch (Throwable ignored) {}
+        return tr("scc.gui.connector.unknown");
+    }
+
+    private void drawStatusLine(ConnectorInfoClient.Info info) {
+        String touches;
+        int color;
+        ConnectorStatus.Reason reason;
+        if (info != null) {
+            touches = tr(
+                "scc.gui.connector.touches",
+                blockName(info.blockKey()),
+                info.targetX(),
+                info.targetY(),
+                info.targetZ());
+            reason = info.reason();
+        } else {
+            ConnectorRef ref = connector();
+            if (ref == null) {
+                return;
+            }
+            touches = tr(
+                "scc.gui.connector.touches",
+                localBlockName(ref.targetX(), ref.targetY(), ref.targetZ()),
+                ref.targetX(),
+                ref.targetY(),
+                ref.targetZ());
+            reason = ConnectorStatus.Reason.OK;
+        }
+        String reasonKey;
+        switch (reason) {
+            case NO_CONTAINER:
+                reasonKey = "scc.gui.connector.problem.nocontainer";
+                color = SccGui.WARN;
+                break;
+            case UNLOADED:
+                reasonKey = "scc.gui.connector.problem.unloaded";
+                color = SccGui.WARN;
+                break;
+            case REFUSED:
+                reasonKey = "scc.gui.connector.problem.refused";
+                color = SccGui.BAD;
+                break;
+            case FOREIGN_ERROR:
+                reasonKey = "scc.gui.connector.problem.foreign";
+                color = SccGui.BAD;
+                break;
+            default:
+                reasonKey = null;
+                color = SccGui.MUTED;
+                break;
+        }
+        String text = reasonKey == null ? touches : touches + " - " + tr(reasonKey);
+        SccGui.clipped(fontRendererObj, text, 8, STATUS_Y, IMAGE_W - 16, color);
     }
 
     @Override
     protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
         int left = guiLeft;
         int top = guiTop;
-        ConnectorRef ref = connector();
-        ConnectorState state = ref == null ? null : ref.state();
+        ConnectorState state = connector() == null ? null : connector().state();
+        ConnectorInfoClient.Info info = info();
+        long now = System.currentTimeMillis();
 
         SccGui.panel(left, top, IMAGE_W, IMAGE_H, SccGui.BG);
         SccGui.header(left + 1, top + 1, IMAGE_W - 2, 14);
-        SccGui.inset(left + 7, top + 18, IMAGE_W - 14, 44);
-        SccGui.rect(left + 10, top + 23, left + 13, top + 57, SccGui.ACCENT);
+        renderStageGraphic(left, top, state, info, now);
         SccGui.slotGrid(left + SLOT_X, top + SLOTS_Y, COLS, ROWS);
         SccGui.slotsAround(left + 8, top + ContainerConnector.INV_Y, 9, 3);
         SccGui.slotsAround(left + 8, top + ContainerConnector.HOTBAR_Y, 9, 1);
         SccGui.textField(left + 44, top + 112, 124, 12, pattern != null && pattern.isFocused());
 
-        int railH = 3 * 18 + 4;
-        SccGui.rail(left - 2 - RAIL_W, top, RAIL_W, railH);
+        int railHeight = 3 * 18 + 4;
+        SccGui.rail(left - 2 - RAIL_W, top, RAIL_W, railHeight);
 
-        flowButton.glyph = "flow_both";
-        listButton.glyph = "list";
-        hideButton.glyph = "hidden";
-        if (state != null) {
-            flowButton.glyph = state.flow() == ConnectorState.Flow.IMPORT ? "flow_in"
-                : state.flow() == ConnectorState.Flow.EXPORT ? "flow_out" : "flow_both";
-            listButton.selected = state.filter()
-                .blacklist();
-            hideButton.selected = state.filterReads();
-        }
-        setButtonLabel("prio_minus", "-1");
-        setButtonLabel("prio_plus", "+1");
-        setButtonLabel("prio_zero", "0");
-        setButtonLabel("take_minus", "-1");
-        setButtonLabel("take_plus", "+1");
-        setButtonLabel("take_same", "=");
+        flowButton.icon(
+            state == null || state.flow() == ConnectorState.Flow.BOTH ? "dir_both"
+                : state.flow() == ConnectorState.Flow.IMPORT ? "dir_in" : "dir_out");
+        listButton.icon(
+            state != null && state.filter()
+                .blacklist() ? "list_black" : "list_white");
+        listButton.selected = false;
+        hideButton.icon("eye");
+        hideButton.selected = state != null && state.filterReads();
         for (SccButton button : buttons) {
             button.render(fontRendererObj, mouseX, mouseY);
         }
@@ -393,36 +664,27 @@ public class GuiConnector extends GuiContainer {
         }
     }
 
-    private void setButtonLabel(String role, String label) {
-        for (SccButton button : buttons) {
-            if (role.equals(button.role)) {
-                button.label = label;
-            }
-        }
-    }
-
     @Override
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
         ConnectorRef ref = connector();
         ConnectorState state = ref == null ? null : ref.state();
+        ConnectorInfoClient.Info info = info();
         fontRendererObj.drawString(tr("scc.gui.connector.title"), 8, 4, SccGui.ACCENT);
+        drawStageLabels(state, info);
 
         if (state != null) {
-            String flow = tr("scc.gui.connector.flow") + " " + flowLabel(state.flow());
-            fontRendererObj.drawString(flow, 18, 37, SccGui.TEXT);
-
             int priority = state.priority();
             fontRendererObj.drawString(
-                StatCollector.translateToLocalFormatted("scc.gui.connector.priority", Integer.valueOf(priority)),
+                tr("scc.gui.connector.priority", Integer.valueOf(priority)),
                 8,
                 69,
                 priority == 0 ? SccGui.MUTED : SccGui.ACCENT);
             boolean own = state.hasOwnExtractPriority();
-            String take = own ? StatCollector
-                .translateToLocalFormatted("scc.gui.connector.priority.out", Integer.valueOf(state.extractPriority()))
+            String take = own ? tr("scc.gui.connector.priority.out", Integer.valueOf(state.extractPriority()))
                 : tr("scc.gui.connector.priority.out.same");
             fontRendererObj.drawString(take, 8, 85, own ? SccGui.ACCENT : SccGui.MUTED);
         }
+        drawStatusLine(info);
         fontRendererObj.drawString(tr("scc.gui.connector.filter"), 8, 114, SccGui.TEXT);
     }
 
@@ -439,6 +701,26 @@ public class GuiConnector extends GuiContainer {
         for (SccButton button : buttons) {
             if (button.isOver(mouseX, mouseY)) {
                 showTooltip(buttonTooltip(button), mouseX, mouseY);
+                return;
+            }
+        }
+        if (mouseX >= guiLeft + STAGE_X && mouseX < guiLeft + IMAGE_W - STAGE_X
+            && mouseY >= guiTop + STAGE_Y
+            && mouseY < guiTop + STAGE_Y + STAGE_H) {
+            ConnectorInfoClient.Info info = info();
+            List<String> lines = new ArrayList<String>();
+            if (info != null && info.reason() == ConnectorStatus.Reason.OK) {
+                lines.add(fillText(info));
+                lines.add(
+                    "\u00a77" + tr("scc.gui.connector.flow")
+                        + " "
+                        + flowLabel(
+                            connector() == null ? ConnectorState.Flow.BOTH
+                                : connector().state()
+                                    .flow()));
+            }
+            if (!lines.isEmpty()) {
+                showTooltip(lines, mouseX, mouseY);
                 return;
             }
         }

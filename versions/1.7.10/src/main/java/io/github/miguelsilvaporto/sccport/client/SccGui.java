@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.client;
 import java.util.HashMap;
 import java.util.Map;
 
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 
 /**
@@ -51,6 +52,8 @@ public final class SccGui extends Gui {
     public static final int LIGHT_LO = -16447733;
     public static final int LIGHT_TEXT = -1511947;
     public static final int HINT_TEXT = -8550502;
+    public static final int BAR_TIGHT = -2594214;
+    public static final int STAGE_HINT = -6310968;
 
     private static final Map<String, String[]> GLYPHS = new HashMap<String, String[]>();
 
@@ -192,6 +195,23 @@ public final class SccGui extends Gui {
         for (int i = 0; i < 14; i++) {
             rect(x + 2 + i, y + 15 - i, x + 4 + i, y + 17 - i, BAD & 0xffffff | 0xc0000000);
         }
+    }
+
+    public static String num(long value) {
+        return String.format(java.util.Locale.ROOT, "%,d", Long.valueOf(value));
+    }
+
+    public static boolean clipped(FontRenderer font, String text, int x, int y, int width, int color) {
+        if (text == null) {
+            return false;
+        }
+        if (font.getStringWidth(text) <= width) {
+            font.drawString(text, x, y, color);
+            return false;
+        }
+        String cut = font.trimStringToWidth(text, Math.max(0, width - font.getStringWidth(".")));
+        font.drawString(cut + ".", x, y, color);
+        return true;
     }
 
     public static boolean hasGlyph(String glyph) {

@@ -174,12 +174,21 @@ public class ItemStorageConnector extends ItemBlock {
 
     /** Creates the drop item of a connector part, carrying its settings. */
     public static ItemStack createStack(ConnectorState state) {
-        ItemStack stack = new ItemStack(SccPort.storageConnector, 1, 0);
+        return stackFor(net.minecraft.item.Item.getItemFromBlock(SccPort.storageConnector), state);
+    }
+
+    static ItemStack stackFor(net.minecraft.item.Item item, ConnectorState state) {
+        ItemStack stack = new ItemStack(item, 1, 0);
         NBTTagCompound tag = new NBTTagCompound();
         if (state != null) {
             state.save(tag);
         }
-        stack.setTagCompound(tag);
+        // Facing belongs to the placed connector, not to the item; omit it so a broken connector
+        // without changed settings carries no NBT and stacks with a freshly crafted one.
+        tag.removeTag("facing");
+        if (!tag.hasNoTags()) {
+            stack.setTagCompound(tag);
+        }
         return stack;
     }
 

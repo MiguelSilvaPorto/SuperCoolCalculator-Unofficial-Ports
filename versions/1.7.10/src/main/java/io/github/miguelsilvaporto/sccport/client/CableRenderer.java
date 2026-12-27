@@ -5,7 +5,6 @@ import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import org.lwjgl.opengl.GL11;
@@ -17,7 +16,6 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.CableWiring;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
-import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
 
 /**
  * ISBRH of the Network Cable and Storage Connector. Draws the cable core and arms and the
@@ -65,21 +63,7 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
 
     private void renderCableWorld(IBlockAccess world, int x, int y, int z, Block block, RenderBlocks renderer) {
         boolean hasCable = BlockCable.hasCable(world.getBlockMetadata(x, y, z));
-        int mask = 0;
-        if (hasCable) {
-            if (world instanceof World) {
-                mask = CableWiring.armMask(new WorldStorageWorld((World) world), x, y, z);
-            } else {
-                for (int side = 0; side < 6; side++) {
-                    ForgeDirection direction = ForgeDirection.getOrientation(side);
-                    Block neighbour = world
-                        .getBlock(x + direction.offsetX, y + direction.offsetY, z + direction.offsetZ);
-                    if (neighbour instanceof BlockCable || neighbour instanceof BlockStorageConnector) {
-                        mask |= 1 << side;
-                    }
-                }
-            }
-        }
+        int mask = hasCable ? CableWiring.armMaskForRender(world, x, y, z) : 0;
         IIcon[] cableIcons = cableIcons();
         if (hasCable) {
             drawModel(x, y, z, CORE_BOX, CORE_UV, cableIcons, 2, true);

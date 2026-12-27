@@ -1,5 +1,7 @@
 package io.github.miguelsilvaporto.sccport;
 
+import net.minecraft.entity.player.EntityPlayerMP;
+
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
@@ -22,12 +24,19 @@ public final class ModNetwork {
     public static void init() {
         channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_unofficial_connector");
         channel.registerMessage(ConnectorActionMessage.Handler.class, ConnectorActionMessage.class, 0, Side.SERVER);
+        channel.registerMessage(ConnectorInfoMessage.Handler.class, ConnectorInfoMessage.class, 1, Side.CLIENT);
     }
 
     public static void sendAction(int x, int y, int z, int encodedSide, int action, int value, String text) {
         if (channel != null) {
             channel.sendToServer(
                 new ConnectorActionMessage(x, y, z, encodedSide, action, value, text == null ? "" : text));
+        }
+    }
+
+    public static void sendInfo(EntityPlayerMP player, ConnectorInfoMessage message) {
+        if (channel != null && player != null && message != null) {
+            channel.sendTo(message, player);
         }
     }
 }

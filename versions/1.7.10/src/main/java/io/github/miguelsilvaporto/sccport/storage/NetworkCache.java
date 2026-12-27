@@ -1,8 +1,11 @@
 package io.github.miguelsilvaporto.sccport.storage;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.world.World;
 
@@ -47,6 +50,16 @@ public final class NetworkCache {
         invalidateKey(world);
     }
 
+    /**
+     * Drops only the cached networks that contain a node in the given chunk or have an asleep
+     * link into it. Other networks of the same world stay cached.
+     */
+    public static void invalidateChunk(World world, int chunkX, int chunkZ) {
+        if (world != null) {
+            invalidateChunkKey(world, chunkX, chunkZ);
+        }
+    }
+
     static NetworkView view(StorageWorld world, int x, int y, int z) {
         if (world == null) {
             return null;
@@ -76,6 +89,12 @@ public final class NetworkCache {
         }
     }
 
+    static void invalidateChunk(StorageWorld world, int chunkX, int chunkZ) {
+        if (world != null) {
+            invalidateChunkKey(world.worldKey(), chunkX, chunkZ);
+        }
+    }
+
     private static void cache(NetworkView view, NetworkView.Site start) {
         for (NetworkView.Site site : view.sites()) {
             VIEWS.put(site, view);
@@ -97,6 +116,52 @@ public final class NetworkCache {
                 iterator.remove();
             }
         }
+    }
+
+    private static void invalidateChunkKey(Object worldKey, int chunkX, int chunkZ) {
+        if (worldKey == null || VIEWS.isEmpty()) {
+            return;
+        }
+        Set<NetworkView> dropped = Collections.newSetFromMap(new IdentityHashMap<NetworkView, Boolean>());
+        for (Map.Entry<NetworkView.Site, NetworkView> entry : VIEWS.entrySet()) {
+            NetworkView.Site site = entry.getKey();
+            if (!worldKey.equals(site.worldKey())) {
+                continue;
+            }
+            NetworkView view = entry.getValue();
+            boolean keyInChunk = (site.x() >> 4) == chunkX && (site.z() >> 4) == chunkZ;
+            if (!dropped.contains(view) && (keyInChunk || touchesChunk(view, chunkX, chunkZ))) {
+                dropped.add(view);
+            }
+        }
+        if (dropped.isEmpty()) {
+            return;
+        }
+        Iterator<Map.Entry<NetworkView.Site, NetworkView>> iterator = VIEWS.entrySet()
+            .iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<NetworkView.Site, NetworkView> entry = iterator.next();
+            if (worldKey.equals(
+                entry.getKey()
+                    .worldKey())
+                && dropped.contains(entry.getValue())) {
+                iterator.remove();
+            }
+        }
+    }
+
+    private static boolean touchesChunk(NetworkView view, int chunkX, int chunkZ) {
+        for (NetworkView.Site site : view.sites()) {
+            if ((site.x() >> 4) == chunkX && (site.z() >> 4) == chunkZ) {
+                return true;
+            }
+        }
+        for (NetworkView.Asleep asleep : view.asleep()) {
+            if ((asleep.x() >> 4) == chunkX && (asleep.z() >> 4) == chunkZ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void clear() {

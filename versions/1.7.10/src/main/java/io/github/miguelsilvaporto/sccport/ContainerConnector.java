@@ -1,6 +1,8 @@
 package io.github.miguelsilvaporto.sccport;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
@@ -8,6 +10,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
+import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
+import io.github.miguelsilvaporto.sccport.storage.ConnectorStatus;
 
 /**
  * Container of the Storage Connector screen: the player's own inventory only; the 27 filter slots
@@ -24,6 +28,7 @@ public class ContainerConnector extends Container {
     private final int y;
     private final int z;
     private final int encodedSide;
+    private final InfoThrottle infoThrottle = new InfoThrottle();
 
     public ContainerConnector(InventoryPlayer playerInventory, World world, int x, int y, int z, int encodedSide) {
         this.world = world;
@@ -75,5 +80,61 @@ public class ContainerConnector extends Container {
     @Override
     public ItemStack transferStackInSlot(EntityPlayer player, int index) {
         return null;
+    }
+
+    @Override
+    public void detectAndSendChanges() {
+        super.detectAndSendChanges();
+        if (world == null || world.isRemote || crafters == null || crafters.isEmpty()) {
+            return;
+        }
+        if (!infoThrottle.due(world.getTotalWorldTime())) {
+            return;
+        }
+        ConnectorInfoMessage message = buildInfo();
+        if (message == null) {
+            return;
+        }
+        for (Object crafter : crafters) {
+            if (crafter instanceof EntityPlayerMP) {
+                ModNetwork.sendInfo((EntityPlayerMP) crafter, message);
+            }
+        }
+    }
+
+    private ConnectorInfoMessage buildInfo() {
+        ConnectorRef ref = ConnectorLookup.find(world, x, y, z, encodedSide);
+        if (ref == null) {
+            return null;
+        }
+        ConnectorStatus.Result status = ConnectorStatus.inspect(ref);
+        int tx = ref.targetX();
+        int ty = ref.targetY();
+        int tz = ref.targetZ();
+        String blockKey = "";
+        try {
+            if (world.blockExists(tx, ty, tz)) {
+                Block block = world.getBlock(tx, ty, tz);
+                if (block != null) {
+                    blockKey = block.getUnlocalizedName();
+                }
+            }
+        } catch (Throwable ignored) {
+            blockKey = "";
+        }
+        int dimension = world.provider == null ? 0 : world.provider.dimensionId;
+        return new ConnectorInfoMessage(
+            dimension,
+            x,
+            y,
+            z,
+            encodedSide,
+            tx,
+            ty,
+            tz,
+            status.fillUsed(),
+            status.fillTotal(),
+            status.reason(),
+            blockKey);
     }
 }

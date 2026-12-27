@@ -119,7 +119,7 @@ public class TileEntityStorageConnector extends TileEntity {
                     state.setFacing(meta);
                 }
             }
-            NetworkCache.invalidate(worldObj);
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
     }
 
@@ -127,7 +127,7 @@ public class TileEntityStorageConnector extends TileEntity {
     public void invalidate() {
         super.invalidate();
         if (worldObj != null && !worldObj.isRemote) {
-            NetworkCache.invalidate(worldObj);
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
     }
 
@@ -135,7 +135,7 @@ public class TileEntityStorageConnector extends TileEntity {
     public void onChunkUnload() {
         super.onChunkUnload();
         if (worldObj != null && !worldObj.isRemote) {
-            NetworkCache.invalidate(worldObj);
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
     }
 

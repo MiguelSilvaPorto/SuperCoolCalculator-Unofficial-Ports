@@ -92,23 +92,63 @@ public final class StorageAccess {
         }
     }
 
+    public enum TargetStatus {
+
+        OK,
+        UNLOADED,
+        NO_CONTAINER,
+        REFUSED,
+        FOREIGN_ERROR
+    }
+
+    public static final class Target {
+
+        private final Storage storage;
+        private final TargetStatus status;
+
+        private Target(Storage storage, TargetStatus status) {
+            this.storage = storage;
+            this.status = status;
+        }
+
+        public Storage storage() {
+            return storage;
+        }
+
+        public TargetStatus status() {
+            return status;
+        }
+    }
+
     public static Storage at(StorageWorld world, int x, int y, int z, int side) {
+        return inspect(world, x, y, z, side).storage();
+    }
+
+    /**
+     * Inspects the storage at a position/side without touching its contents. Distinguishes a
+     * missing container, an unloaded chunk, a container that refuses this side and a container
+     * of another mod that threw.
+     */
+    public static Target inspect(StorageWorld world, int x, int y, int z, int side) {
         if (world == null || !safeLoaded(world, x, y, z)) {
-            return null;
+            return new Target(null, TargetStatus.UNLOADED);
         }
         TileEntity tile;
         try {
             tile = world.getTileEntity(x, y, z);
         } catch (Throwable thrown) {
             LOG.warn("A storage at {}, {}, {} could not be read and is left out: {}", x, y, z, thrown.toString());
-            return null;
+            return new Target(null, TargetStatus.FOREIGN_ERROR);
         }
-        if (!(tile instanceof IInventory) || isFailed(tile)) {
-            return null;
+        if (!(tile instanceof IInventory)) {
+            return new Target(null, TargetStatus.NO_CONTAINER);
+        }
+        if (isFailed(tile)) {
+            return new Target(null, TargetStatus.FOREIGN_ERROR);
         }
         IInventory main = (IInventory) tile;
         if (main != tile && isFailed(main)) {
-            return null;
+            return new Target(null, TargetStatus.FOREIGN_ERROR);
         }
 
         List<Object> identities = new ArrayList<Object>(4);
@@ -129,12 +169,12 @@ public final class StorageAccess {
                 doubleChest = findDoubleChest(world, x, y, z, (TileEntityChest) tile);
             } catch (Throwable thrown) {
                 fail(identities, main.getClass(), "locate a double chest", thrown);
-                return null;
+                return new Target(null, TargetStatus.FOREIGN_ERROR);
             }
             if (doubleChest != null) {
                 TileEntityChest other = doubleChest.chest;
                 if (isFailed(other)) {
-                    return null;
+                    return new Target(null, TargetStatus.FOREIGN_ERROR);
                 }
                 identities.add(other);
                 inventories.add(other);
@@ -153,7 +193,7 @@ public final class StorageAccess {
                 sources.add(new Source(inventory, accessSide));
             } catch (Throwable thrown) {
                 fail(identities, inventory.getClass(), "inspect", thrown);
-                return null;
+                return new Target(null, TargetStatus.FOREIGN_ERROR);
             }
         }
 
@@ -174,7 +214,7 @@ public final class StorageAccess {
         Object worldKey = world.worldKey();
         int keySide = sided ? accessSide : NO_SIDE;
         StorageKey key = new StorageKey(worldKey, normX, normY, normZ, keySide);
-        return new Storage(
+        Storage storage = new Storage(
             identities,
             sources,
             slots,
@@ -184,6 +224,7 @@ public final class StorageAccess {
             sources.get(0).stackLimit,
             inventories.get(0)
                 .getClass());
+        return new Target(storage, storage.slotCount() == 0 ? TargetStatus.REFUSED : TargetStatus.OK);
     }
 
     /** Key of the storage at a position/side, without reading any contents. */
@@ -390,6 +431,10 @@ public final class StorageAccess {
 
         public int slotCount() {
             return slots.size();
+        }
+
+        public int stackLimit() {
+            return stackLimit;
         }
 
         public boolean isBroken() {

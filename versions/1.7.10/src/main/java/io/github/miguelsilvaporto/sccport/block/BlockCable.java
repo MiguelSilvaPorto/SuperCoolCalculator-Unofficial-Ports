@@ -16,13 +16,11 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.GuiHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
-import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
 
 /**
  * Network Cable block. It carries the cable and/or up to six Storage Connector parts in one
@@ -238,7 +236,7 @@ public class BlockCable extends BlockContainer {
         }
         if (bestPart >= 0 && hasCable) {
             // The cable itself may be in front of the connector: then the player aims at the cable.
-            int mask = CableWiring.armMask(new WorldStorageWorld(world), x, y, z);
+            int mask = CableWiring.armMaskForRender(world, x, y, z);
             for (double[] box : CableBoxes.cableBlockBoxes(true, mask, null, true)) {
                 MovingObjectPosition hit = CableBoxes.worldBox(box, x, y, z)
                     .calculateIntercept(start, end);
@@ -306,21 +304,7 @@ public class BlockCable extends BlockContainer {
     private List<double[]> boxes(IBlockAccess world, int x, int y, int z) {
         int meta = world.getBlockMetadata(x, y, z);
         boolean hasCable = hasCable(meta);
-        int mask = 0;
-        if (hasCable) {
-            if (world instanceof World) {
-                mask = CableWiring.armMask(new WorldStorageWorld((World) world), x, y, z);
-            } else {
-                for (int side = 0; side < 6; side++) {
-                    ForgeDirection direction = ForgeDirection.getOrientation(side);
-                    net.minecraft.block.Block neighbour = world
-                        .getBlock(x + direction.offsetX, y + direction.offsetY, z + direction.offsetZ);
-                    if (neighbour instanceof BlockCable || neighbour instanceof BlockStorageConnector) {
-                        mask |= 1 << side;
-                    }
-                }
-            }
-        }
+        int mask = hasCable ? CableWiring.armMaskForRender(world, x, y, z) : 0;
         TileEntityCable cable = cableAt(world, x, y, z);
         ConnectorState[] parts = cable == null ? null : cable.parts();
         return CableBoxes.cableBlockBoxes(hasCable, mask, parts, true);

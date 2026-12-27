@@ -6,7 +6,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
-import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
+import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 
 /** {@link StorageWorld} backed by a real 1.7.10 {@link World}. Never loads a chunk. */
 public final class WorldStorageWorld implements StorageWorld {
@@ -43,7 +43,7 @@ public final class WorldStorageWorld implements StorageWorld {
     @Override
     public boolean isNetworkNode(int x, int y, int z) {
         Block block = world.getBlock(x, y, z);
-        return block instanceof BlockCable || block instanceof BlockStorageConnector;
+        return NetworkBlocks.isNetworkBlock(block);
     }
 
     @Override

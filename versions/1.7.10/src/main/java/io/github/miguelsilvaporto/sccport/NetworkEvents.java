@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.event.world.ChunkEvent;
@@ -20,28 +21,47 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 public class NetworkEvents {
 
     @SubscribeEvent
-    public void onChunkLoad(ChunkEvent.Load event) {
-        World world = event.getChunk() == null ? null : event.getChunk().worldObj;
+    public void onChunkLoad(final ChunkEvent.Load event) {
+        Chunk chunk = event.getChunk();
+        final World world = chunk == null ? null : chunk.worldObj;
         if (world == null) {
             return;
         }
+        final int chunkX = chunk.xPosition;
+        final int chunkZ = chunk.zPosition;
         if (!world.isRemote) {
-            NetworkCache.invalidate(world);
+            NetworkCache.invalidateChunk(world, chunkX, chunkZ);
             return;
         }
-        int minX = event.getChunk().xPosition << 4;
-        int minZ = event.getChunk().zPosition << 4;
-        world.markBlockRangeForRenderUpdate(minX - 1, 0, minZ - 1, minX, 255, minZ + 16);
-        world.markBlockRangeForRenderUpdate(minX + 15, 0, minZ - 1, minX + 16, 255, minZ + 16);
-        world.markBlockRangeForRenderUpdate(minX - 1, 0, minZ - 1, minX + 16, 255, minZ);
-        world.markBlockRangeForRenderUpdate(minX - 1, 0, minZ + 15, minX + 16, 255, minZ + 16);
+        final int[] lastCoords = { Integer.MIN_VALUE, Integer.MIN_VALUE };
+        final Chunk[] lastChunk = { null };
+        ChunkBorderRedraw.markCableBorders((x, y, z) -> {
+            int cx = x >> 4;
+            int cz = z >> 4;
+            if (cx != lastCoords[0] || cz != lastCoords[1]) {
+                lastCoords[0] = cx;
+                lastCoords[1] = cz;
+                try {
+                    lastChunk[0] = world.getChunkFromChunkCoords(cx, cz);
+                } catch (Throwable ignored) {
+                    lastChunk[0] = null;
+                }
+            }
+            Chunk current = lastChunk[0];
+            if (current == null) {
+                return false;
+            }
+            Block block = current.getBlock(x & 15, y, z & 15);
+            return block instanceof BlockCable && BlockCable.hasCable(current.getBlockMetadata(x & 15, y, z & 15));
+        }, world::markBlockRangeForRenderUpdate, chunkX, chunkZ);
     }
 
     @SubscribeEvent
     public void onChunkUnload(ChunkEvent.Unload event) {
-        World world = event.getChunk() == null ? null : event.getChunk().worldObj;
+        Chunk chunk = event.getChunk();
+        World world = chunk == null ? null : chunk.worldObj;
         if (world != null && !world.isRemote) {
-            NetworkCache.invalidate(world);
+            NetworkCache.invalidateChunk(world, chunk.xPosition, chunk.zPosition);
         }
     }
 
