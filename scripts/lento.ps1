@@ -1,6 +1,6 @@
-param($Teste='RecipePreparerIncrementalTest')
+param($Teste='RecipePreparerIncrementalTest',$W='recipe-bar')
 $log="$PSScriptRoot\lento.log"
-Set-Location "$([Environment]::GetFolderPath('MyDocuments'))\Projetos\SuperCoolCalculator-Unofficial-Ports\.worktrees\recipe-bar\versions\1.7.10"
+Set-Location "$([Environment]::GetFolderPath('MyDocuments'))\Projetos\SuperCoolCalculator-Unofficial-Ports\.worktrees\$W\versions\1.7.10"
 foreach($k in 1..3){
   $cpu=(Get-CimInstance Win32_Processor).LoadPercentage
   & .\gradlew.bat cleanTest test --tests "*$Teste*" --console=plain *> $log; $cod=$LASTEXITCODE
