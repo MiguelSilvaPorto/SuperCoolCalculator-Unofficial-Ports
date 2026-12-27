@@ -23,30 +23,42 @@ public final class TerminalSearch {
 
     public enum SortMode {
 
-        COUNT("amount", "123"),
-        NAME("name", "A-Z"),
-        MOD("mod", "Mod"),
-        ID("id", "ID");
+        COUNT("amount"),
+        NAME("name"),
+        MOD("mod"),
+        ID("id"),
+        RECENT("recent");
 
         private final String key;
-        private final String shortLabel;
 
-        SortMode(String key, String shortLabel) {
+        SortMode(String key) {
             this.key = key;
-            this.shortLabel = shortLabel;
         }
 
         public String key() {
             return key;
         }
 
-        public String shortLabel() {
-            return shortLabel;
+        public String labelKey() {
+            return "scc.sort." + key;
         }
 
         public SortMode next() {
             SortMode[] values = values();
             return values[(ordinal() + 1) % values.length];
+        }
+
+        /** Returns the mode for a saved key, or null when it is unknown. */
+        public static SortMode byKey(String key) {
+            if (key == null) {
+                return null;
+            }
+            for (SortMode mode : values()) {
+                if (mode.key.equals(key)) {
+                    return mode;
+                }
+            }
+            return null;
         }
     }
 
@@ -130,7 +142,30 @@ public final class TerminalSearch {
         return result;
     }
 
+    public static List<TerminalEntry> filter(List<TerminalEntry> entries, String query, TerminalCategory category) {
+        TerminalCategory selected = category == null ? TerminalCategory.ALL : category;
+        if (selected == TerminalCategory.ALL) {
+            return filter(entries, query);
+        }
+        List<TerminalEntry> result = new ArrayList<TerminalEntry>();
+        if (entries == null) {
+            return result;
+        }
+        for (TerminalEntry entry : entries) {
+            if (entry != null && selected.matches(entry.getKey())
+                && matches(entry.getName(), entry.getModId(), query)) {
+                result.add(entry);
+            }
+        }
+        return result;
+    }
+
     public static List<TerminalEntry> sort(List<TerminalEntry> entries, final SortMode mode) {
+        return sort(entries, mode, null);
+    }
+
+    public static List<TerminalEntry> sort(List<TerminalEntry> entries, final SortMode mode,
+        final TerminalRecency recency) {
         List<TerminalEntry> result = new ArrayList<TerminalEntry>(
             entries == null ? Collections.<TerminalEntry>emptyList() : entries);
         final SortMode selected = mode == null ? SortMode.COUNT : mode;
@@ -178,6 +213,21 @@ public final class TerminalSearch {
                     int byCount = Long.compare(b.getCount(), a.getCount());
                     if (byCount != 0) {
                         return byCount;
+                    }
+                } else if (selected == SortMode.RECENT) {
+                    long recentA = recency == null ? 0L : recency.of(a.getKey());
+                    long recentB = recency == null ? 0L : recency.of(b.getKey());
+                    int byRecent = Long.compare(recentB, recentA);
+                    if (byRecent != 0) {
+                        return byRecent;
+                    }
+                    int byCount = Long.compare(b.getCount(), a.getCount());
+                    if (byCount != 0) {
+                        return byCount;
+                    }
+                    int byName = compareNames(a, b);
+                    if (byName != 0) {
+                        return byName;
                     }
                 } else {
                     int byName = compareNames(a, b);
@@ -231,5 +281,10 @@ public final class TerminalSearch {
 
     public static List<TerminalEntry> view(Map<ItemKey, Long> totals, String query, SortMode mode) {
         return sort(filter(entries(totals), query), mode);
+    }
+
+    public static List<TerminalEntry> view(Map<ItemKey, Long> totals, String query, SortMode mode,
+        TerminalCategory category, String modId, TerminalRecency recency) {
+        return sort(TerminalFilters.applyMod(filter(entries(totals), query, category), modId), mode, recency);
     }
 }

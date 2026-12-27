@@ -1,15 +1,20 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
  * Contains code adapted from Super Cool Calculator 1.7.3 by XxRonaldxX (MIT),
- * files client/screen/SccGui.java and client/screen/StarFx.java.
+ * files client/screen/SccGui.java, StarFx.java and SccButton.java.
  * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
@@ -363,5 +368,113 @@ public final class SccGui {
             return rest == 0L ? full + " x " + maxStack : full + " x " + maxStack + " + " + rest;
         }
         return "";
+    }
+
+    /** Draws a 14x14 chassis tab button as in the original rail. */
+    public static void tab(int x, int y, int width, int height, boolean selected, boolean hover) {
+        if (width < 6 || height < 6) {
+            rect(x, y, x + width, y + height, selected ? TAB_SEL_FLAT : CHASSIS_BOT);
+            return;
+        }
+        int top = hover ? lighten(CHASSIS_TOP, 0.3F) : CHASSIS_TOP;
+        int bottom = hover ? lighten(CHASSIS_BOT, 0.3F) : CHASSIS_BOT;
+        for (int row = 0; row < height; row++) {
+            int border = row != 0 && row != height - 1 ? 0 : 1;
+            float blend = height <= 1 ? 0.0F : (float) row / (height - 1);
+            rect(x + border, y + row, x + width - border, y + row + 1, blend(top, bottom, blend));
+        }
+        int edge = selected ? TAB_SEL_EDGE : CHASSIS_EDGE;
+        rect(x + 1, y, x + width - 1, y + 1, edge);
+        rect(x + 1, y + height - 1, x + width - 1, y + height, edge);
+        rect(x, y + 1, x + 1, y + height - 1, edge);
+        rect(x + width - 1, y + 1, x + width, y + height - 1, edge);
+        int highlight = selected ? TAB_SEL_HI : CHASSIS_HI;
+        rect(x + 2, y + 1, x + width - 2, y + 2, highlight);
+        rect(x + 1, y + 2, x + 2, y + height - 2, highlight);
+        rect(x + 2, y + height - 2, x + width - 2, y + height - 1, CHASSIS_LO);
+        rect(x + width - 2, y + 2, x + width - 1, y + height - 2, CHASSIS_LO);
+        rect(x + 2, y + 2, x + width - 2, y + height - 2, hover ? lighten(CHASSIS_PANEL, 0.16F) : CHASSIS_PANEL);
+        rect(x + 2, y + 2, x + width - 2, y + 3, CHASSIS_PANEL_SHADE);
+        rect(x + 2, y + 2, x + 3, y + height - 2, CHASSIS_PANEL_SHADE);
+        if (selected) {
+            rect(x + 3, y + 3, x + width - 2, y + height - 2, TAB_SEL_WASH);
+        }
+    }
+
+    public static boolean hasGlyph(String id) {
+        return id != null && glyphs().containsKey(id);
+    }
+
+    public static int glyphWidth(String id) {
+        String[] rows = id == null ? null : glyphs().get(id);
+        return rows == null || rows.length == 0 ? 0 : rows[0].length();
+    }
+
+    /** Draws a pixel glyph in the given box and color. */
+    public static void glyph(String id, int x, int y, int width, int height, int color) {
+        String[] rows = glyphs().get(id);
+        if (rows == null || rows.length == 0) {
+            return;
+        }
+        int left = x + (width - rows[0].length()) / 2;
+        int top = y + (height - rows.length) / 2;
+        for (int row = 0; row < rows.length; row++) {
+            String line = rows[row];
+            for (int column = 0; column < line.length(); column++) {
+                if (line.charAt(column) == '#') {
+                    rect(left + column, top + row, left + column + 1, top + row + 1, color);
+                }
+            }
+        }
+    }
+
+    public static void clickSound() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc != null && mc.getSoundHandler() != null) {
+            mc.getSoundHandler()
+                .playSound(PositionedSoundRecord.func_147674_a(new ResourceLocation("gui.button.press"), 1.0F));
+        }
+    }
+
+    private static Map<String, String[]> glyphs() {
+        return Glyphs.TABLE;
+    }
+
+    private static final class Glyphs {
+
+        private static final Map<String, String[]> TABLE = build();
+
+        private static Map<String, String[]> build() {
+            Map<String, String[]> map = new HashMap<String, String[]>();
+            map.put(
+                "sort",
+                new String[] { "...#....", "..###...", ".#####..", "........", "........", ".#####..", "..###...",
+                    "...#...." });
+            map.put(
+                "category",
+                new String[] { "###.###.", "###.###.", "###.###.", "........", "###.###.", "###.###.", "###.###.",
+                    "........" });
+            map.put(
+                "funnel",
+                new String[] { "########", ".######.", "..####..", "...##...", "...##...", "...##...", "...#....",
+                    "........" });
+            map.put(
+                "search",
+                new String[] { "..###...", ".#...#..", "#.....#.", "#.....#.", ".#...#..", "..###.#.", ".......#",
+                    "........" });
+            map.put(
+                "more",
+                new String[] { "........", "........", "........", "##.##.##", "##.##.##", "........", "........",
+                    "........" });
+            map.put(
+                "pin",
+                new String[] { "..####..", ".##..##.", ".##..##.", "..####..", ".######.", "...##...", "...##...",
+                    "....#..." });
+            map.put(
+                "cross",
+                new String[] { "........", ".#....#.", "..#..#..", "...##...", "...##...", "..#..#..", ".#....#.",
+                    "........" });
+            return map;
+        }
     }
 }

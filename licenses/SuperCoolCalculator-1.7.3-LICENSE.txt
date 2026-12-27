@@ -28,8 +28,22 @@ Code adapted (header in each file):
 - client/screen/StarFx.java  -> frame and section helpers in the same SccGui.java
 - client/screen/NetworkTerminalScreen.java, TerminalScreen.java, SearchBox.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
+- client/screen/TerminalBar.java, SccButton.java, SccIcons.java (button, tab, pin,
+  menu and glyph rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/TerminalBar.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java
+- client/screen/TerminalFilters.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalFilters.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/FilterWindow.java
+- client/screen/TerminalCategory.java, CategoryMenu.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalCategory.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/CategoryMenu.java
 - client/screen/SortMode.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalSearch.java
+- network/StockRecency.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalRecency.java
+- SccConfig.java (choice names, defaults and persisted keys)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
 - assets/scc/models/block/terminal.json
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/TerminalBlockRenderer.java
 

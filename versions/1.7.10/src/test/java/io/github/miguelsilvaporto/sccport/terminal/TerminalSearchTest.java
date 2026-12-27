@@ -10,7 +10,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
@@ -206,7 +209,32 @@ class TerminalSearchTest {
         assertEquals(TerminalSearch.SortMode.NAME, TerminalSearch.SortMode.COUNT.next());
         assertEquals(TerminalSearch.SortMode.MOD, TerminalSearch.SortMode.NAME.next());
         assertEquals(TerminalSearch.SortMode.ID, TerminalSearch.SortMode.MOD.next());
-        assertEquals(TerminalSearch.SortMode.COUNT, TerminalSearch.SortMode.ID.next());
+        assertEquals(TerminalSearch.SortMode.RECENT, TerminalSearch.SortMode.ID.next());
+        assertEquals(TerminalSearch.SortMode.COUNT, TerminalSearch.SortMode.RECENT.next());
+        assertEquals("amount", TerminalSearch.SortMode.COUNT.key());
+        assertEquals("name", TerminalSearch.SortMode.NAME.key());
+        assertEquals("mod", TerminalSearch.SortMode.MOD.key());
+        assertEquals("id", TerminalSearch.SortMode.ID.key());
+        assertEquals("recent", TerminalSearch.SortMode.RECENT.key());
+        assertEquals(TerminalSearch.SortMode.COUNT, TerminalSearch.SortMode.byKey("amount"));
+        assertEquals(TerminalSearch.SortMode.RECENT, TerminalSearch.SortMode.byKey("recent"));
+        assertEquals(null, TerminalSearch.SortMode.byKey("bad"));
+    }
+
+    @Test
+    void filtersByCategoryAndCombinesWithTheQueryAndModFilter() {
+        Item blockItem = new ItemBlock(new Block(Material.rock) {});
+        Item plain = new Item().setMaxStackSize(64);
+        TerminalEntry block = new TerminalEntry(key(blockItem, 0), 5L, "Iron Block", "minecraft");
+        TerminalEntry plainItem = new TerminalEntry(key(plain, 1), 4L, "Iron Food", "minecraft");
+        TerminalEntry otherMod = new TerminalEntry(key(blockItem, 2), 3L, "Iron Block", "othermod");
+        List<TerminalEntry> entries = Arrays.asList(block, plainItem, otherMod);
+        List<TerminalEntry> all = TerminalSearch.filter(entries, "iron", TerminalCategory.ALL);
+        assertEquals(3, all.size());
+        List<TerminalEntry> filtered = TerminalFilters
+            .applyMod(TerminalSearch.filter(entries, "iron", TerminalCategory.BLOCKS), "othermod");
+        assertEquals(1, filtered.size());
+        assertEquals(otherMod, filtered.get(0));
     }
 
     private static TerminalEntry entry(Item item, long count, int damage, String name, String modId) {
