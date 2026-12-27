@@ -1,4 +1,4 @@
-param([string]$Rev, [string[]]$Provas = @('ProvaPedido','ProvaCabos2','ProvaCliente6','ProvaFluido','ProvaFerramentas','ProvaEfeitos','ProvaTransfer','ProvaTransfer2','ProvaTerminais','ProvaCofreJogo','ProvaForja','ProvaMaquina','ProvaQuebra','ProvaFabricador','ProvaPecas','ProvaCeu','ProvaAbas','ProvaMelhoria','ProvaAngulos'))
+param([string]$Rev, [string[]]$Provas = @('ProvaPedido','ProvaCabos2','ProvaCliente6','ProvaFluido','ProvaFerramentas','ProvaEfeitos','ProvaTransfer','ProvaTransfer2','ProvaTerminais','ProvaCofreJogo','ProvaForja','ProvaMaquina','ProvaQuebra','ProvaFabricador','ProvaPecas','ProvaCeu','ProvaAbas','ProvaMelhoria','ProvaAngulos','ProvaArraste'))
 # Passa todos os robos do jogo na mesma versao, um atras do outro. So o resumo sai aqui; as fotos ficam em revisao\<robo>.
 $s = Split-Path $MyInvocation.MyCommand.Path; $v = "$Rev\versions\1.7.10"; $d = "$v\run\client\screenshots"; $ruins = @()
 "versao $(git -C $Rev log -1 --format='%h %s')"
