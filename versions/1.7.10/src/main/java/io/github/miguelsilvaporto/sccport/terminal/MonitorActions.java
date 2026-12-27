@@ -308,7 +308,7 @@ public final class MonitorActions {
     }
 
     private static void updateHeld(EntityPlayer player) {
-        if (player instanceof EntityPlayerMP) {
+        if (player instanceof EntityPlayerMP && ((EntityPlayerMP) player).playerNetServerHandler != null) {
             ((EntityPlayerMP) player).updateHeldItem();
         }
     }

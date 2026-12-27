@@ -89,7 +89,7 @@ public final class WirelessCraftingGridAccess implements CraftingGridAccess {
         writeGrid(bound, state);
         if (player != null && player.inventory != null) {
             player.inventory.markDirty();
-            if (player instanceof EntityPlayerMP) {
+            if (player instanceof EntityPlayerMP && ((EntityPlayerMP) player).playerNetServerHandler != null) {
                 ((EntityPlayerMP) player).updateHeldItem();
             }
         }
