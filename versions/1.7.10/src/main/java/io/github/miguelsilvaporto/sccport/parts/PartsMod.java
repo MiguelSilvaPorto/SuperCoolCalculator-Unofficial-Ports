@@ -30,6 +30,7 @@ public class PartsMod {
 
     public static final int GUI_INTERFACE = 0;
     public static final int GUI_REQUESTER = 1;
+    public static final int GUI_EMITTER = 2;
 
     @Mod.Instance(MODID)
     public static PartsMod instance;
@@ -41,6 +42,9 @@ public class PartsMod {
 
     public static BlockInterface blockInterface;
     public static BlockRequester blockRequester;
+    public static BlockRedstoneEmitter blockRedstoneEmitter;
+    public static BlockWallRedstoneEmitter blockWallRedstoneEmitter;
+    public static BlockToggleBus blockToggleBus;
 
     private static CreativeTabs tab() {
         return SccPort.tabStorage != null ? SccPort.tabStorage : CreativeTabs.tabMisc;
@@ -55,8 +59,21 @@ public class PartsMod {
 
         blockRequester = new BlockRequester();
         blockRequester.setCreativeTab(tab());
-        GameRegistry.registerBlock(blockRequester, "requester");
+        GameRegistry.registerBlock(blockRequester, ItemRequesterBlock.class, "requester");
         GameRegistry.registerTileEntity(TileEntityRequester.class, MODID + ":requester");
+
+        blockRedstoneEmitter = new BlockRedstoneEmitter();
+        blockRedstoneEmitter.setCreativeTab(tab());
+        GameRegistry.registerBlock(blockRedstoneEmitter, ItemEmitterBlock.class, "redstone_emitter");
+        blockWallRedstoneEmitter = new BlockWallRedstoneEmitter();
+        blockWallRedstoneEmitter.setCreativeTab(tab());
+        GameRegistry.registerBlock(blockWallRedstoneEmitter, ItemWallEmitterBlock.class, "wall_redstone_emitter");
+        GameRegistry.registerTileEntity(TileEntityRedstoneEmitter.class, MODID + ":emitter");
+
+        blockToggleBus = new BlockToggleBus();
+        blockToggleBus.setCreativeTab(tab());
+        GameRegistry.registerBlock(blockToggleBus, ItemToggleBusBlock.class, "toggle_bus");
+        GameRegistry.registerTileEntity(TileEntityToggleBus.class, MODID + ":toggle_bus");
 
         PartsNetwork.init();
         NetworkRegistry.INSTANCE.registerGuiHandler(instance, new PartsGuiHandler());

@@ -18,5 +18,9 @@ public final class PartsActions {
     public static final int REQUESTER_QUIET = 26;
     public static final int REQUESTER_TOGGLE_FLUID = 27;
 
+    public static final int EMITTER_SET_ITEM = 30;
+    public static final int EMITTER_SET_AMOUNT = 31;
+    public static final int EMITTER_SET_MODE = 32;
+
     private PartsActions() {}
 }

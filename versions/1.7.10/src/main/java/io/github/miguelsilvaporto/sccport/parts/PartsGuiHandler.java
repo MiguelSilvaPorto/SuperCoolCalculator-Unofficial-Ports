@@ -34,6 +34,12 @@ public final class PartsGuiHandler implements IGuiHandler {
             }
             return new RequesterMenu(player, world, x, y, z);
         }
+        if (id == PartsMod.GUI_EMITTER) {
+            if (!(world.getTileEntity(x, y, z) instanceof TileEntityRedstoneEmitter)) {
+                return null;
+            }
+            return new EmitterMenu(player, world, x, y, z);
+        }
         return null;
     }
 

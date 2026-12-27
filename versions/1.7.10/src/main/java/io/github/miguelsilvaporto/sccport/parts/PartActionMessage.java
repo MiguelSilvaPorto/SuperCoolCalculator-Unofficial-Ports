@@ -89,6 +89,8 @@ public final class PartActionMessage implements IMessage {
                     applyInterface((TileEntityInterface) tile, message);
                 } else if (tile instanceof TileEntityRequester) {
                     applyRequester((TileEntityRequester) tile, message);
+                } else if (tile instanceof TileEntityRedstoneEmitter) {
+                    applyEmitter((TileEntityRedstoneEmitter) tile, message);
                 }
             } catch (Throwable ignored) {
                 // An invalid action never changes anything.
@@ -138,6 +140,25 @@ public final class PartActionMessage implements IMessage {
                     tile.toggleFluid(row);
                     return;
                 default:
+            }
+        }
+
+        private static void applyEmitter(TileEntityRedstoneEmitter tile, PartActionMessage message) {
+            if (message.action == PartsActions.EMITTER_SET_ITEM) {
+                if (message.text == null || message.text.isEmpty()) {
+                    tile.setItem(null);
+                    return;
+                }
+                try {
+                    tile.setItem(
+                        io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec.decodeKey(message.text));
+                } catch (Throwable ignored) {
+                    // Malformed key leaves the item unchanged.
+                }
+            } else if (message.action == PartsActions.EMITTER_SET_AMOUNT) {
+                tile.setAmount(message.b);
+            } else if (message.action == PartsActions.EMITTER_SET_MODE) {
+                tile.setMode(message.a == 1 ? 1 : 0);
             }
         }
 
