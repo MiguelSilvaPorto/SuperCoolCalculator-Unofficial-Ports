@@ -27,22 +27,135 @@ public final class CraftRecipe {
     private final String machineType;
     private final Map<FluidKey, Long> fluidInputs;
     private final Map<FluidKey, Long> fluidOutputs;
+    private final int durationTicks;
+    private final long euPerTick;
+    private final List<ItemOutput> extraOutputs;
+    private final List<FluidOutput> fluidOutputChances;
+    private final String id;
+
+    /** One item result of a machine recipe with its chance in ten-thousandths (10000 = always). */
+    public static final class ItemOutput {
+
+        private final ItemKey item;
+        private final int count;
+        private final int chance;
+
+        public ItemOutput(ItemKey item, int count, int chance) {
+            if (item == null || item.getItem() == null) {
+                throw new IllegalArgumentException("output item");
+            }
+            if (count <= 0) {
+                throw new IllegalArgumentException("output count");
+            }
+            if (chance < 0 || chance > 10000) {
+                throw new IllegalArgumentException("output chance");
+            }
+            this.item = item;
+            this.count = count;
+            this.chance = chance;
+        }
+
+        public ItemKey getItem() {
+            return item;
+        }
+
+        public int getCount() {
+            return count;
+        }
+
+        /** Chance per run, 0..10000 where 10000 is guaranteed. */
+        public int getChance() {
+            return chance;
+        }
+    }
+
+    /** One fluid result of a machine recipe with its chance in ten-thousandths. */
+    public static final class FluidOutput {
+
+        private final FluidKey fluid;
+        private final long amount;
+        private final int chance;
+
+        public FluidOutput(FluidKey fluid, long amount, int chance) {
+            if (fluid == null || fluid.getFluid() == null) {
+                throw new IllegalArgumentException("output fluid");
+            }
+            if (amount <= 0L) {
+                throw new IllegalArgumentException("output fluid amount");
+            }
+            if (chance < 0 || chance > 10000) {
+                throw new IllegalArgumentException("output fluid chance");
+            }
+            this.fluid = fluid;
+            this.amount = amount;
+            this.chance = chance;
+        }
+
+        public FluidKey getFluid() {
+            return fluid;
+        }
+
+        public long getAmount() {
+            return amount;
+        }
+
+        public int getChance() {
+            return chance;
+        }
+    }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients) {
-        this(output, ingredients, null, null, null, null, null);
+        this(output, ingredients, null, null, null, null, null, 0, 0L, null, null, null);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers) {
-        this(output, ingredients, storedLeftovers, null, null, null, null);
+        this(output, ingredients, storedLeftovers, null, null, null, null, 0, 0L, null, null, null);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs) {
-        this(output, ingredients, storedLeftovers, machineType, tools, fluidInputs, null);
+        this(output, ingredients, storedLeftovers, machineType, tools, fluidInputs, null, 0, 0L, null, null, null);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs) {
+        this(
+            output,
+            ingredients,
+            storedLeftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            0,
+            0L,
+            null,
+            null,
+            null);
+    }
+
+    private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        int durationTicks, long euPerTick, List<ItemOutput> extraOutputs, List<FluidOutput> fluidOutputChances) {
+        this(
+            output,
+            ingredients,
+            storedLeftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            durationTicks,
+            euPerTick,
+            extraOutputs,
+            fluidOutputChances,
+            null);
+    }
+
+    private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        int durationTicks, long euPerTick, List<ItemOutput> extraOutputs, List<FluidOutput> fluidOutputChances,
+        String explicitId) {
         if (!ToolLogic.isValid(output)) {
             throw new IllegalArgumentException("recipe output must be a non-empty item stack");
         }
@@ -102,6 +215,49 @@ public final class CraftRecipe {
             }
         }
         this.fluidOutputs = Collections.unmodifiableMap(fluidOutputCopy);
+        this.durationTicks = Math.max(0, durationTicks);
+        this.euPerTick = Math.max(0L, euPerTick);
+        List<ItemOutput> extraCopies = new ArrayList<ItemOutput>();
+        if (extraOutputs != null) {
+            for (ItemOutput extra : extraOutputs) {
+                if (extra != null && extra.chance > 0) {
+                    extraCopies.add(extra);
+                }
+            }
+        }
+        this.extraOutputs = Collections.unmodifiableList(extraCopies);
+        List<FluidOutput> fluidOutputCopies = new ArrayList<FluidOutput>();
+        if (fluidOutputChances != null) {
+            for (FluidOutput fluidResult : fluidOutputChances) {
+                if (fluidResult != null && fluidResult.chance > 0) {
+                    fluidOutputCopies.add(fluidResult);
+                }
+            }
+        } else if (!fluidOutputCopy.isEmpty()) {
+            for (Map.Entry<FluidKey, Long> entry : fluidOutputCopy.entrySet()) {
+                fluidOutputCopies.add(
+                    new FluidOutput(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue(),
+                        10000));
+            }
+        } else if (fluidOutputs != null) {
+            for (Map.Entry<FluidKey, Long> entry : fluidOutputs.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue()
+                        .longValue() <= 0L) {
+                    continue;
+                }
+                fluidOutputCopies.add(
+                    new FluidOutput(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue(),
+                        10000));
+            }
+        }
+        this.fluidOutputChances = Collections.unmodifiableList(fluidOutputCopies);
         this.machineType = machineType == null || machineType.trim()
             .isEmpty() ? null : machineType.trim();
         if (storedLeftovers == null) {
@@ -116,6 +272,13 @@ public final class CraftRecipe {
             }
             this.leftovers = Collections.unmodifiableList(copies);
         }
+        String normalized = RecipeIdentity.normalizeId(explicitId);
+        this.id = normalized != null ? normalized : RecipeIdentity.contentId(this);
+    }
+
+    /** Stable recipe identity: explicit fingerprint or a hash of the canonical content. */
+    public String getId() {
+        return id;
     }
 
     /** Rebuilds a cached recipe without recomputing its leftovers again. */
@@ -130,6 +293,42 @@ public final class CraftRecipe {
 
     static CraftRecipe restoreMachine(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs) {
+        return restoreMachine(
+            output,
+            ingredients,
+            leftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            0,
+            0L,
+            null,
+            null);
+    }
+
+    static CraftRecipe restoreMachine(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        int durationTicks, long euPerTick, List<ItemOutput> extraOutputs, List<FluidOutput> fluidOutputChances) {
+        return restoreMachine(
+            output,
+            ingredients,
+            leftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            durationTicks,
+            euPerTick,
+            extraOutputs,
+            fluidOutputChances,
+            null);
+    }
+
+    static CraftRecipe restoreMachine(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        int durationTicks, long euPerTick, List<ItemOutput> extraOutputs, List<FluidOutput> fluidOutputChances,
+        String id) {
         return new CraftRecipe(
             output,
             ingredients,
@@ -137,7 +336,12 @@ public final class CraftRecipe {
             machineType,
             tools,
             fluidInputs,
-            fluidOutputs);
+            fluidOutputs,
+            durationTicks,
+            euPerTick,
+            extraOutputs,
+            fluidOutputChances,
+            id);
     }
 
     public static CraftRecipe of(ItemStack output, Ingredient... ingredients) {
@@ -146,6 +350,11 @@ public final class CraftRecipe {
 
     public static CraftRecipe of(ItemStack output, List<Ingredient> ingredients) {
         return new CraftRecipe(output, ingredients);
+    }
+
+    /** Table recipe with an explicit stable identity (cache fingerprint). */
+    public static CraftRecipe of(ItemStack output, List<Ingredient> ingredients, String id) {
+        return new CraftRecipe(output, ingredients, null, null, null, null, null, 0, 0L, null, null, id);
     }
 
     /** Machine recipe (furnace, Inscriber, GT or taught machine) with kept tools. */
@@ -163,11 +372,29 @@ public final class CraftRecipe {
     /** Machine recipe with consumed fluid inputs and expected fluid outputs. */
     public static CraftRecipe machine(ItemStack output, String machineType, List<Ingredient> tools,
         List<Ingredient> ingredients, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs) {
+        return machine(output, machineType, tools, ingredients, fluidInputs, fluidOutputs, 0, 0L, null, null);
+    }
+
+    /** Machine recipe with duration, EU/t and secondary (possibly chance) results. */
+    public static CraftRecipe machine(ItemStack output, String machineType, List<Ingredient> tools,
+        List<Ingredient> ingredients, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        int durationTicks, long euPerTick, List<ItemOutput> extraOutputs, List<FluidOutput> fluidOutputChances) {
         if (machineType == null || machineType.trim()
             .isEmpty()) {
             throw new IllegalArgumentException("machine type");
         }
-        return new CraftRecipe(output, ingredients, null, machineType, tools, fluidInputs, fluidOutputs);
+        return new CraftRecipe(
+            output,
+            ingredients,
+            null,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            durationTicks,
+            euPerTick,
+            extraOutputs,
+            fluidOutputChances);
     }
 
     private static List<ItemStack> findLeftovers(List<Ingredient> ingredients) {
@@ -236,9 +463,29 @@ public final class CraftRecipe {
         return fluidInputs;
     }
 
-    /** Fluid outputs produced per run, collected when present (empty for table recipes). */
+    /** Guaranteed fluid outputs produced per run (empty for table recipes). */
     public Map<FluidKey, Long> getFluidOutputs() {
         return fluidOutputs;
+    }
+
+    /** All item results besides the main output, with their chances (10000 = guaranteed). */
+    public List<ItemOutput> getChanceOutputs() {
+        return extraOutputs;
+    }
+
+    /** All fluid results with their chances (10000 = guaranteed). */
+    public List<FluidOutput> getChanceFluidOutputs() {
+        return fluidOutputChances;
+    }
+
+    /** Machine duration per run in ticks (0 when unknown). */
+    public int getDurationTicks() {
+        return durationTicks;
+    }
+
+    /** Machine energy per tick per run in EU (0 when unknown or not electric). */
+    public long getEuPerTick() {
+        return euPerTick;
     }
 
     /** Machine type of a machine recipe ({@link #isMachineRecipe()}); null for table recipes. */

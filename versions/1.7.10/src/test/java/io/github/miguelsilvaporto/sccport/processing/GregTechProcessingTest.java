@@ -66,12 +66,16 @@ class GregTechProcessingTest {
         set(recipe, "mHidden", Boolean.FALSE);
         set(recipe, "mFakeRecipe", Boolean.FALSE);
         set(recipe, "mSpecialValue", Integer.valueOf(0));
+        set(recipe, "mDuration", Integer.valueOf(100));
+        set(recipe, "mEUt", Integer.valueOf(24));
 
         TaughtRecipe taught = GregTechRecipes.convert(recipe, "gregtech:gt.recipe.extruder", "extruder");
         assertNotNull(taught, "the real GTRecipe is understood");
         assertEquals("gregtech:gt.recipe.extruder", taught.machineType());
         assertEquals(key(plate), taught.output());
         assertEquals(1, taught.outputCount());
+        assertEquals(100, taught.durationTicks());
+        assertEquals(24L, taught.euPerTick());
         assertEquals(1, taught.consumedPerRun(key(ingot)), "steel ingot is consumed");
         assertEquals(0L, taught.consumedPerRun(key(shape)), "shape is a tool, never consumed");
         assertEquals(0L, taught.consumedPerRun(key(circuit)), "circuit with size 0 is a tool");
@@ -88,6 +92,8 @@ class GregTechProcessingTest {
         assertNotNull(plannerRecipe);
         assertTrue(plannerRecipe.isMachineRecipe());
         assertEquals("gregtech:gt.recipe.extruder", plannerRecipe.getMachineType());
+        assertEquals(100, plannerRecipe.getDurationTicks());
+        assertEquals(24L, plannerRecipe.getEuPerTick());
         assertEquals(
             2,
             plannerRecipe.getTools()
@@ -150,9 +156,29 @@ class GregTechProcessingTest {
     public static final class GtTile {
 
         public final GtMeta meta = new GtMeta();
+        public long storedEu;
+        public long capacityEu;
+        public long inputVoltage;
+        public long inputAmperage = 1L;
 
         public Object getMetaTileEntity() {
             return meta;
+        }
+
+        public long getStoredEU() {
+            return storedEu;
+        }
+
+        public long getEUCapacity() {
+            return capacityEu;
+        }
+
+        public long getInputVoltage() {
+            return inputVoltage;
+        }
+
+        public long getInputAmperage() {
+            return inputAmperage;
         }
     }
 
@@ -256,6 +282,22 @@ class GregTechProcessingTest {
         public boolean isItemValidForSlot(int index, ItemStack stack) {
             return true;
         }
+    }
+
+    @Test
+    void machineTargetReportsVoltageAndPowerToThePlanner() {
+        GtTile tile = new GtTile();
+        GregTechMachineTarget target = GregTechMachineTarget.wrap(tile, "gt@power");
+        assertNotNull(target);
+        assertEquals(32L, target.voltage(), "unknown voltage defaults to LV");
+        assertTrue(target.powered(), "unknown power defaults to powered");
+        tile.capacityEu = 1000L;
+        tile.inputVoltage = 128L;
+        tile.storedEu = 0L;
+        assertEquals(128L, target.voltage());
+        assertFalse(target.powered(), "an empty buffer is a machine without power");
+        tile.storedEu = 100L;
+        assertTrue(target.powered());
     }
 
     @Test

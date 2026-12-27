@@ -53,16 +53,38 @@ public final class MachineRecipes {
             return null;
         }
         java.util.Map<FluidKey, Long> fluidOutputs = new LinkedHashMap<FluidKey, Long>();
+        List<CraftRecipe.FluidOutput> fluidOutputChances = new ArrayList<CraftRecipe.FluidOutput>();
         for (RecipeFluid fluid : recipe.fluidOutputs()) {
-            Long current = fluidOutputs.get(fluid.fluid());
-            fluidOutputs
-                .put(fluid.fluid(), Long.valueOf((current == null ? 0L : current.longValue()) + fluid.amount()));
+            if (fluid.chance() >= RecipeFluid.FULL_CHANCE) {
+                Long current = fluidOutputs.get(fluid.fluid());
+                fluidOutputs
+                    .put(fluid.fluid(), Long.valueOf((current == null ? 0L : current.longValue()) + fluid.amount()));
+            }
+            if (fluid.chance() > 0) {
+                fluidOutputChances.add(new CraftRecipe.FluidOutput(fluid.fluid(), fluid.amount(), fluid.chance()));
+            }
+        }
+        List<CraftRecipe.ItemOutput> extraOutputs = new ArrayList<CraftRecipe.ItemOutput>();
+        for (RecipeByproduct byproduct : recipe.byproducts()) {
+            if (byproduct.chance() > 0) {
+                extraOutputs.add(new CraftRecipe.ItemOutput(byproduct.item(), byproduct.count(), byproduct.chance()));
+            }
         }
         String machineType = recipe.machineType() == null || recipe.machineType()
             .isEmpty() ? TaughtRecipe.ANY_MACHINE : recipe.machineType();
         ItemStack output = recipe.output()
             .toStack(Math.max(1, recipe.outputCount()));
-        return CraftRecipe.machine(output, machineType, tools, ingredients, fluids, fluidOutputs);
+        return CraftRecipe.machine(
+            output,
+            machineType,
+            tools,
+            ingredients,
+            fluids,
+            fluidOutputs,
+            recipe.durationTicks(),
+            recipe.euPerTick(),
+            extraOutputs,
+            fluidOutputChances);
     }
 
     /**
@@ -125,15 +147,36 @@ public final class MachineRecipes {
             return null;
         }
         List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
-        for (java.util.Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
-            .entrySet()) {
-            long amount = entry.getValue() == null ? 0L
-                : entry.getValue()
-                    .longValue();
-            while (amount > 0L) {
-                int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
-                fluidOutputs.add(new RecipeFluid(entry.getKey(), chunk));
-                amount -= chunk;
+        if (!recipe.getChanceFluidOutputs()
+            .isEmpty()) {
+            for (CraftRecipe.FluidOutput fluidOutput : recipe.getChanceFluidOutputs()) {
+                long amount = fluidOutput.getAmount();
+                while (amount > 0L) {
+                    int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
+                    fluidOutputs.add(new RecipeFluid(fluidOutput.getFluid(), chunk, fluidOutput.getChance()));
+                    amount -= chunk;
+                }
+            }
+        } else {
+            for (java.util.Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
+                .entrySet()) {
+                long amount = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
+                while (amount > 0L) {
+                    int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
+                    fluidOutputs.add(new RecipeFluid(entry.getKey(), chunk));
+                    amount -= chunk;
+                }
+            }
+        }
+        List<RecipeByproduct> byproducts = new ArrayList<RecipeByproduct>();
+        for (CraftRecipe.ItemOutput extra : recipe.getChanceOutputs()) {
+            int count = extra.getCount();
+            while (count > 0) {
+                int chunk = Math.min(RecipeByproduct.MAX_COUNT, count);
+                byproducts.add(new RecipeByproduct(extra.getItem(), chunk, extra.getChance()));
+                count -= chunk;
             }
         }
         ItemStack output = recipe.getOutput();
@@ -149,9 +192,11 @@ public final class MachineRecipes {
             output.stackSize,
             list,
             fluids,
-            null,
+            byproducts.isEmpty() ? null : byproducts,
             fluidOutputs,
-            false);
+            false,
+            recipe.getDurationTicks(),
+            recipe.getEuPerTick());
     }
 
 }

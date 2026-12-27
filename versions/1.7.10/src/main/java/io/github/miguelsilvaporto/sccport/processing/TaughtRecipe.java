@@ -39,21 +39,41 @@ public final class TaughtRecipe {
     private final boolean reversed;
     private final ItemKey output;
     private final int outputCount;
+    private final int durationTicks;
+    private final long euPerTick;
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients) {
-        this(id, machineType, output, outputCount, ingredients, null, null, false);
+        this(id, machineType, output, outputCount, ingredients, null, null, null, false, 0, 0L);
     }
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
         boolean reversed) {
-        this(id, machineType, output, outputCount, ingredients, fluidIngredients, byproducts, null, reversed);
+        this(id, machineType, output, outputCount, ingredients, fluidIngredients, byproducts, null, reversed, 0, 0L);
     }
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
         List<RecipeFluid> fluidOutputs, boolean reversed) {
+        this(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            0,
+            0L);
+    }
+
+    /** Full machine recipe with GregTech duration ticks and EU/t (0 when unknown). */
+    public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
+        List<RecipeFluid> fluidOutputs, boolean reversed, int durationTicks, long euPerTick) {
         if (id == null || id.trim()
             .isEmpty()) {
             id = "recipe";
@@ -113,6 +133,8 @@ public final class TaughtRecipe {
         this.reversed = reversed;
         this.output = output;
         this.outputCount = outputCount;
+        this.durationTicks = Math.max(0, durationTicks);
+        this.euPerTick = Math.max(0L, euPerTick);
     }
 
     public static TaughtRecipe of(String id, String machineType, ItemStack output, List<RecipeIngredient> ingredients) {
@@ -140,6 +162,16 @@ public final class TaughtRecipe {
 
     public int outputCount() {
         return outputCount;
+    }
+
+    /** Duration of one run in ticks (0 when unknown). */
+    public int durationTicks() {
+        return durationTicks;
+    }
+
+    /** Energy used per tick during one run (0 when unknown or free). */
+    public long euPerTick() {
+        return euPerTick;
     }
 
     public List<RecipeIngredient> ingredients() {

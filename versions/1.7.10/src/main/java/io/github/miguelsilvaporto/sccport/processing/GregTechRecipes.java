@@ -268,6 +268,8 @@ public final class GregTechRecipes {
                 + Integer.toHexString(System.identityHashCode(recipe))
                 + ":"
                 + outputIndex;
+            int duration = Math.max(0, intField(recipe, "mDuration", 0));
+            long euPerTick = Math.max(0L, (long) intField(recipe, "mEUt", 0));
             return new TaughtRecipe(
                 id,
                 machineType,
@@ -277,7 +279,9 @@ public final class GregTechRecipes {
                 fluidInputs,
                 byproducts,
                 fluidOutputs,
-                false);
+                false,
+                duration,
+                euPerTick);
         } catch (Throwable ignored) {
             return null;
         }
@@ -365,7 +369,8 @@ public final class GregTechRecipes {
                 continue;
             }
             FluidStack stack = (FluidStack) value;
-            if (stack.getFluid() == null || stack.amount <= 0 || chanceOf(chances, i) <= 0) {
+            int chance = chanceOf(chances, i);
+            if (stack.getFluid() == null || stack.amount <= 0 || chance <= 0) {
                 continue;
             }
             if (stack.amount > RecipeFluid.MAX_AMOUNT) {
@@ -373,7 +378,7 @@ public final class GregTechRecipes {
             }
             FluidKey key = FluidKey.of(stack);
             if (key != null) {
-                result.add(new RecipeFluid(key, stack.amount));
+                result.add(new RecipeFluid(key, stack.amount, Math.min(RecipeFluid.FULL_CHANCE, chance)));
             }
         }
         return result;

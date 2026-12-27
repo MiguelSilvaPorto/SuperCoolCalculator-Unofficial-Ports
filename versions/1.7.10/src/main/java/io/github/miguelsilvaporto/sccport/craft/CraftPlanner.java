@@ -49,28 +49,40 @@ public final class CraftPlanner {
     private final List<ItemKey> preferred;
     private final Map<ItemKey, Long> seedStock;
     private final Set<ItemKey> machineTools;
+    private final RecipeChoices choices;
+    private final PlanEnvironment environment;
     private final BooleanSupplier cancelled;
     private final Map<ItemKey, List<CraftRecipe>> recipeCache = new HashMap<ItemKey, List<CraftRecipe>>();
+    private final Map<ItemKey, List<CraftRecipe>> choiceRecipeCache = new HashMap<ItemKey, List<CraftRecipe>>();
+    private final Map<Ingredient, RecipeChoices.IngredientChoice> ingredientChoiceCache = new IdentityHashMap<Ingredient, RecipeChoices.IngredientChoice>();
     private final Map<ItemKey, List<CraftRecipe>> outputMatchCache = new HashMap<ItemKey, List<CraftRecipe>>();
     private final Map<ItemKey, ToolKind> toolKindCache = new HashMap<ItemKey, ToolKind>();
     private final Map<ItemKey, TemplateInfo> templateCache = new HashMap<ItemKey, TemplateInfo>();
     private final Map<CraftRecipe, ItemKey> soleInputCache = new IdentityHashMap<CraftRecipe, ItemKey>();
     private final Map<CraftRecipe, Boolean> detourCache = new IdentityHashMap<CraftRecipe, Boolean>();
+    private final Map<CraftRecipe, String> recipeSignatureCache = new IdentityHashMap<CraftRecipe, String>();
     private final ToolWear toolWear = new ToolWear();
     private final Map<MemoKey, CachedOutcome> memo = new HashMap<MemoKey, CachedOutcome>();
+    private final Map<ItemKey, Boolean> toolItemCache = new HashMap<ItemKey, Boolean>();
+    private final Map<ItemKey, Double> materialValueCache = new HashMap<ItemKey, Double>();
+    private final Map<FluidKey, Double> fluidWeightCache = new HashMap<FluidKey, Double>();
+    private final Set<ItemKey> materialValueActive = new HashSet<ItemKey>();
     private Map<ItemKey, Long> initialStock = Collections.emptyMap();
     private Map<Item, List<ItemKey>> stockKeysByItem = Collections.emptyMap();
     private long visited;
     private long visitLimit = MAX_VISITED_NODES;
 
     private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred,
-        Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, BooleanSupplier cancelled) {
+        Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, RecipeChoices choices, PlanEnvironment environment,
+        BooleanSupplier cancelled) {
         this.source = source;
         this.fluidStore = fluidStore;
         this.fluidOption = fluidOption;
         this.preferred = preferred;
         this.seedStock = seedStock;
         this.machineTools = machineTools;
+        this.choices = choices == null ? RecipeChoices.NONE : choices;
+        this.environment = environment == null ? PlanEnvironment.DEFAULT : environment;
         this.cancelled = cancelled;
     }
 
@@ -115,13 +127,128 @@ public final class CraftPlanner {
             preferredItems,
             seedStock,
             machineTools,
-            null);
+            PlanEnvironment.DEFAULT);
     }
 
     /** Same planning with a cancellation check; a cancelled search throws CancellationException. */
     public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
         FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
         Set<ItemKey> machineTools, BooleanSupplier cancellation) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            RecipeChoices.NONE,
+            PlanEnvironment.DEFAULT,
+            cancellation);
+    }
+
+    /** Planning with fixed player recipe and ingredient choices. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, RecipeChoices recipeChoices) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            recipeChoices,
+            PlanEnvironment.DEFAULT,
+            null);
+    }
+
+    /** Fixed choices with a cancellation check. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, RecipeChoices recipeChoices, BooleanSupplier cancellation) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            recipeChoices,
+            PlanEnvironment.DEFAULT,
+            cancellation);
+    }
+
+    /** Same planning with machine/crafter availability and costing; uses no cancellation. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, PlanEnvironment environment) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            RecipeChoices.NONE,
+            environment,
+            null);
+    }
+
+    /** Environment with a cancellation check. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, PlanEnvironment environment, BooleanSupplier cancellation) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            RecipeChoices.NONE,
+            environment,
+            cancellation);
+    }
+
+    /** Environment together with fixed choices, without cancellation. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, RecipeChoices recipeChoices, PlanEnvironment environment) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            recipeChoices,
+            environment,
+            null);
+    }
+
+    /** Full planning call with fixed choices, environment and cancellation. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, RecipeChoices recipeChoices, PlanEnvironment environment,
+        BooleanSupplier cancellation) {
         if (!ToolLogic.isValid(target)) {
             throw new IllegalArgumentException("target must be a non-empty item stack");
         }
@@ -181,6 +308,8 @@ public final class CraftPlanner {
             Collections.unmodifiableList(preferred),
             Collections.unmodifiableMap(seeds),
             Collections.unmodifiableSet(heldTools),
+            recipeChoices,
+            environment,
             cancellation);
         return planner.run(targetKey, amount, stock);
     }
@@ -336,6 +465,17 @@ public final class CraftPlanner {
                 .isEmpty())) {
             return null;
         }
+        for (CraftStep normalStep : normal.getSteps()) {
+            CraftRecipe normalRecipe = normalStep.getRecipe();
+            if (normalRecipe == null || !normalRecipe.getChanceOutputs()
+                .isEmpty()
+                || !normalRecipe.getChanceFluidOutputs()
+                    .isEmpty()
+                || !normalRecipe.getLeftovers()
+                    .isEmpty()) {
+                return null;
+            }
+        }
         Map<ItemKey, Integer> indexes = new LinkedHashMap<ItemKey, Integer>();
         List<ItemKey> keys = new ArrayList<ItemKey>();
         indexes.put(targetKey, Integer.valueOf(0));
@@ -345,7 +485,7 @@ public final class CraftPlanner {
         while (cursor < keys.size()) {
             checkCancelled();
             ItemKey key = keys.get(cursor++);
-            List<CraftRecipe> recipes = recipesFor(key);
+            List<CraftRecipe> recipes = recipesForChoice(key);
             if (recipes == null) {
                 continue;
             }
@@ -353,12 +493,15 @@ public final class CraftPlanner {
                 checkCancelled();
                 if (recipe == null || !key.equals(recipe.getOutputKey())
                     || recipe.getOutputCount() <= 0
-                    || recipe.isMachineRecipe()
                     || !recipe.getTools()
                         .isEmpty()
                     || !recipe.getFluidInputs()
                         .isEmpty()
                     || !recipe.getFluidOutputs()
+                        .isEmpty()
+                    || !recipe.getChanceOutputs()
+                        .isEmpty()
+                    || !recipe.getChanceFluidOutputs()
                         .isEmpty()
                     || !recipe.getLeftovers()
                         .isEmpty()
@@ -367,6 +510,10 @@ public final class CraftPlanner {
                         .isEmpty()
                     || recipe.getIngredients()
                         .size() > EXACT_MAX_SLOTS) {
+                    continue;
+                }
+                if (recipe.isMachineRecipe() && environment
+                    .machineTiming(recipe.getMachineType(), recipe.getDurationTicks(), recipe.getEuPerTick()) == null) {
                     continue;
                 }
                 Map<ItemKey, Integer> needs = new LinkedHashMap<ItemKey, Integer>();
@@ -428,6 +575,12 @@ public final class CraftPlanner {
             exact.recipe = draft.recipe;
             exact.outputIndex = draft.outputIndex;
             exact.outputCount = draft.outputCount;
+            if (draft.recipe.isMachineRecipe()) {
+                exact.machineTiming = environment.machineTiming(
+                    draft.recipe.getMachineType(),
+                    draft.recipe.getDurationTicks(),
+                    draft.recipe.getEuPerTick());
+            }
             exact.needs = new int[keyCount];
             for (Map.Entry<ItemKey, Integer> entry : draft.needs.entrySet()) {
                 exact.needs[indexes.get(entry.getKey())
@@ -461,7 +614,20 @@ public final class CraftPlanner {
         PriorityQueue<ExactNode> queue = new PriorityQueue<ExactNode>();
         Set<String> visited = new HashSet<String>();
         int serial = 0;
-        ExactNode start = new ExactNode(startStock, startProduced, reserved, 0L, 0, null, -1, 0, serial++);
+        double reservedMaterial = (double) reserved * itemWeight(keys.get(0));
+        ExactNode start = new ExactNode(
+            startStock,
+            startProduced,
+            reservedMaterial,
+            reserved,
+            0.0D,
+            0.0D,
+            0L,
+            0,
+            null,
+            -1,
+            0,
+            serial++);
         queue.add(start);
         visited.add(exactStateKey(startStock, startProduced));
         ExactNode goal = null;
@@ -492,7 +658,8 @@ public final class CraftPlanner {
                 for (int times = 1; times <= maxTimes; times++) {
                     int[] stock = node.stock.clone();
                     int[] produced = node.produced.clone();
-                    long material = node.material;
+                    double material = node.material;
+                    long materialItems = node.materialItems;
                     boolean enough = true;
                     for (int k = 0; k < keyCount; k++) {
                         int needCount = recipe.needs[k] * times;
@@ -504,7 +671,8 @@ public final class CraftPlanner {
                         needCount -= fromProduced;
                         int fromStock = Math.min(stock[k], needCount);
                         stock[k] -= fromStock;
-                        material += fromStock;
+                        material += (double) fromStock * itemWeight(keys.get(k));
+                        materialItems += fromStock;
                         if (fromStock < needCount) {
                             enough = false;
                             break;
@@ -525,11 +693,23 @@ public final class CraftPlanner {
                     if (++seen > EXACT_MAX_STATES * 4) {
                         return null;
                     }
+                    double addedTime;
+                    double addedEnergy;
+                    if (recipe.machineTiming != null) {
+                        addedTime = recipe.machineTiming.getTicksPerRun() * (double) times;
+                        addedEnergy = recipe.machineTiming.getEnergyPerRun() * (double) times;
+                    } else {
+                        addedTime = environment.tableTicks((long) times);
+                        addedEnergy = 0.0D;
+                    }
                     queue.add(
                         new ExactNode(
                             stock,
                             produced,
                             material,
+                            materialItems,
+                            node.timeTicks + addedTime,
+                            node.energyEu + addedEnergy,
                             node.crafts + times,
                             node.steps + 1,
                             node,
@@ -601,11 +781,14 @@ public final class CraftPlanner {
         }
         decrement(produced, targetKey, need);
         addMap(produced, targetKey, amount);
-        long exactMaterial = 0L;
-        for (Long value : taken.values()) {
-            exactMaterial += value.longValue();
+        double exactMaterial = 0.0D;
+        for (Map.Entry<ItemKey, Long> entry : taken.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null && !isToolItem(entry.getKey())) {
+                exactMaterial += (double) entry.getValue()
+                    .longValue() * itemWeight(entry.getKey());
+            }
         }
-        if (exactMaterial != goal.material) {
+        if (Math.abs(exactMaterial - goal.material) > 1e-9D * Math.max(1.0D, Math.abs(goal.material))) {
             return null;
         }
         CraftPlan exactPlan = new CraftPlan(
@@ -623,19 +806,54 @@ public final class CraftPlanner {
         if (!normal.isPossible()) {
             return exactPlan;
         }
-        long normalMaterial = 0L;
-        for (Long value : normal.getItemsTaken()
-            .values()) {
-            normalMaterial += value.longValue();
+        double normalMaterial = 0.0D;
+        for (Map.Entry<ItemKey, Long> entry : normal.getItemsTaken()
+            .entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null && !isToolItem(entry.getKey())) {
+                normalMaterial += (double) entry.getValue()
+                    .longValue() * itemWeight(entry.getKey());
+            }
         }
+        double normalTime = 0.0D;
+        double normalEnergy = 0.0D;
         long normalCrafts = 0L;
         for (CraftStep step : normal.getSteps()) {
             normalCrafts += step.getTimes();
+            CraftRecipe recipe = step.getRecipe();
+            if (recipe.isMachineRecipe()) {
+                PlanEnvironment.MachineTiming timing = environment
+                    .machineTiming(recipe.getMachineType(), recipe.getDurationTicks(), recipe.getEuPerTick());
+                if (timing == null) {
+                    return null;
+                }
+                normalTime += timing.getTicksPerRun() * (double) step.getTimes();
+                normalEnergy += timing.getEnergyPerRun() * (double) step.getTimes();
+            } else {
+                normalTime += environment.tableTicks(step.getTimes());
+            }
         }
         int normalSteps = normal.getSteps()
             .size();
-        if (exactMaterial != normalMaterial) {
+        if (!closeCost(exactMaterial, normalMaterial)) {
             return exactMaterial < normalMaterial ? exactPlan : null;
+        }
+        long exactTakenItems = 0L;
+        for (Long value : taken.values()) {
+            exactTakenItems += value == null ? 0L : value.longValue();
+        }
+        long normalTakenItems = 0L;
+        for (Long value : normal.getItemsTaken()
+            .values()) {
+            normalTakenItems += value == null ? 0L : value.longValue();
+        }
+        if (exactTakenItems != normalTakenItems) {
+            return exactTakenItems < normalTakenItems ? exactPlan : null;
+        }
+        if (!closeCost(goal.timeTicks, normalTime)) {
+            return goal.timeTicks < normalTime ? exactPlan : null;
+        }
+        if (!closeCost(goal.energyEu, normalEnergy)) {
+            return goal.energyEu < normalEnergy ? exactPlan : null;
         }
         if (crafts != normalCrafts) {
             return crafts < normalCrafts ? exactPlan : null;
@@ -649,6 +867,18 @@ public final class CraftPlanner {
     private ItemKey exactIngredientKey(Ingredient ingredient) {
         if (ingredient == null) {
             return null;
+        }
+        RecipeChoices.IngredientChoice fixed = fixedIngredientChoice(ingredient);
+        if (fixed != null && fixed.isItem()) {
+            ItemKey chosen = fixed.getItem();
+            if (!ingredientAccepts(ingredient, chosen)) {
+                return null;
+            }
+            TemplateInfo info = templateInfo(chosen.toStack(1));
+            if (info.fluidInfo != null || info.kind != null || info.toolStack) {
+                return null;
+            }
+            return chosen;
         }
         List<ItemStack> templates = ingredient.accepted();
         if (templates.isEmpty()) {
@@ -704,13 +934,25 @@ public final class CraftPlanner {
         int outputIndex;
         int outputCount;
         int[] needs;
+        PlanEnvironment.MachineTiming machineTiming;
+    }
+
+    private static boolean closeCost(double first, double second) {
+        if (first == second) {
+            return true;
+        }
+        double scale = Math.max(1.0D, Math.max(Math.abs(first), Math.abs(second)));
+        return Math.abs(first - second) <= 1e-12D * scale;
     }
 
     private static final class ExactNode implements Comparable<ExactNode> {
 
         final int[] stock;
         final int[] produced;
-        final long material;
+        final double material;
+        final long materialItems;
+        final double timeTicks;
+        final double energyEu;
         final long crafts;
         final int steps;
         final ExactNode prev;
@@ -718,11 +960,14 @@ public final class CraftPlanner {
         final int times;
         final int serial;
 
-        ExactNode(int[] stock, int[] produced, long material, long crafts, int steps, ExactNode prev, int recipeIndex,
-            int times, int serial) {
+        ExactNode(int[] stock, int[] produced, double material, long materialItems, double timeTicks, double energyEu,
+            long crafts, int steps, ExactNode prev, int recipeIndex, int times, int serial) {
             this.stock = stock;
             this.produced = produced;
             this.material = material;
+            this.materialItems = materialItems;
+            this.timeTicks = timeTicks;
+            this.energyEu = energyEu;
             this.crafts = crafts;
             this.steps = steps;
             this.prev = prev;
@@ -733,8 +978,17 @@ public final class CraftPlanner {
 
         @Override
         public int compareTo(ExactNode other) {
-            if (material != other.material) {
+            if (!closeCost(material, other.material)) {
                 return material < other.material ? -1 : 1;
+            }
+            if (materialItems != other.materialItems) {
+                return materialItems < other.materialItems ? -1 : 1;
+            }
+            if (!closeCost(timeTicks, other.timeTicks)) {
+                return timeTicks < other.timeTicks ? -1 : 1;
+            }
+            if (!closeCost(energyEu, other.energyEu)) {
+                return energyEu < other.energyEu ? -1 : 1;
             }
             if (crafts != other.crafts) {
                 return crafts < other.crafts ? -1 : 1;
@@ -813,7 +1067,7 @@ public final class CraftPlanner {
         int baseSteps = state.steps.size();
         Map<ItemKey, Long> baseMissing = state.missingItems;
         Map<FluidKey, Long> baseMissingFluids = state.missingFluids;
-        List<CraftRecipe> recipes = recipesFor(key);
+        List<CraftRecipe> recipes = recipesForChoice(key);
         State bestState = null;
         Quality bestQuality = null;
         boolean attempted = false;
@@ -845,6 +1099,14 @@ public final class CraftPlanner {
                 if (selfPerRun > 0L && netGain <= 0L) {
                     continue;
                 }
+                PlanEnvironment.MachineTiming machineTiming = null;
+                if (machine) {
+                    machineTiming = environment
+                        .machineTiming(recipe.getMachineType(), recipe.getDurationTicks(), recipe.getEuPerTick());
+                    if (machineTiming == null) {
+                        continue;
+                    }
+                }
                 attempted = true;
                 if (state.steps.size() >= MAX_STEPS) {
                     sawLimit = true;
@@ -872,16 +1134,24 @@ public final class CraftPlanner {
                     }
                     if (!failed) {
                         for (Ingredient tool : recipe.getTools()) {
-                            if (toolAvailable(trial, tool)) {
+                            RecipeChoices.IngredientChoice fixedTool = fixedIngredientChoice(tool);
+                            if (fixedTool != null && fixedTool.isItem()
+                                && !ingredientAccepts(tool, fixedTool.getItem())) {
+                                missingMachineTool = fixedTool.getItem();
+                                failed = true;
+                                break;
+                            }
+                            if (toolAvailableForChoice(trial, tool)) {
                                 continue;
                             }
                             ItemKey toolKey = representativeToolKey(tool);
                             if (toolKey == null) {
-                                missingMachineTool = firstToolKey(tool);
+                                missingMachineTool = fixedTool != null && fixedTool.isItem() ? fixedTool.getItem()
+                                    : firstToolKey(tool);
                                 failed = true;
                                 break;
                             }
-                            Outcome toolOutcome = ensureAvailable(trial, toolKey, 1L, depth + 1);
+                            Outcome toolOutcome = supplyMachineTool(trial, tool, toolKey, depth + 1);
                             if (!toolOutcome.isSuccess()) {
                                 failed = true;
                                 Failure failure = toolOutcome.failure;
@@ -963,6 +1233,13 @@ public final class CraftPlanner {
                         continue;
                     }
                     addProduced(trial, key, outTotal);
+                    addRecipeReturns(trial, recipe, times);
+                    if (machine && machineTiming != null) {
+                        trial.timeTicks += machineTiming.getTicksPerRun() * (double) times;
+                        trial.energyEu += machineTiming.getEnergyPerRun() * (double) times;
+                    } else {
+                        trial.timeTicks += environment.tableTicks(times);
+                    }
                     CraftStep step = new CraftStep(
                         recipe,
                         times,
@@ -1063,6 +1340,76 @@ public final class CraftPlanner {
         return Outcome.success(next, new Contribution());
     }
 
+    /** Supplies one kept machine tool, trying every concrete tool variant/craft recipe. */
+    private Outcome supplyMachineTool(State base, Ingredient tool, ItemKey fallbackKey, int depth) {
+        checkCancelled();
+        RecipeChoices.IngredientChoice fixedTool = fixedIngredientChoice(tool);
+        List<ItemStack> acceptedTemplates = tool.accepted();
+        if (fixedTool != null && fixedTool.isItem()) {
+            if (!ingredientAccepts(tool, fixedTool.getItem())) {
+                State next = base.copy();
+                addMissingItem(next, fixedTool.getItem(), 1L);
+                return Outcome.success(next, new Contribution());
+            }
+            acceptedTemplates = Collections.singletonList(
+                fixedTool.getItem()
+                    .toStack(1));
+        }
+        LinkedHashSet<ItemKey> candidates = new LinkedHashSet<ItemKey>();
+        for (ItemStack accepted : acceptedTemplates) {
+            checkCancelled();
+            ItemKey direct = ItemKey.of(accepted);
+            if (direct != null) {
+                candidates.add(direct);
+            }
+            List<CraftRecipe> recipes = recipesMatchingChoice(accepted);
+            if (recipes != null) {
+                for (CraftRecipe recipe : recipes) {
+                    if (recipe == null || recipe.getOutputCount() <= 0) {
+                        continue;
+                    }
+                    ItemKey output = recipe.getOutputKey();
+                    if (output != null && RecipeSource.patternMatches(accepted, output)) {
+                        candidates.add(output);
+                    }
+                }
+            }
+        }
+        if (candidates.isEmpty() && fallbackKey != null) {
+            candidates.add(fallbackKey);
+        }
+        if (candidates.isEmpty()) {
+            return Outcome.failure(Failure.cycle());
+        }
+        Choice choice = new Choice(base);
+        for (ItemKey candidate : candidates) {
+            checkCancelled();
+            State trial = base.copy();
+            long beforeProduced = countOf(trial.produced, candidate);
+            double beforeRaw = trial.rawCost;
+            Outcome ensured = ensureAvailable(trial, candidate, 1L, depth);
+            if (!ensured.isSuccess()) {
+                choice.consider(ensured);
+                continue;
+            }
+            trial = ensured.state;
+            double delta = trial.rawCost - beforeRaw;
+            long producedCopies = countOf(trial.produced, candidate) - beforeProduced;
+            double perTool;
+            if (delta > 0.0D && producedCopies > 0L) {
+                trial.rawCost -= delta;
+                perTool = delta / (double) producedCopies;
+            } else {
+                perTool = toolMaterialValue(candidate);
+            }
+            if (!trial.toolValues.containsKey(candidate)) {
+                trial.toolValues.put(candidate, Double.valueOf(perTool));
+            }
+            choice.consider(Outcome.success(trial, new Contribution()));
+        }
+        return choice.result();
+    }
+
     private Outcome supplyIngredient(State state, Ingredient ingredient, long uses, int depth) {
         checkCancelled();
         if (uses <= 0L) {
@@ -1075,6 +1422,17 @@ public final class CraftPlanner {
             return Outcome.failure(Failure.limit(PlanProblem.VISITED_LIMIT));
         }
         List<ItemStack> templates = ingredient.accepted();
+        RecipeChoices.IngredientChoice fixedIngredient = fixedIngredientChoice(ingredient);
+        if (fixedIngredient != null && fixedIngredient.isItem()) {
+            if (!ingredientAccepts(ingredient, fixedIngredient.getItem())) {
+                State next = state.copy();
+                addMissingItem(next, fixedIngredient.getItem(), uses);
+                return Outcome.success(next, new Contribution());
+            }
+            templates = Collections.singletonList(
+                fixedIngredient.getItem()
+                    .toStack(1));
+        }
         LinkedHashMap<ToolKind, ToolGroup> toolGroups = new LinkedHashMap<ToolKind, ToolGroup>();
         List<FilledTemplate> filled = new ArrayList<FilledTemplate>();
         List<ItemStack> plainTemplates = new ArrayList<ItemStack>();
@@ -1488,6 +1846,7 @@ public final class CraftPlanner {
                 if (activeRemaining > 0L && activeRemaining != ToolWear.UNKNOWN) {
                     long block = Math.min(activeRemaining, remaining);
                     if (block == activeRemaining) {
+                        chargeToolWear(work, active.materialValue, active.maxUses, block, 1.0D);
                         markUsed(work, active.state);
                         work.activeTools.remove(active);
                         counter.toolsBroken = Math.addExact(counter.toolsBroken, 1L);
@@ -1496,6 +1855,7 @@ public final class CraftPlanner {
                     }
                     ToolWear.Advance advance = toolWear.advance(active.state, kind, block);
                     if (!advance.unknown && !advance.broken && advance.state != null) {
+                        chargeToolWear(work, active.materialValue, active.maxUses, block, 1.0D);
                         markUsed(work, active.state);
                         active.state = advance.state;
                         active.remainingUses = activeRemaining - block;
@@ -1505,6 +1865,7 @@ public final class CraftPlanner {
                     }
                 }
                 // Wear could not be compared: use one use at a time as before.
+                chargeToolWear(work, active.materialValue, active.maxUses, 1L, 1.0D);
                 markUsed(work, active.state);
                 ItemStack next = ToolLogic.useTool(active.state, kind);
                 if (next == null) {
@@ -1556,12 +1917,23 @@ public final class CraftPlanner {
                 toolsNeeded = ceilDiv(remaining, perTool);
             }
             State trial = base.copy();
+            long beforeProduced = countOf(trial.produced, entry.getKey());
+            double beforeRaw = trial.rawCost;
             Outcome ensured = ensureAvailable(trial, entry.getKey(), toolsNeeded, depth + 1);
             if (!ensured.isSuccess()) {
                 choice.consider(ensured);
                 continue;
             }
             trial = ensured.state;
+            double delta = trial.rawCost - beforeRaw;
+            long producedCopies = countOf(trial.produced, entry.getKey()) - beforeProduced;
+            if (delta > 0.0D && producedCopies > 0L) {
+                trial.rawCost -= delta;
+                double acquiredToolValue = delta / (double) producedCopies;
+                trial.toolValues.put(entry.getKey(), Double.valueOf(acquiredToolValue));
+            } else if (!trial.toolValues.containsKey(entry.getKey())) {
+                trial.toolValues.put(entry.getKey(), Double.valueOf(toolMaterialValue(entry.getKey())));
+            }
             ToolCounter trialCounter = toolCounter(trial, group.kind);
             long need = remaining;
             boolean failed = false;
@@ -1589,6 +1961,16 @@ public final class CraftPlanner {
         return choice.result();
     }
 
+    private double toolValueOf(State state, ItemKey key) {
+        Double known = state.toolValues.get(key);
+        if (known != null) {
+            return known.doubleValue();
+        }
+        double value = toolMaterialValue(key);
+        state.toolValues.put(key, Double.valueOf(value));
+        return value;
+    }
+
     private long consumeSelectedBlock(State work, ToolKind kind, Selection selected, long remaining,
         ToolCounter counter) {
         long availableCount = selected.fromProduced ? countOf(work.produced, selected.key)
@@ -1596,11 +1978,14 @@ public final class CraftPlanner {
         if (availableCount <= 0L) {
             return 0L;
         }
+        double toolValue = toolValueOf(work, selected.key);
         if (kind.getMode() == ToolKind.WearMode.REUSABLE || selected.remaining == ToolWear.UNLIMITED) {
             takeSelectedCopies(work, selected, 1L);
             addToolSource(counter, selected, 1L);
             ActiveTool active = new ActiveTool(kind, ToolLogic.copySingle(selected.stack));
             active.remainingUses = ToolWear.UNLIMITED;
+            active.materialValue = toolValue;
+            active.maxUses = ToolWear.UNLIMITED;
             work.activeTools.add(active);
             markUsed(work, active.state);
             return remaining;
@@ -1609,6 +1994,7 @@ public final class CraftPlanner {
         if (perTool == ToolWear.UNKNOWN || perTool <= 0L) {
             takeSelectedCopies(work, selected, 1L);
             addToolSource(counter, selected, 1L);
+            chargeToolWear(work, toolValue, ToolWear.UNKNOWN, 1L, 1.0D);
             markUsed(work, selected.stack);
             ItemStack next = ToolLogic.useTool(selected.stack, kind);
             if (next == null) {
@@ -1616,6 +2002,8 @@ public final class CraftPlanner {
             } else {
                 ActiveTool active = new ActiveTool(kind, next);
                 active.remainingUses = ToolWear.UNKNOWN;
+                active.materialValue = toolValue;
+                active.maxUses = ToolWear.UNKNOWN;
                 work.activeTools.add(active);
                 markUsed(work, next);
             }
@@ -1625,6 +2013,7 @@ public final class CraftPlanner {
         if (remaining >= totalUses) {
             takeSelectedCopies(work, selected, availableCount);
             addToolSource(counter, selected, availableCount);
+            chargeToolWear(work, toolValue, perTool, totalUses, 1.0D);
             counter.toolsBroken = Math.addExact(counter.toolsBroken, availableCount);
             markUsed(work, selected.stack);
             return totalUses;
@@ -1634,6 +2023,7 @@ public final class CraftPlanner {
         long copies = full + (rem > 0L ? 1L : 0L);
         takeSelectedCopies(work, selected, copies);
         addToolSource(counter, selected, copies);
+        chargeToolWear(work, toolValue, perTool, remaining, 1.0D);
         counter.toolsBroken = Math.addExact(counter.toolsBroken, full);
         markUsed(work, selected.stack);
         if (rem > 0L) {
@@ -1642,6 +2032,8 @@ public final class CraftPlanner {
             if (!advance.unknown && !advance.broken && advance.state != null) {
                 ActiveTool active = new ActiveTool(kind, advance.state);
                 active.remainingUses = perTool - rem;
+                active.materialValue = toolValue;
+                active.maxUses = perTool;
                 work.activeTools.add(active);
                 markUsed(work, advance.state);
             } else if (!advance.unknown && advance.broken) {
@@ -1649,6 +2041,8 @@ public final class CraftPlanner {
             } else {
                 ActiveTool active = new ActiveTool(kind, fresh);
                 active.remainingUses = ToolWear.UNKNOWN;
+                active.materialValue = toolValue;
+                active.maxUses = perTool;
                 work.activeTools.add(active);
             }
         }
@@ -1767,7 +2161,7 @@ public final class CraftPlanner {
             return;
         }
         if (selection.fromProduced) {
-            decrement(state.produced, selection.key, copies);
+            decrementProduced(state, selection.key, copies);
         } else {
             consumeStock(state, selection.key, copies);
         }
@@ -1796,10 +2190,220 @@ public final class CraftPlanner {
         List<CraftRecipe> cached = recipeCache.get(key);
         if (cached == null) {
             List<CraftRecipe> found = source.recipesFor(key);
-            cached = found == null ? Collections.<CraftRecipe>emptyList() : found;
+            if (found == null || found.isEmpty()) {
+                cached = Collections.emptyList();
+            } else {
+                List<CraftRecipe> ordered = new ArrayList<CraftRecipe>(found.size());
+                for (CraftRecipe recipe : found) {
+                    if (recipe != null) {
+                        ordered.add(recipe);
+                    }
+                }
+                sortRecipes(ordered);
+                cached = Collections.unmodifiableList(ordered);
+            }
             recipeCache.put(key, cached);
         }
         return cached;
+    }
+
+    private void sortRecipes(List<CraftRecipe> recipes) {
+        if (recipes.size() < 2) {
+            return;
+        }
+        Collections.sort(recipes, (first, second) -> recipeSignature(first).compareTo(recipeSignature(second)));
+    }
+
+    private String recipeSignature(CraftRecipe recipe) {
+        String cached = recipeSignatureCache.get(recipe);
+        if (cached != null) {
+            return cached;
+        }
+        StringBuilder builder = new StringBuilder();
+        builder.append(recipe.isMachineRecipe() ? recipe.getMachineType() : "table")
+            .append('|');
+        appendKey(builder, recipe.getOutputKey());
+        builder.append('x')
+            .append(recipe.getOutputCount())
+            .append('|')
+            .append(recipe.getDurationTicks())
+            .append(':')
+            .append(recipe.getEuPerTick())
+            .append('|');
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            builder.append('[');
+            for (ItemStack accepted : ingredient.accepted()) {
+                appendKey(builder, ItemKey.of(accepted));
+                builder.append(',');
+            }
+            builder.append(']');
+        }
+        builder.append('|');
+        for (Ingredient tool : recipe.getTools()) {
+            builder.append('{');
+            for (ItemStack accepted : tool.accepted()) {
+                appendKey(builder, ItemKey.of(accepted));
+                builder.append(',');
+            }
+            builder.append('}');
+        }
+        builder.append('|');
+        List<String> fluids = new ArrayList<String>();
+        for (Map.Entry<FluidKey, Long> entry : recipe.getFluidInputs()
+            .entrySet()) {
+            fluids.add(
+                fluidSignature(
+                    'i',
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue()));
+        }
+        for (Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
+            .entrySet()) {
+            fluids.add(
+                fluidSignature(
+                    'o',
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue()));
+        }
+        for (CraftRecipe.FluidOutput output : recipe.getChanceFluidOutputs()) {
+            fluids.add(fluidSignature('c', output.getFluid(), output.getAmount()) + ":" + output.getChance());
+        }
+        Collections.sort(fluids);
+        builder.append(fluids);
+        List<String> extras = new ArrayList<String>();
+        for (CraftRecipe.ItemOutput output : recipe.getChanceOutputs()) {
+            StringBuilder one = new StringBuilder();
+            appendKey(one, output.getItem());
+            one.append('x')
+                .append(output.getCount())
+                .append(':')
+                .append(output.getChance());
+            extras.add(one.toString());
+        }
+        Collections.sort(extras);
+        builder.append('|')
+            .append(extras);
+        String signature = builder.toString();
+        recipeSignatureCache.put(recipe, signature);
+        return signature;
+    }
+
+    private static String fluidSignature(char kind, FluidKey key, long amount) {
+        return kind + ":"
+            + (key == null ? "null"
+                : key.getName() + "@"
+                    + (key.getTag() == null ? 0
+                        : key.getTag()
+                            .hashCode()))
+            + ":"
+            + amount;
+    }
+
+    private static void appendKey(StringBuilder builder, ItemKey key) {
+        if (key == null || key.getItem() == null) {
+            builder.append("null");
+            return;
+        }
+        String name = null;
+        try {
+            name = Item.itemRegistry.getNameForObject(key.getItem());
+        } catch (RuntimeException ignored) {
+            name = null;
+        }
+        if (name == null) {
+            try {
+                name = key.getItem()
+                    .getUnlocalizedName();
+            } catch (RuntimeException ignored) {
+                name = key.getItem()
+                    .getClass()
+                    .getName();
+            }
+        }
+        builder.append(name)
+            .append('#')
+            .append(key.getDamage())
+            .append('@')
+            .append(
+                key.getTag() == null ? 0
+                    : key.getTag()
+                        .hashCode());
+    }
+
+    private List<CraftRecipe> recipesForChoice(ItemKey key) {
+        if (key == null) {
+            return Collections.emptyList();
+        }
+        String fixedId = choices.fixedRecipe(key);
+        if (fixedId == null) {
+            return recipesFor(key);
+        }
+        List<CraftRecipe> cached = choiceRecipeCache.get(key);
+        if (cached == null) {
+            CraftRecipe fixed = recipeWithId(recipesFor(key), fixedId, key);
+            cached = fixed == null ? Collections.<CraftRecipe>emptyList() : Collections.singletonList(fixed);
+            choiceRecipeCache.put(key, cached);
+        }
+        return cached;
+    }
+
+    private static CraftRecipe recipeWithId(List<CraftRecipe> recipes, String id, ItemKey key) {
+        if (recipes == null || id == null || key == null) {
+            return null;
+        }
+        for (CraftRecipe recipe : recipes) {
+            if (recipe != null && id.equals(recipe.getId()) && key.equals(recipe.getOutputKey())) {
+                return recipe;
+            }
+        }
+        return null;
+    }
+
+    private List<CraftRecipe> recipesMatchingChoice(ItemStack pattern) {
+        List<CraftRecipe> all = recipesMatching(pattern);
+        if (!choices.hasFixedRecipes() || all == null || all.isEmpty()) {
+            return all;
+        }
+        List<CraftRecipe> filtered = new ArrayList<CraftRecipe>(all.size());
+        for (CraftRecipe recipe : all) {
+            if (recipe == null) {
+                continue;
+            }
+            String fixed = choices.fixedRecipe(recipe.getOutputKey());
+            if (fixed == null || fixed.equals(recipe.getId())) {
+                filtered.add(recipe);
+            }
+        }
+        return filtered;
+    }
+
+    private RecipeChoices.IngredientChoice fixedIngredientChoice(Ingredient ingredient) {
+        if (ingredient == null || !choices.hasFixedIngredients()) {
+            return null;
+        }
+        if (ingredientChoiceCache.containsKey(ingredient)) {
+            return ingredientChoiceCache.get(ingredient);
+        }
+        RecipeChoices.IngredientChoice choice = choices.fixedIngredient(ingredient);
+        ingredientChoiceCache.put(ingredient, choice);
+        return choice;
+    }
+
+    private static boolean ingredientAccepts(Ingredient ingredient, ItemKey chosen) {
+        return ingredient != null && chosen != null && ingredient.matches(chosen.toStack(1));
+    }
+
+    private boolean toolAvailableForChoice(State state, Ingredient tool) {
+        RecipeChoices.IngredientChoice fixed = fixedIngredientChoice(tool);
+        if (fixed != null && fixed.isItem()) {
+            return ingredientAccepts(tool, fixed.getItem()) && templateAvailable(
+                state,
+                fixed.getItem()
+                    .toStack(1));
+        }
+        return toolAvailable(state, tool);
     }
 
     private List<CraftRecipe> recipesMatching(ItemStack template) {
@@ -1813,7 +2417,18 @@ public final class CraftPlanner {
         List<CraftRecipe> cached = outputMatchCache.get(key);
         if (cached == null) {
             List<CraftRecipe> found = source.recipesMatchingOutput(template);
-            cached = found == null ? Collections.<CraftRecipe>emptyList() : found;
+            if (found == null || found.isEmpty()) {
+                cached = Collections.emptyList();
+            } else {
+                List<CraftRecipe> ordered = new ArrayList<CraftRecipe>(found.size());
+                for (CraftRecipe recipe : found) {
+                    if (recipe != null) {
+                        ordered.add(recipe);
+                    }
+                }
+                sortRecipes(ordered);
+                cached = Collections.unmodifiableList(ordered);
+            }
             outputMatchCache.put(key, cached);
         }
         return cached;
@@ -2367,12 +2982,13 @@ public final class CraftPlanner {
         return countOf(state.fluidRemaining, fluid);
     }
 
-    private static long consumeFluid(State state, FluidKey fluid, long amount) {
+    private long consumeFluid(State state, FluidKey fluid, long amount) {
         long available = countOf(state.fluidRemaining, fluid);
         long actual = Math.min(available, amount);
         if (actual > 0L) {
             decrementFluid(state.fluidRemaining, fluid, actual);
             addMapFluid(state.fluidConsumed, fluid, actual);
+            state.rawCost += (double) actual * fluidWeight(fluid);
         }
         return actual;
     }
@@ -2382,6 +2998,289 @@ public final class CraftPlanner {
             && state.toolCounters.isEmpty()
             && state.usedToolStates.isEmpty()
             && state.delivered.isEmpty();
+    }
+
+    private double itemWeight(ItemKey key) {
+        if (key == null) {
+            return 0.0D;
+        }
+        long stock = countOf(initialStock, key);
+        return stock > 0L ? 1.0D / (double) stock : 1.0D;
+    }
+
+    private double fluidWeight(FluidKey fluid) {
+        if (fluid == null) {
+            return 0.0D;
+        }
+        Double cached = fluidWeightCache.get(fluid);
+        if (cached != null) {
+            return cached.doubleValue();
+        }
+        long amount = 0L;
+        try {
+            amount = fluidStore.getAmount(fluid);
+        } catch (RuntimeException ignored) {
+            amount = 0L;
+        }
+        double weight = amount > 0L ? 1.0D / (double) amount : 1.0D;
+        fluidWeightCache.put(fluid, Double.valueOf(weight));
+        return weight;
+    }
+
+    /** Raw material value of an item in stock-fraction units; recipe cost when not in stock. */
+    private double materialValue(ItemKey key) {
+        return materialValue(key, 0);
+    }
+
+    private double materialValue(ItemKey key, int depth) {
+        if (key == null) {
+            return 0.0D;
+        }
+        Double cached = materialValueCache.get(key);
+        if (cached != null) {
+            return cached.doubleValue();
+        }
+        long stock = countOf(initialStock, key);
+        if (stock > 0L) {
+            double value = 1.0D / (double) stock;
+            materialValueCache.put(key, Double.valueOf(value));
+            return value;
+        }
+        if (depth > 8 || !materialValueActive.add(key)) {
+            return 1.0D;
+        }
+        double best = Double.POSITIVE_INFINITY;
+        try {
+            List<CraftRecipe> recipes = recipesForChoice(key);
+            int limit = Math.min(recipes.size(), 16);
+            for (int i = 0; i < limit; i++) {
+                CraftRecipe recipe = recipes.get(i);
+                if (recipe == null || recipe.getOutputCount() <= 0) {
+                    continue;
+                }
+                if (recipe.isMachineRecipe() && environment
+                    .machineTiming(recipe.getMachineType(), recipe.getDurationTicks(), recipe.getEuPerTick()) == null) {
+                    continue;
+                }
+                double cost = recipeMaterialValue(recipe, depth + 1);
+                if (Double.isFinite(cost)) {
+                    best = Math.min(best, cost / (double) recipe.getOutputCount());
+                }
+            }
+        } finally {
+            materialValueActive.remove(key);
+        }
+        double value = Double.isFinite(best) ? best : 1.0D;
+        materialValueCache.put(key, Double.valueOf(value));
+        return value;
+    }
+
+    private double recipeMaterialValue(CraftRecipe recipe, int depth) {
+        double cost = 0.0D;
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            if (ingredientIsToolOnly(ingredient)) {
+                continue;
+            }
+            double cheapest = Double.POSITIVE_INFINITY;
+            for (ItemStack accepted : ingredient.accepted()) {
+                ItemKey key = ItemKey.of(accepted);
+                if (key != null) {
+                    cheapest = Math.min(cheapest, materialValue(key, depth));
+                }
+            }
+            if (Double.isFinite(cheapest)) {
+                cost += cheapest;
+            }
+        }
+        for (Map.Entry<FluidKey, Long> fluid : recipe.getFluidInputs()
+            .entrySet()) {
+            if (fluid.getKey() != null && fluid.getValue() != null) {
+                cost += (double) fluid.getValue()
+                    .longValue() * fluidWeight(fluid.getKey());
+            }
+        }
+        return cost;
+    }
+
+    /** Material value of one concrete tool copy: its craft cost, not just its stock weight. */
+    private double toolMaterialValue(ItemKey key) {
+        if (key == null) {
+            return 0.0D;
+        }
+        ItemStack pattern = key.toStack(1);
+        double best = Double.POSITIVE_INFINITY;
+        List<CraftRecipe> recipes = recipesMatchingChoice(pattern);
+        int limit = Math.min(recipes.size(), 16);
+        for (int i = 0; i < limit; i++) {
+            CraftRecipe recipe = recipes.get(i);
+            if (recipe == null || recipe.getOutputCount() <= 0) {
+                continue;
+            }
+            if (recipe.isMachineRecipe()
+                && environment.machineTiming(recipe.getMachineType(), recipe.getDurationTicks(), recipe.getEuPerTick())
+                    == null) {
+                continue;
+            }
+            double cost = recipeMaterialValueStatic(recipe);
+            if (Double.isFinite(cost)) {
+                best = Math.min(best, cost / (double) recipe.getOutputCount());
+            }
+        }
+        if (Double.isFinite(best)) {
+            return best;
+        }
+        Double cached = materialValueCache.get(key);
+        if (cached != null) {
+            return cached.doubleValue();
+        }
+        long stock = countOf(initialStock, key);
+        return stock > 0L ? 1.0D / (double) stock : 1.0D;
+    }
+
+    private double recipeMaterialValueStatic(CraftRecipe recipe) {
+        double cost = 0.0D;
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            if (ingredientIsToolOnly(ingredient)) {
+                continue;
+            }
+            double cheapest = Double.POSITIVE_INFINITY;
+            for (ItemStack accepted : ingredient.accepted()) {
+                ItemKey key = ItemKey.of(accepted);
+                if (key != null) {
+                    cheapest = Math.min(cheapest, materialValue(key, 0));
+                }
+            }
+            if (Double.isFinite(cheapest)) {
+                cost += cheapest;
+            }
+        }
+        for (Map.Entry<FluidKey, Long> fluid : recipe.getFluidInputs()
+            .entrySet()) {
+            if (fluid.getKey() != null && fluid.getValue() != null) {
+                cost += (double) fluid.getValue()
+                    .longValue() * fluidWeight(fluid.getKey());
+            }
+        }
+        return cost;
+    }
+
+    private boolean isToolItem(ItemKey key) {
+        if (key == null) {
+            return false;
+        }
+        Boolean cached = toolItemCache.get(key);
+        if (cached == null) {
+            boolean tool;
+            try {
+                tool = ToolLogic.isToolStack(key.toStack(1));
+            } catch (RuntimeException ignored) {
+                tool = false;
+            }
+            cached = Boolean.valueOf(tool);
+            toolItemCache.put(key, cached);
+        }
+        return cached.booleanValue();
+    }
+
+    private boolean isPlaceholderKey(ItemKey key) {
+        if (key == null || key.getItem() == null) {
+            return false;
+        }
+        String name = "";
+        try {
+            String registry = Item.itemRegistry.getNameForObject(key.getItem());
+            if (registry != null) {
+                name += registry;
+            }
+        } catch (RuntimeException ignored) {
+            // fall through to the unlocalized name
+        }
+        try {
+            name += " " + key.getItem()
+                .getUnlocalizedName();
+        } catch (RuntimeException ignored) {
+            // keep the registry name
+        }
+        try {
+            name += " " + key.toStack(1)
+                .getDisplayName();
+        } catch (RuntimeException ignored) {
+            // keep the other names
+        }
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("circuit")) {
+            if (lower.contains("dreamcraft") || lower.contains("any ") || lower.contains("placeholder")) {
+                return true;
+            }
+            if (lower.matches(".*circuit[^a-z]*(ulv|lv|mv|hv|ev|iv|luv|zpm|uv|uhv|uev|uiv|uxv)([^a-z].*|$).*")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isUnmakeableMissing(ItemKey key) {
+        if (key == null) {
+            return false;
+        }
+        if (isPlaceholderKey(key)) {
+            return true;
+        }
+        List<CraftRecipe> recipes = recipesFor(key);
+        return recipes != null && !recipes.isEmpty();
+    }
+
+    private double materialCost(State state) {
+        double cost = state.rawCost;
+        for (Map.Entry<ItemKey, Long> entry : state.extras.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                cost -= (double) entry.getValue()
+                    .longValue() * materialValue(entry.getKey());
+            }
+        }
+        return cost;
+    }
+
+    private void addRecipeReturns(State state, CraftRecipe recipe, long times) {
+        for (CraftRecipe.ItemOutput output : recipe.getChanceOutputs()) {
+            if (output == null || output.getChance() <= 0) {
+                continue;
+            }
+            long count = Math.multiplyExact((long) output.getCount(), times);
+            if (output.getChance() >= 10000) {
+                addProduced(state, output.getItem(), count);
+                addMap(state.extras, output.getItem(), count);
+            } else {
+                double expected = (double) count * (double) output.getChance() / 10000.0D;
+                state.rawCost -= expected * materialValue(output.getItem());
+            }
+        }
+        for (CraftRecipe.FluidOutput output : recipe.getChanceFluidOutputs()) {
+            if (output == null || output.getChance() <= 0) {
+                continue;
+            }
+            double expected = (double) output.getAmount() * (double) times * (double) output.getChance() / 10000.0D;
+            state.rawCost -= expected * fluidWeight(output.getFluid());
+        }
+    }
+
+    private void chargeToolWear(State state, double toolValue, long maxUses, long uses, double wearWeight) {
+        if (uses <= 0L) {
+            return;
+        }
+        if (maxUses == ToolWear.UNLIMITED) {
+            return;
+        }
+        double fraction;
+        if (maxUses > 0L && maxUses != ToolWear.UNKNOWN) {
+            fraction = (double) uses / (double) maxUses;
+        } else {
+            fraction = (double) uses;
+        }
+        state.rawCost += fraction * toolValue;
+        state.toolWear += fraction * Math.max(0.0D, wearWeight);
     }
 
     private long stockRemaining(State state, ItemKey key) {
@@ -2403,8 +3302,18 @@ public final class CraftPlanner {
         if (actual > 0L) {
             addMap(state.taken, key, actual);
             state.takenTotal = Math.addExact(state.takenTotal, actual);
+            if (!isToolItem(key)) {
+                state.rawCost += (double) actual * itemWeight(key);
+            }
         }
         return actual;
+    }
+
+    private static void decrementProduced(State state, ItemKey key, long amount) {
+        decrement(state.produced, key, amount);
+        if (state.extras.containsKey(key)) {
+            decrement(state.extras, key, amount);
+        }
     }
 
     private long available(State state, ItemKey key) {
@@ -2415,7 +3324,7 @@ public final class CraftPlanner {
         long remaining = amount;
         long fromProduced = Math.min(countOf(state.produced, key), remaining);
         if (fromProduced > 0L) {
-            decrement(state.produced, key, fromProduced);
+            decrementProduced(state, key, fromProduced);
             remaining -= fromProduced;
         }
         long fromStock = consumeStock(state, key, remaining);
@@ -2474,9 +3383,9 @@ public final class CraftPlanner {
         return current > previous ? current - previous : 0L;
     }
 
-    private static Quality quality(State state, Map<ItemKey, Long> baseItems, Map<FluidKey, Long> baseFluids,
-        boolean detour) {
+    private Quality quality(State state, Map<ItemKey, Long> baseItems, Map<FluidKey, Long> baseFluids, boolean detour) {
         long total = 0L;
+        long unmakeable = 0L;
         boolean loop = false;
         for (Map.Entry<ItemKey, Long> entry : state.missingItems.entrySet()) {
             ItemKey key = entry.getKey();
@@ -2492,6 +3401,9 @@ public final class CraftPlanner {
             if (state.path.contains(key)) {
                 loop = true;
             }
+            if (isUnmakeableMissing(key)) {
+                unmakeable = saturatedAdd(unmakeable, added);
+            }
         }
         for (Map.Entry<FluidKey, Long> entry : state.missingFluids.entrySet()) {
             FluidKey key = entry.getKey();
@@ -2504,7 +3416,19 @@ public final class CraftPlanner {
                 total = saturatedAdd(total, added);
             }
         }
-        return new Quality(total == 0L, loop, detour, total, state.takenTotal, state.crafts, state.steps.size());
+        return new Quality(
+            total == 0L,
+            loop,
+            detour,
+            unmakeable,
+            total,
+            materialCost(state),
+            state.timeTicks,
+            state.energyEu,
+            state.toolWear,
+            state.takenTotal,
+            state.crafts,
+            state.steps.size());
     }
 
     private ItemKey soleInputKey(CraftRecipe recipe) {
@@ -2704,11 +3628,17 @@ public final class CraftPlanner {
         final Set<ItemKey> path = new LinkedHashSet<ItemKey>();
         final Set<ItemKey> usedToolStates = new LinkedHashSet<ItemKey>();
         final Map<ItemKey, Long> delivered = new LinkedHashMap<ItemKey, Long>();
+        final Map<ItemKey, Long> extras = new LinkedHashMap<ItemKey, Long>();
+        final Map<ItemKey, Double> toolValues = new LinkedHashMap<ItemKey, Double>();
         long takenTotal;
         long crafts;
         long pathHits;
         long stockSeen;
         long fluidTouches;
+        double rawCost;
+        double timeTicks;
+        double energyEu;
+        double toolWear;
 
         boolean hasMissing() {
             return !missingItems.isEmpty() || !missingFluids.isEmpty();
@@ -2727,6 +3657,8 @@ public final class CraftPlanner {
             for (ActiveTool tool : activeTools) {
                 ActiveTool toolCopy = new ActiveTool(tool.kind, tool.state.copy());
                 toolCopy.remainingUses = tool.remainingUses;
+                toolCopy.materialValue = tool.materialValue;
+                toolCopy.maxUses = tool.maxUses;
                 copy.activeTools.add(toolCopy);
             }
             for (Map.Entry<ToolKind, ToolCounter> entry : toolCounters.entrySet()) {
@@ -2738,11 +3670,17 @@ public final class CraftPlanner {
             copy.path.addAll(path);
             copy.usedToolStates.addAll(usedToolStates);
             copy.delivered.putAll(delivered);
+            copy.extras.putAll(extras);
+            copy.toolValues.putAll(toolValues);
             copy.takenTotal = takenTotal;
             copy.crafts = crafts;
             copy.pathHits = pathHits;
             copy.stockSeen = stockSeen;
             copy.fluidTouches = fluidTouches;
+            copy.rawCost = rawCost;
+            copy.timeTicks = timeTicks;
+            copy.energyEu = energyEu;
+            copy.toolWear = toolWear;
             return copy;
         }
     }
@@ -2771,6 +3709,8 @@ public final class CraftPlanner {
         final ToolKind kind;
         ItemStack state;
         long remainingUses = ToolWear.UNKNOWN;
+        double materialValue;
+        long maxUses = ToolWear.UNKNOWN;
 
         ActiveTool(ToolKind kind, ItemStack state) {
             this.kind = kind;
@@ -2881,17 +3821,28 @@ public final class CraftPlanner {
         final boolean possible;
         final boolean loop;
         final boolean detour;
+        final long unmakeableMissing;
         final long missingTotal;
+        final double materialCost;
+        final double timeTicks;
+        final double energyEu;
+        final double toolWear;
         final long materialTaken;
         final long crafts;
         final int steps;
 
-        Quality(boolean possible, boolean loop, boolean detour, long missingTotal, long materialTaken, long crafts,
+        Quality(boolean possible, boolean loop, boolean detour, long unmakeableMissing, long missingTotal,
+            double materialCost, double timeTicks, double energyEu, double toolWear, long materialTaken, long crafts,
             int steps) {
             this.possible = possible;
             this.loop = loop;
             this.detour = detour;
+            this.unmakeableMissing = unmakeableMissing;
             this.missingTotal = missingTotal;
+            this.materialCost = materialCost;
+            this.timeTicks = timeTicks;
+            this.energyEu = energyEu;
+            this.toolWear = toolWear;
             this.materialTaken = materialTaken;
             this.crafts = crafts;
             this.steps = steps;
@@ -2907,11 +3858,26 @@ public final class CraftPlanner {
             if (detour != other.detour) {
                 return !detour;
             }
+            if (unmakeableMissing != other.unmakeableMissing) {
+                return unmakeableMissing < other.unmakeableMissing;
+            }
             if (missingTotal != other.missingTotal) {
                 return missingTotal < other.missingTotal;
             }
+            if (!close(materialCost, other.materialCost)) {
+                return materialCost < other.materialCost;
+            }
             if (materialTaken != other.materialTaken) {
                 return materialTaken < other.materialTaken;
+            }
+            if (!close(timeTicks, other.timeTicks)) {
+                return timeTicks < other.timeTicks;
+            }
+            if (!close(energyEu, other.energyEu)) {
+                return energyEu < other.energyEu;
+            }
+            if (!close(toolWear, other.toolWear)) {
+                return toolWear < other.toolWear;
             }
             if (crafts != other.crafts) {
                 return crafts < other.crafts;
@@ -2921,9 +3887,17 @@ public final class CraftPlanner {
             }
             return false;
         }
+
+        private static boolean close(double first, double second) {
+            if (first == second) {
+                return true;
+            }
+            double scale = Math.max(1.0D, Math.max(Math.abs(first), Math.abs(second)));
+            return Math.abs(first - second) <= 1e-12D * scale;
+        }
     }
 
-    private static final class Choice {
+    private final class Choice {
 
         final Map<ItemKey, Long> baseMissing;
         final Map<FluidKey, Long> baseMissingFluids;
@@ -3049,18 +4023,29 @@ public final class CraftPlanner {
     private static final class CachedOutcome {
 
         final Map<ItemKey, Long> produced;
+        final Map<ItemKey, Long> extras;
         final Map<ItemKey, Long> missingItems;
         final Map<FluidKey, Long> missingFluids;
         final List<CraftStep> steps;
         final long crafts;
+        final double rawCost;
+        final double timeTicks;
+        final double energyEu;
+        final double toolWear;
 
-        private CachedOutcome(Map<ItemKey, Long> produced, Map<ItemKey, Long> missingItems,
-            Map<FluidKey, Long> missingFluids, List<CraftStep> steps, long crafts) {
+        private CachedOutcome(Map<ItemKey, Long> produced, Map<ItemKey, Long> extras, Map<ItemKey, Long> missingItems,
+            Map<FluidKey, Long> missingFluids, List<CraftStep> steps, long crafts, double rawCost, double timeTicks,
+            double energyEu, double toolWear) {
             this.produced = produced;
+            this.extras = extras;
             this.missingItems = missingItems;
             this.missingFluids = missingFluids;
             this.steps = steps;
             this.crafts = crafts;
+            this.rawCost = rawCost;
+            this.timeTicks = timeTicks;
+            this.energyEu = energyEu;
+            this.toolWear = toolWear;
         }
 
         static CachedOutcome of(State before, State after, int baseSteps, Map<ItemKey, Long> baseMissingItems,
@@ -3071,16 +4056,28 @@ public final class CraftPlanner {
             }
             return new CachedOutcome(
                 itemDelta(after.produced, before.produced),
+                itemDelta(after.extras, before.extras),
                 itemDelta(after.missingItems, baseMissingItems),
                 fluidDelta(after.missingFluids, baseMissingFluids),
                 deltaSteps,
-                crafts);
+                crafts,
+                after.rawCost - before.rawCost,
+                after.timeTicks - before.timeTicks,
+                after.energyEu - before.energyEu,
+                after.toolWear - before.toolWear);
         }
 
         void apply(State state) {
             for (Map.Entry<ItemKey, Long> entry : produced.entrySet()) {
                 addMap(
                     state.produced,
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
+            }
+            for (Map.Entry<ItemKey, Long> entry : extras.entrySet()) {
+                addMap(
+                    state.extras,
                     entry.getKey(),
                     entry.getValue()
                         .longValue());
@@ -3101,6 +4098,10 @@ public final class CraftPlanner {
             }
             state.steps.addAll(steps);
             state.crafts = Math.addExact(state.crafts, crafts);
+            state.rawCost += rawCost;
+            state.timeTicks += timeTicks;
+            state.energyEu += energyEu;
+            state.toolWear += toolWear;
         }
 
         private static Map<ItemKey, Long> itemDelta(Map<ItemKey, Long> after, Map<ItemKey, Long> before) {

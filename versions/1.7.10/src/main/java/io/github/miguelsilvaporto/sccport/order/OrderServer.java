@@ -29,11 +29,14 @@ import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
 import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
+import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
@@ -367,8 +370,9 @@ public final class OrderServer {
         final Map<ItemKey, Long> liveStock;
         final FluidStore liveFluids;
         final NetworkMachines.Info machines;
+        final NetworkView network;
         try {
-            NetworkView network = NetworkCache.view(world, message.getX(), message.getY(), message.getZ());
+            network = NetworkCache.view(world, message.getX(), message.getY(), message.getZ());
             liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
@@ -382,6 +386,7 @@ public final class OrderServer {
         final ItemStack planTarget = targetStack.copy();
         planTarget.stackSize = 1;
         final RecipeSource source = machines.source(preparer);
+        final PlanEnvironment environment = planEnvironment(world, network, machines);
         final Map<ItemKey, Long> seedStock = liveStock;
         final Set<ItemKey> machineTools = machines.heldTools();
         final boolean maxRequest = message.isMaxRequest();
@@ -406,6 +411,7 @@ public final class OrderServer {
                                 preparer,
                                 liveFluids,
                                 FluidOption.AUTO,
+                                environment,
                                 search::isCancelled);
                             answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
                         } else {
@@ -419,6 +425,7 @@ public final class OrderServer {
                                 FluidOption.AUTO,
                                 seedStock,
                                 machineTools,
+                                environment,
                                 search::isCancelled);
                         }
                         return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
@@ -498,8 +505,9 @@ public final class OrderServer {
         final Map<ItemKey, Long> liveStock;
         final FluidStore liveFluids;
         final NetworkMachines.Info machines;
+        final NetworkView network;
         try {
-            NetworkView network = NetworkCache.view(world, x, y, z);
+            network = NetworkCache.view(world, x, y, z);
             liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
@@ -511,6 +519,7 @@ public final class OrderServer {
         final ItemStack planTarget = targetStack.copy();
         planTarget.stackSize = 1;
         final RecipeSource source = machines.source(preparer);
+        final PlanEnvironment environment = planEnvironment(world, network, machines);
         final Map<ItemKey, Long> seedStock = liveStock;
         final Set<ItemKey> machineTools = machines.heldTools();
         final long epoch = EPOCH.get();
@@ -526,7 +535,8 @@ public final class OrderServer {
                     liveFluids,
                     FluidOption.AUTO,
                     seedStock,
-                    machineTools);
+                    machineTools,
+                    environment);
             }
         }, new OrderWorker.Done<CraftPlan>() {
 
@@ -642,6 +652,29 @@ public final class OrderServer {
                 sendResult(player, result);
             }
         });
+    }
+
+    private static PlanEnvironment planEnvironment(World world, NetworkView network, NetworkMachines.Info machines) {
+        PlanEnvironment.Builder builder = PlanEnvironment.builder();
+        if (machines.machineUnits()
+            .isEmpty()) {
+            builder.noMachines();
+        } else {
+            for (NetworkMachines.MachineUnit unit : machines.machineUnits()) {
+                builder.machine(unit.machineType(), 1, unit.voltage(), unit.powered());
+            }
+        }
+        List<TileEntityCalculationCrafter> crafters = CrafterNetwork.crafters(world, network);
+        for (TileEntityCalculationCrafter crafter : crafters) {
+            if (crafter == null) {
+                continue;
+            }
+            int capacity = crafter.capacity();
+            if (capacity > 0) {
+                builder.crafter(crafter.speed(), capacity, crafter.remaining());
+            }
+        }
+        return builder.build();
     }
 
     private static boolean hasMachineStep(CraftPlan plan) {

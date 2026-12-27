@@ -34,12 +34,39 @@ public final class NetworkMachines {
         }
     }
 
+    /** One machine standing on the network with its voltage and power state. */
+    public static final class MachineUnit {
+
+        private final String machineType;
+        private final long voltage;
+        private final boolean powered;
+
+        MachineUnit(String machineType, long voltage, boolean powered) {
+            this.machineType = machineType;
+            this.voltage = Math.max(1L, voltage);
+            this.powered = powered;
+        }
+
+        public String machineType() {
+            return machineType;
+        }
+
+        public long voltage() {
+            return voltage;
+        }
+
+        public boolean powered() {
+            return powered;
+        }
+    }
+
     public static final class Info {
 
         private final List<Position> calculators = new ArrayList<Position>();
         private final Set<String> machineTypes = new LinkedHashSet<String>();
         private final Set<ItemKey> heldTools = new LinkedHashSet<ItemKey>();
         private final List<TaughtRecipe> taught = new ArrayList<TaughtRecipe>();
+        private final List<MachineUnit> machineUnits = new ArrayList<MachineUnit>();
 
         public List<Position> calculators() {
             return Collections.unmodifiableList(calculators);
@@ -55,6 +82,10 @@ public final class NetworkMachines {
 
         public List<TaughtRecipe> taught() {
             return Collections.unmodifiableList(taught);
+        }
+
+        public List<MachineUnit> machineUnits() {
+            return Collections.unmodifiableList(machineUnits);
         }
 
         public RecipeSource source(RecipeSource base) {
@@ -84,6 +115,12 @@ public final class NetworkMachines {
         void addMachineType(String type) {
             if (type != null && !type.isEmpty()) {
                 machineTypes.add(type);
+            }
+        }
+
+        void addMachineUnit(String type, long voltage, boolean powered) {
+            if (type != null && !type.isEmpty()) {
+                machineUnits.add(new MachineUnit(type, voltage, powered));
             }
         }
 
@@ -156,6 +193,19 @@ public final class NetworkMachines {
                             String type = target.machineType();
                             if (type != null && !type.isEmpty() && !calculator.customOnly()) {
                                 info.machineTypes.add(type);
+                                long voltage;
+                                boolean powered;
+                                try {
+                                    voltage = target.voltage();
+                                } catch (Throwable ignored) {
+                                    voltage = 32L;
+                                }
+                                try {
+                                    powered = target.powered();
+                                } catch (Throwable ignored) {
+                                    powered = true;
+                                }
+                                info.addMachineUnit(type, voltage, powered);
                             }
                             List<ItemKey> tools = target.heldTools();
                             if (tools != null) {

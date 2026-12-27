@@ -167,6 +167,9 @@ public final class RecipeNbt {
                 NBTTagCompound one = new NBTTagCompound();
                 one.setString("name", name);
                 one.setInteger("amount", fluid.amount());
+                if (fluid.chance() != RecipeFluid.FULL_CHANCE) {
+                    one.setInteger("chance", fluid.chance());
+                }
                 fluids.appendTag(one);
             }
             if (fluids.tagCount() > 0) {
@@ -187,6 +190,12 @@ public final class RecipeNbt {
         }
         if (recipe.reversed()) {
             tag.setBoolean("reversed", true);
+        }
+        if (recipe.durationTicks() > 0) {
+            tag.setInteger("duration", recipe.durationTicks());
+        }
+        if (recipe.euPerTick() > 0L) {
+            tag.setLong("euPerTick", recipe.euPerTick());
         }
         return tag;
     }
@@ -262,11 +271,15 @@ public final class RecipeNbt {
                 }
                 String name = one.getString("name");
                 int amount = one.getInteger("amount");
+                int chance = one.hasKey("chance") ? one.getInteger("chance") : RecipeFluid.FULL_CHANCE;
                 Fluid fluid = FluidNames.byName(name);
-                if (fluid == null || amount <= 0 || amount > RecipeFluid.MAX_AMOUNT) {
+                if (fluid == null || amount <= 0
+                    || amount > RecipeFluid.MAX_AMOUNT
+                    || chance < 0
+                    || chance > RecipeFluid.FULL_CHANCE) {
                     return null;
                 }
-                fluidOutputs.add(new RecipeFluid(FluidKey.of(fluid, null), amount));
+                fluidOutputs.add(new RecipeFluid(FluidKey.of(fluid, null), amount, chance));
             }
         }
         List<RecipeByproduct> byproducts = new ArrayList<RecipeByproduct>();
@@ -308,7 +321,9 @@ public final class RecipeNbt {
                 fluids,
                 byproducts,
                 fluidOutputs,
-                tag.getBoolean("reversed"));
+                tag.getBoolean("reversed"),
+                tag.getInteger("duration"),
+                tag.getLong("euPerTick"));
         } catch (RuntimeException e) {
             return null;
         }
