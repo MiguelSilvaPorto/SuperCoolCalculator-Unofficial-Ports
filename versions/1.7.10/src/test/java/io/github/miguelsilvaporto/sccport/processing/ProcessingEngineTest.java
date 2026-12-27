@@ -421,6 +421,121 @@ class ProcessingEngineTest {
     }
 
     @Test
+    void resetReturnsLingeringToolsSoASeparateOrderEngineDoesNotSeeThemAsForeign() {
+        Item toolA = tool("separate_tool_a");
+        Item iron = item("separate_iron");
+        Item outA = item("separate_out_a");
+        Item outB = item("separate_out_b");
+        ItemKey keyA = key(toolA);
+        TaughtRecipe needingTool = recipe(
+            "a",
+            "test:machine",
+            stack(outA, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(keyA));
+        TaughtRecipe noTool = recipe("b", "test:machine", stack(outB, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        TestStore store = new TestStore().put(toolA, 1)
+            .put(iron, 2);
+        FakeMachine machine = new FakeMachine("only", "test:machine");
+
+        ProcessingEngine first = new ProcessingEngine(store);
+        machine.attach(needingTool, 1);
+        assertTrue(first.start(needingTool, 1));
+        runToEnd(first, machine);
+        assertEquals(ProcessingEngine.Status.DONE, first.status());
+        assertEquals(1, machine.countTool(keyA), "the tool stays in the machine during the task");
+        assertEquals(0L, store.count(keyA));
+
+        // A new order job gets a new engine and calls reset after success; the old tool must be
+        // returned to storage instead of staying in the machine as a foreign tool.
+        first.reset();
+        assertEquals(0, machine.countTool(keyA), "reset takes the lingering tool back out");
+        assertEquals(1L, store.count(keyA), "and puts it back into storage");
+
+        ProcessingEngine second = new ProcessingEngine(store);
+        machine.attach(noTool, 1);
+        assertTrue(second.start(noTool, 1));
+        runToEnd(second, machine);
+        assertEquals(ProcessingEngine.Status.DONE, second.status(), "the next order is not blocked by a foreign tool");
+        assertEquals(1L, store.count(key(outB)));
+
+        // A full storage leaves the tool in the machine and keeps ownership for a later reset.
+        ToggleStore toggle = new ToggleStore();
+        toggle.put(toolA, 1);
+        toggle.put(iron, 1);
+        FakeMachine fullMachine = new FakeMachine("full", "test:machine");
+        fullMachine.attach(needingTool, 1);
+        ProcessingEngine fullEngine = new ProcessingEngine(toggle);
+        assertTrue(fullEngine.start(needingTool, 1));
+        runToEnd(fullEngine, fullMachine);
+        assertEquals(ProcessingEngine.Status.DONE, fullEngine.status());
+        assertEquals(1, fullMachine.countTool(keyA));
+        toggle.refuseInserts = true;
+        fullEngine.reset();
+        assertEquals(1, fullMachine.countTool(keyA), "a refusing network leaves the tool in the machine");
+    }
+
+    private static final class ToggleStore implements io.github.miguelsilvaporto.sccport.storage.ItemStore {
+
+        private final Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();
+        boolean refuseInserts;
+
+        void put(Item item, int amount) {
+            ItemKey key = key(item);
+            Long current = items.get(key);
+            items.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + amount));
+        }
+
+        @Override
+        public Map<ItemKey, Long> list() {
+            return new LinkedHashMap<ItemKey, Long>(items);
+        }
+
+        @Override
+        public long count(ItemKey key) {
+            Long value = items.get(key);
+            return value == null ? 0L : value.longValue();
+        }
+
+        @Override
+        public ItemStack insert(ItemStack input, boolean simulate) {
+            if (input == null || input.stackSize <= 0 || input.getItem() == null) {
+                return input;
+            }
+            if (refuseInserts) {
+                return input.copy();
+            }
+            if (!simulate) {
+                ItemKey key = ItemKey.of(input);
+                Long current = items.get(key);
+                items.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + input.stackSize));
+            }
+            return null;
+        }
+
+        @Override
+        public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+            if (key == null || amount <= 0) {
+                return null;
+            }
+            long have = count(key);
+            int taken = (int) Math.min(have, (long) amount);
+            if (taken <= 0) {
+                return null;
+            }
+            if (!simulate) {
+                long left = have - taken;
+                if (left > 0L) {
+                    items.put(key, Long.valueOf(left));
+                } else {
+                    items.remove(key);
+                }
+            }
+            return key.toStack(taken);
+        }
+    }
+
+    @Test
     void nextRecipeTakesTheOldToolBackFirstOnASingleMachine() {
         Item toolA = tool("tool_a");
         Item toolB = tool("tool_b");

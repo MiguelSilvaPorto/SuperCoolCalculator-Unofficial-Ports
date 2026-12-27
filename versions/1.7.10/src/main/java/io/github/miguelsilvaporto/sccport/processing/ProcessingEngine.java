@@ -204,6 +204,7 @@ public final class ProcessingEngine {
     private final Map<ItemKey, Long> lingeringTools = new LinkedHashMap<ItemKey, Long>();
     private ItemKey lingeringSpecial;
     private String lingeringMachineId = "";
+    private transient MachineTarget lingeringMachine;
 
     private final Set<ItemKey> insertedTools = new LinkedHashSet<ItemKey>();
     private final Set<ItemKey> insertedCircuits = new LinkedHashSet<ItemKey>();
@@ -500,6 +501,7 @@ public final class ProcessingEngine {
         if (machine != null) {
             releaseMachine();
         }
+        returnLingeringToStorage();
         clearTaskState();
         recipe = null;
         targetAmount = 0L;
@@ -1955,6 +1957,7 @@ public final class ProcessingEngine {
         lingeringTools.clear();
         lingeringSpecial = null;
         lingeringMachineId = "";
+        lingeringMachine = null;
         if (lockMode() == ProcessingSettings.LockMode.EMPTY) {
             return;
         }
@@ -1963,6 +1966,7 @@ public final class ProcessingEngine {
         }
         String id = machine == null ? "" : safeId(machine);
         lingeringMachineId = id == null ? "" : id;
+        lingeringMachine = machine;
         for (Map.Entry<ItemKey, Long> entry : ownedTools.entrySet()) {
             if (entry.getKey() != null && entry.getValue() != null
                 && entry.getValue()
@@ -2002,6 +2006,152 @@ public final class ProcessingEngine {
         lingeringTools.clear();
         lingeringSpecial = null;
         lingeringMachineId = "";
+        lingeringMachine = null;
+    }
+
+    /**
+     * Returns lingering tools/special items to storage when the task that owned them ends
+     * (reports 173 and 182). Storage acceptance is simulated first, so a full network leaves
+     * everything in the machine and keeps the ownership for a later reset.
+     */
+    private boolean returnLingeringToStorage() {
+        if (lingeringTools.isEmpty() && lingeringSpecial == null) {
+            lingeringMachine = null;
+            lingeringMachineId = "";
+            return true;
+        }
+        MachineTarget target = lingeringMachine != null ? lingeringMachine : machine;
+        if (target == null) {
+            return false;
+        }
+        for (Map.Entry<ItemKey, Long> entry : lingeringTools.entrySet()) {
+            ItemKey key = entry.getKey();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            if (key == null || amount <= 0L) {
+                continue;
+            }
+            if (!storageAccepts(key, amount)) {
+                return false;
+            }
+        }
+        if (lingeringSpecial != null && !storageAccepts(lingeringSpecial, 1L)) {
+            return false;
+        }
+        Map<ItemKey, Long> extracted = new LinkedHashMap<ItemKey, Long>();
+        for (ItemKey key : new ArrayList<ItemKey>(lingeringTools.keySet())) {
+            long amount = lingeringTools.get(key) == null ? 0L
+                : lingeringTools.get(key)
+                    .longValue();
+            if (key == null || amount <= 0L) {
+                lingeringTools.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, amount);
+            int taken = safeTakeTool(target, key, want);
+            if (taken < want) {
+                taken += safeTakeIngredient(target, key, want - taken);
+            }
+            if (taken > 0) {
+                addPending(key, taken);
+                extracted.put(key, Long.valueOf(taken));
+                long left = amount - taken;
+                if (left > 0L) {
+                    lingeringTools.put(key, Long.valueOf(left));
+                } else {
+                    lingeringTools.remove(key);
+                }
+            } else {
+                lingeringTools.remove(key);
+            }
+        }
+        boolean extractedSpecial = false;
+        ItemKey extractedSpecialKey = null;
+        if (lingeringSpecial != null) {
+            ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+            if (lingeringSpecial.equals(current)) {
+                int taken = safeTakeSpecialItem(target, lingeringSpecial, Integer.MAX_VALUE);
+                if (taken > 0) {
+                    addPending(lingeringSpecial, taken);
+                    extractedSpecial = true;
+                    extractedSpecialKey = lingeringSpecial;
+                }
+                if (!lingeringSpecial.equals(safeSpecialSlotItem(target))) {
+                    lingeringSpecial = null;
+                }
+            } else {
+                lingeringSpecial = null;
+            }
+        }
+        if (flushPending() && lingeringTools.isEmpty() && lingeringSpecial == null) {
+            lingeringMachine = null;
+            lingeringMachineId = "";
+            return true;
+        }
+        for (Map.Entry<ItemKey, Long> entry : extracted.entrySet()) {
+            ItemKey key = entry.getKey();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            long pending = pendingReturns.get(key) == null ? 0L
+                : pendingReturns.get(key)
+                    .longValue();
+            long toRestore = Math.min(amount, pending);
+            if (toRestore <= 0L) {
+                continue;
+            }
+            int wanted = (int) Math.min(Integer.MAX_VALUE, toRestore);
+            int restored = safeInsertTool(target, key, wanted);
+            if (restored < wanted) {
+                restored += safeInsertIngredient(target, key, wanted - restored);
+            }
+            int done = Math.max(0, Math.min(restored, wanted));
+            if (done > 0) {
+                subtractPending(key, done);
+                long current = lingeringTools.get(key) == null ? 0L
+                    : lingeringTools.get(key)
+                        .longValue();
+                lingeringTools.put(key, Long.valueOf(current + done));
+            }
+        }
+        if (extractedSpecial && extractedSpecialKey != null) {
+            long pending = pendingReturns.get(extractedSpecialKey) == null ? 0L
+                : pendingReturns.get(extractedSpecialKey)
+                    .longValue();
+            int toRestore = (int) Math.min(Integer.MAX_VALUE, pending);
+            if (toRestore > 0) {
+                int restored = safeInsertSpecialItem(target, extractedSpecialKey, toRestore);
+                if (restored > 0) {
+                    subtractPending(extractedSpecialKey, restored);
+                    lingeringSpecial = extractedSpecialKey;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean storageAccepts(ItemKey key, long amount) {
+        long remaining = amount;
+        while (remaining > 0L) {
+            int chunk = (int) Math.min(remaining, maxStack(key));
+            ItemStack left = insertStorage(key.toStack(chunk), true);
+            if (stackCount(left) > 0) {
+                return false;
+            }
+            remaining -= chunk;
+        }
+        return true;
+    }
+
+    private void subtractPending(ItemKey key, long amount) {
+        Long current = pendingReturns.get(key);
+        long left = (current == null ? 0L : current.longValue()) - amount;
+        if (left > 0L) {
+            pendingReturns.put(key, Long.valueOf(left));
+        } else {
+            pendingReturns.remove(key);
+        }
     }
 
     private void syncCreditedRuns() {
