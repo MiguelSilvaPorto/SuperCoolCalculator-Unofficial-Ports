@@ -478,6 +478,11 @@ public final class RecipeCache implements RecipeSource {
         return recipes == null ? Collections.<CraftRecipe>emptyList() : recipes;
     }
 
+    /** All item keys produced by at least one usable recipe. The view is immutable. */
+    public java.util.Set<ItemKey> getOutputKeys() {
+        return index.keySet();
+    }
+
     public RecipeAnalysis getAnalysis() {
         return analysis;
     }

@@ -22,6 +22,7 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -95,6 +96,9 @@ public final class ContainerTerminal extends Container {
             int[] saved = TerminalPlayerData.readLayout(playerData(player));
             this.columns = TerminalLayout.clampColumns(saved[0]);
             this.rows = TerminalLayout.clampRows(saved[1]);
+            if (player instanceof EntityPlayerMP) {
+                OrderServer.playerOpenedTerminal((EntityPlayerMP) player);
+            }
         }
         addPlayerSlots(player.inventory);
     }

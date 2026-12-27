@@ -33,6 +33,26 @@ The reviewer reads the diff, runs the checks below and then runs `finish <task> 
 
 `drop <task>` ends a task without publishing; its branch stays.
 
+What the tool refuses, because it has gone wrong before:
+
+- a command for one task from the worktree of another, and reservations under a second name (`./a`, a link, `A.TXT`);
+- a wait that would never end because two tasks wait for each other;
+- `main` with commits that never went through `finish`, and open changes in the main folder that stand in the way;
+- a file that another task reserved while the tests were running;
+- losing ignored files in the worktree: it names them, `--discard-ignored` lets them go. Build and game folders do not count;
+- a test that takes longer than 45 minutes (`--minutes`). It prints how many tests ran; zero is not a proof.
+
+If `finish` stops after it has published, for example because a program still uses the folder, run it again.
+
+It cannot see an agent that uses git beside it, writes into the folder of another task or edits `.git/agents` by hand.
+
+## A separate branch instead of main
+
+`main` is the normal way. Only when the user asks for it, the reviewer runs `send [task]`: it pushes the branch of the task to GitHub
+under its own name and nothing else, opens no pull request and never forces. It stops at open changes, files of other tasks, possible keys in the
+new commits and commits on GitHub that are not here. The task goes on; `finish` later removes the branch, `drop` leaves it.
+`start ... --branch <name>` chooses the name, for example `1.7.10/quarry`.
+
 The tool does not see whether the code is good, and `--proof` only records what the reviewer wrote. The rules below still count.
 
 ## An agent saying "it works" is not proof

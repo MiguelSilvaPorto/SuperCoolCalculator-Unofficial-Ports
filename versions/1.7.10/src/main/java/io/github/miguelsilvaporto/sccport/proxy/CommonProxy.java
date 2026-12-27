@@ -4,6 +4,10 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.gear.Gear;
+import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderRecentMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidNetwork;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
@@ -22,6 +26,14 @@ public class CommonProxy {
     public void handleTerminalDelta(TerminalDeltaMessage message) {}
 
     public void handleTerminalLayout(TerminalLayoutSyncMessage message) {}
+
+    public void handleOrderPlan(OrderPlanMessage message) {}
+
+    public void handleOrderResult(OrderResultMessage message) {}
+
+    public void handleOrderCraftable(OrderCraftableMessage message) {}
+
+    public void handleOrderRecent(OrderRecentMessage message) {}
 
     public void handleTerminalFluidList(TerminalFluidListMessage message) {}
 

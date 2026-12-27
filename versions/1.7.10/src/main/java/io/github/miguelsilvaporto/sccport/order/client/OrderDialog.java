@@ -1,0 +1,601 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Order window layout, preview, colours, sounds and fade adapted from Super Cool Calculator 1.7.3
+ * by XxRonaldxX (MIT), file client/screen/OrderDialog.java; button drawing from
+ * client/screen/SccButton.java and SccGui.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.order.client;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.entity.RenderItem;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
+
+import org.lwjgl.opengl.GL11;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
+import io.github.miguelsilvaporto.sccport.order.OrderResultData;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
+import io.github.miguelsilvaporto.sccport.terminal.client.WindowFade;
+
+/** Order dialog drawn over the terminal; uses {@link OrderDialogModel} for all rules. */
+@SideOnly(Side.CLIENT)
+public final class OrderDialog {
+
+    private final int terminalX;
+    private final int terminalY;
+    private final int terminalZ;
+    private final OrderDialogModel model;
+    private final OrderDialogModel.Actions actions;
+    private final OrderClientState.Listener listener;
+    private final List<SccButton> buttons = new ArrayList<SccButton>();
+    private long builtRevision = Long.MIN_VALUE;
+
+    public OrderDialog(int terminalX, int terminalY, int terminalZ) {
+        this.terminalX = terminalX;
+        this.terminalY = terminalY;
+        this.terminalZ = terminalZ;
+        this.actions = new OrderDialogModel.Actions() {
+
+            @Override
+            public void sendPlan(ItemKey item, int amount, int nonce) {
+                OrderClientState.requestPlan(
+                    OrderDialog.this.terminalX,
+                    OrderDialog.this.terminalY,
+                    OrderDialog.this.terminalZ,
+                    item,
+                    amount,
+                    nonce);
+            }
+
+            @Override
+            public void sendMax(ItemKey item, int nonce) {
+                OrderClientState.requestMax(
+                    OrderDialog.this.terminalX,
+                    OrderDialog.this.terminalY,
+                    OrderDialog.this.terminalZ,
+                    item,
+                    nonce);
+            }
+
+            @Override
+            public void sendOrder(ItemKey item, int amount) {
+                OrderClientState.requestOrder(
+                    OrderDialog.this.terminalX,
+                    OrderDialog.this.terminalY,
+                    OrderDialog.this.terminalZ,
+                    item,
+                    amount);
+            }
+        };
+        this.model = new OrderDialogModel(actions);
+        this.listener = new OrderClientState.Listener() {
+
+            @Override
+            public void onOrderPlan(OrderPlanData plan) {
+                model.onPlan(plan);
+            }
+
+            @Override
+            public void onOrderResult(OrderResultData result) {}
+        };
+    }
+
+    public OrderDialogModel getModel() {
+        return model;
+    }
+
+    public boolean isOpen() {
+        return model.isOpen();
+    }
+
+    public void open(ItemKey item, int screenWidth, int screenHeight) {
+        open(item, 0L, screenWidth, screenHeight);
+    }
+
+    public void open(ItemKey item, long presetAmount, int screenWidth, int screenHeight) {
+        if (item == null) {
+            return;
+        }
+        buttons.clear();
+        builtRevision = Long.MIN_VALUE;
+        model.open(item, presetAmount, System.currentTimeMillis(), screenWidth, screenHeight);
+        OrderClientState.setListener(listener);
+    }
+
+    public void close() {
+        model.close();
+        cleanupIfClosed();
+    }
+
+    public void tick(long now) {
+        model.tick(now);
+        cleanupIfClosed();
+    }
+
+    private void cleanupIfClosed() {
+        if (!model.isOpen()) {
+            OrderClientState.clearListener(listener);
+            buttons.clear();
+            builtRevision = Long.MIN_VALUE;
+        }
+    }
+
+    public boolean mouseClicked(int mouseX, int mouseY, int button, int screenWidth, int screenHeight) {
+        if (!model.isOpen()) {
+            return false;
+        }
+        model.layout(screenWidth, screenHeight);
+        if (button == 0 && model.buttonAt(mouseX, mouseY) != null) {
+            SccButton.clickSound();
+        }
+        boolean consumed = model.click(mouseX, mouseY, button);
+        cleanupIfClosed();
+        return consumed;
+    }
+
+    public boolean mouseScrolled(int mouseX, int mouseY, double wheel) {
+        if (!model.isOpen()) {
+            return false;
+        }
+        boolean consumed = model
+            .mouseScrolled(mouseX, mouseY, wheel, GuiScreen.isShiftKeyDown(), GuiScreen.isCtrlKeyDown());
+        cleanupIfClosed();
+        return consumed;
+    }
+
+    public boolean keyTyped(char typedChar, int keyCode) {
+        if (!model.isOpen()) {
+            return false;
+        }
+        if (keyCode == 1) {
+            model.escape();
+            cleanupIfClosed();
+            return true;
+        }
+        if (keyCode == 28 || keyCode == 156) {
+            model.enter();
+            cleanupIfClosed();
+            return true;
+        }
+        if (keyCode == 14) {
+            model.backspace();
+            return true;
+        }
+        if (GuiScreen.isCtrlKeyDown()) {
+            if (typedChar == 'v' || typedChar == 22 || keyCode == 47) {
+                try {
+                    model.paste(GuiScreen.getClipboardString());
+                } catch (RuntimeException ignored) {
+                    // Clipboard access can fail; typing still works.
+                }
+            }
+            return true;
+        }
+        if (typedChar >= 32 && typedChar != 127) {
+            model.typeChar(typedChar);
+        }
+        return true;
+    }
+
+    public void render(FontRenderer font, int mouseX, int mouseY, int screenWidth, int screenHeight) {
+        if (!model.isOpen() || font == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        model.layout(screenWidth, screenHeight);
+        if (builtRevision != model.getRevision()) {
+            rebuildButtons();
+            builtRevision = model.getRevision();
+        }
+        int x = model.getX();
+        int y = model.getY();
+        int width = model.getWidth();
+        int height = model.getHeight();
+        ItemKey item = model.getItem();
+
+        SccGui.rect(0, 0, screenWidth, screenHeight, SccGui.MODAL_VEIL);
+        SccGui.panel(x, y, width, height, SccGui.BG);
+        SccGui.header(x + 1, y + 1, width - 2, 14);
+        font.drawString(I18n.format("scc.gui.order.title"), x + 6, y + 4, SccGui.ACCENT);
+
+        ItemStack icon = item.toStack(1);
+        SccGui.slot(x + 5, y + 16);
+        beginItems();
+        renderItem(font, icon, x + 6, y + 17);
+        endItems();
+        String name = icon.getDisplayName();
+        SccGui.clippedText(font, name, x + 26, y + 21, Math.max(20, width - 34), SccGui.TEXT);
+
+        drawAmountRow(font, x, y, width);
+        SccGui.rect(x + 8, y + 94, x + width - 8, y + 95, SccGui.BORDER);
+        drawPreview(font, x, y, width, height);
+        drawCosts(font, x, y, width, mouseX, mouseY);
+
+        SccButton.renderAll(buttons, font, mouseX, mouseY);
+        WindowFade.render(model.getOpenedAt(), x, y, width, height);
+        drawTooltips(font, x, y, width, mouseX, mouseY, screenWidth, screenHeight);
+    }
+
+    private void drawAmountRow(FontRenderer font, int x, int y, int width) {
+        int fieldX = x + OrderDialogModel.AMOUNT_X;
+        int fieldY = y + OrderDialogModel.AMOUNT_Y;
+        int fieldW = Math.max(20, width - OrderDialogModel.AMOUNT_X - 8);
+        font.drawString(I18n.format("scc.gui.order.amount"), x + 8, fieldY + 3, SccGui.MUTED);
+        SccGui.lightInset(fieldX, fieldY, fieldW, OrderDialogModel.AMOUNT_H);
+        if (model.isFocused()) {
+            SccGui.outline(fieldX, fieldY, fieldW, OrderDialogModel.AMOUNT_H, SccGui.ACCENT);
+        }
+        String text = model.getAmountText();
+        String hint = null;
+        int hintColor = SccGui.MUTED;
+        int value = model.orderAmount();
+        if (OrderAmount.isExpression(text)) {
+            long evaluated = OrderAmount.eval(text);
+            if (evaluated == OrderAmount.INVALID) {
+                hint = I18n.format("scc.gui.amount.math.invalid");
+                hintColor = SccGui.BAD;
+            } else {
+                hint = I18n.format(
+                    evaluated > OrderDialogModel.MAX_AMOUNT ? "scc.gui.amount.math.capped"
+                        : "scc.gui.amount.math.result",
+                    TerminalNumbers.grouped(value));
+                hintColor = SccGui.ACCENT;
+            }
+        }
+        int hintW = hint == null ? 0 : font.getStringWidth(hint) + 6;
+        int textMax = Math.max(8, fieldW - 8 - hintW);
+        if (text.isEmpty()) {
+            font.drawString("1", fieldX + 4, fieldY + 3, SccGui.HINT_TEXT);
+        } else {
+            SccGui.clippedText(font, text, fieldX + 4, fieldY + 3, textMax, SccGui.LIGHT_TEXT);
+        }
+        if (hint != null) {
+            font.drawString(hint, fieldX + fieldW - hintW + 2, fieldY + 3, hintColor);
+        }
+        if (model.isFocused() && (System.currentTimeMillis() / 500L) % 2L == 0L) {
+            int caretX = fieldX + 4 + Math.min(font.getStringWidth(text), textMax);
+            SccGui.rect(caretX, fieldY + 3, caretX + 1, fieldY + 11, SccGui.LIGHT_TEXT);
+        }
+    }
+
+    private void drawPreview(FontRenderer font, int x, int y, int width, int height) {
+        int top = y + 99;
+        OrderPlanData plan = model.getPlan();
+        if (model.getMaxErrorKey() != null) {
+            SccGui.clippedText(font, I18n.format(model.getMaxErrorKey()), x + 8, top, width - 16, SccGui.BAD);
+            return;
+        }
+        if (plan == null) {
+            if (model.previewAmount() > 0) {
+                font.drawString(I18n.format("scc.gui.order.preview.wait"), x + 8, top, SccGui.MUTED);
+                if (model.isConfirmWhenReady()) {
+                    SccGui.clippedText(
+                        font,
+                        I18n.format("scc.gui.order.confirm.wait"),
+                        x + 8,
+                        top + 10,
+                        width - 16,
+                        SccGui.ACCENT);
+                }
+            }
+            return;
+        }
+        if (plan.getKind() != OrderPlanData.Kind.PLAN) {
+            String key = plan.getReasonKey();
+            if (key != null) {
+                SccGui.clippedText(font, I18n.format(key), x + 8, top, width - 16, SccGui.BAD);
+            }
+            return;
+        }
+        if (plan.isPossible()) {
+            int steps = plan.getSteps()
+                .size();
+            long crafts = 0L;
+            for (OrderPlanData.Step step : plan.getSteps()) {
+                crafts += step.getTimes();
+            }
+            String stepsText = I18n.format(
+                steps == 1 ? "scc.gui.order.preview.step.one" : "scc.gui.order.preview.step.many",
+                Integer.valueOf(steps));
+            String craftsText = I18n.format(
+                crafts == 1L ? "scc.gui.order.preview.craft.one" : "scc.gui.order.preview.craft.many",
+                TerminalNumbers.grouped(crafts));
+            String line = I18n.format("scc.gui.order.preview.line", stepsText, craftsText);
+            SccGui.clippedText(font, line, x + 8, top, width - 16, SccGui.TEXT);
+            int line2 = top + 10;
+            if (!plan.getTools()
+                .isEmpty()) {
+                SccGui.clippedText(
+                    font,
+                    I18n.format(
+                        "scc.gui.order.preview.tools",
+                        Integer.valueOf(
+                            plan.getTools()
+                                .size())),
+                    x + 8,
+                    line2,
+                    width - 16,
+                    SccGui.MUTED);
+            } else if (!plan.getFluidsUsed()
+                .isEmpty()) {
+                    SccGui.clippedText(
+                        font,
+                        I18n.format(
+                            "scc.gui.order.preview.fluids",
+                            Integer.valueOf(
+                                plan.getFluidsUsed()
+                                    .size())),
+                        x + 8,
+                        line2,
+                        width - 16,
+                        SccGui.MUTED);
+                }
+            return;
+        }
+        String reason = model.getReasonKey();
+        if (reason != null) {
+            SccGui.clippedText(font, I18n.format(reason), x + 8, top, width - 16, SccGui.BAD);
+        }
+        StringBuilder names = new StringBuilder();
+        int total = 0;
+        for (OrderPlanData.ItemAmount missing : plan.getMissingItems()) {
+            total++;
+            if (names.length() < 120) {
+                if (names.length() > 0) {
+                    names.append(", ");
+                }
+                names.append(TerminalNumbers.grouped(missing.getAmount()))
+                    .append("x ")
+                    .append(
+                        missing.getItem()
+                            .toStack(1)
+                            .getDisplayName());
+            }
+        }
+        total += plan.getOmitted(OrderPlanData.LIST_MISSING_ITEMS);
+        for (OrderPlanData.FluidAmount missing : plan.getMissingFluids()) {
+            total++;
+            if (names.length() < 160) {
+                if (names.length() > 0) {
+                    names.append(", ");
+                }
+                names.append(TerminalNumbers.grouped(missing.getAmount()))
+                    .append(" mB ")
+                    .append(
+                        missing.getFluid()
+                            .getName());
+            }
+        }
+        total += plan.getOmitted(OrderPlanData.LIST_MISSING_FLUIDS);
+        if (names.length() > 0) {
+            String text = I18n.format("scc.gui.order.missing.names", names.toString());
+            SccGui.clippedText(font, text, x + 8, top + 10, width - 16, SccGui.BAD);
+            if (total > 2) {
+                SccGui.clippedText(
+                    font,
+                    I18n.format("scc.gui.order.missing.more", Integer.valueOf(total - 2)),
+                    x + 8,
+                    top + 20,
+                    width - 16,
+                    SccGui.MUTED);
+            }
+        } else if (reason == null) {
+            SccGui.clippedText(font, I18n.format("scc.gui.order.preview.none"), x + 8, top, width - 16, SccGui.MUTED);
+        }
+    }
+
+    private void drawCosts(FontRenderer font, int x, int y, int width, int mouseX, int mouseY) {
+        List<OrderPlanData.Material> materials = model.getMaterials();
+        int rows = model.getCostRows();
+        int cols = model.getCostCols();
+        if (materials.isEmpty() || rows <= 0) {
+            return;
+        }
+        int left = x + 8;
+        int top = y + OrderDialogModel.COST_TOP;
+        SccGui.rect(x + 8, top - 4, x + width - 8, top - 3, SccGui.BORDER);
+        SccGui.slotGrid(left, top, cols, rows);
+        int start = model.getCostScroll() * cols;
+        int cells = rows * cols;
+        int visible = Math.min(cells, materials.size() - start);
+        beginItems();
+        for (int i = 0; i < visible; i++) {
+            OrderPlanData.Material material = materials.get(start + i);
+            int slotX = left + (i % cols) * OrderDialogModel.COST_CELL;
+            int slotY = top + (i / cols) * OrderDialogModel.COST_CELL;
+            int color = costColor(material);
+            if (color != 0) {
+                SccGui.rect(slotX + 1, slotY + 1, slotX + 17, slotY + 17, color);
+            }
+            renderItem(
+                font,
+                material.getItem()
+                    .toStack(1),
+                slotX + 1,
+                slotY + 1);
+        }
+        endItems();
+        for (int i = 0; i < visible; i++) {
+            OrderPlanData.Material material = materials.get(start + i);
+            int slotX = left + (i % cols) * OrderDialogModel.COST_CELL;
+            int slotY = top + (i / cols) * OrderDialogModel.COST_CELL;
+            String count = TerminalNumbers.shortNumber(material.getTotal());
+            SccGui.count(font, slotX, slotY, count, true);
+        }
+        if (model.getCostTotalRows() > rows) {
+            SccGui.verticalScrollbar(
+                left + cols * OrderDialogModel.COST_CELL + 2,
+                top,
+                rows * OrderDialogModel.COST_CELL,
+                materials.size(),
+                cols,
+                rows,
+                model.getCostScroll());
+        }
+    }
+
+    private static int costColor(OrderPlanData.Material material) {
+        if (material.getMissing() > 0L) {
+            return SccGui.BAD & 0xFFFFFF | 0x40000000;
+        }
+        if (material.getStored() <= 0L && material.getCrafted() > 0L) {
+            return SccGui.WARN & 0xFFFFFF | 0x40000000;
+        }
+        return 0;
+    }
+
+    private void drawTooltips(FontRenderer font, int x, int y, int width, int mouseX, int mouseY, int screenWidth,
+        int screenHeight) {
+        List<String> buttonTip = SccButton.tooltipAt(buttons, mouseX, mouseY);
+        if (buttonTip != null && !buttonTip.isEmpty()) {
+            SccGui.tooltip(font, buttonTip, mouseX, mouseY, screenWidth, screenHeight);
+            return;
+        }
+        List<OrderPlanData.Material> materials = model.getMaterials();
+        if (model.isOverCostGrid(mouseX, mouseY) && !materials.isEmpty()) {
+            int cols = model.getCostCols();
+            int relX = (mouseX - (x + 8)) / OrderDialogModel.COST_CELL;
+            int relY = (mouseY - (y + OrderDialogModel.COST_TOP)) / OrderDialogModel.COST_CELL;
+            int index = model.getCostScroll() * cols + relY * cols + relX;
+            if (index >= 0 && index < materials.size()) {
+                OrderPlanData.Material material = materials.get(index);
+                List<String> lines = new ArrayList<String>();
+                lines.add(
+                    material.getItem()
+                        .toStack(1)
+                        .getDisplayName());
+                if (material.getStored() > 0L) {
+                    lines.add(
+                        EnumChatFormatting.WHITE
+                            + I18n.format("scc.gui.order.cost.stored", TerminalNumbers.grouped(material.getStored())));
+                }
+                if (material.getCrafted() > 0L) {
+                    lines.add(
+                        EnumChatFormatting.YELLOW + I18n
+                            .format("scc.gui.order.cost.crafted", TerminalNumbers.grouped(material.getCrafted())));
+                }
+                if (material.getMissing() > 0L) {
+                    lines.add(
+                        EnumChatFormatting.RED + I18n
+                            .format("scc.gui.order.cost.missing", TerminalNumbers.grouped(material.getMissing())));
+                }
+                SccGui.tooltip(font, lines, mouseX, mouseY, screenWidth, screenHeight);
+                return;
+            }
+        }
+        if (model.isOverAmountField(mouseX, mouseY)) {
+            List<String> lines = new ArrayList<String>();
+            lines.add(EnumChatFormatting.WHITE + I18n.format("scc.gui.amount.math.tip"));
+            lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.amount.wheel.tip"));
+            SccGui.tooltip(font, lines, mouseX, mouseY, screenWidth, screenHeight);
+        }
+    }
+
+    private void rebuildButtons() {
+        buttons.clear();
+        for (OrderDialogModel.Button def : model.getButtons()) {
+            final String id = def.getId();
+            String label = buttonLabel(id);
+            SccButton button = new SccButton(label, new Runnable() {
+
+                @Override
+                public void run() {
+                    model.pressButton(id);
+                    cleanupIfClosed();
+                }
+            });
+            button.bounds(def.getX(), def.getY(), def.getWidth(), def.getHeight());
+            if (id.equals("add:1") || id.equals("add:8") || id.equals("add:32") || id.equals("add:64")) {
+                button.tipLines(
+                    Collections.singletonList(
+                        EnumChatFormatting.GRAY
+                            + I18n.format("scc.gui.order.add.tip", id.substring(id.indexOf(':') + 1))));
+            } else if (id.startsWith("sub:")) {
+                button.tipLines(
+                    Collections.singletonList(
+                        EnumChatFormatting.GRAY
+                            + I18n.format("scc.gui.order.sub.tip", id.substring(id.indexOf(':') + 1))));
+            } else if (id.startsWith("preset:")) {
+                button.tipLines(
+                    Collections.singletonList(
+                        EnumChatFormatting.GRAY
+                            + I18n.format("scc.gui.order.set.tip", id.substring(id.indexOf(':') + 1))));
+            } else if (id.equals("max")) {
+                button.tipLines(
+                    Collections.singletonList(EnumChatFormatting.GRAY + I18n.format("scc.gui.order.max.tip")));
+            } else if (id.equals("confirm")) {
+                button.active(model.canConfirm() || model.isWaitingForPlan());
+            }
+            buttons.add(button);
+        }
+    }
+
+    private static String buttonLabel(String id) {
+        if (id.startsWith("preset:")) {
+            return id.substring(id.indexOf(':') + 1);
+        }
+        if (id.startsWith("add:")) {
+            return "+";
+        }
+        if (id.startsWith("sub:")) {
+            return "-";
+        }
+        if ("max".equals(id)) {
+            return I18n.format("scc.gui.order.max");
+        }
+        if ("confirm".equals(id)) {
+            return I18n.format("scc.gui.order.confirm");
+        }
+        if ("cancel".equals(id)) {
+            return I18n.format("scc.gui.order.cancel");
+        }
+        return "";
+    }
+
+    private static void beginItems() {
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        RenderHelper.enableGUIStandardItemLighting();
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private static void endItems() {
+        RenderHelper.disableStandardItemLighting();
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glPopAttrib();
+    }
+
+    private static void renderItem(FontRenderer font, ItemStack stack, int x, int y) {
+        if (stack == null || stack.getItem() == null) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) {
+            return;
+        }
+        RenderItem render = RenderItem.getInstance();
+        render.zLevel = 300.0F;
+        try {
+            render.renderItemAndEffectIntoGUI(font, mc.getTextureManager(), stack, x, y);
+        } catch (Throwable ignored) {
+            // A broken item renderer must not take the dialog or terminal down.
+        } finally {
+            render.zLevel = 0.0F;
+        }
+    }
+}

@@ -756,6 +756,15 @@ public final class RecipePreparer implements RecipeSource {
         return lastFailure;
     }
 
+    /** Recipe output keys of the current ready cache, or an empty set while not ready. */
+    public java.util.Set<ItemKey> getCraftableKeys() {
+        RecipeCache currentCache = cache;
+        if (currentCache == null || state != State.READY) {
+            return Collections.emptySet();
+        }
+        return currentCache.getOutputKeys();
+    }
+
     @Override
     public List<CraftRecipe> recipesFor(ItemKey output) {
         RecipeCache currentCache = cache;

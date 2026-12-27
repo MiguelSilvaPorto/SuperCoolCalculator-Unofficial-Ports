@@ -175,6 +175,18 @@ public final class SccGui {
         rect(x + 17, y, x + 18, y + 18, SLOT_HI);
     }
 
+    /** Small craftable badge at the bottom right corner of a slot, as in the original. */
+    public static void craftBadge(int slotX, int slotY) {
+        craftBadgeAt(slotX + 9, slotY + 9);
+    }
+
+    /** The 7x7 craftable badge at an arbitrary position. */
+    public static void craftBadgeAt(int x, int y) {
+        rect(x, y, x + 7, y + 7, BADGE_BG);
+        rect(x + 1, y + 3, x + 6, y + 4, ACCENT);
+        rect(x + 3, y + 1, x + 4, y + 6, ACCENT);
+    }
+
     public static void slotGrid(int x, int y, int columns, int rows) {
         for (int row = 0; row < rows; row++) {
             for (int column = 0; column < columns; column++) {
@@ -546,6 +558,10 @@ public final class SccGui {
             map.put(
                 "category",
                 new String[] { "###.###.", "###.###.", "###.###.", "........", "###.###.", "###.###.", "###.###.",
+                    "........" });
+            map.put(
+                "hammer",
+                new String[] { ".#####..", "#######.", ".#####..", "...#....", "...#....", "...#....", "...#....",
                     "........" });
             map.put(
                 "funnel",

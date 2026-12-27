@@ -322,3 +322,72 @@ Textures (copied from x/assets/scc/textures, 1.7.10 resource paths):
 Data and language texts adapted from 1.7.3:
   x/data/scc/recipe/stellar_*.json, forging/stellar_module_*.json, forging/stellar_steel_ingot.json
   x/assets/scc/lang/en_us.json, pt_br.json (gear effect, module, design and item names)
+Ordering, order dialog, craftable set and recent orders (1.7.10 port):
+- de/scc/calculator/client/screen/OrderDialog.java, OrderPreview.java, client/screen/AmountMath.java
+  and client/OrderClient.java (order window layout, presets, calculation, plan preview and
+  action flow)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderDialog.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderDialogModel.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderAmount.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanData.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanCodec.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderResultData.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderResultCodec.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderMaxPlanner.java
+- de/scc/calculator/client/screen/CraftSim.java and network/CraftOrders.java (plan rules,
+  target stock exclusion in the order path and largest craftable amount search)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanning.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderExecution.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderDelivery.java
+- de/scc/calculator/client/screen/NetworkTerminalScreen.java (craftable list and badge,
+  craftable tooltips, recent row and opening the order window)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/CraftableIndex.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/CraftableCodec.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/CraftableAssembler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/CraftableSync.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderTerminalList.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderRecentRow.java
+- de/scc/calculator/network/RecentOrders.java and client/RecentOrdersClient.java
+  (max 18 recent orders per player, newest first, forget and click behaviour)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecentHistory.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecentCodec.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecentLine.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/RecentOrdersData.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/RecentOrders.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderRecentClient.java
+- de/scc/calculator/network/CraftPlanPayload.java and the order packet flow
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderWire.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanRequestMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRequestMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderResultMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderCraftableMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecentRequestMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecentMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderValidation.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRateLimit.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderWorker.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRequestQueue.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderKeys.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderLimits.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanRequestHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanResponseHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRequestHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderResultResponseHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderCraftableHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecentRequestHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecentResponseHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/CraftableClient.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderClientState.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderSounds.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/proxy/CommonProxy.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/proxy/ClientProxy.java
+- x/assets/scc/sounds/order_placed.ogg
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/sounds/order_placed.ogg
+- x/assets/scc/sounds.json (order_placed entry)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/sounds.json
+Texts adapted from x/assets/scc/lang/en_us.json and pt_br.json:
+  -> versions/1.7.10/src/main/resources/assets/scc_order/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_order/lang/pt_BR.lang

@@ -1,0 +1,96 @@
+package io.github.miguelsilvaporto.sccport.order;
+
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Small daemon worker pool for order planning. Planning runs on a worker thread on immutable
+ * snapshots; its completion callback is queued and only runs when {@link #drain()} is called from
+ * the server thread.
+ */
+public final class OrderWorker {
+
+    public interface Job<T> {
+
+        T run() throws Exception;
+    }
+
+    public interface Done<T> {
+
+        void done(T result, Throwable error);
+    }
+
+    private final ExecutorService executor;
+    private final ConcurrentLinkedQueue<Runnable> completed = new ConcurrentLinkedQueue<Runnable>();
+
+    public OrderWorker(String name) {
+        this(name, 1);
+    }
+
+    public OrderWorker(String name, int threads) {
+        final String prefix = name == null || name.isEmpty() ? "scc-order" : name;
+        final AtomicInteger counter = new AtomicInteger();
+        this.executor = Executors.newFixedThreadPool(Math.max(1, threads), new ThreadFactory() {
+
+            @Override
+            public Thread newThread(Runnable runnable) {
+                Thread thread = new Thread(runnable, prefix + "-" + counter.incrementAndGet());
+                thread.setDaemon(true);
+                return thread;
+            }
+        });
+    }
+
+    public <T> void submit(final Job<T> job, final Done<T> done) {
+        if (job == null) {
+            throw new IllegalArgumentException("job");
+        }
+        final Done<T> callback = done;
+        executor.execute(new Runnable() {
+
+            @Override
+            public void run() {
+                T result = null;
+                Throwable error = null;
+                try {
+                    result = job.run();
+                } catch (Throwable failure) {
+                    error = failure;
+                }
+                final T finished = result;
+                final Throwable failed = error;
+                completed.add(new Runnable() {
+
+                    @Override
+                    public void run() {
+                        if (callback != null) {
+                            callback.done(finished, failed);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    /** Runs every queued completion on the calling thread and returns how many ran. */
+    public int drain() {
+        int count = 0;
+        Runnable task;
+        while ((task = completed.poll()) != null) {
+            task.run();
+            count++;
+        }
+        return count;
+    }
+
+    public int pendingCompletions() {
+        return completed.size();
+    }
+
+    public void close() {
+        executor.shutdownNow();
+    }
+}
