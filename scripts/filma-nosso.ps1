@@ -1,0 +1,4 @@
+$s=Split-Path $PSScriptRoot; $r="$([Environment]::GetFolderPath('MyDocuments'))\Projetos\SuperCoolCalculator-Unofficial-Ports\.worktrees"; $j="$r\jogo-terminal"; $x="$j\versions\1.7.10\src\main\java\io\github\miguelsilvaporto\sccport\prova"; if(Test-Path $x){ [IO.Directory]::Delete($x,$true) }
+$w=Start-Job { $n=0; while($n -lt 700){ Get-CimInstance Win32_Process -Filter "Name like 'java%'" | Where-Object { $_.CommandLine -match 'GradleStart' -and $_.CommandLine -notmatch 'GradleStartServer' } | ForEach-Object { try { (Get-Process -Id $_.ProcessId).PriorityClass='High' } catch {} }; Start-Sleep 5; $n+=5 } }
+& "$s\port\revisao.ps1" -Rev $j -Provas ProvaVideo; Stop-Job $w; Remove-Job $w -Force
+Get-ChildItem "$s\port\revisao\ProvaVideo" -Filter *.png -ErrorAction SilentlyContinue | Copy-Item -Destination "$s\video\quadros\nosso" -Force; "copiados $(@(Get-ChildItem "$s\video\quadros\nosso" -Filter *.png).Count)"
