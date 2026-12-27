@@ -16,6 +16,7 @@ public final class OrderPlanRequestMessage implements IMessage {
     private int z;
     private int nonce;
     private int amount;
+    private boolean maxRequest;
     private boolean hasItem;
     private int itemId;
     private int damage;
@@ -26,11 +27,16 @@ public final class OrderPlanRequestMessage implements IMessage {
     public OrderPlanRequestMessage() {}
 
     public OrderPlanRequestMessage(int x, int y, int z, int nonce, ItemStack target, int amount) {
+        this(x, y, z, nonce, target, amount, false);
+    }
+
+    public OrderPlanRequestMessage(int x, int y, int z, int nonce, ItemStack target, int amount, boolean maxRequest) {
         this.x = x;
         this.y = y;
         this.z = z;
         this.nonce = nonce;
         this.amount = amount;
+        this.maxRequest = maxRequest;
         if (target != null && target.getItem() != null) {
             this.hasItem = true;
             this.itemId = Item.getIdFromItem(target.getItem());
@@ -54,6 +60,7 @@ public final class OrderPlanRequestMessage implements IMessage {
             z = buf.readInt();
             nonce = buf.readInt();
             amount = buf.readInt();
+            maxRequest = buf.readBoolean();
             hasItem = buf.readBoolean();
             if (hasItem) {
                 itemId = buf.readInt();
@@ -82,6 +89,7 @@ public final class OrderPlanRequestMessage implements IMessage {
         buf.writeInt(z);
         buf.writeInt(nonce);
         buf.writeInt(amount);
+        buf.writeBoolean(maxRequest);
         buf.writeBoolean(hasItem);
         if (hasItem) {
             buf.writeInt(itemId);
@@ -115,6 +123,11 @@ public final class OrderPlanRequestMessage implements IMessage {
 
     public int getAmount() {
         return amount;
+    }
+
+    /** True when the client asks for the largest craftable amount instead of a plan. */
+    public boolean isMaxRequest() {
+        return maxRequest;
     }
 
     public ItemStack getTargetStack() {

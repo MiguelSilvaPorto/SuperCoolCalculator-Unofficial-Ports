@@ -36,6 +36,15 @@ class OrderMessageTest {
         assertEquals(12345, in.getNonce());
         assertEquals(99, in.getAmount());
         assertNull(in.getTargetStack(), "unregistered test item cannot be resolved on the server");
+        assertFalse(in.isMaxRequest());
+
+        ByteBuf maxBuf = Unpooled.buffer();
+        new OrderPlanRequestMessage(1, 2, 3, 4, null, 1, true).toBytes(maxBuf);
+        OrderPlanRequestMessage maxIn = new OrderPlanRequestMessage();
+        maxIn.fromBytes(maxBuf);
+        assertTrue(maxIn.isValid());
+        assertTrue(maxIn.isMaxRequest());
+        assertEquals(1, maxIn.getAmount());
 
         OrderPlanRequestMessage empty = new OrderPlanRequestMessage();
         empty.fromBytes(Unpooled.buffer());

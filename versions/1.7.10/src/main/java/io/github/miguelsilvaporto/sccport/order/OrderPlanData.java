@@ -30,7 +30,8 @@ public final class OrderPlanData {
     public enum Kind {
         PLAN,
         NOT_READY,
-        BUSY
+        BUSY,
+        MAX_ANSWER
     }
 
     public static final int LIST_MATERIALS = 0;
@@ -223,10 +224,32 @@ public final class OrderPlanData {
     private final List<Tool> tools;
     private final List<FluidAmount> fluidsUsed;
     private final int[] omitted;
+    private final int maxAmount;
 
     private OrderPlanData(int nonce, ItemKey target, int amount, Kind kind, boolean possible, String reasonKey,
         List<Material> materials, List<Taken> taken, List<ItemAmount> missingItems, List<FluidAmount> missingFluids,
         List<Step> steps, List<Tool> tools, List<FluidAmount> fluidsUsed, int[] omitted) {
+        this(
+            nonce,
+            target,
+            amount,
+            kind,
+            possible,
+            reasonKey,
+            materials,
+            taken,
+            missingItems,
+            missingFluids,
+            steps,
+            tools,
+            fluidsUsed,
+            0,
+            omitted);
+    }
+
+    private OrderPlanData(int nonce, ItemKey target, int amount, Kind kind, boolean possible, String reasonKey,
+        List<Material> materials, List<Taken> taken, List<ItemAmount> missingItems, List<FluidAmount> missingFluids,
+        List<Step> steps, List<Tool> tools, List<FluidAmount> fluidsUsed, int maxAmount, int[] omitted) {
         this.nonce = nonce;
         this.target = target;
         this.amount = amount;
@@ -240,6 +263,7 @@ public final class OrderPlanData {
         this.steps = immutable(steps);
         this.tools = immutable(tools);
         this.fluidsUsed = immutable(fluidsUsed);
+        this.maxAmount = Math.max(0, Math.min(OrderLimits.MAX_AMOUNT, maxAmount));
         this.omitted = omitted == null ? new int[LIST_COUNT] : omitted.clone();
     }
 
@@ -251,6 +275,28 @@ public final class OrderPlanData {
         String reasonKey, List<Material> materials, List<Taken> taken, List<ItemAmount> missingItems,
         List<FluidAmount> missingFluids, List<Step> steps, List<Tool> tools, List<FluidAmount> fluidsUsed,
         int[] omitted) {
+        return createDecoded(
+            nonce,
+            target,
+            amount,
+            kind,
+            possible,
+            reasonKey,
+            materials,
+            taken,
+            missingItems,
+            missingFluids,
+            steps,
+            tools,
+            fluidsUsed,
+            0,
+            omitted);
+    }
+
+    static OrderPlanData createDecoded(int nonce, ItemKey target, int amount, Kind kind, boolean possible,
+        String reasonKey, List<Material> materials, List<Taken> taken, List<ItemAmount> missingItems,
+        List<FluidAmount> missingFluids, List<Step> steps, List<Tool> tools, List<FluidAmount> fluidsUsed,
+        int maxAmount, int[] omitted) {
         return new OrderPlanData(
             nonce,
             target,
@@ -265,6 +311,7 @@ public final class OrderPlanData {
             steps,
             tools,
             fluidsUsed,
+            maxAmount,
             omitted);
     }
 
@@ -322,6 +369,27 @@ public final class OrderPlanData {
             null);
     }
 
+    /** Answer to a max-amount request: the largest craftable amount (0 with a reason when none). */
+    public static OrderPlanData maxAnswer(int nonce, ItemKey target, int maxAmount, String reasonKey) {
+        int clamped = Math.max(0, Math.min(OrderLimits.MAX_AMOUNT, maxAmount));
+        return new OrderPlanData(
+            nonce,
+            target,
+            0,
+            Kind.MAX_ANSWER,
+            clamped > 0,
+            clamped > 0 ? null : (reasonKey == null ? OrderKeys.REASON_NO_RECIPE : reasonKey),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            clamped,
+            null);
+    }
+
     /**
      * Builds the answer from a finished plan. {@code planningStock} is the stock the planner saw
      * (with the target removed so an order always makes new items); {@code liveStock} is the stock
@@ -334,7 +402,7 @@ public final class OrderPlanData {
         }
         Map<ItemKey, Long> live = liveStock == null ? Collections.<ItemKey, Long>emptyMap() : liveStock;
         Map<ItemKey, Long> planning = planningStock == null ? Collections.<ItemKey, Long>emptyMap() : planningStock;
-        String reason = plan.isPossible() ? null : reasonFor(plan);
+        String reason = plan.isPossible() ? null : reasonKeyFor(plan);
         List<Material> materials = materials(plan, planning);
         List<Taken> taken = new ArrayList<Taken>();
         for (Map.Entry<ItemKey, Long> entry : plan.getItemsTaken()
@@ -447,7 +515,11 @@ public final class OrderPlanData {
             new int[LIST_COUNT]);
     }
 
-    private static String reasonFor(CraftPlan plan) {
+    /** Maps an impossible plan to the reason text key shown by the dialog. */
+    public static String reasonKeyFor(CraftPlan plan) {
+        if (plan == null) {
+            return OrderKeys.REASON_FAILED;
+        }
         if (plan.hasMissing()) {
             return OrderKeys.REASON_MISSING;
         }
@@ -589,6 +661,7 @@ public final class OrderPlanData {
             cut(steps, safe[LIST_STEPS]),
             cut(tools, safe[LIST_TOOLS]),
             cut(fluidsUsed, safe[LIST_FLUIDS_USED]),
+            maxAmount,
             omittedFor(safe));
     }
 
@@ -619,6 +692,11 @@ public final class OrderPlanData {
 
     public int getAmount() {
         return amount;
+    }
+
+    /** Largest craftable amount of a {@link Kind#MAX_ANSWER} answer; zero for other kinds. */
+    public int getMaxAmount() {
+        return maxAmount;
     }
 
     public Kind getKind() {

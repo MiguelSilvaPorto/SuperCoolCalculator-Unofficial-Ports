@@ -28,6 +28,8 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
+import io.github.miguelsilvaporto.sccport.order.client.OrderDialog;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
@@ -87,6 +89,7 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private final SccButton filterButton;
     private final TerminalPins pins;
     private final TerminalPinRow pinRow = new TerminalPinRow();
+    private final OrderDialog orderDialog;
 
     private List<TerminalEntry> allEntries = Collections.emptyList();
     private Map<ItemKey, Long> stock = Collections.emptyMap();
@@ -119,6 +122,7 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         this.terminalX = x;
         this.terminalY = y;
         this.terminalZ = z;
+        this.orderDialog = new OrderDialog(terminalX, terminalY, terminalZ);
         this.xSize = TerminalLayout.windowWidth(container.getColumns());
         this.ySize = TerminalLayout.windowHeight(container.getRows());
         this.sortMode = preferences.getSortMode();
@@ -185,7 +189,7 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected boolean modalOpen() {
-        return categoryMenu.isOpen() || filterWindow.isOpen() || bar.isOpen();
+        return orderDialog.isOpen() || categoryMenu.isOpen() || filterWindow.isOpen() || bar.isOpen();
     }
 
     @Override
@@ -695,7 +699,9 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         if (wheel != 0) {
             int mouseX = Mouse.getEventX() * this.width / this.mc.displayWidth;
             int mouseY = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
-            if (!filterWindow.mouseScrolled(mouseX, mouseY, wheel) && !categoryMenu.isOpen()
+            if (orderDialog.isOpen()) {
+                orderDialog.mouseScrolled(mouseX, mouseY, wheel);
+            } else if (!filterWindow.mouseScrolled(mouseX, mouseY, wheel) && !categoryMenu.isOpen()
                 && !bar.isOpen()
                 && mouseX >= guiLeft
                 && mouseX < guiLeft + xSize
@@ -765,7 +771,10 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        if (mouseButton != 0 && mouseButton != 1) {
+        if (orderDialog.mouseClicked(mouseX, mouseY, mouseButton, width, height)) {
+            return;
+        }
+        if (mouseButton != 0 && mouseButton != 1 && mouseButton != 2) {
             return;
         }
         int localX = mouseX - guiLeft;
@@ -803,6 +812,19 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             }
             return;
         }
+        if (mouseButton == 2) {
+            if (isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
+                int col = (localX - TerminalLayout.GRID_X) / CELL;
+                int row = (localY - listY()) / CELL;
+                TerminalEntry entry = entryAt(row, col);
+                if (entry != null && !GuiScreen.isShiftKeyDown()
+                    && !GuiScreen.isCtrlKeyDown()
+                    && CraftableClient.isCraftable(entry.getKey())) {
+                    openOrderDialog(entry.getKey(), 0L);
+                }
+            }
+            return;
+        }
         if (overSearch) {
             searchField.click();
             if (mouseButton == 1 && searchField.clear()) {
@@ -831,6 +853,10 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             int col = (localX - TerminalLayout.GRID_X) / CELL;
             int row = (localY - listY()) / CELL;
             TerminalEntry entry = entryAt(row, col);
+            if (mouseButton == 0 && entry != null && entry.getCount() <= 0L && cursorEmpty()) {
+                openOrderDialog(entry.getKey(), 0L);
+                return;
+            }
             if (mouseButton == 1 && GuiScreen.isShiftKeyDown() && cursorEmpty() && entry != null) {
                 togglePin(entry.getKey());
                 return;
@@ -952,6 +978,9 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
+        if (orderDialog.keyTyped(typedChar, keyCode)) {
+            return;
+        }
         if (keyCode == TerminalSearchField.KEY_ESCAPE) {
             if (categoryMenu.isOpen()) {
                 categoryMenu.close();
@@ -988,6 +1017,7 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     @Override
     public void updateScreen() {
         super.updateScreen();
+        orderDialog.tick(System.currentTimeMillis());
         searchField.settle(System.currentTimeMillis());
         if (neiSyncAt > 0L && System.currentTimeMillis() >= neiSyncAt) {
             neiSyncAt = 0L;
@@ -999,6 +1029,7 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     public void onGuiClosed() {
+        orderDialog.close();
         searchField.remember();
         if (lastSearchDirty) {
             if (preferences.isRememberSearch()) {
@@ -1064,6 +1095,16 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         return lines;
     }
 
+    private void openOrderDialog(ItemKey key, long presetAmount) {
+        if (key == null) {
+            return;
+        }
+        categoryMenu.close();
+        filterWindow.close();
+        bar.close();
+        orderDialog.open(key, presetAmount, width, height);
+    }
+
     private void drawGrip(int mouseX, int mouseY) {
         boolean scaleSizing = isSizing();
         renderGripDots(resizing || scaleSizing || !modalOpen() && overGrip(mouseX, mouseY));
@@ -1087,6 +1128,10 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     @Override
     protected void drawOverlay(int mouseX, int mouseY) {
+        if (orderDialog.isOpen()) {
+            orderDialog.render(fontRendererObj, mouseX, mouseY, width, height);
+            return;
+        }
         drawGrip(mouseX, mouseY);
         if (categoryMenu.isOpen()) {
             beginOverlay();

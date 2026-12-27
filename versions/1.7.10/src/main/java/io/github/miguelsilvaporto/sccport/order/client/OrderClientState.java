@@ -50,6 +50,14 @@ public final class OrderClientState {
         OrderNetwork.sendToServer(new OrderPlanRequestMessage(x, y, z, nonce, stack, amount));
     }
 
+    public static void requestMax(int x, int y, int z, ItemKey target, int nonce) {
+        if (target == null) {
+            return;
+        }
+        ItemStack stack = target.toStack(1);
+        OrderNetwork.sendToServer(new OrderPlanRequestMessage(x, y, z, nonce, stack, 1, true));
+    }
+
     public static void requestOrder(int x, int y, int z, ItemKey target, int amount) {
         if (target == null) {
             return;

@@ -301,19 +301,35 @@ public final class OrderServer {
         final ItemStack planTarget = targetStack.copy();
         planTarget.stackSize = 1;
         final RecipeSource source = preparer;
+        final boolean maxRequest = message.isMaxRequest();
         final long epoch = EPOCH.get();
         worker().submit(new OrderWorker.Job<byte[]>() {
 
             @Override
             public byte[] run() {
                 try {
-                    OrderPlanData answer = OrderPlanning
-                        .planAnswer(nonce, planTarget, amount, liveStock, source, FluidStore.empty(), FluidOption.AUTO);
+                    OrderPlanData answer;
+                    if (maxRequest) {
+                        OrderMaxPlanner.Result max = OrderMaxPlanner
+                            .evaluate(planTarget, liveStock, source, FluidStore.empty(), FluidOption.AUTO);
+                        answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
+                    } else {
+                        answer = OrderPlanning.planAnswer(
+                            nonce,
+                            planTarget,
+                            amount,
+                            liveStock,
+                            source,
+                            FluidStore.empty(),
+                            FluidOption.AUTO);
+                    }
                     return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
                         .getData();
                 } catch (Throwable e) {
                     SccPort.LOG.warn("Order plan failed", e);
-                    OrderPlanData answer = OrderPlanData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
+                    OrderPlanData answer = maxRequest
+                        ? OrderPlanData.maxAnswer(nonce, targetKey, 0, OrderKeys.REASON_FAILED)
+                        : OrderPlanData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
                     return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
                         .getData();
                 }
@@ -331,7 +347,8 @@ public final class OrderServer {
                         SccPort.LOG.warn("Order plan worker failed", error);
                     }
                     data = encodeBoundedOrFallback(
-                        OrderPlanData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED));
+                        maxRequest ? OrderPlanData.maxAnswer(nonce, targetKey, 0, OrderKeys.REASON_FAILED)
+                            : OrderPlanData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED));
                 }
                 sendPlan(player, data);
             }

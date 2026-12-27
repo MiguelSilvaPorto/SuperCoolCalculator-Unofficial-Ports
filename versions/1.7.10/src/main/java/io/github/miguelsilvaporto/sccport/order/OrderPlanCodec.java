@@ -16,7 +16,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 public final class OrderPlanCodec {
 
     private static final int MAGIC = 0x53434F50;
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final int MAX_DECOMPRESSED_BYTES = 8 * 1024 * 1024;
     private static final int MAX_LIST_ENTRIES = 1000000;
     private static final int MAX_TEXT_CHARS = 512;
@@ -60,6 +60,7 @@ public final class OrderPlanCodec {
                 OrderWire.writeKey(out, data.getTarget(), resolver);
             }
             out.writeInt(data.getAmount());
+            OrderWire.writeVarInt(out, data.getMaxAmount());
             out.writeByte(
                 data.getKind()
                     .ordinal());
@@ -178,6 +179,10 @@ public final class OrderPlanCodec {
             if (amount < 0 || amount > OrderLimits.MAX_AMOUNT) {
                 throw new IOException("amount out of range");
             }
+            int maxAmount = OrderWire.readVarInt(in);
+            if (maxAmount < 0 || maxAmount > OrderLimits.MAX_AMOUNT) {
+                throw new IOException("max amount out of range");
+            }
             byte kindOrdinal = in.readByte();
             if (kindOrdinal < 0 || kindOrdinal >= OrderPlanData.Kind.values().length) {
                 throw new IOException("bad kind");
@@ -216,6 +221,7 @@ public final class OrderPlanCodec {
                 steps,
                 tools,
                 fluidsUsed,
+                maxAmount,
                 omitted);
         } catch (IOException e) {
             throw new IllegalArgumentException("Invalid order plan data", e);
@@ -408,7 +414,7 @@ public final class OrderPlanCodec {
             String reason, List<OrderPlanData.Material> materials, List<OrderPlanData.Taken> taken,
             List<OrderPlanData.ItemAmount> missingItems, List<OrderPlanData.FluidAmount> missingFluids,
             List<OrderPlanData.Step> steps, List<OrderPlanData.Tool> tools, List<OrderPlanData.FluidAmount> fluidsUsed,
-            int[] omitted) {
+            int maxAmount, int[] omitted) {
             return OrderPlanData.createDecoded(
                 nonce,
                 target,
@@ -423,6 +429,7 @@ public final class OrderPlanCodec {
                 steps,
                 tools,
                 fluidsUsed,
+                maxAmount,
                 omitted);
         }
     }
