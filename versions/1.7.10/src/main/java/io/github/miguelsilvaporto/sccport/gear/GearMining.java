@@ -167,6 +167,94 @@ public final class GearMining {
         return result;
     }
 
+    /**
+     * Blocks the Hammer mode of the held drill will break at {@code origin} from {@code face}:
+     * the same area search as {@link #area}, plus the exact energy limit of the server loop in
+     * GearEvents.onBreak (creative, base cost 100 FE, Efficiency cost and Unbreaking discount,
+     * free hardness-0 blocks). Returns an empty list for a non-drill, an empty drill, sneaking,
+     * an unharvestable or unbreakable origin, an inactive Hammer, or an ore/tree with Black
+     * Hole active (which uses vein mode instead). The client preview uses this to outline
+     * exactly the blocks that will break.
+     */
+    public static List<Pos> hammerTargets(WorldView view, Pos origin, ForgeDirection face, ItemStack stack,
+        boolean sneaking, boolean creative) {
+        List<Pos> result = new ArrayList<Pos>();
+        if (view == null || origin == null
+            || face == null
+            || stack == null
+            || !(stack.getItem() instanceof StellarDrillItem)) {
+            return result;
+        }
+        if (StellarGear.energy(stack) <= 0 || sneaking) {
+            return result;
+        }
+        try {
+            if (!view.canHarvest(origin.x, origin.y, origin.z) || view.hardness(origin.x, origin.y, origin.z) < 0.0F) {
+                return result;
+            }
+            if (StellarGear.active(stack, GearEffect.BLACK_HOLE) && view.isVeinBlock(origin.x, origin.y, origin.z)) {
+                return result;
+            }
+        } catch (Throwable ignored) {
+            return result;
+        }
+        if (!StellarGear.active(stack, GearEffect.HAMMER)) {
+            return result;
+        }
+        List<Pos> targets = area(
+            view,
+            origin,
+            face,
+            StellarGear.areaSize(stack),
+            StellarGear.deep(stack),
+            StellarGear.active(stack, GearEffect.PLASMA_CUTTER));
+        return limitHammerByEnergy(targets, view, stack, creative);
+    }
+
+    /**
+     * Simulates the server break loop of GearEvents.onBreak without touching the stack:
+     * before each block it needs 100 FE unless creative; breaking a block of non-zero hardness
+     * pays the base cost plus 10 FE per Efficiency level, discounted by Unbreaking (StellarGear.use).
+     * A failed payment empties the item, so the loop stops at the next block.
+     */
+    public static List<Pos> limitHammerByEnergy(List<Pos> targets, WorldView view, ItemStack stack, boolean creative) {
+        List<Pos> result = new ArrayList<Pos>();
+        if (targets == null || stack == null) {
+            return result;
+        }
+        int remaining = StellarGear.energy(stack);
+        int baseCost = StellarGear.FE_BLOCK;
+        int efficiency = GearModules.level(stack, StellarModule.EFFICIENCY);
+        for (int i = 0; i < targets.size(); i++) {
+            Pos pos = targets.get(i);
+            if (pos == null) {
+                continue;
+            }
+            if (!creative && remaining < baseCost) {
+                break;
+            }
+            result.add(pos);
+            if (!creative) {
+                float hardness = 0.0F;
+                try {
+                    hardness = view == null ? 0.0F : view.hardness(pos.x, pos.y, pos.z);
+                } catch (Throwable ignored) {
+                    hardness = 0.0F;
+                }
+                if (hardness != 0.0F) {
+                    int actualCost = baseCost + 10 * efficiency;
+                    int effective = StellarGear.feCost(stack, actualCost);
+                    if (remaining >= effective) {
+                        remaining -= effective;
+                    } else {
+                        remaining = 0;
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
     /** Original GearEvents.vein BFS: same block, up to max blocks after the origin, Manhattan <= 24. */
     public static List<Pos> vein(WorldView view, Pos origin, int maxAdditional) {
         List<Pos> result = new ArrayList<Pos>();

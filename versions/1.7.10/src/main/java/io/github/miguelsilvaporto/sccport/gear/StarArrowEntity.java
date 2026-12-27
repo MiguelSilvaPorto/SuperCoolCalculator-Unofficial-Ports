@@ -89,6 +89,12 @@ public class StarArrowEntity extends EntityArrow {
         return this.dataWatcher.getWatchableObjectByte(DATA_TIER) & 0xFF;
     }
 
+    /** Original StarArrowRenderer.getBlockLightLevel: 15, full bright in dark places. */
+    @Override
+    public int getBrightnessForRender(float partialTicks) {
+        return 0xF000F0;
+    }
+
     public int mode() {
         return this.dataWatcher.getWatchableObjectByte(DATA_MODE) & 0xFF;
     }

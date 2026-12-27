@@ -19,6 +19,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
+import io.github.miguelsilvaporto.sccport.client.StarFx;
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
 import io.github.miguelsilvaporto.sccport.gear.GearInventory;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
@@ -77,6 +78,9 @@ public final class StellarModuleScreen extends GuiScreen {
     private int contentY;
     private int contentH;
     private int barY;
+    private float dragYaw;
+    private boolean dragging;
+    private int dragFrom;
 
     public StellarModuleScreen(int where, GuiScreen parent) {
         this.where = where;
@@ -171,6 +175,7 @@ public final class StellarModuleScreen extends GuiScreen {
         boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
         boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
         boolean texture = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+        int boundTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         try {
             trackInstalls(gear);
             drawBackground(gear, mc.thePlayer, mouseX, mouseY);
@@ -214,6 +219,7 @@ public final class StellarModuleScreen extends GuiScreen {
             } else {
                 GL11.glDisable(GL11.GL_TEXTURE_2D);
             }
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, boundTexture);
         }
     }
 
@@ -222,7 +228,7 @@ public final class StellarModuleScreen extends GuiScreen {
         SccGui.panel(left, top, panelW, panelH, SccGui.BG);
         SccGui.header(left + 1, top + 1, panelW - 2, 14);
         SccGui.inset(leftX, contentY, leftW, contentH);
-        SccGui.inset(stageX, stageY, stageW, stageH);
+        drawStage(gear);
         SccGui.inset(rightX, contentY, rightW, contentH);
 
         GearEffect.Kind kind = ((StellarGearItem) gear.getItem()).kind();
@@ -268,7 +274,6 @@ public final class StellarModuleScreen extends GuiScreen {
                 hits.add(new Hit(sx - 13, sy - 13, 26, 26, HIT_SOCKET, module, 0));
             }
         }
-        addIcon((StellarGearItem) gear.getItem(), gear, stageX + stageW / 2 - 8, stageY + stageH * 46 / 100 - 8);
 
         int load = GearModules.load(gear);
         int budget = GearModules.budget(gear);
@@ -333,6 +338,36 @@ public final class StellarModuleScreen extends GuiScreen {
             SccGui.rect(removeX + 2, removeY + 4, removeX + 8, removeY + 5, removeHover ? 0xFFE8EDF5 : 0xFF8D97AB);
             hits.add(new Hit(removeX, removeY, 10, 9, HIT_REMOVE, module, 0));
         }
+    }
+
+    private void drawStage(ItemStack gear) {
+        int tier = StellarGear.tier(gear);
+        int color = GearHologramRules.stageColor(tier);
+        StarFx.stage(stageX, stageY, stageW, stageH, color, 6032869L + where);
+        int cx = stageX + stageW / 2;
+        int cy = stageY + stageH * 46 / 100;
+        float time = StarFx.time();
+        StarFx.glow(cx, cy, Math.min(stageW, stageH) / 3, color, 0.55F);
+        int floorY = GearHologramRules.scanFloorY(cy, stageH);
+        int floorRx = Math.min(36, stageW / 4);
+        StarFx.disc(cx, floorY + 2, floorRx + 4, StarFx.argb(color, 0.06F));
+        StarFx.disc(cx, floorY, floorRx, StarFx.argb(color, 0.12F));
+        for (int i = 0; i < 3; i++) {
+            double angle = time * 0.05D + i * Math.PI * 2.0D / 3.0D;
+            int sx = cx + (int) Math.round(Math.cos(angle) * floorRx);
+            int sy = floorY + (int) Math.round(Math.sin(angle) * 5.0D);
+            StarFx.star(sx, sy, 2, StarFx.argb(16777215, 0.9F));
+        }
+        float radius = GearHologramRules.radius(stageW, stageH);
+        float yaw = GearHologramRules.yaw(time, dragYaw);
+        GearHologram.render(gear, cx, cy, radius, yaw);
+        GearHologram.scanlines(
+            GearHologramRules.scanX1(cx, radius),
+            GearHologramRules.scanY1(cy, radius),
+            GearHologramRules.scanX2(cx, radius),
+            GearHologramRules.scanY2(cy, radius),
+            floorY,
+            color);
     }
 
     private void drawIcons() {
@@ -543,6 +578,15 @@ public final class StellarModuleScreen extends GuiScreen {
                     break;
             }
         }
+        int cx = stageX + stageW / 2;
+        int cy = stageY + stageH * 46 / 100;
+        float radius = GearHologramRules.radius(stageW, stageH);
+        if (Math.abs(mouseX - cx) < radius * 0.6F && Math.abs(mouseY - cy) < radius * 0.6F) {
+            List<String> lines = new ArrayList<String>();
+            lines.add(StellarGear.tierFormat(StellarGear.tier(gear)) + gear.getDisplayName());
+            lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.ui.rotate"));
+            return lines;
+        }
         return null;
     }
 
@@ -739,14 +783,33 @@ public final class StellarModuleScreen extends GuiScreen {
                 send(ModuleActionMessage.REMOVE, hit.module, 0);
                 return;
             }
-            if (hit.kind != HIT_INSTALL && hit.kind != HIT_ROW
-                && hit.kind != HIT_LOAD
-                && hit.kind != HIT_LOCKED
-                && hit.kind != HIT_SOCKET) {
-                return;
-            }
+            return;
+        }
+        if (mouseButton == 0 && inside(mouseX, mouseY, stageX, stageY, stageW, stageH)) {
+            dragging = true;
+            dragFrom = mouseX;
+            return;
         }
         super.mouseClicked(mouseX, mouseY, mouseButton);
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int button, long timeSinceLastClick) {
+        if (dragging && button == 0) {
+            dragYaw = GearHologramRules.drag(dragYaw, mouseX - dragFrom);
+            dragFrom = mouseX;
+            return;
+        }
+        super.mouseClickMove(mouseX, mouseY, button, timeSinceLastClick);
+    }
+
+    @Override
+    protected void mouseMovedOrUp(int mouseX, int mouseY, int which) {
+        if (dragging && which == 0) {
+            dragging = false;
+            return;
+        }
+        super.mouseMovedOrUp(mouseX, mouseY, which);
     }
 
     private void send(int action, StellarModule module, int value) {
@@ -819,7 +882,7 @@ public final class StellarModuleScreen extends GuiScreen {
         SccGui.rect(knob + 1, y + 1, knob + 6, y + 9, knobColor);
     }
 
-    private static void hex(int cx, int cy, int radius, int fill, int edge) {
+    static void hex(int cx, int cy, int radius, int fill, int edge) {
         int half = Math.round(radius * 0.866F);
         for (int row = -half; row <= half; row++) {
             int width = Math.round(radius - Math.abs(row) * 0.577F);
