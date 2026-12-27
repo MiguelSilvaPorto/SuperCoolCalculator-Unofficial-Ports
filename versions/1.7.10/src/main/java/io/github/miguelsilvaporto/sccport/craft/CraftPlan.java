@@ -24,6 +24,7 @@ public final class CraftPlan {
     private final Map<ItemKey, Long> missingItems;
     private final Map<FluidKey, Long> missingFluids;
     private final List<ToolSummary> tools;
+    private final double materialCost;
 
     CraftPlan(ItemKey targetKey, long targetAmount, boolean possible, PlanProblem problem, List<CraftStep> steps,
         Map<ItemKey, Long> itemsTaken, Map<ItemKey, Long> itemsLeft, Map<FluidKey, Long> fluidUsed,
@@ -40,18 +41,40 @@ public final class CraftPlan {
             fluidUsed,
             missingItems,
             missingFluids,
-            tools);
+            tools,
+            0.0D);
     }
 
     CraftPlan(ItemKey targetKey, long targetAmount, boolean possible, PlanProblem problem, String problemMessage,
         List<CraftStep> steps, Map<ItemKey, Long> itemsTaken, Map<ItemKey, Long> itemsLeft,
         Map<FluidKey, Long> fluidUsed, Map<ItemKey, Long> missingItems, Map<FluidKey, Long> missingFluids,
         List<ToolSummary> tools) {
+        this(
+            targetKey,
+            targetAmount,
+            possible,
+            problem,
+            problemMessage,
+            steps,
+            itemsTaken,
+            itemsLeft,
+            fluidUsed,
+            missingItems,
+            missingFluids,
+            tools,
+            0.0D);
+    }
+
+    CraftPlan(ItemKey targetKey, long targetAmount, boolean possible, PlanProblem problem, String problemMessage,
+        List<CraftStep> steps, Map<ItemKey, Long> itemsTaken, Map<ItemKey, Long> itemsLeft,
+        Map<FluidKey, Long> fluidUsed, Map<ItemKey, Long> missingItems, Map<FluidKey, Long> missingFluids,
+        List<ToolSummary> tools, double materialCost) {
         this.targetKey = targetKey;
         this.targetAmount = targetAmount;
         this.possible = possible;
         this.problem = problem == null ? PlanProblem.NONE : problem;
         this.problemMessage = problemMessage;
+        this.materialCost = materialCost;
         this.steps = Collections.unmodifiableList(new ArrayList<CraftStep>(steps));
         this.itemsTaken = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(itemsTaken));
         this.itemsLeft = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(itemsLeft));
@@ -165,6 +188,11 @@ public final class CraftPlan {
 
     public List<ToolSummary> getTools() {
         return tools;
+    }
+
+    /** Weighted raw-stock cost selected by the planner (stock fractions plus tool wear). */
+    public double getMaterialCost() {
+        return materialCost;
     }
 
     public ToolSummary getToolSummary(ToolKind kind) {
