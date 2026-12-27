@@ -1030,7 +1030,7 @@ public final class CraftPlanner {
                     continue;
                 }
                 boolean machine = recipe.isMachineRecipe();
-                long selfPerRun = machine && recipe.isSelfConsuming() ? recipe.selfConsumedPerRun() : 0L;
+                long selfPerRun = recipe.isSelfConsuming() ? recipe.selfConsumedPerRun() : 0L;
                 long netGain = (long) outCount - selfPerRun;
                 if (selfPerRun > 0L && netGain <= 0L) {
                     continue; // rule 7: a machine recipe with no net gain is never used
@@ -1044,7 +1044,7 @@ public final class CraftPlanner {
                     break;
                 }
                 try {
-                    boolean selfMachine = machine && selfPerRun > 0L;
+                    boolean selfMachine = selfPerRun > 0L;
                     long times = selfMachine ? ceilDiv(shortage, netGain) : ceilDiv(shortage, (long) outCount);
                     long outTotal = selfMachine ? Math.multiplyExact(times, netGain)
                         : Math.multiplyExact(times, (long) outCount);

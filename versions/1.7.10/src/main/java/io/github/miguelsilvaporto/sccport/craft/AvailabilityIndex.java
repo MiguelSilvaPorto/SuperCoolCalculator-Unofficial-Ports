@@ -164,7 +164,7 @@ public final class AvailabilityIndex {
             this.output = recipe.getOutputKey();
             this.outputCount = recipe.getOutputCount();
             this.machine = recipe.isMachineRecipe();
-            long self = machine ? recipe.selfConsumedPerRun() : 0L;
+            long self = recipe.selfConsumedPerRun();
             this.selfPerRun = self;
             this.netGain = (long) outputCount - self;
             List<Ingredient> ingredients = recipe.getIngredients();
