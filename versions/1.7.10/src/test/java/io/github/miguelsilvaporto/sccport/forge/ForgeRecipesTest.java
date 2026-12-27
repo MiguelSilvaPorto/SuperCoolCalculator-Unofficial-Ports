@@ -718,4 +718,23 @@ class ForgeRecipesTest {
         }
         return counts;
     }
+
+    @Test
+    void everyForgingRecipeIsFoundByItsOwnIngredients() {
+        for (ForgeRecipe recipe : ForgeRecipes.forging()) {
+            net.minecraft.item.ItemStack work = new net.minecraft.item.ItemStack(
+                recipe.input()
+                    .sampleItem(),
+                recipe.inputCount());
+            net.minecraft.item.ItemStack matter = new net.minecraft.item.ItemStack(
+                recipe.matter()
+                    .sampleItem(),
+                recipe.matterCount());
+            for (ForgeRecipe other : ForgeRecipes.forging()) {
+                if (other != recipe && other.matches(work, matter)) {
+                    throw new AssertionError(recipe.id() + " and " + other.id() + " are made of the same things");
+                }
+            }
+        }
+    }
 }

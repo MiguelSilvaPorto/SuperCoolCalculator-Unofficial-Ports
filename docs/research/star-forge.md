@@ -273,7 +273,7 @@ lookup first when a pack provides it.
 | `minecraft:elytra` | Star Anvil wings addon | No (1.9+) | Resolve if pack adds it; fallback feather (closest wing item) |
 | `minecraft:shield` | star_shield | No 1.7.10/GTNH item found | Shield item is not built in this port yet; recipe not registered |
 | `minecraft:nautilus_shell` | module water_breathing | No (1.13+) | Fallback fish |
-| `minecraft:honey_bottle` | module detox | No (1.15+) | Fallback sugar |
+| `minecraft:honey_bottle` | module detox | No (1.15+) | Forestry honey drop, else milk bucket (sugar is the Speed Module) |
 | `minecraft:rabbit_foot` | module jump | No (1.8+) | Fallback slime ball |
 | `minecraft:spyglass` | module star_sight | No (1.17+) | Fallback compass |
 | `minecraft:scaffolding` | module step_assist | No (1.14+) | Fallback ladder block |

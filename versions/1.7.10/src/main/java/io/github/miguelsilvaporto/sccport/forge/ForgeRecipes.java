@@ -360,7 +360,14 @@ public final class ForgeRecipes {
         addModule(
             list,
             StellarModule.DETOX,
-            compat("minecraft:honey_bottle", null, Items.sugar, "minecraft:honey_bottle", "etfuturum:honey_bottle"),
+            // not sugar: that is what the Speed Module is made of
+            compat(
+                "minecraft:honey_bottle",
+                null,
+                Items.milk_bucket,
+                "minecraft:honey_bottle",
+                "etfuturum:honey_bottle",
+                "Forestry:honeyDrop"),
             ForgeMaterials.RED_DWARF_EMBER,
             40000L,
             SccTier.RED_DWARF);
