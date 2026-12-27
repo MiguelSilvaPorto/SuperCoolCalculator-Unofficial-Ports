@@ -57,7 +57,7 @@ class OrderWorkerTest {
             assertNotEquals(caller, jobThread.get());
             assertTrue(
                 jobThread.get()
-                    .startsWith("order-test-"));
+                    .contains("order-test-"));
             assertEquals(0, worker.drain(), "nothing is ready before the job finishes");
             assertNull(doneThread.get());
 

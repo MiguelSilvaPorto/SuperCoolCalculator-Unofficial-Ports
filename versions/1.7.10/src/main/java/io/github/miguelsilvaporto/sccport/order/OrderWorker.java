@@ -23,6 +23,13 @@ public final class OrderWorker {
         void done(T result, Throwable error);
     }
 
+    /**
+     * Forge tells the sides apart by the name of the thread, and everything here is server work. With another name
+     * a tool that is asked for its container item takes us for the player's side and plays its sound from this
+     * thread, which breaks the sound engine of the game.
+     */
+    public static final String SERVER_SIDE = "Netty Server IO ";
+
     private final ExecutorService executor;
     private final ConcurrentLinkedQueue<Runnable> completed = new ConcurrentLinkedQueue<Runnable>();
 
@@ -37,7 +44,7 @@ public final class OrderWorker {
 
             @Override
             public Thread newThread(Runnable runnable) {
-                Thread thread = new Thread(runnable, prefix + "-" + counter.incrementAndGet());
+                Thread thread = new Thread(runnable, SERVER_SIDE + prefix + "-" + counter.incrementAndGet());
                 thread.setDaemon(true);
                 return thread;
             }
