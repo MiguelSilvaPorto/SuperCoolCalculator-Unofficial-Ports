@@ -700,8 +700,8 @@ public final class ForgeRecipes {
         long[] energies = { 20000L, 80000L, 320000L, 1280000L, 5120000L };
         ForgeRecipe.Event[] events = { ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL,
             ForgeRecipe.Event.SUPERNOVA, ForgeRecipe.Event.COLLAPSE };
-        String[] families = { "processing_calculator", "transfer_calculator", "item_storage", "fluid_storage",
-            "energy_storage" };
+        String[] families = { "breaking_calculator", "processing_calculator", "transfer_calculator", "item_storage",
+            "fluid_storage", "energy_storage" };
         for (String family : families) {
             SccTier previous = SccTier.BASIC;
             for (int i = 0; i < targets.length; i++) {
@@ -729,7 +729,9 @@ public final class ForgeRecipes {
         String key = family + ":" + tier.id();
         Item item = null;
         try {
-            if ("processing_calculator".equals(family)) {
+            if ("breaking_calculator".equals(family)) {
+                item = io.github.miguelsilvaporto.sccport.breaking.BreakingBlocks.item(tier);
+            } else if ("processing_calculator".equals(family)) {
                 Block block = BlockProcessingCalculator.forTier(tier);
                 item = block == null ? null : Item.getItemFromBlock(block);
             } else if ("transfer_calculator".equals(family)) {

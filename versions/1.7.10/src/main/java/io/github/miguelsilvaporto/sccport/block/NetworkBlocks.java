@@ -4,6 +4,7 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
@@ -52,6 +53,7 @@ public final class NetworkBlocks {
             || block instanceof BlockTerminalPanel
             || block instanceof BlockTransferCalculator
             || block instanceof BlockProcessingCalculator
+            || block instanceof BlockBreakingCalculator
             || block instanceof BlockCalculatorController
             || block instanceof BlockVaultStorage
             || block instanceof BlockNetworkAntenna

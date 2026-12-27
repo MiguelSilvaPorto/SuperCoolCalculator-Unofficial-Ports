@@ -73,13 +73,13 @@ class NeiRecipePagesTest {
     void forgePagesMirrorEveryStarForgeRecipeAndMatchInputsAndMatters() {
         NeiRecipePages index = new NeiRecipePages();
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(86, recipes.size());
+        assertEquals(96, recipes.size());
         assertEquals(
             recipes.size(),
             index.forging()
                 .size());
         assertEquals(
-            86,
+            96,
             index.pages(NeiPage.Kind.STAR_FORGING)
                 .size());
 
@@ -523,7 +523,7 @@ class NeiRecipePagesTest {
             assertTrue(index.isCatalyst(NeiPage.Kind.STAR_FORGING, forge));
             assertTrue(index.isCatalyst(NeiPage.Kind.STAR_ANVIL, anvil));
             assertEquals(
-                86,
+                96,
                 index.forUsage(NeiPage.Kind.STAR_FORGING, forge)
                     .size());
             assertEquals(
@@ -531,7 +531,7 @@ class NeiRecipePagesTest {
                 index.forUsage(NeiPage.Kind.STAR_ANVIL, anvil)
                     .size());
             assertEquals(
-                86,
+                96,
                 index.forUsage(forge)
                     .size());
             assertEquals(
@@ -550,7 +550,7 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(199, order.length);
+        assertEquals(205, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
         assertEquals(3, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {
@@ -580,7 +580,7 @@ class NeiRecipePagesTest {
             covered.add(id);
         }
         for (SccRecipes.Definition definition : SccRecipes
-            .definitions(dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy)) {
+            .definitions(dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy)) {
             covered.add(definition.id());
         }
         for (ForgeCrafting.Definition definition : CrafterRecipes.definitions(CrafterRecipes.GameItems.dummy())) {

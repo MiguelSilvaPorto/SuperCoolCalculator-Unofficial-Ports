@@ -316,6 +316,25 @@ scc.help.setting.controllerTransfer=Quanto FE pode entrar por tick.
 scc.help.setting.powerFactor=Todos os custos de energia em porcentagem (100 = normal, 0 = grátis).
 scc.help.setting.orderTimeout=Autofabricação: segundos que um pedido em espera pode ficar parado antes de desistir, quando nem o Controlador de Rede nem o jogador (F7) escolheram um tempo (0 = embutido: 1 min, 6 min enquanto uma máquina ainda trabalha).
 scc.help.setting.orderTimeoutMax=Autofabricação: a espera mais longa que Controladores de Rede, jogadores (F7) e Calculadoras de Processamento podem escolher, em segundos (0 = sem limite, Nunca permitido).
+scc.help.setting.overdrive=A Calculadora de Quebra (Singularidade) tem o Overdrive de Chronon?
+scc.help.setting.overdriveMax=Overdrive de Chronon: blocos por segundo na etapa máxima.
+scc.help.setting.overdriveRampSeconds=Overdrive de Chronon: segundos por etapa ao acelerar (4 etapas).
+scc.help.setting.overdriveCost1=Overdrive de Chronon: Chronon por segundo na etapa 1 (0 = grátis).
+scc.help.setting.overdriveCost2=Overdrive de Chronon: Chronon por segundo na etapa 2 (0 = grátis).
+scc.help.setting.overdriveCost3=Overdrive de Chronon: Chronon por segundo na etapa 3 (0 = grátis).
+scc.help.setting.overdriveCost4=Overdrive de Chronon: Chronon por segundo na etapa 4 (0 = grátis).
+scc.help.setting.breakBlocksBasic=Calculadora de Quebra (Básico): blocos por operação.
+scc.help.setting.breakBlocksRedDwarf=Calculadora de Quebra (Anã Vermelha): blocos por operação.
+scc.help.setting.breakBlocksYellowStar=Calculadora de Quebra (Estrela Amarela): blocos por operação.
+scc.help.setting.breakBlocksBlueGiant=Calculadora de Quebra (Gigante Azul): blocos por operação.
+scc.help.setting.breakBlocksNeutronStar=Calculadora de Quebra (Estrela de Nêutrons): blocos por operação.
+scc.help.setting.breakBlocksSingularity=Calculadora de Quebra (Singularidade): blocos por operação.
+scc.help.setting.breakTicksBasic=Calculadora de Quebra (Básico): ticks entre duas operações (20 = 1 s).
+scc.help.setting.breakTicksRedDwarf=Calculadora de Quebra (Anã Vermelha): ticks entre duas operações (20 = 1 s).
+scc.help.setting.breakTicksYellowStar=Calculadora de Quebra (Estrela Amarela): ticks entre duas operações (20 = 1 s).
+scc.help.setting.breakTicksBlueGiant=Calculadora de Quebra (Gigante Azul): ticks entre duas operações (20 = 1 s).
+scc.help.setting.breakTicksNeutronStar=Calculadora de Quebra (Estrela de Nêutrons): ticks entre duas operações (20 = 1 s).
+scc.help.setting.breakTicksSingularity=Calculadora de Quebra (Singularidade): ticks entre duas operações (20 = 1 s).
 scc.jei.star_forging=Forja Estelar
 scc.jei.star_forging.tip=Os pilares carregam a forja com esta quantidade de energia por item, e então a peça sobe um nível. Até 64 passam numa única reação.
 scc.jei.star_anvil=Bigorna Estelar

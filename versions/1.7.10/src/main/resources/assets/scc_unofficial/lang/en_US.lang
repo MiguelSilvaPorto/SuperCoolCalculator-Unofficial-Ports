@@ -316,6 +316,25 @@ scc.help.setting.controllerTransfer=How much FE may flow in per tick.
 scc.help.setting.powerFactor=All power costs in percent (100 = normal, 0 = free).
 scc.help.setting.orderTimeout=Autocrafting: seconds a waiting order may stand still before it gives up, when neither the Calculator Controller nor the player (F7) chose a time (0 = built-in: 1 min, 6 min while a machine still works).
 scc.help.setting.orderTimeoutMax=Autocrafting: the longest wait Calculator Controllers, players (F7) and Processing Calculators may choose, in seconds (0 = no limit, Never allowed).
+scc.help.setting.overdrive=Does the Singularity Breaking Calculator have the Chronon Overdrive?
+scc.help.setting.overdriveMax=Chronon Overdrive: blocks per second at the top step.
+scc.help.setting.overdriveRampSeconds=Chronon Overdrive: seconds per step while speeding up (4 steps).
+scc.help.setting.overdriveCost1=Chronon Overdrive: Chronon per second on step 1 (0 = free).
+scc.help.setting.overdriveCost2=Chronon Overdrive: Chronon per second on step 2 (0 = free).
+scc.help.setting.overdriveCost3=Chronon Overdrive: Chronon per second on step 3 (0 = free).
+scc.help.setting.overdriveCost4=Chronon Overdrive: Chronon per second on step 4 (0 = free).
+scc.help.setting.breakBlocksBasic=Breaking Calculator (Basic): blocks per operation.
+scc.help.setting.breakBlocksRedDwarf=Breaking Calculator (Red Dwarf): blocks per operation.
+scc.help.setting.breakBlocksYellowStar=Breaking Calculator (Yellow Star): blocks per operation.
+scc.help.setting.breakBlocksBlueGiant=Breaking Calculator (Blue Giant): blocks per operation.
+scc.help.setting.breakBlocksNeutronStar=Breaking Calculator (Neutron Star): blocks per operation.
+scc.help.setting.breakBlocksSingularity=Breaking Calculator (Singularity): blocks per operation.
+scc.help.setting.breakTicksBasic=Breaking Calculator (Basic): ticks between two operations (20 = 1 s).
+scc.help.setting.breakTicksRedDwarf=Breaking Calculator (Red Dwarf): ticks between two operations (20 = 1 s).
+scc.help.setting.breakTicksYellowStar=Breaking Calculator (Yellow Star): ticks between two operations (20 = 1 s).
+scc.help.setting.breakTicksBlueGiant=Breaking Calculator (Blue Giant): ticks between two operations (20 = 1 s).
+scc.help.setting.breakTicksNeutronStar=Breaking Calculator (Neutron Star): ticks between two operations (20 = 1 s).
+scc.help.setting.breakTicksSingularity=Breaking Calculator (Singularity): ticks between two operations (20 = 1 s).
 scc.jei.star_forging=Star Forge
 scc.jei.star_forging.tip=The pylons charge the forge with this much power per item, then the workpiece rises one tier. Up to 64 go through in one reaction.
 scc.jei.star_anvil=Star Anvil

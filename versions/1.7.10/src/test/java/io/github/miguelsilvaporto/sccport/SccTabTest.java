@@ -23,5 +23,13 @@ class SccTabTest {
             assertTrue(SccTab.place(some[i - 1]) < SccTab.place(some[i]), some[i]);
         }
         assertEquals(SccTab.ORDER.length, SccTab.place("scc_parts:something_new"));
+
+        String[] breaking = { "scc_unofficial:wall_transfer_calculator_singularity", "scc_breaking:breaking_calculator",
+            "scc_breaking:breaking_calculator_red_dwarf", "scc_breaking:breaking_calculator_yellow_star",
+            "scc_breaking:breaking_calculator_blue_giant", "scc_breaking:breaking_calculator_neutron_star",
+            "scc_breaking:breaking_calculator_singularity", "scc_unofficial:item_storage" };
+        for (int i = 1; i < breaking.length; i++) {
+            assertTrue(SccTab.place(breaking[i - 1]) < SccTab.place(breaking[i]), breaking[i]);
+        }
     }
 }

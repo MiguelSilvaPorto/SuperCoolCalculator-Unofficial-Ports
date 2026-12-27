@@ -69,7 +69,11 @@ public final class ControllerCommandLogic {
     }
 
     private static final String[] NAMES = { "power", "requireController", "controllerCapacity", "controllerTransfer",
-        "powerFactor", "orderTimeout", "orderTimeoutMax" };
+        "powerFactor", "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax", "overdriveRampSeconds",
+        "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4", "breakBlocksBasic",
+        "breakBlocksRedDwarf", "breakBlocksYellowStar", "breakBlocksBlueGiant", "breakBlocksNeutronStar",
+        "breakBlocksSingularity", "breakTicksBasic", "breakTicksRedDwarf", "breakTicksYellowStar",
+        "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity" };
 
     private ControllerCommandLogic() {}
 
@@ -138,24 +142,14 @@ public final class ControllerCommandLogic {
     }
 
     public static String value(ControllerConfig config, String name) {
-        switch (name) {
-            case "power":
-                return config.power() ? "on" : "off";
-            case "requireController":
-                return config.requireController() ? "on" : "off";
-            case "controllerCapacity":
-                return String.valueOf(config.controllerCapacity());
-            case "controllerTransfer":
-                return String.valueOf(config.controllerTransfer());
-            case "powerFactor":
-                return String.valueOf(config.powerFactor());
-            case "orderTimeout":
-                return String.valueOf(config.orderTimeout());
-            case "orderTimeoutMax":
-                return String.valueOf(config.orderTimeoutMax());
-            default:
-                return "?";
+        if (config != null && name != null) {
+            String shown = config.show(name);
+            if (shown != null) {
+                int split = shown.indexOf(" = ");
+                return split < 0 ? shown : shown.substring(split + 3);
+            }
         }
+        return "?";
     }
 
     /** Allowed numbers, or null for a switch. */
@@ -170,7 +164,22 @@ public final class ControllerCommandLogic {
             case "orderTimeout":
             case "orderTimeoutMax":
                 return ControllerConfig.MIN_ORDER_TIMEOUT + "-" + ControllerConfig.MAX_ORDER_TIMEOUT;
+            case "overdriveMax":
+                return ControllerConfig.MIN_OVERDRIVE_MAX + "-" + ControllerConfig.MAX_OVERDRIVE_MAX;
+            case "overdriveRampSeconds":
+                return ControllerConfig.MIN_OVERDRIVE_RAMP_SECONDS + "-" + ControllerConfig.MAX_OVERDRIVE_RAMP_SECONDS;
+            case "overdriveCost1":
+            case "overdriveCost2":
+            case "overdriveCost3":
+            case "overdriveCost4":
+                return ControllerConfig.MIN_OVERDRIVE_COST + "-" + ControllerConfig.MAX_OVERDRIVE_COST;
             default:
+                if (name.startsWith("breakBlocks")) {
+                    return ControllerConfig.MIN_BREAK_BLOCKS + "-" + ControllerConfig.MAX_BREAK_BLOCKS;
+                }
+                if (name.startsWith("breakTicks")) {
+                    return ControllerConfig.MIN_BREAK_TICKS + "-" + ControllerConfig.MAX_BREAK_TICKS;
+                }
                 return null;
         }
     }
@@ -180,7 +189,7 @@ public final class ControllerCommandLogic {
     }
 
     private static boolean isBool(String name) {
-        return "power".equals(name) || "requireController".equals(name);
+        return "power".equals(name) || "requireController".equals(name) || "overdrive".equals(name);
     }
 
     private static String match(String word) {

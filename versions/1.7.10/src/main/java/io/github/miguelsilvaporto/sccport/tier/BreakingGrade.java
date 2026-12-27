@@ -1,5 +1,7 @@
 package io.github.miguelsilvaporto.sccport.tier;
 
+import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
+
 /**
  * The Breaking Calculator's own ladder on top of {@link SccTier}. Taken from Super Cool
  * Calculator 1.7.3 (MIT, XxRonaldxX), {@code de/scc/calculator/network/BreakingGrade.java}.
@@ -36,8 +38,22 @@ public enum BreakingGrade {
         return ticksPerOperation;
     }
 
+    public int configuredBlocks() {
+        return Math.max(
+            1,
+            ControllerConfig.get()
+                .breakBlocks(ordinal()));
+    }
+
+    public int configuredTicks() {
+        return Math.max(
+            1,
+            ControllerConfig.get()
+                .breakTicks(ordinal()));
+    }
+
     public double blocksPerSecond() {
-        return blocks * 20.0 / Math.max(1, ticksPerOperation);
+        return configuredBlocks() * 20.0 / Math.max(1, configuredTicks());
     }
 
     public String blockName() {
