@@ -430,6 +430,28 @@ class FluidNetworkTest {
     }
 
     @Test
+    void adapterAlsoImplementsTheCraftFluidStoreWithNbtKeys() {
+        FakeFluidSide side = new FakeFluidSide();
+        side.addTank(TAGGED_WATER, 700L, 1000L);
+        side.addTank(WATER_KEY, 300L, 1000L);
+        FluidNetwork network = new FluidNetwork();
+        network.add(side);
+        io.github.miguelsilvaporto.sccport.craft.FluidStore store = new FluidStoreAdapter(network);
+        io.github.miguelsilvaporto.sccport.craft.FluidKey tagged = io.github.miguelsilvaporto.sccport.craft.FluidKey
+            .of(WATER, TestFluids.tag("kind", 7));
+        io.github.miguelsilvaporto.sccport.craft.FluidKey plain = io.github.miguelsilvaporto.sccport.craft.FluidKey
+            .of(WATER, null);
+        assertEquals(700L, store.getAmount(tagged));
+        assertEquals(300L, store.getAmount(plain));
+        assertEquals(200L, store.drain(tagged, 200L, true));
+        assertEquals(200L, store.drain(tagged, 200L, false));
+        assertEquals(500L, store.getAmount(tagged));
+        assertEquals(100L, store.fill(tagged, 100L, false));
+        assertEquals(600L, store.getAmount(tagged));
+        assertEquals(0L, store.getAmount(null));
+    }
+
+    @Test
     void smallCustomWorkLimitAndAdapterForAutocrafting() {
         FakeFluidSide side = new FakeFluidSide();
         side.addTank(WATER_KEY, 0L, 1000L);

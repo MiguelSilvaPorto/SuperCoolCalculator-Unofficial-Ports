@@ -1,14 +1,11 @@
 package io.github.miguelsilvaporto.sccport.fluid;
 
 /**
- * Adapter with the same three methods as the autocrafting branch's {@code FluidStore}:
- * {@code getAmount(FluidKey)}, {@code drain(FluidKey, long, boolean)} and
- * {@code fill(FluidKey, long, boolean)}. The autocrafting branch has its own key/interface files;
- * when both branches are merged, implement {@code craft.FluidStore} by converting
- * {@code craft.FluidKey} with {@code FluidKey.of(key.getFluid(), key.getTag())} and forwarding to
- * this adapter.
+ * Adapter between the fluid network and the autocrafting {@code craft.FluidStore}: converts
+ * {@code craft.FluidKey} with {@code FluidKey.of(key.getFluid(), key.getTag())} and forwards to
+ * the network.
  */
-public final class FluidStoreAdapter {
+public final class FluidStoreAdapter implements io.github.miguelsilvaporto.sccport.craft.FluidStore {
 
     private final FluidNetwork network;
 
@@ -29,5 +26,24 @@ public final class FluidStoreAdapter {
 
     public long fill(FluidKey fluid, long amount, boolean simulate) {
         return network.fill(fluid, amount, simulate);
+    }
+
+    @Override
+    public long getAmount(io.github.miguelsilvaporto.sccport.craft.FluidKey fluid) {
+        return getAmount(convert(fluid));
+    }
+
+    @Override
+    public long drain(io.github.miguelsilvaporto.sccport.craft.FluidKey fluid, long amount, boolean simulate) {
+        return drain(convert(fluid), amount, simulate);
+    }
+
+    @Override
+    public long fill(io.github.miguelsilvaporto.sccport.craft.FluidKey fluid, long amount, boolean simulate) {
+        return fill(convert(fluid), amount, simulate);
+    }
+
+    private static FluidKey convert(io.github.miguelsilvaporto.sccport.craft.FluidKey fluid) {
+        return fluid == null ? null : FluidKey.of(fluid.getFluid(), fluid.getTag());
     }
 }
