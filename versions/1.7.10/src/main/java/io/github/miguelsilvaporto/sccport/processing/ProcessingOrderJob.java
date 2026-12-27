@@ -375,6 +375,9 @@ public final class ProcessingOrderJob {
         int calcX = Integer.MIN_VALUE;
         int calcY = Integer.MIN_VALUE;
         int calcZ = Integer.MIN_VALUE;
+        int machineX = Integer.MIN_VALUE;
+        int machineY = Integer.MIN_VALUE;
+        int machineZ = Integer.MIN_VALUE;
         int runTicks = 20;
         int progress = -1;
         int maxProgress = -1;
@@ -387,6 +390,17 @@ public final class ProcessingOrderJob {
             this.engine = engine;
             this.observedRuns = observedRuns;
             this.machineId = machineId == null ? "" : machineId;
+        }
+
+        void remember(ProcessingOrderHost.MachineSlot slot) {
+            calcX = slot.x;
+            calcY = slot.y;
+            calcZ = slot.z;
+            if (slot.machineX != Integer.MIN_VALUE) {
+                machineX = slot.machineX;
+                machineY = slot.machineY;
+                machineZ = slot.machineZ;
+            }
         }
 
         boolean hasCalculator() {
@@ -484,6 +498,9 @@ public final class ProcessingOrderJob {
     private final Map<String, int[]> reported = new LinkedHashMap<String, int[]>();
     private final transient Map<String, Long> skipUntil = new HashMap<String, Long>();
     private final transient Map<ItemKey, Long> fetchFailedUntil = new HashMap<ItemKey, Long>();
+    /** Tools this order could not get, with the tick until which that counts. */
+    private final transient Map<ItemKey, Long> wantedTools = new HashMap<ItemKey, Long>();
+    private transient Set<ItemKey> toolKeys;
     private int ledgerMissingTicks;
     private long lastDelivered;
     private long lastTarget;
@@ -1111,6 +1128,9 @@ public final class ProcessingOrderJob {
         }
         runTableSteps(host);
         scheduleMachines(host, slots, slotsById, now);
+        if (!ledger.isEmpty() || !stock.isEmpty() && !toolKeys().isEmpty()) {
+            shareIdleTools(host, slots, now);
+        }
         if (aborting) {
             if (uses.isEmpty()) {
                 message = abortMessage == null ? "" : abortMessage;
@@ -1215,9 +1235,7 @@ public final class ProcessingOrderJob {
             }
         }
         if (matched != null && use.machineId != null && !use.machineId.isEmpty()) {
-            use.calcX = matched.x;
-            use.calcY = matched.y;
-            use.calcZ = matched.z;
+            use.remember(matched);
             use.machineIdentity = safeIdentity(matched.target, use.machineId);
             if (use.stepIndex >= 0 && use.stepIndex < steps.size() && (use.maxProgress <= 0 || (tickSeq & 3L) == 0L)) {
                 TaughtRecipe useRecipe = steps.get(use.stepIndex).recipe;
@@ -1251,7 +1269,9 @@ public final class ProcessingOrderJob {
         }
         if (engine.isActive()) {
             if (engine.waitingTool() != null && !aborting && !cancelRequested) {
-                ensureFromNetwork(host.storage(), engine.waitingTool(), 1L, now);
+                if (!ensureFromNetwork(host.storage(), engine.waitingTool(), 1L, now)) {
+                    wantedTools.put(engine.waitingTool(), Long.valueOf(now + FETCH_RETRY_TICKS + 5L));
+                }
             }
             return;
         }
@@ -1260,7 +1280,7 @@ public final class ProcessingOrderJob {
 
     private void handleInactiveUse(ProcessingOrderHost host, MachineUse use, long now) {
         ProcessingEngine engine = use.engine;
-        ledger.capture(engine);
+        ledger.capture(engine, use.calcX, use.calcY, use.calcZ, use.machineX, use.machineY, use.machineZ);
         ProcessingEngine.Status status = engine.status();
         boolean success = engine.isSucceeded();
         boolean cancelled = status == ProcessingEngine.Status.CANCELLED;
@@ -1587,21 +1607,20 @@ public final class ProcessingOrderJob {
                         continue;
                     }
                     MachineTarget liveTarget = liveSlot.target;
-                    boolean usable = false;
-                    try {
-                        usable = safeAvailable(liveTarget) && !safeBusy(liveTarget)
-                            && !safeRunning(liveTarget)
-                            && safeOwner(liveTarget) == null
-                            && safeRefusal(liveTarget, step.recipe) == null
-                            && safeStallReason(liveTarget, step.recipe) == null
-                            && contentsUsable(liveTarget, step.recipe);
-                    } catch (Throwable ignored) {
-                        usable = false;
+                    boolean usable = isUsable(liveTarget, step.recipe);
+                    if (!usable) {
+                        // maybe only because a mould of an earlier step of this order is still in there
+                        OrderLedger.Parked own = ledger.find(liveSlot);
+                        MachineTarget idle = own == null ? null : idleMachineOf(own, slots);
+                        if (idle != null) {
+                            ledger.recover(own, idle, stock);
+                            usable = isUsable(liveTarget, step.recipe);
+                        }
                     }
                     if (!usable) {
                         continue;
                     }
-                    if (!ensureTools(host, liveTarget, step, now)) {
+                    if (!ensureTools(host, liveTarget, step, slots, now)) {
                         skipUntil.put(cached.key, Long.valueOf(now + SKIP_TICKS));
                         continue;
                     }
@@ -1705,14 +1724,12 @@ public final class ProcessingOrderJob {
             safeRelease(info.target, owner);
             return false;
         }
-        ledger.adopt(info.target, engine);
+        ledger.adopt(info.slot, engine);
         MachineUse use = new MachineUse(stepIndex, engine, 0L, info.id);
         use.machineIdentity = info.identity;
         use.machineName = info.type == null ? "" : info.type;
         use.boundSlot = info.slot;
-        use.calcX = info.slot.x;
-        use.calcY = info.slot.y;
-        use.calcZ = info.slot.z;
+        use.remember(info.slot);
         use.runTicks = estimatedTicks(info.target, step.recipe);
         use.stepHasFluids = step.recipe != null && (!step.recipe.fluidIngredients()
             .isEmpty()
@@ -1911,7 +1928,30 @@ public final class ProcessingOrderJob {
         return true;
     }
 
-    private boolean ensureTools(ProcessingOrderHost host, MachineTarget target, Step step, long now) {
+    private static boolean isUsable(MachineTarget target, TaughtRecipe recipe) {
+        try {
+            return safeAvailable(target) && !safeBusy(target)
+                && !safeRunning(target)
+                && safeOwner(target) == null
+                && safeRefusal(target, recipe) == null
+                && safeStallReason(target, recipe) == null
+                && contentsUsable(target, recipe);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean hasTools(MachineTarget target, TaughtRecipe recipe) {
+        for (ItemKey key : toolsOf(recipe)) {
+            if (safeCountTool(target, key) <= 0 && !key.equals(safeSpecialSlotItem(target))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean ensureTools(ProcessingOrderHost host, MachineTarget target, Step step,
+        List<ProcessingOrderHost.MachineSlot> slots, long now) {
         TaughtRecipe recipe = step.recipe;
         if (recipe == null) {
             return false;
@@ -1938,10 +1978,7 @@ public final class ProcessingOrderJob {
             if (safeCountTool(target, key) > 0) {
                 continue;
             }
-            if (stock.count(key) > 0L) {
-                continue;
-            }
-            if (!ensureFromNetwork(host.storage(), key, 1L, now)) {
+            if (!obtainTool(host, key, step, slots, now)) {
                 return false;
             }
         }
@@ -1949,7 +1986,7 @@ public final class ProcessingOrderJob {
             ItemKey wanted = recipe.specialItem();
             ItemKey current = safeSpecialSlotItem(target);
             if (current == null || !wanted.equals(current)) {
-                if (stock.count(wanted) <= 0L && !ensureFromNetwork(host.storage(), wanted, 1L, now)) {
+                if (!obtainTool(host, wanted, step, slots, now)) {
                     return false;
                 }
             }
@@ -2424,33 +2461,172 @@ public final class ProcessingOrderJob {
         reported.clear();
     }
 
+    private ProcessingOrderHost.MachineSlot slotOf(OrderLedger.Parked parked,
+        List<ProcessingOrderHost.MachineSlot> slots) {
+        for (ProcessingOrderHost.MachineSlot slot : slots) {
+            if (slot != null && slot.target != null
+                && (parked.machineX == Integer.MIN_VALUE ? parked.machineId.equals(safeId(slot.target))
+                    : parked.at(slot))) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The machine something of this order is parked in, if it may be touched now: nobody uses it, not even the player.
+     */
+    private MachineTarget idleMachineOf(OrderLedger.Parked parked, List<ProcessingOrderHost.MachineSlot> slots) {
+        ProcessingOrderHost.MachineSlot slot = slotOf(parked, slots);
+        if (slot == null || safeOwner(slot.target) != null
+            || !safeAvailable(slot.target)
+            || safeBusy(slot.target)
+            || safeRunning(slot.target)) {
+            return null;
+        }
+        return slot.target;
+    }
+
+    /** Takes a parked tool out of a machine that stands idle, unless this step can run right there. */
+    private boolean recoverTool(ItemKey key, Step step, List<ProcessingOrderHost.MachineSlot> slots) {
+        for (OrderLedger.Parked parked : ledger.parked()) {
+            if (!parked.holds(key)) {
+                continue;
+            }
+            MachineTarget idle = idleMachineOf(parked, slots);
+            if (idle == null) {
+                continue;
+            }
+            if (step != null && recipeMatches(step, idle) && isUsable(idle, step.recipe) && hasTools(idle, step.recipe)) {
+                return false;
+            }
+            ledger.recover(parked, idle, stock);
+            if (stock.count(key) > 0L) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Gets a tool into the stock of the order: from an idle machine of its own first, then from the network. */
+    private boolean obtainTool(ProcessingOrderHost host, ItemKey key, Step step,
+        List<ProcessingOrderHost.MachineSlot> slots, long now) {
+        if (stock.count(key) > 0L || recoverTool(key, step, slots)
+            || ensureFromNetwork(host.storage(), key, 1L, now)) {
+            wantedTools.remove(key);
+            return true;
+        }
+        wantedTools.put(key, Long.valueOf(now + FETCH_RETRY_TICKS + 5L));
+        return false;
+    }
+
+    boolean wantsTool(String network, ItemKey key, long now) {
+        Long until = wantedTools.get(key);
+        return until != null && until.longValue() >= now
+            && state == State.RUNNING
+            && effectiveNetworkKey().equals(network);
+    }
+
+    /**
+     * Gives up what lies idle and another order waits for: a mould parked in a machine of a kind that is wanted, and a
+     * tool in the stock. Without this, two orders with the tools of each other would wait for ever.
+     */
+    private void shareIdleTools(ProcessingOrderHost host, List<ProcessingOrderHost.MachineSlot> slots, long now) {
+        String network = effectiveNetworkKey();
+        for (OrderLedger.Parked parked : ledger.parked()) {
+            MachineTarget idle = idleMachineOf(parked, slots);
+            if (idle == null) {
+                continue;
+            }
+            boolean wanted = OrderShare.wantedByOthers(this, network, safeType(idle), parked.special, now);
+            for (ItemKey key : new ArrayList<ItemKey>(parked.tools.keySet())) {
+                wanted = wanted || OrderShare.wantedByOthers(this, network, null, key, now);
+            }
+            if (wanted) {
+                ledger.recover(parked, idle, stock);
+            }
+        }
+        if (stock.isEmpty()) {
+            return;
+        }
+        for (ItemKey key : toolKeys()) {
+            long have = stock.count(key);
+            if (have <= 0L || toolInUse(key) || !OrderShare.wantedByOthers(this, network, null, key, now)) {
+                continue;
+            }
+            ItemStore storage = host.storage();
+            if (storage == null) {
+                return;
+            }
+            int offered = (int) Math.min(Integer.MAX_VALUE, have);
+            ItemStack left;
+            try {
+                left = storage.insert(key.toStack(offered), false);
+            } catch (Throwable ignored) {
+                continue;
+            }
+            stock.take(key, offered - (left == null ? 0 : Math.max(0, left.stackSize)));
+        }
+    }
+
+    private boolean toolInUse(ItemKey key) {
+        for (MachineUse use : uses) {
+            TaughtRecipe recipe = steps.get(use.stepIndex).recipe;
+            if (recipe != null && toolsOf(recipe).contains(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Set<ItemKey> toolsOf(TaughtRecipe recipe) {
+        Set<ItemKey> keys = new LinkedHashSet<ItemKey>(recipe.toolKeys());
+        if (recipe.circuit() != null) {
+            keys.add(recipe.circuit());
+        }
+        if (recipe.specialItem() != null) {
+            keys.add(recipe.specialItem());
+        }
+        return keys;
+    }
+
+    /** Tools of all steps, without those the order also makes or uses up. */
+    private Set<ItemKey> toolKeys() {
+        if (toolKeys == null) {
+            Set<ItemKey> keys = new LinkedHashSet<ItemKey>();
+            for (Step step : steps) {
+                if (step.recipe != null) {
+                    keys.addAll(toolsOf(step.recipe));
+                }
+            }
+            for (Step step : steps) {
+                keys.remove(step.output);
+                keys.removeAll(step.consumedPerRun.keySet());
+                keys.removeAll(step.tableInputs.keySet());
+                keys.removeAll(step.tableOutputs.keySet());
+            }
+            toolKeys = keys;
+        }
+        return toolKeys;
+    }
+
     private void recoverLedger(ProcessingOrderHost host, List<ProcessingOrderHost.MachineSlot> slots) {
         if (ledger.isEmpty()) {
             ledgerMissingTicks = 0;
             return;
         }
-        List<String> ids = new ArrayList<String>();
-        for (String id : ledger.machineIds()) {
-            ids.add(id);
-        }
         boolean missing = false;
-        for (String id : ids) {
-            ProcessingOrderHost.MachineSlot found = null;
-            for (ProcessingOrderHost.MachineSlot slot : slots) {
-                if (slot != null && slot.target != null && id.equals(safeId(slot.target))) {
-                    found = slot;
-                    break;
-                }
-            }
+        for (OrderLedger.Parked parked : ledger.parked()) {
+            ProcessingOrderHost.MachineSlot found = slotOf(parked, slots);
             if (found != null) {
                 if (safeOwner(found.target) != null) {
                     // Another order works in this machine, maybe with our tool. It is taken when that order is done.
                     continue;
                 }
                 if (safeAvailable(found.target) || safeSalvageAfterGone(found.target)) {
-                    ledger.recover(found.target, stock);
+                    ledger.recover(parked, found.target, stock);
                 } else {
-                    ledger.forgetMissing(found.target);
+                    ledger.forgetMissing(parked, found.target);
                 }
             } else {
                 missing = true;
@@ -2630,6 +2806,9 @@ public final class ProcessingOrderJob {
             entry.setInteger("calcX", use.calcX);
             entry.setInteger("calcY", use.calcY);
             entry.setInteger("calcZ", use.calcZ);
+            if (use.machineX != Integer.MIN_VALUE) {
+                entry.setIntArray("machinePlace", new int[] { use.machineX, use.machineY, use.machineZ });
+            }
             entry.setString("machineName", use.machineName == null ? "" : use.machineName);
             entry.setTag("engine", use.engine.writeToNBT());
             usesTag.appendTag(entry);
@@ -2741,6 +2920,12 @@ public final class ProcessingOrderJob {
                 use.calcX = entry.getInteger("calcX");
                 use.calcY = entry.getInteger("calcY");
                 use.calcZ = entry.getInteger("calcZ");
+                int[] place = entry.getIntArray("machinePlace");
+                if (place.length == 3) {
+                    use.machineX = place[0];
+                    use.machineY = place[1];
+                    use.machineZ = place[2];
+                }
                 use.machineName = entry.hasKey("machineName") ? entry.getString("machineName") : "";
                 Step step = steps.get(stepIndex);
                 if (use.machineName.isEmpty() && step.machineType != null) {
@@ -2847,6 +3032,14 @@ public final class ProcessingOrderJob {
             return identity == null ? fallback : identity;
         } catch (Throwable ignored) {
             return fallback;
+        }
+    }
+
+    private static String safeType(MachineTarget target) {
+        try {
+            return target.machineType();
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
