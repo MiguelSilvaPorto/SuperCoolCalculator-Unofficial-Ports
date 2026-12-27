@@ -75,7 +75,10 @@ public final class CustomRecipeFluids {
         return null;
     }
 
-    /** Splits stacks whose icon is a fluid (display, bucket or tank) away from plain items. */
+    /**
+     * Splits the icons that stand for a fluid away from the items. A bucket, cell or tank stays an item: a
+     * recipe that shows it needs it itself.
+     */
     public static Split split(List<ItemStack> stacks) {
         List<ItemStack> items = new ArrayList<ItemStack>();
         List<FluidStack> fluids = new ArrayList<FluidStack>();
@@ -84,7 +87,7 @@ public final class CustomRecipeFluids {
                 if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
                     continue;
                 }
-                FluidStack fluid = resolve(stack);
+                FluidStack fluid = isFluidDisplay(stack) ? resolveDisplay(stack) : null;
                 if (isValid(fluid)) {
                     fluids.add(copyFluid(fluid));
                 } else {

@@ -36,6 +36,7 @@ import io.github.miguelsilvaporto.sccport.processing.ProcessingClientState;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.processing.RecipeBook;
 import io.github.miguelsilvaporto.sccport.processing.RecipeByproduct;
+import io.github.miguelsilvaporto.sccport.processing.RecipeFluid;
 import io.github.miguelsilvaporto.sccport.processing.TaughtRecipe;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -738,6 +739,11 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
                 lines
                     .add("\u00a77" + tr("scc_processing.gui.custom.tooltip_count", Integer.valueOf(draft.mainCount())));
             }
+            for (RecipeFluid fluid : draft.fluidOutputs()) {
+                lines.add(
+                    "\u00a7b+ " + fluid.fluid()
+                        .getName() + " " + tr("scc_processing.gui.custom.tooltip_fluid", Integer.valueOf(fluid.amount())));
+            }
             lines.add("\u00a77" + tr("scc_processing.gui.custom.main.tip"));
             lines.add("\u00a78" + tr("scc_processing.gui.custom.clearfield"));
             return lines;
@@ -791,10 +797,13 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
     // Hooks used by the NEI bridge (client only)
     // ---------------------------------------------------------------------------------------------
 
-    public void applyViewerRecipe(List<ItemStack> outputs, List<ItemStack> inputs, List<FluidStack> fluids) {
-        draft.applyViewer(outputs, inputs, fluids);
+    public boolean applyViewerRecipe(Object recipe, int recipeIndex) {
+        if (!NeiCustomRecipeAdapter.fill(draft, recipe, recipeIndex)) {
+            return false;
+        }
         dirty = true;
         feedback = tr("scc_processing.gui.custom.unsaved");
+        return true;
     }
 
     /** Handles a dragged item/fluid from NEI at screen coordinates; true when it landed on a field. */

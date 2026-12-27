@@ -35,18 +35,50 @@ class CustomRecipeFluidsTest {
         Item plain = item("custom_plain");
         assertNull(CustomRecipeFluids.resolve(stack(plain, 1)));
 
-        List<ItemStack> mixed = Arrays.asList(stack(plain, 1), stack, stack(plain, 2));
+        // A recipe that asks for the filled tank or bucket needs that item, not its fluid.
+        Item display = new gregtech.common.items.ItemFluidDisplay();
+        Fluid shown = new Fluid("scc_custom_display_" + System.nanoTime());
+        gregtech.api.util.GTUtility.shown = fluidStack(shown, 144);
+        ItemStack icon = new ItemStack(display, 1, 0);
+        List<ItemStack> mixed = Arrays.asList(stack(plain, 1), stack, icon, stack(plain, 2));
         CustomRecipeFluids.Split split = CustomRecipeFluids.split(mixed);
-        assertEquals(2, split.items.size());
+        assertEquals(3, split.items.size());
+        assertTrue(
+            split.items.get(1)
+                .getItem() == tank);
         assertEquals(1, split.fluids.size());
-        assertEquals(750, split.fluids.get(0).amount);
+        assertEquals(144, split.fluids.get(0).amount);
         assertEquals(
-            fluid,
+            shown,
             split.fluids.get(0)
                 .getFluid());
         assertTrue(
             split.items.get(0)
                 .getItem() == plain);
+    }
+
+    /** What the window sends has to come back the same on the server. */
+    @Test
+    void fluidsThatARecipeGivesAreSentAndSaved() {
+        Fluid fluid = new Fluid("scc_custom_given_fluid");
+        FluidNames.nameOf(fluid);
+        gregtech.api.util.GTUtility.shown = fluidStack(fluid, 144);
+        ItemStack icon = new ItemStack(new gregtech.common.items.ItemFluidDisplay(), 1, 0);
+        Item in = item("custom_given_in");
+        Item out = item("custom_given_out");
+        CustomRecipeDraft draft = new CustomRecipeDraft();
+        draft.applyViewer(Arrays.asList(icon, stack(out, 2)), Arrays.asList(stack(in, 1)));
+        TaughtRecipe saved = CustomRecipeValidator
+            .sanitize(draft.toTag("x", "m"), io.github.miguelsilvaporto.sccport.tier.SccTier.BASIC, 0, "m");
+        assertNotNull(saved);
+        assertEquals(ProcessingTestSupport.key(out), saved.output(), "an icon is no result");
+        assertEquals(1, saved.fluidOutputs().size());
+        assertEquals(144, saved.fluidOutputs().get(0).amount());
+        TaughtRecipe loaded = RecipeNbt.readRecipe(RecipeNbt.writeRecipe(saved));
+        assertEquals(144, loaded.fluidOutputs().get(0).amount());
+        CustomRecipeDraft again = new CustomRecipeDraft();
+        again.load(loaded);
+        assertEquals(1, again.fluidOutputs().size(), "opening and saving it again keeps them");
     }
 
     private static final class TankItem extends Item implements IFluidContainerItem {

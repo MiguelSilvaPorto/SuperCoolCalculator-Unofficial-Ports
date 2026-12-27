@@ -22,6 +22,7 @@ public final class CustomRecipeValidator {
 
     public static final int MAX_INPUTS = 18;
     public static final int MAX_FLUIDS = 2;
+    public static final int MAX_FLUID_OUTPUTS = 4;
     public static final int MAX_BYPRODUCTS = 3;
     public static final int MAX_ITEMS = 9999;
     public static final int MAX_NAME = 64;
@@ -68,24 +69,8 @@ public final class CustomRecipeValidator {
             boolean tool = one.getBoolean("tool");
             ingredients.add(new RecipeIngredient(key, tool ? 1 : clamp(count, 1, MAX_ITEMS), tool));
         }
-        List<RecipeFluid> fluids = new ArrayList<RecipeFluid>();
-        NBTTagList fluidList = tag.getTagList("fluids", 10);
-        for (int i = 0; i < fluidList.tagCount() && fluids.size() < MAX_FLUIDS; i++) {
-            NBTTagCompound one = fluidList.getCompoundTagAt(i);
-            if (one == null) {
-                continue;
-            }
-            String name = one.getString("name");
-            Fluid fluid = FluidNames.byName(name);
-            int amount = one.getInteger("amount");
-            if (fluid == null || amount <= 0) {
-                continue;
-            }
-            fluids.add(
-                new RecipeFluid(
-                    FluidKey.of(fluid, null),
-                    clamp(amount, RecipeFluid.MIN_AMOUNT, RecipeFluid.MAX_AMOUNT)));
-        }
+        List<RecipeFluid> fluids = readFluids(tag.getTagList("fluids", 10), MAX_FLUIDS);
+        List<RecipeFluid> fluidOutputs = readFluids(tag.getTagList("outFluids", 10), MAX_FLUID_OUTPUTS);
         if (ingredients.isEmpty() && fluids.isEmpty()) {
             return null;
         }
@@ -123,10 +108,32 @@ public final class CustomRecipeValidator {
                 ingredients,
                 fluids,
                 byproducts,
+                fluidOutputs,
                 tag.getBoolean("reversed"));
         } catch (RuntimeException ignored) {
             return null;
         }
+    }
+
+    private static List<RecipeFluid> readFluids(NBTTagList list, int limit) {
+        List<RecipeFluid> fluids = new ArrayList<RecipeFluid>();
+        for (int i = 0; i < list.tagCount() && fluids.size() < limit; i++) {
+            NBTTagCompound one = list.getCompoundTagAt(i);
+            if (one == null) {
+                continue;
+            }
+            String name = one.getString("name");
+            Fluid fluid = FluidNames.byName(name);
+            int amount = one.getInteger("amount");
+            if (fluid == null || amount <= 0) {
+                continue;
+            }
+            fluids.add(
+                new RecipeFluid(
+                    FluidKey.of(fluid, null),
+                    clamp(amount, RecipeFluid.MIN_AMOUNT, RecipeFluid.MAX_AMOUNT)));
+        }
+        return fluids;
     }
 
     private static int clamp(int value, int min, int max) {

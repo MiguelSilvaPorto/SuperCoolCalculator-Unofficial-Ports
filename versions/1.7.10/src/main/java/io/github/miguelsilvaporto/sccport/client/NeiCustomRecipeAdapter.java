@@ -17,7 +17,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.processing.CustomRecipeFluids;
+import io.github.miguelsilvaporto.sccport.processing.CustomRecipeDraft;
 
 @SideOnly(Side.CLIENT)
 public final class NeiCustomRecipeAdapter {
@@ -135,7 +135,12 @@ public final class NeiCustomRecipeAdapter {
     }
 
     private static boolean transfer(CustomRecipeScreen screen, Object recipe, int recipeIndex) {
-        if (screen == null || recipe == null) {
+        return screen != null && screen.applyViewerRecipe(recipe, recipeIndex);
+    }
+
+    /** Fills the draft with a recipe of the viewer; false when there is nothing in it. */
+    static boolean fill(CustomRecipeDraft draft, Object recipe, int recipeIndex) {
+        if (draft == null || recipe == null) {
             return false;
         }
         try {
@@ -160,25 +165,21 @@ public final class NeiCustomRecipeAdapter {
                     }
                 }
             }
+            // GregTech names no result and lists what it gives here; for others it is fuel and the like.
+            boolean results = outputs.isEmpty();
             Object others = call(recipe, "getOtherStacks", Integer.valueOf(recipeIndex));
             if (others instanceof List) {
                 for (Object positioned : (List<?>) others) {
                     ItemStack stack = firstStack(positioned);
                     if (stack != null) {
-                        if (outputs.isEmpty()) {
-                            outputs.add(stack);
-                        } else {
-                            inputs.add(stack);
-                        }
+                        (results ? outputs : inputs).add(stack);
                     }
                 }
             }
             if (inputs.isEmpty() && outputs.isEmpty()) {
                 return false;
             }
-            CustomRecipeFluids.Split split = CustomRecipeFluids.split(inputs);
-            List<FluidStack> fluids = new ArrayList<FluidStack>(split.fluids);
-            screen.applyViewerRecipe(outputs, split.items, fluids);
+            draft.applyViewer(outputs, inputs);
             return true;
         } catch (Throwable ignored) {
             return false;
