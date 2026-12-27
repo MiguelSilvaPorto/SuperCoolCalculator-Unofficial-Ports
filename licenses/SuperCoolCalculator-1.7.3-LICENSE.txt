@@ -241,3 +241,42 @@ these 1.7.3 files):
   x/assets/scc/models/block/calculator_controller.json, calculator_controller_active.json
   x/data/scc/recipe/calculator_controller.json
   x/assets/scc/lang/en_us.json, pt_br.json (controller, upgrade, power and tier texts)
+Super Cool Calculator 1.7.3 — MIT License
+==========================================
+The port's Transfer Calculator and Interface logic, values, filter rules and settings are based on
+Super Cool Calculator 1.7.3 by XxRonaldxX (https://github.com/xXxRonaldxXx/SuperCoolCalculator).
+The original 1.7.3 sources used for this port are:
+- de/scc/calculator/network/TransferCalculatorBlockEntity.java
+  (filter lists, exact/deny/keep rules, modes, redstone, pacing, NBT keys and flow)
+- de/scc/calculator/network/TransferCalculatorBlock.java
+  (placement, facing, active state, menu opening and block properties)
+- de/scc/calculator/network/WallTransferCalculatorBlock.java
+  (wall panel states, shape and drops)
+- de/scc/calculator/network/TransferCalculatorMenu.java
+  (menu layout, actions and button encodings)
+- de/scc/calculator/network/SideModes.java
+  (per-kind, per-face side modes, cycling and NBT byte layout)
+- de/scc/calculator/network/ItemFilter.java
+  (tag/glob and deny matching rules learned from its filter rules; the port uses
+  the 1.7.10 Ore Dictionary for tag names)
+- de/scc/calculator/network/SccTier.java and de/scc/calculator/data/SccBalance.java
+  (tier ticks, parallel jobs, energy rates and batch values)
+- de/scc/calculator/client/screen/TransferCalculatorScreen.java and
+  de/scc/calculator/client/screen/SccContainerScreen.java / SccGui.java
+  (study and screen plan; screen code is not copied by this task)
+- de/scc/calculator/network/InterfaceBlock.java
+  (placement, facing, menu opening, security check and drop on remove)
+- de/scc/calculator/network/InterfaceBlockEntity.java
+  (template slots, amounts, balance/refill/give-back rules, fluid/chemical/soul
+  handlers, protection use, NBT and legacy migration)
+- de/scc/calculator/network/InterfaceMenu.java and
+  de/scc/calculator/client/screen/InterfaceScreen.java
+  (template/amount controls, slot layout, colours, animations and interactions;
+  screen code is not copied by this task)
+- de/scc/calculator/network/BigSlots.java, SubnetPort.java, WholeNetworkItems.java
+  and SccSecurity.java
+  (large slot stack limits, subnet/whole-network views, cycle guard and
+  permission rules)
+Only files from Super Cool Calculator 1.7.3 or older are used; nothing comes from
+2.0.0 or a newer version. The port remains unofficial.
+Original license:
