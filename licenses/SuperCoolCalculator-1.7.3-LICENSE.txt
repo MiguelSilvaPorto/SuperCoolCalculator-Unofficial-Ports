@@ -1,0 +1,52 @@
+Super Cool Calculator 1.7.3 — MIT License
+==========================================
+
+The port's Transfer Calculator logic, values, filter rules and settings are based on
+Super Cool Calculator 1.7.3 by XxRonaldxX (https://github.com/xXxRonaldxXx/SuperCoolCalculator).
+The original 1.7.3 sources used for this port are:
+
+- de/scc/calculator/network/TransferCalculatorBlockEntity.java
+  (filter lists, exact/deny/keep rules, modes, redstone, pacing, NBT keys and flow)
+- de/scc/calculator/network/TransferCalculatorBlock.java
+  (placement, facing, active state, menu opening and block properties)
+- de/scc/calculator/network/WallTransferCalculatorBlock.java
+  (wall panel states, shape and drops)
+- de/scc/calculator/network/TransferCalculatorMenu.java
+  (menu layout, actions and button encodings)
+- de/scc/calculator/network/SideModes.java
+  (per-kind, per-face side modes, cycling and NBT byte layout)
+- de/scc/calculator/network/ItemFilter.java
+  (tag/glob and deny matching rules learned from its filter rules; the port uses
+  the 1.7.10 Ore Dictionary for tag names)
+- de/scc/calculator/network/SccTier.java and de/scc/calculator/data/SccBalance.java
+  (tier ticks, parallel jobs, energy rates and batch values)
+- de/scc/calculator/client/screen/TransferCalculatorScreen.java and
+  de/scc/calculator/client/screen/SccContainerScreen.java / SccGui.java
+  (study and screen plan; screen code is not copied by this task)
+
+Only files from Super Cool Calculator 1.7.3 or older are used; nothing comes from
+2.0.0 or a newer version. The port remains unofficial.
+
+Original license:
+
+MIT License
+
+Copyright (c) 2026 XxRonaldxX
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
