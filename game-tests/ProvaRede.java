@@ -101,7 +101,7 @@ public class ProvaRede {
         for (int id = 0; id < todos.length; id++) { if (todos[id] == null || !todos[id].getClass().getName().matches(".*(SuperChest|QuantumChest|DigitalChest|MTEChestBuffer|MTEFilter)$")) continue;
             String n = todos[id].getClass().getSimpleName() + " " + id; try {
                 w.setBlock(x + 1, y - 1, z, Blocks.stone, 0, 2); ItemStack it = new ItemStack(maq, 1, id); fp.inventory.mainInventory[0] = it; fp.setPosition(x + 1, y + 3, z);
-                it.getItem().onItemUse(it, fp, w, x + 1, y - 1, z, 1, 0.5F, 1F, 0.5F); TileEntity te = w.getTileEntity(x + 1, y, z); if (te == null) { diz("nao colocou " + n); continue; } vistos++;
+                ((ItemBlock) it.getItem()).placeBlockAt(it, fp, w, x + 1, y, z, 1, 0.5F, 1F, 0.5F, id); TileEntity te = w.getTileEntity(x + 1, y, z); if (te == null) { diz("nao colocou " + n); continue; } vistos++;
                 if (rede(x + 1) == null) { diz("SEM ACESSO gregtech " + n); continue; }
                 ItemStack p = new ItemStack(Blocks.stone); long foi = 0; for (int i = 0; i < 400; i++) { ItemStack q = new ItemStack(Blocks.stone, 64); ItemStack so = rede(x + 1).insert(q, false); foi += 64 - (so == null ? 0 : so.stackSize); }
                 long tem = conta(rede(x + 1), p); long saiu = 0; for (int i = 0; i < 500; i++) { ItemStack a = rede(x + 1).extract(p, 64, false); if (a == null) break; saiu += a.stackSize; }
@@ -124,7 +124,7 @@ public class ProvaRede {
         for (Object o : Block.blockRegistry.getKeys()) { String n = (String) o; if (!n.matches("(?i).*(tank|reservoir|vat).*") || n.matches("(?i).*(minecart|valve|gauge|wall).*")) continue;
             try { w.setBlock(x + 1, y, z, Block.getBlockFromName(n), 0, 2); TileEntity te = w.getTileEntity(x + 1, y, z); if (!(te instanceof net.minecraftforge.fluids.IFluidHandler)) continue; rede(x + 1); NetworkView v = NetworkCache.view(w, x, y, z);
                 io.github.miguelsilvaporto.sccport.fluid.NetworkFluids f = new io.github.miguelsilvaporto.sccport.fluid.NetworkFluids(v); long foi = f.fill(k, 3000, false); Long tem = new io.github.miguelsilvaporto.sccport.fluid.NetworkFluids(v).list().get(k); long saiu = new io.github.miguelsilvaporto.sccport.fluid.NetworkFluids(v).drain(k, 99999, false);
-                if (foi == 0) { diz("tanque nao aceitou " + n); continue; } if (tem != null && tem == foi && saiu == foi) certos++; else { falhas++; diz("ERRADO tanque " + n + " entrou " + foi + " tem " + tem + " saiu " + saiu); }
+                if (foi == 0) { diz("tanque nao aceitou " + n); continue; } boolean infinito = tem != null && tem == Integer.MAX_VALUE; if (tem == null && saiu == 0) diz("tanque so de entrada, fora da lista: " + n); else if (infinito ? saiu > 0 : tem != null && tem == foi && saiu == foi) certos++; else { falhas++; diz("ERRADO tanque " + n + " entrou " + foi + " tem " + tem + " saiu " + saiu); }
             } catch (Throwable t) { falhas++; diz("EXCECAO tanque " + n + ": " + t); } finally { w.setBlock(x + 1, y, z, Blocks.air, 0, 2); } }
         diz("RESUMO tanques certos " + certos);
     }
