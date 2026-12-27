@@ -198,6 +198,13 @@ public class BlockVaultStorage extends BlockContainer implements Upgradable {
 
     @Override
     public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
+        TileEntity tile = world == null ? null : world.getTileEntity(x, y, z);
+        if (tile instanceof TileEntityVaultStorage && !((TileEntityVaultStorage) tile).emptyStore()) {
+            java.util.List<ItemStack> drops = VaultStorage.dropStacks(this, (TileEntityVaultStorage) tile);
+            if (!drops.isEmpty() && drops.get(0) != null) {
+                return drops.get(0);
+            }
+        }
         return new ItemStack(this, 1, 0);
     }
 
