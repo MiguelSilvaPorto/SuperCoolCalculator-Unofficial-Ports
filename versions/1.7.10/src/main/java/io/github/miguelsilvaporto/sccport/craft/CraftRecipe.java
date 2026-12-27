@@ -510,12 +510,12 @@ public final class CraftRecipe {
         return gtDuration;
     }
 
-    /** True when one of the consumed ingredients is the output item itself (rule 7). */
+    /** True when a consumed ingredient can only be the output item itself (rule 7). */
     public boolean isSelfConsuming() {
         return selfConsumedPerRun() > 0L;
     }
 
-    /** Number of own-output items consumed per run (each matching ingredient slot is one). */
+    /** Own-output items consumed per run: one for each slot that takes nothing else. */
     public long selfConsumedPerRun() {
         ItemKey key = ItemKey.of(output);
         if (key == null) {
@@ -523,11 +523,8 @@ public final class CraftRecipe {
         }
         long count = 0L;
         for (Ingredient ingredient : ingredients) {
-            for (ItemStack accepted : ingredient.getAccepted()) {
-                if (key.equals(ItemKey.of(accepted))) {
-                    count++;
-                    break;
-                }
+            if (ingredient.takesOnly(key)) {
+                count++;
             }
         }
         return count;

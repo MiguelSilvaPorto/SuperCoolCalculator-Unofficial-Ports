@@ -1119,7 +1119,7 @@ public final class CraftPlanner {
                     }
                     if (!failed) {
                         for (Ingredient ingredient : recipe.getIngredients()) {
-                            if (selfMachine && ingredientIsOutput(ingredient, recipe)) {
+                            if (selfMachine && ingredient.takesOnly(key)) {
                                 continue;
                             }
                             Outcome ingredientOutcome = supplyIngredient(trial, ingredient, times, depth + 1);
@@ -2357,19 +2357,6 @@ public final class CraftPlanner {
             }
         }
         return null;
-    }
-
-    private static boolean ingredientIsOutput(Ingredient ingredient, CraftRecipe recipe) {
-        ItemKey output = recipe.getOutputKey();
-        if (output == null) {
-            return false;
-        }
-        for (ItemStack accepted : ingredient.accepted()) {
-            if (output.equals(ItemKey.of(accepted))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private long seedStockCount(ItemKey key) {

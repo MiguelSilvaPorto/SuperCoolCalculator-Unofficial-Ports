@@ -120,4 +120,58 @@ class SelfConsumingTableRecipeTest {
             inventory.setInventorySlotContents(slot++, stack.copy());
         }
     }
+
+    /** "Any X gives this X" is an ordinary recipe as long as another X can be used. */
+    @Test
+    void aSlotThatAlsoAcceptsOtherItemsIsNoSeed() {
+        Item wanted = TestItems.item();
+        Item other = TestItems.item();
+        TestRecipeSource source = new TestRecipeSource();
+        CraftRecipe any = CraftRecipe.of(
+            TestItems.stack(wanted, 1),
+            Collections.singletonList(Ingredient.of(TestItems.stack(wanted, 1), TestItems.stack(other, 1))));
+        source.add(any);
+        CraftPlan plan = CraftPlanner
+            .plan(TestItems.stack(wanted, 1), 3, stock(TestItems.stack(other, 5)), source, FluidStore.empty(), FluidOption.AUTO);
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        assertEquals(
+            Long.valueOf(3L),
+            plan.getItemsTaken()
+                .get(ItemKey.of(TestItems.stack(other, 1))));
+        TestInventory inventory = new TestInventory(6);
+        putStock(inventory, TestItems.stack(wanted, 2), TestItems.stack(other, 5));
+        ExecutionResult executed = CraftExecutor.execute(plan, CraftTestUtil.inventories(inventory));
+        assertTrue(executed.isSuccess(), executed.getReason());
+        assertEquals(5L, CraftTestUtil.count(inventory, TestItems.stack(wanted, 1)));
+        assertEquals(2L, CraftTestUtil.count(inventory, TestItems.stack(other, 1)));
+        assertEquals(
+            AvailabilityChecker.Verdict.YES,
+            AvailabilityChecker.canMake(
+                AvailabilityRecipes.of(source),
+                TestItems.stack(wanted, 1),
+                3L,
+                stock(TestItems.stack(other, 5)),
+                FluidStore.empty(),
+                FluidOption.AUTO,
+                Collections.<ItemKey, Long>emptyMap(),
+                Collections.<ItemKey>emptySet()));
+
+        // As a part of something else, with one of the wanted kind in stock already.
+        Item product = TestItems.item();
+        source.add(
+            CraftRecipe.of(
+                TestItems.stack(product, 1),
+                java.util.Arrays.asList(
+                    Ingredient.of(TestItems.stack(wanted, 1)),
+                    Ingredient.of(TestItems.stack(wanted, 1)),
+                    Ingredient.of(TestItems.stack(wanted, 1)))));
+        CraftPlan deep = CraftPlanner.plan(
+            TestItems.stack(product, 1),
+            1,
+            stock(TestItems.stack(wanted, 1), TestItems.stack(other, 5)),
+            source,
+            FluidStore.empty(),
+            FluidOption.AUTO);
+        assertTrue(deep.isPossible(), "missing=" + deep.getMissingItems());
+    }
 }

@@ -446,7 +446,7 @@ public final class OrderTreeBuilder {
         List<OrderTreeData.Node> children = new ArrayList<OrderTreeData.Node>();
         int omitted = 0;
         for (Ingredient ingredient : recipe.getIngredients()) {
-            if (recipe.isSelfConsuming() && containsItem(ingredient, recipe.getOutputKey())) {
+            if (recipe.isSelfConsuming() && ingredient.takesOnly(recipe.getOutputKey())) {
                 continue;
             }
             if (nodes >= OrderLimits.MAX_TREE_NODES) {
