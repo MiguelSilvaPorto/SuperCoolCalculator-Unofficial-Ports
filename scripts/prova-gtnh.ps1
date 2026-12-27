@@ -10,4 +10,5 @@ $i=Get-Date; $pr=Start-Process $j -ArgumentList '-Dterminal.jline=false -Xms512M
 if(-not $pr.WaitForExit(540000)){ 'passou de 9 minutos, encerrei o servidor de teste'; $pr.Kill() }
 "servidor terminou em $([int]((Get-Date)-$i).TotalSeconds)s"
 Select-String "$x\prova.log" -Pattern '\[PROVA\]|Recipe cache' | %{ $l=$_.Line -replace '^.*?\[PROVA\]','[PROVA]'; $l.Substring(0,[Math]::Min(230,$l.Length)) }
+$av=@(Select-String "$x\prova.log" -Pattern 'AbstractMethodError|NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError|Left out storage|scc_unofficial\]: .*(failed|Exception)'); "AVISOS DO MOD: $($av.Count)"; $av | Select-Object -First 12 | %{ $_.Line.Substring(0,[Math]::Min(300,$_.Line.Length)) }
 'PROVA GTNH TERMINOU'
