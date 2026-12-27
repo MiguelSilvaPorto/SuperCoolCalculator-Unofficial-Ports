@@ -14,7 +14,6 @@ import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
-import io.github.miguelsilvaporto.sccport.block.CableBoxes;
 import io.github.miguelsilvaporto.sccport.block.CableWiring;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -56,7 +55,7 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                 renderCableWorld(world, x, y, z, block, renderer);
             } else if (block instanceof BlockStorageConnector) {
                 int facing = BlockStorageConnector.facingAt(world, x, y, z);
-                drawBox(renderer, block, x, y, z, CableBoxes.plate(facing), plateIcons(facing));
+                drawModel(x, y, z, PLATE_BOX, PLATE_UV, plateIcons(), facing, true);
             }
         } finally {
             renderer.enableAO = savedAO;
@@ -81,15 +80,12 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                 }
             }
         }
-        IIcon[] cableIcons = new IIcon[6];
-        for (int i = 0; i < 6; i++) {
-            cableIcons[i] = BlockIcons.cable;
-        }
+        IIcon[] cableIcons = cableIcons();
         if (hasCable) {
-            drawBox(renderer, block, x, y, z, CableBoxes.core(), cableIcons);
+            drawModel(x, y, z, CORE_BOX, CORE_UV, cableIcons, 2, true);
             for (int side = 0; side < 6; side++) {
                 if ((mask & (1 << side)) != 0) {
-                    drawBox(renderer, block, x, y, z, CableBoxes.arm(side), cableIcons);
+                    drawModel(x, y, z, ARM_BOX, ARM_UV, cableIcons, side, true);
                 }
             }
         }
@@ -102,9 +98,9 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             if (parts[side] == null) {
                 continue;
             }
-            drawBox(renderer, block, x, y, z, CableBoxes.plate(side), plateIcons(side));
+            drawModel(x, y, z, PLATE_BOX, PLATE_UV, plateIcons(), side, true);
             if (hasCable) {
-                drawBox(renderer, block, x, y, z, CableBoxes.modelNeck(side), cableIcons);
+                drawModel(x, y, z, NECK_BOX, NECK_UV, cableIcons, side, true);
             }
         }
     }
@@ -117,26 +113,14 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
         GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
         try {
             Tessellator tessellator = Tessellator.instance;
-            tessellator.setBrightness(15728880);
-            tessellator.setColorOpaque_F(1.0F, 1.0F, 1.0F);
             tessellator.startDrawingQuads();
             if (block instanceof BlockCable) {
-                IIcon[] cableIcons = new IIcon[6];
-                for (int i = 0; i < 6; i++) {
-                    cableIcons[i] = BlockIcons.cable;
-                }
-                drawBox(renderer, block, 0.0D, 0.0D, 0.0D, CableBoxes.core(), cableIcons);
-                drawBox(renderer, block, 0.0D, 0.0D, 0.0D, CableBoxes.arm(ForgeDirection.WEST.ordinal()), cableIcons);
-                drawBox(renderer, block, 0.0D, 0.0D, 0.0D, CableBoxes.arm(ForgeDirection.EAST.ordinal()), cableIcons);
+                IIcon[] cableIcons = cableIcons();
+                drawModel(0.0D, 0.0D, 0.0D, CORE_BOX, CORE_UV, cableIcons, 2, false);
+                drawModel(0.0D, 0.0D, 0.0D, ARM_BOX, ARM_UV, cableIcons, 4, false);
+                drawModel(0.0D, 0.0D, 0.0D, ARM_BOX, ARM_UV, cableIcons, 5, false);
             } else if (block instanceof BlockStorageConnector) {
-                drawBox(
-                    renderer,
-                    block,
-                    0.0D,
-                    0.0D,
-                    0.0D,
-                    CableBoxes.plate(ConnectorState.NORTH),
-                    plateIcons(ConnectorState.NORTH));
+                drawModel(0.0D, 0.0D, 0.0D, PLATE_BOX, PLATE_UV, plateIcons(), 2, false);
             }
             tessellator.draw();
         } finally {
@@ -145,59 +129,100 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
         }
     }
 
-    private static IIcon[] plateIcons(int facing) {
-        IIcon[] icons = new IIcon[6];
-        int opposite = ForgeDirection.getOrientation(facing)
-            .getOpposite()
-            .ordinal();
-        boolean horizontal = facing != ForgeDirection.DOWN.ordinal() && facing != ForgeDirection.UP.ordinal();
-        for (int side = 0; side < 6; side++) {
-            if (side == facing) {
-                icons[side] = BlockIcons.connectorFront;
-            } else if (side == opposite) {
-                icons[side] = BlockIcons.connectorBack;
-            } else if (horizontal) {
-                if (side == ForgeDirection.UP.ordinal() || side == ForgeDirection.DOWN.ordinal()) {
-                    icons[side] = BlockIcons.connectorTop;
-                } else {
-                    icons[side] = BlockIcons.connectorSide;
-                }
-            } else if (side == ForgeDirection.NORTH.ordinal() || side == ForgeDirection.SOUTH.ordinal()) {
-                icons[side] = BlockIcons.connectorTop;
-            } else {
-                icons[side] = BlockIcons.connectorSide;
-            }
-        }
-        return icons;
+    // Models of the original, drawn for the north side and turned like its blockstates do. UV per face in texture
+    // pixels, order down, up, north, south, west, east; null means no face.
+    private static final double[] CORE_BOX = { 6, 6, 6, 10, 10, 10 };
+    private static final double[][] CORE_UV = { { 6, 6, 10, 10 }, { 6, 6, 10, 10 }, { 6, 6, 10, 10 }, { 6, 6, 10, 10 },
+        { 6, 6, 10, 10 }, { 6, 6, 10, 10 } };
+    private static final double[] ARM_BOX = { 6, 6, 0, 10, 10, 6 };
+    private static final double[][] ARM_UV = { { 0, 4, 4, 10 }, { 0, 4, 4, 10 }, { 6, 6, 10, 10 }, null, { 0, 0, 6, 4 },
+        { 0, 0, 6, 4 } };
+    private static final double[] PLATE_BOX = { 1, 1, 0, 15, 15, 3 };
+    private static final double[][] PLATE_UV = { { 1, 13, 15, 16 }, { 1, 0, 15, 3 }, { 1, 1, 15, 15 }, { 1, 1, 15, 15 },
+        { 13, 1, 16, 15 }, { 0, 1, 3, 15 } };
+    private static final double[] NECK_BOX = { 6, 6, 3, 10, 10, 6 };
+    private static final double[][] NECK_UV = { { 6, 10, 10, 13 }, { 6, 3, 10, 6 }, { 6, 6, 10, 10 }, { 6, 6, 10, 10 },
+        { 3, 6, 6, 10 }, { 10, 6, 13, 10 } };
+    private static final float[] SHADE = { 0.5F, 1.0F, 0.8F, 0.8F, 0.6F, 0.6F };
+
+    private static IIcon[] cableIcons() {
+        IIcon icon = BlockIcons.cable;
+        return new IIcon[] { icon, icon, icon, icon, icon, icon };
     }
 
-    private static void drawBox(RenderBlocks renderer, Block block, double x, double y, double z, double[] box,
-        IIcon[] icons) {
-        renderer.setRenderBounds(box[0], box[1], box[2], box[3], box[4], box[5]);
+    private static IIcon[] plateIcons() {
+        return new IIcon[] { BlockIcons.connectorTop, BlockIcons.connectorTop, BlockIcons.connectorFront,
+            BlockIcons.connectorBack, BlockIcons.connectorSide, BlockIcons.connectorSide };
+    }
+
+    /** Draws one model box made for the north side, turned to {@code facing}. The tessellator must be drawing. */
+    private static void drawModel(double x, double y, double z, double[] box, double[][] uv, IIcon[] icons, int facing,
+        boolean shaded) {
+        double x1 = box[0] / 16.0D;
+        double y1 = box[1] / 16.0D;
+        double z1 = box[2] / 16.0D;
+        double x2 = box[3] / 16.0D;
+        double y2 = box[4] / 16.0D;
+        double z2 = box[5] / 16.0D;
+        // Corners of each face as seen from outside: top left, bottom left, bottom right, top right.
+        double[][][] faces = { { { x1, y1, z2 }, { x1, y1, z1 }, { x2, y1, z1 }, { x2, y1, z2 } },
+            { { x1, y2, z1 }, { x1, y2, z2 }, { x2, y2, z2 }, { x2, y2, z1 } },
+            { { x2, y2, z1 }, { x2, y1, z1 }, { x1, y1, z1 }, { x1, y2, z1 } },
+            { { x1, y2, z2 }, { x1, y1, z2 }, { x2, y1, z2 }, { x2, y2, z2 } },
+            { { x1, y2, z1 }, { x1, y1, z1 }, { x1, y1, z2 }, { x1, y2, z2 } },
+            { { x2, y2, z2 }, { x2, y1, z2 }, { x2, y1, z1 }, { x2, y2, z1 } } };
         Tessellator tessellator = Tessellator.instance;
-        if (icons[0] != null) {
-            tessellator.setNormal(0.0F, -1.0F, 0.0F);
-            renderer.renderFaceYNeg(block, x, y, z, icons[0]);
+        for (int side = 0; side < 6; side++) {
+            if (uv[side] == null || icons[side] == null) {
+                continue;
+            }
+            ForgeDirection normal = turned(ForgeDirection.getOrientation(side), facing);
+            tessellator.setNormal(normal.offsetX, normal.offsetY, normal.offsetZ);
+            float shade = shaded ? SHADE[normal.ordinal()] : 1.0F;
+            tessellator.setColorOpaque_F(shade, shade, shade);
+            double[] cornerU = { uv[side][0], uv[side][0], uv[side][2], uv[side][2] };
+            double[] cornerV = { uv[side][1], uv[side][3], uv[side][3], uv[side][1] };
+            for (int corner = 0; corner < 4; corner++) {
+                double[] point = turn(faces[side][corner], facing);
+                tessellator.addVertexWithUV(
+                    x + point[0],
+                    y + point[1],
+                    z + point[2],
+                    icons[side].getInterpolatedU(cornerU[corner]),
+                    icons[side].getInterpolatedV(cornerV[corner]));
+            }
         }
-        if (icons[1] != null) {
-            tessellator.setNormal(0.0F, 1.0F, 0.0F);
-            renderer.renderFaceYPos(block, x, y, z, icons[1]);
+    }
+
+    private static double[] turn(double[] p, int facing) {
+        switch (facing) {
+            case 0:
+                return new double[] { p[0], p[2], 1.0D - p[1] };
+            case 1:
+                return new double[] { p[0], 1.0D - p[2], p[1] };
+            case 3:
+                return new double[] { 1.0D - p[0], p[1], 1.0D - p[2] };
+            case 4:
+                return new double[] { p[2], p[1], 1.0D - p[0] };
+            case 5:
+                return new double[] { 1.0D - p[2], p[1], p[0] };
+            default:
+                return p;
         }
-        if (icons[2] != null) {
-            tessellator.setNormal(0.0F, 0.0F, -1.0F);
-            renderer.renderFaceZNeg(block, x, y, z, icons[2]);
+    }
+
+    private static ForgeDirection turned(ForgeDirection direction, int facing) {
+        double[] tip = turn(
+            new double[] { 0.5D + direction.offsetX * 0.5D, 0.5D + direction.offsetY * 0.5D,
+                0.5D + direction.offsetZ * 0.5D },
+            facing);
+        for (ForgeDirection candidate : ForgeDirection.VALID_DIRECTIONS) {
+            if (candidate.offsetX == (int) Math.round(tip[0] * 2.0D - 1.0D)
+                && candidate.offsetY == (int) Math.round(tip[1] * 2.0D - 1.0D)
+                && candidate.offsetZ == (int) Math.round(tip[2] * 2.0D - 1.0D)) {
+                return candidate;
+            }
         }
-        if (icons[3] != null) {
-            tessellator.setNormal(0.0F, 0.0F, 1.0F);
-            renderer.renderFaceZPos(block, x, y, z, icons[3]);
-        }
-        if (icons[4] != null) {
-            tessellator.setNormal(-1.0F, 0.0F, 0.0F);
-            renderer.renderFaceXNeg(block, x, y, z, icons[4]);
-        }
-        if (icons[5] != null) {
-            tessellator.setNormal(1.0F, 0.0F, 0.0F);
-            renderer.renderFaceXPos(block, x, y, z, icons[5]);
-        }
+        return direction;
     }
 }

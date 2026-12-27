@@ -17,9 +17,7 @@ public final class BlockIcons {
     private BlockIcons() {}
 
     public static void register(IIconRegister register) {
-        if (cable != null) {
-            return;
-        }
+        // Every time: each resource reload builds a new texture sheet, old icons would show other textures.
         cable = register.registerIcon(SccPort.MODID + ":cable");
         connectorFront = register.registerIcon(SccPort.MODID + ":storage_connector_front");
         connectorBack = register.registerIcon(SccPort.MODID + ":storage_connector_back");

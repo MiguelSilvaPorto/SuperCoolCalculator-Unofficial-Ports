@@ -236,6 +236,17 @@ public class BlockCable extends BlockContainer {
                 }
             }
         }
+        if (bestPart >= 0 && hasCable) {
+            // The cable itself may be in front of the connector: then the player aims at the cable.
+            int mask = CableWiring.armMask(new WorldStorageWorld(world), x, y, z);
+            for (double[] box : CableBoxes.cableBlockBoxes(true, mask, null, true)) {
+                MovingObjectPosition hit = CableBoxes.worldBox(box, x, y, z)
+                    .calculateIntercept(start, end);
+                if (hit != null && hit.hitVec != null && hit.hitVec.squareDistanceTo(start) < best) {
+                    return -1;
+                }
+            }
+        }
         return bestPart;
     }
 
