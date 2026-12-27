@@ -1,0 +1,446 @@
+package io.github.miguelsilvaporto.sccport.processing;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ObjectIntIdentityMap;
+import net.minecraft.util.RegistryNamespaced;
+import net.minecraft.util.RegistrySimple;
+
+import cpw.mods.fml.common.registry.RegistryDelegate;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+
+/** Test helpers for the processing engine: registered fake items, stores and invented machines. */
+final class ProcessingTestSupport {
+
+    private static final AtomicInteger NEXT_ID = new AtomicInteger(20000);
+    private static final AtomicInteger NEXT_NAME = new AtomicInteger();
+
+    private ProcessingTestSupport() {}
+
+    static Item item(String name) {
+        return item(name, 64);
+    }
+
+    static Item item(String name, int maxStack) {
+        Item item = new Item().setMaxStackSize(maxStack);
+        item.setUnlocalizedName("scc_test_" + name + "_" + NEXT_NAME.incrementAndGet());
+        registerForTests(item, NEXT_ID.getAndIncrement(), "scc_processing_test:" + name + "_" + NEXT_NAME.get());
+        return item;
+    }
+
+    static Item tool(String name) {
+        return item(name, 1);
+    }
+
+    private static void registerForTests(Item item, int id, String name) {
+        try {
+            RegistryNamespaced registry = Item.itemRegistry;
+            Field objectsField = RegistrySimple.class.getDeclaredField("registryObjects");
+            objectsField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<String, Item> objects = (Map<String, Item>) objectsField.get(registry);
+            objects.put(name, item);
+
+            Field idMapField = RegistryNamespaced.class.getDeclaredField("underlyingIntegerMap");
+            idMapField.setAccessible(true);
+            ObjectIntIdentityMap idMap = (ObjectIntIdentityMap) idMapField.get(registry);
+            idMap.func_148746_a(item, id);
+
+            Field delegateField = Item.class.getField("delegate");
+            @SuppressWarnings("unchecked")
+            RegistryDelegate.Delegate<Item> delegate = (RegistryDelegate.Delegate<Item>) delegateField.get(item);
+            Field nameField = delegate.getClass()
+                .getDeclaredField("name");
+            nameField.setAccessible(true);
+            nameField.set(delegate, name);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Could not register test item", e);
+        }
+    }
+
+    static ItemStack stack(Item item, int count) {
+        return new ItemStack(item, count, 0);
+    }
+
+    static ItemStack stack(Item item, int count, int damage) {
+        return new ItemStack(item, count, damage);
+    }
+
+    static ItemStack tagged(ItemStack stack, String key, String value) {
+        if (stack.stackTagCompound == null) {
+            stack.stackTagCompound = new NBTTagCompound();
+        }
+        stack.stackTagCompound.setString(key, value);
+        return stack;
+    }
+
+    static ItemKey key(Item item) {
+        return ItemKey.of(stack(item, 1));
+    }
+
+    static final class TestStore implements ItemStore {
+
+        private final Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();
+
+        TestStore put(ItemStack stack) {
+            ItemKey key = ItemKey.of(stack);
+            Long current = items.get(key);
+            items.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + stack.stackSize));
+            return this;
+        }
+
+        TestStore put(Item item, int amount) {
+            return put(stack(item, amount));
+        }
+
+        long total() {
+            long total = 0L;
+            for (Long value : items.values()) {
+                total += value == null ? 0L : value.longValue();
+            }
+            return total;
+        }
+
+        @Override
+        public Map<ItemKey, Long> list() {
+            return new LinkedHashMap<ItemKey, Long>(items);
+        }
+
+        @Override
+        public long count(ItemKey key) {
+            Long value = items.get(key);
+            return value == null ? 0L : value.longValue();
+        }
+
+        @Override
+        public ItemStack insert(ItemStack input, boolean simulate) {
+            if (input == null || input.stackSize <= 0 || input.getItem() == null) {
+                return input;
+            }
+            ItemKey key = ItemKey.of(input);
+            if (!simulate) {
+                Long current = items.get(key);
+                items.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + input.stackSize));
+            }
+            return null;
+        }
+
+        @Override
+        public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+            if (key == null || amount <= 0) {
+                return null;
+            }
+            Long current = items.get(key);
+            long have = current == null ? 0L : current.longValue();
+            int taken = (int) Math.min(Math.min(amount, have), Integer.MAX_VALUE);
+            if (taken <= 0) {
+                return null;
+            }
+            if (!simulate) {
+                long left = have - taken;
+                if (left > 0L) {
+                    items.put(key, Long.valueOf(left));
+                } else {
+                    items.remove(key);
+                }
+            }
+            return key.toStack(taken);
+        }
+    }
+
+    /** Invented machine with distinct tool, input and output slots and a simple cook loop. */
+    static final class FakeMachine implements MachineTarget {
+
+        final String id;
+        final String type;
+        boolean available = true;
+        boolean busy;
+        boolean running;
+        boolean busyWhileRunning;
+        boolean keepContentsWhenGone = true;
+        boolean autoStart = true;
+        boolean refuseAll;
+        int remaining;
+        int cookTicks;
+        int toolCapacity = 2;
+        int inputCapacity = 256;
+        final Map<ItemKey, Integer> tools = new LinkedHashMap<ItemKey, Integer>();
+        final Map<ItemKey, Integer> inputs = new LinkedHashMap<ItemKey, Integer>();
+        final Map<ItemKey, Integer> outputs = new LinkedHashMap<ItemKey, Integer>();
+        final List<String> events = new ArrayList<String>();
+        TaughtRecipe activeRecipe;
+        ItemKey extraOutputKey;
+        int extraOutputCount;
+
+        FakeMachine(String id, String type) {
+            this.id = id;
+            this.type = type;
+        }
+
+        FakeMachine attach(TaughtRecipe recipe, int ticks) {
+            this.activeRecipe = recipe;
+            this.cookTicks = Math.max(0, ticks);
+            return this;
+        }
+
+        void tick() {
+            if (!available) {
+                return;
+            }
+            if (running) {
+                if (remaining > 0) {
+                    remaining--;
+                }
+                if (remaining <= 0) {
+                    finishRun();
+                }
+                return;
+            }
+            if (!autoStart || busy || activeRecipe == null) {
+                return;
+            }
+            if (!hasRunInputs()) {
+                return;
+            }
+            remaining = cookTicks;
+            running = true;
+            if (busyWhileRunning) {
+                busy = true;
+            }
+            if (remaining > 0) {
+                remaining--;
+            }
+            if (remaining <= 0) {
+                finishRun();
+            }
+        }
+
+        private boolean hasRunInputs() {
+            for (Map.Entry<ItemKey, Long> entry : activeRecipe.consumedPerRun()
+                .entrySet()) {
+                Integer have = inputs.get(entry.getKey());
+                if (have == null || have.intValue() < entry.getValue()
+                    .longValue()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private void finishRun() {
+            events.add("machine:finish");
+            for (Map.Entry<ItemKey, Long> entry : activeRecipe.consumedPerRun()
+                .entrySet()) {
+                remove(inputs, entry.getKey(), entry.getValue()
+                    .intValue());
+            }
+            add(outputs, activeRecipe.output(), activeRecipe.outputCount());
+            if (extraOutputKey != null && extraOutputCount > 0) {
+                add(outputs, extraOutputKey, extraOutputCount);
+            }
+            running = false;
+            if (busyWhileRunning) {
+                busy = false;
+            }
+        }
+
+        private static void add(Map<ItemKey, Integer> map, ItemKey key, int amount) {
+            Integer current = map.get(key);
+            map.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + amount));
+        }
+
+        private static int remove(Map<ItemKey, Integer> map, ItemKey key, int amount) {
+            Integer current = map.get(key);
+            int have = current == null ? 0 : current.intValue();
+            int taken = Math.min(have, amount);
+            if (have - taken > 0) {
+                map.put(key, Integer.valueOf(have - taken));
+            } else {
+                map.remove(key);
+            }
+            return taken;
+        }
+
+        void putTool(ItemStack stack) {
+            add(tools, ItemKey.of(stack), stack.stackSize);
+        }
+
+        void putInput(ItemStack stack) {
+            add(inputs, ItemKey.of(stack), stack.stackSize);
+        }
+
+        void putOutput(ItemStack stack) {
+            add(outputs, ItemKey.of(stack), stack.stackSize);
+        }
+
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public String machineType() {
+            return type;
+        }
+
+        @Override
+        public boolean available() {
+            return available;
+        }
+
+        @Override
+        public boolean busy() {
+            return busy;
+        }
+
+        @Override
+        public boolean running() {
+            return running;
+        }
+
+        @Override
+        public List<ItemKey> heldTools() {
+            List<ItemKey> keys = new ArrayList<ItemKey>();
+            for (Map.Entry<ItemKey, Integer> entry : tools.entrySet()) {
+                if (entry.getValue() != null && entry.getValue()
+                    .intValue() > 0) {
+                    keys.add(entry.getKey());
+                }
+            }
+            return keys;
+        }
+
+        @Override
+        public int countTool(ItemKey key) {
+            Integer count = tools.get(key);
+            return count == null ? 0 : count.intValue();
+        }
+
+        @Override
+        public int insertTool(ItemKey key, int count) {
+            if (!available || count <= 0) {
+                return 0;
+            }
+            events.add("insertTool:" + key + ":" + count);
+            Integer current = tools.get(key);
+            if (current != null && current.intValue() > 0) {
+                return 0;
+            }
+            if (tools.size() >= toolCapacity) {
+                return 0;
+            }
+            tools.put(key, Integer.valueOf(1));
+            return 1;
+        }
+
+        @Override
+        public int takeTool(ItemKey key, int count) {
+            if (count <= 0) {
+                return 0;
+            }
+            events.add("takeTool:" + key + ":" + count);
+            if (!available && !keepContentsWhenGone) {
+                return 0;
+            }
+            return remove(tools, key, count);
+        }
+
+        @Override
+        public int countIngredient(ItemKey key) {
+            Integer count = inputs.get(key);
+            return count == null ? 0 : count.intValue();
+        }
+
+        @Override
+        public int insertIngredient(ItemKey key, int count) {
+            if (count <= 0) {
+                return 0;
+            }
+            events.add("insertIngredient:" + key + ":" + count);
+            if (!available || refuseAll) {
+                return 0;
+            }
+            int total = 0;
+            for (Integer value : inputs.values()) {
+                total += value == null ? 0 : value.intValue();
+            }
+            int room = Math.max(0, inputCapacity - total);
+            int accepted = Math.min(Math.min(count, room), 64);
+            if (accepted > 0) {
+                add(inputs, key, accepted);
+            }
+            return accepted;
+        }
+
+        @Override
+        public int takeIngredient(ItemKey key, int count) {
+            if (count <= 0) {
+                return 0;
+            }
+            events.add("takeIngredient:" + key + ":" + count);
+            if (!available && !keepContentsWhenGone) {
+                return 0;
+            }
+            return remove(inputs, key, count);
+        }
+
+        @Override
+        public Map<ItemKey, Integer> outputContents() {
+            Map<ItemKey, Integer> copy = new LinkedHashMap<ItemKey, Integer>();
+            if (!available && !keepContentsWhenGone) {
+                return copy;
+            }
+            for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
+                if (entry.getValue() != null && entry.getValue()
+                    .intValue() > 0) {
+                    copy.put(entry.getKey(), entry.getValue());
+                }
+            }
+            return copy;
+        }
+
+        @Override
+        public int takeOutput(ItemKey key, int count) {
+            if (count <= 0) {
+                return 0;
+            }
+            events.add("takeOutput:" + key + ":" + count);
+            if (!available && !keepContentsWhenGone) {
+                return 0;
+            }
+            return remove(outputs, key, count);
+        }
+
+        @Override
+        public Object owner() {
+            return claimedBy;
+        }
+
+        private Object claimedBy;
+
+        @Override
+        public boolean claim(Object owner) {
+            if (claimedBy == null || claimedBy == owner) {
+                claimedBy = owner;
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public void release(Object owner) {
+            if (claimedBy == owner) {
+                claimedBy = null;
+            }
+        }
+    }
+}
