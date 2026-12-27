@@ -16,6 +16,8 @@ import net.minecraft.world.World;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
 import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
@@ -237,13 +239,8 @@ public class PlasmaSickleEntity extends Entity {
             0.3D,
             0.2D,
             0.12D);
-        worldObj.playSoundEffect(
-            target.posX,
-            target.posY,
-            target.posZ,
-            "random.successful_hit",
-            1.0F,
-            Math.min(2.0F, 1.0F + 0.18F * bounces));
+        ServerSounds.playAtEntity(worldObj, target, SoundCues.sickleHit(bounces));
+        ServerSounds.playAtEntity(worldObj, target, SoundCues.SICKLE_HIT_TRIDENT);
     }
 
     private static Vec3 centerOf(EntityLivingBase entity) {
@@ -293,7 +290,7 @@ public class PlasmaSickleEntity extends Entity {
                     0.18D);
             }
             Sparks.burst(worldObj, SparkKind.ELECTRIC_SPARK, posX, posY, posZ, 14, 0.3D, 0.1D, 0.3D, 0.25D);
-            worldObj.playSoundEffect(posX, posY, posZ, "random.fizz", 0.35F, 1.8F);
+            ServerSounds.playAt(worldObj, posX, posY, posZ, SoundCues.SICKLE_VANISH_FIZZ);
         }
         setDead();
     }

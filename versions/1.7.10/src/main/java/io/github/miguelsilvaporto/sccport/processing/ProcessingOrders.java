@@ -21,6 +21,8 @@ import net.minecraft.world.storage.MapStorage;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundRules;
 
 /** Server manager of processing order jobs (waiting for machines, progress, save/load). */
 public final class ProcessingOrders {
@@ -147,6 +149,7 @@ public final class ProcessingOrders {
                 data.store.remove(job);
                 removed = true;
                 tellFailure(job);
+                tellSound(world, job);
             }
         }
         Integer ticks = MODIFY_COUNTERS.get(world);
@@ -158,6 +161,15 @@ public final class ProcessingOrders {
         MODIFY_COUNTERS.put(world, Integer.valueOf(count));
         return data.store.jobs()
             .size();
+    }
+
+    /** Original JobSounds: job_done on success, job_stuck on failure, silent on cancel. */
+    private static void tellSound(World world, ProcessingOrderJob job) {
+        boolean success = job.state() == ProcessingOrderJob.State.DONE;
+        String reason = success ? "done" : (job.state() == ProcessingOrderJob.State.CANCELLED ? "cancelled" : "failed");
+        if (SoundRules.jobShouldSound(success, reason)) {
+            ServerSounds.jobEnded(world, job.playerName(), success, reason);
+        }
     }
 
     /** An order that ends without its result must not end silently; its items are back in the network. */

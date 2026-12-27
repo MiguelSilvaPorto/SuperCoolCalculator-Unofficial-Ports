@@ -24,6 +24,7 @@ import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
 import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorRenderer;
 import io.github.miguelsilvaporto.sccport.client.gear.GearClient;
+import io.github.miguelsilvaporto.sccport.client.gear.GearLook;
 import io.github.miguelsilvaporto.sccport.client.nei.NeiRecipeBridge;
 import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
 import io.github.miguelsilvaporto.sccport.client.sparks.UpgradeFxClient;
@@ -73,9 +74,11 @@ import io.github.miguelsilvaporto.sccport.sky.client.GuiSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.client.GuiStarChart;
 import io.github.miguelsilvaporto.sccport.sky.client.GuiStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.client.SkyClient;
+import io.github.miguelsilvaporto.sccport.sound.client.JobSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkMessage;
 import io.github.miguelsilvaporto.sccport.sparks.UpgradeFxMessage;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.client.NetworkHum;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
 import io.github.miguelsilvaporto.sccport.terminal.client.TerminalBlockRenderer;
@@ -403,12 +406,17 @@ public class ClientProxy extends CommonProxy {
         OrderTreeClientState.clear();
         RecipeProgressHud.STATE.clear();
         UpgradeFxClient.clear();
+        NetworkHum.clear();
+        GearLook.stopAll();
+        JobSounds.reset();
     }
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
-            PlacementGuess.tick(Minecraft.getMinecraft().theWorld, System.currentTimeMillis());
+            Minecraft minecraft = Minecraft.getMinecraft();
+            PlacementGuess.tick(minecraft.theWorld, System.currentTimeMillis());
+            NetworkHum.tick(minecraft);
             UpgradeFxClient.tick();
         }
     }

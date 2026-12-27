@@ -40,6 +40,15 @@ public final class TerminalPreferences {
     private static final String KEY_WINDOW_POS = "windowPos";
     private static final String KEY_WINDOW_PINNED = "windowPinned";
     private static final String KEY_WINDOW_GUI = "windowGui";
+    private static final String KEY_NETWORK_HUM = "networkHum";
+    private static final String KEY_JOB_SOUND = "jobSound";
+    private static final String KEY_JOB_SOUND_VOLUME = "jobSoundVolume";
+    private static final String KEY_GEAR_CHARGE_WARNING = "gearChargeWarning";
+    private static final String KEY_STAR_SOUNDS = "starSounds";
+    private static final String KEY_MUTED_SOUNDS = "mutedSounds";
+
+    /** Original default jobSoundVolume (JobSounds clamps it to 0..1). */
+    public static final float DEFAULT_JOB_SOUND_VOLUME = 0.6F;
 
     private TerminalSearch.SortMode sortMode = TerminalSearch.SortMode.COUNT;
     private TerminalCategory category = TerminalCategory.ALL;
@@ -59,6 +68,12 @@ public final class TerminalPreferences {
     private Map<String, String> windowPos = new LinkedHashMap<String, String>();
     private List<String> windowPinned = new ArrayList<String>();
     private Map<String, Integer> windowGui = new LinkedHashMap<String, Integer>();
+    private boolean networkHum;
+    private boolean jobSound = true;
+    private float jobSoundVolume = DEFAULT_JOB_SOUND_VOLUME;
+    private boolean gearChargeWarning = true;
+    private boolean starSounds = true;
+    private List<String> mutedSounds = new ArrayList<String>();
 
     /** Default bar of the original 1.7.3 terminal. */
     public static List<String> defaultPinnedBar() {
@@ -169,6 +184,74 @@ public final class TerminalPreferences {
         } else {
             this.upgradeParticles = "reduced";
         }
+    }
+
+    /** Original SccConfig.networkHum: off by default, the hum can be switched on separately. */
+    public boolean isNetworkHum() {
+        return networkHum;
+    }
+
+    public void setNetworkHum(boolean networkHum) {
+        this.networkHum = networkHum;
+    }
+
+    /** Original SccConfig.jobSound: short chime when a job ends. */
+    public boolean isJobSound() {
+        return jobSound;
+    }
+
+    public void setJobSound(boolean jobSound) {
+        this.jobSound = jobSound;
+    }
+
+    /** Original SccConfig.jobSoundVolume, clamped to 0..1 (default 0.6). */
+    public float getJobSoundVolume() {
+        return jobSoundVolume;
+    }
+
+    public void setJobSoundVolume(float value) {
+        jobSoundVolume = Float.isNaN(value) ? DEFAULT_JOB_SOUND_VOLUME : Math.max(0.0F, Math.min(1.0F, value));
+    }
+
+    /** Original SccConfig.gearChargeWarning: low battery warning below 10 %, default on. */
+    public boolean isGearChargeWarning() {
+        return gearChargeWarning;
+    }
+
+    public void setGearChargeWarning(boolean gearChargeWarning) {
+        this.gearChargeWarning = gearChargeWarning;
+    }
+
+    /** Original SccConfig.starSounds: Star Forge and Sky Harvester sounds, default on. */
+    public boolean isStarSounds() {
+        return starSounds;
+    }
+
+    public void setStarSounds(boolean starSounds) {
+        this.starSounds = starSounds;
+    }
+
+    /** Original SccConfig.mutedSounds: names of SCC events silenced one by one. */
+    public boolean isMuted(String sound) {
+        return sound != null && mutedSounds.contains(sound);
+    }
+
+    public void setMuted(String sound, boolean muted) {
+        if (sound == null) {
+            return;
+        }
+        String cleaned = sound.trim();
+        if (cleaned.isEmpty() || cleaned.length() > 64 || !cleaned.matches("[A-Za-z0-9_.-]+")) {
+            return;
+        }
+        mutedSounds.remove(cleaned);
+        if (muted && mutedSounds.size() < 64) {
+            mutedSounds.add(cleaned);
+        }
+    }
+
+    public List<String> getMutedSounds() {
+        return new ArrayList<String>(mutedSounds);
     }
 
     /** Search history of the terminal, newest first. */
@@ -318,6 +401,15 @@ public final class TerminalPreferences {
         sounds = readBoolean(properties, KEY_SOUNDS, true);
         starAnimations = readBoolean(properties, KEY_STAR_ANIMATIONS, true);
         setUpgradeParticles(properties.getProperty(KEY_UPGRADE_PARTICLES));
+        networkHum = readBoolean(properties, KEY_NETWORK_HUM, false);
+        jobSound = readBoolean(properties, KEY_JOB_SOUND, true);
+        jobSoundVolume = readFloat(properties, KEY_JOB_SOUND_VOLUME, DEFAULT_JOB_SOUND_VOLUME, 0.0F, 1.0F);
+        gearChargeWarning = readBoolean(properties, KEY_GEAR_CHARGE_WARNING, true);
+        starSounds = readBoolean(properties, KEY_STAR_SOUNDS, true);
+        mutedSounds = new ArrayList<String>();
+        for (String sound : splitComma(properties.getProperty(KEY_MUTED_SOUNDS))) {
+            setMuted(sound, true);
+        }
         searchHistory = decodeSearchHistory(properties.getProperty(KEY_SEARCH_HISTORY));
         pinnedItems = normalizeEncodedList(splitComma(properties.getProperty(KEY_PINNED_ITEMS)), TerminalPins.MAX);
         windowPos = decodeWindowPos(properties.getProperty(KEY_WINDOW_POS));
@@ -356,6 +448,12 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_SOUNDS, Boolean.toString(sounds));
         properties.setProperty(KEY_STAR_ANIMATIONS, Boolean.toString(starAnimations));
         properties.setProperty(KEY_UPGRADE_PARTICLES, upgradeParticles);
+        properties.setProperty(KEY_NETWORK_HUM, Boolean.toString(networkHum));
+        properties.setProperty(KEY_JOB_SOUND, Boolean.toString(jobSound));
+        properties.setProperty(KEY_JOB_SOUND_VOLUME, Float.toString(jobSoundVolume));
+        properties.setProperty(KEY_GEAR_CHARGE_WARNING, Boolean.toString(gearChargeWarning));
+        properties.setProperty(KEY_STAR_SOUNDS, Boolean.toString(starSounds));
+        properties.setProperty(KEY_MUTED_SOUNDS, joinList(mutedSounds));
         properties.setProperty(KEY_SEARCH_HISTORY, encodeSearchHistory());
         properties.setProperty(KEY_PINNED_ITEMS, joinList(pinnedItems));
         properties.setProperty(KEY_WINDOW_POS, encodeWindowPos());
@@ -415,6 +513,12 @@ public final class TerminalPreferences {
         sounds = true;
         starAnimations = true;
         upgradeParticles = "reduced";
+        networkHum = false;
+        jobSound = true;
+        jobSoundVolume = DEFAULT_JOB_SOUND_VOLUME;
+        gearChargeWarning = true;
+        starSounds = true;
+        mutedSounds = new ArrayList<String>();
         searchHistory = new ArrayList<String>();
         pinnedItems = new ArrayList<String>();
         windowPos = new LinkedHashMap<String, String>();
@@ -656,5 +760,21 @@ public final class TerminalPreferences {
             return false;
         }
         return fallback;
+    }
+
+    private static float readFloat(Properties properties, String key, float fallback, float min, float max) {
+        String value = properties.getProperty(key);
+        if (value == null) {
+            return fallback;
+        }
+        try {
+            float parsed = Float.parseFloat(value.trim());
+            if (Float.isNaN(parsed) || Float.isInfinite(parsed)) {
+                return fallback;
+            }
+            return Math.max(min, Math.min(max, parsed));
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 }

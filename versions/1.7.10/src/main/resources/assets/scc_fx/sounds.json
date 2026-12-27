@@ -1,0 +1,57 @@
+{
+  "amethyst_chime": {
+    "sounds": [
+      "scc_fx:amethyst_chime"
+    ]
+  },
+  "amethyst_resonate": {
+    "sounds": [
+      "scc_fx:amethyst_resonate"
+    ]
+  },
+  "amethyst_hit": {
+    "sounds": [
+      "scc_fx:amethyst_hit"
+    ]
+  },
+  "amethyst_cluster_break": {
+    "sounds": [
+      "scc_fx:amethyst_cluster_break"
+    ]
+  },
+  "note_chime": {
+    "sounds": [
+      "scc_fx:note_chime"
+    ]
+  },
+  "bell_resonate": {
+    "sounds": [
+      "scc_fx:bell_resonate"
+    ]
+  },
+  "beacon_select": {
+    "sounds": [
+      "scc_fx:beacon_select"
+    ]
+  },
+  "beacon_activate": {
+    "sounds": [
+      "scc_fx:beacon_activate"
+    ]
+  },
+  "beacon_deactivate": {
+    "sounds": [
+      "scc_fx:beacon_deactivate"
+    ]
+  },
+  "smash_ground": {
+    "sounds": [
+      "scc_fx:smash_ground"
+    ]
+  },
+  "anchor_deplete": {
+    "sounds": [
+      "scc_fx:anchor_deplete"
+    ]
+  }
+}

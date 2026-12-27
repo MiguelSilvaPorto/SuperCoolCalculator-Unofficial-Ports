@@ -9,6 +9,8 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.netty.buffer.ByteBuf;
 
 /**
@@ -108,8 +110,16 @@ public final class ModuleActionMessage implements IMessage {
             default:
                 return false;
         }
-        if (changed && player.inventoryContainer != null) {
-            player.inventoryContainer.detectAndSendChanges();
+        if (changed) {
+            if (action == INSTALL) {
+                ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_INSTALL_BEACON);
+                ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_INSTALL_TABLE);
+            } else if (action == REMOVE) {
+                ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_REMOVE_BEACON);
+            }
+            if (player.inventoryContainer != null) {
+                player.inventoryContainer.detectAndSendChanges();
+            }
         }
         return changed;
     }

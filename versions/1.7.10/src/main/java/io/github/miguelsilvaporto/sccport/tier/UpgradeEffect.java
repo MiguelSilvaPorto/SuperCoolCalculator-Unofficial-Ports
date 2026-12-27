@@ -14,14 +14,17 @@ import java.util.List;
 
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.UpgradeFxMessage;
 
 /** Sound and particle burst of a tier upgrade. */
 public final class UpgradeEffect {
 
-    public static final String SOUND_ANVIL = "random.anvil_use";
-    public static final String SOUND_LEVEL_UP = "random.levelup";
-    public static final String SOUND_CHIME = "random.orb";
+    public static final String SOUND_ANVIL = SccSoundEvents.VANILLA_ANVIL_USE;
+    public static final String SOUND_LEVEL_UP = SccSoundEvents.VANILLA_LEVELUP;
+    public static final String SOUND_CHIME = SccSoundEvents.AMETHYST_CHIME;
     public static final int LENGTH = 19;
     public static final int MAX_RUNNING = 24;
 
@@ -82,13 +85,13 @@ public final class UpgradeEffect {
                 world.playAuxSFX(2001, shot.x, shot.y, shot.z, shot.blockId + (shot.meta << 12));
             }
             UpgradeFxMessage.send(world, shot.x, shot.y, shot.z, shot.from, shot.to);
-            world.playSoundEffect(px, py, pz, SOUND_ANVIL, 0.7F, 1.4F);
+            ServerSounds.playAt(world, px, py, pz, SoundCues.UPGRADE_EFFECT_ANVIL);
         }
         if (shot.age == 2) {
-            world.playSoundEffect(px, py, pz, SOUND_LEVEL_UP, 0.55F, 0.9F + shot.step * 0.5F);
+            ServerSounds.playAt(world, px, py, pz, SoundCues.upgradeLevel(shot.step));
         }
         if (shot.age == 18) {
-            world.playSoundEffect(px, py, pz, SOUND_CHIME, 0.5F, 1.2F + shot.step * 0.6F);
+            ServerSounds.playAt(world, px, py, pz, SoundCues.upgradeChime(shot.step));
         }
     }
 

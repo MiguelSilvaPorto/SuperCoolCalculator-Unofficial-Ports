@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
@@ -309,7 +310,24 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         this.stored = energy.stored();
         this.capacity = energy.capacity();
         this.transfer = energy.transfer();
+        updateActiveMetadata();
         syncIfChanged();
+    }
+
+    /** Mirrors online() into the block metadata ACTIVE bit (the original ACTIVE block state). */
+    private void updateActiveMetadata() {
+        if (worldObj == null || worldObj.isRemote || !worldObj.blockExists(xCoord, yCoord, zCoord)) {
+            return;
+        }
+        Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
+        if (!(block instanceof BlockCalculatorController)) {
+            return;
+        }
+        int meta = worldObj.getBlockMetadata(xCoord, yCoord, zCoord);
+        int next = BlockCalculatorController.withActive(meta, online);
+        if (next != meta) {
+            worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, next, 2);
+        }
     }
 
     // fedReport is the value shown this second while fedLastSecond collects the next.

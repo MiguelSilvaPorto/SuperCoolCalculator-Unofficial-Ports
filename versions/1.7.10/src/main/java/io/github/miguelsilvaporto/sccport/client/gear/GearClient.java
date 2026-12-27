@@ -68,9 +68,14 @@ public final class GearClient {
             return;
         }
         Minecraft minecraft = Minecraft.getMinecraft();
-        if (minecraft == null || minecraft.thePlayer == null
-            || minecraft.theWorld == null
-            || minecraft.currentScreen != null) {
+        if (minecraft == null) {
+            GearLook.stopAll();
+            GearChargeWarning.clear();
+            return;
+        }
+        GearLook.tickClient(minecraft);
+        GearChargeWarning.tick(minecraft);
+        if (minecraft.thePlayer == null || minecraft.theWorld == null || minecraft.currentScreen != null) {
             attackWasDown = false;
             return;
         }

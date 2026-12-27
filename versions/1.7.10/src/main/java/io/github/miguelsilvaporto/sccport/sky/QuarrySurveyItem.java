@@ -207,7 +207,12 @@ public class QuarrySurveyItem extends Item {
                 .setOwner(player);
         }
         write(stack, survey);
-        world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.orb", 0.7F, 1.4F);
+        io.github.miguelsilvaporto.sccport.sound.ServerSounds.playAt(
+            world,
+            x + 0.5D,
+            y + 0.5D,
+            z + 0.5D,
+            io.github.miguelsilvaporto.sccport.sound.SoundCues.QUARRY_SURVEY_LINK);
         if (!world.isRemote) {
             player.addChatMessage(
                 new net.minecraft.util.ChatComponentTranslation(

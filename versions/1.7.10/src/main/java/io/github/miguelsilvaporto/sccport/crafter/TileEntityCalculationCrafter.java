@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.order.NetworkFluidStore;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -425,6 +426,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
             job.setRetry(CrafterJob.RETRY_TICKS);
             return false;
         }
+        String beforeStatus = job.status();
         ExecutionResult result = job.execute(items, fluids);
         if (result.isSuccess()) {
             jobs.remove(job);
@@ -432,7 +434,11 @@ public class TileEntityCalculationCrafter extends TileEntity {
             if (jobs.isEmpty()) {
                 pace = 0.0D;
             }
+            ServerSounds.jobEnded(worldObj, job.playerName(), true, "done");
             return true;
+        }
+        if ("failed".equals(job.status()) && !"failed".equals(beforeStatus)) {
+            ServerSounds.jobEnded(worldObj, job.playerName(), false, "failed");
         }
         if (result.getHomeless() != null && !result.getHomeless()
             .isEmpty()) {

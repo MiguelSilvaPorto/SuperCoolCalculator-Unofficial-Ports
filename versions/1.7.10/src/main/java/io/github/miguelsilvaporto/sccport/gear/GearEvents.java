@@ -26,6 +26,8 @@ import net.minecraftforge.event.world.BlockEvent;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
 import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
@@ -100,8 +102,9 @@ public class GearEvents {
         final int baseCost = vein ? StellarGear.FE_VEIN : StellarGear.FE_BLOCK;
         busy = true;
         veinOrigin = vein ? origin : null;
+        int broken = 0;
         try {
-            int broken = GearMining.breakInOrder(targets, new GearMining.HeldCheck() {
+            broken = GearMining.breakInOrder(targets, new GearMining.HeldCheck() {
 
                 @Override
                 public boolean canBreak(int x, int y, int z, int cost) {
@@ -174,6 +177,9 @@ public class GearEvents {
         } finally {
             busy = false;
             veinOrigin = null;
+        }
+        if (vein && broken > 0) {
+            ServerSounds.playAt(world, origin.x + 0.5D, origin.y + 0.5D, origin.z + 0.5D, SoundCues.GEAR_VEIN_DEPLETE);
         }
     }
 
@@ -306,13 +312,6 @@ public class GearEvents {
                                 0.2D,
                                 0.2D,
                                 0.05D);
-                            event.world.playSoundEffect(
-                                event.x + 0.5D,
-                                event.y + 0.5D,
-                                event.z + 0.5D,
-                                "random.orb",
-                                0.25F,
-                                1.8F);
                         }
                     }
                 }

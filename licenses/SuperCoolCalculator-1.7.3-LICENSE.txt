@@ -1147,3 +1147,37 @@ Stellar Distributor (distributor task):
   -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/pt_BR.lang
   -> docs/research/distributor.md (study, GregTech findings and port decisions)
+
+Gear and network sounds (gear-sounds task):
+- x/assets/scc/sounds/drill_whir.ogg, network_hum.ogg, job_done.ogg, job_stuck.ogg,
+  wireless_link.ogg (copied byte-for-byte)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/sounds/
+- x/assets/scc/sounds.json entries for network_hum, job_done, job_stuck, wireless_link and
+  drill_whir (names, subtitles and stream flags)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/sounds.json
+- Subtitles and low-charge warning text from x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/pt_BR.lang
+- de/scc/calculator/client/NetworkHum.java, client/gear/GearLook.java, client/gear/ModuleSounds.java,
+  client/gear/GearChargeWarning.java, client/screen/JobSounds.java, client/SccSoundGate.java,
+  client/gear/GearClient.java and the sound calls in
+  gear/BladeAbilities.java, gear/BowAbilities.java, gear/ExoEvents.java, gear/GearEvents.java,
+  gear/ModuleEvents.java, gear/ModuleActionPayload.java, gear/PlasmaSickleEntity.java,
+  gear/ShieldEvents.java, gear/StarArrowEntity.java, gear/StellarBladeItem.java,
+  gear/StellarBowItem.java, gear/StellarGear.java, gear/StarAnvilMenu.java,
+  network/UpgradeEffect.java, network/SettingsCardItem.java, network/NetworkAntennaBlock.java,
+  network/NetworkAntennaMenu.java, network/MonitorSlotGesture.java, network/StorageMonitorBlock.java,
+  network/QuarrySurveyItem.java, star/SkyHarvesterBlockEntity.java, star/SkyHarvesterMenu.java,
+  star/StarForgeBlockEntity.java, star/GreatCrafterBlockEntity.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sound/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/BlockStarAnvil.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tier/UpgradeEffect.java
+  -> docs/research/sounds.md (sound study, mapping and listening steps)
+- Calculated own stand-in sounds replacing 1.7.10-missing vanilla sound events:
+  assets/scc_fx/sounds/*.ogg (11 files) and assets/scc_fx/sounds.json. These are original
+  deterministic syntheses produced by docs/research/tools/make_sounds.py for this port under the
+  project's own licence; they are not Mojang or Super Cool Calculator audio files.
+  Sound events adapted from the 1.7.3 names in de/scc/calculator/client/gear/ModuleSounds.java,
+  GearChargeWarning.java, GearLook.java, client/NetworkHum.java, client/screen/JobSounds.java,
+  client/SccSoundGate.java and the gear/network sound call sites listed in docs/research/sounds.md.

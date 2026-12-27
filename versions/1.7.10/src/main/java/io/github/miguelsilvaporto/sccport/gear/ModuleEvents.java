@@ -34,6 +34,8 @@ import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
 import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
@@ -355,6 +357,7 @@ public class ModuleEvents {
                     0.3D,
                     0.3D,
                     0.2D);
+                ServerSounds.playAtEntity(player.worldObj, event.entityLiving, SoundCues.MODULE_CRIT_HIT);
             }
         }
     }

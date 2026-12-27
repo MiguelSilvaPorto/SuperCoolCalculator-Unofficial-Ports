@@ -318,8 +318,13 @@ public final class Multiblock {
         if (world == null || world.isRemote) {
             return;
         }
-        float pitch = formed ? 0.8F : 1.3F;
-        world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.levelup", 0.8F, pitch);
+        io.github.miguelsilvaporto.sccport.sound.ServerSounds.playAt(
+            world,
+            x + 0.5D,
+            y + 0.5D,
+            z + 0.5D,
+            formed ? io.github.miguelsilvaporto.sccport.sound.SoundCues.MULTIBLOCK_FORMED_ON
+                : io.github.miguelsilvaporto.sccport.sound.SoundCues.MULTIBLOCK_FORMED_OFF);
     }
 
     /** Finds the core controlling a formed lattice or spire, or null. Never loads chunks. */

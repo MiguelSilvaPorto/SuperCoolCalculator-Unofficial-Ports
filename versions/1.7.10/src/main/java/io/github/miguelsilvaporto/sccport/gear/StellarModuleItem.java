@@ -11,6 +11,9 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
+
 /**
  * Stellar Module item adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * StellarModuleItem.java. This port builds no module window: sneak + use installs
@@ -100,6 +103,8 @@ public class StellarModuleItem extends Item {
                 }
                 sync(player);
             }
+            ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_INSTALL_BEACON);
+            ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_INSTALL_TABLE);
             player.addChatMessage(
                 new ChatComponentTranslation(
                     "scc.module.msg.installed",
@@ -119,6 +124,7 @@ public class StellarModuleItem extends Item {
                     }
                     sync(player);
                 }
+                ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_REMOVE_BEACON);
                 player.addChatMessage(
                     new ChatComponentTranslation(
                         "scc.module.msg.removed",

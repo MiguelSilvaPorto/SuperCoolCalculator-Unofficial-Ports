@@ -22,6 +22,9 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCue;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
 import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
@@ -176,15 +179,15 @@ public class BlockStarAnvil extends BlockContainer {
         if (world == null || world.isRemote || kind == null || kind == AnvilLogic.UpgradeKind.NONE) {
             return;
         }
-        world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.anvil_use", 1.0F, 1.0F);
+        playSoundAt(world, x, y, z, SoundCues.ANVIL_UPGRADE_TABLE);
         if (kind == AnvilLogic.UpgradeKind.WINGS) {
-            world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "mob.enderdragon.wings", 1.0F, 1.0F);
+            playSoundAt(world, x, y, z, SoundCues.ANVIL_WINGS_ELYTRA);
             Sparks.burst(world, SparkKind.END_ROD, x + 0.5D, y + 1.1D, z + 0.5D, 30, 0.4D, 0.2D, 0.4D, 0.05D);
         } else if (kind == AnvilLogic.UpgradeKind.OMNI || kind == AnvilLogic.UpgradeKind.MODULE) {
-            world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.levelup", 0.8F, 1.4F);
+            playSoundAt(world, x, y, z, SoundCues.ANVIL_OMNI_BEACON);
             Sparks.burst(world, SparkKind.ENCHANT, x + 0.5D, y + 1.1D, z + 0.5D, 40, 0.4D, 0.3D, 0.4D, 0.6D);
         } else {
-            world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.levelup", 0.8F, 0.8F + newTier * 0.1F);
+            ServerSounds.playAt(world, x + 0.5D, y + 1.0D, z + 0.5D, SoundCues.starAnvilTier(newTier));
             Sparks.burst(
                 world,
                 newTier >= 5 ? SparkKind.REVERSE_PORTAL : SparkKind.END_ROD,
@@ -203,16 +206,20 @@ public class BlockStarAnvil extends BlockContainer {
         if (world == null || world.isRemote) {
             return;
         }
-        world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.orb", 0.7F, 1.4F);
-        world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.anvil_use", 1.0F, 1.0F);
         Sparks.burst(world, SparkKind.REVERSE_PORTAL, x + 0.5D, y + 1.1D, z + 0.5D, 40, 0.35D, 0.25D, 0.35D, 0.08D);
+        playSoundAt(world, x, y, z, SoundCues.ANVIL_RESONANCE_BELL);
+        playSoundAt(world, x, y, z, SoundCues.ANVIL_RESONANCE_AMETHYST);
     }
 
     public static void playModuleEffects(World world, int x, int y, int z) {
         if (world == null || world.isRemote) {
             return;
         }
-        world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.levelup", 0.7F, 1.6F);
         Sparks.burst(world, SparkKind.END_ROD, x + 0.5D, y + 1.1D, z + 0.5D, 16, 0.35D, 0.25D, 0.35D, 0.05D);
+        playSoundAt(world, x, y, z, SoundCues.ANVIL_MODULE_REMOVE);
+    }
+
+    private static void playSoundAt(World world, int x, int y, int z, SoundCue cue) {
+        ServerSounds.playAt(world, x + 0.5D, y + 1.0D, z + 0.5D, cue);
     }
 }

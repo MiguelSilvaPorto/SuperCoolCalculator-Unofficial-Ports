@@ -2,9 +2,11 @@ package io.github.miguelsilvaporto.sccport.gear;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.entity.Entity;
@@ -35,6 +37,8 @@ import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
 import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
@@ -51,9 +55,11 @@ public class ExoEvents {
     public static final String TAG_FLIGHT = "scc_exo_flight";
     private static final int PLASMA_RGB = 0x59A6FF;
     private static final float PLASMA_SIZE = 1.3F;
+    private static final int TRAIL_RGB = 0xB86BFF;
     private static final int WARM_RGB = 0xFF7326;
     private static final float WARM_SIZE = 0.7F;
     private static final Map<UUID, Integer> SHIELD_TIMER = new HashMap<UUID, Integer>();
+    private static final Set<UUID> BOOSTING = new HashSet<UUID>();
 
     public static ItemStack worn(EntityPlayer player, GearEffect.Kind kind) {
         if (player == null || kind == null || !kind.exo()) {
@@ -230,7 +236,8 @@ public class ExoEvents {
                     PLASMA_SIZE);
             }
             Sparks.burst(world, SparkKind.ELECTRIC_SPARK, cx, cy, cz, 12, 0.5D, 0.6D, 0.5D, 0.15D);
-            world.playSoundEffect(player.posX, player.posY, player.posZ, "random.break", 0.8F, 1.4F);
+            ServerSounds.playAtEntity(world, player, SoundCues.EXO_FLASH_BLOCK);
+            ServerSounds.playAtEntity(world, player, SoundCues.EXO_FLASH_DEACTIVATE);
         }
     }
 
@@ -372,6 +379,84 @@ public class ExoEvents {
             StellarGear.use(chest, StellarGear.FE_FLIGHT, player);
             player.fallDistance = 0.0F;
         }
+        if (chest != null && StellarGear.wingsElytra(chest)) {
+            wingsBoost(player, chest);
+        } else {
+            BOOSTING.remove(player.getUniqueID());
+        }
+    }
+
+    /** Original ExoEvents.wingsReady: wings, active Flight, full set and a safe boost budget. */
+    public static boolean wingsReady(EntityPlayer player, ItemStack chest) {
+        if (player == null || chest == null
+            || !StellarGear.wingsElytra(chest)
+            || !StellarGear.active(chest, GearEffect.FLIGHT)
+            || !GearProtection.fullSingularitySet(player.inventory.armorInventory)) {
+            return false;
+        }
+        return player.capabilities.isFlying || player.capabilities.isCreativeMode || StellarGear.hasEnergy(chest, 10);
+    }
+
+    /**
+     * Original ExoEvents.boostLevel. 1.7.10 has no fall-flying pose; flying with the Exo chestplate
+     * and wings in elytra mode is the equivalent trigger.
+     */
+    public static int boostLevel(EntityPlayer player, ItemStack chest) {
+        if (player == null || chest == null
+            || !player.capabilities.isFlying
+            || player.isSneaking()
+            || !StellarGear.wingsElytra(chest)) {
+            return 0;
+        }
+        int level = StellarGear.wingsBoost(chest);
+        if (level <= 0) {
+            return 0;
+        }
+        if (!player.capabilities.isCreativeMode
+            && !StellarGear.hasEnergy(chest, 10 + StellarGear.FE_WINGS_BOOST[level])) {
+            return 0;
+        }
+        return level;
+    }
+
+    /** Original ExoEvents.push: accelerates along the look vector up to WINGS_BOOST_SPEED[level]. */
+    public static void push(EntityPlayer player, int level) {
+        if (player == null || level <= 0 || level >= StellarGear.WINGS_BOOST_SPEED.length) {
+            return;
+        }
+        net.minecraft.util.Vec3 look = player.getLookVec();
+        double target = StellarGear.WINGS_BOOST_SPEED[level];
+        double dot = player.motionX * look.xCoord + player.motionY * look.yCoord + player.motionZ * look.zCoord;
+        if (dot >= target) {
+            return;
+        }
+        double pull = StellarGear.WINGS_BOOST_PULL[level];
+        player.motionX += look.xCoord * 0.03D + (look.xCoord * target - player.motionX) * pull;
+        player.motionY += look.yCoord * 0.03D + (look.yCoord * target - player.motionY) * pull;
+        player.motionZ += look.zCoord * 0.03D + (look.zCoord * target - player.motionZ) * pull;
+        player.velocityChanged = true;
+    }
+
+    private static void wingsBoost(EntityPlayer player, ItemStack chest) {
+        int level = boostLevel(player, chest);
+        if (level > 0 && StellarGear.use(chest, StellarGear.FE_WINGS_BOOST[level], player)) {
+            if (BOOSTING.add(player.getUniqueID())) {
+                ServerSounds.playAtEntity(player.worldObj, player, SoundCues.wingsBoost(level));
+            }
+            push(player, level);
+            if (player.ticksExisted % 2 == 0 && player.worldObj instanceof WorldServer) {
+                WorldServer world = (WorldServer) player.worldObj;
+                double x = player.posX - player.getLookVec().xCoord * 0.8D;
+                double y = player.posY + player.height * 0.5D - player.getLookVec().yCoord * 0.8D;
+                double z = player.posZ - player.getLookVec().zCoord * 0.8D;
+                Sparks.dust(world, x, y, z, level, 0.2D, 0.12D, 0.2D, 0.0D, TRAIL_RGB, 0.8F);
+                if (player.ticksExisted % 6 == 0) {
+                    Sparks.burst(world, SparkKind.END_ROD, x, y, z, 1, 0.1D, 0.1D, 0.1D, 0.01D);
+                }
+            }
+        } else {
+            BOOSTING.remove(player.getUniqueID());
+        }
     }
 
     @SubscribeEvent
@@ -379,6 +464,7 @@ public class ExoEvents {
         if (event.player != null) {
             clearFlight(event.player, true);
             SHIELD_TIMER.remove(event.player.getUniqueID());
+            BOOSTING.remove(event.player.getUniqueID());
         }
     }
 
@@ -387,6 +473,7 @@ public class ExoEvents {
         if (event.player != null) {
             clearFlight(event.player, true);
             SHIELD_TIMER.remove(event.player.getUniqueID());
+            BOOSTING.remove(event.player.getUniqueID());
         }
     }
 
@@ -395,6 +482,7 @@ public class ExoEvents {
         if (event.player != null) {
             clearFlight(event.player, true);
             SHIELD_TIMER.remove(event.player.getUniqueID());
+            BOOSTING.remove(event.player.getUniqueID());
         }
     }
 
@@ -403,6 +491,7 @@ public class ExoEvents {
         if (event.player != null) {
             clearFlight(event.player, true);
             SHIELD_TIMER.remove(event.player.getUniqueID());
+            BOOSTING.remove(event.player.getUniqueID());
         }
     }
 
@@ -416,6 +505,7 @@ public class ExoEvents {
             if (!player.worldObj.isRemote) {
                 clearFlight(player, true);
                 SHIELD_TIMER.remove(player.getUniqueID());
+                BOOSTING.remove(player.getUniqueID());
             }
         }
     }
@@ -424,9 +514,11 @@ public class ExoEvents {
     public void onClone(PlayerEvent.Clone event) {
         if (event.original != null) {
             clearFlight(event.original, true);
+            BOOSTING.remove(event.original.getUniqueID());
         }
         if (event.entityPlayer != null) {
             clearFlight(event.entityPlayer, true);
+            BOOSTING.remove(event.entityPlayer.getUniqueID());
         }
     }
 
@@ -478,8 +570,8 @@ public class ExoEvents {
             WorldServer world = (WorldServer) player.worldObj;
             Sparks.burst(world, SparkKind.REVERSE_PORTAL, x, y, z, 14, 0.15D, 0.15D, 0.15D, 0.06D);
             Sparks.burst(world, SparkKind.SQUID_INK, x, y, z, 3, 0.05D, 0.05D, 0.05D, 0.0D);
-            world.playSoundEffect(x, y, z, "mob.endermen.portal", 0.35F, 0.5F);
         }
+        ServerSounds.playAt(player.worldObj, x, y, z, SoundCues.EXO_SWALLOW_TELEPORT);
         projectile.setDead();
         return true;
     }
@@ -654,7 +746,7 @@ public class ExoEvents {
                 SHIELD_TIMER.remove(player.getUniqueID());
                 if (player.worldObj instanceof WorldServer) {
                     WorldServer world = (WorldServer) player.worldObj;
-                    world.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 0.25F, 1.8F);
+                    ServerSounds.playAtEntity(world, player, SoundCues.EXO_RECHARGE_BEACON);
                 }
             }
         }

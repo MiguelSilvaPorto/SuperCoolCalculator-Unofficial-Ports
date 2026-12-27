@@ -127,6 +127,12 @@ public class BlockNetworkAntenna extends BlockContainer {
         TileEntityNetworkAntenna antenna = (TileEntityNetworkAntenna) tile;
         if (terminal) {
             WirelessLink.write(held, x, y, z, world.provider.dimensionId);
+            io.github.miguelsilvaporto.sccport.sound.ServerSounds.playAt(
+                world,
+                x + 0.5D,
+                y + 0.5D,
+                z + 0.5D,
+                io.github.miguelsilvaporto.sccport.sound.SoundCues.WIRELESS_LINK);
             player.addChatMessage(new ChatComponentTranslation("scc.msg.wireless.linked", x, y, z));
             return true;
         }
