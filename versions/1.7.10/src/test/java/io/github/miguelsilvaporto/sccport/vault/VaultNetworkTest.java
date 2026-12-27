@@ -253,4 +253,24 @@ class VaultNetworkTest {
             energyRef.state()
                 .flow());
     }
+
+    @Test
+    void aConnectorOnAVaultCountsItOnce() {
+        VaultTestSupport.FakeWorld world = new VaultTestSupport.FakeWorld();
+        TileEntityItemVault vault = world.putVault(0, 0, 0, VaultKind.ITEM, StorageTier.RED_DWARF);
+        TileEntityCable cable = world.putCable(1, 0, 0);
+        assertNotNull(cable.addPart(ForgeDirection.WEST.ordinal(), new ConnectorState()));
+        NetworkView view = NetworkScanner.scan(world, 1, 0, 0);
+        assertEquals(null, view.insert(VaultTestSupport.stack(itemA, 40), false));
+        ItemKey key = ItemKey.of(VaultTestSupport.stack(itemA, 1));
+        assertEquals(40L, vault.stored());
+        assertEquals(40L, view.count(key), "count");
+        assertEquals(
+            Long.valueOf(40L),
+            view.list()
+                .get(key),
+            "list");
+        assertEquals(10, view.extract(key, 10, false).stackSize);
+        assertEquals(30L, view.count(key), "count after taking");
+    }
 }

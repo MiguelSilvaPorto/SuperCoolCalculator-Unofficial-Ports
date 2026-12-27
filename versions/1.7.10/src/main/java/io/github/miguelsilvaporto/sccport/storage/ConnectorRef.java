@@ -1,10 +1,12 @@
 package io.github.miguelsilvaporto.sccport.storage;
 
+import java.util.AbstractMap;
 import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 
 /**
@@ -180,6 +182,15 @@ public final class ConnectorRef {
             .storage();
     }
 
+    /**
+     * Our own storage blocks belong to the network by themselves; with a connector on them too they would be counted
+     * twice. Item by item, since the filter of one connector may hide what another one shows.
+     */
+    private static boolean firstLook(StorageAccess.Storage storage, Set<Object> seen, ItemKey key) {
+        return seen == null || !(storage.bulk() instanceof TileEntity)
+            || seen.add(new AbstractMap.SimpleImmutableEntry<Object, Object>(storage.key(), key));
+    }
+
     void collect(Map<ItemKey, Long> totals, Set<Object> seen) {
         if (!alive() || !reads()) {
             return;
@@ -192,7 +203,7 @@ public final class ConnectorRef {
         boolean hide = state.hidesFiltered();
         for (Map.Entry<ItemKey, Long> entry : here.entrySet()) {
             ItemKey key = entry.getKey();
-            if (hide && hidden(key)) {
+            if (hide && hidden(key) || !firstLook(storage, seen, key)) {
                 continue;
             }
             Long current = totals.get(key);
@@ -209,7 +220,7 @@ public final class ConnectorRef {
             return 0L;
         }
         StorageAccess.Storage storage = unseen(seen);
-        return storage == null ? 0L : storage.count(key);
+        return storage == null || !firstLook(storage, seen, key) ? 0L : storage.count(key);
     }
 
     long[] slotUsage(Set<Object> seen) {
@@ -217,7 +228,7 @@ public final class ConnectorRef {
             return new long[] { 0L, 0L };
         }
         StorageAccess.Storage storage = unseen(seen);
-        if (storage == null) {
+        if (storage == null || !firstLook(storage, seen, null)) {
             return new long[] { 0L, 0L };
         }
         return storage.slotUsage();
