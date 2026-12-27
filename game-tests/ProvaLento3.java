@@ -40,6 +40,8 @@ public class ProvaCabos {
     static EntityPlayerMP sp() { return (EntityPlayerMP) MinecraftServer.getServer().getConfigurationManager().playerEntityList.get(0); }
     static WorldServer sw() { return MinecraftServer.getServer().worldServerForDimension(0); }
 
+    static int noMenu;
+
     @SubscribeEvent public void servidor(TickEvent.ServerTickEvent e) { if (e.phase != TickEvent.Phase.END) return; Runnable r; while ((r = noServidor.poll()) != null) try { r.run(); } catch (Throwable t) { falhas++; diz("ERRADO excecao no servidor " + t); t.printStackTrace(); } }
 
     @SubscribeEvent
@@ -51,7 +53,7 @@ public class ProvaCabos {
             mc().getLanguageManager().setCurrentLanguage(new net.minecraft.client.resources.Language("pt_BR", "BR", "Portugues", false)); mc().gameSettings.language = "pt_BR"; mc().refreshResources();
             mc().launchIntegratedServer("cabos" + System.currentTimeMillis(), "cabos", new WorldSettings(5L, WorldSettings.GameType.CREATIVE, false, false, WorldType.FLAT)); espera = 60; return;
         }
-        if (mc().theWorld == null || mc().thePlayer == null) { if (++presoNoMenu % 100 == 0) diz("INFO sem mundo ha " + presoNoMenu / 20 + " s, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName()) + ", tentativa " + tentativas); if (presoNoMenu >= 400 && passo == 0 && tentativas < 3 && !mc().isIntegratedServerRunning()) { tentativas++; presoNoMenu = 0; lancado = false; mc().displayGuiScreen(new GuiMainMenu()); } return; } mc().guiAchievement.func_146257_b(); if (espera-- > 0) return;
+        if (mc().theWorld == null || mc().thePlayer == null) { if (++presoNoMenu % 100 == 0) diz("INFO sem mundo ha " + presoNoMenu / 20 + " s, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName()) + ", tentativa " + tentativas); if (presoNoMenu >= 400 && passo == 0 && tentativas < 3) { diz("INFO preso no menu, tento de novo"); tentativas++; noMenu = 0; mc().loadWorld(null); presoNoMenu = 0; lancado = false; mc().displayGuiScreen(new GuiMainMenu()); } return; } mc().guiAchievement.func_146257_b(); if (espera-- > 0) return;
         if (passo >= passos.size()) { diz("FIM falhas=" + falhas); FMLCommonHandler.instance().exitJava(0, true); return; }
         Object[] p = passos.get(passo++); espera = (Integer) p[0];
         try { ((Runnable) p[1]).run(); } catch (Throwable t) { falhas++; diz("ERRADO excecao no passo " + passo + " " + t); t.printStackTrace(); }
