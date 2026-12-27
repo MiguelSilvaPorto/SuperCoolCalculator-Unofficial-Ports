@@ -1,7 +1,6 @@
 package io.github.miguelsilvaporto.sccport.forge;
 
 import java.util.List;
-import java.util.Random;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
@@ -207,15 +206,4 @@ public class BlockStarForge extends BlockContainer {
         return ForgeBlockIcons.forgeCore;
     }
 
-    @Override
-    @SideOnly(Side.CLIENT)
-    public void randomDisplayTick(World world, int x, int y, int z, Random random) {
-        if (!isLit(world.getBlockMetadata(x, y, z)) || random.nextInt(2) != 0) {
-            return;
-        }
-        double px = x + 0.5D + (random.nextDouble() - 0.5D) * 0.7D;
-        double py = y + 1.1D + random.nextDouble() * 0.4D;
-        double pz = z + 0.5D + (random.nextDouble() - 0.5D) * 0.7D;
-        world.spawnParticle(random.nextInt(3) == 0 ? "portal" : "enchantmenttable", px, py, pz, 0.0D, 0.12D, 0.0D);
-    }
 }

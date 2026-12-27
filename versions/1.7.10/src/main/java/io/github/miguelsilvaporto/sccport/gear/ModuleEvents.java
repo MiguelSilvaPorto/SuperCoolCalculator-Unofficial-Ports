@@ -34,6 +34,8 @@ import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
 /**
  * Stellar Modules runtime adapted from Super Cool Calculator 1.7.3 (MIT,
@@ -342,16 +344,17 @@ public class ModuleEvents {
             && StellarGear.use(blade, ModuleInfo.cost(StellarModule.CRITICAL, critical), player)) {
             event.ammount *= 1.5F;
             if (event.entityLiving != null) {
-                for (int i = 0; i < 8; i++) {
-                    player.worldObj.spawnParticle(
-                        "crit",
-                        event.entityLiving.posX + (player.worldObj.rand.nextDouble() - 0.5D),
-                        event.entityLiving.posY + event.entityLiving.height * 0.6D,
-                        event.entityLiving.posZ + (player.worldObj.rand.nextDouble() - 0.5D),
-                        0.0D,
-                        0.0D,
-                        0.0D);
-                }
+                Sparks.burst(
+                    player.worldObj,
+                    SparkKind.CRIT,
+                    event.entityLiving.posX,
+                    event.entityLiving.posY + event.entityLiving.height * 0.6D,
+                    event.entityLiving.posZ,
+                    10,
+                    0.3D,
+                    0.3D,
+                    0.3D,
+                    0.2D);
             }
         }
     }
@@ -444,7 +447,17 @@ public class ModuleEvents {
         }
         if (StellarGear.use(drill, ModuleInfo.cost(StellarModule.LIGHT, 1), player)) {
             world.setBlock(spot.x, spot.y, spot.z, Gear.STARLIGHT, 0, 3);
-            world.spawnParticle("portal", spot.x + 0.5D, spot.y + 0.5D, spot.z + 0.5D, 0.0D, 0.0D, 0.0D);
+            Sparks.burst(
+                world,
+                SparkKind.END_ROD,
+                spot.x + 0.5D,
+                spot.y + 0.5D,
+                spot.z + 0.5D,
+                6,
+                0.2D,
+                0.2D,
+                0.2D,
+                0.02D);
         }
     }
 

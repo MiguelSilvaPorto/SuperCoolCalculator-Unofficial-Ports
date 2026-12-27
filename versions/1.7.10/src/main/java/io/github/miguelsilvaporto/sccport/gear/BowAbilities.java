@@ -17,6 +17,9 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.sparks.Sparks;
+
 /**
  * Stellar Bow firing adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * BowAbilities.java: plasma arrow, Ember Shot, Solar Volley, Plasma Bolt,
@@ -184,16 +187,20 @@ public final class BowAbilities {
             living.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 30, 1));
         }
         world.playSoundEffect(x, y, z, "mob.irongolem.throw", 0.8F, 0.8F);
-        for (int i = 0; i < 18; i++) {
-            double angle = Math.PI * 2.0D * i / 18.0D;
-            world.spawnParticle(
-                "portal",
+        for (int i = 0; i < 28; i++) {
+            double angle = Math.PI * 2.0D * i / 28.0D;
+            Sparks.burst(
+                world,
+                SparkKind.REVERSE_PORTAL,
                 x + Math.cos(angle) * GRAVITY_RADIUS * 0.8D,
                 y + 0.3D,
                 z + Math.sin(angle) * GRAVITY_RADIUS * 0.8D,
-                0.0D,
-                0.0D,
-                0.0D);
+                2,
+                0.1D,
+                0.1D,
+                0.1D,
+                0.02D);
         }
+        Sparks.burst(world, SparkKind.SQUID_INK, x, y + 0.4D, z, 10, 0.3D, 0.3D, 0.3D, 0.05D);
     }
 }

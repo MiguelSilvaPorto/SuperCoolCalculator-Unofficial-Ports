@@ -300,3 +300,26 @@ Do each step and note what you saw (single player then a dedicated server with t
    rendering (it is the vanilla particle layer's texture as before), and no crash occurs when
    switching dimensions, reloading chunks, or when a particle is spawned by a dedicated server
    without client classes (`ServerSideTest`).
+
+## 6. Implementation notes (sparks task)
+
+- `sparks/StarBurstPayload`, `sparks/Sparks`, the `SparkMessage`/`UpgradeFxMessage` packets and
+  the separate `scc_unofficial_sparks` channel (`sparks/SparkNetwork`) implement the 64-block
+  server-to-client contract; `forge/ForgeSounds.burst` now delegates to
+  `StarBurstPayload.send`, and `sky/SkyHarvesterWorldImpl.burst` sends kind 0 for both jobs
+  (at `y+1.5` and for the great harvester at `y+lensHeight`).
+- `gear/ExoEvents` sends its hull and plasma dust with the WARM/PLASMA colours and sizes above;
+  `gear/StarArrowEntity.trail` and `gear/PlasmaSickleEntity.trail` are `@SideOnly(CLIENT)`
+  helpers (the 1.7.10 server never calls them), so common classes do not reference client
+  classes in server-loaded bytecode.
+- `tier/TierUpgrades.swap(World, ...)` now starts `UpgradeEffect.play` after a successful swap,
+  so both a tier stone (`useOn`) and the Controller network upgrade path play the 19-tick
+  upgrade effect exactly once; `forge/TileEntityStarForge` calls `StarBurstPayload.send`
+  directly for `FORGE_FORMED` and the finish kinds.
+- `BlockStarAnvil.playModuleEffects` (port-only module removal, no original counterpart) uses
+  END_ROD 16 with spread `.35/.25/.35` and speed `.05` at `y+1.1`, as recorded in §2.
+  `BlockStarAnvil.randomDisplayTick` keeps the mapped `enchantmenttable` WAX_ON and
+  `gear/StarArrowEntity` keeps the port's vanilla water `bubble` loop.
+- Client settings live in the existing `scc_unofficial-client.properties` through
+  `TerminalPreferences`: `starAnimations` (default `true`) and `upgradeParticles`
+  (`full`/`reduced`/`off`, default `reduced`).

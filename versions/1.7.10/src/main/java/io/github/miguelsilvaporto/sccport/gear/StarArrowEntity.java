@@ -16,6 +16,12 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.sparks.Sparks;
+
 /**
  * Star Arrow adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * StarArrowEntity.java. It carries the bow tier and bit mask (1 bolt, 2 gravity,
@@ -245,7 +251,6 @@ public class StarArrowEntity extends EntityArrow {
             motionY -= 0.05D;
         }
         setPosition(posX, posY, posZ);
-        trail();
     }
 
     private boolean inGroundCustom() {
@@ -307,6 +312,19 @@ public class StarArrowEntity extends EntityArrow {
                 }
             }
             playSound("random.bowhit", 1.0F, 1.2F / (rand.nextFloat() * 0.2F + 0.9F));
+            if (has(BOLT) && !worldObj.isRemote) {
+                Sparks.burst(
+                    worldObj,
+                    SparkKind.ELECTRIC_SPARK,
+                    target.posX,
+                    target.posY + target.height * 0.5D,
+                    target.posZ,
+                    6,
+                    0.2D,
+                    0.3D,
+                    0.2D,
+                    0.1D);
+            }
         } else {
             motionX *= -0.1D;
             motionY *= -0.1D;
@@ -431,28 +449,55 @@ public class StarArrowEntity extends EntityArrow {
     }
 
     private void vanish() {
-        if (!worldObj.isRemote) {
-            for (int i = 0; i < 6; i++) {
-                worldObj.spawnParticle(
-                    "portal",
-                    posX + (rand.nextDouble() - 0.5D) * 0.3D,
-                    posY + (rand.nextDouble() - 0.5D) * 0.3D,
-                    posZ + (rand.nextDouble() - 0.5D) * 0.3D,
-                    0.0D,
-                    0.0D,
-                    0.0D);
-            }
+        if (worldObj != null && !worldObj.isRemote) {
+            Sparks.dust(worldObj, posX, posY, posZ, 6, 0.15D, 0.15D, 0.15D, 0.0D, color(tier(), true), 0.8F);
+            Sparks.burst(worldObj, SparkKind.ELECTRIC_SPARK, posX, posY, posZ, 4, 0.1D, 0.1D, 0.1D, 0.08D);
         }
         setDead();
     }
 
+    static int color(int tier, boolean bright) {
+        switch (tier) {
+            case 0:
+                return bright ? 14209256 : 10129328;
+            case 1:
+                return bright ? 16747630 : 13781050;
+            case 2:
+                return bright ? 16771194 : 15777324;
+            case 3:
+                return bright ? 10274047 : 4161010;
+            case 4:
+                return bright ? 16051455 : 11570416;
+            default:
+                return bright ? 16756312 : 9059536;
+        }
+    }
+
+    @SideOnly(Side.CLIENT)
     private void trail() {
+        if (inGroundCustom()) {
+            return;
+        }
         int particleCount = has(BOLT) ? 3 : 1;
+        float size = has(BOLT) ? 0.8F : 0.5F;
         for (int i = 0; i < particleCount; i++) {
             double f = (double) i / particleCount;
-            String particle = isEmber() ? "flame" : (has(BOLT) ? "portal" : "magicCrit");
-            worldObj
-                .spawnParticle(particle, posX - motionX * f, posY - motionY * f, posZ - motionZ * f, 0.0D, 0.0D, 0.0D);
+            SparkClient.dust(
+                worldObj,
+                posX - motionX * f,
+                posY - motionY * f,
+                posZ - motionZ * f,
+                0.0D,
+                0.0D,
+                0.0D,
+                color(tier(), rand.nextBoolean()),
+                size);
+        }
+        if (has(BOLT) && rand.nextInt(2) == 0) {
+            SparkClient.spawn(worldObj, SparkKind.ELECTRIC_SPARK, posX, posY, posZ, 0.0D, 0.0D, 0.0D, 0xFFFFFF, 1.0F);
+        }
+        if (has(GRAVITY) && rand.nextInt(2) == 0) {
+            SparkClient.spawn(worldObj, SparkKind.REVERSE_PORTAL, posX, posY, posZ, 0.0D, 0.0D, 0.0D, 0xFFFFFF, 1.0F);
         }
     }
 

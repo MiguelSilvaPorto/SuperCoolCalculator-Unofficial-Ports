@@ -33,6 +33,8 @@ public final class TerminalPreferences {
     private static final String KEY_PINNED_BAR = "terminalBar";
     private static final String KEY_WINDOW_FADE = "windowFade";
     private static final String KEY_SOUNDS = "sounds";
+    private static final String KEY_STAR_ANIMATIONS = "starAnimations";
+    private static final String KEY_UPGRADE_PARTICLES = "upgradeParticles";
     private static final String KEY_SEARCH_HISTORY = "searchHistory";
     private static final String KEY_PINNED_ITEMS = "pinnedItems";
     private static final String KEY_WINDOW_POS = "windowPos";
@@ -50,6 +52,8 @@ public final class TerminalPreferences {
     private List<String> pinnedBar;
     private boolean windowFade = true;
     private boolean sounds = true;
+    private boolean starAnimations = true;
+    private String upgradeParticles = "reduced";
     private List<String> searchHistory = new ArrayList<String>();
     private List<String> pinnedItems = new ArrayList<String>();
     private Map<String, String> windowPos = new LinkedHashMap<String, String>();
@@ -143,6 +147,28 @@ public final class TerminalPreferences {
 
     public void setSounds(boolean sounds) {
         this.sounds = sounds;
+    }
+
+    /** Whether the star machines and sky objects animate and show their star particles. */
+    public boolean isStarAnimations() {
+        return starAnimations;
+    }
+
+    public void setStarAnimations(boolean starAnimations) {
+        this.starAnimations = starAnimations;
+    }
+
+    /** Client upgrade particle mode: full, reduced or off (original default reduced). */
+    public String getUpgradeParticles() {
+        return upgradeParticles;
+    }
+
+    public void setUpgradeParticles(String upgradeParticles) {
+        if ("full".equals(upgradeParticles) || "reduced".equals(upgradeParticles) || "off".equals(upgradeParticles)) {
+            this.upgradeParticles = upgradeParticles;
+        } else {
+            this.upgradeParticles = "reduced";
+        }
     }
 
     /** Search history of the terminal, newest first. */
@@ -290,6 +316,8 @@ public final class TerminalPreferences {
         lastSearch = TerminalSearchInput.sanitize(properties.getProperty(KEY_LAST_SEARCH), MAX_QUERY_LENGTH);
         windowFade = readBoolean(properties, KEY_WINDOW_FADE, true);
         sounds = readBoolean(properties, KEY_SOUNDS, true);
+        starAnimations = readBoolean(properties, KEY_STAR_ANIMATIONS, true);
+        setUpgradeParticles(properties.getProperty(KEY_UPGRADE_PARTICLES));
         searchHistory = decodeSearchHistory(properties.getProperty(KEY_SEARCH_HISTORY));
         pinnedItems = normalizeEncodedList(splitComma(properties.getProperty(KEY_PINNED_ITEMS)), TerminalPins.MAX);
         windowPos = decodeWindowPos(properties.getProperty(KEY_WINDOW_POS));
@@ -326,6 +354,8 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_LAST_SEARCH, TerminalSearchInput.sanitize(lastSearch, MAX_QUERY_LENGTH));
         properties.setProperty(KEY_WINDOW_FADE, Boolean.toString(windowFade));
         properties.setProperty(KEY_SOUNDS, Boolean.toString(sounds));
+        properties.setProperty(KEY_STAR_ANIMATIONS, Boolean.toString(starAnimations));
+        properties.setProperty(KEY_UPGRADE_PARTICLES, upgradeParticles);
         properties.setProperty(KEY_SEARCH_HISTORY, encodeSearchHistory());
         properties.setProperty(KEY_PINNED_ITEMS, joinList(pinnedItems));
         properties.setProperty(KEY_WINDOW_POS, encodeWindowPos());
@@ -383,6 +413,8 @@ public final class TerminalPreferences {
         pinnedBar = null;
         windowFade = true;
         sounds = true;
+        starAnimations = true;
+        upgradeParticles = "reduced";
         searchHistory = new ArrayList<String>();
         pinnedItems = new ArrayList<String>();
         windowPos = new LinkedHashMap<String, String>();

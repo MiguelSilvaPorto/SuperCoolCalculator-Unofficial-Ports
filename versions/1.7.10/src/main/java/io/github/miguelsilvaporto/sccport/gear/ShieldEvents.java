@@ -22,6 +22,8 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
 /**
  * Star Shield effects adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -134,14 +136,17 @@ public class ShieldEvents {
                     living.knockBack(player, 1.2F, -dx, -dz);
                     living.velocityChanged = true;
                     if (!player.worldObj.isRemote) {
-                        player.worldObj.spawnParticle(
-                            "reddust",
+                        Sparks.burst(
+                            player.worldObj,
+                            SparkKind.ELECTRIC_SPARK,
                             attacker.posX,
                             attacker.posY + attacker.height * 0.5D,
                             attacker.posZ,
-                            0.0D,
-                            0.0D,
-                            0.0D);
+                            12,
+                            0.3D,
+                            0.3D,
+                            0.3D,
+                            0.2D);
                     }
                 }
             }
@@ -222,17 +227,8 @@ public class ShieldEvents {
         double fx = player.posX + look.xCoord * 0.8D;
         double fy = player.posY + player.getEyeHeight() - 0.4D;
         double fz = player.posZ + look.zCoord * 0.8D;
-        world.spawnParticle("portal", fx, fy, fz, 0.0D, 0.0D, 0.0D);
-        for (int i = 0; i < 10; i++) {
-            world.spawnParticle(
-                "magicCrit",
-                fx + (world.rand.nextDouble() - 0.5D) * 0.4D,
-                fy + (world.rand.nextDouble() - 0.5D) * 0.6D,
-                fz + (world.rand.nextDouble() - 0.5D) * 0.4D,
-                0.0D,
-                0.0D,
-                0.0D);
-        }
+        Sparks.burst(world, SparkKind.FLASH, fx, fy, fz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        Sparks.burst(world, SparkKind.END_ROD, fx, fy, fz, 10, 0.2D, 0.3D, 0.2D, 0.08D);
         if (!StellarGear.active(shield, GearEffect.NOVA_FLASH)) {
             return;
         }
@@ -262,16 +258,7 @@ public class ShieldEvents {
             }
             living.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 60, 1, true));
         }
-        for (int i = 0; i < 24; i++) {
-            world.spawnParticle(
-                "magicCrit",
-                fx + (world.rand.nextDouble() - 0.5D) * 2.4D,
-                fy + (world.rand.nextDouble() - 0.5D) * 1.2D,
-                fz + (world.rand.nextDouble() - 0.5D) * 2.4D,
-                0.0D,
-                0.0D,
-                0.0D);
-        }
+        Sparks.burst(world, SparkKind.END_ROD, fx, fy, fz, 40, 1.2D, 0.6D, 1.2D, 0.15D);
         world.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 0.7F, 1.9F);
     }
 

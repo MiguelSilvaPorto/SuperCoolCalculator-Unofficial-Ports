@@ -23,6 +23,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.assembly.AssemblyMath;
 import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
+import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
 import io.github.miguelsilvaporto.sccport.client.star.StarFx;
 import io.github.miguelsilvaporto.sccport.client.star.StarModel;
 import io.github.miguelsilvaporto.sccport.client.star.StarRender;
@@ -586,14 +587,16 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
             double py = lensY + dir.yCoord * distance;
             double pz = lensZ + dir.zCoord * distance;
             int color = object.color;
-            world.spawnParticle(
-                "reddust",
+            SparkClient.dust(
+                world,
                 px,
                 py,
                 pz,
-                (color >> 16 & 0xFF) / 255.0D,
-                (color >> 8 & 0xFF) / 255.0D,
-                (color & 0xFF) / 255.0D);
+                dir.xCoord * (-distance / 12.0D),
+                dir.yCoord * (-distance / 12.0D),
+                dir.zCoord * (-distance / 12.0D),
+                color,
+                0.7F);
         }
     }
 

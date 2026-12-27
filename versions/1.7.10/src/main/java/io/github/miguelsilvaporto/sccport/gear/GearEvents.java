@@ -26,6 +26,8 @@ import net.minecraftforge.event.world.BlockEvent;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
 /**
  * Drill mining, drops, blade combat and shared gear triggers adapted from
@@ -99,7 +101,7 @@ public class GearEvents {
         busy = true;
         veinOrigin = vein ? origin : null;
         try {
-            GearMining.breakInOrder(targets, new GearMining.HeldCheck() {
+            int broken = GearMining.breakInOrder(targets, new GearMining.HeldCheck() {
 
                 @Override
                 public boolean canBreak(int x, int y, int z, int cost) {
@@ -126,9 +128,47 @@ public class GearEvents {
                     if (!GearMining.allowed(GearMining.viewOf(world, held), x, y, z)) {
                         return false;
                     }
-                    return mp.theItemInWorldManager.tryHarvestBlock(x, y, z);
+                    boolean didBreak = mp.theItemInWorldManager.tryHarvestBlock(x, y, z);
+                    if (didBreak && vein) {
+                        Sparks.burst(
+                            world,
+                            SparkKind.REVERSE_PORTAL,
+                            x + 0.5D,
+                            y + 0.5D,
+                            z + 0.5D,
+                            6,
+                            0.3D,
+                            0.3D,
+                            0.3D,
+                            0.05D);
+                    }
+                    return didBreak;
                 }
             }, baseCost);
+            if (vein && broken > 0) {
+                Sparks.burst(
+                    world,
+                    SparkKind.SQUID_INK,
+                    origin.x + 0.5D,
+                    origin.y + 0.5D,
+                    origin.z + 0.5D,
+                    20,
+                    0.25D,
+                    0.25D,
+                    0.25D,
+                    0.02D);
+                Sparks.burst(
+                    world,
+                    SparkKind.PORTAL,
+                    origin.x + 0.5D,
+                    origin.y + 0.5D,
+                    origin.z + 0.5D,
+                    60,
+                    1.2D,
+                    1.2D,
+                    1.2D,
+                    0.6D);
+            }
         } catch (Throwable ignored) {
             // Never let a foreign block take down the server.
         } finally {
@@ -224,6 +264,19 @@ public class GearEvents {
                 if (smelted && StellarGear.use(stack, StellarGear.FE_SMELT, player)) {
                     event.drops.clear();
                     event.drops.addAll(processed);
+                    if (!event.world.isRemote) {
+                        Sparks.burst(
+                            event.world,
+                            SparkKind.FLAME,
+                            event.x + 0.5D,
+                            event.y + 0.5D,
+                            event.z + 0.5D,
+                            4,
+                            0.2D,
+                            0.2D,
+                            0.2D,
+                            0.01D);
+                    }
                     int whole = (int) xp;
                     if (event.world.rand.nextFloat() < xp - whole) {
                         whole++;
@@ -242,14 +295,17 @@ public class GearEvents {
                     if (moved > 0) {
                         StellarGear.use(stack, StellarGear.FE_NETWORK, player);
                         if (!event.world.isRemote) {
-                            event.world.spawnParticle(
-                                "portal",
+                            Sparks.burst(
+                                event.world,
+                                SparkKind.ELECTRIC_SPARK,
                                 event.x + 0.5D,
                                 event.y + 0.5D,
                                 event.z + 0.5D,
-                                0.0D,
-                                0.0D,
-                                0.0D);
+                                3,
+                                0.2D,
+                                0.2D,
+                                0.2D,
+                                0.05D);
                             event.world.playSoundEffect(
                                 event.x + 0.5D,
                                 event.y + 0.5D,

@@ -17,12 +17,13 @@ import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
 /**
  * Star Anvil block adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -178,13 +179,23 @@ public class BlockStarAnvil extends BlockContainer {
         world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.anvil_use", 1.0F, 1.0F);
         if (kind == AnvilLogic.UpgradeKind.WINGS) {
             world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "mob.enderdragon.wings", 1.0F, 1.0F);
-            spawnParticles(world, x, y, z, "enchantmenttable", 30);
+            Sparks.burst(world, SparkKind.END_ROD, x + 0.5D, y + 1.1D, z + 0.5D, 30, 0.4D, 0.2D, 0.4D, 0.05D);
         } else if (kind == AnvilLogic.UpgradeKind.OMNI || kind == AnvilLogic.UpgradeKind.MODULE) {
             world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.levelup", 0.8F, 1.4F);
-            spawnParticles(world, x, y, z, "enchantmenttable", 40);
+            Sparks.burst(world, SparkKind.ENCHANT, x + 0.5D, y + 1.1D, z + 0.5D, 40, 0.4D, 0.3D, 0.4D, 0.6D);
         } else {
             world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.levelup", 0.8F, 0.8F + newTier * 0.1F);
-            spawnParticles(world, x, y, z, newTier >= 5 ? "portal" : "enchantmenttable", 30);
+            Sparks.burst(
+                world,
+                newTier >= 5 ? SparkKind.REVERSE_PORTAL : SparkKind.END_ROD,
+                x + 0.5D,
+                y + 1.1D,
+                z + 0.5D,
+                30,
+                0.3D,
+                0.2D,
+                0.3D,
+                0.05D);
         }
     }
 
@@ -194,8 +205,7 @@ public class BlockStarAnvil extends BlockContainer {
         }
         world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.orb", 0.7F, 1.4F);
         world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.anvil_use", 1.0F, 1.0F);
-        spawnParticles(world, x + 0.5D, y + 1.1D, z + 0.5D, "portal", 20, 0.35D);
-        spawnParticles(world, x + 0.5D, y + 1.0D, z + 0.5D, "enchantmenttable", 10, 0.35D);
+        Sparks.burst(world, SparkKind.REVERSE_PORTAL, x + 0.5D, y + 1.1D, z + 0.5D, 40, 0.35D, 0.25D, 0.35D, 0.08D);
     }
 
     public static void playModuleEffects(World world, int x, int y, int z) {
@@ -203,17 +213,6 @@ public class BlockStarAnvil extends BlockContainer {
             return;
         }
         world.playSoundEffect(x + 0.5D, y + 1.0D, z + 0.5D, "random.levelup", 0.7F, 1.6F);
-        spawnParticles(world, x, y, z, "enchantmenttable", 16);
-    }
-
-    private static void spawnParticles(World world, int x, int y, int z, String particle, int count) {
-        spawnParticles(world, x + 0.5D, y + 1.0D, z + 0.5D, particle, count, 0.35D);
-    }
-
-    private static void spawnParticles(World world, double x, double y, double z, String particle, int count,
-        double spread) {
-        if (world instanceof WorldServer) {
-            ((WorldServer) world).func_147487_a(particle, x, y, z, count, spread, 0.25D, spread, 0.05D);
-        }
+        Sparks.burst(world, SparkKind.END_ROD, x + 0.5D, y + 1.1D, z + 0.5D, 16, 0.35D, 0.25D, 0.35D, 0.05D);
     }
 }

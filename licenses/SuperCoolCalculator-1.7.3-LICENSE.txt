@@ -1088,6 +1088,35 @@ Available craftables filter (task available-items; 1.7.10 port):
   -> versions/1.7.10/src/main/resources/assets/scc_order/lang/en_US.lang and pt_BR.lang
      (scc.gui.terminal.bar.available and scc.gui.terminal.available.tip)
 
+Particle effects, star bursts and the tier upgrade animation (sparks task; 1.7.10 port):
+- de/scc/calculator/star/StarBurstPayload.java (kinds 0..4 table and 64-block sender)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sparks/StarBurstPayload.java
+- de/scc/calculator/network/UpgradeEffect.java, client/UpgradeFxClient.java (19-tick shot,
+  sound timing and full/reduced/off particle frames)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tier/UpgradeEffect.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tier/UpgradeFxServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sparks/UpgradeFxMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/sparks/UpgradeFxClient.java
+- de/scc/calculator/network/SccSparks.java (idle and order-done cyan dust + end rod)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sparks/SccSparks.java
+- Particle kinds, counts, spreads, speeds and colours adapted from
+  star/StarBurstPayload.java, client/star/ForgeClient.java, client/star/HarvesterClient.java,
+  client/star/StarQuarryRenderer.java, gear/StarAnvilMenu.java, gear/BladeAbilities.java,
+  gear/BowAbilities.java, gear/ExoEvents.java, gear/GearEvents.java, gear/ModuleEvents.java,
+  gear/PlasmaSickleEntity.java, gear/ShieldEvents.java, gear/StarArrowEntity.java,
+  gear/TimeStop.java and client/UpgradeFxClient.java:
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sparks/SparkKind.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sparks/SparkMath.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sparks/SparkMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sparks/SparkNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sparks/Sparks.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/sparks/
+     (EndRodFX, ElectricSparkFX, ReversePortalFX, FlashFX, DustFX, SparkClient, UpgradeFxClient)
+  -> the call sites in gear/, forge/, sky/ and tier/ named in docs/research/sparks.md
+  (no texture from Super Cool Calculator is copied for particles: the port reuses the
+  1.7.10 game's own particle frames)
+- docs/research/sparks.md (original particle audit, specification and reviewer checklist)
+
 Stellar Distributor (distributor task):
 - de/scc/calculator/network/StellarDistributorBlock.java, StellarDistributorBlockEntity.java,
   DistributorScan.java, DistributorLinks.java, network/NetworkToolItem.java,
