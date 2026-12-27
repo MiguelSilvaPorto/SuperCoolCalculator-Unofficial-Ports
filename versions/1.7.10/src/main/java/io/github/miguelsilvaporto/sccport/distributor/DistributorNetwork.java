@@ -18,7 +18,11 @@ public final class DistributorNetwork {
             return;
         }
         channel = NetworkRegistry.INSTANCE.newSimpleChannel(DistributorMod.MODID);
-        channel.registerMessage(DistributorActionMessage.Handler.class, DistributorActionMessage.class, MESSAGE_ACTION, Side.SERVER);
+        channel.registerMessage(
+            DistributorActionMessage.Handler.class,
+            DistributorActionMessage.class,
+            MESSAGE_ACTION,
+            Side.SERVER);
     }
 
     public static void sendAction(int x, int y, int z, int action, int a, int b) {

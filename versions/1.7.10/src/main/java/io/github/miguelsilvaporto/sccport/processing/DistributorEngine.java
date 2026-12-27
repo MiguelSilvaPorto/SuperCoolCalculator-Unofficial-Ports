@@ -135,6 +135,7 @@ public final class DistributorEngine {
         long stored;
         long capacity;
         boolean knownStorage;
+
         Entry(DistributorEndpoint endpoint, DistributorClassifier.Kind kind) {
             this.endpoint = endpoint;
             this.kind = kind;
@@ -295,7 +296,8 @@ public final class DistributorEngine {
         if (includeBatteries && !hasNetworkSource) {
             Entry keeper = null;
             for (Entry entry : entries) {
-                if (entry.kind == DistributorClassifier.Kind.BATTERY && entry.feed && !entry.endpoint.linked
+                if (entry.kind == DistributorClassifier.Kind.BATTERY && entry.feed
+                    && !entry.endpoint.linked
                     && entry.endpoint.info.canExtract) {
                     keeper = entry;
                     break;

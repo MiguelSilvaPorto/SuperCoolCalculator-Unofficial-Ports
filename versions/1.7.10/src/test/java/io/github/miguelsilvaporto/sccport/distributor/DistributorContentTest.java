@@ -177,9 +177,18 @@ class DistributorContentTest {
         assertTrue(loaded.includeBatteries());
         assertEquals(25, loaded.reserve());
         assertEquals(3, loaded.getStackInSlot(0).stackSize);
-        assertEquals(TierItems.RANGE_UPGRADE, loaded.getStackInSlot(0).getItem());
-        assertEquals(DistributorItems.FE_MODULE, loaded.getStackInSlot(1).getItem());
-        assertEquals(DistributorItems.CHARGING_MODULE, loaded.getStackInSlot(3).getItem());
+        assertEquals(
+            TierItems.RANGE_UPGRADE,
+            loaded.getStackInSlot(0)
+                .getItem());
+        assertEquals(
+            DistributorItems.FE_MODULE,
+            loaded.getStackInSlot(1)
+                .getItem());
+        assertEquals(
+            DistributorItems.CHARGING_MODULE,
+            loaded.getStackInSlot(3)
+                .getItem());
         assertNull(loaded.getStackInSlot(2));
         List<DistributorPos> links = new ArrayList<DistributorPos>(loaded.links());
         assertEquals(new DistributorPos(0, 3, 64, 5), links.get(0));
@@ -191,7 +200,9 @@ class DistributorContentTest {
         loaded.validate();
         loaded.onChunkUnload();
         loaded.invalidate();
-        assertTrue(loaded.shown().isEmpty());
+        assertTrue(
+            loaded.shown()
+                .isEmpty());
     }
 
     @Test
@@ -239,7 +250,9 @@ class DistributorContentTest {
         List<Item> items = new ArrayList<Item>();
         for (Object each : world.spawned) {
             EntityItem entity = (EntityItem) each;
-            items.add(entity.getEntityItem().getItem());
+            items.add(
+                entity.getEntityItem()
+                    .getItem());
             counts.add(Integer.valueOf(entity.getEntityItem().stackSize));
         }
         assertTrue(items.contains(TierItems.RANGE_UPGRADE));
@@ -251,8 +264,15 @@ class DistributorContentTest {
         assertNull(world.getTileEntity(2, 64, 3), "the tile entity is removed by breakBlock");
         List<ItemStack> drops = block.getDrops(world, 2, 64, 3, BlockStellarDistributor.META_ACTIVE, 0);
         assertEquals(1, drops.size());
-        assertEquals(0, drops.get(0).getItemDamage(), "active metadata does not damage the dropped item");
-        assertEquals(block, ((ItemBlock) drops.get(0).getItem()).field_150939_a);
+        assertEquals(
+            0,
+            drops.get(0)
+                .getItemDamage(),
+            "active metadata does not damage the dropped item");
+        assertEquals(
+            block,
+            ((ItemBlock) drops.get(0)
+                .getItem()).field_150939_a);
     }
 
     @Test
@@ -270,7 +290,8 @@ class DistributorContentTest {
     }
 
     private void runConfigRulesTest(Path dir) {
-        File file = dir.resolve("scc_distributor.cfg").toFile();
+        File file = dir.resolve("scc_distributor.cfg")
+            .toFile();
         Configuration config = new Configuration(file);
         config.load();
         config.get("distributor", "distRateBasic", 2000)
@@ -292,8 +313,9 @@ class DistributorContentTest {
         config.get("distributor", "distDimensionalLoss", 25)
             .set(40);
         config.get("classify", "rules", new String[0])
-            .set(new String[] { "mod:gregtech=always battery", "block:thermalexpansion:cell:0=always machine",
-                "block:tile.geothermal:0=never", "mod:auto_mod=auto" });
+            .set(
+                new String[] { "mod:gregtech=always battery", "block:thermalexpansion:cell:0=always machine",
+                    "block:tile.geothermal:0=never", "mod:auto_mod=auto" });
         config.save();
 
         DistributorConfig.load(file);
@@ -318,13 +340,18 @@ class DistributorContentTest {
         assertEquals("always machine", DistributorConfig.currentBlockRuleText("block:thermalexpansion:cell:0"));
         assertEquals("always battery", DistributorConfig.currentModRuleText("gregtech"));
 
-        assertEquals("always machine", DistributorConfig.ruleText(DistributorConfig.cycleBlockRule("block:test:block:1")));
-        assertEquals("always battery", DistributorConfig.ruleText(DistributorConfig.cycleBlockRule("block:test:block:1")));
+        assertEquals(
+            "always machine",
+            DistributorConfig.ruleText(DistributorConfig.cycleBlockRule("block:test:block:1")));
+        assertEquals(
+            "always battery",
+            DistributorConfig.ruleText(DistributorConfig.cycleBlockRule("block:test:block:1")));
         assertEquals("never", DistributorConfig.ruleText(DistributorConfig.cycleBlockRule("block:test:block:1")));
         assertEquals("auto", DistributorConfig.ruleText(DistributorConfig.cycleBlockRule("block:test:block:1")));
         assertEquals("always machine", DistributorConfig.ruleText(DistributorConfig.cycleModRule("mod:my_mod")));
-        assertTrue(DistributorConfig.exportedRules()
-            .containsKey("mod:my_mod"));
+        assertTrue(
+            DistributorConfig.exportedRules()
+                .containsKey("mod:my_mod"));
         DistributorConfig.saveRules();
 
         DistributorConfig.resetForTests();
@@ -380,17 +407,24 @@ class DistributorContentTest {
             ForgeRecipe recipe = ForgeRecipes.byId("stellar_distributor_" + targets[i].id());
             assertNotNull(recipe, targets[i].id());
             assertEquals(1, recipe.inputCount());
-            assertSame(DistributorBlocks.item(inputs[i]), recipe.input()
-                .sampleItem(), "tier " + targets[i].id() + " chains from " + inputs[i].id());
+            assertSame(
+                DistributorBlocks.item(inputs[i]),
+                recipe.input()
+                    .sampleItem(),
+                "tier " + targets[i].id() + " chains from " + inputs[i].id());
             assertEquals(
                 "scc:stellar_distributor" + (inputs[i] == SccTier.BASIC ? "" : "_" + inputs[i].id()),
                 recipe.input()
                     .label());
-            assertSame(matters[i], recipe.matter()
-                .fixedItem());
+            assertSame(
+                matters[i],
+                recipe.matter()
+                    .fixedItem());
             assertEquals(counts[i], recipe.matterCount());
-            assertSame(DistributorBlocks.item(targets[i]), recipe.result()
-                .getItem());
+            assertSame(
+                DistributorBlocks.item(targets[i]),
+                recipe.result()
+                    .getItem());
             assertEquals(energies[i], recipe.energy());
             assertEquals(targets[i], recipe.tier());
             assertEquals(events[i], recipe.event());

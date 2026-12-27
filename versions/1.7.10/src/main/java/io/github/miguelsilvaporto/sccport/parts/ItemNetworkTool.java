@@ -166,8 +166,7 @@ public class ItemNetworkTool extends Item {
         if (!bound.hasKey("d") || !bound.hasKey("x") || !bound.hasKey("y") || !bound.hasKey("z")) {
             return null;
         }
-        return new int[] { bound.getInteger("d"), bound.getInteger("x"), bound.getInteger("y"),
-            bound.getInteger("z") };
+        return new int[] { bound.getInteger("d"), bound.getInteger("x"), bound.getInteger("y"), bound.getInteger("z") };
     }
 
     private static void handleBoundClick(EntityPlayerMP player, ItemStack stack, World world, int x, int y, int z,

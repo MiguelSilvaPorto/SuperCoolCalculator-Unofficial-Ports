@@ -7,7 +7,6 @@
 package io.github.miguelsilvaporto.sccport.distributor.client;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.block.Block;
@@ -17,7 +16,6 @@ import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -98,8 +96,9 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
 
     @Override
     protected int frameRgb() {
-        return tile == null ? SccGui.ACCENT & 0xFFFFFF : tile.tier()
-            .color() & 0xFFFFFF;
+        return tile == null ? SccGui.ACCENT & 0xFFFFFF
+            : tile.tier()
+                .color() & 0xFFFFFF;
     }
 
     @Override
@@ -107,8 +106,9 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
         if (tile == null) {
             return null;
         }
-        return DistributorText.tr("scc.tier." + tile.tier()
-            .id());
+        return DistributorText.tr(
+            "scc.tier." + tile.tier()
+                .id());
     }
 
     @Override
@@ -236,10 +236,12 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
             modeButton.selected(linked);
             List<String> lines = new ArrayList<String>();
             lines.add(EnumChatFormatting.WHITE + DistributorText.tr("scc.gui.distributor.mode.title"));
-            lines.add(EnumChatFormatting.AQUA + DistributorText.tr(
-                linked ? "scc.gui.distributor.mode.linked" : "scc.gui.distributor.mode.area"));
-            lines.add(EnumChatFormatting.GRAY + DistributorText.tr(
-                linked ? "scc.gui.distributor.mode.linked.tip" : "scc.gui.distributor.mode.area.tip"));
+            lines.add(
+                EnumChatFormatting.AQUA
+                    + DistributorText.tr(linked ? "scc.gui.distributor.mode.linked" : "scc.gui.distributor.mode.area"));
+            lines.add(
+                EnumChatFormatting.GRAY + DistributorText
+                    .tr(linked ? "scc.gui.distributor.mode.linked.tip" : "scc.gui.distributor.mode.area.tip"));
             modeButton.tipLines(lines);
         }
         if (batteriesButton != null) {
@@ -471,9 +473,8 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
     }
 
     private void drawGhostModules() {
-        ItemStack[] ghosts = { new ItemStack(TierItems.RANGE_UPGRADE, 1),
-            new ItemStack(DistributorItems.FE_MODULE, 1), new ItemStack(DistributorItems.SOURCE_MODULE, 1),
-            new ItemStack(DistributorItems.CHARGING_MODULE, 1) };
+        ItemStack[] ghosts = { new ItemStack(TierItems.RANGE_UPGRADE, 1), new ItemStack(DistributorItems.FE_MODULE, 1),
+            new ItemStack(DistributorItems.SOURCE_MODULE, 1), new ItemStack(DistributorItems.CHARGING_MODULE, 1) };
         RenderHelper.enableGUIStandardItemLighting();
         try {
             GL11.glEnable(GL11.GL_BLEND);
@@ -597,7 +598,11 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
                     int buttonWidth = hasButton ? 10 : 0;
                     int nameWidth = LIST_W - 14 - buttonWidth - statusWidth - 4;
                     text().text(name, lx + 13, ry + 1, Math.max(8, nameWidth), SccGui.TEXT);
-                    font.drawStringWithShadow(status, lx + LIST_W - buttonWidth - statusWidth - 1, ry + 1, statusColor(row.status));
+                    font.drawStringWithShadow(
+                        status,
+                        lx + LIST_W - buttonWidth - statusWidth - 1,
+                        ry + 1,
+                        statusColor(row.status));
                     if (hasButton) {
                         int bx = lx + LIST_W - 10;
                         SccGui.rect(bx, ry + 1, bx + 9, ry + 9, SccGui.ROW_BTN);
@@ -609,8 +614,7 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
                             ry + 2,
                             7,
                             7,
-                            mouseX >= bx && mouseX < bx + 9 && mouseY >= ry + 1 && mouseY < ry + 9
-                                ? SccGui.BAD_HOVER
+                            mouseX >= bx && mouseX < bx + 9 && mouseY >= ry + 1 && mouseY < ry + 9 ? SccGui.BAD_HOVER
                                 : SccGui.TEXT);
                     }
                 }
@@ -764,8 +768,7 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
         lines.add(EnumChatFormatting.GRAY + DistributorText.tr("scc.gui.distributor.st." + row.status + ".tip"));
         if (row.loss > 0) {
             lines.add(
-                EnumChatFormatting.GOLD
-                    + DistributorText.tr("scc.gui.distributor.loss", Integer.valueOf(row.loss)));
+                EnumChatFormatting.GOLD + DistributorText.tr("scc.gui.distributor.loss", Integer.valueOf(row.loss)));
         }
         String reason = DistributorText.reason(row.reason);
         if (!reason.isEmpty()) {
@@ -783,8 +786,10 @@ public final class GuiStellarDistributor extends SccContainerScreen<DistributorC
             int lx = guiLeft + LIST_X;
             int ly = guiTop + LIST_Y;
             if (mx >= lx && mx < lx + LIST_W && my >= ly && my < ly + LIST_H) {
-                int max = Math.max(0, tile.shown()
-                    .size() - ROWS);
+                int max = Math.max(
+                    0,
+                    tile.shown()
+                        .size() - ROWS);
                 scroll = Math.max(0, Math.min(max, scroll + (wheel > 0 ? -1 : 1)));
                 return;
             }

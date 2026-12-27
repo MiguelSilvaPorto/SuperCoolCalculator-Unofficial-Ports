@@ -111,8 +111,7 @@ public class DistributorContainer extends Container {
             moved = ForgeContainerTransfer
                 .move(inventorySlots, current, TileEntityStellarDistributor.SLOTS, inventorySlots.size(), false);
         } else {
-            moved = ForgeContainerTransfer
-                .move(inventorySlots, current, 0, TileEntityStellarDistributor.SLOTS, false);
+            moved = ForgeContainerTransfer.move(inventorySlots, current, 0, TileEntityStellarDistributor.SLOTS, false);
         }
         if (!moved) {
             return null;
@@ -184,7 +183,9 @@ public class DistributorContainer extends Container {
     }
 
     private String rowDisplay(int rowIndex, int check) {
-        if (tile == null || rowIndex < 0 || rowIndex >= tile.shown().size()) {
+        if (tile == null || rowIndex < 0
+            || rowIndex >= tile.shown()
+                .size()) {
             return "";
         }
         DistributorRow row = tile.shown()

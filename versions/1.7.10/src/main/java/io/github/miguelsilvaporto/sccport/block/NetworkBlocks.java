@@ -5,10 +5,10 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
-import io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
+import io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;

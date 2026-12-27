@@ -695,8 +695,7 @@ public final class ForgeRecipes {
         ForgeRecipe.Event[] events = { ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL,
             ForgeRecipe.Event.SUPERNOVA, ForgeRecipe.Event.COLLAPSE };
         for (int i = 0; i < targets.length; i++) {
-            String inputName = "stellar_distributor"
-                + (inputs[i] == SccTier.BASIC ? "" : "_" + inputs[i].id());
+            String inputName = "stellar_distributor" + (inputs[i] == SccTier.BASIC ? "" : "_" + inputs[i].id());
             Item input = DistributorBlocks.item(inputs[i]);
             Item output = DistributorBlocks.item(targets[i]);
             list.add(

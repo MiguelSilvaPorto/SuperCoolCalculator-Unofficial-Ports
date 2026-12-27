@@ -219,10 +219,9 @@ public class BlockStellarDistributor extends BlockContainer {
         if (block == null) {
             return false;
         }
-        return block instanceof BlockStellarDistributor
-            || block.getClass()
-                .getName()
-                .startsWith("io.github.miguelsilvaporto.sccport.");
+        return block instanceof BlockStellarDistributor || block.getClass()
+            .getName()
+            .startsWith("io.github.miguelsilvaporto.sccport.");
     }
 
 }

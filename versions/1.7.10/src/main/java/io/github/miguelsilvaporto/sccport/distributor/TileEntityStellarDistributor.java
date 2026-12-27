@@ -190,8 +190,10 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
             }
             return Math.max(
                 0L,
-                Math.min(amount, SkyPower.draw(worldObj, xCoord, yCoord, zCoord, amount, simulate)
-                    .drawn()));
+                Math.min(
+                    amount,
+                    SkyPower.draw(worldObj, xCoord, yCoord, zCoord, amount, simulate)
+                        .drawn()));
         }
     }
 
@@ -202,16 +204,7 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
         "network_source",
         "scc",
         networkEndpoint,
-        new EnergyInfo(
-            "scc:network",
-            "network_source",
-            "NetworkEnergySource",
-            false,
-            true,
-            false,
-            false,
-            false,
-            null),
+        new EnergyInfo("scc:network", "network_source", "NetworkEnergySource", false, true, false, false, false, null),
         false,
         0,
         true);
@@ -654,7 +647,8 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
                 lastPublish = Long.MIN_VALUE;
             }
             tickPower(now);
-            boolean publishNow = rescan || lastPublish == Long.MIN_VALUE || now - lastPublish >= PUBLISH_EVERY
+            boolean publishNow = rescan || lastPublish == Long.MIN_VALUE
+                || now - lastPublish >= PUBLISH_EVERY
                 || now < lastPublish;
             if (publishNow) {
                 publish(now, rescan || lastPublish == Long.MIN_VALUE);
@@ -708,8 +702,7 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
         }
         if (hasCharging) {
             if (now % 5L == 0L) {
-                long left = budget == UNLIMITED_BUDGET ? (Long.MAX_VALUE / 4L)
-                    : Math.max(0L, budget - used);
+                long left = budget == UNLIMITED_BUDGET ? (Long.MAX_VALUE / 4L) : Math.max(0L, budget - used);
                 if (left > 0L) {
                     ChargeResult charged = chargePlayers(left);
                     drawnPerTick += charged.drawn;
@@ -787,7 +780,8 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
                     continue;
                 }
                 TileEntity tile = worldObj.getTileEntity(site.x(), site.y(), site.z());
-                if (tile instanceof TileEntityCalculatorController && ((TileEntityCalculatorController) tile).isOnline()) {
+                if (tile instanceof TileEntityCalculatorController
+                    && ((TileEntityCalculatorController) tile).isOnline()) {
                     return true;
                 }
             }
@@ -835,10 +829,18 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
             if (entry == null || entry.endpoint() == null) {
                 continue;
             }
-            stored = saturatedAdd(stored, Math.max(0L, entry.endpoint()
-                .stored()));
-            capacity = saturatedAdd(capacity, Math.max(0L, entry.endpoint()
-                .capacity()));
+            stored = saturatedAdd(
+                stored,
+                Math.max(
+                    0L,
+                    entry.endpoint()
+                        .stored()));
+            capacity = saturatedAdd(
+                capacity,
+                Math.max(
+                    0L,
+                    entry.endpoint()
+                        .capacity()));
         }
         return new long[] { stored, capacity };
     }
@@ -1054,11 +1056,8 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
                         true));
                 continue;
             }
-            DistributorEndpointFactory.Probe probe = DistributorEndpointFactory.probe(
-                tile,
-                blockName,
-                meta,
-                idFor(pos, blockName, meta));
+            DistributorEndpointFactory.Probe probe = DistributorEndpointFactory
+                .probe(tile, blockName, meta, idFor(pos, blockName, meta));
             if (probe == null) {
                 skippedRows.add(
                     new DistributorRow(
@@ -1174,17 +1173,14 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
             }
         });
         for (RawHit hit : hits) {
-            DistributorEndpointFactory.Probe probe = DistributorEndpointFactory.probe(
-                hit.tile,
-                hit.blockName,
-                hit.meta,
-                idFor(hit.pos, hit.blockName, hit.meta));
+            DistributorEndpointFactory.Probe probe = DistributorEndpointFactory
+                .probe(hit.tile, hit.blockName, hit.meta, idFor(hit.pos, hit.blockName, hit.meta));
             if (probe == null) {
                 continue;
             }
             int loss = lossTo(hit.dim, hit.pos.x, hit.pos.y, hit.pos.z, range, currentDim);
-            String blockKey = "block:" + probe.blockId() + "@" + hit.dim + ":" + hit.pos.x + ":" + hit.pos.y + ":"
-                + hit.pos.z;
+            String blockKey = "block:" + probe
+                .blockId() + "@" + hit.dim + ":" + hit.pos.x + ":" + hit.pos.y + ":" + hit.pos.z;
             DistributorEndpoint endpoint = new DistributorEndpoint(
                 blockKey,
                 "type:" + probe.typeId,
@@ -1343,8 +1339,8 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
             if (dim == currentDim && tx == xCoord && ty == yCoord && tz == zCoord) {
                 continue;
             }
-            if (range >= 0 && (Math.abs(tx - xCoord) > range || Math.abs(ty - yCoord) > range
-                || Math.abs(tz - zCoord) > range)) {
+            if (range >= 0
+                && (Math.abs(tx - xCoord) > range || Math.abs(ty - yCoord) > range || Math.abs(tz - zCoord) > range)) {
                 continue;
             }
             if (ty < 0 || ty > 255) {
@@ -1532,7 +1528,8 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
         syncedMaxTargets = DistributorConfig.maxTargets(tier());
         int cost = (int) Math.min(
             Integer.MAX_VALUE,
-            (long) DistributorConfig.baseCost() + (long) DistributorConfig.targetCost() * (targets.size() + sourceCount()));
+            (long) DistributorConfig.baseCost()
+                + (long) DistributorConfig.targetCost() * (targets.size() + sourceCount()));
         powerCostSynced = Math.max(0, cost);
         linkCountSynced = links.size();
         excludedCountSynced = excluded.size();
@@ -1662,7 +1659,8 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
         if ((row.check & 0xFFFF) != (check & 0xFFFF)) {
             return false;
         }
-        if (row.linkedRow || row.status == DistributorRow.ST_OWN || row.status == DistributorRow.ST_UNLOADED
+        if (row.linkedRow || row.status == DistributorRow.ST_OWN
+            || row.status == DistributorRow.ST_UNLOADED
             || row.status == DistributorRow.ST_RANGE) {
             return false;
         }

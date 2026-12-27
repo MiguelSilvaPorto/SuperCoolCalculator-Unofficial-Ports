@@ -18,7 +18,8 @@ public final class DistributorLang {
     }
 
     private static void load(String lang) {
-        InputStream stream = DistributorLang.class.getResourceAsStream("/assets/" + DistributorMod.MODID + "/lang/" + lang + ".lang");
+        InputStream stream = DistributorLang.class
+            .getResourceAsStream("/assets/" + DistributorMod.MODID + "/lang/" + lang + ".lang");
         if (stream == null) {
             return;
         }

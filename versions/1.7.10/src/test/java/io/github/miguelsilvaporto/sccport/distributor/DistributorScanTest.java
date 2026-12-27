@@ -83,7 +83,8 @@ class DistributorScanTest {
         }
     }
 
-    public static final class TileEntityNoEnergy extends TileEntity {}
+    public static final class TileEntityNoEnergy extends TileEntity {
+    }
 
     @AfterEach
     void resetRules() {
@@ -115,7 +116,13 @@ class DistributorScanTest {
         TileEntityStellarDistributor tile = new TileEntityStellarDistributor(SccTier.BASIC);
         world.putTile(0, 64, 0, DistributorBlocks.block(SccTier.BASIC), 0, tile);
         tile.setInventorySlotContents(0, new ItemStack(TierItems.RANGE_UPGRADE, 1));
-        world.putTile(1, 64, 0, DistributorBlocks.block(SccTier.RED_DWARF), 0, new TileEntityStellarDistributor(SccTier.RED_DWARF));
+        world.putTile(
+            1,
+            64,
+            0,
+            DistributorBlocks.block(SccTier.RED_DWARF),
+            0,
+            new TileEntityStellarDistributor(SccTier.RED_DWARF));
         world.putTile(2, 64, 0, TEST_BLOCK, 0, new TileEntityNoEnergy());
         world.putTile(3, 64, 0, TEST_BLOCK, 0, new TileEntityMachine());
         world.putTile(4, 64, 0, TEST_BLOCK, 0, new TileEntityEnergyCell());
@@ -134,8 +141,14 @@ class DistributorScanTest {
         assertEquals(3, countStatus(tile, DistributorRow.ST_LIMIT), "the three furthest machines are over limit");
         assertEquals(1, countStatus(tile, DistributorRow.ST_EXCLUDED), "the excluded block stays listed");
         assertEquals(0, countStatus(tile, DistributorRow.ST_OWN), "own blocks are not listed in area mode");
-        assertEquals(0, countStatus(tile, DistributorRow.ST_NO_FE), "blocks with no energy capability are not listed in area mode");
-        assertEquals(21, tile.shown().size());
+        assertEquals(
+            0,
+            countStatus(tile, DistributorRow.ST_NO_FE),
+            "blocks with no energy capability are not listed in area mode");
+        assertEquals(
+            21,
+            tile.shown()
+                .size());
         assertEquals(560, tile.powerCost(), "4 FE/t + 0.1 FE/t per supplied (16) block");
 
         DistributorRow near = rowAt(tile, 3, 64, 0);
@@ -151,15 +164,19 @@ class DistributorScanTest {
         DistributorRow battery = rowAt(tile, 4, 64, 0);
         assertNotNull(battery);
         assertEquals(DistributorRow.ST_BATTERY, battery.status);
-        assertTrue(battery.reason.toLowerCase()
-            .contains("battery"), battery.reason);
+        assertTrue(
+            battery.reason.toLowerCase()
+                .contains("battery"),
+            battery.reason);
 
         DistributorRow excluded = rowAt(tile, 5, 64, 0);
         assertNotNull(excluded);
         assertEquals(DistributorRow.ST_EXCLUDED, excluded.status);
         assertTrue(excluded.canToggleExclude());
-        assertTrue(excluded.reason.toLowerCase()
-            .contains("excluded"), excluded.reason);
+        assertTrue(
+            excluded.reason.toLowerCase()
+                .contains("excluded"),
+            excluded.reason);
 
         DistributorRow furthest = rowAt(tile, 20, 64, 0);
         assertNotNull(furthest);
@@ -178,7 +195,10 @@ class DistributorScanTest {
         assertEquals(32, client.range(), "range comes from the module stack synced on the server");
         assertEquals(16, client.feTargets());
         assertTrue(client.overLimit());
-        assertEquals(21, client.shown().size());
+        assertEquals(
+            21,
+            client.shown()
+                .size());
         assertEquals(DistributorRow.STATE_NO_MODULE, client.state());
         assertEquals(560, client.powerCost());
         assertEquals(1, client.excludedCount());
@@ -226,7 +246,13 @@ class DistributorScanTest {
         TileEntityStellarDistributor tile = new TileEntityStellarDistributor(SccTier.BASIC);
         world.putTile(0, 64, 0, DistributorBlocks.block(SccTier.BASIC), 0, tile);
         tile.setInventorySlotContents(0, new ItemStack(TierItems.RANGE_UPGRADE, 1));
-        world.putTile(1, 64, 0, DistributorBlocks.block(SccTier.BASIC), 0, new TileEntityStellarDistributor(SccTier.BASIC));
+        world.putTile(
+            1,
+            64,
+            0,
+            DistributorBlocks.block(SccTier.BASIC),
+            0,
+            new TileEntityStellarDistributor(SccTier.BASIC));
         world.putTile(2, 64, 0, TEST_BLOCK, 0, new TileEntityNoEnergy());
         world.putTile(3, 64, 0, TEST_BLOCK, 0, new TileEntityMachine());
         world.putTile(4, 64, 0, TEST_BLOCK, 0, new TileEntityEnergyCell());
@@ -246,7 +272,10 @@ class DistributorScanTest {
         assertEquals(6, tile.linkCount());
         tile.updateEntity();
         assertEquals(2, tile.feTargets(), "machine and linked battery are supplied");
-        assertEquals(6, tile.shown().size());
+        assertEquals(
+            6,
+            tile.shown()
+                .size());
         for (DistributorRow row : tile.shown()) {
             assertTrue(row.linkedRow);
             assertTrue(row.canUnlink(), "every linked row has its x button");
@@ -259,8 +288,9 @@ class DistributorScanTest {
         DistributorRow batteryRow = rowAt(tile, battery.x, battery.y, battery.z);
         assertEquals(DistributorRow.ST_SUPPLIED, batteryRow.status, "a linked battery is a consumer, never drained");
         assertEquals(3, batteryRow.linkIndex);
-        assertFalse(batteryRow.reason.toLowerCase()
-            .contains("kept out"));
+        assertFalse(
+            batteryRow.reason.toLowerCase()
+                .contains("kept out"));
         assertEquals(DistributorRow.ST_UNLOADED, rowAt(tile, unloaded.x, unloaded.y, unloaded.z).status);
         assertEquals(DistributorRow.ST_RANGE, rowAt(tile, outOfRange.x, 64, 0).status);
 
@@ -308,8 +338,9 @@ class DistributorScanTest {
         assertEquals("never", tile.cycleBlockRuleForRow(index, machineRow.check));
         tile.updateEntity();
         assertEquals(DistributorRow.ST_IGNORED, rowAt(tile, 3, 64, 0).status);
-        assertTrue(rowAt(tile, 3, 64, 0).reason.toLowerCase()
-            .contains("player chose never"));
+        assertTrue(
+            rowAt(tile, 3, 64, 0).reason.toLowerCase()
+                .contains("player chose never"));
         assertEquals(DistributorRow.ST_IGNORED, rowAt(tile, 4, 64, 0).status);
         assertEquals("auto", tile.cycleBlockRuleForRow(index, machineRow.check));
         tile.updateEntity();
@@ -334,9 +365,7 @@ class DistributorScanTest {
         DistributorPos linked = new DistributorPos(0, 3, 64, 0);
         tile.addLink(linked);
         DistributorConfig.policy()
-            .setClassRuleForBlock(
-                "block:" + row.blockName + ":" + row.meta,
-                EnergyPolicy.ClassRule.NEVER);
+            .setClassRuleForBlock("block:" + row.blockName + ":" + row.meta, EnergyPolicy.ClassRule.NEVER);
         tile.updateEntity();
         DistributorRow linkedNever = rowAt(tile, 3, 64, 0);
         assertEquals(DistributorRow.ST_IGNORED, linkedNever.status);
@@ -362,8 +391,8 @@ class DistributorScanTest {
         assertNotNull(machineProbe);
         assertEquals("block:test:machine:2", machineProbe.ruleBlockKey());
         assertTrue(
-            io.github.miguelsilvaporto.sccport.processing.DistributorClassifier
-                .classify(new io.github.miguelsilvaporto.sccport.processing.DistributorEndpoint(
+            io.github.miguelsilvaporto.sccport.processing.DistributorClassifier.classify(
+                new io.github.miguelsilvaporto.sccport.processing.DistributorEndpoint(
                     "block:test:machine:2",
                     "type:" + machineProbe.typeId,
                     machineProbe.modId,
@@ -372,7 +401,9 @@ class DistributorScanTest {
                     machineProbe.info,
                     false,
                     0,
-                    false), new EnergyPolicy()) == io.github.miguelsilvaporto.sccport.processing.DistributorClassifier.Kind.MACHINE);
+                    false),
+                new EnergyPolicy())
+                == io.github.miguelsilvaporto.sccport.processing.DistributorClassifier.Kind.MACHINE);
 
         assertNull(DistributorEndpointFactory.probe(null, "test:x", 0, "id"));
         assertNull(DistributorEndpointFactory.probe(new TileEntityNoEnergy(), "test:none", 0, "id"));

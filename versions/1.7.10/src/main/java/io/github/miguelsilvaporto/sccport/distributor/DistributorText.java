@@ -57,14 +57,15 @@ public final class DistributorText {
             key = "scc.gui.distributor.reason.linked";
         } else if (lower.contains("battery")) {
             key = "scc.gui.distributor.reason.battery";
-        } else if (lower.contains("small buffer") || lower.contains("own buffer") || lower.contains("not a battery")
+        } else if (lower.contains("small buffer") || lower.contains("own buffer")
+            || lower.contains("not a battery")
             || lower.contains("machine")) {
-            key = "scc.gui.distributor.reason.machine";
-        } else if (lower.contains("decide")) {
-            key = "scc.gui.distributor.reason.alone";
-        } else {
-            return "";
-        }
+                key = "scc.gui.distributor.reason.machine";
+            } else if (lower.contains("decide")) {
+                key = "scc.gui.distributor.reason.alone";
+            } else {
+                return "";
+            }
         String translated = StatCollector.translateToLocal(key);
         return translated == null || translated.equals(key) ? "" : translated;
     }

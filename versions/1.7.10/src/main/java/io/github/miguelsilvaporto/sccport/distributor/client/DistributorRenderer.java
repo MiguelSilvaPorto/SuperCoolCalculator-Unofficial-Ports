@@ -34,9 +34,8 @@ public final class DistributorRenderer implements ISimpleBlockRenderingHandler {
         { 4.0D, 5.0D, 6.0D, 9.0D } };
 
     static {
-        double[][] full = { { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D },
-            { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D },
-            { 0.0D, 0.0D, 16.0D, 16.0D } };
+        double[][] full = { { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D },
+            { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D }, { 0.0D, 0.0D, 16.0D, 16.0D } };
         for (int i = 0; i < FRAME_UVS.length; i++) {
             FRAME_UVS[i] = full;
         }
@@ -109,24 +108,13 @@ public final class DistributorRenderer implements ISimpleBlockRenderingHandler {
         IIcon core = block.iconCore(active);
         IIcon[] frameIcons = { bottom, top, side, side, side, side };
         for (int i = 0; i < FRAME_BOXES.length; i++) {
-            BlockModelRenderer.drawBox(
-                tessellator,
-                ox,
-                oy,
-                oz,
-                FRAME_BOXES[i],
-                FRAME_UVS[i],
-                frameIcons,
-                2,
-                shaded,
-                brightness);
+            BlockModelRenderer
+                .drawBox(tessellator, ox, oy, oz, FRAME_BOXES[i], FRAME_UVS[i], frameIcons, 2, shaded, brightness);
         }
         IIcon[] coreIcons = { core, core, core, core, core, core };
         int fullBright = 0xF000F0;
-        BlockModelRenderer
-            .drawBox(tessellator, ox, oy, oz, CAP_BOX, CAP_UVS, coreIcons, 2, shaded, fullBright);
-        BlockModelRenderer
-            .drawBox(tessellator, ox, oy, oz, SPIKE_BOX, SPIKE_UVS, coreIcons, 2, shaded, fullBright);
+        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, CAP_BOX, CAP_UVS, coreIcons, 2, shaded, fullBright);
+        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, SPIKE_BOX, SPIKE_UVS, coreIcons, 2, shaded, fullBright);
         if (brightness >= 0) {
             tessellator.setBrightness(brightness);
         }

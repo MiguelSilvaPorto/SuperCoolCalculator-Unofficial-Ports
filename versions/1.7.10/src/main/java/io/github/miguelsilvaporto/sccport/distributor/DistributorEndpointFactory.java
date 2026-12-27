@@ -66,8 +66,7 @@ public final class DistributorEndpointFactory {
         }
         String name = blockName == null || blockName.isEmpty() ? tile.getClass()
             .getName() : blockName;
-        String modId = modId(name, tile)
-            .toLowerCase(Locale.ROOT);
+        String modId = modId(name, tile).toLowerCase(Locale.ROOT);
         String typeId = "";
         String className = hierarchy(tile.getClass());
 
@@ -83,7 +82,8 @@ public final class DistributorEndpointFactory {
             className = (hierarchy(tile.getClass()) + " " + metaClass).trim();
             String lower = (className + " " + typeId + " " + name).toLowerCase(Locale.ROOT);
             boolean batteryClass = DistributorClassifier.isBatteryClassName(lower)
-                || DistributorClassifier.isNamedStorage(typeId) || DistributorClassifier.isNamedStorage(className);
+                || DistributorClassifier.isNamedStorage(typeId)
+                || DistributorClassifier.isNamedStorage(className);
             boolean multiBlockController = !batteryClass && lower.contains("multiblockbase");
             EuMachine.Reflective machine = new EuMachine.Reflective(tile, null);
             long voltage = machine.maxVoltage();
@@ -109,13 +109,15 @@ public final class DistributorEndpointFactory {
         // and ignored names so a cable is shown as a battery and a wireless hatch is left alone.
         String lower = (className + " " + name).toLowerCase(Locale.ROOT);
         boolean gtLook = lower.contains("basemetatileentity") || lower.contains("basemetapipeentity")
-            || lower.contains("mte") || lower.startsWith("gregtech:");
+            || lower.contains("mte")
+            || lower.startsWith("gregtech:");
         if (gtLook) {
             boolean cable = lower.contains("cable") || lower.contains("pipe");
             boolean wireless = DistributorClassifier.isIgnoredName(
                 new EnergyInfo(name + ":" + meta, typeId, className, false, false, false, false, false, null));
             boolean storage = DistributorClassifier.isBatteryClassName(lower)
-                || DistributorClassifier.isNamedStorage(typeId) || DistributorClassifier.isNamedStorage(className);
+                || DistributorClassifier.isNamedStorage(typeId)
+                || DistributorClassifier.isNamedStorage(className);
             if (cable || wireless || storage) {
                 typeId = tile.getClass()
                     .getName();
@@ -163,9 +165,10 @@ public final class DistributorEndpointFactory {
         if (split > 0) {
             return blockName.substring(0, split);
         }
-        String name = tile == null ? "" : tile.getClass()
-            .getName()
-            .toLowerCase(Locale.ROOT);
+        String name = tile == null ? ""
+            : tile.getClass()
+                .getName()
+                .toLowerCase(Locale.ROOT);
         if (name.contains("gregtech")) {
             return "gregtech";
         }

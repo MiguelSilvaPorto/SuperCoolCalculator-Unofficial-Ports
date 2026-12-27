@@ -32,8 +32,7 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
     private final boolean sideInCapacity;
 
     private RfEnergyEndpoint(Object tile, ForgeDirection side, ForgeDirection[] sides, String id, Kind kind,
-        Method receive, Method extract, Method stored, Method capacity, boolean sideInStored,
-        boolean sideInCapacity) {
+        Method receive, Method extract, Method stored, Method capacity, boolean sideInStored, boolean sideInCapacity) {
         this.tile = tile;
         this.side = side == null ? ForgeDirection.UNKNOWN : side;
         this.sides = sides;

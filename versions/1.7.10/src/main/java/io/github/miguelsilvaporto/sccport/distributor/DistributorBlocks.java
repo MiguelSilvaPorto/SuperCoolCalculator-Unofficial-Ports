@@ -1,13 +1,11 @@
 package io.github.miguelsilvaporto.sccport.distributor;
 
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemBlock;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
@@ -57,7 +55,8 @@ public final class DistributorBlocks {
             block.setCreativeTab(tab);
             block.setHarvestLevel("pickaxe", 1);
         }
-        GameRegistry.registerTileEntity(TileEntityStellarDistributor.class, DistributorMod.MODID + ":stellar_distributor");
+        GameRegistry
+            .registerTileEntity(TileEntityStellarDistributor.class, DistributorMod.MODID + ":stellar_distributor");
     }
 
     public static boolean isDistributor(Block block) {

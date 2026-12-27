@@ -831,10 +831,7 @@ class DistributorEngineTest {
         assertEquals(0L, hv.storedEu);
         assertEquals(lvCost + mvCost, deliveredFe, "cost is rounded up at 3.6 FE per EU");
         assertEquals(32L + 128L, 500000L - buffer.storedEu(), "the battery buffer paid exactly what the machines got");
-        assertEquals(
-            lvCost + mvCost,
-            engine.lastDrawn(),
-            "the network pays what was received at the rate, rounded up");
+        assertEquals(lvCost + mvCost, engine.lastDrawn(), "the network pays what was received at the rate, rounded up");
 
         // Even a huge budget never pushes more than one voltage*amperage packet per tick per machine.
         lv.burn();
@@ -1092,11 +1089,14 @@ class DistributorEngineTest {
         assertEquals(96L, smallSource.stored);
         assertEquals(3L, smallTarget.stored);
         assertEquals(4L, small.lastDrawn());
-        assertEquals(0L, small.tick(
-            Arrays.asList(
-                new DistributorEndpoint("block:loss-src-small", "type:loss-src", smallSource, sourceInfo, false),
-                smallMachine),
-            1L), "1 FE at 25 % loss rounds down to nothing");
+        assertEquals(
+            0L,
+            small.tick(
+                Arrays.asList(
+                    new DistributorEndpoint("block:loss-src-small", "type:loss-src", smallSource, sourceInfo, false),
+                    smallMachine),
+                1L),
+            "1 FE at 25 % loss rounds down to nothing");
     }
 
     @Test
@@ -1105,15 +1105,14 @@ class DistributorEngineTest {
         EnergyInfo machineInfo = machineInfo("mod:press", "mod:press", "mod.Press", true);
         for (int percent = 0; percent <= 100; percent += 25) {
             FakeEndpoint source = new FakeEndpoint("level-src-" + percent, EnergyEndpoint.Kind.BATTERY, 1000L, 1000L);
-            FakeEndpoint machine = new FakeEndpoint("level-machine-" + percent, EnergyEndpoint.Kind.MACHINE, percent, 100L);
+            FakeEndpoint machine = new FakeEndpoint(
+                "level-machine-" + percent,
+                EnergyEndpoint.Kind.MACHINE,
+                percent,
+                100L);
             List<DistributorEndpoint> list = Arrays.asList(
                 new DistributorEndpoint("block:level-src-" + percent, "type:src", source, sourceInfo, false),
-                new DistributorEndpoint(
-                    "block:level-machine-" + percent,
-                    "type:press",
-                    machine,
-                    machineInfo,
-                    false));
+                new DistributorEndpoint("block:level-machine-" + percent, "type:press", machine, machineInfo, false));
             DistributorEngine engine = new DistributorEngine(new EnergyPolicy());
             long delivered = engine.tick(list, 1000L);
             assertEquals(100L - percent, delivered, "partial fill at " + percent + "%");
@@ -1221,7 +1220,11 @@ class DistributorEngineTest {
                 DistributorClassifier.Kind.MACHINE,
                 DistributorClassifier.classify(machineEntry, policy),
                 "machine kind at " + percent + "% fill");
-            FakeEndpoint battery = new FakeEndpoint("fill-battery-" + percent, EnergyEndpoint.Kind.BATTERY, percent, 100000L);
+            FakeEndpoint battery = new FakeEndpoint(
+                "fill-battery-" + percent,
+                EnergyEndpoint.Kind.BATTERY,
+                percent,
+                100000L);
             DistributorEndpoint batteryEntry = endpoint(
                 "block:fill-battery-" + percent,
                 "type:cell",
@@ -1246,12 +1249,7 @@ class DistributorEngineTest {
                 100000L);
             List<DistributorEndpoint> list = Arrays.asList(
                 new DistributorEndpoint("block:loop-src-" + percent, "type:src", source, cell, false),
-                new DistributorEndpoint(
-                    "block:loop-machine-" + percent,
-                    "type:buffer",
-                    machine,
-                    twoWayMachine,
-                    false));
+                new DistributorEndpoint("block:loop-machine-" + percent, "type:buffer", machine, twoWayMachine, false));
             DistributorEngine engine = new DistributorEngine(new EnergyPolicy());
             engine.setIncludeBatteries(true);
             long expected = Math.min(5000L, 100000L - beforeMachine);
@@ -1312,10 +1310,11 @@ class DistributorEngineTest {
         long[] amperages = { 1L, 2L, 4L, 16L };
         int[] losses = { 0, 10, 25 };
         EnergyInfo sourceInfo = storageInfo("thermal:energy_cell", "thermal:energy_cell", "Cell");
-        EnergyInfo machineInfo = EnergyInfo.builder(
-            "gregtech:MTEHatchEnergy",
-            "gregtech:energy_hatch",
-            "gregtech.api.metatileentity.implementations.MTEHatchEnergy")
+        EnergyInfo machineInfo = EnergyInfo
+            .builder(
+                "gregtech:MTEHatchEnergy",
+                "gregtech:energy_hatch",
+                "gregtech.api.metatileentity.implementations.MTEHatchEnergy")
             .receive(true)
             .extract(false)
             .build();
@@ -1361,9 +1360,7 @@ class DistributorEngineTest {
                     assertTrue(
                         taken >= minimum,
                         voltage + "V " + amps + "A loss " + loss + ": took " + taken + " < " + minimum);
-                    assertTrue(
-                        engine.lastDrawn() >= minimum,
-                        "lastDrawn " + engine.lastDrawn() + " < " + minimum);
+                    assertTrue(engine.lastDrawn() >= minimum, "lastDrawn " + engine.lastDrawn() + " < " + minimum);
                 }
             }
         }
@@ -1396,7 +1393,11 @@ class DistributorEngineTest {
     void machineBufferStaysFullThroughStrongestRecipeWithOverclocks() {
         long[][] specs = { { 32L, 1L }, { 128L, 2L }, { 512L, 4L }, { 2048L, 16L } };
         EnergyInfo sourceInfo = storageInfo("thermal:energy_cell", "thermal:energy_cell", "Cell");
-        EnergyInfo machineInfo = machineInfo("gregtech:MTEBasicMachine", "gregtech:basicmachine", "MTEBasicMachine", true);
+        EnergyInfo machineInfo = machineInfo(
+            "gregtech:MTEBasicMachine",
+            "gregtech:basicmachine",
+            "MTEBasicMachine",
+            true);
         for (long[] spec : specs) {
             long voltage = spec[0];
             long amps = spec[1];
@@ -1407,7 +1408,11 @@ class DistributorEngineTest {
             EuEnergyEndpoint endpoint = new EuEnergyEndpoint(machine, "gt:burn-" + voltage, 360L);
             long costPerTick = endpoint.feForEu(burn);
             long sourceStore = costPerTick * 200L;
-            FakeEndpoint source = new FakeEndpoint("burn-src-" + voltage, EnergyEndpoint.Kind.BATTERY, sourceStore, sourceStore);
+            FakeEndpoint source = new FakeEndpoint(
+                "burn-src-" + voltage,
+                EnergyEndpoint.Kind.BATTERY,
+                sourceStore,
+                sourceStore);
             List<DistributorEndpoint> list = Arrays.asList(
                 new DistributorEndpoint("block:burn-src-" + voltage, "type:src", source, sourceInfo, false),
                 new DistributorEndpoint("block:burn-" + voltage, "type:gt", endpoint, machineInfo, false));
@@ -1432,13 +1437,7 @@ class DistributorEngineTest {
         FakeEndpoint[] machines = new FakeEndpoint[500];
         for (int i = 0; i < 500; i++) {
             machines[i] = new FakeEndpoint("many-" + i, EnergyEndpoint.Kind.MACHINE, 1000L, 1000L);
-            list.add(
-                new DistributorEndpoint(
-                    "block:many-" + i,
-                    "type:press",
-                    machines[i],
-                    machineInfo,
-                    false));
+            list.add(new DistributorEndpoint("block:many-" + i, "type:press", machines[i], machineInfo, false));
         }
         DistributorEngine engine = new DistributorEngine(new EnergyPolicy());
         long totalCalls = 0L;
@@ -1457,9 +1456,7 @@ class DistributorEngineTest {
         assertTrue(
             totalCalls < 1000L + 29L * 250L,
             "500 full machines must not be asked every tick, calls=" + totalCalls);
-        assertTrue(
-            maxAfterFirst <= 300L,
-            "full targets are spread over ticks, worst tick=" + maxAfterFirst);
+        assertTrue(maxAfterFirst <= 300L, "full targets are spread over ticks, worst tick=" + maxAfterFirst);
     }
 
     @Test
@@ -1481,7 +1478,8 @@ class DistributorEngineTest {
             { "IC2:cesu", "ic2:cesu", "ic2.core.block.wiring.TileEntityElectricCESU" },
             { "IC2:mfe", "ic2:mfe", "ic2.core.block.wiring.TileEntityElectricMFE" },
             { "IC2:mfsu", "ic2:mfsu", "ic2.core.block.wiring.TileEntityElectricMFSU" },
-            { "Railcraft:engine_iron", "railcraft:engine_iron", "mods.railcraft.common.blocks.machine.beta.TileEngineIron" },
+            { "Railcraft:engine_iron", "railcraft:engine_iron",
+                "mods.railcraft.common.blocks.machine.beta.TileEngineIron" },
             { "BuildCraft|Energy:engineWood", "buildcraft:engineWood", "buildcraft.energy.TileEngineWood" },
             { "ThermalExpansion:Cell", "thermalexpansion:cell", "cofh.thermalexpansion.block.cell.TileCell" } };
         for (String[] each : batteries) {
@@ -1493,8 +1491,9 @@ class DistributorEngineTest {
             assertEquals(DistributorClassifier.Kind.BATTERY, DistributorClassifier.classify(entry, policy), each[2]);
         }
 
-        String[][] machines = { { "gregtech:MTEHatchEnergy", "gregtech:hatch_energy",
-            "gregtech.api.metatileentity.implementations.MTEHatchEnergy", "false" },
+        String[][] machines = {
+            { "gregtech:MTEHatchEnergy", "gregtech:hatch_energy",
+                "gregtech.api.metatileentity.implementations.MTEHatchEnergy", "false" },
             { "gregtech:MTEBasicMachineWithRecipe", "gregtech:basicmachine",
                 "gregtech.api.metatileentity.implementations.MTEBasicMachineWithRecipe", "false" },
             { "EnderIO:sagmill", "enderio:sagmill", "crazypants.enderio.machine.sagmill.TileSagMill", "true" },
@@ -1516,13 +1515,25 @@ class DistributorEngineTest {
             assertEquals(DistributorClassifier.Kind.MACHINE, DistributorClassifier.classify(entry, policy), each[2]);
         }
 
-        EnergyInfo ignored = EnergyInfo.builder("fluxnetworks:fluxplug", "fluxnetworks:fluxplug",
-            "sonar.fluxnetworks.common.tileentity.TileFluxPlug").receive(true).extract(true).build();
+        EnergyInfo ignored = EnergyInfo
+            .builder(
+                "fluxnetworks:fluxplug",
+                "fluxnetworks:fluxplug",
+                "sonar.fluxnetworks.common.tileentity.TileFluxPlug")
+            .receive(true)
+            .extract(true)
+            .build();
         assertEquals(
             DistributorClassifier.Kind.IGNORED,
             DistributorClassifier.classify(endpoint("block:flux", "type:flux", ep, ignored, false), policy));
-        EnergyInfo wireless = EnergyInfo.builder("gregtech:MTEWirelessEnergy", "gregtech:wireless_energy",
-            "gregtech.common.tileentities.hatch.MTEWirelessEnergy").receive(true).extract(true).build();
+        EnergyInfo wireless = EnergyInfo
+            .builder(
+                "gregtech:MTEWirelessEnergy",
+                "gregtech:wireless_energy",
+                "gregtech.common.tileentities.hatch.MTEWirelessEnergy")
+            .receive(true)
+            .extract(true)
+            .build();
         assertEquals(
             DistributorClassifier.Kind.IGNORED,
             DistributorClassifier.classify(endpoint("block:wireless", "type:wireless", ep, wireless, true), policy),
@@ -1542,8 +1553,12 @@ class DistributorEngineTest {
         FakeEndpoint source = new FakeEndpoint("rules-src", EnergyEndpoint.Kind.BATTERY, 1000L, 1000L);
         FakeEndpoint target = new FakeEndpoint("rules-target", EnergyEndpoint.Kind.MACHINE, 0L, 1000L);
         List<DistributorEndpoint> list = Arrays.asList(
-            new DistributorEndpoint("block:rules-src", "type:src", source,
-                storageInfo("thermal:energy_cell", "cell", "Cell"), false),
+            new DistributorEndpoint(
+                "block:rules-src",
+                "type:src",
+                source,
+                storageInfo("thermal:energy_cell", "cell", "Cell"),
+                false),
             linkedNever,
             new DistributorEndpoint("block:rules-target", "type:press", target, press, false));
         assertEquals(0L, engine.tick(list, 1000L), "a never rule wins even for a linked block");
@@ -1583,7 +1598,9 @@ class DistributorEngineTest {
             machineInfo("mod:machine", "mod:machine", "mod.Machine", true),
             false);
         DistributorEngine engine = new DistributorEngine(policy);
-        assertEquals(0L, engine.tick(Arrays.asList(networkEntry, batteryEntry, machineEntry), 0L),
+        assertEquals(
+            0L,
+            engine.tick(Arrays.asList(networkEntry, batteryEntry, machineEntry), 0L),
             "with batteries off the battery entry is a source, not a consumer");
         assertEquals(1000L, network.stored);
         assertEquals(0L, battery.stored);

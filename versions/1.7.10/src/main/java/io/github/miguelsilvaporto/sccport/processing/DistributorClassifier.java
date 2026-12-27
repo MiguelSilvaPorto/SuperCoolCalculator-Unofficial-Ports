@@ -29,8 +29,7 @@ public final class DistributorClassifier {
     public static final String TAG_NEVER = "scc:distributor_never";
 
     private static final String[] MACHINE_STORAGE_CLASSES = { "titanium.component.energy.energystoragecomponent",
-        "justdirethings.common.capabilities.machineenergystorage",
-        "ftbstuffnthings.capabilities.emittingenergy" };
+        "justdirethings.common.capabilities.machineenergystorage", "ftbstuffnthings.capabilities.emittingenergy" };
 
     /**
      * Words that make a block a machine even when its name mentions a buffer/storage. "metatileentity"
@@ -49,11 +48,11 @@ public final class DistributorClassifier {
     private static final String[] STORAGE_WORDS = { "battery", "batteries", "batterybox", "battery_buffer",
         "batterybuffer", "cell", "cells", "powercell", "energycell", "capacitor", "capacitorbank", "capbank",
         "accumulator", "accumulators", "energycube", "energy_cube", "induction", "flux_storage", "fluxstorage",
-        "energystorage", "energy_storage", "powerstorage", "power_storage", "energycore", "energy_core",
-        "energypylon", "energy_pylon", "powerbank", "power_bank", "energybank", "energy_bank", "lapotronic",
-        "supercapacitor", "mfe", "mfesu", "mfsu", "cesu", "batbox", "bat_box", "generator", "dynamo",
-        "transformer", "mtecable", "gtppmtcable", "enginebase", "engineiron", "enginestone", "enginewood",
-        "enginecreative", "steamengine", "combustionengine", "stirlingengine", "photovoltaic", "solarpanel" };
+        "energystorage", "energy_storage", "powerstorage", "power_storage", "energycore", "energy_core", "energypylon",
+        "energy_pylon", "powerbank", "power_bank", "energybank", "energy_bank", "lapotronic", "supercapacitor", "mfe",
+        "mfesu", "mfsu", "cesu", "batbox", "bat_box", "generator", "dynamo", "transformer", "mtecable", "gtppmtcable",
+        "enginebase", "engineiron", "enginestone", "enginewood", "enginecreative", "steamengine", "combustionengine",
+        "stirlingengine", "photovoltaic", "solarpanel" };
 
     /** Entry points of other energy networks: never fed nor linked (like the original ignored tag). */
     private static final String[] IGNORED_WORDS = { "fluxplug", "fluxpoint", "fluxaccessor", "quantumentangloporter",
@@ -61,12 +60,12 @@ public final class DistributorClassifier {
         "wireless_dynamo", "wireless_energy" };
 
     /** Generators/batteries that must never be fed by default. */
-    private static final String[] BATTERY_CLASS_WORDS = { "batterybuffer", "mtebasicbatterybuffer",
-        "mtelapotronic", "lapotronic", "supercapacitor", "mtetransformer", "mtecable", "gtppmtcable", "capbank",
-        "tilecapbank", "energycell", "tilecell", "mtehatchdynamo", "mtedynamo", "dynamoh", "generator",
-        "combustiongenerator", "stirlinggenerator", "zombiegenerator", "photovoltaic", "tileengine", "enginebase",
-        "engineiron", "enginestone", "enginewood", "enginecreative", "tileentityelectricbatbox",
-        "tileentityelectriccesu", "tileentityelectricmfe", "tileentityelectricmfsu", "tileentitychargepad" };
+    private static final String[] BATTERY_CLASS_WORDS = { "batterybuffer", "mtebasicbatterybuffer", "mtelapotronic",
+        "lapotronic", "supercapacitor", "mtetransformer", "mtecable", "gtppmtcable", "capbank", "tilecapbank",
+        "energycell", "tilecell", "mtehatchdynamo", "mtedynamo", "dynamoh", "generator", "combustiongenerator",
+        "stirlinggenerator", "zombiegenerator", "photovoltaic", "tileengine", "enginebase", "engineiron", "enginestone",
+        "enginewood", "enginecreative", "tileentityelectricbatbox", "tileentityelectriccesu", "tileentityelectricmfe",
+        "tileentityelectricmfsu", "tileentitychargepad" };
 
     /** Things that must never be touched even when linked (wireless hatches, other networks). */
     private static final String[] NEVER_WORDS = {};
@@ -117,7 +116,8 @@ public final class DistributorClassifier {
         if (isMachineStorage(info) || isKnownMachineName(info)) {
             return Kind.MACHINE;
         }
-        if (isNamedStorage(info.blockId) || isNamedStorage(info.typeId) || isNamedStorage(info.className)
+        if (isNamedStorage(info.blockId) || isNamedStorage(info.typeId)
+            || isNamedStorage(info.className)
             || isBatteryClassName(info.className)) {
             return Kind.BATTERY;
         }
@@ -332,7 +332,8 @@ public final class DistributorClassifier {
         if (info.sameSidesBothWays && isSmallBuffer(entry.endpoint)) {
             return "small buffer machine - not a battery";
         }
-        if (isNamedStorage(info.blockId) || isNamedStorage(info.typeId) || isNamedStorage(info.className)
+        if (isNamedStorage(info.blockId) || isNamedStorage(info.typeId)
+            || isNamedStorage(info.className)
             || isBatteryClassName(info.className)) {
             if (feed) {
                 return "battery included - fed";

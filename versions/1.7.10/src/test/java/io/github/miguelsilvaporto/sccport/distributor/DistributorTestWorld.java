@@ -15,11 +15,11 @@ import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.WorldSettings;
-import foreign.test.DistributorTestBlocks;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.ChunkProviderServer;
 
+import foreign.test.DistributorTestBlocks;
 import sun.misc.Unsafe;
 
 /** Minimal world for distributor scan, tick and drop tests: loaded chunks never load new ones. */
@@ -106,6 +106,7 @@ final class DistributorTestWorld extends World {
     ChunkProviderServer provider() {
         return chunkProvider;
     }
+
     void loadChunk(int cx, int cz) {
         long key = chunkKey(cx, cz);
         if (chunks.containsKey(Long.valueOf(key))) {

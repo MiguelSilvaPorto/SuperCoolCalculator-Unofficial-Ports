@@ -48,8 +48,7 @@ public final class DistributorClientState {
     }
 
     public static boolean pinnedRange(TileEntityStellarDistributor tile) {
-        return tile != null
-            && matches(hasPinnedRange, pinnedRangeDim, pinnedRangeX, pinnedRangeY, pinnedRangeZ, tile);
+        return tile != null && matches(hasPinnedRange, pinnedRangeDim, pinnedRangeX, pinnedRangeY, pinnedRangeZ, tile);
     }
 
     public static void togglePinnedLinks(TileEntityStellarDistributor tile) {
@@ -83,7 +82,10 @@ public final class DistributorClientState {
     }
 
     private static boolean matches(boolean flag, int dim, int x, int y, int z, TileEntityStellarDistributor tile) {
-        return flag && tile != null && tile.xCoord == x && tile.yCoord == y && tile.zCoord == z
+        return flag && tile != null
+            && tile.xCoord == x
+            && tile.yCoord == y
+            && tile.zCoord == z
             && dimension(tile) == dim;
     }
 

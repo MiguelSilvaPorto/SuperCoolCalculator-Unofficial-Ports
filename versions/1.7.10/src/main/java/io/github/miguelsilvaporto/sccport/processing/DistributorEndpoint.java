@@ -24,16 +24,24 @@ public final class DistributorEndpoint {
 
     public DistributorEndpoint(String blockKey, String typeKey, EnergyEndpoint endpoint, EnergyInfo info,
         boolean linked, int loss) {
-        this(blockKey, typeKey, modFromBlockId(info == null ? null : info.blockId), endpoint, info, linked, loss, false);
+        this(
+            blockKey,
+            typeKey,
+            modFromBlockId(info == null ? null : info.blockId),
+            endpoint,
+            info,
+            linked,
+            loss,
+            false);
     }
 
-    public DistributorEndpoint(String blockKey, String typeKey, String modKey, EnergyEndpoint endpoint,
-        EnergyInfo info, boolean linked) {
+    public DistributorEndpoint(String blockKey, String typeKey, String modKey, EnergyEndpoint endpoint, EnergyInfo info,
+        boolean linked) {
         this(blockKey, typeKey, modKey, endpoint, info, linked, 0, false);
     }
 
-    public DistributorEndpoint(String blockKey, String typeKey, String modKey, EnergyEndpoint endpoint,
-        EnergyInfo info, boolean linked, int loss, boolean networkSource) {
+    public DistributorEndpoint(String blockKey, String typeKey, String modKey, EnergyEndpoint endpoint, EnergyInfo info,
+        boolean linked, int loss, boolean networkSource) {
         this(blockKey, typeKey, modKey, null, endpoint, info, linked, loss, networkSource);
     }
 

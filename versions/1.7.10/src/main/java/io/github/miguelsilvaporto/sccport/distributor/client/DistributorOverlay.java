@@ -98,27 +98,42 @@ public final class DistributorOverlay {
     private List<Spot> collectSpots(Minecraft mc, World world, int playerDim) {
         List<Spot> spots = new ArrayList<Spot>();
         if (DistributorClientState.hasOpen && DistributorClientState.openDim == playerDim) {
-            Spot spot = new Spot(DistributorClientState.openDim, DistributorClientState.openX,
-                DistributorClientState.openY, DistributorClientState.openZ);
+            Spot spot = new Spot(
+                DistributorClientState.openDim,
+                DistributorClientState.openX,
+                DistributorClientState.openY,
+                DistributorClientState.openZ);
             spot.beams = true;
             spot.range = true;
             spots.add(spot);
         }
         if (DistributorClientState.hasPinnedLinks && DistributorClientState.pinnedLinksDim == playerDim) {
-            Spot spot = find(spots, DistributorClientState.pinnedLinksX, DistributorClientState.pinnedLinksY,
+            Spot spot = find(
+                spots,
+                DistributorClientState.pinnedLinksX,
+                DistributorClientState.pinnedLinksY,
                 DistributorClientState.pinnedLinksZ);
             if (spot == null) {
-                spot = new Spot(playerDim, DistributorClientState.pinnedLinksX, DistributorClientState.pinnedLinksY,
+                spot = new Spot(
+                    playerDim,
+                    DistributorClientState.pinnedLinksX,
+                    DistributorClientState.pinnedLinksY,
                     DistributorClientState.pinnedLinksZ);
                 spots.add(spot);
             }
             spot.beams = true;
         }
         if (DistributorClientState.hasPinnedRange && DistributorClientState.pinnedRangeDim == playerDim) {
-            Spot spot = find(spots, DistributorClientState.pinnedRangeX, DistributorClientState.pinnedRangeY,
+            Spot spot = find(
+                spots,
+                DistributorClientState.pinnedRangeX,
+                DistributorClientState.pinnedRangeY,
                 DistributorClientState.pinnedRangeZ);
             if (spot == null) {
-                spot = new Spot(playerDim, DistributorClientState.pinnedRangeX, DistributorClientState.pinnedRangeY,
+                spot = new Spot(
+                    playerDim,
+                    DistributorClientState.pinnedRangeX,
+                    DistributorClientState.pinnedRangeY,
                     DistributorClientState.pinnedRangeZ);
                 spots.add(spot);
             }
@@ -239,8 +254,10 @@ public final class DistributorOverlay {
                 tessellator.setColorRGBA_F(r, g, b, alpha);
                 tessellator.addVertexWithUV((sx - nx * width) - 0, sy - ny * width, sz - nz * width, 0, 0);
                 tessellator.addVertexWithUV(sx + nx * width, sy + ny * width, sz + nz * width, 0, 0);
-                tessellator.addVertexWithUV(ex + nx * width * 0.7D, ey + ny * width * 0.7D, ez + nz * width * 0.7D, 0, 0);
-                tessellator.addVertexWithUV(ex - nx * width * 0.7D, ey - ny * width * 0.7D, ez - nz * width * 0.7D, 0, 0);
+                tessellator
+                    .addVertexWithUV(ex + nx * width * 0.7D, ey + ny * width * 0.7D, ez + nz * width * 0.7D, 0, 0);
+                tessellator
+                    .addVertexWithUV(ex - nx * width * 0.7D, ey - ny * width * 0.7D, ez - nz * width * 0.7D, 0, 0);
                 drawn++;
             }
             tessellator.draw();
@@ -250,8 +267,7 @@ public final class DistributorOverlay {
         }
     }
 
-    private static void drawRange(TileEntityStellarDistributor tile, int range, double camX, double camY,
-        double camZ) {
+    private static void drawRange(TileEntityStellarDistributor tile, int range, double camX, double camY, double camZ) {
         long time = Minecraft.getSystemTime();
         double pulse = 0.55D + 0.45D * Math.sin(time * 0.0035D);
         float alpha = (float) (0.24D + 0.22D * pulse);

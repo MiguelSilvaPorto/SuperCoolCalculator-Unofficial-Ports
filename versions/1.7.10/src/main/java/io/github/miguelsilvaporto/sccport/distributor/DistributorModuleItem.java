@@ -8,11 +8,11 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
-
 /** FE, Source and Charging modules of the Stellar Distributor; stackable to 16 like the original. */
 public class DistributorModuleItem extends Item {
 
     public enum Kind {
+
         FE("fe_module", "scc.tip.fe_module"),
         SOURCE("source_module", "scc.tip.source_module"),
         CHARGING("charging_module", "scc.tip.charging_module");
@@ -58,9 +58,7 @@ public class DistributorModuleItem extends Item {
             tooltip.add(EnumChatFormatting.GRAY + tip);
         }
         if (kind == Kind.SOURCE) {
-            tooltip.add(
-                EnumChatFormatting.DARK_RED
-                    + StatCollector.translateToLocal("scc.tip.source_module.requires"));
+            tooltip.add(EnumChatFormatting.DARK_RED + StatCollector.translateToLocal("scc.tip.source_module.requires"));
         }
     }
 

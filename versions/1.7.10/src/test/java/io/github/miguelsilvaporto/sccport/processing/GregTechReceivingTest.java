@@ -84,10 +84,17 @@ class GregTechReceivingTest {
             RfEnergyBridge.newTile(StorageTier.BASIC), RfEnergyBridge.newTile(StorageTier.RED_DWARF),
             RfEnergyBridge.newTile(StorageTier.SINGULARITY) };
         for (TileEntity tile : tiles) {
-            assertTrue(tile instanceof IEnergyReceiver, tile.getClass().getName());
+            assertTrue(
+                tile instanceof IEnergyReceiver,
+                tile.getClass()
+                    .getName());
             IEnergyReceiver receiver = (IEnergyReceiver) tile;
             for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
-                assertTrue(receiver.canConnectEnergy(side), tile.getClass().getName() + " side " + side);
+                assertTrue(
+                    receiver.canConnectEnergy(side),
+                    tile.getClass()
+                        .getName() + " side "
+                        + side);
             }
             assertTrue(receiver.getMaxEnergyStored(ForgeDirection.UP) > 0);
         }
@@ -187,7 +194,9 @@ class GregTechReceivingTest {
         assertEquals(capacity, first);
         assertEquals(0, receiver.receiveEnergy(ForgeDirection.DOWN, 1, false));
         assertEquals(capacity, receiver.getEnergyStored(ForgeDirection.UP));
-        assertFalse(basic.energyStore().unlimited());
+        assertFalse(
+            basic.energyStore()
+                .unlimited());
 
         TileEntityStarQuarry quarry = new TileEntityStarQuarry();
         IEnergyReceiver quarryReceiver = (IEnergyReceiver) quarry;

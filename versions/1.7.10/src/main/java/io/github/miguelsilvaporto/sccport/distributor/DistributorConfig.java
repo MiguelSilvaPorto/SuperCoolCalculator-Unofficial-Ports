@@ -106,7 +106,8 @@ public final class DistributorConfig {
             0,
             Integer.MAX_VALUE,
             "Cost per supplied block in hundredths of FE per tick (10 = 0.1 FE/t).");
-        lossFree = config.getInt("distLossFree", CATEGORY_DISTRIBUTOR, 16, 0, 10000, "Free distance in blocks (no loss).");
+        lossFree = config
+            .getInt("distLossFree", CATEGORY_DISTRIBUTOR, 16, 0, 10000, "Free distance in blocks (no loss).");
         lossStep = config.getInt(
             "distLossStep",
             CATEGORY_DISTRIBUTOR,
@@ -115,7 +116,13 @@ public final class DistributorConfig {
             10000,
             "Every this many blocks beyond distLossFree adds 1% loss.");
         lossMax = clampPercent(
-            config.getInt("distLossMax", CATEGORY_DISTRIBUTOR, 10, 0, 90, "Maximum distance loss inside a dimension (%)."));
+            config.getInt(
+                "distLossMax",
+                CATEGORY_DISTRIBUTOR,
+                10,
+                0,
+                90,
+                "Maximum distance loss inside a dimension (%)."));
         infiniteLoss = clampPercent(
             config.getInt(
                 "distInfiniteLoss",
@@ -237,7 +244,8 @@ public final class DistributorConfig {
         if (value.equals("always battery") || value.equals("battery") || value.equals("source")) {
             return EnergyPolicy.ClassRule.BATTERY;
         }
-        if (value.equals("never") || value.equals("always never") || value.equals("ignore")
+        if (value.equals("never") || value.equals("always never")
+            || value.equals("ignore")
             || value.equals("ignored")) {
             return EnergyPolicy.ClassRule.NEVER;
         }
