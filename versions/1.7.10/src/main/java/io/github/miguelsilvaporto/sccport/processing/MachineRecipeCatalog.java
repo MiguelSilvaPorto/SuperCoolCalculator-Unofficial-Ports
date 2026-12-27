@@ -8,7 +8,10 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -16,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class MachineRecipeCatalog {
 
     private static final ConcurrentHashMap<String, MachineRecipeIndex> CACHE = new ConcurrentHashMap<String, MachineRecipeIndex>();
+    private static final ConcurrentHashMap<String, List<TaughtRecipe>> TAUGHT = new ConcurrentHashMap<String, List<TaughtRecipe>>();
     private static final ConcurrentHashMap<String, Integer> BUILDS = new ConcurrentHashMap<String, Integer>();
     private static volatile Map<String, Object> gregTechMaps;
 
@@ -39,23 +43,43 @@ public final class MachineRecipeCatalog {
     }
 
     private static MachineRecipeIndex build(String machineType) {
+        return MachineRecipeIndex.of(taughtRecipesFor(machineType));
+    }
+
+    /** All machine recipes of one type as order models, built once. */
+    public static List<TaughtRecipe> taughtRecipesFor(String machineType) {
+        if (machineType == null || machineType.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<TaughtRecipe> cached = TAUGHT.get(machineType);
+        if (cached != null) {
+            return cached;
+        }
+        List<TaughtRecipe> built = TAUGHT.computeIfAbsent(machineType, MachineRecipeCatalog::readTaught);
+        return built == null ? Collections.<TaughtRecipe>emptyList() : built;
+    }
+
+    private static List<TaughtRecipe> readTaught(String machineType) {
         try {
             if (FurnaceMachineTarget.TYPE.equals(machineType)) {
-                return MachineRecipeIndex.of(MachineRecipeSource.furnaceRecipes());
+                return new ArrayList<TaughtRecipe>(MachineRecipeSource.furnaceRecipes());
             }
             if (Ae2InscriberTarget.MACHINE_TYPE.equals(machineType)) {
-                return MachineRecipeIndex.of(Ae2InscriberRecipes.recipes());
+                return new ArrayList<TaughtRecipe>(Ae2InscriberRecipes.recipes());
             }
             if (machineType.startsWith("gregtech:")) {
+                if (GregTechRecipes.isAssemblyLineType(machineType)) {
+                    return new ArrayList<TaughtRecipe>(GregTechRecipes.assemblyLineRecipes(machineType));
+                }
                 Object map = gregTechMaps().get(machineType);
                 if (map != null) {
-                    return MachineRecipeIndex.of(GregTechRecipes.recipes(map));
+                    return new ArrayList<TaughtRecipe>(GregTechRecipes.recipes(map));
                 }
             }
         } catch (Throwable ignored) {
             // optional mod recipe registries must never break an order
         }
-        return MachineRecipeIndex.empty();
+        return Collections.emptyList();
     }
 
     private static Map<String, Object> gregTechMaps() {
@@ -99,6 +123,7 @@ public final class MachineRecipeCatalog {
     /** Drops every cached index (server start/stop, tests). */
     public static void clear() {
         CACHE.clear();
+        TAUGHT.clear();
         BUILDS.clear();
         gregTechMaps = null;
     }

@@ -4,16 +4,47 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Latest server snapshot per Processing Calculator window. Contains no client-only classes. */
 public final class ProcessingClientState {
+
+    /** One resolved multiblock part shown by the Info tab. */
+    public static final class StructurePart {
+
+        public final String role;
+        public final int number;
+        public final int x;
+        public final int y;
+        public final int z;
+        public final boolean usable;
+        public final boolean me;
+        public final boolean voided;
+        public final boolean crafting;
+
+        StructurePart(String role, int number, int x, int y, int z, boolean usable, boolean me, boolean voided,
+            boolean crafting) {
+            this.role = role == null ? "" : role;
+            this.number = number;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.usable = usable;
+            this.me = me;
+            this.voided = voided;
+            this.crafting = crafting;
+        }
+    }
 
     public static final class Snapshot {
 
@@ -22,6 +53,9 @@ public final class ProcessingClientState {
         private final int facing;
         private final String targetBlock;
         private final String machineType;
+        private final String structureBlock;
+        private final String structureState;
+        private final List<StructurePart> structureParts;
         private final RecipeBook visibleRecipes;
         private final int activeSlot;
         private final boolean working;
@@ -50,6 +84,28 @@ public final class ProcessingClientState {
             this.facing = copy.getInteger("facing");
             this.targetBlock = copy.getString("targetBlock");
             this.machineType = copy.getString("machineType");
+            this.structureBlock = copy.getString("structureBlock");
+            this.structureState = copy.getString("structureState");
+            List<StructurePart> parts = new ArrayList<StructurePart>();
+            NBTTagList partTags = copy.getTagList("structureParts", 10);
+            for (int i = 0; i < partTags.tagCount(); i++) {
+                NBTTagCompound one = partTags.getCompoundTagAt(i);
+                if (one == null) {
+                    continue;
+                }
+                parts.add(
+                    new StructurePart(
+                        one.getString("role"),
+                        one.getInteger("number"),
+                        one.getInteger("x"),
+                        one.getInteger("y"),
+                        one.getInteger("z"),
+                        one.getBoolean("usable"),
+                        one.getBoolean("me"),
+                        one.getBoolean("voided"),
+                        one.getBoolean("crafting")));
+            }
+            this.structureParts = Collections.unmodifiableList(parts);
             this.visibleRecipes = new RecipeBook();
             if (copy.hasKey("recipes", 9)) {
                 NBTTagCompound holder = new NBTTagCompound();
@@ -90,6 +146,18 @@ public final class ProcessingClientState {
 
         public String machineType() {
             return machineType;
+        }
+
+        public String structureBlock() {
+            return structureBlock == null ? "" : structureBlock;
+        }
+
+        public String structureState() {
+            return structureState == null ? "" : structureState;
+        }
+
+        public List<StructurePart> structureParts() {
+            return structureParts == null ? Collections.<StructurePart>emptyList() : structureParts;
         }
 
         public RecipeBook recipes() {
@@ -185,7 +253,22 @@ public final class ProcessingClientState {
         }
     }
 
+    /** Cached answer of the look-at HUD probe for one block position. */
+    public static final class Probe {
+
+        public final String roleId;
+        public final int number;
+        public final String stateKey;
+
+        Probe(String roleId, int number, String stateKey) {
+            this.roleId = roleId == null ? "" : roleId;
+            this.number = number;
+            this.stateKey = stateKey == null ? "" : stateKey;
+        }
+    }
+
     private static final Map<Key, Snapshot> STATES = new ConcurrentHashMap<Key, Snapshot>();
+    private static final Map<Key, Probe> PROBES = new ConcurrentHashMap<Key, Probe>();
 
     private ProcessingClientState() {}
 
@@ -218,5 +301,26 @@ public final class ProcessingClientState {
 
     public static void clear() {
         STATES.clear();
+        PROBES.clear();
+    }
+
+    public static void putProbe(int dimension, int x, int y, int z, String roleId, int number, String stateKey) {
+        PROBES.put(new Key(dimension, x, y, z), new Probe(roleId, number, stateKey));
+    }
+
+    public static Probe probe(World world, int x, int y, int z) {
+        if (world == null) {
+            return null;
+        }
+        int dimension = world.provider == null ? 0 : world.provider.dimensionId;
+        return PROBES.get(new Key(dimension, x, y, z));
+    }
+
+    public static Probe probe(int dimension, int x, int y, int z) {
+        return PROBES.get(new Key(dimension, x, y, z));
+    }
+
+    public static void removeProbe(int dimension, int x, int y, int z) {
+        PROBES.remove(new Key(dimension, x, y, z));
     }
 }

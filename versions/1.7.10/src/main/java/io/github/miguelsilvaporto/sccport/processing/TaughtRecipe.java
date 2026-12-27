@@ -43,6 +43,8 @@ public final class TaughtRecipe {
     private final ItemKey specialItem;
     private final int gtEut;
     private final int gtDuration;
+    /** GregTech recipe special value: positive coil heat, -200 cleanroom. 0 when unknown. */
+    private final int gtSpecialValue;
     private final Map<ItemKey, Long> consumed;
     private final List<ItemKey> toolKeys;
     private final long selfPerRun;
@@ -83,6 +85,27 @@ public final class TaughtRecipe {
         List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
         List<RecipeFluid> fluidOutputs, boolean reversed, ItemKey circuit, ItemKey specialItem, int gtEut,
         int gtDuration) {
+        this(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            circuit,
+            specialItem,
+            gtEut,
+            gtDuration,
+            0);
+    }
+
+    public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
+        List<RecipeFluid> fluidOutputs, boolean reversed, ItemKey circuit, ItemKey specialItem, int gtEut,
+        int gtDuration, int gtSpecialValue) {
         if (id == null || id.trim()
             .isEmpty()) {
             id = "recipe";
@@ -157,6 +180,7 @@ public final class TaughtRecipe {
         this.specialItem = specialItem;
         this.gtEut = gtEut;
         this.gtDuration = gtDuration;
+        this.gtSpecialValue = gtSpecialValue;
         Map<ItemKey, Long> consumedMap = new LinkedHashMap<ItemKey, Long>();
         Set<ItemKey> tools = new LinkedHashSet<ItemKey>();
         for (RecipeIngredient ingredient : copy) {
@@ -263,6 +287,32 @@ public final class TaughtRecipe {
     /** Recipe duration read from GregTech, or -1 for a recipe not converted from a GT map. */
     public int gtDuration() {
         return gtDuration;
+    }
+
+    /** GregTech recipe special value (positive coil heat, -200 cleanroom), 0 when not set. */
+    public int gtSpecialValue() {
+        return gtSpecialValue;
+    }
+
+    /** True when the recipe needs a cleanroom (GregTech special value -200). */
+    public boolean needsCleanroom() {
+        return gtSpecialValue == -200;
+    }
+
+    /** True when the recipe asks for a minimum coil heat (positive special value). */
+    public boolean needsCoilHeat() {
+        return gtSpecialValue > 0;
+    }
+
+    /** Consumed ingredients in recipe slot order, duplicates kept (never merged or sorted). */
+    public List<RecipeIngredient> consumedIngredients() {
+        List<RecipeIngredient> result = new ArrayList<RecipeIngredient>();
+        for (RecipeIngredient ingredient : ingredients) {
+            if (!ingredient.isTool()) {
+                result.add(ingredient);
+            }
+        }
+        return result;
     }
 
     public long consumedPerRun(ItemKey key) {

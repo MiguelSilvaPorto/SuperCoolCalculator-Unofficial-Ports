@@ -1,6 +1,7 @@
 package gregtech.test;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.tileentity.TileEntity;
@@ -9,6 +10,9 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTankInfo;
 import net.minecraftforge.fluids.IFluidHandler;
+
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Test stand-in for a GregTech multiblock controller, input/output buses and hatches. */
 public class FakeMultiTile extends TileEntity {
@@ -20,9 +24,31 @@ public class FakeMultiTile extends TileEntity {
         return meta;
     }
 
+    /** Tile entity wrapper around one hatch/bus meta, for controller-or-hatch resolution tests. */
+    public static final class FakePartTile extends TileEntity {
+
+        public Object meta;
+
+        public FakePartTile(Object meta) {
+            this.meta = meta;
+        }
+
+        public Object getMetaTileEntity() {
+            return meta;
+        }
+    }
+
     public static final class FakeRecipeMap {
 
-        public final String unlocalizedName = "gt.recipe.chemical_reactor";
+        public final String unlocalizedName;
+
+        public FakeRecipeMap() {
+            this("gt.recipe.chemical_reactor");
+        }
+
+        public FakeRecipeMap(String unlocalizedName) {
+            this.unlocalizedName = unlocalizedName;
+        }
     }
 
     public static final class FakeMultiMeta extends InventoryBasic {
@@ -32,7 +58,14 @@ public class FakeMultiTile extends TileEntity {
         public final ArrayList<Object> mInputHatches = new ArrayList<Object>();
         public final ArrayList<Object> mOutputHatches = new ArrayList<Object>();
         public final ArrayList<Object> mEnergyHatches = new ArrayList<Object>();
+        public final ArrayList<Object> mExoticEnergyHatches = new ArrayList<Object>();
+        public final ArrayList<Object> mMaintenanceHatches = new ArrayList<Object>();
+        public final ArrayList<Object> mDataAccessHatches = new ArrayList<Object>();
+        public final ArrayList<Object> mDualInputHatches = new ArrayList<Object>();
+        public final List<Object> availableRecipeMaps = new ArrayList<Object>();
         public boolean mMachine = true;
+        public int mUpdate;
+        public boolean mStructureChanged;
         public int mProgresstime;
         public int mMaxProgresstime;
         public boolean hasMaintenanceChecks;
@@ -40,11 +73,62 @@ public class FakeMultiTile extends TileEntity {
         public int idealStatus = 6;
         public boolean allowedToWork = true;
         public long storedEu = 12345L;
+        public int machineMode;
+        public boolean supportsMachineModeSwitch;
+        public int parallel = 1;
+        public int heatingCapacity = Integer.MIN_VALUE;
+        public Object cleanroomReference;
+        public int maxInputVoltage;
+        public int maxInputEu;
+        public int maxInputAmps = 2;
         private final FakeRecipeMap map;
 
         public FakeMultiMeta() {
             super("fake_multi", false, 2);
             map = new FakeRecipeMap();
+            availableRecipeMaps.add(map);
+        }
+
+        public int getMachineMode() {
+            return machineMode;
+        }
+
+        public void setMachineMode(int mode) {
+            if (supportsMachineModeSwitch && mode >= 0 && mode < availableRecipeMaps.size()) {
+                machineMode = mode;
+            }
+        }
+
+        public boolean supportsMachineModeSwitch() {
+            return supportsMachineModeSwitch;
+        }
+
+        public String getMachineModeName(int mode) {
+            return "mode-" + mode;
+        }
+
+        public List<Object> getAvailableRecipeMaps() {
+            return availableRecipeMaps;
+        }
+
+        public int getTrueParallel() {
+            return parallel;
+        }
+
+        public int getHeatingCapacity() {
+            return heatingCapacity;
+        }
+
+        public int getMaxInputVoltage() {
+            return maxInputVoltage;
+        }
+
+        public int getMaxInputEu() {
+            return maxInputEu;
+        }
+
+        public int getMaxInputAmps() {
+            return maxInputAmps;
         }
 
         public Object getRecipeMap() {
@@ -68,8 +152,13 @@ public class FakeMultiTile extends TileEntity {
         }
     }
 
+
     public static class FakeBus extends InventoryBasic {
 
+        public final ArrayList<Object> watchers = new ArrayList<Object>();
+        public ItemKey blockedKey;
+        public boolean failWrites;
+        public net.minecraft.item.ItemStack filterStack;
         private final int normalSlots;
         private final boolean selectableCircuit;
 
@@ -94,12 +183,35 @@ public class FakeMultiTile extends TileEntity {
         public int normalSlots() {
             return normalSlots;
         }
+
+        public net.minecraft.item.ItemStack getFilter() {
+            return filterStack;
+        }
+
+        public boolean allowPutStack(Object base, int slot, ForgeDirection side, net.minecraft.item.ItemStack stack) {
+            if (failWrites || blockedKey == null || stack == null) {
+                return !failWrites;
+            }
+            return !blockedKey.matches(stack);
+        }
+
+        @Override
+        public void setInventorySlotContents(int index, net.minecraft.item.ItemStack stack) {
+            if (failWrites) {
+                return;
+            }
+            super.setInventorySlotContents(index, stack);
+        }
     }
 
     public static final class FakeHatch extends InventoryBasic implements IFluidHandler {
 
+        public final ArrayList<Object> watchers = new ArrayList<Object>();
         public final int capacity;
         public FluidStack fluid;
+        public FluidKey lockedFluid;
+        public boolean failRealFill;
+        public boolean canStore = true;
 
         public FakeHatch(int capacity) {
             super("fake_hatch", false, 1);
@@ -116,6 +228,12 @@ public class FakeMultiTile extends TileEntity {
                 return 0;
             }
             if (fluid != null && fluid.getFluid() != resource.getFluid()) {
+                return 0;
+            }
+            if (lockedFluid != null && (resource.getFluid() != lockedFluid.getFluid())) {
+                return 0;
+            }
+            if (doFill && failRealFill) {
                 return 0;
             }
             int have = fluid == null ? 0 : fluid.amount;
@@ -165,6 +283,20 @@ public class FakeMultiTile extends TileEntity {
         @Override
         public boolean canDrain(ForgeDirection from, Fluid fluid) {
             return true;
+        }
+
+        public boolean canStoreFluid(FluidStack stack) {
+            if (!canStore || stack == null || stack.getFluid() == null) {
+                return false;
+            }
+            if (lockedFluid != null && stack.getFluid() != lockedFluid.getFluid()) {
+                return false;
+            }
+            return fluid == null || fluid.getFluid() == stack.getFluid();
+        }
+
+        public FluidStack getFilter() {
+            return lockedFluid == null ? null : testFluidStack(lockedFluid.getFluid(), 1);
         }
 
         @Override

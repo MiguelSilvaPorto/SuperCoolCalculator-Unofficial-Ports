@@ -38,11 +38,16 @@ public final class ProcessingCalculatorMenu extends Container {
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlotToContainer(new Slot(player.inventory, col + row * 9 + 9, 8 + col * 18, INV_Y + row * 18));
+                addSlotToContainer(
+                    new Slot(
+                        player.inventory,
+                        col + row * 9 + 9,
+                        ProcessingCalculatorLayout.SLOT_X + col * 18,
+                        INV_Y + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlotToContainer(new Slot(player.inventory, col, 8 + col * 18, HOTBAR_Y));
+            addSlotToContainer(new Slot(player.inventory, col, ProcessingCalculatorLayout.SLOT_X + col * 18, HOTBAR_Y));
         }
     }
 

@@ -19,6 +19,7 @@ import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.inventory.InventoryLargeChest;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
@@ -863,6 +864,39 @@ public class TileEntityProcessingCalculator extends TileEntity {
         tag.setString("targetBlock", targetBlockName());
         String machineType = targetMachineType();
         tag.setString("machineType", machineType == null ? "" : machineType);
+        MachineTarget front = machineInFront();
+        if (front instanceof StructuredTarget) {
+            StructuredTarget structured = (StructuredTarget) front;
+            String structureBlock = structured.structureBlockName();
+            String structureState = structured.structureStateKey();
+            tag.setString("structureBlock", structureBlock == null ? "" : structureBlock);
+            tag.setString("structureState", structureState == null ? "" : structureState);
+            NBTTagList parts = new NBTTagList();
+            List<StructuredTarget.StructureLine> lines = structured.structureLines();
+            if (lines != null) {
+                for (StructuredTarget.StructureLine line : lines) {
+                    if (line == null || line.role == null) {
+                        continue;
+                    }
+                    NBTTagCompound single = new NBTTagCompound();
+                    single.setString("role", line.role.id());
+                    single.setInteger("number", line.number);
+                    single.setInteger("x", line.x);
+                    single.setInteger("y", line.y);
+                    single.setInteger("z", line.z);
+                    single.setBoolean("usable", line.usable);
+                    single.setBoolean("me", line.me);
+                    single.setBoolean("voided", line.voided);
+                    single.setBoolean("crafting", line.crafting);
+                    parts.appendTag(single);
+                }
+            }
+            tag.setTag("structureParts", parts);
+        } else {
+            tag.setString("structureBlock", "");
+            tag.setString("structureState", "");
+            tag.setTag("structureParts", new NBTTagList());
+        }
         NBTTagCompound settingsTag = new NBTTagCompound();
         settings.writeToNBT(settingsTag);
         tag.setTag("settings", settingsTag);

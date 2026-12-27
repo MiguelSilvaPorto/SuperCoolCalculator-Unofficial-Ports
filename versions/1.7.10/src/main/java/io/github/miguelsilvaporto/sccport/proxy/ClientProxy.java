@@ -160,6 +160,7 @@ public class ClientProxy extends CommonProxy {
         SccWindowEvents.register();
         MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());
         MinecraftForge.EVENT_BUS.register(new StructureHintHud());
+        MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.client.MultiblockNumberHud());
     }
 
     @Override

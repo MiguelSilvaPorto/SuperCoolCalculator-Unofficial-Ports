@@ -187,7 +187,7 @@ class ProcessingResourceSafetyTest {
     }
 
     @Test
-    void brokenFormedMultiblockSalvagesEveryItemToolAndFluidOnce() {
+    void brokenFormedMultiblockPausesAndResumesWithConservation() {
         FakeMultiTile tile = readyMultiblock();
         MachineTarget target = TestMultiTarget.wrap(tile, "safe-multi");
         assertNotNull(target);
@@ -219,19 +219,34 @@ class ProcessingResourceSafetyTest {
         assertEquals(Integer.valueOf(500), Integer.valueOf(inputHatch.fluid.amount));
         assertEquals(1, countBus(inputBus, ingot));
 
-        // The formed structure breaks after producing its results: placed items, tool, input and
-        // produced outputs already in the buses/hatches all come back to storage exactly once.
-        FakeBus outputBus = (FakeBus) tile.meta.mOutputBusses.get(0);
-        FakeHatch outputHatch = (FakeHatch) tile.meta.mOutputHatches.get(0);
-        outputBus.setInventorySlotContents(0, stack(plate, 1));
-        outputHatch.setTankFluid(steam, 600);
+        // Breaking the formed structure pauses the order without losing loaded inputs or ghost.
         tile.meta.mMachine = false;
         engine.tick(Collections.singletonList(target));
-        assertEquals(ProcessingEngine.Status.FAILED_MACHINE_GONE, engine.status());
-        assertEquals(2L, store.count(key(ingot)));
+        assertTrue(engine.isActive(), "a broken structure pauses instead of failing the order");
+        assertEquals(ProcessingEngine.Status.WAITING_STALLED, engine.status());
+        assertTrue(engine.message().toLowerCase().contains("not_formed"));
+        assertEquals(1L, store.count(key(ingot)));
         assertEquals(1L, store.count(key(circuit)));
+        assertEquals(0L, store.count(key(plate)));
+        assertEquals(500L, fluids.getAmount(waterKey), "the loaded water stays in the hatch while paused");
+        assertEquals(0L, fluids.getAmount(FluidKey.of(steam, null)));
+        assertEquals(1, countBus(inputBus, ingot));
+        assertEquals(Integer.valueOf(500), Integer.valueOf(inputHatch.fluid.amount));
+
+        // Repaired machine consumes the loaded inputs and produces the outputs; exact conservation.
+        FakeBus outputBus = (FakeBus) tile.meta.mOutputBusses.get(0);
+        FakeHatch outputHatch = (FakeHatch) tile.meta.mOutputHatches.get(0);
+        tile.meta.mMachine = true;
+        inputBus.setInventorySlotContents(0, null);
+        inputHatch.fluid = null;
+        outputBus.setInventorySlotContents(0, stack(plate, 1));
+        outputHatch.setTankFluid(steam, 600);
+        engine.tick(Collections.singletonList(target));
+        assertEquals(ProcessingEngine.Status.DONE, engine.status(), engine.message());
+        assertEquals(1L, store.count(key(ingot)), "the consumed ingot became the plate, no duplication");
+        assertEquals(1L, store.count(key(circuit)), "stored circuit is untouched");
         assertEquals(1L, store.count(key(plate)));
-        assertEquals(1000L, fluids.getAmount(waterKey));
+        assertEquals(500L, fluids.getAmount(waterKey), "only the unloaded half of the water remains");
         assertEquals(600L, fluids.getAmount(FluidKey.of(steam, null)));
         assertNull(inputBus.getStackInSlot(0));
         assertNull(inputBus.getStackInSlot(inputBus.getCircuitSlot()));

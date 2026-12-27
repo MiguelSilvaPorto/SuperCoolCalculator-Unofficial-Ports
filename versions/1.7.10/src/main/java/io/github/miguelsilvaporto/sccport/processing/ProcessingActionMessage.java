@@ -41,6 +41,7 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int TOGGLE_FUEL_ITEM = 21;
     public static final int TOGGLE_FUEL_FLUID = 22;
     public static final int SET_SIDE = 23;
+    public static final int TOGGLE_REPEAT = 24;
 
     private int x;
     private int y;
@@ -146,6 +147,10 @@ public final class ProcessingActionMessage implements IMessage {
                 break;
             case TOGGLE_REVERSE:
                 settings.setReverseInsert(!settings.reverseInsert());
+                changed = true;
+                break;
+            case TOGGLE_REPEAT:
+                settings.setRepeatSame(!settings.repeatSame());
                 changed = true;
                 break;
             case ADJUST_BATCH: {

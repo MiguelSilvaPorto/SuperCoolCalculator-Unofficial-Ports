@@ -242,6 +242,14 @@ public interface MachineTarget {
         map.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + amount));
     }
 
+    static void addContentFluid(Map<FluidKey, Integer> map, FluidKey key, int amount) {
+        if (key == null || amount <= 0) {
+            return;
+        }
+        Integer current = map.get(key);
+        map.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + amount));
+    }
+
     /** True when the target can clear arbitrary leftovers from its input slots/fluids. */
     default boolean clearsLeftovers() {
         return false;

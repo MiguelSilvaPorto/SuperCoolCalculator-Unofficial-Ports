@@ -281,6 +281,15 @@ public final class MachineRecipeSource implements RecipeSource {
             return Collections.emptyList();
         }
         List<TaughtRecipe> result = new ArrayList<TaughtRecipe>();
+        for (String type : machineTypes) {
+            if (GregTechRecipes.isAssemblyLineType(type)) {
+                for (TaughtRecipe recipe : MachineRecipeCatalog.taughtRecipesFor(type)) {
+                    if (recipe != null && recipe.usable() && machineTypes.contains(recipe.machineType())) {
+                        result.add(recipe);
+                    }
+                }
+            }
+        }
         try {
             Class<?> maps = Class.forName("gregtech.api.recipe.RecipeMaps");
             for (java.lang.reflect.Field field : maps.getFields()) {
@@ -298,6 +307,9 @@ public final class MachineRecipeSource implements RecipeSource {
                 }
                 String machineType = GregTechRecipes.machineType(map);
                 if (machineType.isEmpty() || !machineTypes.contains(machineType)) {
+                    continue;
+                }
+                if (GregTechRecipes.isAssemblyLineMap(map)) {
                     continue;
                 }
                 for (TaughtRecipe recipe : GregTechRecipes.recipes(map)) {
