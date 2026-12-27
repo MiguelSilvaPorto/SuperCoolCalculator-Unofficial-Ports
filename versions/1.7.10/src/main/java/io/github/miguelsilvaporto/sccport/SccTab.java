@@ -30,7 +30,7 @@ public final class SccTab extends CreativeTabs {
         "star_core_yellow_star", "star_core_blue_giant", "star_core_neutron_star", "star_core_singularity",
         "omni_mining_upgrade", "stellar_drill", "stellar_blade", "stellar_bow", "stellar_exo_helmet",
         "stellar_exo_chestplate", "stellar_exo_leggings", "stellar_exo_boots", "star_anvil", "star_shield",
-        "stellar_module_clarity", "stellar_module_detox", "stellar_module_water_breathing", "stellar_module_star_sight",
+        "stellar_pocket", "stellar_module_clarity", "stellar_module_detox", "stellar_module_water_breathing", "stellar_module_star_sight",
         "stellar_module_vitality", "stellar_module_regeneration", "stellar_module_speed", "stellar_module_jump",
         "stellar_module_step_assist", "stellar_module_water_walk", "stellar_module_sharpness",
         "stellar_module_armor_breaker", "stellar_module_critical", "stellar_module_looting", "stellar_module_fortune",
@@ -40,7 +40,8 @@ public final class SccTab extends CreativeTabs {
         "starlight_lamp_singularity", "starlight_glass_red_dwarf", "starlight_glass_yellow_star",
         "starlight_glass_blue_giant", "starlight_glass_neutron_star", "starlight_glass_singularity",
         "starlight_path_red_dwarf", "starlight_path_yellow_star", "starlight_path_blue_giant",
-        "starlight_path_neutron_star", "starlight_path_singularity", "processing_calculator", "routing_module",
+        "starlight_path_neutron_star", "starlight_path_singularity", "energizing_socket",
+        "processing_calculator", "routing_module",
         "supply_module", "pattern_module", "calculation_crafter", "transfer_calculator", "wall_processing_calculator",
         "wall_transfer_calculator", "processing_calculator_red_dwarf", "calculation_crafter_red_dwarf",
         "transfer_calculator_red_dwarf", "wall_processing_calculator_red_dwarf", "wall_transfer_calculator_red_dwarf",
@@ -82,7 +83,7 @@ public final class SccTab extends CreativeTabs {
         "upgrade_neutron_star_to_singularity", "upgrade_basic_to_yellow_star", "upgrade_basic_to_blue_giant",
         "upgrade_basic_to_neutron_star", "upgrade_basic_to_singularity", "wireless_terminal",
         "wireless_crafting_terminal", "forge_overclock", "forge_regulator", "range_upgrade", "infinite_range_upgrade",
-        "dimensional_upgrade", "settings_card", "wrench", "network_tool" };
+        "dimensional_upgrade", "settings_card", "wrench", "network_tool", "portable_scanner", "design_brush" };
 
     private static final Map<String, Integer> PLACE = new HashMap<String, Integer>();
 

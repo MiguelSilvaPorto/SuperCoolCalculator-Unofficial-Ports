@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
@@ -14,6 +15,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.forge.AnvilLogic;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.ForgeConfig;
+import io.github.miguelsilvaporto.sccport.forge.ForgeMaterials;
 import io.github.miguelsilvaporto.sccport.forge.ForgeText;
 import io.github.miguelsilvaporto.sccport.forge.StarCoreItem;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
@@ -27,6 +29,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
 import io.github.miguelsilvaporto.sccport.tier.OmniMiningUpgradeItem;
+import io.github.miguelsilvaporto.sccport.tools.StellarPocket;
 
 /**
  * Star Anvil window adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -87,7 +90,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         int connectorX = guiLeft + ContainerStarAnvil.TOOL_X + 8;
         int connectorTop = guiTop + ContainerStarAnvil.TOOL_Y + 22;
         int connectorBottom = guiTop + ContainerStarAnvil.CORE_Y - 2;
-        boolean ready = AnvilLogic.canUpgrade(tool, addon);
+        boolean ready = canUpgrade(tool, addon);
         SccGui.rect(connectorX - 1, connectorTop, connectorX + 1, connectorBottom, SccGui.BORDER);
         if (ready) {
             SccGui.rect(connectorX - 1, connectorTop, connectorX + 1, connectorBottom, 0xFF000000 | rgb);
@@ -100,7 +103,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
             rgb,
             ready ? 0.75F : 0.25F);
         if (addon != null) {
-            int addonColor = AnvilLogic.canUpgrade(tool, addon) ? 0xFF000000 | rgb : 0xFF4A5568;
+            int addonColor = canUpgrade(tool, addon) ? 0xFF000000 | rgb : 0xFF4A5568;
             StarFx.glow(
                 guiLeft + ContainerStarAnvil.CORE_X + 8,
                 guiTop + ContainerStarAnvil.CORE_Y + 8,
@@ -123,7 +126,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
             }
         });
         upgrade.bounds(guiLeft + 6, guiTop + 98, 42, 14);
-        boolean canUpgrade = AnvilLogic.canUpgrade(tool, addon);
+        boolean canUpgrade = canUpgrade(tool, addon);
         upgrade.active(canUpgrade)
             .hidden(!canUpgrade)
             .tipLines(
@@ -184,6 +187,20 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         }
     }
 
+    private ItemStack[] mainInventory() {
+        return anvil.playerInventory() == null ? null : anvil.playerInventory().mainInventory;
+    }
+
+    private boolean creativePlayer() {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        return minecraft != null && minecraft.thePlayer != null && minecraft.thePlayer.capabilities != null
+            && minecraft.thePlayer.capabilities.isCreativeMode;
+    }
+
+    private boolean canUpgrade(ItemStack tool, ItemStack addon) {
+        return AnvilLogic.canUpgrade(tool, addon, mainInventory(), creativePlayer());
+    }
+
     private static io.github.miguelsilvaporto.sccport.gear.GearEffect.Kind kindOf(ItemStack tool) {
         return ((io.github.miguelsilvaporto.sccport.gear.StellarGearItem) tool.getItem()).kind();
     }
@@ -214,6 +231,43 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         }
         int left = guiLeft + 54;
         int right = guiLeft + xSize - 8;
+        if (StellarPocket.isPocket(tool)) {
+            int y = guiTop + 24;
+            text().text(
+                ForgeText.trf(
+                    "scc.pocket.anvil.title",
+                    "Stellar Pocket (%s / %s tools)",
+                    Integer.valueOf(StellarPocket.used(tool)),
+                    Integer.valueOf(StellarPocket.size(tool))),
+                left,
+                y,
+                right - left,
+                SccGui.ACCENT);
+            y += 12;
+            text().text(
+                ForgeText.tr(
+                    "scc.pocket.tip.upgrade",
+                    "More slots: Star Anvil with Star Shard + Stellar Steel Ingot (9 -> 18 -> 27)"),
+                left,
+                y,
+                right - left,
+                SccGui.MUTED);
+            y += 14;
+            text().text(
+                ForgeText.tr(
+                    "scc.pocket.anvil.need_template",
+                    "Put Star Shard or Stellar Steel Ingot in the lower slot."),
+                left,
+                y,
+                right - left,
+                SccGui.MUTED);
+            String pocketStatus = status(tool, addon);
+            if (!pocketStatus.isEmpty()) {
+                int statusColor = canUpgrade(tool, addon) ? SccGui.GOOD : SccGui.MUTED;
+                text().text(pocketStatus, guiLeft + 8, guiTop + 148, xSize - 16, statusColor);
+            }
+            return;
+        }
         if (!StellarGear.isGear(tool)) {
             font.drawSplitString(
                 ForgeText.tr(
@@ -346,12 +400,33 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
 
         String status = status(tool, addon);
         if (!status.isEmpty()) {
-            int statusColor = AnvilLogic.canUpgrade(tool, addon) ? SccGui.GOOD : SccGui.MUTED;
+            int statusColor = canUpgrade(tool, addon) ? SccGui.GOOD : SccGui.MUTED;
             text().text(status, guiLeft + 8, guiTop + 148, xSize - 16, statusColor);
         }
     }
 
-    private static String status(ItemStack tool, ItemStack addon) {
+    private String status(ItemStack tool, ItemStack addon) {
+        if (StellarPocket.isPocket(tool)) {
+            int next = AnvilLogic.nextPocketSize(tool);
+            if (next < 0) {
+                return ForgeText.tr("scc.pocket.anvil.max", "Highest pocket size reached");
+            }
+            if (!AnvilLogic.isPocketAddon(tool, addon)) {
+                return ForgeText.tr(
+                    "scc.pocket.anvil.need_template",
+                    "Put Star Shard or Stellar Steel Ingot in the lower slot.");
+            }
+            if (canUpgrade(tool, addon)) {
+                return ForgeText.trf(
+                    "scc.pocket.anvil.ready",
+                    "Ready: %s",
+                    ForgeText.trf("scc.pocket.anvil.waiting", "Ready for %s slots", Integer.valueOf(next)));
+            }
+            if (addon.getItem() == ForgeMaterials.STAR_SHARD) {
+                return ForgeText.tr("scc.pocket.anvil.need_ingot", "Put a Stellar Steel Ingot in your inventory.");
+            }
+            return ForgeText.tr("scc.pocket.anvil.need_shard", "Put a Star Shard in your inventory.");
+        }
         if (!StellarGear.isGear(tool)) {
             return "";
         }
@@ -373,7 +448,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
             return "";
         }
         if (addon != null && addon.getItem() instanceof StarCoreItem) {
-            if (AnvilLogic.canUpgrade(tool, addon)) {
+            if (canUpgrade(tool, addon)) {
                 return ForgeText.trf("scc.gear.anvil.ready", "Ready: %s", StellarGear.tierName(tier + 1));
             }
             if (tier >= StellarGear.MAX_TIER) {

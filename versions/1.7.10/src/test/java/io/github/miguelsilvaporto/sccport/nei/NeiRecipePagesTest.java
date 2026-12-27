@@ -66,6 +66,7 @@ import io.github.miguelsilvaporto.sccport.sky.SkyObject;
 import io.github.miguelsilvaporto.sccport.tier.SccRecipes;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
+import io.github.miguelsilvaporto.sccport.tools.ToolsRecipes;
 
 class NeiRecipePagesTest {
 
@@ -236,11 +237,11 @@ class NeiRecipePagesTest {
     void anvilPagesCoverTierWingsOmniAndEveryFittingModule() {
         NeiRecipePages index = new NeiRecipePages();
         assertEquals(
-            63,
+            65,
             index.anvil()
                 .size());
         assertEquals(
-            63,
+            65,
             index.pages(NeiPage.Kind.STAR_ANVIL)
                 .size());
 
@@ -532,7 +533,7 @@ class NeiRecipePagesTest {
                 index.forUsage(NeiPage.Kind.STAR_FORGING, forge)
                     .size());
             assertEquals(
-                63,
+                65,
                 index.forUsage(NeiPage.Kind.STAR_ANVIL, anvil)
                     .size());
             assertEquals(
@@ -540,7 +541,7 @@ class NeiRecipePagesTest {
                 index.forUsage(forge)
                     .size());
             assertEquals(
-                63,
+                65,
                 index.forUsage(anvil)
                     .size());
             assertFalse(index.isCatalyst(NeiPage.Kind.STAR_ANVIL, forge));
@@ -555,7 +556,7 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(216, order.length);
+        assertEquals(220, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
         assertEquals(3, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {
@@ -605,6 +606,7 @@ class NeiRecipePagesTest {
             .definitions(dummy, dummy)) {
             covered.add(definition.id);
         }
+        covered.addAll(ToolsRecipes.recipeIds());
         covered.addAll(ProcessingWallBootstrap.conversionRecipeNames());
         covered.addAll(TransferBootstrap.conversionRecipeNames());
         // Table recipes registered directly by SccPort, TerminalMod and ProcessingModules.

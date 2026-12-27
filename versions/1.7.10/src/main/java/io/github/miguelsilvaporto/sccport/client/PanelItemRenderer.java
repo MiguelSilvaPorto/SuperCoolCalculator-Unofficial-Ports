@@ -33,6 +33,7 @@ import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
 import io.github.miguelsilvaporto.sccport.terminal.BlockTerminalPanel;
 import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessReceiver;
 import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter;
+import io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket;
 
 /**
  * Blocks in slots, turned like the gui transforms of the models of Super Cool Calculator 1.7.3 (MIT, XxRonaldxX):
@@ -112,7 +113,8 @@ public final class PanelItemRenderer implements IItemRenderer {
             || block instanceof BlockWirelessReceiver) {
             return block(25.0F, 0);
         }
-        if (block instanceof BlockCable || block instanceof BlockStarAnvil) {
+        if (block instanceof BlockCable || block instanceof BlockStarAnvil
+            || block instanceof BlockEnergizingSocket) {
             return block(0.0F, 0);
         }
         return null;

@@ -14,6 +14,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 import io.github.miguelsilvaporto.sccport.gear.StellarModuleItem;
 import io.github.miguelsilvaporto.sccport.tier.OmniMiningUpgradeItem;
 import io.github.miguelsilvaporto.sccport.tier.StarAnvilUpgrade;
+import io.github.miguelsilvaporto.sccport.tools.StellarPocket;
 
 /**
  * Pure rules of the Star Anvil, adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -28,7 +29,8 @@ public final class AnvilLogic {
         WINGS,
         OMNI,
         TIER,
-        MODULE
+        MODULE,
+        POCKET
     }
 
     private AnvilLogic() {}
@@ -46,6 +48,49 @@ public final class AnvilLogic {
         return item instanceof StarCoreItem || item instanceof OmniMiningUpgradeItem
             || item instanceof StellarModuleItem
             || isElytra(stack);
+    }
+
+    /** Pocket upgrade stand-in for the 1.7.10-absent smithing table: pocket + shard + ingot. */
+    public static boolean isPocketAddon(ItemStack tool, ItemStack addon) {
+        if (!StellarPocket.isPocket(tool) || nextPocketSize(tool) < 0) {
+            return false;
+        }
+        if (addon == null || addon.stackSize <= 0) {
+            return false;
+        }
+        return addon.getItem() == ForgeMaterials.STAR_SHARD
+            || addon.getItem() == ForgeMaterials.STELLAR_STEEL_INGOT;
+    }
+
+    /** 9 -> 18 -> 27, or -1 for a pocket that cannot be upgraded. */
+    public static int nextPocketSize(ItemStack pocket) {
+        if (!StellarPocket.isPocket(pocket)) {
+            return -1;
+        }
+        int size = StellarPocket.size(pocket);
+        return size == 9 ? 18 : (size == 18 ? 27 : -1);
+    }
+
+    /**
+     * Pocket upgrade checks: one of Star Shard / Stellar Steel Ingot in the addon slot and the
+     * other in the main inventory (creative mode does not require the inventory material).
+     */
+    public static boolean canPocketUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory,
+        boolean creative) {
+        if (!isPocketAddon(tool, addon)) {
+            return false;
+        }
+        if (addon.getItem() == ForgeMaterials.STAR_SHARD) {
+            return creative || count(mainInventory, ForgeMaterials.STELLAR_STEEL_INGOT) >= 1;
+        }
+        return creative || count(mainInventory, ForgeMaterials.STAR_SHARD) >= 1;
+    }
+
+    public static boolean canUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory, boolean creative) {
+        if (StellarPocket.isPocket(tool)) {
+            return canPocketUpgrade(tool, addon, mainInventory, creative);
+        }
+        return canUpgrade(tool, addon);
     }
 
     public static boolean canInstallWings(ItemStack tool, ItemStack addon) {
@@ -120,6 +165,50 @@ public final class AnvilLogic {
             }
         }
         return UpgradeKind.NONE;
+    }
+
+    /** Overload adding the pocket upgrade; gear upgrades keep their existing 2-argument rules. */
+    public static UpgradeKind applyUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory,
+        boolean creative) {
+        if (StellarPocket.isPocket(tool)) {
+            if (!canPocketUpgrade(tool, addon, mainInventory, creative)) {
+                return UpgradeKind.NONE;
+            }
+            int next = nextPocketSize(tool);
+            boolean slotShard = addon.getItem() == ForgeMaterials.STAR_SHARD;
+            if (!slotShard && !creative && count(mainInventory, ForgeMaterials.STAR_SHARD) < 1) {
+                return UpgradeKind.NONE;
+            }
+            if (!StellarPocket.setSlots(tool, next)) {
+                return UpgradeKind.NONE;
+            }
+            if (slotShard) {
+                if (!creative && !consumeOne(mainInventory, ForgeMaterials.STELLAR_STEEL_INGOT)) {
+                    return UpgradeKind.NONE;
+                }
+            } else {
+                addon.stackSize--;
+            }
+            return UpgradeKind.POCKET;
+        }
+        return applyUpgrade(tool, addon);
+    }
+
+    private static boolean consumeOne(ItemStack[] mainInventory, Item item) {
+        if (mainInventory == null || item == null) {
+            return false;
+        }
+        for (int i = 0; i < mainInventory.length; i++) {
+            ItemStack stack = mainInventory[i];
+            if (stack != null && stack.getItem() == item && stack.stackSize > 0) {
+                stack.stackSize--;
+                if (stack.stackSize <= 0) {
+                    mainInventory[i] = null;
+                }
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean canResonate(ItemStack tool) {

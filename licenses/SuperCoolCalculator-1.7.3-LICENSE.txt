@@ -1181,3 +1181,56 @@ Gear and network sounds (gear-sounds task):
   Sound events adapted from the 1.7.3 names in de/scc/calculator/client/gear/ModuleSounds.java,
   GearChargeWarning.java, GearLook.java, client/NetworkHum.java, client/screen/JobSounds.java,
   client/SccSoundGate.java and the gear/network sound call sites listed in docs/research/sounds.md.
+
+Stellar Pocket, Portable Scanner, Design Brush and Energizing Socket (pocket-scanner task):
+- de/scc/calculator/gear/StellarPocket.java, StellarPocketItem.java, PocketMenu.java,
+  client/gear/PocketScreen.java, PocketWheelScreen.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/StellarPocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ItemStellarPocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/PocketInventory.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ContainerPocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/GuiPocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/GuiPocketWheel.java
+- de/scc/calculator/network/PortableScannerItem.java, ScannerContents.java,
+  ScannerRefreshPayload.java, ScannerViewPayload.java, client/screen/ScannerScreen.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ScannerContents.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ScannerServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/PortableScannerItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ScannerRefreshMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ScannerViewMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/GuiScanner.java
+- de/scc/calculator/network/DesignBrushItem.java, DesignBrushPayload.java,
+  client/DesignBrushScreen.java, client/SccDesigns.java, client/BlockDesignSetup.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/DesignBrushItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/BrushDesigns.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/DesignBrushScreen.java
+- de/scc/calculator/compat/powah/EnergizingSocketBlock.java, EnergizingSocketBlockEntity.java,
+  EnergizingSocketMenu.java, PowahRods.java, PowahSocket.java, client/powah/EnergizingSocketScreen.java,
+  EnergizingSocketRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/BlockEnergizingSocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/TileEntityEnergizingSocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/SocketState.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ContainerEnergizingSocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/GuiEnergizingSocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/SocketBlockRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/SocketTileRenderer.java
+- de/scc/calculator/client/screen/ScannerScreen.java, compat/SccInfoPages.java,
+  client/gear/StarAnvilScreen.java and network/SccRegistry.java (pocket upgrade route and tab order)
+  -> Star Anvil pocket upgrade integration in AnvilLogic.java, ContainerStarAnvil.java,
+     TileEntityStarAnvil.java, BlockStarAnvil.java, GuiStarAnvil.java, NeiRecipePages.java,
+     NeiPage.java, NeiRecipeAdapter.java and SccTab.java
+Assets copied (renamed to the port namespaces):
+- x/assets/scc/textures/item/design_brush.png    -> assets/scc_unofficial/textures/items/design_brush.png and assets/scc_tools/textures/items/design_brush.png
+- x/assets/scc/textures/item/portable_scanner.png -> assets/scc_unofficial/textures/items/portable_scanner.png and assets/scc_tools/textures/items/portable_scanner.png
+- x/assets/scc/textures/item/stellar_pocket.png  -> assets/scc_unofficial/textures/items/stellar_pocket.png and assets/scc_tools/textures/items/stellar_pocket.png
+- x/assets/scc/textures/block/energizing_socket_{side,top,bottom,pillar,floor}.png
+  -> versions/1.7.10/src/main/resources/assets/scc_tools/textures/blocks/
+- x/assets/scc/models/item/design_brush.json, portable_scanner.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/
+Texts adapted from x/assets/scc/lang/en_us.json and pt_br.json:
+- versions/1.7.10/src/main/resources/assets/scc_tools/lang/en_US.lang
+- versions/1.7.10/src/main/resources/assets/scc_tools/lang/pt_BR.lang
+Recipes adapted from x/data/scc/recipe/{stellar_pocket,portable_scanner,design_brush,energizing_socket,
+stellar_pocket_upgrade_18,stellar_pocket_upgrade_27}.json into ToolsRecipes.java and NeiRecipePages.java;
+stellar_pocket tags have no 1.7.10 item-tag equivalent and are documented in docs/research/pocket-scanner.md.
+The energizing_socket recipe is a documented GTNH substitute because Powah is absent.

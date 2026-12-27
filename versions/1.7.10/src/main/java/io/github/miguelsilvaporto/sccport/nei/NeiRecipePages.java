@@ -43,6 +43,9 @@ import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.sky.SkyObject;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
+import io.github.miguelsilvaporto.sccport.tools.ItemStellarPocket;
+import io.github.miguelsilvaporto.sccport.tools.StellarPocket;
+import io.github.miguelsilvaporto.sccport.tools.ToolsItems;
 
 /**
  * Immutable index of the Star Forging, Star Anvil and Sky Harvester pages. Safe for concurrent
@@ -69,6 +72,7 @@ public final class NeiRecipePages {
     private static final Item[] GEAR_FALLBACK = new Item[GEAR_NAMES.length];
     private static final Item[] MODULE_FALLBACK = new Item[StellarModule.values().length];
     private static final Map<Block, Item> FALLBACK_BLOCKS = new IdentityHashMap<Block, Item>();
+    private static Item pocketFallback;
     private static volatile NeiRecipePages shared;
 
     private final List<NeiPage> forging;
@@ -345,6 +349,40 @@ public final class NeiRecipePages {
                 null,
                 null));
 
+        // 2 pocket upgrades: 9 -> 18 -> 27 using the Star Anvil as the 1.7.10 smithing substitute.
+        Item pocket = resolvePocket();
+        for (int fromSize : new int[] { 9, 18 }) {
+            int toSize = fromSize == 9 ? 18 : 27;
+            ItemStack fromPocket = new ItemStack(pocket, 1, 0);
+            StellarPocket.setSlots(fromPocket, fromSize);
+            ItemStack toPocket = new ItemStack(pocket, 1, 0);
+            StellarPocket.setSlots(toPocket, toSize);
+            ItemStack shard = new ItemStack(ForgeMaterials.STAR_SHARD, 1, 0);
+            ItemStack ingot = new ItemStack(ForgeMaterials.STELLAR_STEEL_INGOT, 1, 0);
+            pages.add(
+                new NeiPage(
+                    NeiPage.Kind.STAR_ANVIL,
+                    "anvil:stellar_pocket:slots_" + toSize,
+                    "stellar_pocket",
+                    Arrays.asList(
+                        new NeiPage.Slot(
+                            "scc:stellar_pocket",
+                            pocket,
+                            null,
+                            Collections.singletonList(fromPocket),
+                            1),
+                        stackSlot("scc:star_shard", shard),
+                        stackSlot("scc:stellar_steel_ingot", ingot)),
+                    toPocket,
+                    0L,
+                    TIERS[0],
+                    ForgeRecipe.Event.NORMAL,
+                    NeiPage.AnvilAction.POCKET,
+                    null,
+                    null,
+                    null));
+        }
+
         // 21 module installs: one page per fitting gear item for each of the 20 module items.
         for (StellarModule module : StellarModule.values()) {
             Item moduleItem = resolveModule(module);
@@ -501,6 +539,19 @@ public final class NeiRecipePages {
                 GEAR_FALLBACK[index] = fallback;
             }
             return fallback;
+        }
+    }
+
+    private static Item resolvePocket() {
+        Item item = ToolsItems.STELLAR_POCKET;
+        if (item != null) {
+            return item;
+        }
+        synchronized (NeiRecipePages.class) {
+            if (pocketFallback == null) {
+                pocketFallback = new ItemStellarPocket();
+            }
+            return pocketFallback;
         }
     }
 
