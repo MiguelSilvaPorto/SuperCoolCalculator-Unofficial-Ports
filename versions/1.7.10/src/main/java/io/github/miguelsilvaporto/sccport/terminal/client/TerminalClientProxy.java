@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -19,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessReceiver;
 import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCommonProxy;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalGuiHandler;
+import io.github.miguelsilvaporto.sccport.terminal.TileEntityMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessage;
 
 /** Client side proxy of scc_terminals. */
@@ -48,6 +50,7 @@ public class TerminalClientProxy extends TerminalCommonProxy {
         int monitorId = RenderingRegistry.getNextAvailableRenderId();
         BlockMonitor.renderId = monitorId;
         RenderingRegistry.registerBlockHandler(new MonitorBlockRenderer(monitorId));
+        ClientRegistry.bindTileEntitySpecialRenderer(TileEntityMonitor.class, new MonitorTextRenderer());
     }
 
     @Override
