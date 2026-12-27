@@ -6,14 +6,17 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal.fluid.client;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.util.IIcon;
 
 import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 
 /** Draws a fluid slot (tinted still icon or fallback, amount) and the empty fluid state. */
@@ -37,6 +40,13 @@ public final class TerminalFluidDrawer extends Gui {
                 float r = ((color >> 16) & 0xFF) / 255.0F;
                 float g = ((color >> 8) & 0xFF) / 255.0F;
                 float b = (color & 0xFF) / 255.0F;
+                // whatever was drawn before left its own texture behind
+                Minecraft.getMinecraft()
+                    .getTextureManager()
+                    .bindTexture(TextureMap.locationBlocksTexture);
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
                 GL11.glColor4f(r, g, b, a);
                 drawTexturedModelRectFromIcon(x, y, icon, 16, 16);
                 drawn = true;
@@ -56,7 +66,7 @@ public final class TerminalFluidDrawer extends Gui {
         drawRect(x, y, x + 16, y + 1, BORDER_COLOR);
         drawRect(x, y + 15, x + 16, y + 16, BORDER_COLOR);
         if (amount > 0L && font != null) {
-            font.drawStringWithShadow(TerminalFluidFormat.shortAmount(amount), x - 1, y - 1, 0xFFFFFF);
+            SccGui.count(font, x - 1, y - 1, TerminalFluidFormat.shortAmount(amount), true);
         }
     }
 
