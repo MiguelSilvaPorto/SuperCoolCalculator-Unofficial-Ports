@@ -58,6 +58,7 @@ public class ProvaCliente {
     @SubscribeEvent
     public void servidor(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
+        try { vigia(); } catch (Throwable t) { }
         Runnable r;
         while ((r = noServidor.poll()) != null) try { r.run(); } catch (Throwable t) { falhas++; diz("ERRADO excecao no servidor " + t); t.printStackTrace(); }
     }
@@ -179,6 +180,8 @@ public class ProvaCliente {
         s(() -> { sw().setBlock(X - 1, Y, Z + 1, SccPort.processingCalculator, io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator.metadata(4, false), 3); }); c(20, () -> {}); c(5, () -> mc().thePlayer.closeScreen()); c(20, () -> noServidor.add(() -> sw().getBlock(X - 1, Y, Z + 1).onBlockActivated(sw(), X - 1, Y, Z + 1, sp(), 2, 0.5F, 0.5F, 0.5F))); c(30, () -> {}); c(5, () -> { diz("janela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getSimpleName())); foto("ma5-janela"); });
     }
     static io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator pc() { return (io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator) sw().getTileEntity(X - 1, Y, Z + 1); }
+    static String visto = "";
+    static void vigia() { for (io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob j : io.github.miguelsilvaporto.sccport.processing.ProcessingOrders.jobs(sw())) { String q = j.state() + " passo " + j.stepIndex() + " [" + j.message() + "] motor " + j.engine().status() + " [" + j.engine().message() + "] problema " + j.engine().problemItem() + " feitas " + j.engine().runsDone() + "/" + j.engine().runsPlanned() + " entregue " + j.delivered(); if (!q.equals(visto)) { visto = q; diz("vigia " + sw().getTotalWorldTime() + " " + q); } } }
     static IInventory bu() { return (IInventory) sw().getTileEntity(X + 2, Y, Z + 1); }
     static IInventory forno() { return (IInventory) sw().getTileEntity(X - 2, Y, Z + 1); }
     static void energia() { for (int i = 0; i < 20; i++) ((io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController) sw().getTileEntity(X, Y + 1, Z + 1)).receiveEnergy(4000, false); }
