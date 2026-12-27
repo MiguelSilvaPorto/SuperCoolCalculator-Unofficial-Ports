@@ -376,4 +376,35 @@ class ProcessingOrderJobTest {
         assertEquals(0L, host.storage.count(key(ingot)));
         assertEquals(0L, host.storage.count(key(plank)));
     }
+
+    @Test
+    void anyKindOfItemBecomesTheRealItemOfThePlan() {
+        Item sand = item("sand");
+        Item glass = item("glass");
+        TaughtRecipe any = new TaughtRecipe(
+            "furnace",
+            "test:furnace",
+            key(glass),
+            1,
+            Collections.singletonList(new RecipeIngredient(ItemKey.of(stack(sand, 1, 32767)), 1, false)));
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(ItemKey.of(stack(sand, 1, 0)), 3L);
+        stock.put(ItemKey.of(stack(sand, 1, 1)), 2L);
+        ProcessingOrderJob job = ProcessingOrderJob
+            .create(1L, 10, 64, 0, "player", plan(stack(glass, 1), 5, stock, any));
+        assertNotNull(job);
+        long[] runs = new long[2];
+        for (ProcessingOrderJob.Step step : job.steps()) {
+            assertEquals(
+                1,
+                step.recipe.ingredients()
+                    .size());
+            runs[step.recipe.ingredients()
+                .get(0)
+                .item()
+                .getDamage()] += step.times;
+        }
+        assertEquals(3L, runs[0]);
+        assertEquals(2L, runs[1]);
+    }
 }

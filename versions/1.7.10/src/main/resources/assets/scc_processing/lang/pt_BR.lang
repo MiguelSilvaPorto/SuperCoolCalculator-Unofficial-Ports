@@ -55,3 +55,4 @@ scc_processing.state.failed_no_tool=Falta ferramenta
 scc_processing.state.failed_missing=Falta ingrediente
 scc_processing.state.failed_machine_gone=A máquina sumiu
 scc_processing.state.failed=Falhou
+scc_processing.order.failed=Pedido falhou: %sx %s. Os itens voltaram para a rede. (%s)

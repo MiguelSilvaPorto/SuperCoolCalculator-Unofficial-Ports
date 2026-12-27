@@ -16,6 +16,7 @@ import java.util.Map;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.oredict.OreDictionary;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
@@ -104,6 +105,108 @@ public final class ProcessingOrderJob {
                 }
             }
             return new Step(false, "", null, times, outputKey, outputStack.stackSize, inputs, outputs);
+        }
+
+        /**
+         * A recipe may say "sand of any kind" (damage 32767, nearly every furnace recipe). The machine needs the real
+         * item, so the step is split by what the plan takes. Null when a run would have to mix kinds in one slot.
+         */
+        static List<Step> withRealItems(Step step, CraftStep planned) {
+            if (step == null) {
+                return null;
+            }
+            if (!step.machine || !hasAnyKind(step.recipe)) {
+                return Collections.singletonList(step);
+            }
+            Map<ItemKey, Long> left = new LinkedHashMap<ItemKey, Long>(planned.getItemsUsed());
+            for (RecipeIngredient ingredient : step.recipe.ingredients()) {
+                if (!ingredient.isTool() && !anyKind(ingredient)) {
+                    Long have = left.get(ingredient.item());
+                    if (have != null) {
+                        left.put(ingredient.item(), Long.valueOf(have.longValue() - ingredient.count() * step.times));
+                    }
+                }
+            }
+            List<Step> parts = new ArrayList<Step>();
+            long open = step.times;
+            while (open > 0L) {
+                List<RecipeIngredient> real = new ArrayList<RecipeIngredient>();
+                Map<ItemKey, Long> perRun = new LinkedHashMap<ItemKey, Long>();
+                for (RecipeIngredient ingredient : step.recipe.ingredients()) {
+                    if (ingredient.isTool() || !anyKind(ingredient)) {
+                        real.add(ingredient);
+                        continue;
+                    }
+                    ItemKey found = null;
+                    for (Map.Entry<ItemKey, Long> entry : left.entrySet()) {
+                        Long taken = perRun.get(entry.getKey());
+                        if (entry.getKey()
+                            .getItem()
+                            == ingredient.item()
+                                .getItem()
+                            && entry.getValue()
+                                .longValue() - (taken == null ? 0L : taken.longValue()) >= ingredient.count()) {
+                            found = entry.getKey();
+                            break;
+                        }
+                    }
+                    if (found == null) {
+                        return null;
+                    }
+                    addCount(perRun, found, ingredient.count());
+                    real.add(new RecipeIngredient(found, ingredient.count(), false));
+                }
+                long runs = open;
+                for (Map.Entry<ItemKey, Long> entry : perRun.entrySet()) {
+                    runs = Math.min(
+                        runs,
+                        left.get(entry.getKey())
+                            .longValue()
+                            / entry.getValue()
+                                .longValue());
+                }
+                for (Map.Entry<ItemKey, Long> entry : perRun.entrySet()) {
+                    left.put(
+                        entry.getKey(),
+                        Long.valueOf(
+                            left.get(entry.getKey())
+                                .longValue()
+                                - entry.getValue()
+                                    .longValue() * runs));
+                }
+                TaughtRecipe recipe = new TaughtRecipe(
+                    step.recipe.id(),
+                    step.recipe.machineType(),
+                    step.recipe.output(),
+                    step.recipe.outputCount(),
+                    real);
+                parts.add(
+                    new Step(
+                        true,
+                        step.machineType,
+                        recipe,
+                        runs,
+                        step.output,
+                        step.outputCount,
+                        step.tableInputs,
+                        step.tableOutputs));
+                open -= runs;
+            }
+            return parts;
+        }
+
+        private static boolean anyKind(RecipeIngredient ingredient) {
+            return ingredient.item()
+                .getDamage() == OreDictionary.WILDCARD_VALUE;
+        }
+
+        private static boolean hasAnyKind(TaughtRecipe recipe) {
+            for (RecipeIngredient ingredient : recipe.ingredients()) {
+                if (!ingredient.isTool() && anyKind(ingredient)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static void addCount(Map<ItemKey, Long> map, ItemKey key, long amount) {
@@ -210,11 +313,11 @@ public final class ProcessingOrderJob {
         }
         List<Step> steps = new ArrayList<Step>();
         for (CraftStep craftStep : plan.getSteps()) {
-            Step step = Step.fromCraftStep(craftStep);
-            if (step == null) {
+            List<Step> parts = Step.withRealItems(Step.fromCraftStep(craftStep), craftStep);
+            if (parts == null) {
                 return null;
             }
-            steps.add(step);
+            steps.addAll(parts);
         }
         VirtualItemStore stock = new VirtualItemStore();
         Map<ItemKey, Long> take = new LinkedHashMap<ItemKey, Long>();

@@ -14,6 +14,7 @@ import java.util.WeakHashMap;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
@@ -141,6 +142,7 @@ public final class ProcessingOrders {
             if (job.isFinished()) {
                 data.store.remove(job);
                 removed = true;
+                tellFailure(job);
             }
         }
         Integer ticks = MODIFY_COUNTERS.get(world);
@@ -152,6 +154,27 @@ public final class ProcessingOrders {
         MODIFY_COUNTERS.put(world, Integer.valueOf(count));
         return data.store.jobs()
             .size();
+    }
+
+    /** An order that ends without its result must not end silently; its items are back in the network. */
+    private static void tellFailure(ProcessingOrderJob job) {
+        if (job.state() != ProcessingOrderJob.State.FAILED || job.target() == null) {
+            return;
+        }
+        MinecraftServer server = MinecraftServer.getServer();
+        EntityPlayerMP player = server == null || server.getConfigurationManager() == null ? null
+            : server.getConfigurationManager()
+                .func_152612_a(job.playerName());
+        if (player != null) {
+            player.addChatMessage(
+                new ChatComponentTranslation(
+                    "scc_processing.order.failed",
+                    Long.valueOf(job.amount()),
+                    job.target()
+                        .toStack(1)
+                        .func_151000_E(),
+                    job.message()));
+        }
     }
 
     /** Called from the server tick event; no work when no jobs exist. */

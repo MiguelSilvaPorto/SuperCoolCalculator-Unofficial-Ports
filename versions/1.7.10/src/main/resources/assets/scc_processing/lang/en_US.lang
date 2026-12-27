@@ -55,3 +55,4 @@ scc_processing.state.failed_no_tool=Missing tool
 scc_processing.state.failed_missing=Missing ingredient
 scc_processing.state.failed_machine_gone=Machine is gone
 scc_processing.state.failed=Failed
+scc_processing.order.failed=Order failed: %sx %s. The items are back in the network. (%s)
