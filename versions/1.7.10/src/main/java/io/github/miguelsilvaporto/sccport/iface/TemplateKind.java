@@ -9,5 +9,6 @@ public enum TemplateKind {
     EMPTY,
     ITEM,
     EXACT,
-    ORE_DICT
+    ORE_DICT,
+    FLUID
 }

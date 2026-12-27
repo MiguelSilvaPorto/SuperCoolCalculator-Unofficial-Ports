@@ -1,0 +1,32 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Client proxy of the network parts; the only place that touches client-only screens.
+ */
+package io.github.miguelsilvaporto.sccport.parts.client;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.World;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.parts.InterfaceMenu;
+import io.github.miguelsilvaporto.sccport.parts.PartsCommonProxy;
+import io.github.miguelsilvaporto.sccport.parts.PartsMod;
+
+@SideOnly(Side.CLIENT)
+public class PartsClientProxy extends PartsCommonProxy {
+
+    @Override
+    public void preInit() {}
+
+    @Override
+    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (player == null || world == null) {
+            return null;
+        }
+        if (id == PartsMod.GUI_INTERFACE) {
+            return new GuiInterface(new InterfaceMenu(player, world, x, y, z), player.inventory);
+        }
+        return null;
+    }
+}

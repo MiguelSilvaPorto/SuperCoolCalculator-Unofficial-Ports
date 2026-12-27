@@ -163,8 +163,38 @@ public final class StorageAccess {
         return new Target(null, TargetStatus.FOREIGN_ERROR);
     }
 
+    private static final class SubnetKey {
+
+        private final Object identity;
+
+        private SubnetKey(Object identity) {
+            this.identity = identity;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            return obj instanceof SubnetKey && ((SubnetKey) obj).identity == identity;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(identity);
+        }
+    }
+
     private static Target resolve(StorageWorld world, int x, int y, int z, int side, TileEntity tile, Set<Object> seen,
         ItemVisibility visibility) {
+        if (tile instanceof SubnetStorage) {
+            BulkStorage subnet = ((SubnetStorage) tile).subnetStorage();
+            if (subnet == null) {
+                return new Target(null, TargetStatus.NO_CONTAINER);
+            }
+            if (seen != null && !seen.add(new SubnetKey(subnet.getStorageIdentity()))) {
+                return new Target(null, TargetStatus.REFUSED);
+            }
+            Storage storage = new Storage(subnet, new StorageKey(world.worldKey(), subnet.getStorageIdentity(), NO_SIDE));
+            return new Target(storage, subnet.getSlotCount() == 0 ? TargetStatus.REFUSED : TargetStatus.OK);
+        }
         BulkStorage bulk;
         int keySide = NO_SIDE;
         IInventory known = tile instanceof TileEntityChest || tile instanceof BulkStorage ? null

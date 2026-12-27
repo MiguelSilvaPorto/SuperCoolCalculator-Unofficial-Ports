@@ -34,6 +34,7 @@ public final class NetworkBlocks {
 
     public static boolean isNetworkBlock(Block block) {
         return block instanceof BlockCable || block instanceof BlockStorageConnector
+            || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockInterface
             || block instanceof BlockStorageTerminal
             || block instanceof BlockCraftingTerminal
             || block instanceof BlockTerminalPanel

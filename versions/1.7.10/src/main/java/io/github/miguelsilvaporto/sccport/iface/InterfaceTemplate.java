@@ -26,23 +26,26 @@ final class InterfaceTemplate {
     private final ItemStack icon;
     private final ItemKey exactKey;
     private final String orePattern;
+    private final String fluidName;
 
-    private InterfaceTemplate(TemplateKind kind, ItemStack icon, ItemKey exactKey, String orePattern) {
+    private InterfaceTemplate(TemplateKind kind, ItemStack icon, ItemKey exactKey, String orePattern,
+        String fluidName) {
         this.kind = kind;
         this.icon = icon;
         this.exactKey = exactKey;
         this.orePattern = orePattern;
+        this.fluidName = fluidName;
     }
 
     static InterfaceTemplate item(ItemStack stack) {
         ItemStack one = one(stack);
-        return one == null ? null : new InterfaceTemplate(TemplateKind.ITEM, one, null, null);
+        return one == null ? null : new InterfaceTemplate(TemplateKind.ITEM, one, null, null, null);
     }
 
     static InterfaceTemplate exact(ItemStack stack) {
         ItemStack one = one(stack);
         ItemKey key = ItemKey.of(one);
-        return one == null || key == null ? null : new InterfaceTemplate(TemplateKind.EXACT, one, key, null);
+        return one == null || key == null ? null : new InterfaceTemplate(TemplateKind.EXACT, one, key, null, null);
     }
 
     static InterfaceTemplate ore(String pattern, ItemStack icon) {
@@ -50,7 +53,15 @@ final class InterfaceTemplate {
             .isEmpty() || pattern.length() > MAX_PATTERN_LENGTH) {
             return null;
         }
-        return new InterfaceTemplate(TemplateKind.ORE_DICT, one(icon), null, pattern);
+        return new InterfaceTemplate(TemplateKind.ORE_DICT, one(icon), null, pattern, null);
+    }
+
+    static InterfaceTemplate fluid(String name) {
+        if (name == null || name.trim()
+            .isEmpty() || name.length() > MAX_PATTERN_LENGTH) {
+            return null;
+        }
+        return new InterfaceTemplate(TemplateKind.FLUID, null, null, null, name);
     }
 
     static ItemStack one(ItemStack stack) {
@@ -72,6 +83,10 @@ final class InterfaceTemplate {
 
     String orePattern() {
         return orePattern;
+    }
+
+    String fluidName() {
+        return fluidName;
     }
 
     int defaultStackSize() {
@@ -132,6 +147,9 @@ final class InterfaceTemplate {
         }
         if (kind == TemplateKind.ORE_DICT) {
             return "t:" + orePattern + (name == null ? "" : "@" + name);
+        }
+        if (kind == TemplateKind.FLUID) {
+            return fluidName == null ? null : "f:" + fluidName;
         }
         return null;
     }

@@ -1,0 +1,16 @@
+tile.interface.name=Interface
+item.interface.name=Interface
+scc.gui.interface.title=Interface
+scc.gui.interface.templates=Templates - kept ready here
+scc.gui.interface.slots=Slots - what other mods see
+scc.gui.interface.amount=Keeps %s ready
+scc.gui.interface.amount.have=Ready right now: %s
+scc.gui.interface.amount.stack=Keeps one full stack ready
+scc.gui.interface.amount.tip=Scroll: change the amount. Shift 16, Ctrl 64, both 1024.
+scc.gui.interface.template.empty=Empty template: this slot is an input
+scc.gui.interface.template.set=This slot is kept stocked from the network
+scc.gui.interface.template.tip=Click with an item on the cursor to set it, right-click to clear. The item stays on the cursor - it is a template, not a supply.
+scc.gui.interface.template.fluid=Fluid template: pipes can drain %s from the network here
+scc.gui.interface.template.fluid.tip=Drag a fluid onto a template to hand it out. Fluids piped into the Interface go straight into storage.
+scc.tip.interface=The network as an ordinary chest, for everything SCC does not know. Pipes, hoppers and machines see nine slots: a slot without a template swallows whatever is put in and stores it, a slot with one is kept filled from storage so anything can help itself.
+scc.tip.interface.whole=Next to a block that sees the whole network: it shows all of storage.

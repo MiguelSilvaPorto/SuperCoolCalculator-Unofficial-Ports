@@ -1,0 +1,16 @@
+tile.interface.name=Interface
+item.interface.name=Interface
+scc.gui.interface.title=Interface
+scc.gui.interface.templates=Modelos - mantidos prontos aqui
+scc.gui.interface.slots=Slots - o que outros mods veem
+scc.gui.interface.amount=Mantém %s prontos
+scc.gui.interface.amount.have=Pronto agora: %s
+scc.gui.interface.amount.stack=Mantém uma pilha cheia pronta
+scc.gui.interface.amount.tip=Rolar: muda a quantidade. Shift 16, Ctrl 64, ambos 1024.
+scc.gui.interface.template.empty=Modelo vazio: este slot é uma entrada
+scc.gui.interface.template.set=Este slot é mantido abastecido pela rede
+scc.gui.interface.template.tip=Clique com um item no cursor para defini-lo, clique direito para limpar. O item fica no cursor - é um modelo, não um fornecimento.
+scc.gui.interface.template.fluid=Modelo de fluido: canos podem drenar %s da rede aqui
+scc.gui.interface.template.fluid.tip=Arraste um fluido para um modelo para entregá-lo. Fluidos canalizados para a Interface vão direto para o armazenamento.
+scc.tip.interface=A rede como um baú comum, para tudo que o SCC não conhece. Canos, funis e máquinas veem nove slots: um slot sem modelo engole o que for colocado nele e armazena, e um slot com modelo é mantido cheio a partir do armazenamento, para que qualquer um possa se servir.
+scc.tip.interface.whole=Ao lado de um bloco que vê a rede inteira: mostra todo o armazenamento.

@@ -1,0 +1,54 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Registration of the network parts (Interface, Requester, emitters, tools, machines),
+ * adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), network/SccRegistry.java.
+ * Kept in its own @Mod (modid scc_parts) like the terminal additions so SccPort's reserved
+ * registration file stays untouched.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.parts;
+
+import net.minecraft.creativetab.CreativeTabs;
+
+import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.SidedProxy;
+import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.network.NetworkRegistry;
+import cpw.mods.fml.common.registry.GameRegistry;
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.Tags;
+
+@Mod(modid = PartsMod.MODID, version = Tags.VERSION, dependencies = "after:scc_unofficial")
+public class PartsMod {
+
+    public static final String MODID = "scc_parts";
+
+    public static final int GUI_INTERFACE = 0;
+    public static final int GUI_REQUESTER = 1;
+
+    @Mod.Instance(MODID)
+    public static PartsMod instance;
+
+    @SidedProxy(
+        clientSide = "io.github.miguelsilvaporto.sccport.parts.client.PartsClientProxy",
+        serverSide = "io.github.miguelsilvaporto.sccport.parts.PartsCommonProxy")
+    public static PartsCommonProxy proxy;
+
+    public static BlockInterface blockInterface;
+
+    private static CreativeTabs tab() {
+        return SccPort.tabStorage != null ? SccPort.tabStorage : CreativeTabs.tabMisc;
+    }
+
+    @Mod.EventHandler
+    public void preInit(FMLPreInitializationEvent event) {
+        blockInterface = new BlockInterface();
+        blockInterface.setCreativeTab(tab());
+        GameRegistry.registerBlock(blockInterface, ItemInterfaceBlock.class, "interface");
+        GameRegistry.registerTileEntity(TileEntityInterface.class, MODID + ":interface");
+
+        PartsNetwork.init();
+        NetworkRegistry.INSTANCE.registerGuiHandler(instance, new PartsGuiHandler());
+        proxy.preInit();
+    }
+}

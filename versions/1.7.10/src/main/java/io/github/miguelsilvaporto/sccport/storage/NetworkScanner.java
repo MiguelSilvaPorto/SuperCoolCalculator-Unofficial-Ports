@@ -59,6 +59,9 @@ public final class NetworkScanner {
             if (!world.isNetworkNode(cx, cy, cz)) {
                 continue;
             }
+            if (!conducts(world, cx, cy, cz)) {
+                continue;
+            }
             view.addSite(current);
             addConnectors(world, view, cx, cy, cz);
             addWirelessLinks(world, view, queue, visited, worldKey, cx, cy, cz);
@@ -72,7 +75,10 @@ public final class NetworkScanner {
                     view.addAsleep(nx, ny, nz, cable ? "cable" : "node");
                     continue;
                 }
-                if (!world.isNetworkNode(nx, ny, nz)) {
+                if (!world.isNetworkNode(nx, ny, nz) || !conducts(world, nx, ny, nz)) {
+                    continue;
+                }
+                if (subnetEdge(world, cx, cy, cz, direction, nx, ny, nz)) {
                     continue;
                 }
                 NetworkView.Site next = new NetworkView.Site(worldKey, nx, ny, nz);
@@ -83,6 +89,47 @@ public final class NetworkScanner {
         }
         view.sortConnectors();
         return view;
+    }
+
+    private static boolean conducts(StorageWorld world, int x, int y, int z) {
+        try {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            return !(tile instanceof ConductiveNode) || ((ConductiveNode) tile).conducts();
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /**
+     * A Storage Connector (standalone or a cable part) facing an Interface is a subnet port, not
+     * a cable join: the two networks never merge. Mirrors the original SubnetPort.edge().
+     */
+    private static boolean subnetEdge(StorageWorld world, int x, int y, int z, ForgeDirection direction, int nx, int ny,
+        int nz) {
+        try {
+            TileEntity first = world.getTileEntity(x, y, z);
+            TileEntity second = world.getTileEntity(nx, ny, nz);
+            if (first instanceof SubnetStorage && faces(second, direction.getOpposite())) {
+                return true;
+            }
+            if (second instanceof SubnetStorage && faces(first, direction)) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+            // An unreadable neighbour is not a subnet port.
+        }
+        return false;
+    }
+
+    private static boolean faces(TileEntity tile, ForgeDirection towards) {
+        if (tile instanceof TileEntityStorageConnector) {
+            return ((TileEntityStorageConnector) tile).facing() == towards.ordinal();
+        }
+        if (tile instanceof TileEntityCable) {
+            ConnectorState part = ((TileEntityCable) tile).getPart(towards.ordinal());
+            return part != null && part.facing() == towards.ordinal();
+        }
+        return false;
     }
 
     private static void addConnectors(StorageWorld world, NetworkView view, int x, int y, int z) {
