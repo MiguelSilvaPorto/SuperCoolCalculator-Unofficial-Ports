@@ -32,7 +32,7 @@ public class ProvaCliente {
     static final Queue<Runnable> noServidor = new ConcurrentLinkedQueue<>();
     static final List<Object[]> passos = new ArrayList<>();
     static int falhas, espera = 0, passo = 0, vida = 0;
-    static boolean lancado;
+    static boolean lancado; static int presoNoMenu, tentativas = 1;
     static int X, Y = 5, Z;
     static final List<int[]> baus = new ArrayList<>();
     static volatile TreeMap<String, Long> antes;
@@ -63,14 +63,14 @@ public class ProvaCliente {
         if (e.phase != TickEvent.Phase.END) return;
         if (++vida > 20 * 200) { diz("FIM por tempo no passo " + passo + " falhas=" + (falhas + 1)); FMLCommonHandler.instance().exitJava(3, true); }
         if (!lancado) {
-            if (!(mc().currentScreen instanceof GuiMainMenu)) return;
+            if (!(mc().currentScreen instanceof GuiMainMenu)) { if (vida % 100 == 0) diz("INFO esperando o menu, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName())); if (vida > 600 && mc().theWorld == null) mc().displayGuiScreen(new GuiMainMenu()); return; }
             lancado = true;
             mc().gameSettings.pauseOnLostFocus = false; mc().gameSettings.language = "pt_BR"; mc().getLanguageManager().setCurrentLanguage(new net.minecraft.client.resources.Language("pt_BR", "BR", "Portugues", false)); mc().refreshResources();
             mc().launchIntegratedServer("prova" + System.currentTimeMillis(), "prova", new WorldSettings(5L, WorldSettings.GameType.CREATIVE, false, false, WorldType.FLAT));
             espera = 60;
             return;
         }
-        if (mc().theWorld == null || mc().thePlayer == null) return; mc().guiAchievement.func_146257_b();
+        if (mc().theWorld == null || mc().thePlayer == null) { if (++presoNoMenu % 100 == 0) diz("INFO sem mundo ha " + presoNoMenu / 20 + " s, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName()) + ", tentativa " + tentativas); if (presoNoMenu >= 400 && passo == 0 && tentativas < 3 && !mc().isIntegratedServerRunning()) { tentativas++; presoNoMenu = 0; lancado = false; mc().displayGuiScreen(new GuiMainMenu()); } return; } mc().guiAchievement.func_146257_b();
         if (espera-- > 0) return;
         if (passo >= passos.size()) { diz("FIM falhas=" + falhas); FMLCommonHandler.instance().exitJava(0, true); return; }
         Object[] p = passos.get(passo++);

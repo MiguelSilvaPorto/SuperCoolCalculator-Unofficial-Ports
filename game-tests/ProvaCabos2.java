@@ -30,7 +30,7 @@ public class ProvaCabos {
     static final List<Object[]> passos = new ArrayList<>();
     static int falhas, espera, passo, vida, X, Z;
     static final int Y = 5;
-    static boolean lancado;
+    static boolean lancado; static int presoNoMenu, tentativas = 1;
 
     static void diz(String t) { System.out.println("[PROVA] " + t); }
     static void ok(String n, Object esperado, Object veio) { boolean c = String.valueOf(esperado).equals(String.valueOf(veio)); if (!c) falhas++; diz((c ? "CERTO " : "ERRADO ") + n + ": esperado " + esperado + ", veio " + veio); }
@@ -47,11 +47,11 @@ public class ProvaCabos {
         if (e.phase != TickEvent.Phase.END) return;
         if (++vida > 20 * 200) { diz("FIM por tempo no passo " + passo + " falhas=" + (falhas + 1)); FMLCommonHandler.instance().exitJava(3, true); }
         if (!lancado) {
-            if (!(mc().currentScreen instanceof GuiMainMenu)) return; lancado = true; mc().gameSettings.pauseOnLostFocus = false;
+            if (!(mc().currentScreen instanceof GuiMainMenu)) { if (vida % 100 == 0) diz("INFO esperando o menu, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName())); if (vida > 600 && mc().theWorld == null) mc().displayGuiScreen(new GuiMainMenu()); return; } lancado = true; mc().gameSettings.pauseOnLostFocus = false;
             mc().getLanguageManager().setCurrentLanguage(new net.minecraft.client.resources.Language("pt_BR", "BR", "Portugues", false)); mc().gameSettings.language = "pt_BR"; mc().refreshResources();
             mc().launchIntegratedServer("cabos" + System.currentTimeMillis(), "cabos", new WorldSettings(5L, WorldSettings.GameType.CREATIVE, false, false, WorldType.FLAT)); espera = 60; return;
         }
-        if (mc().theWorld == null || mc().thePlayer == null) return; mc().guiAchievement.func_146257_b(); if (espera-- > 0) return;
+        if (mc().theWorld == null || mc().thePlayer == null) { if (++presoNoMenu % 100 == 0) diz("INFO sem mundo ha " + presoNoMenu / 20 + " s, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName()) + ", tentativa " + tentativas); if (presoNoMenu >= 400 && passo == 0 && tentativas < 3 && !mc().isIntegratedServerRunning()) { tentativas++; presoNoMenu = 0; lancado = false; mc().displayGuiScreen(new GuiMainMenu()); } return; } mc().guiAchievement.func_146257_b(); if (espera-- > 0) return;
         if (passo >= passos.size()) { diz("FIM falhas=" + falhas); FMLCommonHandler.instance().exitJava(0, true); return; }
         Object[] p = passos.get(passo++); espera = (Integer) p[0];
         try { ((Runnable) p[1]).run(); } catch (Throwable t) { falhas++; diz("ERRADO excecao no passo " + passo + " " + t); t.printStackTrace(); }
@@ -108,7 +108,7 @@ public class ProvaCabos {
         for (int i = 0; i < 6; i++) { int k = i; c(4, () -> foto("b4-palco-" + k)); }
         c(5, () -> mc().thePlayer.closeScreen());
         s(() -> { TileEntityCable t = BlockCable.cableAt(sw(), X + 2, Y, Z); t.getPart(1).filter().set(0, "minecraft:dirt"); t.markPartChanged(); NetworkView v = rede(X); long d = real(Items.emerald); v.insert(new ItemStack(Items.emerald, 64), false); IInventory b = (IInventory) sw().getTileEntity(X + 2, Y + 1, Z); boolean errado = false; for (int i = 0; i < 27; i++) if (b.getStackInSlot(i) != null && b.getStackInSlot(i).getItem() == Items.emerald) errado = true; ok("filtro so de terra nao recebe esmeralda", "false 64", errado + " " + (real(Items.emerald) - d)); });
-        s(() -> { sw().func_147480_a(X, Y, Z, true); NetworkView a = rede(X - 2), b = rede(X + 2); ok("cortar o cabo do meio separa a rede", "2 1 | 2 1", a.nodeCount() + " " + a.storages().size() + " | " + b.nodeCount() + " " + b.storages().size()); });
+        s(() -> { sw().func_147480_a(X, Y, Z, true); { List<String> logo = new ArrayList<>(); for (Object o : sw().getEntitiesWithinAABB(EntityItem.class, area())) { EntityItem q = (EntityItem) o; q.delayBeforeCanPickup = 400; logo.add(q.getEntityItem().toString()); } diz("no instante da quebra cairam " + logo); } NetworkView a = rede(X - 2), b = rede(X + 2); ok("cortar o cabo do meio separa a rede", "2 1 | 2 1", a.nodeCount() + " " + a.storages().size() + " | " + b.nodeCount() + " " + b.storages().size()); });
         c(10, () -> {}); c(5, () -> foto("c5-cortado"));
         s(() -> { List<String> caiu = new ArrayList<>(); for (Object o : sw().getEntitiesWithinAABB(EntityItem.class, AxisAlignedBB.getBoundingBox(X - 4, Y - 3, Z - 4, X + 5, Y + 4, Z + 5))) { ItemStack i = ((EntityItem) o).getEntityItem(); caiu.add(i.stackSize + " " + Item.itemRegistry.getNameForObject(i.getItem()).toString().replace("scc_unofficial:", "")); } Collections.sort(caiu); ok("quebrar devolve o cabo e o conector", "[1 cable, 1 storage_connector]", caiu);
             usa(new ItemStack(SccPort.cable, 8), X - 1, Y, Z, 5); usa(new ItemStack(SccPort.storageConnector, 4), X, Y, Z, 1); ok("consertar junta tudo de novo", "5 3", rede(X).nodeCount() + " " + rede(X).storages().size()); });
