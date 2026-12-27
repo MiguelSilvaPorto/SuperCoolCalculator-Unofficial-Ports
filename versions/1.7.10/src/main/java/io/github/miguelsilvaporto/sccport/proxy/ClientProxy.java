@@ -13,6 +13,9 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.TerminalBlockRenderer;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidClientState;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidIcons;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
@@ -31,10 +34,17 @@ public class ClientProxy extends CommonProxy {
 
     @Override
     public void registerRenderers() {
+        super.registerRenderers();
         int renderId = RenderingRegistry.getNextAvailableRenderId();
         BlockStorageTerminal.renderId = renderId;
         RenderingRegistry.registerBlockHandler(new TerminalBlockRenderer(renderId));
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
+        TerminalFluidIcons.registerReloadListener();
+    }
+
+    @Override
+    public void handleTerminalFluidList(TerminalFluidListMessage message) {
+        TerminalFluidClientState.accept(message);
     }
 
     @Override

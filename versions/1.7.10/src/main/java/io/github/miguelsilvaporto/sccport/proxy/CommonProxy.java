@@ -3,6 +3,8 @@ package io.github.miguelsilvaporto.sccport.proxy;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidNetwork;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
@@ -20,5 +22,9 @@ public class CommonProxy {
 
     public void handleTerminalLayout(TerminalLayoutSyncMessage message) {}
 
-    public void registerRenderers() {}
+    public void handleTerminalFluidList(TerminalFluidListMessage message) {}
+
+    public void registerRenderers() {
+        TerminalFluidNetwork.register();
+    }
 }

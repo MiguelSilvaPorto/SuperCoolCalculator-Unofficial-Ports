@@ -106,3 +106,18 @@ The terminal recipe follows data/scc/recipe/terminal.json (iron, glass pane, red
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalNumbers.java
 - client/screen/SccGui.java (pin_big glyph)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java
+- network/FluidBuckets.java, network/TerminalMenu.java, network/TerminalItemPayload.java,
+  client/screen/NetworkTerminalScreen.java (fluid bucket filling/emptying, carried item rule,
+  messages, click order and stacks), client/screen/SccGui.java (fluidIcon, shortNumber, num),
+  network/TerminalBlockEntity.java (sorted fluidSnapshot and change check)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidClicks.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidListTracker.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidNames.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidRecency.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidFilters.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidSearch.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/client/TerminalFluidFormat.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/client/TerminalFluidDrawer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/client/TerminalFluidIcons.java
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/terminal_fluid/lang/en_US.lang (fluid texts)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/terminal_fluid/lang/pt_BR.lang (fluid texts)

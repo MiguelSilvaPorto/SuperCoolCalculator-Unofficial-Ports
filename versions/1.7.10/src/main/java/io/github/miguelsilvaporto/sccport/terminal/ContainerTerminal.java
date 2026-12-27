@@ -1,9 +1,13 @@
 package io.github.miguelsilvaporto.sccport.terminal;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -21,6 +25,11 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 import io.github.miguelsilvaporto.sccport.storage.StorageNetworkFinder;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidCodec;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListTracker;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
@@ -40,6 +49,7 @@ public final class ContainerTerminal extends Container {
     public static final int SLOT_STEP = TerminalLayout.CELL;
     private static final String KEY_COLUMNS = "scc_unofficial_terminal_cols";
     private static final String KEY_ROWS = "scc_unofficial_terminal_rows";
+    private static final AtomicInteger FLUID_SEQUENCE = new AtomicInteger();
 
     /** At most two network checks per second while the screen is open. */
     public static final long POLL_INTERVAL_TICKS = 10L;
@@ -59,6 +69,10 @@ public final class ContainerTerminal extends Container {
     private final PlayerMainInventory playerMain;
     private final TerminalDeltaTracker tracker = new TerminalDeltaTracker();
     private final Set<ItemKey> unencodable = new HashSet<ItemKey>();
+    private final TerminalFluidListTracker fluidTracker = new TerminalFluidListTracker();
+    private final Set<TerminalFluidKey> unencodableFluids = new HashSet<TerminalFluidKey>();
+    private TerminalFluids terminalFluids = TerminalFluids.EMPTY;
+    private boolean fluidListFailureLogged;
 
     private boolean lastHasNetwork;
     private boolean lastLimitReached;
@@ -259,11 +273,13 @@ public final class ContainerTerminal extends Container {
             initialized = true;
             lastPollWorldTime = now;
             syncFromResult(StorageNetworkFinder.findWithStatus(world, x, y, z), true);
+            syncFluidList();
         } else if (fullListWanted && now >= nextFullListTime) {
             sendFullList();
         } else if (now - lastPollWorldTime >= POLL_INTERVAL_TICKS) {
             lastPollWorldTime = now;
             syncFromResult(StorageNetworkFinder.findWithStatus(world, x, y, z), false);
+            syncFluidList();
         }
     }
 
@@ -275,6 +291,7 @@ public final class ContainerTerminal extends Container {
         initialized = true;
         lastPollWorldTime = world.getTotalWorldTime();
         syncFromResult(result, false);
+        syncFluidList();
     }
 
     /** Forces a compressed full list, e.g. because the client noticed a gap. */
@@ -293,6 +310,76 @@ public final class ContainerTerminal extends Container {
         initialized = true;
         lastPollWorldTime = now;
         syncFromResult(StorageNetworkFinder.findWithStatus(world, x, y, z), true);
+        syncFluidList();
+    }
+
+    /** Sends the fluid list only when the network's fluid snapshot changed. */
+    private void syncFluidList() {
+        if (!serverSide || world == null || world.isRemote || !(player instanceof EntityPlayerMP)) {
+            return;
+        }
+        Map<TerminalFluidKey, Long> current;
+        try {
+            current = terminalFluids.list();
+        } catch (RuntimeException e) {
+            logFluidListFailure(e);
+            return;
+        } catch (LinkageError e) {
+            logFluidListFailure(e);
+            return;
+        }
+        if (current == null) {
+            current = Collections.emptyMap();
+        }
+        if (!unencodableFluids.isEmpty()) {
+            current = new LinkedHashMap<TerminalFluidKey, Long>(current);
+            for (TerminalFluidKey bad : unencodableFluids) {
+                current.remove(bad);
+            }
+        }
+        TerminalFluidListTracker.Update update = fluidTracker.next(current);
+        if (update.getKind() == TerminalFluidListTracker.Kind.NONE) {
+            return;
+        }
+        TerminalFluidCodec.EncodeResult encoded = TerminalFluidCodec
+            .encodeResult(update.getEntries(), TerminalFluidCodec.REGISTRY, TerminalFluidListMessage.MAX_DATA_BYTES);
+        if (!encoded.getFailures()
+            .isEmpty()) {
+            List<TerminalFluidKey> failed = new ArrayList<TerminalFluidKey>();
+            for (TerminalFluidCodec.FailedEntry failure : encoded.getFailures()) {
+                TerminalFluidKey key = failure.getKey();
+                if (key != null) {
+                    unencodableFluids.add(key);
+                    failed.add(key);
+                    SccPort.LOG.warn(
+                        "Leaving out terminal fluid that cannot be encoded: {} ({})",
+                        key,
+                        failure.getError()
+                            .toString());
+                }
+            }
+            fluidTracker.exclude(failed);
+        }
+        if (encoded.getData().length > TerminalFluidListMessage.MAX_DATA_BYTES) {
+            return;
+        }
+        SccPort.network.sendTo(
+            new TerminalFluidListMessage(
+                x,
+                y,
+                z,
+                FLUID_SEQUENCE.incrementAndGet(),
+                update.isLimitReached() || encoded.isLimitReached(),
+                encoded.getData()),
+            (EntityPlayerMP) player);
+    }
+
+    private void logFluidListFailure(Throwable error) {
+        if (fluidListFailureLogged) {
+            return;
+        }
+        fluidListFailureLogged = true;
+        SccPort.LOG.warn("Could not read terminal fluids", error);
     }
 
     private void syncFromResult(StorageNetworkFinder.Result result, boolean forceFull) {
@@ -399,6 +486,15 @@ public final class ContainerTerminal extends Container {
             failed.add(failure.getKey());
         }
         tracker.exclude(failed);
+    }
+
+    /** Network fluid access used for the fluid list and clicks. Empty until the engine adapter is attached. */
+    public void setTerminalFluids(TerminalFluids fluids) {
+        this.terminalFluids = fluids == null ? TerminalFluids.EMPTY : fluids;
+    }
+
+    public TerminalFluids getTerminalFluids() {
+        return terminalFluids;
     }
 
     public boolean isServerSide() {
