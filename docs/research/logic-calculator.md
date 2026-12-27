@@ -1305,3 +1305,88 @@ scc.logic.what.idle.tip = 1 while no order uses the calculator and its machine s
 scc.msg.logic.message = [%s] %s
 scc.tip.logic_calculator = A node editor for your network: sources, logic and actions. Orders items on its own, forces your own recipe routes, blinks lamps, pauses machines and talks to other Logic Calculators by radio.
 ```
+
+## 8. Final 1.7.10 port decisions
+
+- **Own mod and registration:** the package is `scc_logic` (`LogicMod`, `after:scc_unofficial`,
+  no optional-mod dependency). The single untiered block is registered through
+  `LogicBlocks` into `SccPort.tabStorage` and inserted in `SccTab.ORDER` right after
+  `requester` and before `interface`. Its recipe is the exact 1.7.10 table translation of
+  `GCG / PRP / GQG` (`SccRecipes`: gold ingot, comparator, repeater, requester, quartz).
+  No new `/scc` setting exists; the existing power/controller settings apply. Raw upkeep
+  is 100 in `ControllerHooks` and `ControllerJoin` (`LiveTierAccess`). It is a network block
+  in `NetworkBlocks`.
+- **Plan, limits and packets:** `LogicPlan` keeps every original limit (96 nodes, 256
+  links, 98,304 text chars, 16 route steps, 9 own inputs, 120 message chars, 20,000 coordinate
+  units, 300 note chars, 32 channel/player chars, 1,200 blink ticks, 64 range, 1,024 surplus
+  rate) and all 32 node types. Share codes keep the CRC/deflate/Base64url format; raw plan
+  text is accepted too. `LogicPayload` (OPEN/LIVE/SAVED/BAR/ROUTE_RECIPES) and
+  `LogicEditPayload` (SAVE/PING/CLOSE/ROUTE_RECIPES) use chunked Base64 bodies below the
+  1.7.10 custom-payload limit; chunks carry their id/part/total and are reassembled with
+  pending/stale caps. The client reassembler lives in common `LogicPayloadHandler` and only
+  talks to the sided proxy (no client classes in common). Server `LogicEditHandler` queues
+  work on the server thread and checks chunk consistency, total size, `LogicAccess.inReach`
+  (12 blocks), loaded tile type, owner/op permission (owner UUID or permission level 2; a
+  null owner is open), the 5-tick per-player save throttle, and `rightstake` for plans with
+  a surplus node. Malformed/forged packets are dropped without disconnecting.
+- **Evaluation:** the tile evaluates twice per second (every 10 ticks, offset by position),
+  every tick when the plan contains a Blinker, and immediately for an empty plan no longer
+  runs. Sources, logic, timers, memory loops (Latch/Delay break cycles), actions, redstone
+  and radio are ported in `TileEntityLogicCalculator`. Redstone input queries neighbours
+  with `World.getIndirectPowerLevelTo(x,y,z,sideOrdinal)` and ignores sides the block powers
+  itself; outputs use `isProvidingWeakPower/StrongPower` with the opposite face. A 200-node
+  plan was measured under 0.1 ms per evaluation in the test suite. Unknown node types are
+  ignored by the evaluator (validation rejects them at save). Memory, signal, owner and
+  persisted job ids round-trip through NBT.
+- **Orders and routes:** Order nodes need a terminal in the network (`noterminal`); planning
+  runs asynchronously on `OrderWorker("scc-logic", 1)` over a live snapshot of stock, fluids,
+  machines and player recipe choices and is delivered back on the server thread. A plan with
+  only table steps executes through `CraftExecutor` against the live network; machine steps
+  start through `ProcessingOrders.start` anchored at the terminal. `LogicJobLog` records
+  finished jobs for the Job finished node and is also fed by the processing-order finish
+  hook; `ProcessingCalculator`'s `calc` node pauses/resumes the target machine via
+  `holdByLogic`/`ProcessingEngine.setLogicPaused`. Known route entries force one recipe id;
+  own entries become synthetic machine recipes from their inputs/counts/category and must
+  name a machine category present in the network. `LogicRouteInfo` supplies the route
+  editor's known-recipe catalogue from `RecipePreparer` on demand (capped at 64 rows).
+  After a refusal or failed job the node backs off exponentially and reports `norecipe`,
+  `route`, `missing`, `noplanner`, `rejected` or `jobfailed`; missing-ingredient gaps are
+  retried when stock arrives. Orders are server-planned and do not require an online player
+  when recipes are ready (the port has no original online-player gate).
+- **Surplus and machines:** `surplus` moves items from the network into the inventory on
+  its chosen side using `StorageAccess` (side opposite the block), or deletes them when
+  `destroy=1`; it refuses targets belonging to the network (`loop`), missing targets
+  (`notarget`), full targets (`targetfull`), fluids (`nofluid`), and preserves
+  source+target item totals on partial moves. Randomised tests verify no loss/duplication.
+  `machine` watches a `ProcessingCalculator` in the network for idle/fill/full (missing
+  calculator or inventory gives `calcgone`/`noinventory`); `calc` holds it until released or
+  for ~1.25 s after its input turns off. `jobend` consumes `LogicJobLog` entries matching
+  the network sites and optional item/what filter. `stock` reads item counts and fluid mB
+  through `NetworkView`; `power` reads controller/battery storage percent; `jobs`/`onorder`
+  read `ProcessingOrders`; `player` uses the online player list; `message` sends chat or the
+  action-bar overlay (3 s client HUD, since 1.7.10 has no action bar packet) to owner/all
+  with cooldown; `radio_tx`/`radio_rx` share a per-owner scope over channels trimmed/lowercased
+  with 25-tick freshness and maximum merge (no FTB Teams scope in this port).
+- **Editor UI:** `LogicEditorScreen` follows the original 336×216 window, palette/inspector
+  rail, status bar, colours, node/note/link geometry, zoom limits (0.3–2.0), pan/drag/band
+  selection, two-button mouse paths, keyboard shortcuts, tooltips and screen-scale fitting
+  via `SccGuiScale` (parent editor restores the user scale on close; picker/route modal do
+  not pause the game). It uses `SccGui`/`SccButton`/`StarFx` from the terminal package for
+  the visual language. Palette search/collapse, drag/drop, inspector parameter editors,
+  live values/blink, template and library overlays, help overlay, route editor, import/export
+  share codes, and the calculator picker are ported. `LogicItemPickerScreen` lists registered
+  items at metadata 0 plus Forge fluids when allowed, with search and grid scroll (it does
+  not include the original optional craftable-only filter). `LogicRouteEditor` lists known
+  recipes once the server answers and edits own steps with pickers/counts. Library files
+  live only under `config/scc/logic_plans/*.txt` (sanitised names, path checks, size cap),
+  preferences in `config/scc/logic_editor.txt`; deletion needs the two-click confirmation
+  (`Sure? Click again`). Templates are built in `LogicTemplates`; the iron template uses the
+  Mekanism route when present, otherwise vanilla furnace steps (the port has no Blast
+  Furnace recipe requirement), with raw-iron/ore fallback.
+- **Not ported / deliberately replaced:** no FTB Teams security or radio scope, no Jade
+  provider (the 1.7.10 port has no Jade integration for this block), no original guide
+  screen (`GuideScreen` entries are covered by the editor Help overlay), no dedicated block
+  sounds (the original Logic Calculator asset set has none), and no `world.continues`
+  client-side node evaluation copy: the server is authoritative and sends live text to
+  watchers. Packets are not sent to unloaded tiles; all world access is guarded by
+  `blockExists` and `isRemote` checks.

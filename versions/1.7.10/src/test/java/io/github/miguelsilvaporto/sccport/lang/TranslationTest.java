@@ -45,7 +45,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 class TranslationTest {
 
     private static final String[] EXPECTED_DOMAINS = { "scc_breaking/lang", "scc_crafters/lang", "scc_deco/lang",
-        "scc_forge/lang", "scc_order/lang", "scc_parts/lang", "scc_processing/lang", "scc_sky/lang",
+        "scc_forge/lang", "scc_logic/lang", "scc_order/lang", "scc_parts/lang", "scc_processing/lang", "scc_sky/lang",
         "scc_terminals/lang", "scc_transfer/lang", "scc_unofficial/lang", "scc_unofficial/gear_lang",
         "scc_unofficial/terminal_fluid/lang", "scc_vault/lang", "scc_window/lang" };
 
@@ -99,6 +99,15 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.gui.breaking.rate", "unit format");
         ALLOWED_EQUAL.put("scc.gui.breaking.rate.od", "unit format");
         ALLOWED_EQUAL.put("scc.gui.breaking.overdrive", "original term Overdrive");
+        ALLOWED_EQUAL.put("scc.gui.pick", "short picker field label Item...");
+        ALLOWED_EQUAL.put("scc.logic.btn.help", "symbol ?");
+        ALLOWED_EQUAL.put("scc.logic.param.item", "short label Item");
+        ALLOWED_EQUAL.put("scc.logic.player.online", "original term Online");
+        ALLOWED_EQUAL.put("scc.logic.port.a", "port letter A");
+        ALLOWED_EQUAL.put("scc.logic.port.b", "port letter B");
+        ALLOWED_EQUAL.put("scc.logic.style.chat", "original term Chat");
+        ALLOWED_EQUAL.put("scc.logic.sum.player.online", "symbolic format");
+        ALLOWED_EQUAL.put("scc.msg.logic.message", "symbolic format");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */

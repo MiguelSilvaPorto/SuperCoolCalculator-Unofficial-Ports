@@ -1130,6 +1130,19 @@ Logic Calculator (node editor; 1.7.10 port):
   x/assets/scc/models/block/logic_calculator.json (13 boxes, UVs, fullbright faces)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/logic/
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/logic/client/
+  Actual port files: logic/TileEntityLogicCalculator.java, BlockLogicCalculator.java,
+  ItemLogicCalculator.java, LogicBlocks.java, LogicMod.java, LogicPlan.java, LogicPayload.java,
+  LogicEditPayload.java, LogicPayloadHandler.java, LogicEditHandler.java, LogicNetwork.java,
+  LogicCommonProxy.java, LogicAccess.java, LogicItemKey.java, LogicRadio.java, LogicTemplates.java,
+  LogicLibrary.java, LogicRoute.java, LogicRouteInfo.java, LogicOrders.java, LogicJobLog.java,
+  LogicRendererIds.java; logic/client/LogicEditorRules.java, LogicEditorScreen.java,
+  LogicPreview.java, LogicItemPickerScreen.java, LogicRouteEditor.java, LogicClientBridge.java,
+  LogicClientProxy.java, LogicCalculatorRenderer.java, LogicHud.java.
+  Shared registration/integration edits: SccPort.java, SccTab.java, block/NetworkBlocks.java,
+  controller/ControllerHooks.java, controller/ControllerJoin.java, tier/SccRecipes.java,
+  processing/ProcessingEngine.java, processing/ProcessingOrders.java,
+  processing/TileEntityProcessingCalculator.java (raw upkeep 100, tab order after requester,
+  recipe GCG/PRP/GQG, network membership, calc hold hook and finished-order log hook).
 - x/assets/scc/textures/block/logic_calculator_front.png, logic_calculator_back.png,
   logic_calculator_side.png, logic_calculator_top.png
   -> versions/1.7.10/src/main/resources/assets/scc_logic/textures/blocks/
