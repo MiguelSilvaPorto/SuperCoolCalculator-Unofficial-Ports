@@ -143,6 +143,16 @@ class GearSettingsTest {
                 assertTrue(wingActions.contains(StellarGear.ACT_WINGS_BOOST));
             }
         }
+
+        ItemStack shield = gear(new StarShieldItem(), 5);
+        GearLink.setLink(shield, 0, 1, 2, 3);
+        Set<Integer> shieldActions = actions(panel, shield);
+        for (GearEffect effect : GearEffect.of(GearEffect.Kind.SHIELD)) {
+            assertTrue(
+                shieldActions.contains(Integer.valueOf(effect.ordinal())),
+                "shield toggle " + effect.id);
+        }
+        assertTrue(shieldActions.contains(StellarGear.ACT_UNLINK));
     }
 
     @Test
@@ -194,10 +204,12 @@ class GearSettingsTest {
         ItemStack blade = gear(new StellarBladeItem(), 5);
         ItemStack bow = gear(new StellarBowItem(), 5);
         ItemStack chest = gear(new StellarExoItem(GearEffect.Kind.EXO_CHEST), 5);
+        ItemStack shield = gear(new StarShieldItem(), 5);
         pieces.add(drill);
         pieces.add(blade);
         pieces.add(bow);
         pieces.add(chest);
+        pieces.add(shield);
         for (ItemStack piece : pieces) {
             GearLink.setLink(piece, 0, 5, 6, 7);
             assertTrue(GearLink.linked(piece));

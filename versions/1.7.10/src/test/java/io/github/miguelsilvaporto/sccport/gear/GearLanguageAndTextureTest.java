@@ -39,6 +39,7 @@ class GearLanguageAndTextureTest {
         itemKeys.add("item.stellar_exo_chestplate.name");
         itemKeys.add("item.stellar_exo_leggings.name");
         itemKeys.add("item.stellar_exo_boots.name");
+        itemKeys.add("item.star_shield.name");
         for (StellarModule module : StellarModule.values()) {
             itemKeys.add("item.stellar_module_" + module.id + ".name");
         }
@@ -165,6 +166,7 @@ class GearLanguageAndTextureTest {
         for (StellarModule module : StellarModule.values()) {
             paths.add("assets/scc_unofficial/textures/items/stellar_module_" + module.id + ".png");
         }
+        paths.add("assets/scc_unofficial/textures/items/star_shield.png");
         for (String tier : StellarGear.TIER_IDS) {
             paths.add("assets/scc_unofficial/textures/models/armor/stellar_exo_" + tier + "_layer_1.png");
             paths.add("assets/scc_unofficial/textures/models/armor/stellar_exo_" + tier + "_layer_2.png");
@@ -172,7 +174,7 @@ class GearLanguageAndTextureTest {
             paths.add("assets/scc_unofficial/textures/models/armor/stellar_exo_" + tier + "_design_layer_2.png");
             paths.add("assets/scc_unofficial/textures/entity/star_arrow_" + tier + ".png");
         }
-        assertEquals(170, paths.size());
+        assertEquals(171, paths.size());
         for (String path : paths) {
             int[] dimensions = readPngDimensions(path);
             if (path.contains("/models/armor/")) {
