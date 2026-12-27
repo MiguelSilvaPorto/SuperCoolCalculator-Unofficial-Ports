@@ -12,6 +12,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
 import io.github.miguelsilvaporto.sccport.terminal.client.TerminalBlockRenderer;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
@@ -35,30 +36,58 @@ public class ClientProxy extends CommonProxy {
         BlockStorageTerminal.renderId = renderId;
         RenderingRegistry.registerBlockHandler(new TerminalBlockRenderer(renderId));
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
+        SccWindowEvents.register();
     }
 
     @Override
-    public void handleTerminalList(TerminalListMessage message) {
-        GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
-        if (gui != null) {
-            gui.handleListMessage(message);
-        }
+    public void handleTerminalList(final TerminalListMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
+                if (gui != null) {
+                    gui.handleListMessage(message);
+                }
+            }
+        });
     }
 
     @Override
-    public void handleTerminalDelta(TerminalDeltaMessage message) {
-        GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
-        if (gui != null) {
-            gui.handleDeltaMessage(message);
-        }
+    public void handleTerminalDelta(final TerminalDeltaMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
+                if (gui != null) {
+                    gui.handleDeltaMessage(message);
+                }
+            }
+        });
     }
 
     @Override
-    public void handleTerminalLayout(TerminalLayoutSyncMessage message) {
-        GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
-        if (gui != null) {
-            gui.handleLayoutMessage(message);
+    public void handleTerminalLayout(final TerminalLayoutSyncMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
+                if (gui != null) {
+                    gui.handleLayoutMessage(message);
+                }
+            }
+        });
+    }
+
+    private static void onClientThread(Runnable action) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) {
+            action.run();
+            return;
         }
+        mc.func_152344_a(action);
     }
 
     private static GuiTerminal activeTerminal(int x, int y, int z) {

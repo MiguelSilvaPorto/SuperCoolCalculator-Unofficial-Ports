@@ -37,8 +37,9 @@ title shrink, block shape and textures, recipe) comes from 1.7.3. Nothing from
 - Wireless terminal, the radio/More entries for Keep in inventory, magnet,
   controller and middle-click picking, wall terminal, storage monitor, security
   terminal, network tool, recently ordered row, hidden items, black hole and
-  SCC settings screen. The generic GUI-scale grip of other windows is still not
-  in the port; the terminal grip changes its own columns and rows instead.
+  SCC settings screen. The generic GUI-scale grip now lives in `SccContainerScreen`
+  (with Ctrl + grip on the terminal for its own scale); other windows are not
+  wired to it yet because they are not in this port.
 - Search syntax the original has but the port never implemented (`#tag`, `&id`,
   `$tooltip`, `-exclude`, `|`). The search tooltip lists the syntax the port
   understands plus the history line.
@@ -206,7 +207,9 @@ Both are now in `client/WindowFade.java` and `client/StarFx.java`, with the exac
   uses the original centre + offset then clamps to the current screen, so the
   window stays on screen after a resize or GUI scale change. Slots, the rail,
   filter button, grid hit tests and tooltips all read `guiLeft/guiTop` and move
-  with it. The generic GUI-scale grip of other windows remains unimplemented.
+  with it. The shared base now draws the generic GUI-scale grip and the
+  `scc.gui.window.size` tooltip for every later window; the terminal overrides it
+  with its own rows/columns grip and uses Ctrl + grip for the scale.
 
 ## Title
 
@@ -291,7 +294,7 @@ system that does not exist in the port yet.
 | 6 | `WindowFade.render(rail)` for base rail | `SccContainerScreen.drawOpeningFade` -> `WindowFade.render` using `TerminalBar.fadeBounds()` | Different (added by task) | Original terminal bar sat outside `railHeight()`, so it did not fade; task asks for the rail of buttons too, so the terminal rail gets its own fade band. |
 | 7 | `SccGui.rail` / `TerminalBar` rail tabs: 14x14 chassis at x -13, step 15, `tab(selected, hover)`, `GLYPH`/`GLYPH_ON`/`GLYPH_OFF`, glyph/name | `TerminalBar.render` -> `SccGui.tab` + `SccGui.glyph` | Same | Same geometry, six original tabs, same free craftable/available/jobs slots and glyph colours. Alert pulse exists in `SccButton` but no terminal entry uses it. |
 | 8 | `SccContainerScreen.renderChrome`: header hover/drag wash, pin glyph/hover/tooltip | `SccContainerScreen.drawWindowChromeOverlay/drawWindowChromeTooltip/handleWindowChromeClick/dragWindow` | Same | Header wash (`ROW_HOVER`/`ROW_ALT`), 13x13 `pin_big`, hover box, accent/text/muted colours, pin/unpin tooltip, 7 px snap, right-click reset, saved offset clamped after resize/scale; base also supports `leftGutter`. |
-| 9 | `SccContainerScreen.renderSizeGrip` generic GUI-scale grip (other windows) | none for terminal; `SccContainerScreen` grip helpers exist | Different | Terminal uses its own rows/columns grip (rows 10-17 below); the generic GUI-scale grip of other windows is not implemented yet. |
+| 9 | `SccContainerScreen.renderSizeGrip` generic GUI-scale grip (other windows) | `SccContainerScreen.drawSizeGrip/drawSizeTooltip` (base) and `GuiTerminal` Ctrl + grip scale sizing | Same (base) | Base container windows get the grip and `scc.gui.window.size` tooltip; the terminal uses its own rows/columns grip and reaches the scale sizing with Ctrl. |
 | 10 | `TerminalScreen.renderBg`: `SccGui.panel(BG)` full window | `GuiTerminal.drawWindowBackground` -> `SccGui.panel` | Same | Same `BG`, border, inner highlights. |
 | 11 | `TerminalScreen.renderBg`: `SccGui.header` 14 px + edge + 48 px accent line | `GuiTerminal.drawWindowBackground` -> `SccGui.header` | Same | Dynamic width; accent line stays 48 px. |
 | 12 | `TerminalScreen.renderBg`: storage `well` + `slotGridLight` (`cols` x `rows`) | `GuiTerminal.drawWindowBackground` -> `SccGui.well` + `slotGridLight` | Same | Dynamic columns/rows, same 18 px cell. |
@@ -383,11 +386,14 @@ the terminal-specific `TerminalBar` for its own rail.
 ## Deliberate differences
 
 - **Window state**: the terminal is resizable from 9 to 18 columns and 3 to 18
-  rows, includes the original grip, and remembers columns/rows in player NBT
-  (default 194 x 228, 9 x 6); its dragged/pinned offset is client-side like the
-  original `SccWindows`, saved per window key and clamped to the screen after
-  screen or GUI scale changes. Other SCC windows get the shared base header
-  drag/pin helpers but are not wired yet.
+  rows, includes the original grip, and remembers columns/rows in the player's
+  `PlayerPersisted` NBT (default 194 x 228, 9 x 6); its dragged/pinned offset and
+  GUI scale are client-side like the original `SccWindows`, saved per window key
+  and clamped to the screen after screen or GUI scale changes. The general
+  scale grip updates Minecraft's GUI scale while a window is open and restores
+  the user's value on close, leaving a world or an error; options.txt is never
+  written. Other SCC windows get the shared base header drag/pin/scale helpers
+  but are not wired yet.
 - **Title**: the window title is the original `Network Terminal`
   (`Terminal de Rede` in pt_BR) even though the block item is still called
   Storage Terminal; it shrinks to 0.7 then ellipses like 1.7.3.

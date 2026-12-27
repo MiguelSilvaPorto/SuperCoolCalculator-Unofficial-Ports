@@ -15,6 +15,7 @@ import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.inventory.Container;
+import net.minecraft.inventory.Slot;
 
 import org.lwjgl.opengl.GL11;
 
@@ -46,12 +47,37 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     private boolean windowDragging;
     private double windowGrabX;
     private double windowGrabY;
+    private boolean sizing;
+    private double sizeFromX;
+    private double sizeFromY;
+    private int sizeFrom;
+    private int sizeWant;
 
     protected final List<SccButton> buttons = new ArrayList<SccButton>();
     private final List<SccButton> railButtons = new ArrayList<SccButton>();
 
     protected SccContainerScreen(T container) {
         super(container);
+        NeiWindowGap.ensure();
+    }
+
+    /** Windows that read their own grip (the terminal) draw it and call the sizing helpers themselves. */
+    protected boolean ownGrip() {
+        return false;
+    }
+
+    /** True while a popup or menu hides the chrome hover and tooltips of the window. */
+    protected boolean modalOpen() {
+        return false;
+    }
+
+    /** GUI scale this window wants while open, 0 when the player's own scale fits it. */
+    public int wantedGuiScale() {
+        return SccGuiScale.wanted(
+            TerminalClientConfig.get()
+                .getWindowGuiScale(windowKey()),
+            xSize,
+            ySize);
     }
 
     protected String windowKey() {
@@ -162,7 +188,9 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     @Override
     public void initGui() {
         super.initGui();
-        openedAt = System.currentTimeMillis();
+        if (openedAt <= 0L) {
+            openedAt = System.currentTimeMillis();
+        }
         applySavedWindowPosition();
     }
 
@@ -312,15 +340,19 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
         SccButton.clickSound();
         TerminalClientConfig.get()
             .resetWindow(windowKey());
+        TerminalClientConfig.save();
         applySavedWindowPosition();
         onWindowMoved();
-        TerminalClientConfig.save();
     }
 
     /** Handles the pin glyph, the header drag start and the header right-click reset. */
     protected boolean handleWindowChromeClick(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton == 0 && overPin(mouseX, mouseY)) {
             toggleWindowPin();
+            return true;
+        }
+        if (!ownGrip() && mouseButton == 0 && slotUnderMouse(mouseX, mouseY) == null && overGrip(mouseX, mouseY)) {
+            beginSizing(mouseX, mouseY);
             return true;
         }
         if (overHeader(mouseX, mouseY)) {
@@ -383,16 +415,58 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        super.drawScreen(mouseX, mouseY, partialTicks);
-        // GuiContainer ends with the item light switched on, which darkens every text and rectangle drawn after it.
-        RenderHelper.disableStandardItemLighting();
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        drawOverlay(mouseX, mouseY);
-        drawOpeningFade();
-        GL11.glEnable(GL11.GL_LIGHTING);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        RenderHelper.enableStandardItemLighting();
+        try {
+            super.drawScreen(mouseX, mouseY, partialTicks);
+            // GuiContainer ends with the item light switched on, which darkens every text and rectangle drawn after it.
+            RenderHelper.disableStandardItemLighting();
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            drawOverlay(mouseX, mouseY);
+            if (!ownGrip()) {
+                drawSizeGrip(mouseX, mouseY);
+            }
+            if (!modalOpen()) {
+                drawWindowChromeTooltip(mouseX, mouseY);
+            }
+            drawSizeTooltip(mouseX, mouseY);
+            drawOpeningFade();
+            GL11.glEnable(GL11.GL_LIGHTING);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            RenderHelper.enableStandardItemLighting();
+        } catch (RuntimeException e) {
+            SccGuiScale.restore();
+            throw e;
+        } catch (Error e) {
+            SccGuiScale.restore();
+            throw e;
+        }
+    }
+
+    @Override
+    public void onGuiClosed() {
+        sizing = false;
+        windowDragging = false;
+        SccGuiScale.restore();
+        super.onGuiClosed();
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
+        if (dragSizing(mouseX, mouseY, clickedMouseButton) || dragWindow(mouseX, mouseY, clickedMouseButton)) {
+            return;
+        }
+        super.mouseClickMove(mouseX, mouseY, clickedMouseButton, timeSinceLastClick);
+    }
+
+    @Override
+    protected void mouseMovedOrUp(int mouseX, int mouseY, int state) {
+        if (releaseSizing(state)) {
+            return;
+        }
+        if (releaseWindowDrag(mouseX, mouseY, state)) {
+            return;
+        }
+        super.mouseMovedOrUp(mouseX, mouseY, state);
     }
 
     /** Subclasses draw popups and their own tooltips here, after the slots and before the fade. */
@@ -450,6 +524,122 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
         for (int[] dot : gripDots(gripX(), gripY())) {
             SccGui.rect(dot[0], dot[1], dot[0] + 2, dot[1] + 2, color);
         }
+    }
+
+    protected boolean isSizing() {
+        return sizing;
+    }
+
+    protected int sizeWant() {
+        return sizeWant;
+    }
+
+    protected int sizeFrom() {
+        return sizeFrom;
+    }
+
+    /** Starts the general GUI scale drag of the corner grip. */
+    protected void beginSizing(double mouseX, double mouseY) {
+        sizing = true;
+        sizeFromX = mouseX;
+        sizeFromY = mouseY;
+        sizeFrom = SccGuiScale.current();
+        sizeWant = sizeFrom;
+    }
+
+    protected void sizeTo(double mouseX, double mouseY) {
+        int delta = SccGuiScale.scaleDeltaForDrag(mouseX - sizeFromX, mouseY - sizeFromY);
+        sizeWant = SccGuiScale.clamp(sizeFrom + delta);
+    }
+
+    protected void endSizing() {
+        sizing = false;
+        if (sizeWant != SccGuiScale.current()) {
+            SccButton.clickSound();
+            TerminalClientConfig.get()
+                .setWindowGuiScale(windowKey(), sizeWant);
+            TerminalClientConfig.save();
+        }
+    }
+
+    protected boolean dragSizing(int mouseX, int mouseY, int mouseButton) {
+        if (!sizing || mouseButton != 0) {
+            return false;
+        }
+        sizeTo(mouseX, mouseY);
+        return true;
+    }
+
+    protected boolean releaseSizing(int mouseButton) {
+        if (!sizing || mouseButton != 0) {
+            return false;
+        }
+        endSizing();
+        return true;
+    }
+
+    protected void drawSizeGrip(int mouseX, int mouseY) {
+        boolean active = sizing || !modalOpen() && slotUnderMouse(mouseX, mouseY) == null && overGrip(mouseX, mouseY);
+        renderGripDots(active);
+        if (sizing) {
+            float factor = (float) sizeWant / Math.max(1, SccGuiScale.current());
+            renderSizePreview(guiLeft, guiTop, Math.round(xSize * factor), Math.round(ySize * factor), "x" + sizeWant);
+        }
+    }
+
+    protected boolean drawSizeTooltip(int mouseX, int mouseY) {
+        if (ownGrip() || modalOpen() || sizing || slotUnderMouse(mouseX, mouseY) != null || !overGrip(mouseX, mouseY)) {
+            return false;
+        }
+        drawTooltip(
+            Collections.singletonList(
+                I18n.format(
+                    "scc.gui.window.size",
+                    Integer.valueOf(SccGuiScale.current()),
+                    Integer.valueOf(SccGuiScale.max()))),
+            mouseX,
+            mouseY);
+        return true;
+    }
+
+    /** The slot under the mouse, computed from the slot positions actually drawn. */
+    protected Slot slotUnderMouse(int mouseX, int mouseY) {
+        if (inventorySlots == null || inventorySlots.inventorySlots == null) {
+            return null;
+        }
+        for (int i = 0; i < inventorySlots.inventorySlots.size(); i++) {
+            Slot slot = (Slot) inventorySlots.inventorySlots.get(i);
+            int x = guiLeft + slot.xDisplayPosition;
+            int y = guiTop + slot.yDisplayPosition;
+            if (mouseX >= x - 1 && mouseX < x + 17 && mouseY >= y - 1 && mouseY < y + 17) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Screen rectangle of the window and its side rail, used by the optional NEI bridge so the
+     * item list never draws over the window or takes a click from its grip.
+     */
+    public boolean hidesNeiArea(int x, int y, int width, int height) {
+        if (TerminalLayout.overlaps(guiLeft, guiTop, xSize, ySize, x, y, width, height)) {
+            return true;
+        }
+        int[] rail = railFadeBounds();
+        if (rail == null && hasRail() && railHeight() > 0) {
+            rail = new int[] { railLeft(), guiTop, RAIL_W, railHeight() };
+        }
+        if (rail == null && leftGutter() > 0) {
+            rail = new int[] { guiLeft - leftGutter(), guiTop, leftGutter(), ySize };
+        }
+        return rail != null && TerminalLayout.overlaps(rail[0], rail[1], rail[2], rail[3], x, y, width, height);
+    }
+
+    /** True when this window covers NEI's right item panel or left bookmark panel. */
+    public boolean hidesNeiPanel() {
+        return TerminalLayout.overlapsNeiRightPanel(guiLeft, guiTop, xSize, ySize, width, height)
+            || TerminalLayout.overlapsNeiLeftPanel(guiLeft, guiTop, xSize, ySize, width, height);
     }
 
     protected void renderSizePreview(int left, int top, int width, int height, String label) {

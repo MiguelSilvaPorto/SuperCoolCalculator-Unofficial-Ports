@@ -1,6 +1,7 @@
 package io.github.miguelsilvaporto.sccport.terminal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -70,6 +71,61 @@ class TerminalLayoutTest {
         assertEquals(400, TerminalLayout.snapWindow(393, 100, 400));
         assertEquals(400, TerminalLayout.snapWindow(500, 100, 400));
         assertEquals(200, TerminalLayout.snapWindow(200, 100, 400));
+    }
+
+    @Test
+    void gripResizeStepsByCellAndStopsAtTheScreenLimits() {
+        assertEquals(6, TerminalLayout.maxRowsForScreen(240));
+        assertEquals(18, TerminalLayout.maxColumnsForScreen(427));
+        assertEquals(6, TerminalLayout.resizedRows(6, 2, 240));
+        assertEquals(5, TerminalLayout.resizedRows(6, -1, 240));
+        assertEquals(3, TerminalLayout.resizedRows(3, -5, 240));
+        assertEquals(6, TerminalLayout.resizedRows(18, 0, 240), "a layout larger than the screen shrinks to fit");
+        assertEquals(18, TerminalLayout.resizedColumns(9, 20, 427));
+        assertEquals(11, TerminalLayout.resizedColumns(12, -1, 427));
+        assertEquals(9, TerminalLayout.resizedColumns(9, -5, 427));
+
+        assertEquals(8, TerminalLayout.maxRowsForScreen(270));
+        assertEquals(8, TerminalLayout.resizedRows(6, 5, 270));
+        assertEquals(18, TerminalLayout.maxRowsForScreen(540));
+        assertEquals(18, TerminalLayout.resizedColumns(9, 9, 480));
+        assertEquals(18, TerminalLayout.maxRowsForScreen(480));
+        assertEquals(18, TerminalLayout.maxColumnsForScreen(854));
+        assertEquals(6, TerminalLayout.maxRowsForScreen(240));
+        assertEquals(15, TerminalLayout.maxColumnsForScreen(320));
+    }
+
+    @Test
+    void neiSlotsTouchingOrCoveringTheWindowAreHidden() {
+        assertTrue(TerminalLayout.overlaps(100, 100, 194, 228, 288, 100, 18, 18));
+        assertFalse(TerminalLayout.overlaps(100, 100, 194, 228, 294, 100, 18, 18));
+        assertFalse(TerminalLayout.overlaps(100, 100, 194, 228, 288, 328, 18, 18));
+        assertTrue(TerminalLayout.overlaps(100, 100, 194, 228, 288, 310, 18, 18));
+        assertTrue(TerminalLayout.overlaps(100, 100, 194, 228, 100 + 194 - 6, 100 + 228 - 6, 6, 6));
+        assertTrue(TerminalLayout.overlaps(80, 100, 14, 104, 85, 150, 18, 18), "rail is protected too");
+        assertFalse(TerminalLayout.overlaps(100, 100, 194, 228, 0, 0, 0, 18));
+        assertFalse(TerminalLayout.overlaps(100, 100, 0, 228, 0, 0, 18, 18));
+    }
+
+    @Test
+    void neiPanelsShrinkForTheWindowButAreAvoidedIfTheWindowCoversThem() {
+        assertEquals(108, TerminalLayout.neiPanelWidth(427, 194));
+        assertEquals(97, TerminalLayout.neiBookmarkWidth(427, 194));
+        assertEquals(288, TerminalLayout.neiPanelWidth(960, 356));
+        assertEquals(295, TerminalLayout.neiBookmarkWidth(960, 356));
+        assertEquals(234, TerminalLayout.neiPanelWidth(854, 356));
+        assertEquals(241, TerminalLayout.neiBookmarkWidth(854, 356));
+
+        assertFalse(TerminalLayout.overlapsNeiRightPanel(116, 6, 194, 228, 427, 240));
+        assertFalse(TerminalLayout.overlapsNeiLeftPanel(116, 6, 194, 228, 427, 240));
+        assertTrue(TerminalLayout.overlapsNeiRightPanel(233, 6, 194, 228, 427, 240), "pinned right covers item list");
+        assertFalse(TerminalLayout.overlapsNeiLeftPanel(233, 6, 194, 228, 427, 240));
+        assertTrue(TerminalLayout.overlapsNeiLeftPanel(13, 6, 194, 228, 427, 240), "pinned left covers bookmarks");
+        assertFalse(TerminalLayout.overlapsNeiRightPanel(13, 6, 194, 228, 427, 240));
+        assertFalse(TerminalLayout.overlapsNeiRightPanel(670 - 356, 48, 356, 444, 960, 540));
+        assertTrue(
+            TerminalLayout.overlapsNeiRightPanel(670 - 356 + 2, 48, 356, 444, 960, 540),
+            "wide window over the item list");
     }
 
     @Test
