@@ -809,6 +809,15 @@ public final class RecipePreparer implements RecipeSource {
     }
 
     @Override
+    public java.util.Set<ItemKey> outputKeys() {
+        RecipeCache currentCache = cache;
+        if (currentCache == null || state != State.READY) {
+            return Collections.emptySet();
+        }
+        return currentCache.outputKeys();
+    }
+
+    @Override
     public List<CraftRecipe> recipesFor(ItemKey output) {
         RecipeCache currentCache = cache;
         if (currentCache == null || state != State.READY) {

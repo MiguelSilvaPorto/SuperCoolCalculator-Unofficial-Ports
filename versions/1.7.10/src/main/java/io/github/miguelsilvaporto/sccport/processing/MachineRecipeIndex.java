@@ -59,6 +59,20 @@ public final class MachineRecipeIndex implements RecipeSource {
     }
 
     @Override
+    public java.util.Set<ItemKey> outputKeys() {
+        return byOutput.keySet();
+    }
+
+    /** Every recipe of this index, grouped by output in map order. */
+    public List<CraftRecipe> allRecipes() {
+        List<CraftRecipe> result = new ArrayList<CraftRecipe>(size);
+        for (List<CraftRecipe> list : byOutput.values()) {
+            result.addAll(list);
+        }
+        return result;
+    }
+
+    @Override
     public List<CraftRecipe> recipesFor(ItemKey output) {
         if (output == null) {
             return Collections.emptyList();

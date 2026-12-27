@@ -60,6 +60,8 @@ class OrderLangTest {
         "scc.gui.amount.wheel.tip",
         "scc.gui.terminal.bar.craftable",
         "scc.gui.terminal.craftable.tip",
+        "scc.gui.terminal.bar.available",
+        "scc.gui.terminal.available.tip",
         "scc.gui.terminal.craftable",
         "scc.gui.terminal.order.middle",
         "scc.gui.terminal.order.tip",
@@ -88,6 +90,14 @@ class OrderLangTest {
         }
         assertEquals(english.keySet(), portuguese.keySet());
         assertEquals(english.size(), portuguese.size());
+        assertEquals("Only with ingredients", english.get("scc.gui.terminal.bar.available"));
+        assertEquals(
+            "Only show craftable items whose ingredients are actually available",
+            english.get("scc.gui.terminal.available.tip"));
+        assertEquals("Só com ingredientes", portuguese.get("scc.gui.terminal.bar.available"));
+        assertEquals(
+            "Mostra só itens fabricáveis cujos ingredientes estão realmente disponíveis",
+            portuguese.get("scc.gui.terminal.available.tip"));
         for (String key : english.keySet()) {
             assertEquals(
                 countPlaceholders(english.get(key)),

@@ -48,3 +48,6 @@ scc.gui.terminal.recent.tip=Recently ordered - click to order again
 scc.gui.terminal.recent.remove=Right-click removes it from this list
 scc.gui.recent.amount=Last order: %s
 scc.gui.recent.shift=Click: order window with this amount - Shift + click: order again now
+
+scc.gui.terminal.bar.available=Only with ingredients
+scc.gui.terminal.available.tip=Only show craftable items whose ingredients are actually available

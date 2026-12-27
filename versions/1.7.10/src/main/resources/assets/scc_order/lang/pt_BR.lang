@@ -48,3 +48,6 @@ scc.gui.terminal.recent.tip=Pedidos recentes - clique para pedir de novo
 scc.gui.terminal.recent.remove=Clique direito remove da lista
 scc.gui.recent.amount=Último pedido: %s
 scc.gui.recent.shift=Clique: janela de pedido com esta quantidade - Shift + clique: pedir de novo agora
+
+scc.gui.terminal.bar.available=Só com ingredientes
+scc.gui.terminal.available.tip=Mostra só itens fabricáveis cujos ingredientes estão realmente disponíveis

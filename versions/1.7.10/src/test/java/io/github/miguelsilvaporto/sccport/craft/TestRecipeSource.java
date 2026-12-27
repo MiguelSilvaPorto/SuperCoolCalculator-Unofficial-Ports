@@ -25,6 +25,11 @@ final class TestRecipeSource implements RecipeSource {
     }
 
     @Override
+    public java.util.Set<ItemKey> outputKeys() {
+        return recipes.keySet();
+    }
+
+    @Override
     public List<CraftRecipe> recipesFor(ItemKey output) {
         List<CraftRecipe> list = recipes.get(output);
         return list == null ? Collections.<CraftRecipe>emptyList() : Collections.unmodifiableList(list);

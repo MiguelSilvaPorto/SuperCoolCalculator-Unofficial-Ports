@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.craft;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import net.minecraft.item.ItemStack;
 
@@ -21,6 +22,14 @@ public interface RecipeSource {
     /** Clear one-line text to show to an order while {@link #isReady()} is false. */
     default String getNotReadyReason() {
         return null;
+    }
+
+    /**
+     * Every output key this source has a recipe for. Sources that can be enumerated override this
+     * so the availability index can be built once; the default keeps old test sources working.
+     */
+    default Set<ItemKey> outputKeys() {
+        return Collections.emptySet();
     }
 
     default List<CraftRecipe> recipesFor(ItemStack output) {

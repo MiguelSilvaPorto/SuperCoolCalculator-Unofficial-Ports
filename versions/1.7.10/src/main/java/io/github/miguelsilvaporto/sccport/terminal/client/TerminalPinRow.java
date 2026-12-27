@@ -44,8 +44,20 @@ public final class TerminalPinRow {
     private int columns = COLS;
 
     public void update(TerminalPins pins, int columns) {
+        update(pins, columns, null);
+    }
+
+    /** Updates the row, hiding pins whose item is not stored and hidden by NEI. */
+    public void update(TerminalPins pins, int columns, Map<ItemKey, Long> stock) {
         this.columns = Math.max(1, columns);
-        List<ItemKey> keys = pins == null ? Collections.<ItemKey>emptyList() : pins.view(this.columns);
+        List<ItemKey> keys;
+        if (pins == null) {
+            keys = Collections.emptyList();
+        } else if (stock == null) {
+            keys = pins.view(this.columns);
+        } else {
+            keys = TerminalPins.lastColumns(NeiHidden.filterPins(pins.decoded(), stock), this.columns);
+        }
         view.clear();
         for (ItemKey key : keys) {
             if (key != null) {
