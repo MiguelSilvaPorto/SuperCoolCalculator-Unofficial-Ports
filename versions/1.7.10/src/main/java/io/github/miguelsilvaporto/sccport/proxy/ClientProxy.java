@@ -13,9 +13,11 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
+import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
+import io.github.miguelsilvaporto.sccport.client.TransferCalculatorRenderer;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
@@ -54,6 +56,9 @@ public class ClientProxy extends CommonProxy {
         int renderId = RenderingRegistry.getNextAvailableRenderId();
         BlockStorageTerminal.renderId = renderId;
         RenderingRegistry.registerBlockHandler(new TerminalBlockRenderer(renderId));
+        int transferId = RenderingRegistry.getNextAvailableRenderId();
+        BlockTransferCalculator.renderId = transferId;
+        RenderingRegistry.registerBlockHandler(new TransferCalculatorRenderer(transferId));
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
         SccWindowEvents.register();
     }

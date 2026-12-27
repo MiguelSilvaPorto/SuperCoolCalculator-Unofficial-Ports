@@ -31,11 +31,14 @@ import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
+import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.ItemCable;
 import io.github.miguelsilvaporto.sccport.block.ItemStorageConnector;
+import io.github.miguelsilvaporto.sccport.block.ItemTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
+import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfigFile;
@@ -57,6 +60,7 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
 import io.github.miguelsilvaporto.sccport.tier.SccRecipes;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 
 /** Unofficial 1.7.10 port of Super Cool Calculator by XxRonaldxX, based on version 1.7.3. */
@@ -69,12 +73,15 @@ public class SccPort {
 
     /** Ids 0 to 6 belong to the connector, see {@link GuiHandler}. */
     public static final int GUI_TERMINAL = 7;
+    public static final int GUI_TRANSFER = 8;
 
     @Mod.Instance(MODID)
     public static SccPort instance;
     public static BlockCable cable;
     public static BlockStorageConnector storageConnector;
     public static BlockStorageTerminal storageTerminal;
+    public static BlockTransferCalculator transferCalculator;
+    public static final BlockTransferCalculator[] transferCalculators = new BlockTransferCalculator[SccTier.values().length];
     public static BlockCalculatorController calculatorController;
     public static CreativeTabs tabStorage;
     public static SimpleNetworkWrapper network;
@@ -105,6 +112,14 @@ public class SccPort {
         network.registerMessage(TerminalLayoutHandler.class, TerminalLayoutMessage.class, 4, Side.SERVER);
         network.registerMessage(TerminalLayoutSyncHandler.class, TerminalLayoutSyncMessage.class, 5, Side.CLIENT);
 
+        tabStorage = new CreativeTabs("scc_unofficial_storage") {
+
+            @Override
+            public Item getTabIconItem() {
+                return Item.getItemFromBlock(cable);
+            }
+        };
+
         cable = new BlockCable();
         storageConnector = new BlockStorageConnector();
         GameRegistry.registerBlock(cable, ItemCable.class, "cable");
@@ -118,18 +133,21 @@ public class SccPort {
         calculatorController = new BlockCalculatorController();
         GameRegistry.registerBlock(calculatorController, "calculator_controller");
         GameRegistry.registerTileEntity(TileEntityCalculatorController.class, MODID + ":calculator_controller");
+        for (SccTier tier : SccTier.values()) {
+            BlockTransferCalculator block = new BlockTransferCalculator(tier);
+            block.setCreativeTab(tabStorage);
+            GameRegistry.registerBlock(block, ItemTransferCalculator.class, BlockTransferCalculator.blockName(tier));
+            transferCalculators[tier.ordinal()] = block;
+            if (tier == SccTier.BASIC) {
+                transferCalculator = block;
+            }
+        }
+        GameRegistry.registerTileEntity(TileEntityTransferCalculator.class, MODID + ":transfer_calculator");
         controllerFile = new File(configDirectory, MODID + "_controller.cfg");
         ControllerConfig.setGlobal(ControllerConfigFile.load(controllerFile));
         saveControllerConfig();
         ControllerNetwork.init();
 
-        tabStorage = new CreativeTabs("scc_unofficial_storage") {
-
-            @Override
-            public Item getTabIconItem() {
-                return Item.getItemFromBlock(cable);
-            }
-        };
         cable.setCreativeTab(tabStorage);
         storageConnector.setCreativeTab(tabStorage);
         storageTerminal.setCreativeTab(tabStorage);
@@ -182,7 +200,12 @@ public class SccPort {
         Configuration config = new Configuration(new File(configDirectory, MODID + ".cfg"));
         config.load();
         config.setCategoryComment(SccRecipes.CATEGORY, "Every crafting table recipe of this mod can be switched off.");
-        SccRecipes.register(config, Item.getItemFromBlock(cable), Item.getItemFromBlock(storageConnector));
+        SccRecipes.register(
+            config,
+            Item.getItemFromBlock(cable),
+            Item.getItemFromBlock(storageConnector),
+            Item.getItemFromBlock(storageTerminal),
+            Item.getItemFromBlock(transferCalculator));
         if (config.hasChanged()) {
             config.save();
         }

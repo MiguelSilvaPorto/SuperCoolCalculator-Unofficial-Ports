@@ -277,6 +277,46 @@ The original 1.7.3 sources used for this port are:
   and SccSecurity.java
   (large slot stack limits, subnet/whole-network views, cycle guard and
   permission rules)
+- de/scc/calculator/network/TransferCalculatorBlock.java,
+  TransferCalculatorBlockEntity.java, TransferCalculatorMenu.java,
+  SideModes.java, SccTier.java, SccBalance.java,
+  de/scc/calculator/client/screen/TransferCalculatorScreen.java and
+  SccIcons.java (block, tile entity, menu, screen, icons, textures and texts of
+  the Transfer Calculator: task 26)
+
+Textures copied by task 26 (102 files under x/assets/scc/textures/block/, copied to
+versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/):
+  transfer_calculator_{basic,red_dwarf,yellow_star,blue_giant,neutron_star,singularity}_{front,back,side_l,side_r,top,bottom}.png
+  transfer_calculator_{basic,red_dwarf,yellow_star,blue_giant,neutron_star,singularity}_{front,back,side_l,side_r,top}_active.png
+  transfer_calculator_singularity_bottom_active.png
+  and the matching .png.mcmeta files for every _active texture and for the
+  inactive singularity textures (basic/red_dwarf/yellow_star/blue_giant/neutron_star
+  have no inactive mcmeta, basic has a single-frame front).
+
+Java (code, shapes, layout, colours or semantics adapted):
+  de/scc/calculator/network/TransferCalculatorBlockEntity.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferWorker.java
+  de/scc/calculator/network/TransferCalculatorBlock.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/BlockTransferCalculator.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/TileEntityTransferCalculator.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/ItemTransferCalculator.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/ConnectorInventory.java
+  de/scc/calculator/client/screen/TransferCalculatorScreen.java and SccIcons.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/TransferCalculatorScreen.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferCalculatorMenu.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferActionMessage.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferSyncMessage.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferClientState.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java (glyphs)
+  x/assets/scc/models/block/transfer_calculator*.json
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/TransferCalculatorRenderer.java
+  x/assets/scc/lang/en_us.json, pt_br.json (Transfer Calculator names, tooltips and GUI texts)
+    -> versions/1.7.10/src/main/resources/assets/scc_transfer/lang/en_US.lang
+    -> versions/1.7.10/src/main/resources/assets/scc_transfer/lang/pt_BR.lang
+  x/data/scc/recipe/transfer_calculator.json
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tier/SccRecipes.java
+  de/scc/calculator/network/NetworkUpgrade.java, TierUpgrades.java and UpgradeResult.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerJoin.java
 Only files from Super Cool Calculator 1.7.3 or older are used; nothing comes from
 2.0.0 or a newer version. The port remains unofficial.
 Original license:

@@ -47,6 +47,7 @@ public final class SccRecipes {
         GLASS("glass"),
         IRON_INGOT("iron_ingot"),
         CHEST("chest"),
+        HOPPER("hopper"),
         ENDER_PEARL("ender_pearl"),
         ENDER_EYE("ender_eye"),
         NETHER_STAR("nether_star");
@@ -71,6 +72,8 @@ public final class SccRecipes {
                     return Items.iron_ingot;
                 case CHEST:
                     return Blocks.chest;
+                case HOPPER:
+                    return Blocks.hopper;
                 case ENDER_PEARL:
                     return Items.ender_pearl;
                 case ENDER_EYE:
@@ -247,6 +250,16 @@ public final class SccRecipes {
      * @param connectorItem the port's Storage Connector item
      */
     public static List<Definition> definitions(Item cableItem, Item connectorItem) {
+        return definitions(cableItem, connectorItem, null, null);
+    }
+
+    /**
+     * Like {@link #definitions(Item, Item)}, with the Transfer Calculator recipe when the terminal
+     * and transfer calculator items are given: {@code IHI / RTR / III} with iron, hopper,
+     * redstone and the Storage Terminal, as in SCC 1.7.3 {@code transfer_calculator.json}.
+     */
+    public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem) {
         if (cableItem == null || connectorItem == null) {
             throw new IllegalArgumentException("cable and connector items are required");
         }
@@ -342,6 +355,20 @@ public final class SccRecipes {
             TierItems.UPGRADE_BLUE_GIANT_TO_NEUTRON_STAR,
             TierItems.UPGRADE_NEUTRON_STAR_TO_SINGULARITY);
 
+        if (terminalItem != null && transferCalculatorItem != null) {
+            Map<Character, Ingredient> transferKey = new LinkedHashMap<Character, Ingredient>();
+            transferKey.put('I', Ingredient.vanilla(Vanilla.IRON_INGOT));
+            transferKey.put('H', Ingredient.vanilla(Vanilla.HOPPER));
+            transferKey.put('R', Ingredient.vanilla(Vanilla.REDSTONE));
+            transferKey.put('T', Ingredient.item(terminalItem));
+            list.add(
+                shaped(
+                    "transfer_calculator",
+                    new ItemStack(transferCalculatorItem, 1),
+                    Arrays.asList("IHI", "RTR", "III"),
+                    transferKey));
+        }
+
         return Collections.unmodifiableList(list);
     }
 
@@ -395,7 +422,13 @@ public final class SccRecipes {
 
     /** Registers every enabled recipe with Forge's crafting manager. */
     public static void register(Configuration config, Item cableItem, Item connectorItem) {
-        List<Definition> all = definitions(cableItem, connectorItem);
+        register(config, cableItem, connectorItem, null, null);
+    }
+
+    /** Registers the table recipes, including the Transfer Calculator when both items are given. */
+    public static void register(Configuration config, Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem) {
+        List<Definition> all = definitions(cableItem, connectorItem, terminalItem, transferCalculatorItem);
         for (Definition definition : enabled(config, all)) {
             registerDefinition(definition);
         }

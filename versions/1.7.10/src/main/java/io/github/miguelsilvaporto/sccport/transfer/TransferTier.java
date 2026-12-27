@@ -64,4 +64,17 @@ public enum TransferTier {
         }
         return BASE_BATCH * parallelJobs;
     }
+
+    /** Returns null for an unknown id so callers can keep their current tier. */
+    public static TransferTier byId(String id) {
+        if (id == null) {
+            return null;
+        }
+        for (TransferTier tier : values()) {
+            if (tier.id.equals(id)) {
+                return tier;
+            }
+        }
+        return null;
+    }
 }
