@@ -670,6 +670,11 @@ public class TileEntityProcessingCalculator extends TileEntity {
         engine.applySettings(settings);
         engine.setRedstonePowered(redstonePowered());
         try {
+            // Its own chunk is loaded (the tile ticks); if the machine's chunk is unloaded,
+            // leave the engine untouched and resume when that chunk comes back.
+            if (!worldObj.blockExists(targetX(), targetY(), targetZ())) {
+                return;
+            }
             engine.tick(machinesForFront());
         } catch (Throwable ignored) {
             // a foreign machine must never stop the server tick
@@ -794,8 +799,8 @@ public class TileEntityProcessingCalculator extends TileEntity {
             tag.setTag("recipes", state.getTag("recipes"));
         }
         tag.setInteger("activeSlot", activeSlot);
-        if (engine.isActive() || engine.recipe() != null || engine.foreignReport() != null
-            && !engine.foreignReport()
+        if (engine.isActive() || engine.recipe() != null
+            || engine.foreignReport() != null && !engine.foreignReport()
                 .isEmpty()) {
             tag.setTag("engine", engine.writeToNBT());
         }

@@ -394,8 +394,7 @@ public final class GregTechMachineTarget extends InventoryMachineTarget {
         }
         int max = read(maxProgressTime);
         if (max > 0 && read(progressTime) <= 0) {
-            return storedEnergy() == 0 ? "GregTech machine has no power"
-                : "GregTech machine is waiting for power";
+            return storedEnergy() == 0 ? "GregTech machine has no power" : "GregTech machine is waiting for power";
         }
         if (max > 0 && storedEnergy() == 0) {
             return "GregTech machine has no power";

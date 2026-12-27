@@ -477,7 +477,10 @@ class GregTechCircuitTest {
         assertEquals(ProcessingEngine.Status.WAITING_FOREIGN, engine.status());
         assertEquals(key(oldMould), ItemKey.of(tile.meta.getStackInSlot(3)), "foreign special item stays untouched");
         assertEquals(key(cobble), ItemKey.of(tile.meta.getStackInSlot(5)), "foreign input stays untouched");
-        assertEquals(key(circuit, 7), ItemKey.of(tile.meta.getStackInSlot(4)), "ghost slot is not touched while foreign blocks");
+        assertEquals(
+            key(circuit, 7),
+            ItemKey.of(tile.meta.getStackInSlot(4)),
+            "ghost slot is not touched while foreign blocks");
         assertEquals(0L, store.count(key(oldMould)), "foreign special item is not taken as ours");
         assertEquals(0L, store.count(key(cobble)), "foreign input is not taken as ours");
         assertEquals(1L, store.count(key(lens)));

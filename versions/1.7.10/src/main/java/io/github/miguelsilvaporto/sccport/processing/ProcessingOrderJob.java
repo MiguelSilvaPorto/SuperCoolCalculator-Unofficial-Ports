@@ -731,6 +731,11 @@ public final class ProcessingOrderJob {
                 // foreign machine without an id cannot be paired with progress
             }
         }
+        // An empty machine list while a machine is bound means its chunk is unloaded (or
+        // the network is offline): keep the order waiting instead of cancelling it.
+        if (slots.isEmpty() && engine.isActive() && engine.hasMachine()) {
+            return;
+        }
         // If the calculator that was driving the machine disappeared, cancel and let the
         // engine return what is in the machine.
         int activeBeforeX = activeX;

@@ -229,8 +229,10 @@ class OneAtATimeOrderTest {
         for (int i = 0; i < 5; i++) {
             job.tick(host);
             assertEquals(ProcessingOrderJob.State.RUNNING, job.state());
-            assertEquals(0L, job.engine()
-                .pendingReturnCount());
+            assertEquals(
+                0L,
+                job.engine()
+                    .pendingReturnCount());
         }
         long pendingBefore = total(host, machine, job);
 

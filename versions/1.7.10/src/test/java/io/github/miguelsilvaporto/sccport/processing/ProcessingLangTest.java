@@ -174,10 +174,16 @@ class ProcessingLangTest {
             "scc_processing.gui.lock.result",
             "scc_processing.gui.lock.empty",
             "scc_processing.gui.lock.redstone")) {
-            assertTrue(english.get(key) != null && !english.get(key).trim()
-                .isEmpty(), "missing " + key);
-            assertTrue(portuguese.get(key) != null && !portuguese.get(key).trim()
-                .isEmpty(), "missing pt " + key);
+            assertTrue(
+                english.get(key) != null && !english.get(key)
+                    .trim()
+                    .isEmpty(),
+                "missing " + key);
+            assertTrue(
+                portuguese.get(key) != null && !portuguese.get(key)
+                    .trim()
+                    .isEmpty(),
+                "missing pt " + key);
         }
         assertTrue(
             english.get("scc_processing.gui.lock.tip")

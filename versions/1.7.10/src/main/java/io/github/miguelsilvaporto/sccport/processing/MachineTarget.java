@@ -150,10 +150,14 @@ public interface MachineTarget {
         Map<ItemKey, Integer> inputs = inputContents();
         if (inputs != null) {
             for (Map.Entry<ItemKey, Integer> entry : inputs.entrySet()) {
-                if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
-                    .intValue() > 0) {
-                    addContent(result, entry.getKey(), entry.getValue()
-                        .intValue());
+                if (entry.getKey() != null && entry.getValue() != null
+                    && entry.getValue()
+                        .intValue() > 0) {
+                    addContent(
+                        result,
+                        entry.getKey(),
+                        entry.getValue()
+                            .intValue());
                 }
             }
         }

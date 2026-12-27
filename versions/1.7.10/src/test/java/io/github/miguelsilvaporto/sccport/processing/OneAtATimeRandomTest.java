@@ -10,13 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.Fluid;
 
@@ -24,9 +21,9 @@ import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.processing.OneAtATimeTest.FaithfulMachine;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingSettings.LockMode;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestFluidStore;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
-import io.github.miguelsilvaporto.sccport.processing.ProcessingSettings.LockMode;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
@@ -72,9 +69,7 @@ class OneAtATimeRandomTest {
             "test:random",
             key(out),
             1,
-            Arrays.asList(
-                RecipeIngredient.of(stack(in, 1), 1),
-                RecipeIngredient.tool(key(toolItem))),
+            Arrays.asList(RecipeIngredient.of(stack(in, 1), 1), RecipeIngredient.tool(key(toolItem))),
             null,
             null,
             Collections.<RecipeFluid>emptyList(),
@@ -133,13 +128,19 @@ class OneAtATimeRandomTest {
     private static void assertNoForeignInStore(TestStore store, TestFluidStore fluids, ProcessingEngine engine,
         ItemKey junkKey, FluidKey junkFluid) {
         assertEquals(0L, store.count(junkKey), "foreign item must never enter the network storage");
-        assertEquals(0L, engine.pendingItems()
-            .getOrDefault(junkKey, 0L)
-            .longValue(), "foreign item must never be pending as ours");
+        assertEquals(
+            0L,
+            engine.pendingItems()
+                .getOrDefault(junkKey, 0L)
+                .longValue(),
+            "foreign item must never be pending as ours");
         assertEquals(0L, fluids.getAmount(junkFluid), "foreign fluid must never enter fluid storage");
-        assertEquals(0L, engine.pendingFluidItems()
-            .getOrDefault(junkFluid, 0L)
-            .longValue(), "foreign fluid must never be pending as ours");
+        assertEquals(
+            0L,
+            engine.pendingFluidItems()
+                .getOrDefault(junkFluid, 0L)
+                .longValue(),
+            "foreign fluid must never be pending as ours");
     }
 
     private static final class ForeignBag {
@@ -251,7 +252,9 @@ class OneAtATimeRandomTest {
                     continue;
                 }
                 if (random.nextInt(45) == 0 && foreignTimer == 0
-                    && foreign.itemsInInput == 0 && foreign.itemsInOutput == 0 && foreign.fluidInInput == 0) {
+                    && foreign.itemsInInput == 0
+                    && foreign.itemsInOutput == 0
+                    && foreign.fluidInInput == 0) {
                     int kind = random.nextInt(3);
                     int count = 1 + random.nextInt(2);
                     if (kind == 0) {
@@ -311,8 +314,7 @@ class OneAtATimeRandomTest {
                     // Previous task ended; check its bound, then start a fresh one.
                     assertTrue(
                         machine.maxRunsInside <= maxAllowed,
-                        "seed " + seed + " mode " + mode + " batch " + batch + " max runs "
-                            + machine.maxRunsInside);
+                        "seed " + seed + " mode " + mode + " batch " + batch + " max runs " + machine.maxRunsInside);
                     engine.reset();
                     mode = LockMode.values()[random.nextInt(LockMode.values().length)];
                     batch = 1 + random.nextInt(4);
@@ -328,7 +330,8 @@ class OneAtATimeRandomTest {
                     engine.start(current, amount);
                 }
                 if (engine.isActive()) {
-                    engine.tickOffers(Collections.singletonList(new ProcessingEngine.Offer(machine, engine.settings(), powered)));
+                    engine.tickOffers(
+                        Collections.singletonList(new ProcessingEngine.Offer(machine, engine.settings(), powered)));
                     machine.tick();
                     if (machine.maxRunsInside > maxAllowed) {
                         // The active task may still be in its early setup; the final check below.
@@ -337,7 +340,12 @@ class OneAtATimeRandomTest {
                 assertEquals(
                     expectedItems,
                     totalItems(store, machine, engine),
-                    "items conserved at seed " + seed + " step " + step + " status " + engine.status() + " "
+                    "items conserved at seed " + seed
+                        + " step "
+                        + step
+                        + " status "
+                        + engine.status()
+                        + " "
                         + engine.message());
                 assertEquals(
                     expectedFluids,
@@ -345,8 +353,7 @@ class OneAtATimeRandomTest {
                     "fluids conserved at seed " + seed + " step " + step);
                 assertNoForeignInStore(store, fluids, engine, junkKey, junkFluidKey);
                 if (foreign.itemsInInput + foreign.itemsInOutput + foreign.fluidInInput > 0) {
-                    int inMachine = machine.inputs.getOrDefault(junkKey, 0)
-                        + machine.outputs.getOrDefault(junkKey, 0)
+                    int inMachine = machine.inputs.getOrDefault(junkKey, 0) + machine.outputs.getOrDefault(junkKey, 0)
                         + machine.fluids.getOrDefault(junkFluidKey, 0);
                     assertEquals(
                         foreign.itemsInInput + foreign.itemsInOutput + foreign.fluidInInput,
@@ -377,7 +384,8 @@ class OneAtATimeRandomTest {
             }
             for (int i = 0; i < 100 && engine.isActive(); i++) {
                 machine.stopReason = "";
-                engine.tickOffers(Collections.singletonList(new ProcessingEngine.Offer(machine, engine.settings(), false)));
+                engine.tickOffers(
+                    Collections.singletonList(new ProcessingEngine.Offer(machine, engine.settings(), false)));
                 machine.tick();
             }
             if (wasActive) {
@@ -434,8 +442,10 @@ class OneAtATimeRandomTest {
                     reloaded.readFromNBT(saved);
                     engineA = reloaded;
                 }
-                engineA.tickOffers(Collections.singletonList(new ProcessingEngine.Offer(machine, engineA.settings(), false)));
-                engineB.tickOffers(Collections.singletonList(new ProcessingEngine.Offer(machine, engineB.settings(), false)));
+                engineA.tickOffers(
+                    Collections.singletonList(new ProcessingEngine.Offer(machine, engineA.settings(), false)));
+                engineB.tickOffers(
+                    Collections.singletonList(new ProcessingEngine.Offer(machine, engineB.settings(), false)));
                 machine.tick();
                 assertEquals(
                     expectedItems,
@@ -449,8 +459,10 @@ class OneAtATimeRandomTest {
             }
             machine.stopReason = "";
             for (int i = 0; i < 120 && (!engineA.isFinished() || !engineB.isFinished()); i++) {
-                engineA.tickOffers(Collections.singletonList(new ProcessingEngine.Offer(machine, engineA.settings(), false)));
-                engineB.tickOffers(Collections.singletonList(new ProcessingEngine.Offer(machine, engineB.settings(), false)));
+                engineA.tickOffers(
+                    Collections.singletonList(new ProcessingEngine.Offer(machine, engineA.settings(), false)));
+                engineB.tickOffers(
+                    Collections.singletonList(new ProcessingEngine.Offer(machine, engineB.settings(), false)));
                 machine.tick();
             }
             assertEquals(ProcessingEngine.Status.DONE, engineA.status(), engineA.message());

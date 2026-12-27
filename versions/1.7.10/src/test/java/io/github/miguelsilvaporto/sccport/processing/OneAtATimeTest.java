@@ -6,7 +6,6 @@ import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSuppor
 import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.tool;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -67,9 +66,7 @@ class OneAtATimeTest {
             "test:faithful",
             key(out),
             1,
-            Arrays.asList(
-                RecipeIngredient.of(stack(in, 1), 1),
-                RecipeIngredient.tool(key(toolItem))),
+            Arrays.asList(RecipeIngredient.of(stack(in, 1), 1), RecipeIngredient.tool(key(toolItem))),
             null,
             null,
             Collections.<RecipeFluid>emptyList(),
@@ -242,8 +239,11 @@ class OneAtATimeTest {
             activeRecipe = recipe;
             for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
                 .entrySet()) {
-                int taken = remove(inputs, entry.getKey(), entry.getValue()
-                    .intValue());
+                int taken = remove(
+                    inputs,
+                    entry.getKey(),
+                    entry.getValue()
+                        .intValue());
                 add(progressItems, entry.getKey(), taken);
             }
             for (RecipeFluid fluid : recipe.fluidIngredients()) {
@@ -363,8 +363,10 @@ class OneAtATimeTest {
                 .entrySet()) {
                 Integer have = inputs.get(entry.getKey());
                 int count = have == null ? 0 : have.intValue();
-                sets = Math.min(sets, (int) (count / entry.getValue()
-                    .longValue()));
+                sets = Math.min(
+                    sets,
+                    (int) (count / entry.getValue()
+                        .longValue()));
             }
             for (RecipeFluid fluid : recipe.fluidIngredients()) {
                 Integer have = fluids.get(fluid.fluid());
@@ -702,9 +704,17 @@ class OneAtATimeTest {
         FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(recipe);
         machine.cookTicks = 4;
         ProcessingEngine engine = new ProcessingEngine(store);
-        assertTrue(engine.settings().isDefault());
-        assertEquals(ProcessingSettings.LockMode.RESULT, engine.settings().lockMode());
-        assertEquals(1, engine.settings().batchMultiplier());
+        assertTrue(
+            engine.settings()
+                .isDefault());
+        assertEquals(
+            ProcessingSettings.LockMode.RESULT,
+            engine.settings()
+                .lockMode());
+        assertEquals(
+            1,
+            engine.settings()
+                .batchMultiplier());
         assertTrue(engine.start(recipe, 3));
 
         long before = totalItems(store, machine, engine);
@@ -884,8 +894,9 @@ class OneAtATimeTest {
         assertEquals(200L, fluids.getAmount(waterKey));
         assertEquals(2, machine.inputs.get(key(junk)), "foreign item stays in the machine");
         assertEquals(50, machine.fluids.get(junkFluidKey), "foreign fluid stays in the machine");
-        assertTrue(engine.pendingItems()
-            .isEmpty());
+        assertTrue(
+            engine.pendingItems()
+                .isEmpty());
 
         // The player/pipe clears its things; the order resumes by itself.
         assertEquals(2, machine.takeIngredient(key(junk), 2));
@@ -925,8 +936,9 @@ class OneAtATimeTest {
             assertTrue(
                 engine.message()
                     .toLowerCase()
-                    .contains(kase[0].toLowerCase()
-                        .split(" ")[0]),
+                    .contains(
+                        kase[0].toLowerCase()
+                            .split(" ")[0]),
                 engine.message());
             assertFalse(engine.isFinished(), "a stopped machine keeps the order");
             assertEquals(0L, store.count(key(b)), "nothing is delivered while stopped");
@@ -939,7 +951,10 @@ class OneAtATimeTest {
                 engine.tickOffers(Collections.singletonList(offer));
                 machine.tick();
             }
-            assertEquals(ProcessingEngine.Status.DONE, engine.status(), kase[0] + " did not resume: " + engine.message());
+            assertEquals(
+                ProcessingEngine.Status.DONE,
+                engine.status(),
+                kase[0] + " did not resume: " + engine.message());
             assertEquals(1L, store.count(key(b)));
             assertEquals(1L, store.count(key(a)));
         }
@@ -961,8 +976,9 @@ class OneAtATimeTest {
         assertTrue(machine.running);
         // Freeze the machine progress without touching its stop reason.
         machine.stopReason = " ";
-        assertTrue(machine.stopReason.trim()
-            .isEmpty());
+        assertTrue(
+            machine.stopReason.trim()
+                .isEmpty());
         for (int i = 0; i < 25; i++) {
             engine.tickOffers(Collections.singletonList(offer));
         }

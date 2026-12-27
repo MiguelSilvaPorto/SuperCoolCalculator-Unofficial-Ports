@@ -566,8 +566,7 @@ public final class ProcessingEngine {
         if (recipe == null || phase == Phase.IDLE) {
             return;
         }
-        List<Offer> offers = offersInput == null ? Collections.<Offer>emptyList()
-            : new ArrayList<Offer>(offersInput);
+        List<Offer> offers = offersInput == null ? Collections.<Offer>emptyList() : new ArrayList<Offer>(offersInput);
         if (machine != null) {
             Offer matching = offerFor(offers, machine);
             if (matching != null) {
@@ -899,7 +898,9 @@ public final class ProcessingEngine {
     }
 
     private boolean hasLoadedWork() {
-        return ownedInputsCount() > 0 || ownedFluidsCount() > 0 || outputTakenUnits > 0 || !ownedTools.isEmpty()
+        return ownedInputsCount() > 0 || ownedFluidsCount() > 0
+            || outputTakenUnits > 0
+            || !ownedTools.isEmpty()
             || insertedSpecial != null;
     }
 
@@ -1007,7 +1008,11 @@ public final class ProcessingEngine {
                             insertedSpecial = null;
                         }
                     } else {
-                        return Prep.missing(PrepResult.FOREIGN, current, 1L, "Foreign item in special slot: " + describe(current));
+                        return Prep.missing(
+                            PrepResult.FOREIGN,
+                            current,
+                            1L,
+                            "Foreign item in special slot: " + describe(current));
                     }
                     current = safeSpecialSlotItem(target);
                 }
@@ -1041,8 +1046,9 @@ public final class ProcessingEngine {
         for (ItemKey key : requiredTools) {
             int have = safeCountTool(target, key);
             if (have > 0) {
-                long owned = ownedTools.get(key) == null ? 0L : ownedTools.get(key)
-                    .longValue();
+                long owned = ownedTools.get(key) == null ? 0L
+                    : ownedTools.get(key)
+                        .longValue();
                 if (owned <= 0L && have > 1) {
                     // foreign extra tool copy: reported by foreignSummary before, defensive
                     rollbackSetup(target, addedTools, addedSpecial);
@@ -1192,22 +1198,28 @@ public final class ProcessingEngine {
             loaded++;
             runsSent++;
             for (Map.Entry<ItemKey, Long> entry : runItems.entrySet()) {
-                addOwnerInput(entry.getKey(), entry.getValue()
-                    .longValue());
+                addOwnerInput(
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
                 Long current = batchItems.get(entry.getKey());
                 batchItems.put(
                     entry.getKey(),
-                    Long.valueOf((current == null ? 0L : current.longValue()) + entry.getValue()
-                        .longValue()));
+                    Long.valueOf(
+                        (current == null ? 0L : current.longValue()) + entry.getValue()
+                            .longValue()));
             }
             for (Map.Entry<FluidKey, Long> entry : runFluids.entrySet()) {
-                addOwnerFluid(entry.getKey(), entry.getValue()
-                    .longValue());
+                addOwnerFluid(
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
                 Long current = batchFluids.get(entry.getKey());
                 batchFluids.put(
                     entry.getKey(),
-                    Long.valueOf((current == null ? 0L : current.longValue()) + entry.getValue()
-                        .longValue()));
+                    Long.valueOf(
+                        (current == null ? 0L : current.longValue()) + entry.getValue()
+                            .longValue()));
             }
         }
         if (loaded == 0) {
@@ -1231,8 +1243,9 @@ public final class ProcessingEngine {
     private void rollbackSetup(MachineTarget target, List<ItemKey> addedTools, ItemKey addedSpecial) {
         for (ItemKey key : new ArrayList<ItemKey>(addedTools)) {
             int count = safeCountTool(target, key);
-            long owned = ownedTools.get(key) == null ? 0L : ownedTools.get(key)
-                .longValue();
+            long owned = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
             int want = (int) Math.min(count, Math.max(0L, owned));
             if (want > 0) {
                 int taken = safeTakeTool(target, key, want);
@@ -1259,7 +1272,8 @@ public final class ProcessingEngine {
         }
     }
 
-    private void rollbackRun(MachineTarget target, Map<ItemKey, Long> acceptedItems, Map<FluidKey, Long> acceptedFluids) {
+    private void rollbackRun(MachineTarget target, Map<ItemKey, Long> acceptedItems,
+        Map<FluidKey, Long> acceptedFluids) {
         for (Map.Entry<FluidKey, Long> entry : acceptedFluids.entrySet()) {
             long amount = entry.getValue() == null ? 0L
                 : entry.getValue()
@@ -1391,8 +1405,13 @@ public final class ProcessingEngine {
             return;
         }
 
-        if (pipelineAllowed() && !busy && runsSent < runsPlanned && foreign == null && stall == null && working
-            && ownedInputsCount() == 0L && ownedFluidsCount() == 0L) {
+        if (pipelineAllowed() && !busy
+            && runsSent < runsPlanned
+            && foreign == null
+            && stall == null
+            && working
+            && ownedInputsCount() == 0L
+            && ownedFluidsCount() == 0L) {
             // OFF (and REDSTONE while unpowered): as soon as the machine has taken the
             // previous batch's inputs, the next batch may wait in its input slots while the
             // previous progress is still running. Same recipe only; the claim stays ours.
@@ -1460,9 +1479,11 @@ public final class ProcessingEngine {
                 addPending(key, got);
                 collectedByproducts.put(
                     key,
-                    Long.valueOf((collectedByproducts.get(key) == null ? 0L
-                        : collectedByproducts.get(key)
-                            .longValue()) + got));
+                    Long.valueOf(
+                        (collectedByproducts.get(key) == null ? 0L
+                            : collectedByproducts.get(key)
+                                .longValue())
+                            + got));
             }
         }
         Set<FluidKey> fluidKeys = new LinkedHashSet<FluidKey>();
@@ -1488,9 +1509,11 @@ public final class ProcessingEngine {
                     addPendingFluid(key, got);
                     collectedFluidOutputs.put(
                         key,
-                        Long.valueOf((collectedFluidOutputs.get(key) == null ? 0L
-                            : collectedFluidOutputs.get(key)
-                                .longValue()) + got));
+                        Long.valueOf(
+                            (collectedFluidOutputs.get(key) == null ? 0L
+                                : collectedFluidOutputs.get(key)
+                                    .longValue())
+                                + got));
                 }
             }
         }
@@ -1569,15 +1592,16 @@ public final class ProcessingEngine {
                 status = Status.RETURNING;
                 return;
             }
-        } else if (!finalBatch && machine != null && lockMode() == ProcessingSettings.LockMode.RESULT
+        } else if (!finalBatch && machine != null
+            && lockMode() == ProcessingSettings.LockMode.RESULT
             && insertedSpecial != null) {
-            // The task requires the special slot of the finished batch to be empty before the
-            // next run's ingredients go in; it is kept in storage while the next batch starts.
-            if (!returnOwnedSpecial(machine)) {
-                status = Status.RETURNING;
-                return;
+                // The task requires the special slot of the finished batch to be empty before the
+                // next run's ingredients go in; it is kept in storage while the next batch starts.
+                if (!returnOwnedSpecial(machine)) {
+                    status = Status.RETURNING;
+                    return;
+                }
             }
-        }
         if (!flushPending()) {
             status = Status.STORAGE_FULL;
             message = "";
@@ -1605,8 +1629,9 @@ public final class ProcessingEngine {
 
     private boolean takeBackOwnedLeftovers(MachineTarget target) {
         for (ItemKey key : new ArrayList<ItemKey>(ownedInputs.keySet())) {
-            long amount = ownedInputs.get(key) == null ? 0L : ownedInputs.get(key)
-                .longValue();
+            long amount = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
             if (amount <= 0L) {
                 ownedInputs.remove(key);
                 continue;
@@ -1620,16 +1645,18 @@ public final class ProcessingEngine {
                 addPending(key, removed);
                 subtractOwnerInput(key, removed);
             }
-            long left = ownedInputs.get(key) == null ? 0L : ownedInputs.get(key)
-                .longValue();
+            long left = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
             if (left > 0L) {
                 return false;
             }
             ownedInputs.remove(key);
         }
         for (FluidKey key : new ArrayList<FluidKey>(ownedFluids.keySet())) {
-            long amount = ownedFluids.get(key) == null ? 0L : ownedFluids.get(key)
-                .longValue();
+            long amount = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
             if (amount <= 0L) {
                 ownedFluids.remove(key);
                 continue;
@@ -1640,8 +1667,9 @@ public final class ProcessingEngine {
                 addPendingFluid(key, removed);
                 subtractOwnerFluid(key, removed);
             }
-            long left = ownedFluids.get(key) == null ? 0L : ownedFluids.get(key)
-                .longValue();
+            long left = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
             if (left > 0L) {
                 return false;
             }
@@ -1664,8 +1692,9 @@ public final class ProcessingEngine {
             return true;
         }
         for (ItemKey key : new ArrayList<ItemKey>(insertedCircuits)) {
-            long owned = ownedTools.get(key) == null ? 0L : ownedTools.get(key)
-                .longValue();
+            long owned = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
             if (owned <= 0L) {
                 insertedCircuits.remove(key);
                 insertedTools.remove(key);
@@ -1709,8 +1738,9 @@ public final class ProcessingEngine {
 
     private boolean returnOwnedToolsAndSpecial(MachineTarget target) {
         for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {
-            long owned = ownedTools.get(key) == null ? 0L : ownedTools.get(key)
-                .longValue();
+            long owned = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
             if (owned <= 0L) {
                 ownedTools.remove(key);
                 continue;
@@ -1759,8 +1789,9 @@ public final class ProcessingEngine {
         String id = machine == null ? "" : safeId(machine);
         lingeringMachineId = id == null ? "" : id;
         for (Map.Entry<ItemKey, Long> entry : ownedTools.entrySet()) {
-            if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
-                .longValue() > 0L) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
                 lingeringTools.put(entry.getKey(), entry.getValue());
             }
         }
@@ -1780,10 +1811,13 @@ public final class ProcessingEngine {
             return;
         }
         for (Map.Entry<ItemKey, Long> entry : lingeringTools.entrySet()) {
-            if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
-                .longValue() > 0L) {
-                addOwnerTool(entry.getKey(), entry.getValue()
-                    .longValue());
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                addOwnerTool(
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
                 insertedTools.add(entry.getKey());
             }
         }
@@ -1835,17 +1869,20 @@ public final class ProcessingEngine {
             if (key == null) {
                 continue;
             }
-            long ownedIn = ownedInputs.get(key) == null ? 0L : ownedInputs.get(key)
-                .longValue();
-            long ownedTool = ownedTools.get(key) == null ? 0L : ownedTools.get(key)
-                .longValue();
+            long ownedIn = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
+            long ownedTool = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
             long allowed = ownedIn + ownedTool;
             if (requiredTools != null && requiredTools.contains(key) && ownedTool < 1L) {
                 // One matching kept tool already in the machine may be borrowed (never taken).
                 allowed += 1L;
             }
-            int have = stored.get(key) == null ? 0 : stored.get(key)
-                .intValue();
+            int have = stored.get(key) == null ? 0
+                : stored.get(key)
+                    .intValue();
             if (have > allowed) {
                 appendForeign(report, (have - allowed) + "x " + describe(key));
             }
@@ -1868,10 +1905,12 @@ public final class ProcessingEngine {
             if (key == null) {
                 continue;
             }
-            long owned = ownedFluids.get(key) == null ? 0L : ownedFluids.get(key)
-                .longValue();
-            int have = inputFluids.get(key) == null ? 0 : inputFluids.get(key)
-                .intValue();
+            long owned = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
+            int have = inputFluids.get(key) == null ? 0
+                : inputFluids.get(key)
+                    .intValue();
             if (have > owned) {
                 appendForeign(report, (have - owned) + " mB " + describeFluid(key));
             }
@@ -1889,8 +1928,9 @@ public final class ProcessingEngine {
                 allowed += mainRemaining;
             }
             long byproduct = byproductLimit(key);
-            long collected = collectedByproducts.get(key) == null ? 0L : collectedByproducts.get(key)
-                .longValue();
+            long collected = collectedByproducts.get(key) == null ? 0L
+                : collectedByproducts.get(key)
+                    .longValue();
             allowed += Math.max(0L, byproduct - collected);
             if (value.intValue() > allowed) {
                 appendForeign(report, (value.intValue() - allowed) + "x " + describe(key) + " in output");
@@ -1904,8 +1944,9 @@ public final class ProcessingEngine {
                 continue;
             }
             long limit = fluidOutputLimit(key);
-            long collected = collectedFluidOutputs.get(key) == null ? 0L : collectedFluidOutputs.get(key)
-                .longValue();
+            long collected = collectedFluidOutputs.get(key) == null ? 0L
+                : collectedFluidOutputs.get(key)
+                    .longValue();
             long allowed = Math.max(0L, limit - collected);
             if (value.intValue() > allowed) {
                 appendForeign(report, (value.intValue() - allowed) + " mB " + describeFluid(key) + " in output");
@@ -1934,16 +1975,19 @@ public final class ProcessingEngine {
             if (key == null) {
                 continue;
             }
-            long ownedIn = ownedInputs.get(key) == null ? 0L : ownedInputs.get(key)
-                .longValue();
-            long ownedTool = ownedTools.get(key) == null ? 0L : ownedTools.get(key)
-                .longValue();
+            long ownedIn = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
+            long ownedTool = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
             long total = ownedIn + ownedTool;
             if (total <= 0L) {
                 continue;
             }
-            int have = stored.get(key) == null ? 0 : stored.get(key)
-                .intValue();
+            int have = stored.get(key) == null ? 0
+                : stored.get(key)
+                    .intValue();
             if (have >= total) {
                 continue;
             }
@@ -1963,10 +2007,12 @@ public final class ProcessingEngine {
         }
         Map<FluidKey, Integer> fluids = safeInputFluids(target);
         for (FluidKey key : new ArrayList<FluidKey>(ownedFluids.keySet())) {
-            long owned = ownedFluids.get(key) == null ? 0L : ownedFluids.get(key)
-                .longValue();
-            int have = fluids.get(key) == null ? 0 : fluids.get(key)
-                .intValue();
+            long owned = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
+            int have = fluids.get(key) == null ? 0
+                : fluids.get(key)
+                    .intValue();
             if (have < owned) {
                 if (have <= 0) {
                     ownedFluids.remove(key);
@@ -1988,8 +2034,9 @@ public final class ProcessingEngine {
             if (requiredTools.contains(key)) {
                 continue;
             }
-            long owned = ownedTools.get(key) == null ? 0L : ownedTools.get(key)
-                .longValue();
+            long owned = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
             if (owned <= 0L) {
                 ownedTools.remove(key);
                 continue;
@@ -2004,18 +2051,15 @@ public final class ProcessingEngine {
                 subtractOwnerTool(key, removed);
             }
             if (ownedTools.get(key) != null) {
-                return Prep.missing(
-                    PrepResult.MISSING_TOOL,
-                    key,
-                    1L,
-                    "Cannot take our tool back: " + describe(key));
+                return Prep.missing(PrepResult.MISSING_TOOL, key, 1L, "Cannot take our tool back: " + describe(key));
             }
             insertedTools.remove(key);
             insertedCircuits.remove(key);
         }
         for (ItemKey key : new ArrayList<ItemKey>(ownedInputs.keySet())) {
-            long owned = ownedInputs.get(key) == null ? 0L : ownedInputs.get(key)
-                .longValue();
+            long owned = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
             if (owned <= 0L) {
                 ownedInputs.remove(key);
                 continue;
@@ -2030,17 +2074,15 @@ public final class ProcessingEngine {
                 subtractOwnerInput(key, removed);
             }
             if (ownedInputs.get(key) != null) {
-                return Prep.missing(
-                    PrepResult.MISSING_TOOL,
-                    key,
-                    1L,
-                    "Cannot clear our leftover input: " + describe(key));
+                return Prep
+                    .missing(PrepResult.MISSING_TOOL, key, 1L, "Cannot clear our leftover input: " + describe(key));
             }
             ownedInputs.remove(key);
         }
         for (FluidKey key : new ArrayList<FluidKey>(ownedFluids.keySet())) {
-            long owned = ownedFluids.get(key) == null ? 0L : ownedFluids.get(key)
-                .longValue();
+            long owned = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
             if (owned <= 0L) {
                 ownedFluids.remove(key);
                 continue;
@@ -2052,7 +2094,8 @@ public final class ProcessingEngine {
                 subtractOwnerFluid(key, removed);
             }
             if (ownedFluids.get(key) != null) {
-                return Prep.missing(PrepResult.IMPOSSIBLE, null, 0L, "Cannot take our fluid back: " + describeFluid(key));
+                return Prep
+                    .missing(PrepResult.IMPOSSIBLE, null, 0L, "Cannot take our fluid back: " + describeFluid(key));
             }
             ownedFluids.remove(key);
         }
@@ -2273,8 +2316,9 @@ public final class ProcessingEngine {
 
     private boolean recoverOwnedAndCheckEmpty(MachineTarget target) {
         for (ItemKey key : new ArrayList<ItemKey>(ownedInputs.keySet())) {
-            long owned = ownedInputs.get(key) == null ? 0L : ownedInputs.get(key)
-                .longValue();
+            long owned = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
             if (owned <= 0L) {
                 ownedInputs.remove(key);
                 continue;
@@ -2293,8 +2337,9 @@ public final class ProcessingEngine {
             }
         }
         for (FluidKey key : new ArrayList<FluidKey>(ownedFluids.keySet())) {
-            long owned = ownedFluids.get(key) == null ? 0L : ownedFluids.get(key)
-                .longValue();
+            long owned = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
             if (owned <= 0L) {
                 ownedFluids.remove(key);
                 continue;
@@ -2310,8 +2355,9 @@ public final class ProcessingEngine {
             }
         }
         for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {
-            long owned = ownedTools.get(key) == null ? 0L : ownedTools.get(key)
-                .longValue();
+            long owned = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
             if (owned <= 0L) {
                 ownedTools.remove(key);
                 continue;
@@ -2603,7 +2649,8 @@ public final class ProcessingEngine {
         collectedFluidOutputs.putAll(RecipeNbt.readFluidMap(tag.getCompoundTag("collectedFluidOutputs")));
         lingeringTools.clear();
         lingeringTools.putAll(RecipeNbt.readMap(tag.getCompoundTag("lingeringTools")));
-        lingeringSpecial = tag.hasKey("lingeringSpecial", 10) ? RecipeNbt.readKey(tag.getCompoundTag("lingeringSpecial"))
+        lingeringSpecial = tag.hasKey("lingeringSpecial", 10)
+            ? RecipeNbt.readKey(tag.getCompoundTag("lingeringSpecial"))
             : null;
         lingeringMachineId = tag.getString("lingeringMachineId");
         if (ownedInputs.isEmpty() && !placedThisRun.isEmpty()) {
@@ -2714,7 +2761,8 @@ public final class ProcessingEngine {
         if (lower.contains("power") || lower.contains("energy") || lower.contains("fuel")) {
             return Status.WAITING_POWER;
         }
-        if (lower.contains("output") && (lower.contains("full") || lower.contains("room") || lower.contains("blocked"))) {
+        if (lower.contains("output")
+            && (lower.contains("full") || lower.contains("room") || lower.contains("blocked"))) {
             return Status.WAITING_OUTPUT_FULL;
         }
         if (lower.contains("redstone") || lower.contains("signal")) {
