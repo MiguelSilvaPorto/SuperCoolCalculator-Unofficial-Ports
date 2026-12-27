@@ -69,6 +69,14 @@ public class ProvaCofre {
         limpa(); w.setBlock(x + 1, y, z, VaultStorage.block(VaultKind.ENERGY, StorageTier.BASIC), 0, 3); TileEntity t = w.getTileEntity(x + 1, y, z); ok("outros mods reconhecem a energia RF", "true true", tem(t, "cofh.api.energy.IEnergyReceiver") + " " + tem(t, "cofh.api.energy.IEnergyProvider")); int foi = 0; for (int i = 0; i < 50; i++) foi += rf(t, "receiveEnergy", ForgeDirection.UP, 1000, false); reinicia(); t = w.getTileEntity(x + 1, y, z); ok("energia depois de salvar", foi, rf(t, "getEnergyStored", ForgeDirection.UP)); int sai = rf(t, "extractEnergy", ForgeDirection.UP, 700, false); diz("energia entrou " + foi + " saiu " + sai + " de 700 pedidos"); w.func_147480_a(x + 1, y, z, true); ItemStack b = solta(); ok("energia fica no bloco quebrado", foi - sai, b == null ? -1 : VaultStorage.storedInItem(b));
     }
 
+    /** Full high tiers through a restart: nothing may be cut to the size of a smaller tier. */
+    static void grandes() throws Exception {
+        for (StorageTier t : StorageTier.values()) {
+            limpa(); w.setBlock(x + 1, y, z, VaultStorage.block(VaultKind.FLUID, t), 0, 3); IFluidHandler h = (IFluidHandler) w.getTileEntity(x + 1, y, z); int tipos = 0; long total = 0; for (Fluid f : FluidRegistry.getRegisteredFluids().values()) { if (tipos >= 40) break; int q = h.fill(ForgeDirection.UP, new FluidStack(f, 100000), true); if (q > 0) { tipos++; total += q; } } reinicia(); long tem = 0; int n = 0; for (FluidTankInfo i : ((IFluidHandler) w.getTileEntity(x + 1, y, z)).getTankInfo(ForgeDirection.UP)) if (i != null && i.fluid != null && i.fluid.amount > 0) { n++; tem += i.fluid.amount; } ok("liquido " + t + " cheio, tipos e total depois de salvar", tipos + " " + total, n + " " + tem);
+            limpa(); w.setBlock(x + 1, y, z, VaultStorage.block(VaultKind.ENERGY, t), 0, 3); TileEntityEnergyVault e = (TileEntityEnergyVault) w.getTileEntity(x + 1, y, z); long foi = e.giveEnergy(t.energy() < 0 ? 5000000000L : t.energy(), false); reinicia(); ok("energia " + t + " cheia depois de salvar", foi, ((TileEntityEnergyVault) w.getTileEntity(x + 1, y, z)).energyStore().storedExact());
+        }
+        limpa();
+    }
     /** Leaves one of every block with something in it; the next start of the server must find it all. */
     static void religar() throws Exception {
         int bx = x + 32, by = 190, n = 0, achou = 0; StringBuilder b = new StringBuilder(); List<Block> l = new ArrayList<Block>(); for (Object k : Block.blockRegistry.getKeys()) if (String.valueOf(k).startsWith("scc_unofficial:")) l.add(Block.getBlockFromName(String.valueOf(k)));
@@ -83,6 +91,7 @@ public class ProvaCofre {
     @SubscribeEvent public void tique(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || ++tick != 60) return; w = MinecraftServer.getServer().worldServerForDimension(0); x = (w.getSpawnPoint().posX & ~15) + 5; z = (w.getSpawnPoint().posZ & ~15) + 7; w.setBlock(x, y, z, SccPort.cable, 1, 3);
         for (final StorageTier t : StorageTier.values()) parte("itens " + t, new Parte() { public void roda() throws Throwable { itens(t); } }); parte("cheio", new Parte() { public void roda() throws Throwable { cheio(); } }); parte("liquido", new Parte() { public void roda() throws Throwable { liquido(); } }); parte("energia", new Parte() { public void roda() throws Throwable { energia(); } });
+        parte("grandes", new Parte() { public void roda() throws Throwable { grandes(); } });
         parte("religar", new Parte() { public void roda() throws Throwable { religar(); } });
         diz("FIM falhas=" + falhas); MinecraftServer.getServer().initiateShutdown();
     }
