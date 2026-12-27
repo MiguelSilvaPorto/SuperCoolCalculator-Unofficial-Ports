@@ -26,8 +26,7 @@ public final class ProcessingFuel {
      * Tops up item fuel and/or fluid fuel according to the calculator settings. Returns true when
      * anything moved. The supply module must be installed; otherwise nothing happens.
      */
-    public static boolean topUp(MachineTarget target, ItemStore items, FluidStore fluids,
-        ProcessingSettings settings) {
+    public static boolean topUp(MachineTarget target, ItemStore items, FluidStore fluids, ProcessingSettings settings) {
         if (target == null || settings == null || !settings.supplyModule()) {
             return false;
         }
@@ -102,8 +101,9 @@ public final class ProcessingFuel {
         }
         for (Map.Entry<FluidKey, Integer> entry : tanks.entrySet()) {
             FluidKey key = entry.getKey();
-            int have = entry.getValue() == null ? 0 : entry.getValue()
-                .intValue();
+            int have = entry.getValue() == null ? 0
+                : entry.getValue()
+                    .intValue();
             if (key == null || have <= 0 || have >= keep) {
                 continue;
             }

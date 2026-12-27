@@ -278,8 +278,10 @@ final class ProcessingTestSupport {
         final Map<ItemKey, Integer> inputs = new LinkedHashMap<ItemKey, Integer>();
         final Map<ItemKey, Integer> outputs = new LinkedHashMap<ItemKey, Integer>();
         final Map<FluidKey, Integer> fluids = new LinkedHashMap<FluidKey, Integer>();
+        final Map<FluidKey, Integer> outputFluids = new LinkedHashMap<FluidKey, Integer>();
         boolean acceptFluids = true;
         int fluidCapacity = 100000;
+        String refusal;
         boolean hasFuelSlot;
         boolean fuelRefuse;
         int fuelCapacity = 64;
@@ -364,6 +366,9 @@ final class ProcessingTestSupport {
             for (RecipeFluid fluid : activeRecipe.fluidIngredients()) {
                 removeFluid(fluid.fluid(), fluid.amount());
             }
+            for (RecipeFluid fluid : activeRecipe.fluidOutputs()) {
+                addFluid(outputFluids, fluid.fluid(), fluid.amount());
+            }
             add(outputs, activeRecipe.output(), activeRecipe.outputCount());
             if (extraOutputKey != null && extraOutputCount > 0) {
                 add(outputs, extraOutputKey, extraOutputCount);
@@ -389,6 +394,14 @@ final class ProcessingTestSupport {
                 map.remove(key);
             }
             return taken;
+        }
+
+        private static void addFluid(Map<FluidKey, Integer> map, FluidKey key, int amount) {
+            if (key == null || amount <= 0) {
+                return;
+            }
+            Integer current = map.get(key);
+            map.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + amount));
         }
 
         private int removeFluid(FluidKey key, int amount) {
@@ -588,6 +601,41 @@ final class ProcessingTestSupport {
                 return 0;
             }
             return removeFluid(key, amount);
+        }
+
+        @Override
+        public String refusal(TaughtRecipe recipe) {
+            return refusal;
+        }
+
+        @Override
+        public Map<FluidKey, Integer> outputFluids() {
+            Map<FluidKey, Integer> copy = new LinkedHashMap<FluidKey, Integer>();
+            for (Map.Entry<FluidKey, Integer> entry : outputFluids.entrySet()) {
+                if (entry.getValue() != null && entry.getValue()
+                    .intValue() > 0) {
+                    copy.put(entry.getKey(), entry.getValue());
+                }
+            }
+            return copy;
+        }
+
+        @Override
+        public int takeOutputFluid(FluidKey key, int amount) {
+            if (key == null || amount <= 0) {
+                return 0;
+            }
+            Integer current = outputFluids.get(key);
+            int have = current == null ? 0 : current.intValue();
+            int taken = Math.min(amount, have);
+            if (taken > 0) {
+                if (have - taken > 0) {
+                    outputFluids.put(key, Integer.valueOf(have - taken));
+                } else {
+                    outputFluids.remove(key);
+                }
+            }
+            return taken;
         }
 
         @Override

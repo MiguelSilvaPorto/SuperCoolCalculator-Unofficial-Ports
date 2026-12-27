@@ -6,13 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import net.minecraft.block.Block;
-import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.inventory.ISidedInventory;
+import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -31,7 +30,6 @@ import io.github.miguelsilvaporto.sccport.controller.UpgradeGroup;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
-import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Routing module sides, supply module fuel, and the wall Processing Calculator form. */
@@ -54,9 +52,15 @@ class ModulesRoutingFuelWallTest {
         assertNotNull(ProcessingModules.item(ProcessingSettings.MODULE_ROUTING));
         assertNotNull(ProcessingModules.item(ProcessingSettings.MODULE_SUPPLY));
         assertNotNull(ProcessingModules.item(ProcessingSettings.MODULE_PATTERN));
-        assertEquals(ProcessingSettings.MODULE_ROUTING, ProcessingModules.bitOf(new ItemStack(ProcessingModules.ROUTING_MODULE)));
-        assertEquals(ProcessingSettings.MODULE_SUPPLY, ProcessingModules.bitOf(new ItemStack(ProcessingModules.SUPPLY_MODULE)));
-        assertEquals(ProcessingSettings.MODULE_PATTERN, ProcessingModules.bitOf(new ItemStack(ProcessingModules.PATTERN_MODULE)));
+        assertEquals(
+            ProcessingSettings.MODULE_ROUTING,
+            ProcessingModules.bitOf(new ItemStack(ProcessingModules.ROUTING_MODULE)));
+        assertEquals(
+            ProcessingSettings.MODULE_SUPPLY,
+            ProcessingModules.bitOf(new ItemStack(ProcessingModules.SUPPLY_MODULE)));
+        assertEquals(
+            ProcessingSettings.MODULE_PATTERN,
+            ProcessingModules.bitOf(new ItemStack(ProcessingModules.PATTERN_MODULE)));
         assertEquals("routing_module", ProcessingModules.id(ProcessingSettings.MODULE_ROUTING));
         assertEquals("supply_module", ProcessingModules.id(ProcessingSettings.MODULE_SUPPLY));
         assertEquals("pattern_module", ProcessingModules.id(ProcessingSettings.MODULE_PATTERN));
@@ -79,10 +83,14 @@ class ModulesRoutingFuelWallTest {
         settings.setFuelItem(false);
         settings.setFuelFluid(true);
         settings.sides()
-            .set(io.github.miguelsilvaporto.sccport.transfer.SideModes.ITEMS, ForgeDirection.NORTH.ordinal(),
+            .set(
+                io.github.miguelsilvaporto.sccport.transfer.SideModes.ITEMS,
+                ForgeDirection.NORTH.ordinal(),
                 io.github.miguelsilvaporto.sccport.transfer.SideModes.IN);
         settings.sides()
-            .set(io.github.miguelsilvaporto.sccport.transfer.SideModes.FLUIDS, ForgeDirection.EAST.ordinal(),
+            .set(
+                io.github.miguelsilvaporto.sccport.transfer.SideModes.FLUIDS,
+                ForgeDirection.EAST.ordinal(),
                 io.github.miguelsilvaporto.sccport.transfer.SideModes.FUEL);
         assertTrue(settings.sidesManual());
 
@@ -143,14 +151,7 @@ class ModulesRoutingFuelWallTest {
                 .sides()
                 .fuel(items, north));
         assertTrue(
-            new ProcessingActionMessage(
-                0,
-                0,
-                0,
-                ProcessingActionMessage.CYCLE_SIDE,
-                items,
-                north,
-                1).applyTo(tile));
+            new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CYCLE_SIDE, items, north, 1).applyTo(tile));
         assertEquals(
             io.github.miguelsilvaporto.sccport.transfer.SideModes.BOTH,
             tile.settings()
@@ -174,32 +175,45 @@ class ModulesRoutingFuelWallTest {
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.SET_SIDE, fluids, north, 3).applyTo(tile));
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.TOGGLE_FUEL_ITEM, 0, 0, 0).applyTo(tile));
-        assertFalse(tile.settings().fuelItem());
+        assertFalse(
+            tile.settings()
+                .fuelItem());
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.TOGGLE_FUEL_FLUID, 0, 0, 0).applyTo(tile));
-        assertTrue(tile.settings().fuelFluid());
+        assertTrue(
+            tile.settings()
+                .fuelFluid());
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_FUEL_KEEP, 0, 0, 3).applyTo(tile));
-        assertEquals(9, tile.settings().fuelKeep());
+        assertEquals(
+            9,
+            tile.settings()
+                .fuelKeep());
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_FUEL_KEEP, 0, 0, -100).applyTo(tile));
-        assertEquals(8, tile.settings().fuelKeep());
+        assertEquals(
+            8,
+            tile.settings()
+                .fuelKeep());
         for (int i = 0; i < 12; i++) {
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_FUEL_KEEP, 0, 0, -1).applyTo(tile);
         }
-        assertEquals(ProcessingSettings.FUEL_KEEP_MIN, tile.settings().fuelKeep());
+        assertEquals(
+            ProcessingSettings.FUEL_KEEP_MIN,
+            tile.settings()
+                .fuelKeep());
         assertTrue(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.ADJUST_FUEL_FLUID, 0, 0, 1).applyTo(tile));
-        assertEquals(1250, tile.settings().fuelFluidKeep());
+        assertEquals(
+            1250,
+            tile.settings()
+                .fuelFluidKeep());
 
-        assertFalse(
-            new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.SET_SIDE, 99, north, 1).applyTo(tile));
-        assertFalse(
-            new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.SET_SIDE, items, 6, 1).applyTo(tile));
+        assertFalse(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.SET_SIDE, 99, north, 1).applyTo(tile));
+        assertFalse(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.SET_SIDE, items, 6, 1).applyTo(tile));
         assertFalse(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.SET_SIDE, items, north, 99).applyTo(tile));
-        assertFalse(
-            new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.SIDES_AUTO, 99, 0, 0).applyTo(tile));
+        assertFalse(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.SIDES_AUTO, 99, 0, 0).applyTo(tile));
         assertFalse(
             new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CYCLE_ALL_SIDES, -1, 0, 0).applyTo(tile));
     }
@@ -221,8 +235,11 @@ class ModulesRoutingFuelWallTest {
             new int[] { 0, 1 },
             new int[0],
             new int[] { 1, 2 });
-        target.routeItems(machine, new int[] { ForgeDirection.NORTH.ordinal() },
-            new int[] { ForgeDirection.SOUTH.ordinal() }, new int[0]);
+        target.routeItems(
+            machine,
+            new int[] { ForgeDirection.NORTH.ordinal() },
+            new int[] { ForgeDirection.SOUTH.ordinal() },
+            new int[0]);
         assertEquals(1, target.insertIngredient(ProcessingTestSupport.key(itemA), 1));
         assertEquals(
             0,
@@ -248,7 +265,9 @@ class ModulesRoutingFuelWallTest {
             new int[] { 2 });
         off.routeItems(null, new int[0], new int[0], new int[0]);
         assertEquals(0, off.insertIngredient(ProcessingTestSupport.key(itemA), 5));
-        assertTrue(off.outputContents().isEmpty());
+        assertTrue(
+            off.outputContents()
+                .isEmpty());
         assertEquals(0, off.takeOutput(ProcessingTestSupport.key(itemC), 1));
         assertEquals(2, machine.getStackInSlot(2).stackSize, "blocked output stays in the machine");
 
@@ -261,8 +280,11 @@ class ModulesRoutingFuelWallTest {
             new int[] { 0 },
             new int[0],
             new int[] { 2 }).fuelSlot(1);
-        fueled.routeItems(fuelMachine, new int[] { ForgeDirection.NORTH.ordinal() },
-            new int[] { ForgeDirection.SOUTH.ordinal() }, new int[] { ForgeDirection.EAST.ordinal() });
+        fueled.routeItems(
+            fuelMachine,
+            new int[] { ForgeDirection.NORTH.ordinal() },
+            new int[] { ForgeDirection.SOUTH.ordinal() },
+            new int[] { ForgeDirection.EAST.ordinal() });
         assertTrue(fueled.acceptsFuelItem(ProcessingTestSupport.key(itemA)));
         assertEquals(5, fueled.insertFuelItem(ProcessingTestSupport.key(itemA), 5));
         assertEquals(5, fueled.countFuelItems());
@@ -277,8 +299,11 @@ class ModulesRoutingFuelWallTest {
             new int[] { 0 },
             new int[0],
             new int[] { 2 }).fuelSlot(1);
-        noFuelSide.routeItems(fuelMachine, new int[] { ForgeDirection.NORTH.ordinal() },
-            new int[] { ForgeDirection.SOUTH.ordinal() }, new int[0]);
+        noFuelSide.routeItems(
+            fuelMachine,
+            new int[] { ForgeDirection.NORTH.ordinal() },
+            new int[] { ForgeDirection.SOUTH.ordinal() },
+            new int[0]);
         assertFalse(noFuelSide.acceptsFuelItem(ProcessingTestSupport.key(itemA)));
         assertEquals(0, noFuelSide.insertFuelItem(ProcessingTestSupport.key(itemA), 1));
     }
@@ -296,9 +321,7 @@ class ModulesRoutingFuelWallTest {
             new int[] { 0 },
             new int[0],
             new int[] { 2 });
-        target.routeFluids(
-            new int[] { ForgeDirection.NORTH.ordinal() },
-            new int[] { ForgeDirection.SOUTH.ordinal() });
+        target.routeFluids(new int[] { ForgeDirection.NORTH.ordinal() }, new int[] { ForgeDirection.SOUTH.ordinal() });
         assertTrue(target.acceptsFluids());
         assertEquals(100, target.insertFluid(key, 100));
         assertEquals(ForgeDirection.NORTH.ordinal(), machine.lastFillFace);
@@ -309,7 +332,9 @@ class ModulesRoutingFuelWallTest {
         assertFalse(target.acceptsFluids());
         assertEquals(0, target.insertFluid(key, 10));
         assertEquals(0, target.countFluid(key));
-        assertTrue(target.inputFluids().isEmpty());
+        assertTrue(
+            target.inputFluids()
+                .isEmpty());
     }
 
     @Test
@@ -412,12 +437,17 @@ class ModulesRoutingFuelWallTest {
         for (SccTier tier : SccTier.values()) {
             BlockProcessingCalculator fullBlock = full[tier.ordinal()];
             BlockWallProcessingCalculator wallBlock = wall[tier.ordinal()];
-            assertSame(fullBlock, BlockProcessingCalculator.forTier(tier), "wall constructor must not overwrite full family");
+            assertSame(
+                fullBlock,
+                BlockProcessingCalculator.forTier(tier),
+                "wall constructor must not overwrite full family");
             assertSame(wallBlock, BlockWallProcessingCalculator.forTier(tier));
             assertEquals(tier, wallBlock.tier());
-            assertEquals("wall_processing_calculator".equals(BlockWallProcessingCalculator.blockName(tier))
-                ? "wall_processing_calculator"
-                : "wall_processing_calculator_" + tier.id(), BlockWallProcessingCalculator.blockName(tier));
+            assertEquals(
+                "wall_processing_calculator".equals(BlockWallProcessingCalculator.blockName(tier))
+                    ? "wall_processing_calculator"
+                    : "wall_processing_calculator_" + tier.id(),
+                BlockWallProcessingCalculator.blockName(tier));
             assertEquals("tile." + BlockWallProcessingCalculator.blockName(tier), wallBlock.getUnlocalizedName());
             assertFalse(wallBlock.isOpaqueCube());
             assertFalse(wallBlock.renderAsNormalBlock());
@@ -446,10 +476,19 @@ class ModulesRoutingFuelWallTest {
         assertEquals(2.0D / 16.0D, north[5], 1.0E-9D);
         double[] east = BlockWallProcessingCalculator.panelBox(ForgeDirection.EAST.ordinal());
         assertFalse(Math.abs(north[0] - east[0]) < 1.0E-9D, "faces have their own panel boxes");
-        assertEquals(12, ProcessingWallBootstrap.conversionRecipeNames().size());
-        assertTrue(ProcessingWallBootstrap.conversionRecipeNames().contains("wall_processing_calculator"));
-        assertTrue(ProcessingWallBootstrap.conversionRecipeNames().contains("processing_calculator_from_wall"));
-        assertTrue(ProcessingWallBootstrap.conversionRecipeNames().contains("wall_processing_calculator_singularity"));
+        assertEquals(
+            12,
+            ProcessingWallBootstrap.conversionRecipeNames()
+                .size());
+        assertTrue(
+            ProcessingWallBootstrap.conversionRecipeNames()
+                .contains("wall_processing_calculator"));
+        assertTrue(
+            ProcessingWallBootstrap.conversionRecipeNames()
+                .contains("processing_calculator_from_wall"));
+        assertTrue(
+            ProcessingWallBootstrap.conversionRecipeNames()
+                .contains("wall_processing_calculator_singularity"));
 
         BlockWallProcessingCalculator wallBlock = wall[SccTier.BASIC.ordinal()];
         ItemWallProcessingCalculator item = new ItemWallProcessingCalculator(wallBlock);
@@ -457,7 +496,9 @@ class ModulesRoutingFuelWallTest {
         List<String> tooltip = new java.util.ArrayList<String>();
         item.addInformation(new ItemStack(item, 1), null, tooltip, false);
         assertFalse(tooltip.isEmpty());
-        assertTrue(tooltip.get(0).contains("wall_processing_calculator"));
+        assertTrue(
+            tooltip.get(0)
+                .contains("wall_processing_calculator"));
     }
 
     private static final class TestInventoryTarget extends InventoryMachineTarget {

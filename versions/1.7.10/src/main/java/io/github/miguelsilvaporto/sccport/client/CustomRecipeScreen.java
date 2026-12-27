@@ -32,7 +32,6 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeDraft;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeMenu;
-import io.github.miguelsilvaporto.sccport.processing.ProcessingActionMessage;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingClientState;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.processing.RecipeBook;
@@ -283,7 +282,10 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             recipePageButton = null;
         }
         pageButton = new SccButton(
-            tr("scc_processing.gui.custom.inpage.short", Integer.valueOf(inPage + 1), Integer.valueOf(CustomRecipeDraft.PAGES)),
+            tr(
+                "scc_processing.gui.custom.inpage.short",
+                Integer.valueOf(inPage + 1),
+                Integer.valueOf(CustomRecipeDraft.PAGES)),
             new Runnable() {
 
                 @Override
@@ -709,16 +711,13 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             ItemKey key = draft.ingredient(slot);
             if (key != null) {
                 ItemStack stack = key.toStack(1);
-                lines
-                    .add("\u00a7f" + (stack == null ? key.toString() : stack.getDisplayName()));
-                lines
-                    .add(
-                        "\u00a77" + tr(
-                            "scc_processing.gui.custom.tooltip_ingredient",
-                            Integer.valueOf(draft.ingredientCount(slot))));
+                lines.add("\u00a7f" + (stack == null ? key.toString() : stack.getDisplayName()));
                 lines.add(
-                    draft.ingredientKept(slot)
-                        ? "\u00a76" + tr("scc_processing.gui.custom.keep")
+                    "\u00a77" + tr(
+                        "scc_processing.gui.custom.tooltip_ingredient",
+                        Integer.valueOf(draft.ingredientCount(slot))));
+                lines.add(
+                    draft.ingredientKept(slot) ? "\u00a76" + tr("scc_processing.gui.custom.keep")
                         : "\u00a77" + tr("scc_processing.gui.custom.consumed"));
                 lines.add("\u00a78" + tr("scc_processing.gui.custom.keep.tip"));
             } else {
@@ -733,13 +732,11 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             } else {
                 ItemStack stack = draft.mainItem()
                     .toStack(1);
+                lines.add(
+                    "\u00a7f" + (stack == null ? draft.mainItem()
+                        .toString() : stack.getDisplayName()));
                 lines
-                    .add("\u00a7f" + (stack == null ? draft.mainItem().toString() : stack.getDisplayName()));
-                lines
-                    .add(
-                        "\u00a77" + tr(
-                            "scc_processing.gui.custom.tooltip_count",
-                            Integer.valueOf(draft.mainCount())));
+                    .add("\u00a77" + tr("scc_processing.gui.custom.tooltip_count", Integer.valueOf(draft.mainCount())));
             }
             lines.add("\u00a77" + tr("scc_processing.gui.custom.main.tip"));
             lines.add("\u00a78" + tr("scc_processing.gui.custom.clearfield"));
@@ -751,12 +748,11 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             if (key != null) {
                 ItemStack stack = key.toStack(1);
                 lines.add("\u00a7f" + (stack == null ? key.toString() : stack.getDisplayName()));
-                lines
-                    .add(
-                        "\u00a77" + tr(
-                            "scc_processing.gui.custom.tooltip_byproduct",
-                            Integer.valueOf(draft.byproductCount(index)),
-                            formatChance(draft.byproductChance(index))));
+                lines.add(
+                    "\u00a77" + tr(
+                        "scc_processing.gui.custom.tooltip_byproduct",
+                        Integer.valueOf(draft.byproductCount(index)),
+                        formatChance(draft.byproductChance(index))));
                 lines.add("\u00a78" + tr("scc_processing.gui.custom.byproduct.tip"));
                 lines.add("\u00a78" + tr("scc_processing.gui.custom.byproduct.scroll"));
             } else {
@@ -769,13 +765,12 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             int index = field - 120;
             FluidKey key = draft.fluidKey(index);
             if (key != null && key.getFluid() != null) {
-                lines.add("\u00a7f" + key.getFluid()
-                    .getLocalizedName());
-                lines
-                    .add(
-                        "\u00a77" + tr(
-                            "scc_processing.gui.custom.tooltip_fluid",
-                            Integer.valueOf(draft.fluidAmount(index))));
+                lines.add(
+                    "\u00a7f" + key.getFluid()
+                        .getLocalizedName());
+                lines.add(
+                    "\u00a77"
+                        + tr("scc_processing.gui.custom.tooltip_fluid", Integer.valueOf(draft.fluidAmount(index))));
             } else {
                 lines.add("\u00a77" + tr("scc_processing.gui.custom.fluid"));
             }

@@ -144,6 +144,23 @@ public final class RecipeNbt {
                 tag.setTag("fluids", fluids);
             }
         }
+        if (!recipe.fluidOutputs()
+            .isEmpty()) {
+            NBTTagList fluids = new NBTTagList();
+            for (RecipeFluid fluid : recipe.fluidOutputs()) {
+                String name = fluidName(fluid.fluid());
+                if (name == null) {
+                    continue;
+                }
+                NBTTagCompound one = new NBTTagCompound();
+                one.setString("name", name);
+                one.setInteger("amount", fluid.amount());
+                fluids.appendTag(one);
+            }
+            if (fluids.tagCount() > 0) {
+                tag.setTag("outFluids", fluids);
+            }
+        }
         if (!recipe.byproducts()
             .isEmpty()) {
             NBTTagList byproducts = new NBTTagList();
@@ -217,6 +234,29 @@ public final class RecipeNbt {
                 fluids.add(new RecipeFluid(FluidKey.of(fluid, null), amount));
             }
         }
+        List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
+        if (tag.hasKey("outFluids")) {
+            if (!tag.hasKey("outFluids", 9) && !tag.hasKey("outFluids", 10)) {
+                return null;
+            }
+            NBTTagList list = tag.getTagList("outFluids", 10);
+            if (list.tagCount() > 16) {
+                return null;
+            }
+            for (int i = 0; i < list.tagCount(); i++) {
+                NBTTagCompound one = list.getCompoundTagAt(i);
+                if (one == null) {
+                    return null;
+                }
+                String name = one.getString("name");
+                int amount = one.getInteger("amount");
+                Fluid fluid = FluidNames.byName(name);
+                if (fluid == null || amount <= 0 || amount > RecipeFluid.MAX_AMOUNT) {
+                    return null;
+                }
+                fluidOutputs.add(new RecipeFluid(FluidKey.of(fluid, null), amount));
+            }
+        }
         List<RecipeByproduct> byproducts = new ArrayList<RecipeByproduct>();
         if (tag.hasKey("byproducts")) {
             if (!tag.hasKey("byproducts", 9) && !tag.hasKey("byproducts", 10)) {
@@ -233,9 +273,10 @@ public final class RecipeNbt {
                 }
                 ItemKey key = readKey(one.getCompoundTag("item"));
                 int count = one.getInteger("count");
-                int chance = one.hasKey("chance") ? one.getInteger("chance")
-                    : RecipeByproduct.FULL_CHANCE;
-                if (key == null || count <= 0 || count > RecipeByproduct.MAX_COUNT || chance < 0
+                int chance = one.hasKey("chance") ? one.getInteger("chance") : RecipeByproduct.FULL_CHANCE;
+                if (key == null || count <= 0
+                    || count > RecipeByproduct.MAX_COUNT
+                    || chance < 0
                     || chance > RecipeByproduct.FULL_CHANCE) {
                     return null;
                 }
@@ -254,6 +295,7 @@ public final class RecipeNbt {
                 ingredients,
                 fluids,
                 byproducts,
+                fluidOutputs,
                 tag.getBoolean("reversed"));
         } catch (RuntimeException e) {
             return null;
@@ -282,9 +324,12 @@ public final class RecipeNbt {
             }
             NBTTagCompound one = new NBTTagCompound();
             one.setString("name", name);
-            one.setTag("tag", entry.getKey()
-                .getTag() == null ? new NBTTagCompound() : entry.getKey()
-                    .getTag());
+            one.setTag(
+                "tag",
+                entry.getKey()
+                    .getTag() == null ? new NBTTagCompound()
+                        : entry.getKey()
+                            .getTag());
             one.setLong(
                 "count",
                 entry.getValue()

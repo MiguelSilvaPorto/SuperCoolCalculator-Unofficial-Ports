@@ -20,6 +20,7 @@ import java.util.Locale;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Reads GregTech recipe maps into {@link TaughtRecipe} objects. */
@@ -78,7 +79,10 @@ public final class GregTechRecipes {
         return cls.contains("shape") || cls.contains("mold") || cls.contains("mould");
     }
 
-    private static boolean isIntegratedCircuit(ItemStack stack) {
+    static boolean isIntegratedCircuit(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return false;
+        }
         if (!integratedCircuitChecked) {
             synchronized (GregTechRecipes.class) {
                 if (!integratedCircuitChecked) {
@@ -94,17 +98,30 @@ public final class GregTechRecipes {
             }
         }
         Method method = integratedCircuitCheck;
-        if (method == null) {
-            return false;
+        if (method != null) {
+            try {
+                if (Boolean.TRUE.equals(method.invoke(null, stack))) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // fall through to the name check
+            }
         }
+        String name;
         try {
-            return Boolean.TRUE.equals(method.invoke(null, stack));
+            name = stack.getItem()
+                .getUnlocalizedName();
         } catch (Throwable ignored) {
+            name = null;
+        }
+        if (name == null) {
             return false;
         }
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.contains("integrated_circuit") || lower.contains("programmed_circuit");
     }
 
-    /** All deterministic item-only recipes of one map. */
+    /** All item-output recipes of one map that the port can plan and run. */
     public static List<TaughtRecipe> recipes(Object map) {
         if (map == null) {
             return Collections.emptyList();
@@ -141,11 +158,11 @@ public final class GregTechRecipes {
                 || !boolFieldDefaultTrue(recipe, "mEnabled")) {
                 return null;
             }
-            if (hasFluid(recipe, "mFluidInputs") || hasFluid(recipe, "mFluidOutputs")) {
-                return null;
-            }
             int special = intField(recipe, "mSpecialValue", 0);
             if (special == -100 || special == -200 || special == -300) {
+                return null;
+            }
+            if (hasAlternativeFluidInputs(recipe)) {
                 return null;
             }
             Object outputs = field(recipe, "mOutputs");
@@ -176,37 +193,74 @@ public final class GregTechRecipes {
             if (output == null) {
                 return null;
             }
+            List<RecipeByproduct> byproducts = new ArrayList<RecipeByproduct>();
+            for (int i = 0; i < outputLength && byproducts.size() < RecipeByproduct.MAX_COUNT; i++) {
+                if (i == outputIndex) {
+                    continue;
+                }
+                Object value = Array.get(outputs, i);
+                if (!(value instanceof ItemStack)) {
+                    continue;
+                }
+                ItemStack candidate = (ItemStack) value;
+                if (candidate.getItem() == null || candidate.stackSize <= 0) {
+                    continue;
+                }
+                int chance = chanceOf(chances, i);
+                if (chance <= 0) {
+                    continue;
+                }
+                ItemKey key = ItemKey.of(candidate);
+                if (key == null) {
+                    continue;
+                }
+                byproducts.add(
+                    new RecipeByproduct(
+                        key,
+                        Math.max(1, Math.min(RecipeByproduct.MAX_COUNT, candidate.stackSize)),
+                        Math.max(0, Math.min(RecipeByproduct.FULL_CHANCE, chance))));
+            }
             Object inputs = field(recipe, "mInputs");
-            if (inputs == null || !inputs.getClass()
+            if (inputs != null && !inputs.getClass()
                 .isArray()) {
                 return null;
             }
             List<RecipeIngredient> ingredients = new ArrayList<RecipeIngredient>();
             boolean consumed = false;
-            int inputLength = Array.getLength(inputs);
-            for (int i = 0; i < inputLength; i++) {
-                Object value = Array.get(inputs, i);
-                if (!(value instanceof ItemStack)) {
-                    continue;
-                }
-                ItemStack input = (ItemStack) value;
-                if (input.getItem() == null) {
-                    continue;
-                }
-                ItemKey key = ItemKey.of(input);
-                if (key == null) {
-                    continue;
-                }
-                if (isToolStack(input)) {
-                    if (!containsTool(ingredients, key)) {
-                        ingredients.add(new RecipeIngredient(key, 1, true));
+            if (inputs != null) {
+                int inputLength = Array.getLength(inputs);
+                for (int i = 0; i < inputLength; i++) {
+                    Object value = Array.get(inputs, i);
+                    if (!(value instanceof ItemStack)) {
+                        continue;
                     }
-                } else if (input.stackSize > 0) {
-                    ingredients.add(new RecipeIngredient(key, input.stackSize, false));
-                    consumed = true;
+                    ItemStack input = (ItemStack) value;
+                    if (input.getItem() == null) {
+                        continue;
+                    }
+                    ItemKey key = ItemKey.of(input);
+                    if (key == null) {
+                        continue;
+                    }
+                    if (isToolStack(input)) {
+                        if (!containsTool(ingredients, key)) {
+                            ingredients.add(new RecipeIngredient(key, 1, true));
+                        }
+                    } else if (input.stackSize > 0) {
+                        ingredients.add(new RecipeIngredient(key, input.stackSize, false));
+                        consumed = true;
+                    }
                 }
             }
-            if (!consumed || ingredients.isEmpty()) {
+            List<RecipeFluid> fluidInputs = readFluidInputs(recipe);
+            if (fluidInputs == null) {
+                return null;
+            }
+            List<RecipeFluid> fluidOutputs = readFluidOutputs(recipe);
+            if (fluidOutputs == null) {
+                return null;
+            }
+            if (!consumed && fluidInputs.isEmpty()) {
                 return null;
             }
             String id = "gt:" + mapName
@@ -214,44 +268,115 @@ public final class GregTechRecipes {
                 + Integer.toHexString(System.identityHashCode(recipe))
                 + ":"
                 + outputIndex;
-            return new TaughtRecipe(id, machineType, ItemKey.of(output), output.stackSize, ingredients);
+            return new TaughtRecipe(
+                id,
+                machineType,
+                ItemKey.of(output),
+                output.stackSize,
+                ingredients,
+                fluidInputs,
+                byproducts,
+                fluidOutputs,
+                false);
         } catch (Throwable ignored) {
             return null;
         }
     }
 
     private static boolean deterministic(Object chances, int index) {
-        if (chances == null || !chances.getClass()
-            .isArray() || index >= Array.getLength(chances)) {
-            return true;
-        }
-        Object value = Array.get(chances, index);
-        if (!(value instanceof Number)) {
-            return true;
-        }
-        return ((Number) value).intValue() >= 10000;
+        return chanceOf(chances, index) >= 10000;
     }
 
-    private static boolean hasFluid(Object recipe, String fieldName) {
-        Object fluids = field(recipe, fieldName);
-        if (fluids == null || !fluids.getClass()
+    private static int chanceOf(Object chances, int index) {
+        if (chances == null || !chances.getClass()
+            .isArray() || index < 0 || index >= Array.getLength(chances)) {
+            return 10000;
+        }
+        Object value = Array.get(chances, index);
+        return value instanceof Number ? ((Number) value).intValue() : 10000;
+    }
+
+    private static boolean hasAlternativeFluidInputs(Object recipe) {
+        Object alt = field(recipe, "mAltFluidInputs");
+        if (alt == null || !alt.getClass()
             .isArray()) {
             return false;
         }
-        int length = Array.getLength(fluids);
+        int length = Array.getLength(alt);
         for (int i = 0; i < length; i++) {
-            Object value = Array.get(fluids, i);
-            if (value instanceof FluidStack) {
-                FluidStack stack = (FluidStack) value;
-                if (stack.getFluid() != null && stack.amount > 0) {
-                    return true;
-                }
-            } else if (value != null && !value.getClass()
-                .isArray()) {
-                    return true;
-                }
+            Object value = Array.get(alt, i);
+            if (value != null && value.getClass()
+                .isArray() && Array.getLength(value) > 0) {
+                return true;
+            }
         }
         return false;
+    }
+
+    private static List<RecipeFluid> readFluidInputs(Object recipe) {
+        List<RecipeFluid> result = new ArrayList<RecipeFluid>();
+        Object raw = field(recipe, "mFluidInputs");
+        if (raw == null) {
+            return result;
+        }
+        if (!raw.getClass()
+            .isArray()) {
+            return null;
+        }
+        Object chances = field(recipe, "mFluidInputChances");
+        for (int i = 0; i < Array.getLength(raw); i++) {
+            Object value = Array.get(raw, i);
+            if (!(value instanceof FluidStack)) {
+                continue;
+            }
+            FluidStack stack = (FluidStack) value;
+            if (stack.getFluid() == null || stack.amount <= 0) {
+                continue;
+            }
+            if (!deterministic(chances, i)) {
+                return null;
+            }
+            if (stack.amount > RecipeFluid.MAX_AMOUNT) {
+                return null;
+            }
+            FluidKey key = FluidKey.of(stack);
+            if (key == null) {
+                continue;
+            }
+            result.add(new RecipeFluid(key, stack.amount));
+        }
+        return result;
+    }
+
+    private static List<RecipeFluid> readFluidOutputs(Object recipe) {
+        List<RecipeFluid> result = new ArrayList<RecipeFluid>();
+        Object raw = field(recipe, "mFluidOutputs");
+        if (raw == null) {
+            return result;
+        }
+        if (!raw.getClass()
+            .isArray()) {
+            return null;
+        }
+        Object chances = field(recipe, "mFluidOutputChances");
+        for (int i = 0; i < Array.getLength(raw); i++) {
+            Object value = Array.get(raw, i);
+            if (!(value instanceof FluidStack)) {
+                continue;
+            }
+            FluidStack stack = (FluidStack) value;
+            if (stack.getFluid() == null || stack.amount <= 0 || chanceOf(chances, i) <= 0) {
+                continue;
+            }
+            if (stack.amount > RecipeFluid.MAX_AMOUNT) {
+                return null;
+            }
+            FluidKey key = FluidKey.of(stack);
+            if (key != null) {
+                result.add(new RecipeFluid(key, stack.amount));
+            }
+        }
+        return result;
     }
 
     private static boolean containsTool(List<RecipeIngredient> ingredients, ItemKey key) {

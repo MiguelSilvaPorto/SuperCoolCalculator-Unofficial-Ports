@@ -129,8 +129,7 @@ public final class CustomRecipeMessage implements IMessage {
                 boolean delete = message.recipe == null || message.recipe.hasNoTags();
                 if (delete) {
                     boolean existed = calculator.recipeBook()
-                        .get(message.slot) != null
-                        || calculator.recipeBook()
+                        .get(message.slot) != null || calculator.recipeBook()
                             .isPending(message.slot);
                     if (!existed) {
                         return null;

@@ -81,7 +81,10 @@ public final class CustomRecipeValidator {
             if (fluid == null || amount <= 0) {
                 continue;
             }
-            fluids.add(new RecipeFluid(FluidKey.of(fluid, null), clamp(amount, RecipeFluid.MIN_AMOUNT, RecipeFluid.MAX_AMOUNT)));
+            fluids.add(
+                new RecipeFluid(
+                    FluidKey.of(fluid, null),
+                    clamp(amount, RecipeFluid.MIN_AMOUNT, RecipeFluid.MAX_AMOUNT)));
         }
         if (ingredients.isEmpty() && fluids.isEmpty()) {
             return null;
@@ -98,9 +101,11 @@ public final class CustomRecipeValidator {
             if (key == null || count <= 0) {
                 continue;
             }
-            int chance = clamp(one.hasKey("chance") ? one.getInteger("chance") : RecipeByproduct.FULL_CHANCE, 0, RecipeByproduct.FULL_CHANCE);
-            byproducts.add(
-                new RecipeByproduct(key, clamp(count, 1, RecipeByproduct.MAX_COUNT), chance));
+            int chance = clamp(
+                one.hasKey("chance") ? one.getInteger("chance") : RecipeByproduct.FULL_CHANCE,
+                0,
+                RecipeByproduct.FULL_CHANCE);
+            byproducts.add(new RecipeByproduct(key, clamp(count, 1, RecipeByproduct.MAX_COUNT), chance));
         }
         String id = "custom:" + slot;
         String machine = machineType == null || machineType.trim()

@@ -250,7 +250,10 @@ public final class ProcessingActionMessage implements IMessage {
                 changed = true;
                 break;
             case SET_SIDE:
-                if (a < 0 || a >= SideModes.TYPES || b < 0 || b >= SideModes.FACES || c < SideModes.AUTO
+                if (a < 0 || a >= SideModes.TYPES
+                    || b < 0
+                    || b >= SideModes.FACES
+                    || c < SideModes.AUTO
                     || c > SideModes.OFF) {
                     return false;
                 }
@@ -261,8 +264,11 @@ public final class ProcessingActionMessage implements IMessage {
             default:
                 return false;
         }
-        if (changed && action != REMOVE_RECIPE && action != START_RECIPE && action != CANCEL_TASK
-            && action != INSTALL_MODULE && action != REMOVE_MODULE) {
+        if (changed && action != REMOVE_RECIPE
+            && action != START_RECIPE
+            && action != CANCEL_TASK
+            && action != INSTALL_MODULE
+            && action != REMOVE_MODULE) {
             tile.markSettingsChanged();
         }
         return changed;
@@ -307,8 +313,7 @@ public final class ProcessingActionMessage implements IMessage {
                 TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;
                 boolean changed = false;
                 if (message.action == OPEN_CUSTOM_EDITOR) {
-                    if (calculator.patternModule()
-                        && CustomRecipeValidator.validSlot(calculator.tier(), message.a)) {
+                    if (calculator.patternModule() && CustomRecipeValidator.validSlot(calculator.tier(), message.a)) {
                         ProcessingNetwork.sendSync(player, calculator);
                         player.openGui(
                             ProcessingMod.instance,
@@ -343,7 +348,7 @@ public final class ProcessingActionMessage implements IMessage {
                 } else {
                     changed = message.applyTo(calculator);
                 }
-                if (changed) {
+                if (changed || message.action == START_RECIPE) {
                     ProcessingNetwork.sendSync(player, calculator);
                 }
             } catch (Throwable ignored) {

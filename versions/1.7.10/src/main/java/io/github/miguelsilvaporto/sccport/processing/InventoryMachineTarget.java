@@ -510,7 +510,8 @@ public class InventoryMachineTarget implements MachineTarget {
                 break;
             }
             ItemStack current = stack(slot);
-            if (!valid(current) || !key.matches(current) || !accessibleFrom(slot, outputFaces)
+            if (!valid(current) || !key.matches(current)
+                || !accessibleFrom(slot, outputFaces)
                 || !canExtractOnFaces(slot, current)) {
                 continue;
             }
@@ -564,8 +565,7 @@ public class InventoryMachineTarget implements MachineTarget {
 
     @Override
     public boolean acceptsFluids() {
-        return fluidHandler() != null
-            && (fluidInputFaces == null || fluidInputFaces.length > 0);
+        return fluidHandler() != null && (fluidInputFaces == null || fluidInputFaces.length > 0);
     }
 
     @Override
@@ -613,8 +613,7 @@ public class InventoryMachineTarget implements MachineTarget {
                     continue;
                 }
                 for (FluidTankInfo tank : tanks) {
-                    if (tank == null || tank.fluid == null || tank.fluid.getFluid() == null
-                        || tank.fluid.amount <= 0) {
+                    if (tank == null || tank.fluid == null || tank.fluid.getFluid() == null || tank.fluid.amount <= 0) {
                         continue;
                     }
                     FluidKey key = FluidKey.of(tank.fluid.getFluid(), tank.fluid.tag);
@@ -676,10 +675,8 @@ public class InventoryMachineTarget implements MachineTarget {
                 break;
             }
             try {
-                FluidStack drained = handler.drain(
-                    ForgeDirection.getOrientation(face),
-                    fluidStack(key, remaining),
-                    true);
+                FluidStack drained = handler
+                    .drain(ForgeDirection.getOrientation(face), fluidStack(key, remaining), true);
                 if (drained != null) {
                     int took = Math.max(0, Math.min(remaining, drained.amount));
                     removed += took;
@@ -706,8 +703,7 @@ public class InventoryMachineTarget implements MachineTarget {
                     continue;
                 }
                 for (FluidTankInfo tank : tanks) {
-                    if (tank == null || tank.fluid == null || tank.fluid.getFluid() == null
-                        || tank.fluid.amount <= 0) {
+                    if (tank == null || tank.fluid == null || tank.fluid.getFluid() == null || tank.fluid.amount <= 0) {
                         continue;
                     }
                     FluidKey key = FluidKey.of(tank.fluid.getFluid(), tank.fluid.tag);
@@ -738,10 +734,8 @@ public class InventoryMachineTarget implements MachineTarget {
                 break;
             }
             try {
-                FluidStack drained = handler.drain(
-                    ForgeDirection.getOrientation(face),
-                    fluidStack(key, remaining),
-                    true);
+                FluidStack drained = handler
+                    .drain(ForgeDirection.getOrientation(face), fluidStack(key, remaining), true);
                 if (drained != null) {
                     int took = Math.max(0, Math.min(remaining, drained.amount));
                     removed += took;

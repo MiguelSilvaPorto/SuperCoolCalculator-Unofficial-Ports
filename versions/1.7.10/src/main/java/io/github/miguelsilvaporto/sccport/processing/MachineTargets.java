@@ -56,6 +56,14 @@ public final class MachineTargets {
             } catch (Throwable ignored) {
                 // not a GregTech single block machine
             }
+            try {
+                MachineTarget multi = GregTechMultiTarget.wrap(tile, id);
+                if (multi != null) {
+                    return multi;
+                }
+            } catch (Throwable ignored) {
+                // not a GregTech multiblock controller
+            }
         }
         if (tile instanceof TileEntityFurnace) {
             return new FurnaceMachineTarget((TileEntityFurnace) tile, id);

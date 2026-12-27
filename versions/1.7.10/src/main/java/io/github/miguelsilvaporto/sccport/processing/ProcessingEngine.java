@@ -66,6 +66,7 @@ public final class ProcessingEngine {
         FAILED_NO_TOOL,
         FAILED_MISSING,
         FAILED_MISSING_FLUID,
+        FAILED_IMPOSSIBLE,
         FAILED_MACHINE_GONE,
         FAILED
     }
@@ -230,6 +231,7 @@ public final class ProcessingEngine {
             || value == Status.FAILED_NO_TOOL
             || value == Status.FAILED_MISSING
             || value == Status.FAILED_MISSING_FLUID
+            || value == Status.FAILED_IMPOSSIBLE
             || value == Status.FAILED_MACHINE_GONE;
     }
 
@@ -309,6 +311,34 @@ public final class ProcessingEngine {
         status = Status.PREPARING;
         phase = Phase.PREPARE;
         return true;
+    }
+
+    /**
+     * Records a refusal for a recipe the target cannot run (for example an unformed GT
+     * multiblock or missing bus) without touching storage or the machine.
+     */
+    public void fail(String text) {
+        if (machine != null) {
+            releaseMachine();
+        }
+        recipe = null;
+        targetAmount = 0L;
+        runsPlanned = 0L;
+        runsDone = 0L;
+        totalOutput = 0L;
+        seedsTaken = 0L;
+        delivered = 0L;
+        runOutputTaken = 0L;
+        pendingReturns.clear();
+        placedThisRun.clear();
+        pendingFluidReturns.clear();
+        placedFluidsThisRun.clear();
+        insertedTools.clear();
+        message = text == null ? "" : text;
+        problemItem = null;
+        cancelRequested = false;
+        status = Status.FAILED_IMPOSSIBLE;
+        phase = Phase.IDLE;
     }
 
     /** Requests cancel; items already in the machine are collected and returned on later ticks. */
@@ -423,13 +453,17 @@ public final class ProcessingEngine {
         while (true) {
             if (machine == null) {
                 boolean[] sawBusy = new boolean[1];
-                machine = pick(list, tried, sawBusy);
+                String[] refusal = new String[1];
+                machine = pick(list, tried, sawBusy, refusal);
                 if (machine == null) {
                     if (missingTool != null) {
                         beginStop(Status.FAILED_NO_TOOL, "Missing tool: " + describe(missingTool), missingTool);
                         tickStopping();
                     } else if (!tried.isEmpty()) {
                         status = Status.MACHINE_FULL;
+                    } else if (refusal[0] != null) {
+                        beginStop(Status.FAILED_IMPOSSIBLE, refusal[0], null);
+                        tickStopping();
                     } else {
                         status = sawBusy[0] ? Status.WAITING_BUSY : Status.WAITING_MACHINE;
                     }
@@ -505,9 +539,10 @@ public final class ProcessingEngine {
         }
     }
 
-    private MachineTarget pick(List<MachineTarget> list, Set<MachineTarget> tried, boolean[] sawBusy) {
+    private MachineTarget pick(List<MachineTarget> list, Set<MachineTarget> tried, boolean[] sawBusy,
+        String[] refusal) {
         for (MachineTarget candidate : list) {
-            if (candidate == null || tried.contains(candidate) || !safeAvailable(candidate)) {
+            if (candidate == null || tried.contains(candidate)) {
                 continue;
             }
             if (!safeMatches(candidate)) {
@@ -517,8 +552,22 @@ public final class ProcessingEngine {
             if (current != null && current != owner) {
                 continue;
             }
+            if (!safeAvailable(candidate)) {
+                String unavailable = safeRefusal(candidate);
+                if (unavailable != null && refusal != null && refusal[0] == null) {
+                    refusal[0] = unavailable;
+                }
+                continue;
+            }
             if (safeBusy(candidate)) {
                 sawBusy[0] = true;
+                continue;
+            }
+            String rejected = safeRefusal(candidate);
+            if (rejected != null) {
+                if (refusal != null && refusal[0] == null) {
+                    refusal[0] = rejected;
+                }
                 continue;
             }
             if (!safeClaim(candidate)) {
@@ -527,6 +576,16 @@ public final class ProcessingEngine {
             return candidate;
         }
         return null;
+    }
+
+    private String safeRefusal(MachineTarget target) {
+        try {
+            String reason = target.refusal(recipe);
+            return reason == null || reason.trim()
+                .isEmpty() ? null : reason;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private Prep prepare(MachineTarget target) {
@@ -736,6 +795,7 @@ public final class ProcessingEngine {
                     addPending(entry.getKey(), extra);
                 }
             }
+            collectOutputFluids(machine);
             phase = Phase.CLEANUP;
             status = Status.PULLING;
             tickCleanup();
@@ -784,6 +844,7 @@ public final class ProcessingEngine {
                 status = Status.RETURNING;
                 return;
             }
+            collectOutputFluids(machine);
             Set<ItemKey> keys = new LinkedHashSet<ItemKey>(placedThisRun.keySet());
             keys.addAll(
                 recipe.consumedPerRun()
@@ -856,6 +917,9 @@ public final class ProcessingEngine {
             if (available && (safeBusy(machine) || safeRunning(machine))) {
                 status = stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
                 return;
+            }
+            if (available) {
+                collectOutputFluids(machine);
             }
             Map<ItemKey, Integer> outputs = safeOutputContents(machine);
             for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
@@ -1350,6 +1414,32 @@ public final class ProcessingEngine {
         }
     }
 
+    private void collectOutputFluids(MachineTarget target) {
+        if (target == null || recipe == null) {
+            return;
+        }
+        for (RecipeFluid fluid : recipe.fluidOutputs()) {
+            if (fluid == null) {
+                continue;
+            }
+            int got = safeTakeOutputFluid(target, fluid.fluid(), fluid.amount());
+            if (got > 0) {
+                addPendingFluid(fluid.fluid(), got);
+            }
+        }
+    }
+
+    private int safeTakeOutputFluid(MachineTarget target, FluidKey key, int amount) {
+        if (target == null || key == null || amount <= 0) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Math.min(amount, target.takeOutputFluid(key, amount)));
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
     private void releaseMachine() {
         if (machine == null) {
             return;
@@ -1368,6 +1458,7 @@ public final class ProcessingEngine {
             return;
         }
         try {
+            collectOutputFluids(target);
             Map<ItemKey, Integer> outputs = target.outputContents();
             if (outputs != null) {
                 for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {

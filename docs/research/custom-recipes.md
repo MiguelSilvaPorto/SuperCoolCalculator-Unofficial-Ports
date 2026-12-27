@@ -1788,3 +1788,35 @@ from `machine-crafting.md` §8.
   the table are translations from the English language file; `pt_br.json` has all the same keys
   for the custom, flow and recipe-list entries (verified by key comparison) but the actual
   Portuguese wording was not reviewed line by line beyond spot checks.
+
+## 9. 1.7.10 port implementation notes (own-recipes worktree)
+
+- **Own recipes**: `CustomRecipeDraft`/`CustomRecipeScreen`/`CustomRecipeMenu` implement the
+  18-slot, two-page editor with ghost item/fluid fields, kept flags, main output, up to three
+  by-products and reversed insertion. `RecipeBook` stores the tier's 3/6/9/12/15/30 visible
+  slots (all 30 kept through upgrades). `CustomRecipeValidator` is the server-side sanitizer:
+  it clamps counts/amounts and by-product chance (0..10000 basis points; an explicit 1.7.10
+  extension because 1.7.3 has no chance field), enforces reach (12 blocks), forces the recipe
+  id to `custom:<slot>` and uses the machine type of the calculator's target. Unresolved
+  items/fluids from a removed mod are kept as raw pending NBT and reappear when it returns.
+  By-products are collected when they appear, never promised in planner output; chance fluid
+  results are collected best-effort up to the declared amount.
+- **Modules and tabs**: pattern, routing and supply modules are real items (stack 16) with
+  recipes; the window's tabs appear only when the matching module is installed. Routing applies
+  per-face item/fluid modes to the machine in front (automatic, input, output, both, fuel for
+  items, off), and the supply module tops up a machine's fuel slot or existing fuel tank only
+  while a task is active.
+- **Wall forms**: the six `wall_processing_calculator[_<tier>]` blocks are thin panel blocks
+  with their own tile-entity family and shapeless full<->wall conversion recipes; they are
+  standalone blocks rather than 1.7.10 cable parts. Their tooltip and tier names are in both
+  language files.
+- **NEI**: the editor exposes a reflective `NeiCustomRecipeBridge`/`NeiCustomRecipeAdapter` for
+  recipe drag and overlay transfer because NEI is not a test dependency. Only the pure
+  `CustomRecipeDraft.applyViewer` rules are covered by headless tests; the real NEI call path is
+  unverified without a dev client with NEI installed.
+- **Unsupported/impossible**: flow targets, ports, waves, redstone start/collect, custom
+  chemical recipes and remote machine targets from the 1.7.3 Advanced/Custom entity are not
+  implemented in this branch. A custom recipe for a GregTech multiblock still depends on GT's
+  own recipe map matching the inserted items/fluids/circuit; an unformed/incomplete multiblock
+  or missing bus/hatch is refused with a reason in the window instead of consuming ingredients
+  (see `processing-calculator.md` §6.1).

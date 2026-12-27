@@ -464,6 +464,16 @@ public class TileEntityProcessingCalculator extends TileEntity {
         }
         engine.reset();
         activeSlot = slot;
+        MachineTarget target = machineInFront();
+        String refusal = refusalFor(target, recipe);
+        if (refusal != null) {
+            engine.fail(refusal);
+            engineCooldown = 0;
+            worked = true;
+            syncRevision++;
+            markDirty();
+            return false;
+        }
         boolean started = engine.start(recipe, amount);
         engineCooldown = 0;
         worked = started || engine.status() != ProcessingEngine.Status.IDLE;
@@ -473,6 +483,19 @@ public class TileEntityProcessingCalculator extends TileEntity {
         syncRevision++;
         markDirty();
         return started;
+    }
+
+    private static String refusalFor(MachineTarget target, TaughtRecipe recipe) {
+        if (target == null) {
+            return null;
+        }
+        try {
+            String reason = target.refusal(recipe);
+            return reason == null || reason.trim()
+                .isEmpty() ? null : reason;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     public boolean cancelTask() {

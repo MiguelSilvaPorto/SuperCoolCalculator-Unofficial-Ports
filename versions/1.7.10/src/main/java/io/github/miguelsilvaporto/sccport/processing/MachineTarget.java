@@ -91,6 +91,15 @@ public interface MachineTarget {
         return false;
     }
 
+    /**
+     * Null when this target can run the recipe, otherwise a short player-facing reason it cannot.
+     * Structural problems (unformed multiblock, missing bus/hatch, maintenance) belong here so
+     * an impossible order is refused before anything is consumed.
+     */
+    default String refusal(TaughtRecipe recipe) {
+        return null;
+    }
+
     /** Contents of the machine's input tanks keyed by fluid identity. */
     default Map<FluidKey, Integer> inputFluids() {
         return Collections.emptyMap();

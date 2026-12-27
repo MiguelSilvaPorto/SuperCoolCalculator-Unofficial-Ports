@@ -39,9 +39,7 @@ class Ae2InscriberOrderTest {
             Ae2InscriberTarget.MACHINE_TYPE,
             key(printed),
             1,
-            Arrays.asList(
-                new RecipeIngredient(key(silicon), 1, false),
-                RecipeIngredient.tool(key(press))));
+            Arrays.asList(new RecipeIngredient(key(silicon), 1, false), RecipeIngredient.tool(key(press))));
 
         NetworkMachines.Info info = new NetworkMachines.Info();
         info.addMachineType(Ae2InscriberTarget.MACHINE_TYPE);
@@ -80,9 +78,7 @@ class Ae2InscriberOrderTest {
             Ae2InscriberTarget.MACHINE_TYPE,
             key(printed),
             1,
-            Arrays.asList(
-                new RecipeIngredient(key(silicon), 1, false),
-                RecipeIngredient.tool(key(press))));
+            Arrays.asList(new RecipeIngredient(key(silicon), 1, false), RecipeIngredient.tool(key(press))));
         NetworkMachines.Info info = new NetworkMachines.Info();
         info.addMachineType(Ae2InscriberTarget.MACHINE_TYPE);
         RecipeSource source = info.source(RecipeSource.empty(), Collections.singletonList(recipe));
@@ -90,13 +86,8 @@ class Ae2InscriberOrderTest {
         Map<ItemKey, Long> withPress = new LinkedHashMap<ItemKey, Long>();
         withPress.put(key(silicon), 1L);
         withPress.put(key(press), 1L);
-        CraftPlan plan = CraftPlanner.plan(
-            stack(printed, 1),
-            1L,
-            withPress,
-            source,
-            FluidStore.empty(),
-            FluidOption.AUTO);
+        CraftPlan plan = CraftPlanner
+            .plan(stack(printed, 1), 1L, withPress, source, FluidStore.empty(), FluidOption.AUTO);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
         assertEquals(
             1L,
@@ -114,13 +105,8 @@ class Ae2InscriberOrderTest {
 
         Map<ItemKey, Long> noPress = new LinkedHashMap<ItemKey, Long>();
         noPress.put(key(silicon), 1L);
-        CraftPlan missing = CraftPlanner.plan(
-            stack(printed, 1),
-            1L,
-            noPress,
-            source,
-            FluidStore.empty(),
-            FluidOption.AUTO);
+        CraftPlan missing = CraftPlanner
+            .plan(stack(printed, 1), 1L, noPress, source, FluidStore.empty(), FluidOption.AUTO);
         assertFalse(missing.isPossible());
         assertTrue(
             missing.getMissingItems()

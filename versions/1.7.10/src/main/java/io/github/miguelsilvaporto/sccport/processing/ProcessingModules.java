@@ -9,7 +9,6 @@ package io.github.miguelsilvaporto.sccport.processing;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -175,12 +174,7 @@ public final class ProcessingModules {
         ItemStack stack = new ItemStack(module, 1);
         if (!player.inventory.addItemStackToInventory(stack)) {
             if (player.worldObj != null) {
-                EntityItem drop = new EntityItem(
-                    player.worldObj,
-                    player.posX,
-                    player.posY,
-                    player.posZ,
-                    stack);
+                EntityItem drop = new EntityItem(player.worldObj, player.posX, player.posY, player.posZ, stack);
                 player.worldObj.spawnEntityInWorld(drop);
             }
         }

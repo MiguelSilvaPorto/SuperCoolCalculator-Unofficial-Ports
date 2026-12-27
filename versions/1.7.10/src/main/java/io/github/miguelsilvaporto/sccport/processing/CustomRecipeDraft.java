@@ -288,7 +288,10 @@ public final class CustomRecipeDraft {
         }
         byproductItems[index] = key;
         byproductCounts[index] = clamp(count <= 0 ? 1 : count, 1, 9999);
-        byproductChances[index] = clamp(chance < 0 ? RecipeByproduct.FULL_CHANCE : chance, 0, RecipeByproduct.FULL_CHANCE);
+        byproductChances[index] = clamp(
+            chance < 0 ? RecipeByproduct.FULL_CHANCE : chance,
+            0,
+            RecipeByproduct.FULL_CHANCE);
     }
 
     public void clearByproduct(int index) {
@@ -443,7 +446,15 @@ public final class CustomRecipeDraft {
             }
         }
         try {
-            return new TaughtRecipe(id, machineType, mainItem, mainCount, ingredientList, fluidList, byproductList, reversed);
+            return new TaughtRecipe(
+                id,
+                machineType,
+                mainItem,
+                mainCount,
+                ingredientList,
+                fluidList,
+                byproductList,
+                reversed);
         } catch (RuntimeException ignored) {
             return null;
         }
@@ -529,10 +540,7 @@ public final class CustomRecipeDraft {
             if (one != null) {
                 net.minecraftforge.fluids.Fluid fluid = FluidNames.byName(one.getString("name"));
                 if (fluid != null) {
-                    putFluid(
-                        i,
-                        FluidKey.of(fluid, null),
-                        clamp(one.getInteger("amount"), 1, RecipeFluid.MAX_AMOUNT));
+                    putFluid(i, FluidKey.of(fluid, null), clamp(one.getInteger("amount"), 1, RecipeFluid.MAX_AMOUNT));
                 }
             }
         }

@@ -34,6 +34,7 @@ public final class TaughtRecipe {
     private final String machineType;
     private final List<RecipeIngredient> ingredients;
     private final List<RecipeFluid> fluidIngredients;
+    private final List<RecipeFluid> fluidOutputs;
     private final List<RecipeByproduct> byproducts;
     private final boolean reversed;
     private final ItemKey output;
@@ -45,8 +46,14 @@ public final class TaughtRecipe {
     }
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
-        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients,
-        List<RecipeByproduct> byproducts, boolean reversed) {
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
+        boolean reversed) {
+        this(id, machineType, output, outputCount, ingredients, fluidIngredients, byproducts, null, reversed);
+    }
+
+    public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
+        List<RecipeFluid> fluidOutputs, boolean reversed) {
         if (id == null || id.trim()
             .isEmpty()) {
             id = "recipe";
@@ -78,6 +85,15 @@ public final class TaughtRecipe {
         if (copy.isEmpty() && fluidCopy.isEmpty()) {
             throw new IllegalArgumentException("recipe needs at least one ingredient");
         }
+        List<RecipeFluid> fluidOutputCopy = new ArrayList<RecipeFluid>();
+        if (fluidOutputs != null) {
+            for (RecipeFluid fluid : fluidOutputs) {
+                if (fluid == null) {
+                    throw new IllegalArgumentException("recipe fluid output");
+                }
+                fluidOutputCopy.add(fluid);
+            }
+        }
         List<RecipeByproduct> byproductCopy = new ArrayList<RecipeByproduct>();
         if (byproducts != null) {
             for (RecipeByproduct byproduct : byproducts) {
@@ -92,6 +108,7 @@ public final class TaughtRecipe {
             .isEmpty() ? ANY_MACHINE : machineType.trim();
         this.ingredients = Collections.unmodifiableList(copy);
         this.fluidIngredients = Collections.unmodifiableList(fluidCopy);
+        this.fluidOutputs = Collections.unmodifiableList(fluidOutputCopy);
         this.byproducts = Collections.unmodifiableList(byproductCopy);
         this.reversed = reversed;
         this.output = output;
@@ -132,6 +149,11 @@ public final class TaughtRecipe {
     /** Fluid ingredients consumed once per run (at most two in a player-taught recipe). */
     public List<RecipeFluid> fluidIngredients() {
         return fluidIngredients;
+    }
+
+    /** Expected fluid results collected from the machine's output tanks/hatches after a run. */
+    public List<RecipeFluid> fluidOutputs() {
+        return fluidOutputs;
     }
 
     /** Extra results of a player-taught recipe; collected when present, never promised in plans. */

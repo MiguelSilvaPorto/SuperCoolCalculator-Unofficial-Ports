@@ -111,7 +111,10 @@ public final class MachineRecipeSource implements RecipeSource {
             addAll(result, taught.recipesFor(output));
         }
         for (String type : lazyMachineTypes) {
-            addAll(result, MachineRecipeCatalog.indexFor(type).recipesFor(output));
+            addAll(
+                result,
+                MachineRecipeCatalog.indexFor(type)
+                    .recipesFor(output));
         }
         return result;
     }

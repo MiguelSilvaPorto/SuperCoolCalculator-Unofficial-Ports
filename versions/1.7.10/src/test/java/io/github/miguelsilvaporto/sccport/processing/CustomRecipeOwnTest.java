@@ -97,24 +97,37 @@ class CustomRecipeOwnTest {
         assertEquals("test:machine", recipe.machineType());
         assertEquals(key(out), recipe.output());
         assertEquals(2, recipe.outputCount());
-        assertEquals(2, recipe.ingredients()
-            .size());
-        assertEquals(9999, recipe.ingredients()
-            .get(0)
-            .count());
-        assertTrue(recipe.ingredients()
-            .get(1)
-            .isTool());
-        assertEquals(1, recipe.fluidIngredients()
-            .size());
-        assertEquals(RecipeFluid.MAX_AMOUNT, recipe.fluidIngredients()
-            .get(0)
-            .amount());
-        assertEquals(1, recipe.byproducts()
-            .size());
-        assertEquals(3300, recipe.byproducts()
-            .get(0)
-            .chance());
+        assertEquals(
+            2,
+            recipe.ingredients()
+                .size());
+        assertEquals(
+            9999,
+            recipe.ingredients()
+                .get(0)
+                .count());
+        assertTrue(
+            recipe.ingredients()
+                .get(1)
+                .isTool());
+        assertEquals(
+            1,
+            recipe.fluidIngredients()
+                .size());
+        assertEquals(
+            RecipeFluid.MAX_AMOUNT,
+            recipe.fluidIngredients()
+                .get(0)
+                .amount());
+        assertEquals(
+            1,
+            recipe.byproducts()
+                .size());
+        assertEquals(
+            3300,
+            recipe.byproducts()
+                .get(0)
+                .chance());
         assertTrue(recipe.reversed());
 
         // A draft loaded from the same recipe keeps every field.
@@ -195,23 +208,35 @@ class CustomRecipeOwnTest {
         assertEquals("calculator:machine", recipe.machineType(), "server overrides the machine type");
         assertEquals("custom:2", recipe.id());
         assertEquals(9999, recipe.outputCount());
-        assertEquals(CustomRecipeValidator.MAX_INPUTS, recipe.ingredients()
-            .size());
-        assertEquals(9999, recipe.ingredients()
-            .get(0)
-            .count());
-        assertEquals(CustomRecipeValidator.MAX_FLUIDS, recipe.fluidIngredients()
-            .size());
-        assertEquals(RecipeFluid.MAX_AMOUNT, recipe.fluidIngredients()
-            .get(0)
-            .amount());
+        assertEquals(
+            CustomRecipeValidator.MAX_INPUTS,
+            recipe.ingredients()
+                .size());
+        assertEquals(
+            9999,
+            recipe.ingredients()
+                .get(0)
+                .count());
+        assertEquals(
+            CustomRecipeValidator.MAX_FLUIDS,
+            recipe.fluidIngredients()
+                .size());
+        assertEquals(
+            RecipeFluid.MAX_AMOUNT,
+            recipe.fluidIngredients()
+                .get(0)
+                .amount());
         // Count <= 0 entries are skipped, and the last valid byproduct is the only one with a
         // clamped negative chance? All first six have count -5 and are skipped.
-        assertEquals(1, recipe.byproducts()
-            .size());
-        assertEquals(0, recipe.byproducts()
-            .get(0)
-            .chance());
+        assertEquals(
+            1,
+            recipe.byproducts()
+                .size());
+        assertEquals(
+            0,
+            recipe.byproducts()
+                .get(0)
+                .chance());
         assertTrue(recipe.reversed());
 
         // Invalid slot for the tier is rejected, as is a payload without output or ingredients.
@@ -236,12 +261,12 @@ class CustomRecipeOwnTest {
         TaughtRecipe recipe = fullRecipe(out, in, tool, bp, fluid);
 
         TileEntityProcessingCalculator tile = new TileEntityProcessingCalculator(SccTier.BASIC);
-        assertTrue(
-            tile.installModule(ProcessingSettings.MODULE_PATTERN),
-            "pattern module installs");
+        assertTrue(tile.installModule(ProcessingSettings.MODULE_PATTERN), "pattern module installs");
         assertTrue(tile.saveCustomRecipe(0, RecipeNbt.writeRecipe(recipe)));
-        assertEquals(1, tile.recipeBook()
-            .count(SccTier.BASIC));
+        assertEquals(
+            1,
+            tile.recipeBook()
+                .count(SccTier.BASIC));
         // Slot 5 is hidden on Basic but still accepted when saving through the validator on a
         // tier that has it.
         TileEntityProcessingCalculator upgraded = new TileEntityProcessingCalculator(SccTier.RED_DWARF);
@@ -251,18 +276,28 @@ class CustomRecipeOwnTest {
         TaughtRecipe restored = upgraded.recipeBook()
             .get(0);
         assertNotNull(restored);
-        assertEquals(2, restored.ingredients()
-            .size());
-        assertEquals(1, restored.fluidIngredients()
-            .size());
-        assertEquals(500, restored.fluidIngredients()
-            .get(0)
-            .amount());
-        assertEquals(1, restored.byproducts()
-            .size());
-        assertEquals(2500, restored.byproducts()
-            .get(0)
-            .chance());
+        assertEquals(
+            2,
+            restored.ingredients()
+                .size());
+        assertEquals(
+            1,
+            restored.fluidIngredients()
+                .size());
+        assertEquals(
+            500,
+            restored.fluidIngredients()
+                .get(0)
+                .amount());
+        assertEquals(
+            1,
+            restored.byproducts()
+                .size());
+        assertEquals(
+            2500,
+            restored.byproducts()
+                .get(0)
+                .chance());
         assertTrue(restored.reversed());
 
         // Breaking the block keeps the state in the dropped item; placing it restores all fields.
@@ -274,12 +309,16 @@ class CustomRecipeOwnTest {
         TaughtRecipe placedRecipe = placed.recipeBook()
             .get(0);
         assertNotNull(placedRecipe);
-        assertEquals(2500, placedRecipe.byproducts()
-            .get(0)
-            .chance());
-        assertEquals(500, placedRecipe.fluidIngredients()
-            .get(0)
-            .amount());
+        assertEquals(
+            2500,
+            placedRecipe.byproducts()
+                .get(0)
+                .chance());
+        assertEquals(
+            500,
+            placedRecipe.fluidIngredients()
+                .get(0)
+                .amount());
 
         // Client snapshot carries the same fields.
         NBTTagCompound sync = placed.syncTag();
@@ -290,11 +329,15 @@ class CustomRecipeOwnTest {
         TaughtRecipe sent = snapshot.recipes()
             .get(0);
         assertNotNull(sent);
-        assertEquals(1, sent.fluidIngredients()
-            .size());
-        assertEquals(2500, sent.byproducts()
-            .get(0)
-            .chance());
+        assertEquals(
+            1,
+            sent.fluidIngredients()
+                .size());
+        assertEquals(
+            2500,
+            sent.byproducts()
+                .get(0)
+                .chance());
         ProcessingClientState.clear();
     }
 
@@ -315,8 +358,8 @@ class CustomRecipeOwnTest {
                 0,
                 RecipeNbt.writeRecipe(
                     new TaughtRecipe("ok", "m", key(out), 1, Arrays.asList(RecipeIngredient.of(key(in), 1))))));
-        NBTTagCompound raw = RecipeNbt.writeRecipe(
-            new TaughtRecipe("gone", "m", key(out), 1, Arrays.asList(RecipeIngredient.of(key(in), 1))));
+        NBTTagCompound raw = RecipeNbt
+            .writeRecipe(new TaughtRecipe("gone", "m", key(out), 1, Arrays.asList(RecipeIngredient.of(key(in), 1))));
         // Break the item reference like a removed mod would: unregistered id and unknown name.
         NBTTagCompound outputTag = raw.getCompoundTag("output");
         outputTag.setInteger("id", 32000);
@@ -329,8 +372,8 @@ class CustomRecipeOwnTest {
         NBTTagCompound entry = (NBTTagCompound) raw.copy();
         entry.setInteger("slot", 1);
         list.appendTag(entry);
-        NBTTagCompound good = RecipeNbt.writeRecipe(
-            new TaughtRecipe("good", "m", key(out), 1, Arrays.asList(RecipeIngredient.of(key(in), 1))));
+        NBTTagCompound good = RecipeNbt
+            .writeRecipe(new TaughtRecipe("good", "m", key(out), 1, Arrays.asList(RecipeIngredient.of(key(in), 1))));
         good.setInteger("slot", 0);
         list.appendTag(good);
         holder.setTag("recipes", list);
@@ -353,8 +396,11 @@ class CustomRecipeOwnTest {
                 .getString("sccName"));
 
         // The owner can replace or delete it; deleting clears the pending entry too.
-        assertTrue(book.set(SccTier.BASIC, 1, new TaughtRecipe("new", "m", key(out), 1,
-            Arrays.asList(RecipeIngredient.of(key(in), 1)))));
+        assertTrue(
+            book.set(
+                SccTier.BASIC,
+                1,
+                new TaughtRecipe("new", "m", key(out), 1, Arrays.asList(RecipeIngredient.of(key(in), 1)))));
         assertFalse(book.isPending(1));
     }
 
@@ -362,7 +408,11 @@ class CustomRecipeOwnTest {
     void ownRecipesAreOnlyUsedWithPatternModuleAndCustomOnlyStopsMachineRecipes() {
         Item in = item("mod_in");
         Item out = item("mod_out");
-        TaughtRecipe recipe = new TaughtRecipe("own", "test:press", key(out), 1,
+        TaughtRecipe recipe = new TaughtRecipe(
+            "own",
+            "test:press",
+            key(out),
+            1,
             Arrays.asList(RecipeIngredient.of(key(in), 1)));
         TileEntityProcessingCalculator tile = new TileEntityProcessingCalculator(SccTier.BASIC);
         assertFalse(tile.saveCustomRecipe(0, RecipeNbt.writeRecipe(recipe)), "no module, no recipe");
@@ -375,8 +425,10 @@ class CustomRecipeOwnTest {
         assertTrue(tile.removeModule(ProcessingSettings.MODULE_PATTERN));
         assertFalse(tile.patternModule());
         assertFalse(tile.saveCustomRecipe(1, RecipeNbt.writeRecipe(recipe)));
-        assertNotNull(tile.recipeBook()
-            .get(0), "stored recipes stay after removing the module");
+        assertNotNull(
+            tile.recipeBook()
+                .get(0),
+            "stored recipes stay after removing the module");
         assertNotNull(ProcessingModules.item(ProcessingSettings.MODULE_PATTERN), "pattern module item exists");
     }
 
@@ -384,13 +436,8 @@ class CustomRecipeOwnTest {
     void customRecipeMessageRoundTripsAndRejectsOversizedOrTruncatedBuffers() {
         Item out = item("msg_out");
         Item in = item("msg_in");
-        NBTTagCompound tag = RecipeNbt.writeRecipe(
-            new TaughtRecipe(
-                "msg",
-                "m",
-                key(out),
-                1,
-                Arrays.asList(RecipeIngredient.of(key(in), 1))));
+        NBTTagCompound tag = RecipeNbt
+            .writeRecipe(new TaughtRecipe("msg", "m", key(out), 1, Arrays.asList(RecipeIngredient.of(key(in), 1))));
         ByteBuf buf = Unpooled.buffer();
         new CustomRecipeMessage(1, 2, 3, 4, tag).toBytes(buf);
         CustomRecipeMessage read = new CustomRecipeMessage();
@@ -401,8 +448,11 @@ class CustomRecipeOwnTest {
         assertEquals(3, read.z());
         assertEquals(4, read.slot());
         assertNotNull(read.recipe());
-        assertEquals(key(out), RecipeNbt.readKey(read.recipe()
-            .getCompoundTag("output")));
+        assertEquals(
+            key(out),
+            RecipeNbt.readKey(
+                read.recipe()
+                    .getCompoundTag("output")));
 
         // Delete payload (null recipe) round trips.
         ByteBuf deleteBuf = Unpooled.buffer();
@@ -514,23 +564,26 @@ class CustomRecipeOwnTest {
             unsafe.putInt(stack, unsafe.objectFieldOffset(amountField), amount);
             java.lang.reflect.Field delegateField = FluidStack.class.getDeclaredField("fluidDelegate");
             delegateField.setAccessible(true);
-            unsafe.putObject(stack, unsafe.objectFieldOffset(delegateField), new cpw.mods.fml.common.registry.RegistryDelegate<Fluid>() {
+            unsafe.putObject(
+                stack,
+                unsafe.objectFieldOffset(delegateField),
+                new cpw.mods.fml.common.registry.RegistryDelegate<Fluid>() {
 
-                @Override
-                public Fluid get() {
-                    return fluid;
-                }
+                    @Override
+                    public Fluid get() {
+                        return fluid;
+                    }
 
-                @Override
-                public String name() {
-                    return fluid.getName();
-                }
+                    @Override
+                    public String name() {
+                        return fluid.getName();
+                    }
 
-                @Override
-                public Class<Fluid> type() {
-                    return Fluid.class;
-                }
-            });
+                    @Override
+                    public Class<Fluid> type() {
+                        return Fluid.class;
+                    }
+                });
             return stack;
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -606,26 +659,14 @@ class CustomRecipeOwnTest {
         stock.put(key(in), 1L);
         MapFluid fluids = new MapFluid();
         io.github.miguelsilvaporto.sccport.craft.CraftPlan missing = io.github.miguelsilvaporto.sccport.craft.CraftPlanner
-            .plan(
-                stack(out, 1),
-                1L,
-                stock,
-                source,
-                fluids,
-                io.github.miguelsilvaporto.sccport.craft.FluidOption.AUTO);
+            .plan(stack(out, 1), 1L, stock, source, fluids, io.github.miguelsilvaporto.sccport.craft.FluidOption.AUTO);
         assertFalse(missing.isPossible());
         assertTrue(
             missing.getMissingFluids()
                 .containsKey(fluidKey));
         fluids.amounts.put(fluidKey, 600L);
         io.github.miguelsilvaporto.sccport.craft.CraftPlan plan = io.github.miguelsilvaporto.sccport.craft.CraftPlanner
-            .plan(
-                stack(out, 1),
-                1L,
-                stock,
-                source,
-                fluids,
-                io.github.miguelsilvaporto.sccport.craft.FluidOption.AUTO);
+            .plan(stack(out, 1), 1L, stock, source, fluids, io.github.miguelsilvaporto.sccport.craft.FluidOption.AUTO);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems() + " " + plan.getMissingFluids());
         assertEquals(
             500L,
@@ -659,9 +700,10 @@ class CustomRecipeOwnTest {
         assertTrue(engine2.start(recipe, 1));
         engine2.tick(Arrays.<MachineTarget>asList(machine2));
         assertEquals(ProcessingEngine.Status.FAILED_MISSING_FLUID, engine2.status());
-        assertTrue(engine2.message()
-            .toLowerCase()
-            .contains("fluid"));
+        assertTrue(
+            engine2.message()
+                .toLowerCase()
+                .contains("fluid"));
         assertEquals(1L, missingStore.count(key(in)), "no item is consumed when fluid is missing");
         assertTrue(machine2.inputs.isEmpty());
         assertEquals(0L, store.count(key(in)));

@@ -675,3 +675,7 @@ Own recipes, modules and wall forms of the Processing Calculator (1.7.10 port):
   -> versions/1.7.10/src/main/resources/assets/scc_processing/lang/en_US.lang and pt_BR.lang
      (own-recipe editor, module and tab texts in the port's own wording; by-product chance is a
      documented 1.7.10 extension of this port)
+GregTech multiblock adapter (reflection over the optional GT5U API described in
+docs/research/machine-crafting.md, no GT classes copied):
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/
+     GregTechMultiTarget.java

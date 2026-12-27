@@ -80,7 +80,8 @@ public final class NeiCustomRecipeAdapter {
                 return Boolean.FALSE;
             }
             Class<?> returnType = method.getReturnType();
-            if ("hideItemPanelSlot".equals(name) || "handleClick".equals(name) || "handleScroll".equals(name)
+            if ("hideItemPanelSlot".equals(name) || "handleClick".equals(name)
+                || "handleScroll".equals(name)
                 || "handleKeyPress".equals(name)) {
                 return Boolean.FALSE;
             }

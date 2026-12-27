@@ -53,13 +53,7 @@ class MachineRecipeSpeedTest {
         recipes.add(new TaughtRecipe("final", "test:bench", key(finalItem), 1, finalInputs));
         RecipeIngredient fillerInput = RecipeIngredient.of(key(base), 1);
         for (int i = recipes.size(); i < 50000; i++) {
-            recipes.add(
-                new TaughtRecipe(
-                    "filler_" + i,
-                    "test:bench",
-                    key(fillerOut),
-                    1,
-                    Arrays.asList(fillerInput)));
+            recipes.add(new TaughtRecipe("filler_" + i, "test:bench", key(fillerOut), 1, Arrays.asList(fillerInput)));
         }
         assertEquals(50000, recipes.size());
 
@@ -67,29 +61,23 @@ class MachineRecipeSpeedTest {
         Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
         stock.put(key(base), 1000L);
         // Warm up the planner code paths once, then measure the 200-step plan.
-        CraftPlan warm = CraftPlanner.plan(
-            stack(finalItem, 1),
-            1L,
-            stock,
-            source,
-            FluidStore.empty(),
-            FluidOption.AUTO);
+        CraftPlan warm = CraftPlanner
+            .plan(stack(finalItem, 1), 1L, stock, source, FluidStore.empty(), FluidOption.AUTO);
         assertTrue(warm.isPossible(), "missing=" + warm.getMissingItems());
-        assertEquals(200, warm.getSteps()
-            .size());
+        assertEquals(
+            200,
+            warm.getSteps()
+                .size());
 
         long start = System.nanoTime();
-        CraftPlan plan = CraftPlanner.plan(
-            stack(finalItem, 1),
-            1L,
-            stock,
-            source,
-            FluidStore.empty(),
-            FluidOption.AUTO);
+        CraftPlan plan = CraftPlanner
+            .plan(stack(finalItem, 1), 1L, stock, source, FluidStore.empty(), FluidOption.AUTO);
         long elapsedNanos = System.nanoTime() - start;
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
-        assertEquals(200, plan.getSteps()
-            .size());
+        assertEquals(
+            200,
+            plan.getSteps()
+                .size());
         assertEquals(
             199L,
             plan.getItemsTaken()
@@ -115,8 +103,9 @@ class MachineRecipeSpeedTest {
         assertEquals(0, MachineRecipeCatalog.buildCount(type));
 
         Item out = item("lazy_out");
-        assertTrue(source.recipesFor(key(out))
-            .isEmpty());
+        assertTrue(
+            source.recipesFor(key(out))
+                .isEmpty());
         assertTrue(MachineRecipeCatalog.isCached(type));
         assertEquals(1, MachineRecipeCatalog.buildCount(type));
         source.recipesFor(key(out));
