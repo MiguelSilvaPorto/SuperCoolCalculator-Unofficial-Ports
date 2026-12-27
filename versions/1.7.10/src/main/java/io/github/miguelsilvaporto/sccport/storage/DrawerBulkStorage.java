@@ -53,6 +53,11 @@ final class DrawerBulkStorage extends BulkInventory implements GuardedStorage {
     }
 
     static DrawerBulkStorage create(IDrawerGroup group, Set<Object> seenDrawers) {
+        return create(group, seenDrawers, null);
+    }
+
+    static DrawerBulkStorage create(IDrawerGroup group, Set<Object> seenDrawers,
+        StorageAccess.ItemVisibility visibility) {
         if (group == null) {
             return null;
         }
@@ -67,6 +72,12 @@ final class DrawerBulkStorage extends BulkInventory implements GuardedStorage {
             }
             if (seenDrawers.contains(drawer)) {
                 continue;
+            }
+            if (visibility != null) {
+                ItemStack prototype = drawer.getStoredItemPrototype();
+                if (prototype != null && prototype.getItem() != null && visibility.hidden(prototype)) {
+                    continue;
+                }
             }
             seenDrawers.add(drawer);
             drawers.add(drawer);

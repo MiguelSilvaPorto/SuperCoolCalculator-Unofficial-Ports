@@ -128,21 +128,37 @@ public final class ConnectorRef {
     }
 
     public boolean hidden(Item item) {
-        return state.hidesFiltered() && !state.filter()
-            .acceptsItem(item);
+        return item != null && state.hidesFiltered()
+            && !state.filter()
+                .acceptsItem(item);
     }
 
     public boolean hidden(ItemStack stack) {
-        return stack != null && hidden(stack.getItem());
+        return stack != null && state.hidesFiltered()
+            && !state.filter()
+                .accepts(stack);
     }
 
     public boolean hidden(ItemKey key) {
-        return key != null && hidden(key.getItem());
+        return key != null && hidden(key.toStack(1));
+    }
+
+    private StorageAccess.ItemVisibility visibility() {
+        if (!state.hidesFiltered()) {
+            return null;
+        }
+        return new StorageAccess.ItemVisibility() {
+
+            @Override
+            public boolean hidden(ItemStack stack) {
+                return ConnectorRef.this.hidden(stack);
+            }
+        };
     }
 
     /** The storage without what {@code seen} holds; see {@link StorageAccess}. */
     private StorageAccess.Storage unseen(Set<Object> seen) {
-        return StorageAccess.inspect(world, targetX(), targetY(), targetZ(), targetSide(), seen)
+        return StorageAccess.inspect(world, targetX(), targetY(), targetZ(), targetSide(), seen, visibility())
             .storage();
     }
 
@@ -158,7 +174,7 @@ public final class ConnectorRef {
         boolean hide = state.hidesFiltered();
         for (Map.Entry<ItemKey, Long> entry : here.entrySet()) {
             ItemKey key = entry.getKey();
-            if (hide && hidden(key.getItem())) {
+            if (hide && hidden(key)) {
                 continue;
             }
             Long current = totals.get(key);
@@ -186,17 +202,7 @@ public final class ConnectorRef {
         if (storage == null) {
             return new long[] { 0L, 0L };
         }
-        if (!state.hidesFiltered()) {
-            return storage.slotUsage();
-        }
-        long used = 0L;
-        for (ItemKey key : storage.list()
-            .keySet()) {
-            if (!hidden(key)) {
-                used++;
-            }
-        }
-        return new long[] { used, storage.slotCount() };
+        return storage.slotUsage();
     }
 
     public ItemStack insert(ItemStack input, boolean simulate) {

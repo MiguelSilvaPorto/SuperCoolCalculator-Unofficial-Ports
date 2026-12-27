@@ -17,13 +17,17 @@ final class DrawerCompat {
     }
 
     static IInventory wrap(Object tileEntity, Set<Object> seenDrawers) {
+        return wrap(tileEntity, seenDrawers, null);
+    }
+
+    static IInventory wrap(Object tileEntity, Set<Object> seenDrawers, StorageAccess.ItemVisibility visibility) {
         if (!(tileEntity instanceof IDrawerGroup)) {
             return null;
         }
         if (isCreativeTile(tileEntity)) {
             return null;
         }
-        DrawerBulkStorage storage = DrawerBulkStorage.create((IDrawerGroup) tileEntity, seenDrawers);
+        DrawerBulkStorage storage = DrawerBulkStorage.create((IDrawerGroup) tileEntity, seenDrawers, visibility);
         if (storage == null || !storage.hasNonCreativeSlot()) {
             return null;
         }

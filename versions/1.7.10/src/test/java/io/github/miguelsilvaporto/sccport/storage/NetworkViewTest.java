@@ -67,6 +67,87 @@ class NetworkViewTest {
     }
 
     @Test
+    void twoConnectorsOnOneChestExposeTheUnionOfTheirReadFilters() {
+        TileEntityChest chest = new TileEntityChest();
+        chest.setInventorySlotContents(0, TestItems.stack(itemA, 10));
+        chest.setInventorySlotContents(1, TestItems.stack(itemB, 20));
+        FakeStorageWorld world = new FakeStorageWorld().chest(0, 0, 0, 0, chest)
+            .cable(-1, 0, 0)
+            .cable(0, 0, -1)
+            .cable(-1, 0, -1);
+        ItemFilter filter = new ItemFilter(27, TestItems.lookup(), TestItems.oreLookup());
+        filter.set(0, "i:" + TestItems.id(itemA));
+        ConnectorState filtering = new ConnectorState(filter);
+        filtering.setPriority(10);
+        filtering.setFilterReads(true);
+        world.getCable(-1, 0, 0)
+            .addPart(ForgeDirection.EAST.ordinal(), filtering);
+        world.getCable(0, 0, -1)
+            .addPart(ForgeDirection.SOUTH.ordinal(), new ConnectorState());
+
+        NetworkView view = NetworkScanner.scan(world, -1, 0, -1);
+
+        assertEquals(Long.valueOf(10L), view.count(ItemKey.of(TestItems.stack(itemA, 1))));
+        assertEquals(Long.valueOf(20L), view.count(ItemKey.of(TestItems.stack(itemB, 1))));
+        assertEquals(Long.valueOf(10L), view.list().get(ItemKey.of(TestItems.stack(itemA, 1))));
+        assertEquals(Long.valueOf(20L), view.list().get(ItemKey.of(TestItems.stack(itemB, 1))));
+        assertEquals(
+            2L,
+            view.slotUsage()[0],
+            "both occupied slots are visible once through the two connectors");
+        assertEquals(27L, view.slotUsage()[1], "the chest's 27 slots are counted once through both connectors");
+    }
+
+    @Test
+    void exactReadFilterHidesTheDamageAndNbtVariantsItRejects() {
+        ItemFilter filter = new ItemFilter(27, TestItems.lookup(), TestItems.oreLookup());
+        filter.set(0, "x:" + TestItems.id(itemA) + "|0");
+        ConnectorState state = new ConnectorState(filter);
+        state.setFilterReads(true);
+        TileEntityChest chest = new TileEntityChest();
+        chest.setInventorySlotContents(0, TestItems.stack(itemA, 5, 0));
+        chest.setInventorySlotContents(1, TestItems.stack(itemA, 7, 1));
+        chest.setInventorySlotContents(2, TestItems.tagged(itemA, 3, 0, "kind", "other"));
+        FakeStorageWorld world = new FakeStorageWorld().chest(0, 0, 0, 0, chest).cable(-1, 0, 0);
+        world.getCable(-1, 0, 0)
+            .addPart(ForgeDirection.EAST.ordinal(), state);
+
+        NetworkView view = NetworkScanner.scan(world, -1, 0, 0);
+
+        ItemKey plain = ItemKey.of(TestItems.stack(itemA, 1, 0));
+        ItemKey damaged = ItemKey.of(TestItems.stack(itemA, 1, 1));
+        ItemKey tagged = ItemKey.of(TestItems.tagged(itemA, 1, 0, "kind", "other"));
+        assertEquals(1, view.list().size());
+        assertEquals(Long.valueOf(5L), view.list().get(plain));
+        assertEquals(5L, view.count(plain));
+        assertEquals(0L, view.count(damaged));
+        assertEquals(0L, view.count(tagged));
+        assertNull(view.extract(damaged, 1, false));
+        assertNotNull(view.extract(plain, 5, false));
+    }
+
+    @Test
+    void slotUsageCountsVisibleSlotsAndLeavesHiddenSlotsOut() {
+        TileEntityChest chest = new TileEntityChest();
+        chest.setInventorySlotContents(0, TestItems.stack(itemA, 5));
+        chest.setInventorySlotContents(1, TestItems.stack(itemA, 10));
+        chest.setInventorySlotContents(2, TestItems.stack(itemB, 7));
+        FakeStorageWorld world = new FakeStorageWorld().chest(0, 0, 0, 0, chest).cable(-1, 0, 0);
+        ItemFilter filter = new ItemFilter(27, TestItems.lookup(), TestItems.oreLookup());
+        filter.set(0, "i:" + TestItems.id(itemA));
+        ConnectorState state = new ConnectorState(filter);
+        state.setFilterReads(true);
+        world.getCable(-1, 0, 0)
+            .addPart(ForgeDirection.EAST.ordinal(), state);
+
+        NetworkView view = NetworkScanner.scan(world, -1, 0, 0);
+
+        long[] usage = view.slotUsage();
+        assertEquals(2L, usage[0]);
+        assertEquals(26L, usage[1], "only the slot hidden by the filter is left out");
+    }
+
+    @Test
     void connectorOnEachOfTheSixSidesWorksAndFacesItsTarget() {
         for (int side = 0; side < 6; side++) {
             ForgeDirection direction = ForgeDirection.getOrientation(side);

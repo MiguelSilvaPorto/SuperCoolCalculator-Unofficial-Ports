@@ -144,12 +144,61 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
 
     /** Hides every stack that is already in {@code seen} and adds the others. For reading only. */
     void countOnce(Set<Object> seen) {
+        countOnce(seen, null);
+    }
+
+    /**
+     * Hides stacks rejected by the connector filter and slots already in {@code seen}, and adds
+     * the visible ones to {@code seen} so another connector cannot count them twice.
+     */
+    void countOnce(Set<Object> seen, StorageAccess.ItemVisibility visibility) {
         boolean[] hidden = new boolean[getSlotCount()];
         for (int slot = 0; slot < hidden.length; slot++) {
-            ItemStack stack = readRaw(realSlot(slot));
-            hidden[slot] = stack != null && !seen.add(stack);
+            int real = realSlot(slot);
+            ItemStack stack = readRaw(real);
+            if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
+                hidden[slot] = !seen.add(new SlotKey(identity, real));
+                continue;
+            }
+            if (visibility != null && visibility.hidden(stack)) {
+                hidden[slot] = true;
+                continue;
+            }
+            boolean newSlot = seen.add(new SlotKey(identity, real));
+            boolean newStack = seen.add(stack);
+            hidden[slot] = !newSlot || !newStack;
         }
         countedElsewhere = hidden;
+    }
+
+    private static final class SlotKey {
+
+        private final Object identity;
+        private final int slot;
+
+        private SlotKey(Object identity, int slot) {
+            this.identity = identity;
+            this.slot = slot;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (!(obj instanceof SlotKey)) {
+                return false;
+            }
+            SlotKey other = (SlotKey) obj;
+            return identity == other.identity && slot == other.slot;
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * System.identityHashCode(identity) + slot;
+        }
+    }
+
+    @Override
+    public boolean isSlotHidden(int slot) {
+        return countedElsewhere != null && slot >= 0 && slot < countedElsewhere.length && countedElsewhere[slot];
     }
 
     private int realSlot(int slot) {

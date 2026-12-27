@@ -235,7 +235,7 @@ public final class NetworkView implements ItemStore {
     public Map<ItemKey, Long> list() {
         Map<ItemKey, Long> totals = new LinkedHashMap<ItemKey, Long>();
         Set<Object> seen = StorageAccess.newSeen();
-        for (ConnectorRef connector : counted()) {
+        for (ConnectorRef connector : storages) {
             connector.collect(totals, seen);
         }
         return totals;
@@ -245,7 +245,7 @@ public final class NetworkView implements ItemStore {
     public long count(ItemKey key) {
         long total = 0L;
         Set<Object> seen = StorageAccess.newSeen();
-        for (ConnectorRef connector : counted()) {
+        for (ConnectorRef connector : storages) {
             total += connector.count(key, seen);
         }
         return total;
@@ -255,7 +255,7 @@ public final class NetworkView implements ItemStore {
         long used = 0L;
         long slots = 0L;
         Set<Object> seen = StorageAccess.newSeen();
-        for (ConnectorRef connector : counted()) {
+        for (ConnectorRef connector : storages) {
             long[] usage = connector.slotUsage(seen);
             used += usage[0];
             slots += usage[1];

@@ -217,6 +217,9 @@ public final class StorageLogic {
                             }
                             continue;
                         }
+                        if (storage.isSlotHidden(slot)) {
+                            continue;
+                        }
                         if (!counted) {
                             localInventories++;
                             counted = true;

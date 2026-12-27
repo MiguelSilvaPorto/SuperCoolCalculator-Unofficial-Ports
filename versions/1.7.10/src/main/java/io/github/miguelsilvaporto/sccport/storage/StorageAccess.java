@@ -3,7 +3,6 @@ package io.github.miguelsilvaporto.sccport.storage;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -82,6 +81,12 @@ public final class StorageAccess {
         FOREIGN_ERROR
     }
 
+    /** Read-side connector filter: tells whether an item must stay hidden from this view. */
+    interface ItemVisibility {
+
+        boolean hidden(ItemStack stack);
+    }
+
     public static final class Target {
 
         private final Storage storage;
@@ -121,6 +126,11 @@ public final class StorageAccess {
      * Such a storage is only for reading.
      */
     static Target inspect(StorageWorld world, int x, int y, int z, int side, Set<Object> seen) {
+        return inspect(world, x, y, z, side, seen, null);
+    }
+
+    static Target inspect(StorageWorld world, int x, int y, int z, int side, Set<Object> seen,
+        ItemVisibility visibility) {
         if (world == null || side < 0 || side > 5) {
             return new Target(null, TargetStatus.NO_CONTAINER);
         }
@@ -144,7 +154,7 @@ public final class StorageAccess {
             return new Target(null, TargetStatus.REFUSED);
         }
         try {
-            return resolve(world, x, y, z, side, tile, seen);
+            return resolve(world, x, y, z, side, tile, seen, visibility);
         } catch (RuntimeException e) {
             StorageFailures.logOnce(StorageFailures.typeName(tile), e);
         } catch (LinkageError e) {
@@ -154,11 +164,11 @@ public final class StorageAccess {
     }
 
     private static Target resolve(StorageWorld world, int x, int y, int z, int side, TileEntity tile,
-        Set<Object> seen) {
+        Set<Object> seen, ItemVisibility visibility) {
         BulkStorage bulk;
         int keySide = NO_SIDE;
         IInventory known = tile instanceof TileEntityChest ? null
-            : StorageAdapters.wrapKnownStorage(tile, seen == null ? newSeen() : seen);
+            : StorageAdapters.wrapKnownStorage(tile, seen == null ? newSeen() : seen, visibility);
         if (tile instanceof TileEntityChest) {
             bulk = chest(world, x, y, z, (TileEntityChest) tile);
         } else if (known != null) {
@@ -182,8 +192,12 @@ public final class StorageAccess {
             }
         }
 
-        if (seen != null && bulk instanceof InventoryBulkStorage) {
-            ((InventoryBulkStorage) bulk).countOnce(seen);
+        if (seen != null) {
+            if (bulk instanceof InventoryBulkStorage) {
+                ((InventoryBulkStorage) bulk).countOnce(seen, visibility);
+            } else if (bulk instanceof SingleItemBulkStorage) {
+                ((SingleItemBulkStorage) bulk).countOnce(seen, visibility);
+            }
         }
         Storage storage = new Storage(bulk, new StorageKey(world.worldKey(), bulk.getStorageIdentity(), keySide));
         int slots = bulk.getSlotCount();
@@ -223,7 +237,7 @@ public final class StorageAccess {
     }
 
     static Set<Object> newSeen() {
-        return Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+        return new HashSet<Object>();
     }
 
     private static boolean isRefused(StorageWorld world, int x, int y, int z, TileEntity tile) {

@@ -22,6 +22,11 @@ public interface BulkStorage {
         return getPrototype(slot) != null;
     }
 
+    /** Whether this read wrapper leaves the slot out (already counted elsewhere or hidden). */
+    default boolean isSlotHidden(int slot) {
+        return false;
+    }
+
     boolean canInsert(int slot, ItemStack stack);
 
     /** Maximum total amount the slot can hold of the given item. */
