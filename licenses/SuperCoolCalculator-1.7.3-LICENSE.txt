@@ -1,0 +1,324 @@
+MIT License
+
+Copyright (c) 2026 XxRonaldxX
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Files of Super Cool Calculator 1.7.3 (de/scc/calculator/... and x/assets/scc/...)
+that were copied or adapted for the 1.7.10 port in this branch:
+
+Textures (copied):
+  x/assets/scc/textures/block/cable.png
+  x/assets/scc/textures/block/cable.png.mcmeta
+  x/assets/scc/textures/block/storage_connector_front.png
+  x/assets/scc/textures/block/storage_connector_front.png.mcmeta
+  x/assets/scc/textures/block/storage_connector_back.png
+  x/assets/scc/textures/block/storage_connector_side_l.png
+  x/assets/scc/textures/block/storage_connector_top.png
+
+Java (code, shapes, layout, colours or semantics adapted):
+  de/scc/calculator/network/ItemFilter.java
+  de/scc/calculator/network/StorageConnectorBlock.java
+  de/scc/calculator/network/StorageConnectorBlockEntity.java
+  de/scc/calculator/network/StorageConnectorMenu.java
+  de/scc/calculator/network/CableBlock.java
+  de/scc/calculator/network/CableBusBlock.java
+  de/scc/calculator/network/CableBusBlockEntity.java
+  de/scc/calculator/network/CableWiring.java
+  de/scc/calculator/network/CableLinks.java
+  de/scc/calculator/network/PanelPlacement.java
+  de/scc/calculator/network/PanelProps.java
+  de/scc/calculator/network/SccParts.java
+  de/scc/calculator/network/WallPanel.java
+  de/scc/calculator/network/NetworkScanner.java
+  de/scc/calculator/network/NetworkView.java
+  de/scc/calculator/network/NetworkCache.java
+  de/scc/calculator/network/NetworkBlockEntity.java
+  de/scc/calculator/client/screen/StorageConnectorScreen.java
+  de/scc/calculator/client/screen/SccGui.java
+  de/scc/calculator/client/screen/SccTheme.java
+  de/scc/calculator/client/screen/SccButton.java
+  de/scc/calculator/client/screen/SccIcons.java
+  de/scc/calculator/client/screen/SccGuiScale.java
+  de/scc/calculator/client/screen/StarFx.java
+  x/assets/scc/models/block/cable_core.json, cable_arm.json, cable_item.json,
+  x/assets/scc/models/block/storage_connector.json, part_neck_3.json
+  x/assets/scc/lang/en_us.json, pt_br.json (block names, tooltips and GUI texts)
+
+Files of Super Cool Calculator 1.7.3 used by the 1.7.10 port
+============================================================
+Code adapted (header in each file):
+- client/screen/SccGui.java  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java
+- client/screen/StarFx.java  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/StarFx.java
+  and frame and section helpers in SccGui.java
+- client/screen/WindowFade.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/WindowFade.java
+- client/screen/SccContainerScreen.java (window chrome, rail, grip, fade, tooltip, title shrink,
+  header dragging, pin glyph, GUI-scale grip and button rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccContainerScreen.java
+- client/screen/SccWindows.java (window position offsets, pinning, GUI scale and reset)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccContainerScreen.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+- client/screen/SccGuiScale.java (fitting scale, wanted scale, save/restore of GUI scale)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGuiScale.java
+- client/SccClientEvents.java (tickWindowScale applying and restoring the window scale)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccWindowEvents.java
+- client/screen/NetworkTerminalScreen.java (window-scale rail entry and Ctrl + grip sizing)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
+- client/screen/SccGui.java (scale glyph)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java
+- network/TerminalMenu.java (rows and columns in PlayerPersisted)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPlayerData.java
+- client/PinStore.java, client/screen/PinRow.java (pinned item order, limits, view and row rules;
+  job/order/autocrafting pins left out)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPins.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/TerminalPinRow.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
+- client/screen/SccButton.java (alert pulse and button rendering rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccButton.java
+- client/SccTooltipColors.java (tooltip background and border colours)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccTooltipColors.java
+- network/SccSounds.java, client/SccSoundGate.java, client/screen/SccButton.java (sound names, volumes,
+  player throttle and sound switch)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccSounds.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccSoundGate.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalSounds.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalSoundThrottle.java
+- network/TerminalItemPayload.java, network/TerminalMenu.java (item taken/stored sound triggers)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalClicks.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/network/TerminalClickHandler.java
+- client/SccConfig.java (searchHistory, windowPos and windowPinned keys)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+- client/screen/SearchBox.java (unfocused hint, caret, border, keys and search history)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalSearchField.java
+- client/screen/NetworkTerminalScreen.java, network/TerminalMenu.java (resize grip, window size formulas and layout rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalLayout.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/ContainerTerminal.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
+- client/StorageMonitorRenderer.java (count flash duration 700 ms and strength 0.85)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalFlashes.java
+- client/screen/NetworkTerminalScreen.java, TerminalScreen.java, SearchBox.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
+- client/screen/TerminalBar.java, SccButton.java, SccIcons.java (button, tab, pin,
+  menu and glyph rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/TerminalBar.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java
+- client/screen/TerminalFilters.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalFilters.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/FilterWindow.java
+- client/screen/TerminalCategory.java, CategoryMenu.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalCategory.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/CategoryMenu.java
+- client/screen/SortMode.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalSearch.java
+- network/StockRecency.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalRecency.java
+- SccConfig.java (choice names, defaults and persisted keys)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+- assets/scc/models/block/terminal.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/TerminalBlockRenderer.java
+Assets copied (renamed to the port namespace scc_unofficial):
+- assets/scc/textures/block/terminal_front.png    -> assets/scc_unofficial/textures/blocks/terminal_front.png
+- assets/scc/textures/block/terminal_back.png     -> assets/scc_unofficial/textures/blocks/terminal_back.png
+- assets/scc/textures/block/terminal_side_l.png   -> assets/scc_unofficial/textures/blocks/terminal_side_l.png
+- assets/scc/textures/block/terminal_side_r.png   -> assets/scc_unofficial/textures/blocks/terminal_side_r.png
+- assets/scc/textures/block/terminal_top.png      -> assets/scc_unofficial/textures/blocks/terminal_top.png
+- assets/scc/textures/block/terminal_bottom.png   -> assets/scc_unofficial/textures/blocks/terminal_bottom.png
+- assets/scc/sounds/ui_click.ogg                  -> assets/scc_unofficial/sounds/ui_click.ogg
+- assets/scc/sounds/terminal_open.ogg             -> assets/scc_unofficial/sounds/terminal_open.ogg
+- assets/scc/sounds/terminal_close.ogg             -> assets/scc_unofficial/sounds/terminal_close.ogg
+- assets/scc/sounds/item_stored.ogg                -> assets/scc_unofficial/sounds/item_stored.ogg
+- assets/scc/sounds/item_taken.ogg                 -> assets/scc_unofficial/sounds/item_taken.ogg
+- assets/scc/sounds.json (terminal_open, terminal_close, ui_click, item_stored and item_taken entries)
+  -> assets/scc_unofficial/sounds.json
+Texts adapted from assets/scc/lang/en_us.json and pt_br.json into
+versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang and pt_BR.lang.
+The terminal recipe follows data/scc/recipe/terminal.json (iron, glass pane, redstone, diamond).
+- number format helpers of client/screen/SccGui.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalNumbers.java
+- client/screen/SccGui.java (pin_big and scale glyphs)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java
+- assets/scc/lang/en_us.json and pt_br.json (window size, window scale and terminal scale texts)
+  -> versions/1.7.10/src/main/resources/assets/scc_window/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_window/lang/pt_BR.lang
+  header dragging, pin glyph and button rules)
+- client/screen/SccWindows.java (window position offsets, pinning and reset)
+- client/screen/SccGui.java (pin_big glyph)
+- network/FluidBuckets.java, network/TerminalMenu.java, network/TerminalItemPayload.java,
+  client/screen/NetworkTerminalScreen.java (fluid bucket filling/emptying, carried item rule,
+  messages, click order and stacks), client/screen/SccGui.java (fluidIcon, shortNumber, num),
+  network/TerminalBlockEntity.java (sorted fluidSnapshot and change check)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidClicks.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidListTracker.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidNames.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidRecency.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidFilters.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidSearch.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/client/TerminalFluidFormat.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/client/TerminalFluidDrawer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/client/TerminalFluidIcons.java
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/terminal_fluid/lang/en_US.lang (fluid texts)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/terminal_fluid/lang/pt_BR.lang (fluid texts)
+Textures added by task 22 (copied from x/assets/scc/textures/item/):
+  x/assets/scc/textures/item/upgrade_basic_to_red_dwarf.png
+  x/assets/scc/textures/item/upgrade_red_dwarf_to_yellow_star.png
+  x/assets/scc/textures/item/upgrade_yellow_star_to_blue_giant.png
+  x/assets/scc/textures/item/upgrade_blue_giant_to_neutron_star.png
+  x/assets/scc/textures/item/upgrade_neutron_star_to_singularity.png
+  x/assets/scc/textures/item/upgrade_basic_to_yellow_star.png
+  x/assets/scc/textures/item/upgrade_basic_to_blue_giant.png
+  x/assets/scc/textures/item/upgrade_basic_to_neutron_star.png
+  x/assets/scc/textures/item/upgrade_basic_to_singularity.png
+  x/assets/scc/textures/item/range_upgrade.png
+  x/assets/scc/textures/item/infinite_range_upgrade.png
+  x/assets/scc/textures/item/dimensional_upgrade.png
+  x/assets/scc/textures/item/omni_mining_upgrade.png
+Java and texts added by task 22 (adapted from the 1.7.3 sources):
+  de/scc/calculator/network/SccTier.java
+  de/scc/calculator/network/StorageTier.java
+  de/scc/calculator/network/BreakingGrade.java
+  de/scc/calculator/network/MachineTier.java (stone selection and multiblock multiplier rules)
+  de/scc/calculator/network/TierUpgradeItem.java
+  de/scc/calculator/network/TierUpgrades.java
+  de/scc/calculator/network/UpgradeEffect.java
+  de/scc/calculator/network/NetworkAntennaBlock.java
+  de/scc/calculator/network/NetworkAntennaBlockEntity.java
+  de/scc/calculator/network/WirelessTransmitterBlock.java
+  de/scc/calculator/network/WirelessTransmitterBlockEntity.java
+  de/scc/calculator/network/StellarDistributorBlockEntity.java
+  de/scc/calculator/gear/StellarGear.java
+  de/scc/calculator/gear/StarAnvilMenu.java
+  de/scc/calculator/gear/StarCoreItem.java
+  de/scc/calculator/gear/GearEffect.java
+  de/scc/calculator/gear/OmniMiningUpgradeItem.java
+  de/scc/calculator/star/SkyHarvesterBlockEntity.java (progression research only)
+  de/scc/calculator/star/StarForgeBlockEntity.java (progression research only)
+  de/scc/calculator/star/StarForgingRecipe.java
+  de/scc/calculator/star/StellarCradleBlockEntity.java
+  x/assets/scc/lang/en_us.json, pt_br.json (tier item names, controller name, tier names,
+  upgrade/range/omni tooltips and upgrade messages)
+Controller (added with the Calculator Controller branch):
+  x/assets/scc/textures/block/calculator_controller.png
+  x/assets/scc/textures/block/calculator_controller_active.png
+  x/assets/scc/textures/block/calculator_controller_active.png.mcmeta
+  x/assets/scc/textures/block/calculator_controller_top.png
+  x/assets/scc/textures/block/calculator_controller_top_active.png
+  x/assets/scc/textures/block/calculator_controller_top_active.png.mcmeta
+  x/assets/scc/textures/block/calculator_controller_bottom.png
+Java (code, shapes, layout, colours, texts or semantics adapted; the 1.7.10 port wraps
+the engine behind its own narrow interfaces, but the rules, strings and numbers come from
+these 1.7.3 files):
+  de/scc/calculator/network/CalculatorControllerBlock.java
+  de/scc/calculator/network/CalculatorControllerBlockEntity.java
+  de/scc/calculator/network/CalculatorControllerMenu.java
+  de/scc/calculator/network/ControllerUpgradePayload.java
+  de/scc/calculator/network/UpgradePreviewPayload.java
+  de/scc/calculator/network/NetworkUpgrade.java
+  de/scc/calculator/network/UpgradeResult.java
+  de/scc/calculator/network/SccPower.java
+  de/scc/calculator/network/PowerLedger.java
+  de/scc/calculator/network/MachineTier.java
+  de/scc/calculator/client/screen/CalculatorControllerScreen.java
+  de/scc/calculator/client/screen/UpgradeConfirmPanel.java
+  de/scc/calculator/client/screen/UpgradePriorityPanel.java
+  de/scc/calculator/client/screen/ControllerPowerPanel.java
+  x/assets/scc/models/block/calculator_controller.json, calculator_controller_active.json
+  x/data/scc/recipe/calculator_controller.json
+  x/assets/scc/lang/en_us.json, pt_br.json (controller, upgrade, power and tier texts)
+Super Cool Calculator 1.7.3 — MIT License
+==========================================
+The port's Transfer Calculator and Interface logic, values, filter rules and settings are based on
+Super Cool Calculator 1.7.3 by XxRonaldxX (https://github.com/xXxRonaldxXx/SuperCoolCalculator).
+The original 1.7.3 sources used for this port are:
+- de/scc/calculator/network/TransferCalculatorBlockEntity.java
+  (filter lists, exact/deny/keep rules, modes, redstone, pacing, NBT keys and flow)
+- de/scc/calculator/network/TransferCalculatorBlock.java
+  (placement, facing, active state, menu opening and block properties)
+- de/scc/calculator/network/WallTransferCalculatorBlock.java
+  (wall panel states, shape and drops)
+- de/scc/calculator/network/TransferCalculatorMenu.java
+  (menu layout, actions and button encodings)
+- de/scc/calculator/network/SideModes.java
+  (per-kind, per-face side modes, cycling and NBT byte layout)
+- de/scc/calculator/network/ItemFilter.java
+  (tag/glob and deny matching rules learned from its filter rules; the port uses
+  the 1.7.10 Ore Dictionary for tag names)
+- de/scc/calculator/network/SccTier.java and de/scc/calculator/data/SccBalance.java
+  (tier ticks, parallel jobs, energy rates and batch values)
+- de/scc/calculator/client/screen/TransferCalculatorScreen.java and
+  de/scc/calculator/client/screen/SccContainerScreen.java / SccGui.java
+  (study and screen plan; screen code is not copied by this task)
+- de/scc/calculator/network/InterfaceBlock.java
+  (placement, facing, menu opening, security check and drop on remove)
+- de/scc/calculator/network/InterfaceBlockEntity.java
+  (template slots, amounts, balance/refill/give-back rules, fluid/chemical/soul
+  handlers, protection use, NBT and legacy migration)
+- de/scc/calculator/network/InterfaceMenu.java and
+  de/scc/calculator/client/screen/InterfaceScreen.java
+  (template/amount controls, slot layout, colours, animations and interactions;
+  screen code is not copied by this task)
+- de/scc/calculator/network/BigSlots.java, SubnetPort.java, WholeNetworkItems.java
+  and SccSecurity.java
+  (large slot stack limits, subnet/whole-network views, cycle guard and
+  permission rules)
+Only files from Super Cool Calculator 1.7.3 or older are used; nothing comes from
+2.0.0 or a newer version. The port remains unofficial.
+Original license:
+Stellar Gear added by the stellar-gear task:
+Java (code, values, tooltip and layout semantics adapted from the 1.7.3 gear package):
+  de/scc/calculator/gear/StellarGearItem.java
+  de/scc/calculator/gear/GearEnergy.java
+  de/scc/calculator/gear/GearDesign.java
+  de/scc/calculator/gear/StellarModule.java
+  de/scc/calculator/gear/ModuleInfo.java
+  de/scc/calculator/gear/GearModules.java
+  de/scc/calculator/gear/GearEvents.java
+  de/scc/calculator/gear/ExoEvents.java
+  de/scc/calculator/gear/ModuleEvents.java
+  de/scc/calculator/gear/StellarDrillItem.java
+  de/scc/calculator/gear/StellarBladeItem.java
+  de/scc/calculator/gear/StellarBowItem.java
+  de/scc/calculator/gear/StellarExoItem.java
+  de/scc/calculator/gear/StellarModuleItem.java
+  de/scc/calculator/gear/BladeAbilities.java
+  de/scc/calculator/gear/BowAbilities.java
+  de/scc/calculator/gear/StarArrowEntity.java
+  de/scc/calculator/gear/GearProtection.java
+  de/scc/calculator/gear/GearMining.java
+  de/scc/calculator/gear/GearLang.java
+  de/scc/calculator/gear/GearCreativeTab.java
+  de/scc/calculator/gear/Gear.java
+  de/scc/calculator/gear/GearIcons.java
+  de/scc/calculator/client/gear/GearClient.java
+  de/scc/calculator/client/gear/StarArrowRenderer.java
+Textures (copied from x/assets/scc/textures, 1.7.10 resource paths):
+  x/assets/scc/textures/item/stellar_drill_*.png
+  x/assets/scc/textures/item/stellar_blade_*.png
+  x/assets/scc/textures/item/stellar_bow_*.png
+  x/assets/scc/textures/item/stellar_exo_*.png
+  x/assets/scc/textures/item/stellar_module_*.png
+  x/assets/scc/textures/item/design/stellar_drill_*.png
+  x/assets/scc/textures/item/design/stellar_blade_*.png
+  x/assets/scc/textures/item/design/stellar_bow_*.png
+  x/assets/scc/textures/item/design/stellar_exo_*.png
+  x/assets/scc/textures/models/armor/stellar_exo_*_layer_*.png
+  x/assets/scc/textures/entity/star_arrow_*.png
+Data and language texts adapted from 1.7.3:
+  x/data/scc/recipe/stellar_*.json, forging/stellar_module_*.json, forging/stellar_steel_ingot.json
+  x/assets/scc/lang/en_us.json, pt_br.json (gear effect, module, design and item names)

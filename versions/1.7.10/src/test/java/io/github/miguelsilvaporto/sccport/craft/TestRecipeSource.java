@@ -1,0 +1,32 @@
+package io.github.miguelsilvaporto.sccport.craft;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
+/** Simple map-backed recipe source for planner tests. */
+final class TestRecipeSource implements RecipeSource {
+
+    private final Map<ItemKey, List<CraftRecipe>> recipes = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
+
+    TestRecipeSource add(CraftRecipe recipe) {
+        ItemKey key = recipe.getOutputKey();
+        List<CraftRecipe> list = recipes.get(key);
+        if (list == null) {
+            list = new ArrayList<CraftRecipe>();
+            recipes.put(key, list);
+        }
+        list.add(recipe);
+        return this;
+    }
+
+    @Override
+    public List<CraftRecipe> recipesFor(ItemKey output) {
+        List<CraftRecipe> list = recipes.get(output);
+        return list == null ? Collections.<CraftRecipe>emptyList() : Collections.unmodifiableList(list);
+    }
+}

@@ -1,0 +1,11 @@
+scc.gui.terminal.fluid.tip=Left click fills a bucket from storage - shift puts it in your inventory
+scc.gui.terminal.fluid.tank=With a tank on the cursor: left click fills it, right click adds one bucket (1000 mB). Right click on the grid with a full container pours it in and keeps the container on the cursor - Shift: only one bucket, Ctrl: the empty container goes into storage
+scc.gui.terminal.fluid.order=Middle click orders it - made by the Just Transformation Calculator, straight into the tanks
+scc.gui.terminal.fluid.empty=No fluids stored.
+scc.msg.fluid.handfull=Your cursor is not empty.
+scc.msg.fluid.nobucket=This fluid has no bucket.
+scc.msg.fluid.noempty=No empty bucket in the network.
+scc.msg.fluid.noroom=No Just Transformation Calculator on the network with a free row.
+scc.msg.fluid.notank=No tank in the network takes that.
+scc.msg.fluid.ordered=Ordered: %s mB. The Just Transformation Calculator is making it.
+scc.msg.fluid.toolittle=Less than one bucket of it in the network.

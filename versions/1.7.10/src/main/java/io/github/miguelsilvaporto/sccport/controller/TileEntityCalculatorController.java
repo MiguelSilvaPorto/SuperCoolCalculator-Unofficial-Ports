@@ -1,0 +1,1088 @@
+package io.github.miguelsilvaporto.sccport.controller;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
+
+import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+
+/**
+ * Calculator Controller tile entity: bill, upgrade preview and run, synced to the controller
+ * window. Adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
+ * {@code CalculatorControllerBlockEntity} and {@code NetworkUpgrade}.
+ */
+public class TileEntityCalculatorController extends TileEntity {
+
+    public static final int BILL_EVERY = 20;
+    public static final long RESULT_TICKS = 12000L;
+
+    private final ControllerEnergy energy = new ControllerEnergy();
+    private UpgradeRun run;
+    private String upgradePriority = "";
+    private String runBy = "";
+    private long runFinishedAt;
+
+    // synced to the client window
+    private long stored;
+    private int capacity;
+    private int transfer;
+    private boolean powerEnabled = true;
+    private boolean online = true;
+    private boolean resting;
+    private String leadAt = "";
+    private int nodeCount;
+    private long ratePerTick;
+    private long fedLastSecond;
+    private long usedLastSecond;
+    private long batteryStored;
+    private long batteryCapacity;
+    private String breakdown = "";
+    private String groupBreakdown = "";
+    private String survey = "";
+    private String previewTier = "";
+    private String previewRows = "";
+    private String previewGroups = "";
+    private String previewPriority = "";
+    private int previewBlocks;
+    private int previewMax;
+    private int previewOf;
+    private int previewStones;
+    private boolean previewEverything;
+    private String runTarget = "";
+    private String runStatus = "";
+    private String runWaitStone = "";
+    private int runDone;
+    private int runTotalSteps;
+    private int runReached;
+    private int runBlocks;
+    private int runOf;
+    private int runSkipped;
+    private String runResultKind = "";
+    private String lastSentSignature = "";
+
+    public TileEntityCalculatorController() {}
+
+    public ControllerEnergy energy() {
+        return energy;
+    }
+
+    public UpgradeRun upgradeRun() {
+        return run;
+    }
+
+    public NetworkView networkView() {
+        if (worldObj == null) {
+            return null;
+        }
+        try {
+            return NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Energy input, same shape as CoFH 1.7.10 IEnergyReceiver (1 RF = 1 FE)
+    // ---------------------------------------------------------------------------------------
+
+    public int receiveEnergy(int maxReceive, boolean simulate) {
+        if (worldObj == null || worldObj.isRemote) {
+            return 0;
+        }
+        energy.applyConfig(ControllerConfig.get());
+        int accepted = energy.receiveEnergy(maxReceive, simulate);
+        if (!simulate && accepted > 0) {
+            fedLastSecond += accepted;
+            stored = energy.stored();
+            capacity = energy.capacity();
+            transfer = energy.transfer();
+            syncIfChanged();
+            markDirty();
+        }
+        return accepted;
+    }
+
+    public int getEnergyStored() {
+        return energy.getEnergyStored();
+    }
+
+    public int getMaxEnergyStored() {
+        return energy.getMaxEnergyStored();
+    }
+
+    public int extractEnergy(int maxExtract, boolean simulate) {
+        return 0;
+    }
+
+    public boolean canConnectEnergy(ForgeDirection from) {
+        return true;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Tick and bill
+    // ---------------------------------------------------------------------------------------
+
+    @Override
+    public void updateEntity() {
+        if (worldObj == null || worldObj.isRemote) {
+            return;
+        }
+        try {
+            if (worldObj.getTotalWorldTime() % BILL_EVERY == 0L) {
+                bill();
+            }
+        } catch (Throwable ignored) {
+            // A controller must never crash the server tick because of a foreign block entity.
+        }
+    }
+
+    private static final class ControllerRef {
+
+        final String label;
+        final TileEntityCalculatorController te;
+
+        ControllerRef(String label, TileEntityCalculatorController te) {
+            this.label = label;
+            this.te = te;
+        }
+    }
+
+    private void bill() {
+        ControllerConfig config = ControllerConfig.get();
+        energy.applyConfig(config);
+        NetworkView view = networkView();
+        if (view == null) {
+            return;
+        }
+
+        List<ControllerRef> controllers = new ArrayList<ControllerRef>();
+        Map<String, TileEntityCalculatorController> byLabel = new LinkedHashMap<String, TileEntityCalculatorController>();
+        addController(controllers, byLabel, this);
+        for (NetworkView.Site site : view.sites()) {
+            TileEntity tile;
+            try {
+                tile = worldObj.getTileEntity(site.x(), site.y(), site.z());
+            } catch (Throwable ignored) {
+                tile = null;
+            }
+            if (tile instanceof TileEntityCalculatorController && tile != this) {
+                addController(controllers, byLabel, (TileEntityCalculatorController) tile);
+            }
+        }
+        List<ControllerElection.Node> nodes = new ArrayList<ControllerElection.Node>(controllers.size());
+        String dimensionName = worldObj.provider == null ? "0"
+            : worldObj.provider.dimensionId + ":" + worldObj.provider.getDimensionName();
+        for (ControllerRef ref : controllers) {
+            int x = ref.te.xCoord;
+            int y = ref.te.yCoord;
+            int z = ref.te.zCoord;
+            nodes.add(new ControllerElection.Node(dimensionName, ControllerPos.pack(x, y, z), ref.label));
+            ref.te.energy.applyConfig(config);
+        }
+        ControllerElection.Result election = ControllerElection.elect(nodes);
+        ControllerElection.Node leaderNode = election.leader();
+        TileEntityCalculatorController leader = leaderNode == null ? this : byLabel.get(leaderNode.label());
+        if (leader == null) {
+            leader = this;
+        }
+
+        // Costs, breakdown, groups and the survey of every tier.
+        CountHolder costs = recount(view, config);
+        this.nodeCount = costs.nodes;
+        this.breakdown = costs.breakdown;
+        this.groupBreakdown = costs.groupBreakdown;
+        this.survey = buildSurvey(view, config);
+
+        List<BatteryPool.Entry> entries = ControllerHooks.batteries(worldObj, view);
+        long batteryStoredNow = 0L;
+        long batteryCapacityNow = 0L;
+        for (BatteryPool.Entry entry : entries) {
+            if (entry != null && entry.endpoint() != null) {
+                batteryStoredNow += Math.max(
+                    0L,
+                    entry.endpoint()
+                        .stored());
+                batteryCapacityNow += Math.max(
+                    0L,
+                    entry.endpoint()
+                        .capacity());
+            }
+        }
+        this.batteryStored = batteryStoredNow;
+        this.batteryCapacity = batteryCapacityNow;
+        BatteryPool pool = new BatteryPool(entries, ControllerHooks.energyPolicy());
+
+        this.resting = leader != this;
+        if (leader == this) {
+            this.leadAt = "";
+            List<ControllerEnergy> others = new ArrayList<ControllerEnergy>();
+            for (ControllerRef ref : controllers) {
+                if (ref.te != this) {
+                    others.add(ref.te.energy);
+                }
+            }
+            ControllerEnergy.BillResult result = energy.bill(costs.rate, pool, others);
+            this.ratePerTick = costs.rate;
+            this.online = !config.power() || energy.isOnline();
+            this.usedLastSecond = result.charge();
+            long fedNow = this.fedLastSecond;
+            this.fedLastSecond = 0L;
+            this.fedReport = fedNow;
+            this.stored = energy.stored();
+            this.capacity = energy.capacity();
+            this.transfer = energy.transfer();
+            this.powerEnabled = config.power();
+        } else {
+            this.leadAt = leaderNode == null ? "" : leaderNode.label();
+            this.ratePerTick = 0L;
+            this.online = !config.power() || leader.energy.isOnline();
+            this.usedLastSecond = leader.usedLastSecond;
+            this.fedReport = leader.fedReport;
+            this.fedLastSecond = 0L;
+            this.stored = energy.stored();
+            this.capacity = energy.capacity();
+            this.transfer = energy.transfer();
+            this.powerEnabled = config.power();
+        }
+
+        if (run != null && run.isRunning()) {
+            run.tick();
+            if (!run.isRunning()) {
+                onRunFinished();
+            }
+            markDirty();
+        }
+        if (run != null) {
+            runTarget = run.target() == null ? ""
+                : run.target()
+                    .id();
+            runStatus = run.status()
+                .name();
+            ItemKey wait = run.waitingStone();
+            runWaitStone = wait == null ? ""
+                : wait.toStack(1)
+                    .getDisplayName();
+            runDone = run.done();
+            runTotalSteps = run.done() + run.remainingSteps();
+            runReached = run.reached();
+            runBlocks = run.blocks();
+            runOf = run.of();
+            runSkipped = run.skipped();
+            runResultKind = run.resultKind();
+        } else {
+            runTarget = "";
+            runStatus = "";
+            runWaitStone = "";
+            runDone = 0;
+            runTotalSteps = 0;
+            runReached = 0;
+            runBlocks = 0;
+            runOf = 0;
+            runSkipped = 0;
+            runResultKind = "";
+        }
+        this.stored = energy.stored();
+        this.capacity = energy.capacity();
+        this.transfer = energy.transfer();
+        syncIfChanged();
+    }
+
+    // fedReport is the value shown this second while fedLastSecond collects the next.
+    private long fedReport;
+
+    public long fedLastSecond() {
+        return fedReport;
+    }
+
+    private void addController(List<ControllerRef> refs, Map<String, TileEntityCalculatorController> byLabel,
+        TileEntityCalculatorController te) {
+        String label = te.xCoord + "/" + te.yCoord + "/" + te.zCoord;
+        if (byLabel.containsKey(label)) {
+            return;
+        }
+        byLabel.put(label, te);
+        refs.add(new ControllerRef(label, te));
+    }
+
+    private static final class CountHolder {
+
+        int nodes;
+        long rate;
+        String breakdown = "";
+        String groupBreakdown = "";
+    }
+
+    private CountHolder recount(NetworkView view, ControllerConfig config) {
+        Map<String, long[]> byName = new LinkedHashMap<String, long[]>();
+        Map<String, long[]> byGroup = new LinkedHashMap<String, long[]>();
+        long rate = 0L;
+        int nodes = 0;
+        for (NetworkView.Site site : view.sites()) {
+            nodes++;
+            net.minecraft.block.Block block = worldObj.getBlock(site.x(), site.y(), site.z());
+            if (block == null) {
+                continue;
+            }
+            if (block instanceof BlockCable) {
+                int meta = worldObj.getBlockMetadata(site.x(), site.y(), site.z());
+                long cableCost = ControllerEnergy.costOf(ControllerHooks.rawCost(block), config.powerFactor());
+                if (BlockCable.hasCable(meta)) {
+                    addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "cables", cableCost);
+                    rate += cableCost;
+                }
+                TileEntity tile = worldObj.getTileEntity(site.x(), site.y(), site.z());
+                if (tile instanceof TileEntityCable) {
+                    TileEntityCable cable = (TileEntityCable) tile;
+                    for (int side = 0; side < 6; side++) {
+                        if (cable.getPart(side) != null) {
+                            long partCost = ControllerEnergy.costOf(50, config.powerFactor());
+                            addCost(byName, byGroup, "tile.storage_connector.name", "storage", partCost);
+                            rate += partCost;
+                        }
+                    }
+                }
+                continue;
+            }
+            long raw = ControllerHooks.rawCost(block);
+            long cost = ControllerEnergy.costOf((int) Math.min(Integer.MAX_VALUE, raw), config.powerFactor());
+            if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockStorageConnector) {
+                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "storage", cost);
+                rate += cost;
+            } else if (block instanceof BlockCalculatorController) {
+                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "other", cost);
+            } else if (raw > 0) {
+                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "machines", cost);
+                rate += cost;
+            }
+        }
+        CountHolder holder = new CountHolder();
+        holder.nodes = nodes;
+        holder.rate = rate;
+        holder.breakdown = encodeCosts(byName);
+        holder.groupBreakdown = encodeCosts(byGroup);
+        return holder;
+    }
+
+    private static void addCost(Map<String, long[]> byName, Map<String, long[]> byGroup, String name, String group,
+        long cost) {
+        long[] nameRow = byName.get(name);
+        if (nameRow == null) {
+            nameRow = new long[2];
+            byName.put(name, nameRow);
+        }
+        nameRow[0]++;
+        nameRow[1] += cost;
+        long[] groupRow = byGroup.get(group);
+        if (groupRow == null) {
+            groupRow = new long[2];
+            byGroup.put(group, groupRow);
+        }
+        groupRow[0]++;
+        groupRow[1] += cost;
+    }
+
+    private static String encodeCosts(Map<String, long[]> rows) {
+        List<Map.Entry<String, long[]>> list = new ArrayList<Map.Entry<String, long[]>>(rows.entrySet());
+        list.sort(new Comparator<Map.Entry<String, long[]>>() {
+
+            @Override
+            public int compare(Map.Entry<String, long[]> left, Map.Entry<String, long[]> right) {
+                return Long.compare(right.getValue()[1], left.getValue()[1]);
+            }
+        });
+        StringBuilder out = new StringBuilder();
+        for (Map.Entry<String, long[]> entry : list) {
+            if (out.length() > 0) {
+                out.append('\n');
+            }
+            out.append(entry.getKey())
+                .append('\t')
+                .append(entry.getValue()[0])
+                .append('\t')
+                .append(entry.getValue()[1]);
+        }
+        return out.toString();
+    }
+
+    private String buildSurvey(NetworkView view, ControllerConfig config) {
+        StringBuilder out = new StringBuilder();
+        for (ControllerTier tier : ControllerTier.values()) {
+            if (tier == ControllerTier.BASIC) {
+                continue;
+            }
+            List<UpgradeSite> sites = ControllerWorldAdapter.candidates(this, view, tier);
+            if (sites.isEmpty()) {
+                continue;
+            }
+            int stones = 0;
+            for (UpgradeSite site : sites) {
+                stones += tier.ordinal() - site.from()
+                    .ordinal();
+            }
+            if (out.length() > 0) {
+                out.append('\n');
+            }
+            out.append(tier.id())
+                .append('\t')
+                .append(sites.size())
+                .append('\t')
+                .append(stones);
+        }
+        return out.toString();
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Player actions from the window
+    // ---------------------------------------------------------------------------------------
+
+    public boolean handleAction(EntityPlayer player, String action) {
+        if (player == null || action == null || worldObj == null || worldObj.isRemote) {
+            return false;
+        }
+        if (player.getDistanceSq(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D) > 64.0D * 64.0D) {
+            return false;
+        }
+        NetworkView view = networkView();
+        if (view == null) {
+            return false;
+        }
+        ControllerConfig config = ControllerConfig.get();
+        energy.applyConfig(config);
+        if ("stop".equals(action)) {
+            if (run != null && run.stop()) {
+                onRunFinished();
+                notify(player, new ChatComponentTranslation("scc.msg.upgrade.net.stopped"));
+                markDirty();
+                syncNow();
+            }
+            return true;
+        }
+        if ("cancel".equals(action)) {
+            clearPreview();
+            syncNow();
+            return true;
+        }
+        if (action.startsWith("?") || action.startsWith("!")) {
+            boolean preview = action.charAt(0) == '?';
+            String body = action.substring(1);
+            String[] parts = body.split(";", 2);
+            ControllerTier target = ControllerTier.byId(parts[0]);
+            if (target == null || target == ControllerTier.BASIC) {
+                clearPreview();
+                syncNow();
+                return true;
+            }
+            String priorityText = parts.length > 1 && !parts[1].isEmpty() ? parts[1]
+                : (upgradePriority.isEmpty() ? null : upgradePriority);
+            UpgradeSelection selection = priorityText == null ? UpgradeSelection.defaults()
+                : UpgradeSelection.parse(priorityText);
+            List<UpgradeSite> candidates = ControllerWorldAdapter.candidates(this, view, target);
+            Autocrafting crafting = new ControllerCraftingAdapter(this);
+            ControllerStorage storage = new NetworkStorage(view);
+            TierStones stones = ControllerHooks.stones();
+            UpgradePlan plan = UpgradePlan.plan(candidates, target, selection, storage, crafting, stones);
+            if (preview) {
+                setPreview(plan, selection, candidates);
+                markDirty();
+                syncNow();
+                return true;
+            }
+            if (plan.chosenBlocks() <= 0) {
+                clearPreview();
+                notify(player, new ChatComponentTranslation("scc.msg.upgrade.net.nostones"));
+                syncNow();
+                return true;
+            }
+            this.upgradePriority = selection.priorityString();
+            this.run = UpgradeRun.start(
+                plan,
+                new ControllerWorldAdapter(this),
+                new ControllerDynamicStorage(this),
+                new ControllerCraftingAdapter(this),
+                stones);
+            this.runBy = player.getCommandSenderName();
+            this.runFinishedAt = 0L;
+            clearPreview();
+            IChatComponent tierName = new ChatComponentTranslation("scc.tier." + target.id());
+            if (plan.chosenBlocks() >= plan.totalBlocks()) {
+                notify(
+                    player,
+                    new ChatComponentTranslation(
+                        "scc.msg.upgrade.net.started",
+                        tierName,
+                        Integer.valueOf(plan.chosenBlocks()),
+                        Long.valueOf(plan.totalStones())));
+            } else {
+                notify(
+                    player,
+                    new ChatComponentTranslation(
+                        "scc.msg.upgrade.net.started.part",
+                        Integer.valueOf(plan.chosenBlocks()),
+                        Integer.valueOf(plan.totalBlocks()),
+                        tierName,
+                        Long.valueOf(plan.chosenStones())));
+            }
+            markDirty();
+            syncNow();
+            return true;
+        }
+        return false;
+    }
+
+    private void setPreview(UpgradePlan plan, UpgradeSelection selection, List<UpgradeSite> candidates) {
+        previewTier = plan.target()
+            .id();
+        previewBlocks = plan.chosenBlocks();
+        previewMax = plan.maxUpgradable();
+        previewOf = plan.totalBlocks();
+        previewStones = (int) Math.min(Integer.MAX_VALUE, plan.totalStones());
+        previewEverything = plan.isEverything();
+        previewPriority = selection.priorityString();
+        StringBuilder rows = new StringBuilder();
+        for (UpgradePlan.StepRow row : plan.rows()) {
+            if (rows.length() > 0) {
+                rows.append('\n');
+            }
+            String itemId = "";
+            int damage = 0;
+            if (row.stone() != null) {
+                try {
+                    itemId = net.minecraft.item.Item.itemRegistry.getNameForObject(
+                        row.stone()
+                            .getItem());
+                } catch (Throwable ignored) {
+                    itemId = "";
+                }
+                damage = row.stone()
+                    .getDamage();
+            }
+            rows.append(itemId)
+                .append('\t')
+                .append(damage)
+                .append('\t')
+                .append(row.needed())
+                .append('\t')
+                .append(row.stored())
+                .append('\t')
+                .append(row.craftable())
+                .append('\t')
+                .append(row.missing());
+        }
+        previewRows = rows.toString();
+
+        Map<UpgradeGroup, Integer> totalByGroup = new EnumMap<UpgradeGroup, Integer>(UpgradeGroup.class);
+        for (UpgradeSite site : candidates) {
+            Integer current = totalByGroup.get(site.group());
+            totalByGroup.put(site.group(), Integer.valueOf(current == null ? 1 : current + 1));
+        }
+        Map<UpgradeGroup, Integer> chosenByGroup = new EnumMap<UpgradeGroup, Integer>(UpgradeGroup.class);
+        for (UpgradeSite site : plan.chosenSites()) {
+            Integer current = chosenByGroup.get(site.group());
+            chosenByGroup.put(site.group(), Integer.valueOf(current == null ? 1 : current + 1));
+        }
+        StringBuilder groups = new StringBuilder();
+        for (UpgradeGroup group : selection.order()) {
+            if (groups.length() > 0) {
+                groups.append('\n');
+            }
+            Integer total = totalByGroup.get(group);
+            Integer chosen = chosenByGroup.get(group);
+            groups.append(group.id())
+                .append('\t')
+                .append(total == null ? 0 : total.intValue())
+                .append('\t')
+                .append(chosen == null ? 0 : chosen.intValue())
+                .append('\t')
+                .append(
+                    selection.off()
+                        .contains(group) ? 1 : 0);
+        }
+        previewGroups = groups.toString();
+    }
+
+    private void clearPreview() {
+        previewTier = "";
+        previewRows = "";
+        previewGroups = "";
+        previewPriority = "";
+        previewBlocks = 0;
+        previewMax = 0;
+        previewOf = 0;
+        previewStones = 0;
+        previewEverything = false;
+    }
+
+    private void onRunFinished() {
+        if (worldObj == null || run == null) {
+            return;
+        }
+        runFinishedAt = worldObj.getTotalWorldTime();
+        EntityPlayer starter = null;
+        if (runBy != null && !runBy.isEmpty()) {
+            for (Object object : worldObj.playerEntities) {
+                if (object instanceof EntityPlayer && runBy.equals(((EntityPlayer) object).getCommandSenderName())) {
+                    starter = (EntityPlayer) object;
+                    break;
+                }
+            }
+        }
+        if (starter != null && run.target() != null) {
+            IChatComponent tierName = new ChatComponentTranslation(
+                "scc.tier." + run.target()
+                    .id());
+            String kind = run.resultKind();
+            if ("done".equals(kind)) {
+                if (run.reached() >= run.blocks()) {
+                    notify(
+                        starter,
+                        new ChatComponentTranslation(
+                            "scc.msg.upgrade.net.done",
+                            Integer.valueOf(run.reached()),
+                            tierName));
+                } else {
+                    notify(
+                        starter,
+                        new ChatComponentTranslation(
+                            "scc.msg.upgrade.net.done.rest",
+                            Integer.valueOf(run.reached()),
+                            Integer.valueOf(run.blocks()),
+                            tierName,
+                            Integer.valueOf(Math.max(0, run.blocks() - run.reached()))));
+                }
+            } else if ("nocraft".equals(kind) || "noplanner".equals(kind) || "failed".equals(kind)) {
+                String stoneName = run.resultStone() == null ? "?"
+                    : run.resultStone()
+                        .toStack(1)
+                        .getDisplayName();
+                IChatComponent message = new ChatComponentTranslation(
+                    "scc.msg.upgrade.net.halt." + kind,
+                    Integer.valueOf(run.reached()),
+                    Integer.valueOf(run.blocks()),
+                    tierName,
+                    new ChatComponentText(stoneName));
+                if (!run.missingItems()
+                    .isEmpty()) {
+                    StringBuilder missing = new StringBuilder();
+                    for (Map.Entry<ItemKey, Long> entry : run.missingItems()
+                        .entrySet()) {
+                        if (missing.length() > 0) {
+                            missing.append(", ");
+                        }
+                        missing.append(entry.getValue())
+                            .append("x ")
+                            .append(
+                                entry.getKey()
+                                    .toStack(1)
+                                    .getDisplayName());
+                    }
+                    message.appendSibling(
+                        new ChatComponentText(" ").appendSibling(
+                            new ChatComponentTranslation("scc.msg.upgrade.net.halt.missing", missing.toString())));
+                }
+                notify(starter, message);
+            }
+        }
+    }
+
+    private static void notify(EntityPlayer player, IChatComponent message) {
+        if (player != null && message != null) {
+            player.addChatMessage(message);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Sync to the window (description packet every second or when an action changes state)
+    // ---------------------------------------------------------------------------------------
+
+    private String signature() {
+        return stored + "|"
+            + capacity
+            + "|"
+            + transfer
+            + "|"
+            + powerEnabled
+            + "|"
+            + online
+            + "|"
+            + resting
+            + "|"
+            + leadAt
+            + "|"
+            + nodeCount
+            + "|"
+            + ratePerTick
+            + "|"
+            + fedReport
+            + "|"
+            + usedLastSecond
+            + "|"
+            + batteryStored
+            + "|"
+            + batteryCapacity
+            + "|"
+            + breakdown
+            + "|"
+            + groupBreakdown
+            + "|"
+            + survey
+            + "|"
+            + previewTier
+            + "|"
+            + previewRows
+            + "|"
+            + previewGroups
+            + "|"
+            + previewPriority
+            + "|"
+            + previewBlocks
+            + "|"
+            + previewMax
+            + "|"
+            + previewOf
+            + "|"
+            + previewStones
+            + "|"
+            + previewEverything
+            + "|"
+            + runTarget
+            + "|"
+            + runStatus
+            + "|"
+            + runWaitStone
+            + "|"
+            + runDone
+            + "|"
+            + runTotalSteps
+            + "|"
+            + runReached
+            + "|"
+            + runBlocks
+            + "|"
+            + runOf
+            + "|"
+            + runSkipped
+            + "|"
+            + runResultKind
+            + "|"
+            + runFinishedAt;
+    }
+
+    private void syncIfChanged() {
+        String now = signature();
+        if (!now.equals(lastSentSignature)) {
+            lastSentSignature = now;
+            syncNow();
+        }
+    }
+
+    public void syncNow() {
+        lastSentSignature = signature();
+        if (worldObj != null && !worldObj.isRemote) {
+            worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+        }
+    }
+
+    private void writeSync(NBTTagCompound tag) {
+        tag.setLong("CEnergy", stored);
+        tag.setInteger("CMax", capacity);
+        tag.setInteger("CTransfer", transfer);
+        tag.setBoolean("CPower", powerEnabled);
+        tag.setBoolean("COnline", online);
+        tag.setBoolean("CResting", resting);
+        tag.setString("CLead", leadAt);
+        tag.setInteger("CNodes", nodeCount);
+        tag.setLong("CRate", ratePerTick);
+        tag.setLong("CFed", fedReport);
+        tag.setLong("CUsed", usedLastSecond);
+        tag.setLong("CBat", batteryStored);
+        tag.setLong("CBatMax", batteryCapacity);
+        tag.setString("CBreak", breakdown);
+        tag.setString("CGroups", groupBreakdown);
+        tag.setString("CSurvey", survey);
+        tag.setString("CPTier", previewTier);
+        tag.setString("CPRows", previewRows);
+        tag.setString("CPGroups", previewGroups);
+        tag.setString("CPPrio", previewPriority);
+        tag.setInteger("CPBlocks", previewBlocks);
+        tag.setInteger("CPMax", previewMax);
+        tag.setInteger("CPOf", previewOf);
+        tag.setInteger("CPStones", previewStones);
+        tag.setBoolean("CPEverything", previewEverything);
+        tag.setString("CRTarget", runTarget);
+        tag.setString("CRStatus", runStatus);
+        tag.setString("CRWait", runWaitStone);
+        tag.setInteger("CRDone", runDone);
+        tag.setInteger("CRSteps", runTotalSteps);
+        tag.setInteger("CRReached", runReached);
+        tag.setInteger("CRBlocks", runBlocks);
+        tag.setInteger("CROf", runOf);
+        tag.setInteger("CRSkipped", runSkipped);
+        tag.setString("CRKind", runResultKind);
+        tag.setLong("CRAt", runFinishedAt);
+        tag.setLong("CNow", worldObj == null ? 0L : worldObj.getTotalWorldTime());
+    }
+
+    private void readSync(NBTTagCompound tag) {
+        stored = tag.getLong("CEnergy");
+        capacity = tag.getInteger("CMax");
+        transfer = tag.getInteger("CTransfer");
+        powerEnabled = tag.getBoolean("CPower");
+        online = tag.getBoolean("COnline");
+        resting = tag.getBoolean("CResting");
+        leadAt = tag.getString("CLead");
+        nodeCount = tag.getInteger("CNodes");
+        ratePerTick = tag.getLong("CRate");
+        fedReport = tag.getLong("CFed");
+        usedLastSecond = tag.getLong("CUsed");
+        batteryStored = tag.getLong("CBat");
+        batteryCapacity = tag.getLong("CBatMax");
+        breakdown = tag.getString("CBreak");
+        groupBreakdown = tag.getString("CGroups");
+        survey = tag.getString("CSurvey");
+        previewTier = tag.getString("CPTier");
+        previewRows = tag.getString("CPRows");
+        previewGroups = tag.getString("CPGroups");
+        previewPriority = tag.getString("CPPrio");
+        previewBlocks = tag.getInteger("CPBlocks");
+        previewMax = tag.getInteger("CPMax");
+        previewOf = tag.getInteger("CPOf");
+        previewStones = tag.getInteger("CPStones");
+        previewEverything = tag.getBoolean("CPEverything");
+        runTarget = tag.getString("CRTarget");
+        runStatus = tag.getString("CRStatus");
+        runWaitStone = tag.getString("CRWait");
+        runDone = tag.getInteger("CRDone");
+        runTotalSteps = tag.getInteger("CRSteps");
+        runReached = tag.getInteger("CRReached");
+        runBlocks = tag.getInteger("CRBlocks");
+        runOf = tag.getInteger("CROf");
+        runSkipped = tag.getInteger("CRSkipped");
+        runResultKind = tag.getString("CRKind");
+        runFinishedAt = tag.getLong("CRAt");
+    }
+
+    @Override
+    public net.minecraft.network.Packet getDescriptionPacket() {
+        NBTTagCompound tag = new NBTTagCompound();
+        writeSync(tag);
+        return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, tag);
+    }
+
+    @Override
+    public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity pkt) {
+        readSync(pkt.func_148857_g());
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // NBT save/load
+    // ---------------------------------------------------------------------------------------
+
+    @Override
+    public void writeToNBT(NBTTagCompound tag) {
+        super.writeToNBT(tag);
+        energy.applyConfig(ControllerConfig.get());
+        tag.setInteger("Energy", (int) Math.min(Integer.MAX_VALUE, energy.stored()));
+        tag.setString("UpgradePriority", upgradePriority);
+        tag.setString("RunBy", runBy);
+        tag.setLong("RunFinishedAt", runFinishedAt);
+        if (run != null) {
+            NBTTagCompound runTag = new NBTTagCompound();
+            run.save(runTag, RegistryItemCodec.INSTANCE);
+            tag.setTag("UpgradeRun", runTag);
+        }
+    }
+
+    @Override
+    public void readFromNBT(NBTTagCompound tag) {
+        super.readFromNBT(tag);
+        energy.applyConfig(ControllerConfig.get());
+        energy.setStored(tag.getInteger("Energy"));
+        upgradePriority = tag.getString("UpgradePriority");
+        runBy = tag.getString("RunBy");
+        runFinishedAt = tag.getLong("RunFinishedAt");
+        if (tag.hasKey("UpgradeRun")) {
+            run = UpgradeRun.load(
+                tag.getCompoundTag("UpgradeRun"),
+                RegistryItemCodec.INSTANCE,
+                new ControllerWorldAdapter(this),
+                new ControllerDynamicStorage(this),
+                new ControllerCraftingAdapter(this),
+                ControllerHooks.stones());
+        }
+    }
+
+    @Override
+    public void invalidate() {
+        super.invalidate();
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Accessors for the window
+    // ---------------------------------------------------------------------------------------
+
+    public boolean isOnline() {
+        return online;
+    }
+
+    public boolean isResting() {
+        return resting;
+    }
+
+    public String leadAt() {
+        return leadAt;
+    }
+
+    public int nodeCount() {
+        return nodeCount;
+    }
+
+    public long ratePerTick() {
+        return ratePerTick;
+    }
+
+    public long stored() {
+        return stored;
+    }
+
+    public int capacity() {
+        return capacity;
+    }
+
+    public int transfer() {
+        return transfer;
+    }
+
+    public boolean powerEnabled() {
+        return powerEnabled;
+    }
+
+    public long usedLastSecond() {
+        return usedLastSecond;
+    }
+
+    public long fedLastSecondValue() {
+        return fedReport;
+    }
+
+    public long batteryStored() {
+        return batteryStored;
+    }
+
+    public long batteryCapacity() {
+        return batteryCapacity;
+    }
+
+    public String breakdown() {
+        return breakdown;
+    }
+
+    public String groupBreakdown() {
+        return groupBreakdown;
+    }
+
+    public String survey() {
+        return survey;
+    }
+
+    public String previewTier() {
+        return previewTier;
+    }
+
+    public String previewRows() {
+        return previewRows;
+    }
+
+    public String previewGroups() {
+        return previewGroups;
+    }
+
+    public String previewPriority() {
+        return previewPriority;
+    }
+
+    public int previewBlocks() {
+        return previewBlocks;
+    }
+
+    public int previewMax() {
+        return previewMax;
+    }
+
+    public int previewOf() {
+        return previewOf;
+    }
+
+    public int previewStones() {
+        return previewStones;
+    }
+
+    public boolean previewEverything() {
+        return previewEverything;
+    }
+
+    public String runTarget() {
+        return runTarget;
+    }
+
+    public String runStatus() {
+        return runStatus;
+    }
+
+    public String runWaitStone() {
+        return runWaitStone;
+    }
+
+    public int runDone() {
+        return runDone;
+    }
+
+    public int runTotalSteps() {
+        return runTotalSteps;
+    }
+
+    public int runReached() {
+        return runReached;
+    }
+
+    public int runBlocks() {
+        return runBlocks;
+    }
+
+    public int runOf() {
+        return runOf;
+    }
+
+    public int runSkipped() {
+        return runSkipped;
+    }
+
+    public String runResultKind() {
+        return runResultKind;
+    }
+
+    public long runFinishedAt() {
+        return runFinishedAt;
+    }
+
+    public World world() {
+        return worldObj;
+    }
+}
