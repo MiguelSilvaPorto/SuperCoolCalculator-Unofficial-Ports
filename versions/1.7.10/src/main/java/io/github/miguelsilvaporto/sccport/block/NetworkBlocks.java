@@ -9,6 +9,8 @@ import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
+import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;
 import io.github.miguelsilvaporto.sccport.terminal.BlockCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.BlockMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
@@ -57,6 +59,8 @@ public final class NetworkBlocks {
             || block instanceof BlockMonitor
             || block instanceof BlockCalculationCrafter
             || block instanceof BlockCrafterLattice
-            || block instanceof BlockCrafterSpire;
+            || block instanceof BlockCrafterSpire
+            || block instanceof BlockSkyHarvester
+            || block instanceof BlockStarQuarry;
     }
 }

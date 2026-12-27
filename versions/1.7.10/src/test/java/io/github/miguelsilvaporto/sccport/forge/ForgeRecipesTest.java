@@ -36,7 +36,7 @@ class ForgeRecipesTest {
     @Test
     void forgingTableHasAllFiftyOneImplementedReactions() {
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(51, recipes.size());
+        assertEquals(61, recipes.size());
         Set<String> ids = new HashSet<String>();
         for (ForgeRecipe recipe : recipes) {
             assertTrue(ids.add(recipe.id()), "duplicate id " + recipe.id());
@@ -375,7 +375,7 @@ class ForgeRecipesTest {
             dummy[10],
             dummy[11]);
         List<ForgeCrafting.Definition> defs = ForgeRecipes.crafting(items);
-        assertEquals(20, defs.size());
+        assertEquals(34, defs.size());
         Map<String, Integer> counts = new LinkedHashMap<String, Integer>();
         counts.put("star_forge", 1);
         counts.put("star_forge_frame", 4);
@@ -397,6 +397,20 @@ class ForgeRecipesTest {
         counts.put("stellar_exo_chestplate", 1);
         counts.put("stellar_exo_leggings", 1);
         counts.put("stellar_exo_boots", 1);
+        counts.put("lens_basic", 1);
+        counts.put("sky_harvester", 1);
+        counts.put("harvester_mast", 2);
+        counts.put("star_quarry", 1);
+        counts.put("quarry_card_void", 1);
+        counts.put("quarry_card_silk", 1);
+        counts.put("quarry_card_fortune", 1);
+        counts.put("quarry_card_ores", 1);
+        counts.put("quarry_card_fluids", 1);
+        counts.put("quarry_card_fill", 1);
+        counts.put("quarry_card_orbital", 1);
+        counts.put("quarry_card_filter", 1);
+        counts.put("star_chart", 1);
+        counts.put("quarry_survey_tool", 1);
         Set<String> ids = new HashSet<String>();
         for (ForgeCrafting.Definition definition : defs) {
             assertTrue(ids.add(definition.id()), definition.id());
@@ -668,10 +682,10 @@ class ForgeRecipesTest {
                 config.get(SccRecipes.CATEGORY, "star_forge", true)
                     .set(false);
                 List<ForgeCrafting.Definition> enabled = ForgeCrafting.enabled(config, defs);
-                assertEquals(19, enabled.size());
+                assertEquals(33, enabled.size());
                 assertNull(ForgeCrafting.byId(enabled, "star_forge"));
                 assertEquals(
-                    20,
+                    34,
                     ForgeCrafting.enabled(null, defs)
                         .size());
             } finally {

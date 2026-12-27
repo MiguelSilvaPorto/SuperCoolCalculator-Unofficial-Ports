@@ -43,6 +43,15 @@ import io.github.miguelsilvaporto.sccport.order.OrderWire;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
+import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
+import io.github.miguelsilvaporto.sccport.sky.ContainerStarQuarry;
+import io.github.miguelsilvaporto.sccport.sky.Sky;
+import io.github.miguelsilvaporto.sccport.sky.TileEntitySkyHarvester;
+import io.github.miguelsilvaporto.sccport.sky.TileEntityStarQuarry;
+import io.github.miguelsilvaporto.sccport.sky.client.GuiSkyHarvester;
+import io.github.miguelsilvaporto.sccport.sky.client.GuiStarChart;
+import io.github.miguelsilvaporto.sccport.sky.client.GuiStarQuarry;
+import io.github.miguelsilvaporto.sccport.sky.client.SkyClient;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
@@ -75,6 +84,32 @@ public class ClientProxy extends CommonProxy {
                 : new TileEntityStarForge();
             return new GuiStarForge(new ContainerStarForge(player.inventory, forge, world, x, y, z));
         }
+        if (id == Sky.GUI_SKY_HARVESTER && player != null && world != null) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            TileEntitySkyHarvester harvester;
+            if (tile instanceof TileEntitySkyHarvester) {
+                harvester = (TileEntitySkyHarvester) tile;
+            } else {
+                harvester = new TileEntitySkyHarvester();
+                harvester.xCoord = x;
+                harvester.yCoord = y;
+                harvester.zCoord = z;
+            }
+            return new GuiSkyHarvester(new ContainerSkyHarvester(player, harvester));
+        }
+        if (id == Sky.GUI_STAR_QUARRY && player != null && world != null) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            TileEntityStarQuarry quarry;
+            if (tile instanceof TileEntityStarQuarry) {
+                quarry = (TileEntityStarQuarry) tile;
+            } else {
+                quarry = new TileEntityStarQuarry();
+                quarry.xCoord = x;
+                quarry.yCoord = y;
+                quarry.zCoord = z;
+            }
+            return new GuiStarQuarry(new ContainerStarQuarry(player, quarry));
+        }
         return null;
     }
 
@@ -82,6 +117,7 @@ public class ClientProxy extends CommonProxy {
     public void preInit() {
         super.preInit();
         GearClient.init();
+        SkyClient.init();
         TerminalFluidIcons.registerReloadListener();
         int cableId = RenderingRegistry.getNextAvailableRenderId();
         CableRendererIds.cable = cableId;
@@ -222,6 +258,14 @@ public class ClientProxy extends CommonProxy {
     public void openController(World world, int x, int y, int z) {
         Minecraft.getMinecraft()
             .displayGuiScreen(new GuiCalculatorController(world, x, y, z));
+    }
+
+    @Override
+    public void openStarChart() {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft != null) {
+            minecraft.displayGuiScreen(new GuiStarChart());
+        }
     }
 
     @SubscribeEvent

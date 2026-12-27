@@ -18,6 +18,11 @@ import io.github.miguelsilvaporto.sccport.forge.TileEntityStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorMenu;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
+import io.github.miguelsilvaporto.sccport.sky.ContainerStarQuarry;
+import io.github.miguelsilvaporto.sccport.sky.Sky;
+import io.github.miguelsilvaporto.sccport.sky.TileEntitySkyHarvester;
+import io.github.miguelsilvaporto.sccport.sky.TileEntityStarQuarry;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 import io.github.miguelsilvaporto.sccport.transfer.TransferCalculatorMenu;
@@ -80,6 +85,26 @@ public class GuiHandler implements IGuiHandler {
             }
             return new ProcessingCalculatorMenu(player, world, x, y, z);
         }
+        if (id == Sky.GUI_SKY_HARVESTER) {
+            if (player == null || world == null) {
+                return null;
+            }
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (!(tile instanceof TileEntitySkyHarvester)) {
+                return null;
+            }
+            return new ContainerSkyHarvester(player, (TileEntitySkyHarvester) tile);
+        }
+        if (id == Sky.GUI_STAR_QUARRY) {
+            if (player == null || world == null) {
+                return null;
+            }
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (!(tile instanceof TileEntityStarQuarry)) {
+                return null;
+            }
+            return new ContainerStarQuarry(player, (TileEntityStarQuarry) tile);
+        }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
             return null;
         }
@@ -103,7 +128,9 @@ public class GuiHandler implements IGuiHandler {
             TransferCalculatorMenu menu = new TransferCalculatorMenu(player, world, x, y, z);
             return new TransferCalculatorScreen(menu, player.inventory);
         }
-        if (id == SccPort.GUI_STAR_ANVIL || id == SccPort.GUI_STAR_FORGE) {
+        if (id == SccPort.GUI_STAR_ANVIL || id == SccPort.GUI_STAR_FORGE
+            || id == Sky.GUI_SKY_HARVESTER
+            || id == Sky.GUI_STAR_QUARRY) {
             return SccPort.proxy == null ? null : SccPort.proxy.getClientGuiElement(id, player, world, x, y, z);
         }
         if (id == SccPort.GUI_PROCESSING) {

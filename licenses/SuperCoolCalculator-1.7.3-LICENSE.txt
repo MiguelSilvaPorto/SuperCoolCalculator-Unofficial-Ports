@@ -855,3 +855,76 @@ Own recipes, modules and wall forms of the Processing Calculator (1.7.10 port):
 GregTech multiblock adapter (reflection over the optional GT5U API described in
 docs/research/machine-crafting.md, no GT classes copied):
      GregTechMultiTarget.java
+The sky objects, Sky Harvester and Star Quarry (task sky-harvest; 1.7.10 port):
+- de/scc/calculator/star/SkyObject.java, Conjunctions.java, Photons.java, LensItem.java
+  (positions, visibility, yield bonuses, conjunction window, photon rate/share, lens table)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyObject.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/Conjunctions.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/Photons.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/LensItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/LensStats.java
+- de/scc/calculator/star/SkyHarvesterBlock.java, HarvesterMastBlock.java,
+  SkyHarvesterBlockEntity.java, SkyHarvesterMenu.java and client/screen/SkyHarvesterScreen.java
+  (shapes, light, two masts, lens progress/power/photons/delivery/NBT, window layout and actions)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/BlockSkyHarvester.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/BlockHarvesterMast.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/TileEntitySkyHarvester.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyHarvesterCore.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/ContainerSkyHarvester.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/GuiSkyHarvester.java
+- de/scc/calculator/client/star/StarSkyRenderer.java, SkyHarvesterRenderer.java, StarFx.java,
+  SpyglassSky.java, client/screen/SkyMap.java, StarChartScreen.java and star/StarChartItem.java
+  (sky layers, vanilla sky redraw, beams and Singularity arc, map/target formulas, chart window)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/StarSkyRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/SkyHarvesterRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/SkyMapClient.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/GuiStarChart.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/HarvesterGlow.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/StarChartItem.java
+- de/scc/calculator/network/StarQuarryBlock.java, StarQuarryBlockEntity.java,
+  QuarryCardItem.java, QuarrySurveyItem.java, StarQuarryMenu.java, client/star/StarQuarryRenderer.java,
+  client/screen/StarQuarryScreen.java, QuarrySurveyScreen.java and QuarrySurveyOverlay.java
+  (six tiers, area fields, cards, filter, survey, safety checks, refill/fluids/orbital loot,
+  window/actions, frame/star/flight renderer)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/BlockStarQuarry.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/TileEntityStarQuarry.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/QuarryEngine.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/QuarryCardItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/QuarrySurveyItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/ContainerStarQuarry.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/GuiStarQuarry.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/StarQuarryRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/QuarryWorld.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/QuarryWorldImpl.java
+- de/scc/calculator/network/SccRegistry.java and SccServerConfig/SccBalance sky/lens/quarry entries
+  (registration names, block properties, default balance values and recipe table values)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/Sky.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyConfig.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyCreativeTab.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyLang.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyText.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyWorld.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyPower.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyPhotonTrack.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyHarvesterWorld.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyHarvesterWorldImpl.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyRendererIds.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/SkyClient.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/SkyBlockRenderer.java
+- x/assets/scc/textures/environment/: sky_red_dwarf.png, sky_yellow_star.png, sky_blue_giant.png,
+  sky_neutron_star.png, sky_black_hole_pixel.png (without .mcmeta), sky_black_hole_icon.png,
+  sky_glow.png, sky_nebula.png, sky_remnant.png, sky_corona.png, sky_flare.png, sky_spike.png,
+  sky_pulsar_beam.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/environment/
+- x/assets/scc/textures/item/: lens_{basic,red_dwarf,yellow_star,blue_giant,neutron_star,singularity}.png,
+  quarry_card_{void,silk,fortune,ores,fluids,fill,orbital,filter}.png, star_chart.png,
+  quarry_survey_tool.png
+- x/assets/scc/textures/block/star_quarry_{basic,red_dwarf,yellow_star,blue_giant,neutron_star,singularity}_{front,side,top,bottom}.png
+- x/assets/scc/sounds/harvester_{beam,collect,pulse}.ogg and lens_insert.ogg with the matching
+  -> versions/1.7.10/src/main/resources/assets/scc_sky/sounds/ and sounds.json
+- Sky object, lens, harvester, chart, quarry, card and survey texts adapted from
+  x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/pt_BR.lang
