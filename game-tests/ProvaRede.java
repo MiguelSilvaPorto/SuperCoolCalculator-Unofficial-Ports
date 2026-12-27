@@ -70,6 +70,13 @@ public class ProvaRede {
         diz("RESUMO baus: certos " + certos + ", nao aceitaram " + soLeitura + ", sem acesso " + nada);
     }
 
+    static void guardado() {
+        for (int k = 0; k < 5; k++) { io.github.miguelsilvaporto.sccport.block.TileEntityCable v = io.github.miguelsilvaporto.sccport.block.BlockCable.cableAt(w, x + k, y, z); if (v != null) { diz("INFO cabo velho em " + k + " conector " + (v.getPart(5) != null)); w.setBlock(x + k, y, z, Blocks.air, 0, 3); } }
+        int h = y + 20; io.github.miguelsilvaporto.sccport.block.TileEntityCable c = io.github.miguelsilvaporto.sccport.block.BlockCable.cableAt(w, x, h, z);
+        if (c != null) { ok("cabo com conector sobrevive a religar", true, c.getPart(5) != null && w.getBlock(x + 1, h, z) == Blocks.chest); NetworkCache.clear(); NetworkView v = NetworkCache.view(w, x, h, z); ok("e a rede dele ainda ve o bau", "1 7", v.storages().size() + " " + conta(v)); return; }
+        w.setBlock(x + 1, h, z, Blocks.chest, 0, 2); ((IInventory) w.getTileEntity(x + 1, h, z)).setInventorySlotContents(0, new ItemStack(Items.diamond, 7)); w.setBlock(x, h, z, io.github.miguelsilvaporto.sccport.SccPort.cable, 1, 3); c = io.github.miguelsilvaporto.sccport.block.BlockCable.cableAt(w, x, h, z); c.addPart(5, new ConnectorState()); c.markPartChanged(); diz("INFO deixei um cabo com conector para a proxima vez");
+    }
+
     static void ender() {
         Block b = Block.getBlockFromName("EnderStorage:enderChest");
         w.setBlock(x + 1, y, z, b, 0, 2); w.setBlock(x + 3, y, z, b, 0, 2);
@@ -151,7 +158,7 @@ public class ProvaRede {
     public void tique(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return; tick++; io.github.miguelsilvaporto.sccport.craft.RecipePreparer rp = io.github.miguelsilvaporto.sccport.craft.RecipePreparer.current(); if (tick < 60 || feito || tick < 6000 && (rp == null || !rp.isReady())) return; feito = true;
         w = MinecraftServer.getServer().worldServerForDimension(0); x = (w.getSpawnPoint().posX & ~15) + 3; z = (w.getSpawnPoint().posZ & ~15) + 7;
-        parte("baus", new Parte() { public void roda() { blocos(); } }); parte("ender", new Parte() { public void roda() { ender(); } });
+        parte("guardado", new Parte() { public void roda() { guardado(); } }); parte("baus", new Parte() { public void roda() { blocos(); } }); parte("ender", new Parte() { public void roda() { ender(); } });
         parte("gavetas", new Parte() { public void roda() throws Throwable { gavetas(); } }); parte("gregtech", new Parte() { public void roda() throws Throwable { gregtech(); } }); parte("infinito", new Parte() { public void roda() { infinito(); } });
         parte("tanques", new Parte() { public void roda() { tanques(); } }); parte("receitas", new Parte() { public void roda() { receitas(); } });
         diz("FIM falhas=" + falhas); MinecraftServer.getServer().initiateShutdown();

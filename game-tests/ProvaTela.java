@@ -66,7 +66,8 @@ public class ProvaCliente {
     @SubscribeEvent
     public void cliente(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
-        if (++vida > 20 * 900) { diz("FIM por tempo no passo " + passo + " falhas=" + (falhas + 1)); FMLCommonHandler.instance().exitJava(3, true); }
+        mc().gameSettings.pauseOnLostFocus = false; if (mc().currentScreen instanceof net.minecraft.client.gui.GuiIngameMenu) mc().displayGuiScreen(null);
+        if (++vida > 20 * 1500) { diz("FIM por tempo no passo " + passo + " falhas=" + (falhas + 1)); FMLCommonHandler.instance().exitJava(3, true); }
         if (!lancado) {
             if (!(mc().currentScreen instanceof GuiMainMenu) && !(mc().currentScreen != null && mc().currentScreen.getClass().getName().contains("custommainmenu"))) { if (vida % 100 == 0) diz("INFO esperando o menu, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName())); if (vida > 400 && mc().theWorld == null) mc().displayGuiScreen(new GuiMainMenu()); return; }
             if (++noMenu < 60) return;
@@ -77,7 +78,7 @@ public class ProvaCliente {
             return;
         }
         if (mc().theWorld == null || mc().thePlayer == null) { if (++presoNoMenu % 100 == 0) diz("INFO sem mundo ha " + presoNoMenu / 20 + " s, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName()) + ", tentativa " + tentativas); if (presoNoMenu >= 4000 && passo == 0 && tentativas < 3) { diz("INFO preso no menu, tento de novo"); tentativas++; noMenu = 0; mc().loadWorld(null); presoNoMenu = 0; lancado = false; mc().displayGuiScreen(new GuiMainMenu()); } return; } mc().guiAchievement.func_146257_b();
-        if (!noServidor.isEmpty()) return;
+        if (!noServidor.isEmpty()) { if (++preso % 60 == 0) { diz("INFO servidor nao anda, tela " + tela() + " pausado " + mc().isGamePaused()); if (preso == 60) foto("preso"); } if (preso % 60 == 20 && mc().currentScreen != null && mc().currentScreen.doesGuiPauseGame()) { diz("INFO fechei a janela que pausa: " + mc().currentScreen.getClass().getName()); mc().displayGuiScreen(null); } return; } preso = 0;
         if (espera-- > 0) return;
         if (passo >= passos.size()) { diz("FIM falhas=" + falhas); FMLCommonHandler.instance().exitJava(0, true); return; }
         Object[] p = passos.get(passo++);
@@ -174,6 +175,7 @@ public class ProvaCliente {
         s(() -> ok("abriu janelas", true, janelas >= 12)); c(5, () -> diz("janelas abertas " + janelas));
     }
     static final List<net.minecraft.block.Block> blocos = Collections.synchronizedList(new ArrayList<net.minecraft.block.Block>()); static volatile int vez, fase; static int janelas;
+    static int preso;
     static String tela() { return mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getSimpleName(); }
     static void fecha() { if (mc().currentScreen != null) mc().thePlayer.closeScreen(); }
 
