@@ -6,7 +6,7 @@
  */
 package io.github.miguelsilvaporto.sccport.sky.client;
 
-import java.util.Iterator;
+import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -374,13 +374,12 @@ public final class StarQuarryRenderer extends TileEntitySpecialRenderer {
         if (emitParticles) {
             particleTick = world.getTotalWorldTime();
         }
-        Iterator<QuarryEngine.Flight> iterator = core.flights()
-            .iterator();
-        while (iterator.hasNext()) {
-            QuarryEngine.Flight flight = iterator.next();
+        List<QuarryEngine.Flight> list = core.flights();
+        for (int i = 0; i < list.size(); i++) {
+            QuarryEngine.Flight flight = list.get(i);
             double elapsed = time - flight.start();
             if (elapsed > QuarryAssembly.FLIGHT_REMOVE_TICKS) {
-                iterator.remove();
+                list.remove(i--);
                 continue;
             }
             if (elapsed < 0.0D) {

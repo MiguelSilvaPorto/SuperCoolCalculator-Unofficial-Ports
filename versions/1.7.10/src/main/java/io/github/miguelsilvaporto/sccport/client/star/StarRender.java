@@ -7,10 +7,13 @@
  */
 package io.github.miguelsilvaporto.sccport.client.star;
 
+import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
@@ -26,6 +29,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 public final class StarRender {
 
     private static final int GHOST_RGB = 0x9BF2FF;
+    private static final RenderBlocks BLOCK_RENDERER = new RenderBlocks();
 
     private StarRender() {}
 
@@ -138,8 +142,9 @@ public final class StarRender {
         if (stack == null || stack.getItem() == null) {
             return;
         }
-        IIcon icon = stack.getIconIndex();
-        if (icon == null) {
+        Block block = Block.getBlockFromItem(stack.getItem());
+        IIcon icon = block == null || block == Blocks.air ? stack.getIconIndex() : null;
+        if ((block == null || block == Blocks.air) && icon == null) {
             return;
         }
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -157,16 +162,22 @@ public final class StarRender {
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             GL11.glDepthMask(true);
+            GL11.glTranslated(x, y, z);
+            GL11.glRotatef(yawDegrees, 0.0F, 1.0F, 0.0F);
+            GL11.glScalef(scale, scale, scale);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            if (block != null && block != Blocks.air) {
+                StarModel.bindAtlas();
+                Tessellator.instance.setBrightness(0xF000F0);
+                BLOCK_RENDERER.renderBlockAsItem(block, stack.getItemDamage(), 1.0F);
+                return;
+            }
             ResourceLocation texture = stack.getItemSpriteNumber() == 0 ? TextureMap.locationBlocksTexture
                 : TextureMap.locationItemsTexture;
             Minecraft.getMinecraft()
                 .getTextureManager()
                 .bindTexture(texture);
-            GL11.glTranslated(x, y, z);
-            GL11.glRotatef(yawDegrees, 0.0F, 1.0F, 0.0F);
-            GL11.glScalef(scale, scale, scale);
             GL11.glTranslatef(-0.5F, -0.5F, 0.0F);
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             Tessellator tessellator = Tessellator.instance;
             float minU = icon.getMinU();
             float maxU = icon.getMaxU();

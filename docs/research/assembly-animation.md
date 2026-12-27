@@ -183,7 +183,7 @@ Files: `client/star/GreatHarvesterRenderer.java`, `star/GreatHarvester.java`,
 
 Let `gameTime = totalWorldTime + partial`, `since = anim ? gameTime - formedAt : 1000`.
 Parts: `harvester/foot` (core base), `harvester/lattice` (mast), `harvester/crown`,
-`harvester/strut`, `harvester/petal` (mirror dish), `sky_harvester/rim`, `sky_harvester/corner`,
+`harvester/strut`, `harvester/petal` (mirror dish), `harvester/rim`, `harvester/corner`,
 `harvester/spire`, `star_forge/ring` (gimbal rings), `harvester/lens`, plus effect textures.
 
 1. Deck (distance LOD ≥1): `rim` along every edge block of the ring (each ring block gets
@@ -319,17 +319,17 @@ and matched pylons switch to the empty model and the TESR draws:
   `time*(charging ? 4+14*progress : 2)`, scale 0.5, fullbright FIXED item render.
 - `renderIdle` when `pylonCount>0 && !charging`: billboard at each pylon tip (0.18+0.05*p
   radius, tier colour alpha 0.35+0.2p, `p=0.5+0.5*sin(time*0.1+corner*1.7)`); when formed a
-  focus glow `0.22+0.06*p` colour `0x8FDEFF` alpha 0.45+0.2p + white 0.07 alpha 0.8.
+  focus glow `0.22+0.06*p` colour `0x8FE0FF` alpha 0.45+0.2p + white 0.07 alpha 0.8.
 - `renderAfterglow`: for 40 ticks after `doneTick`: first 10 ticks a flash billboard at
   focus (`1.2*(0.6+0.4*(1-dt/10))` normal, `3.5*...` supernova/collapse; colour mixed 60 %
   white, collapse warm `0xFFAE58`, alpha `1-dt/10`); non-normal events: expanding
   shockwave flat disc over 40 ticks, radius `0.5+7*sqrt(dt/40)`, alpha `(1-dt/40)^1.5`;
-  supernova gold `0xDDEBFF`? (`14544639 = 0xDDEBFF`) + tier colour, collapse dark inner
+  supernova ring `0xDDEEFF` (`14544639`) + tier colour, collapse dark inner
   `0x0A0512` (`656658`) + warm ring `0xFFAE58`.
 - Upgrade orbs around focus (`renderUpgradeOrbs`): `overclock + regulator` orbs (max 8) at
   radius `1.05*unfold`, y `1.2+sin(angle*2+index)*0.08`, angle
   `time*(charging ? 0.09+0.1*progress : 0.035) + index*2π/n` (idle default 0.4); overclock
-  colour `0xFFA8A8`? (`16752680 = 0xFFA8A8`), regulator `0x50D3F0`? (`5298416 = 0x50D9F0`);
+  colour `0xFFA028` (`16752680`), regulator `0x50D8F0` (`5298416`);
   radius `0.3*(charging?1.25:1)*(0.85+0.15*sin(time*0.3+i))`, alpha 0.55 + white 0.11
   alpha 0.95.
 
@@ -362,8 +362,8 @@ and matched pylons switch to the empty model and the TESR draws:
   - focus plasma (not collapse): billboards at focus: glow radius
     `(0.12+0.38*charge)*3.2` colour alpha 0.35; plasma `*(1.4)` colour alpha 0.95 rotated
     `-time*0.05`; plasma ×1.15 mixed 40 % white alpha 0.8 rotated `+time*0.05*1.7`; glow
-    ×0.9 white alpha 0.9; Neutron/Supernova adds pulse glow radius `×4.5` colour `0xE6F4FF`?
-    (`15135999 = 0xE6F4FF`) alpha `0.3*|sin(time*π/8)|^8 * (1.6*spike)` while supernova
+    ×0.9 white alpha 0.9; Neutron/Supernova adds pulse glow radius `×4.5` colour `0xE6F4FF`
+    (`15135999`) alpha `0.3*|sin(time*π/8)|^8 * (1.6*spike)` while supernova
     last 14 ticks grows `charge` by `1+1.6*(1-remaining/14)^2` and mixes toward white.
   - Collapse last 32 ticks: `renderCollapse` with `u = remaining/32` (remaining counts down);
     `v=1-u`; glow billboard radius `0.9*max(0,1-v*1.4)+0.1` colour alpha; second warm glow

@@ -49,6 +49,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
     private transient boolean active;
     private transient long lastSignature = Long.MIN_VALUE;
     private final List<CrafterJobView> clientViews = new ArrayList<CrafterJobView>();
+    private final List<CrafterJobView> clientViewsView = Collections.unmodifiableList(clientViews);
 
     public TileEntityCalculationCrafter() {}
 
@@ -111,7 +112,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
     /** Read-only job list for the renderer: no copy or per-frame allocation on the client. */
     public List<CrafterJobView> jobViews() {
         if (worldObj != null && worldObj.isRemote) {
-            return Collections.unmodifiableList(clientViews);
+            return clientViewsView;
         }
         return views();
     }

@@ -17,6 +17,7 @@ import java.util.Set;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.init.Blocks;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
@@ -33,6 +34,57 @@ class GreatHarvesterTest {
     @BeforeAll
     static void bootstrapRegistries() {
         SkyTestSupport.init();
+    }
+
+    @Test
+    void skyHarvesterRenderBoundsAndDistanceFollowSize() {
+        TileEntitySkyHarvester single = new TileEntitySkyHarvester(1);
+        single.xCoord = 1;
+        single.yCoord = 64;
+        single.zCoord = 2;
+        AxisAlignedBB singleBox = single.getRenderBoundingBox();
+        assertEquals(1.0D, singleBox.minX, 0.0D);
+        assertEquals(64.0D, singleBox.minY, 0.0D);
+        assertEquals(2.0D, singleBox.minZ, 0.0D);
+        assertEquals(2.0D, singleBox.maxX, 0.0D);
+        assertEquals(69.0D, singleBox.maxY, 0.0D);
+        assertEquals(3.0D, singleBox.maxZ, 0.0D);
+        assertEquals(256.0D * 256.0D, single.getMaxRenderDistanceSquared(), 0.0D);
+
+        TileEntitySkyHarvester big = new TileEntitySkyHarvester(3);
+        big.xCoord = 10;
+        big.yCoord = 64;
+        big.zCoord = 20;
+        AxisAlignedBB bigBox = big.getRenderBoundingBox();
+        assertEquals(10.0D - 2.1D, bigBox.minX, 0.0D);
+        assertEquals(64.0D, bigBox.minY, 0.0D);
+        assertEquals(20.0D - 2.1D, bigBox.minZ, 0.0D);
+        assertEquals(11.0D + 2.1D, bigBox.maxX, 0.0D);
+        assertEquals(
+            64.0D + 1.0D
+                + big.core()
+                    .lensHeight()
+                + 3.0D,
+            bigBox.maxY,
+            0.0D);
+        assertEquals(21.0D + 2.1D, bigBox.maxZ, 0.0D);
+        assertEquals(256.0D * 256.0D, big.getMaxRenderDistanceSquared(), 0.0D);
+
+        TileEntitySkyHarvester huge = new TileEntitySkyHarvester(5);
+        huge.xCoord = 0;
+        huge.yCoord = 64;
+        huge.zCoord = 0;
+        AxisAlignedBB hugeBox = huge.getRenderBoundingBox();
+        assertEquals(-6.0D, hugeBox.minX, 0.0D);
+        assertEquals(7.0D, hugeBox.maxX, 0.0D);
+        assertEquals(
+            64.0D + 1.0D
+                + huge.core()
+                    .lensHeight()
+                + 3.0D,
+            hugeBox.maxY,
+            0.0D);
+        assertEquals(256.0D * 256.0D, huge.getMaxRenderDistanceSquared(), 0.0D);
     }
 
     private static final class MapWorld extends World {
