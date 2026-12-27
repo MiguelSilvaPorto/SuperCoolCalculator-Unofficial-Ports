@@ -578,7 +578,7 @@ public final class OrderDialogModel {
 
     /** Confirms the order now when the plan is possible, or as soon as a fresh plan arrives. */
     public boolean confirm() {
-        if (!open || item == null) {
+        if (!open || item == null || maxErrorKey != null || previewAmount() <= 0) {
             return false;
         }
         if (plan != null && plan.getKind() == OrderPlanData.Kind.PLAN && planMatchesCurrent()) {
