@@ -1,23 +1,27 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
  * RF/FE endpoint adapter (CoFH 1.7.10 IEnergyReceiver/IEnergyProvider shape) read by reflection so
- * no RF mod is required at compile time. For Stellar Distributor rules 8 and 12.
+ * no RF mod is required at compile time. It never uses the fill level to decide what a block is
+ * and remembers every side that might accept power.
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.controller.EnergyEndpoint;
 
-/** One RF/FE block reached through the CoFH method shape, on one ForgeDirection side. */
+/** One RF/FE block reached through the CoFH method shape, on one or more ForgeDirection sides. */
 public final class RfEnergyEndpoint implements EnergyEndpoint {
 
     private final Object tile;
     private final ForgeDirection side;
+    private final ForgeDirection[] sides;
     private final String id;
     private final Kind kind;
     private final Method receive;
@@ -25,11 +29,14 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
     private final Method stored;
     private final Method capacity;
     private final boolean sideInStored;
+    private final boolean sideInCapacity;
 
-    private RfEnergyEndpoint(Object tile, ForgeDirection side, String id, Kind kind, Method receive, Method extract,
-        Method stored, Method capacity, boolean sideInStored) {
+    private RfEnergyEndpoint(Object tile, ForgeDirection side, ForgeDirection[] sides, String id, Kind kind,
+        Method receive, Method extract, Method stored, Method capacity, boolean sideInStored,
+        boolean sideInCapacity) {
         this.tile = tile;
         this.side = side == null ? ForgeDirection.UNKNOWN : side;
+        this.sides = sides;
         this.id = id == null ? tile.getClass()
             .getName() : id;
         this.kind = kind == null ? Kind.MACHINE : kind;
@@ -38,6 +45,7 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
         this.stored = stored;
         this.capacity = capacity;
         this.sideInStored = sideInStored;
+        this.sideInCapacity = sideInCapacity;
     }
 
     /** Wraps an RF tile; returns null when neither receiveEnergy nor extractEnergy exists. */
@@ -62,15 +70,32 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
             stored = method(tile.getClass(), "getEnergyStored");
         }
         Method capacity = method(tile.getClass(), "getMaxEnergyStored", ForgeDirection.class);
+        boolean sideInCapacity = capacity != null;
         if (capacity == null) {
             capacity = method(tile.getClass(), "getMaxEnergyStored");
         }
-        return new RfEnergyEndpoint(tile, side, id, kind, receive, extract, stored, capacity, sideInStored);
+        ForgeDirection preferred = side;
+        if (preferred == null || preferred == ForgeDirection.UNKNOWN) {
+            preferred = pickSide(tile, receive);
+        }
+        ForgeDirection[] candidates = candidates(tile, receive, preferred);
+        return new RfEnergyEndpoint(
+            tile,
+            preferred,
+            candidates,
+            id,
+            kind,
+            receive,
+            extract,
+            stored,
+            capacity,
+            sideInStored,
+            sideInCapacity);
     }
 
     /**
-     * Probes an RF tile and builds its {@link EnergyInfo}. {@code blockId}/{@code typeId} are the
-     * registry names of the block/block entity in the world (or a test name).
+     * Probes an RF tile and builds its {@link EnergyInfo}. Kind facts only depend on the methods,
+     * never on the stored amount, so an empty and a full buffer classify the same.
      */
     public static EnergyInfo info(Object tile, String blockId, String typeId, boolean hasItemsOrFluids,
         Set<String> tags) {
@@ -86,8 +111,8 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
         if (extract == null) {
             extract = method(tile.getClass(), "extractEnergy", int.class, boolean.class);
         }
-        boolean canReceive = receive != null && connected(tile);
-        boolean canExtract = extract != null && connected(tile);
+        boolean canReceive = receive != null;
+        boolean canExtract = extract != null;
         boolean sameSidesBothWays = canReceive && canExtract && sameSides(tile, receive, extract);
         return new EnergyInfo(
             blockId,
@@ -102,32 +127,79 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
             tags == null ? new LinkedHashSet<String>() : tags);
     }
 
-    private static boolean connected(Object tile) {
+    public ForgeDirection side() {
+        return side;
+    }
+
+    private static ForgeDirection pickSide(Object tile, Method receive) {
+        if (receive == null || receive.getParameterTypes().length < 3) {
+            return ForgeDirection.UNKNOWN;
+        }
         Method canConnect = method(tile.getClass(), "canConnectEnergy", ForgeDirection.class);
         if (canConnect == null) {
-            return true;
+            return ForgeDirection.UNKNOWN;
         }
         for (ForgeDirection direction : ForgeDirection.VALID_DIRECTIONS) {
             if (Boolean.TRUE.equals(invoke(tile, canConnect, direction))) {
-                return true;
+                return direction;
             }
         }
-        return false;
+        return ForgeDirection.UNKNOWN;
+    }
+
+    private static ForgeDirection[] candidates(Object tile, Method receive, ForgeDirection preferred) {
+        if (receive == null || receive.getParameterTypes().length < 3) {
+            return new ForgeDirection[] { ForgeDirection.UNKNOWN };
+        }
+        List<ForgeDirection> found = new ArrayList<ForgeDirection>(7);
+        if (preferred != null) {
+            found.add(preferred);
+        }
+        Method canConnect = method(tile.getClass(), "canConnectEnergy", ForgeDirection.class);
+        for (ForgeDirection direction : ForgeDirection.VALID_DIRECTIONS) {
+            if (found.contains(direction)) {
+                continue;
+            }
+            if (canConnect == null || Boolean.TRUE.equals(invoke(tile, canConnect, direction))) {
+                found.add(direction);
+            }
+        }
+        if (!found.contains(ForgeDirection.UNKNOWN)) {
+            found.add(ForgeDirection.UNKNOWN);
+        }
+        return found.toArray(new ForgeDirection[0]);
     }
 
     private static boolean sameSides(Object tile, Method receive, Method extract) {
+        boolean receiveDirectional = receive.getParameterTypes().length >= 3;
+        boolean extractDirectional = extract.getParameterTypes().length >= 3;
+        if (!receiveDirectional && !extractDirectional) {
+            return true;
+        }
         Method canConnect = method(tile.getClass(), "canConnectEnergy", ForgeDirection.class);
         for (ForgeDirection direction : ForgeDirection.VALID_DIRECTIONS) {
             if (canConnect != null && !Boolean.TRUE.equals(invoke(tile, canConnect, direction))) {
                 continue;
             }
-            boolean hasReceive = receive.getParameterTypes().length == 3 || receive.getParameterTypes().length == 2;
-            boolean hasExtract = extract.getParameterTypes().length == 3 || extract.getParameterTypes().length == 2;
-            if (hasReceive && hasExtract) {
-                return true;
+            if (receiveDirectional && !receiveDirectionalConnect(tile, receive, direction)) {
+                continue;
             }
+            if (extractDirectional && !extractDirectionalConnect(tile, extract, direction)) {
+                continue;
+            }
+            return true;
         }
         return false;
+    }
+
+    private static boolean receiveDirectionalConnect(Object tile, Method receive, ForgeDirection direction) {
+        Object value = invoke(tile, receive, direction, Integer.valueOf(0), Boolean.TRUE);
+        return value instanceof Number;
+    }
+
+    private static boolean extractDirectionalConnect(Object tile, Method extract, ForgeDirection direction) {
+        Object value = invoke(tile, extract, direction, Integer.valueOf(0), Boolean.TRUE);
+        return value instanceof Number;
     }
 
     @Override
@@ -157,9 +229,7 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
         if (capacity == null) {
             return 0L;
         }
-        Object value = method(tile.getClass(), "getMaxEnergyStored", ForgeDirection.class) != null
-            ? invoke(tile, capacity, side)
-            : invoke(tile, capacity);
+        Object value = sideInCapacity ? invoke(tile, capacity, side) : invoke(tile, capacity);
         if (!(value instanceof Number)) {
             return 0L;
         }
@@ -172,17 +242,21 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
             return 0L;
         }
         int request = (int) Math.min(Integer.MAX_VALUE, amount);
-        Object value;
-        if (receive.getParameterTypes().length == 3) {
-            value = invoke(tile, receive, side, Integer.valueOf(request), Boolean.valueOf(simulate));
-        } else {
-            value = invoke(tile, receive, Integer.valueOf(request), Boolean.valueOf(simulate));
+        boolean directional = receive.getParameterTypes().length >= 3;
+        ForgeDirection[] order = directional ? sides : new ForgeDirection[] { ForgeDirection.UNKNOWN };
+        for (ForgeDirection direction : order) {
+            Object value = directional
+                ? invoke(tile, receive, direction, Integer.valueOf(request), Boolean.valueOf(simulate))
+                : invoke(tile, receive, Integer.valueOf(request), Boolean.valueOf(simulate));
+            if (!(value instanceof Number)) {
+                continue;
+            }
+            long accepted = ((Number) value).longValue();
+            if (accepted > 0L) {
+                return Math.min(amount, accepted);
+            }
         }
-        if (!(value instanceof Number)) {
-            return 0L;
-        }
-        long accepted = ((Number) value).longValue();
-        return Math.max(0L, Math.min(amount, accepted));
+        return 0L;
     }
 
     @Override
@@ -191,17 +265,21 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
             return 0L;
         }
         int request = (int) Math.min(Integer.MAX_VALUE, amount);
-        Object value;
-        if (extract.getParameterTypes().length == 3) {
-            value = invoke(tile, extract, side, Integer.valueOf(request), Boolean.valueOf(simulate));
-        } else {
-            value = invoke(tile, extract, Integer.valueOf(request), Boolean.valueOf(simulate));
+        boolean directional = extract.getParameterTypes().length >= 3;
+        ForgeDirection[] order = directional ? sides : new ForgeDirection[] { ForgeDirection.UNKNOWN };
+        for (ForgeDirection direction : order) {
+            Object value = directional
+                ? invoke(tile, extract, direction, Integer.valueOf(request), Boolean.valueOf(simulate))
+                : invoke(tile, extract, Integer.valueOf(request), Boolean.valueOf(simulate));
+            if (!(value instanceof Number)) {
+                continue;
+            }
+            long taken = ((Number) value).longValue();
+            if (taken > 0L) {
+                return Math.min(amount, taken);
+            }
         }
-        if (!(value instanceof Number)) {
-            return 0L;
-        }
-        long taken = ((Number) value).longValue();
-        return Math.max(0L, Math.min(amount, taken));
+        return 0L;
     }
 
     private static Method method(Class<?> type, String name, Class<?>... args) {
