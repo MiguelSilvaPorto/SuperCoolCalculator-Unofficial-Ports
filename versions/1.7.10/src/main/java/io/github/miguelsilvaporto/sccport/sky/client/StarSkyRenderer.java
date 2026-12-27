@@ -25,6 +25,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.star.StarRender;
 import io.github.miguelsilvaporto.sccport.sky.Conjunctions;
 import io.github.miguelsilvaporto.sccport.sky.SkyObject;
 import io.github.miguelsilvaporto.sccport.sky.SkyWorld;
@@ -367,7 +368,7 @@ public final class StarSkyRenderer extends IRenderHandler {
             return;
         }
         float night = Math.min(1.0F, world.getStarBrightness(partialTicks) * 2.0F) * (1.0F - rain);
-        double time = (world.getTotalWorldTime() % 240000L) + partialTicks;
+        double time = StarRender.anim() ? (world.getTotalWorldTime() % 240000L) + partialTicks : 0.0D;
         double turn = SkyObject.turn(world.getWorldTime(), partialTicks);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glDepthMask(false);

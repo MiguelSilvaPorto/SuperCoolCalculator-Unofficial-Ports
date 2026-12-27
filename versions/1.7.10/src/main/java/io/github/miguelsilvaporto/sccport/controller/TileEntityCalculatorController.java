@@ -149,6 +149,9 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             return;
         }
         try {
+            if (isOnline() && worldObj.rand.nextInt(140) == 0) {
+                io.github.miguelsilvaporto.sccport.sparks.SccSparks.idle(worldObj, xCoord, yCoord, zCoord);
+            }
             if (worldObj.getTotalWorldTime() % BILL_EVERY == 0L) {
                 bill();
             }

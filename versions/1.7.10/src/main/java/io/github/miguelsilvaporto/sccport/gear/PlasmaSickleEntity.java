@@ -13,6 +13,12 @@ import net.minecraft.util.DamageSource;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.sparks.Sparks;
+
 /**
  * Thrown plasma sickle adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * PlasmaSickleEntity.java. It flies for up to 14 ticks, cuts up to 5 valid targets, gains 15 %
@@ -198,16 +204,39 @@ public class PlasmaSickleEntity extends Entity {
         target.attackEntityFrom(DamageSource.causeThrownDamage(this, owner), amount);
         target.knockBack(owner, KNOCKBACK, -motionX, -motionZ);
         Vec3 center = centerOf(target);
-        for (int i = 0; i < 12; i++) {
-            worldObj.spawnParticle(
-                "flame",
-                center.xCoord + (worldObj.rand.nextDouble() - 0.5D) * 0.6D,
-                center.yCoord + (worldObj.rand.nextDouble() - 0.5D) * 0.6D,
-                center.zCoord + (worldObj.rand.nextDouble() - 0.5D) * 0.6D,
-                0.0D,
-                0.0D,
-                0.0D);
-        }
+        Sparks.burst(
+            worldObj,
+            SparkKind.FLAME,
+            center.xCoord,
+            center.yCoord,
+            center.zCoord,
+            14,
+            0.25D,
+            0.35D,
+            0.25D,
+            0.08D);
+        Sparks.burst(
+            worldObj,
+            SparkKind.ELECTRIC_SPARK,
+            center.xCoord,
+            center.yCoord,
+            center.zCoord,
+            18,
+            0.3D,
+            0.4D,
+            0.3D,
+            0.35D);
+        Sparks.burst(
+            worldObj,
+            SparkKind.END_ROD,
+            center.xCoord,
+            center.yCoord,
+            center.zCoord,
+            6,
+            0.2D,
+            0.3D,
+            0.2D,
+            0.12D);
         worldObj.playSoundEffect(
             target.posX,
             target.posY,
@@ -229,7 +258,21 @@ public class PlasmaSickleEntity extends Entity {
                 from.xCoord + (to.xCoord - from.xCoord) * t,
                 from.yCoord + (to.yCoord - from.yCoord) * t,
                 from.zCoord + (to.zCoord - from.zCoord) * t);
-            worldObj.spawnParticle("portal", point.xCoord, point.yCoord, point.zCoord, 0.0D, 0.0D, 0.0D);
+            double jitter = Math.sin(t * Math.PI) * 0.25D;
+            double px = point.xCoord + (worldObj.rand.nextDouble() - 0.5D) * jitter;
+            double py = point.yCoord + (worldObj.rand.nextDouble() - 0.5D) * jitter;
+            double pz = point.zCoord + (worldObj.rand.nextDouble() - 0.5D) * jitter;
+            Sparks.burst(
+                worldObj,
+                (i & 1) == 0 ? SparkKind.ELECTRIC_SPARK : SparkKind.FLAME,
+                px,
+                py,
+                pz,
+                1,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D);
         }
     }
 
@@ -237,20 +280,25 @@ public class PlasmaSickleEntity extends Entity {
         if (worldObj != null && !worldObj.isRemote) {
             for (int i = 0; i < 16; i++) {
                 double angle = i * Math.PI / 8.0D;
-                worldObj.spawnParticle(
-                    "portal",
-                    posX + Math.cos(angle) * 0.5D,
+                Sparks.burst(
+                    worldObj,
+                    SparkKind.FLAME,
+                    posX,
                     posY + 0.25D,
-                    posZ + Math.sin(angle) * 0.5D,
-                    Math.cos(angle) * 0.18D,
+                    posZ,
+                    0,
+                    Math.cos(angle),
                     0.05D,
-                    Math.sin(angle) * 0.18D);
+                    Math.sin(angle),
+                    0.18D);
             }
+            Sparks.burst(worldObj, SparkKind.ELECTRIC_SPARK, posX, posY, posZ, 14, 0.3D, 0.1D, 0.3D, 0.25D);
             worldObj.playSoundEffect(posX, posY, posZ, "random.fizz", 0.35F, 1.8F);
         }
         setDead();
     }
 
+    @SideOnly(Side.CLIENT)
     private void trail(Vec3 at, Vec3 velocity) {
         Vec3 dir = velocity.lengthVector() < 0.001D ? Vec3.createVectorHelper(0.0D, 0.0D, 1.0D) : velocity.normalize();
         Vec3 side = Vec3.createVectorHelper(-dir.zCoord, 0.0D, dir.xCoord);
@@ -260,25 +308,54 @@ public class PlasmaSickleEntity extends Entity {
         side.normalize();
         for (int i = -4; i <= 4; i++) {
             double s = i * 0.2D;
-            worldObj.spawnParticle(
-                "reddust",
+            SparkClient.spawn(
+                worldObj,
+                SparkKind.FLAME,
                 at.xCoord + side.xCoord * s - dir.xCoord * s * s * 0.018D,
                 at.yCoord + 0.25D,
                 at.zCoord + side.zCoord * s - dir.zCoord * s * s * 0.018D,
                 -dir.xCoord * 0.02D,
                 0.0D,
-                -dir.zCoord * 0.02D);
+                -dir.zCoord * 0.02D,
+                0xFFFFFF,
+                1.0F);
         }
-        worldObj.spawnParticle("portal", at.xCoord, at.yCoord + 0.25D, at.zCoord, 0.0D, 0.0D, 0.0D);
+        for (int sign = -1; sign <= 1; sign += 2) {
+            SparkClient.spawn(
+                worldObj,
+                SparkKind.GLOW,
+                at.xCoord + side.xCoord * sign * 0.95D - dir.xCoord * 0.3D,
+                at.yCoord + 0.25D,
+                at.zCoord + side.zCoord * sign * 0.95D - dir.zCoord * 0.3D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0xFFFFFF,
+                1.0F);
+        }
+        SparkClient.spawn(
+            worldObj,
+            SparkKind.ELECTRIC_SPARK,
+            at.xCoord,
+            at.yCoord + 0.25D,
+            at.zCoord,
+            0.0D,
+            0.0D,
+            0.0D,
+            0xFFFFFF,
+            1.0F);
         if (rand.nextInt(2) == 0) {
-            worldObj.spawnParticle(
-                "magicCrit",
+            SparkClient.spawn(
+                worldObj,
+                SparkKind.END_ROD,
                 at.xCoord,
                 at.yCoord + 0.25D,
                 at.zCoord,
                 -dir.xCoord * 0.05D,
                 0.01D,
-                -dir.zCoord * 0.05D);
+                -dir.zCoord * 0.05D,
+                0xFFFFFF,
+                1.0F);
         }
     }
 

@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.proxy;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import io.github.miguelsilvaporto.sccport.forge.Forge;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
@@ -14,11 +15,15 @@ import io.github.miguelsilvaporto.sccport.order.OrderRecipesMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeMessage;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
+import io.github.miguelsilvaporto.sccport.sparks.SparkMessage;
+import io.github.miguelsilvaporto.sccport.sparks.SparkNetwork;
+import io.github.miguelsilvaporto.sccport.sparks.UpgradeFxMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidNetwork;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.tier.UpgradeFxServer;
 
 /** Server side proxy; never loads client-only classes. */
 public class CommonProxy {
@@ -57,10 +62,18 @@ public class CommonProxy {
 
     public void handleRecipeProgress(io.github.miguelsilvaporto.sccport.craft.RecipeProgress progress) {}
 
+    public void handleSparkMessage(SparkMessage message) {}
+
+    public void handleUpgradeFxMessage(UpgradeFxMessage message) {}
+
     /** All blocks and items of the mod exist now. */
     public void postInit() {}
 
     public void preInit() {
+        SparkNetwork.init();
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new UpgradeFxServer());
         Gear.init();
         Forge.init();
         Sky.init();

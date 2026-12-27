@@ -35,6 +35,8 @@ import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
 /**
  * Exo armour runtime adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -47,6 +49,10 @@ public class ExoEvents {
     public static final int FE_NIGHT_VISION = 20;
     public static final int NV_DURATION = 400;
     public static final String TAG_FLIGHT = "scc_exo_flight";
+    private static final int PLASMA_RGB = 0x59A6FF;
+    private static final float PLASMA_SIZE = 1.3F;
+    private static final int WARM_RGB = 0xFF7326;
+    private static final float WARM_SIZE = 0.7F;
     private static final Map<UUID, Integer> SHIELD_TIMER = new HashMap<UUID, Integer>();
 
     public static ItemStack worn(EntityPlayer player, GearEffect.Kind kind) {
@@ -117,10 +123,11 @@ public class ExoEvents {
             flash(player);
             return;
         }
+        final float incoming = event.ammount;
         boolean unblockable = source.isUnblockable() || source == DamageSource.outOfWorld || source.canHarmInCreative();
-        if (!unblockable && event.ammount > 0.0F) {
+        if (!unblockable && incoming > 0.0F) {
             GearProtection.HullResult plan = GearProtection
-                .planHull(event.ammount, player.inventory.armorInventory, true, player.capabilities.isCreativeMode);
+                .planHull(incoming, player.inventory.armorInventory, true, player.capabilities.isCreativeMode);
             if (!plan.fullyBlocked && plan.absorbed > 0.0F) {
                 float absorbed = 0.0F;
                 for (int i = 0; i < 4; i++) {
@@ -132,8 +139,11 @@ public class ExoEvents {
                         absorbed += plan.pieceAbsorbed[i];
                     }
                 }
-                absorbed = Math.min(event.ammount, Math.max(0.0F, absorbed));
-                float remaining = event.ammount - absorbed;
+                absorbed = Math.min(incoming, Math.max(0.0F, absorbed));
+                if (absorbed > 0.0F && (absorbed >= incoming * 0.5F || player.ticksExisted % 5 == 0)) {
+                    hullParticles(player, absorbed);
+                }
+                float remaining = incoming - absorbed;
                 if (remaining <= GearProtection.CANCEL_THRESHOLD) {
                     if (absorbed > 0.0F) {
                         event.setCanceled(true);
@@ -152,6 +162,9 @@ public class ExoEvents {
                         }
                     }
                 }
+                if (incoming >= incoming * 0.5F || player.ticksExisted % 5 == 0) {
+                    hullParticles(player, incoming);
+                }
                 event.setCanceled(true);
                 return;
             }
@@ -162,24 +175,61 @@ public class ExoEvents {
             && source.isFireDamage()) {
             event.ammount *= StellarGear.HEAT_FIRE_FACTOR;
             StellarGear.use(legs, StellarGear.FE_HEAT, player);
+            Sparks.dust(
+                player.worldObj,
+                player.posX,
+                player.posY + 0.5D,
+                player.posZ,
+                4,
+                0.3D,
+                0.4D,
+                0.3D,
+                0.0D,
+                WARM_RGB,
+                WARM_SIZE);
         }
+    }
+
+    private static void hullParticles(EntityPlayer player, float absorbed) {
+        int count = Math.min(12, 2 + (int) absorbed);
+        Sparks.dust(
+            player.worldObj,
+            player.posX,
+            player.posY + player.height * 0.55D,
+            player.posZ,
+            count,
+            0.35D,
+            0.5D,
+            0.35D,
+            0.0D,
+            PLASMA_RGB,
+            PLASMA_SIZE);
     }
 
     private static void flash(EntityPlayer player) {
         if (player instanceof EntityPlayerMP && player.worldObj instanceof WorldServer) {
             WorldServer world = (WorldServer) player.worldObj;
-            for (int i = 0; i < 20; i++) {
+            double cx = player.posX;
+            double cy = player.posY + player.height * 0.55D;
+            double cz = player.posZ;
+            for (int i = 0; i < 40; i++) {
+                double y = world.rand.nextDouble() * 2.0D - 1.0D;
                 double angle = world.rand.nextDouble() * Math.PI * 2.0D;
-                double radius = 0.4D + world.rand.nextDouble() * 0.5D;
-                world.spawnParticle(
-                    "portal",
-                    player.posX + Math.cos(angle) * radius,
-                    player.posY + player.getEyeHeight() * 0.7D + world.rand.nextDouble() * 0.4D,
-                    player.posZ + Math.sin(angle) * radius,
+                double radius = Math.sqrt(1.0D - y * y);
+                Sparks.dust(
+                    world,
+                    cx + Math.cos(angle) * radius * 0.9D,
+                    cy + y * 1.1D,
+                    cz + Math.sin(angle) * radius * 0.9D,
+                    1,
                     0.0D,
                     0.0D,
-                    0.0D);
+                    0.0D,
+                    0.0D,
+                    PLASMA_RGB,
+                    PLASMA_SIZE);
             }
+            Sparks.burst(world, SparkKind.ELECTRIC_SPARK, cx, cy, cz, 12, 0.5D, 0.6D, 0.5D, 0.15D);
             world.playSoundEffect(player.posX, player.posY, player.posZ, "random.break", 0.8F, 1.4F);
         }
     }
@@ -199,16 +249,17 @@ public class ExoEvents {
             event.setCanceled(true);
             if (player.worldObj instanceof WorldServer) {
                 WorldServer world = (WorldServer) player.worldObj;
-                for (int i = 0; i < 12; i++) {
-                    world.spawnParticle(
-                        "portal",
-                        player.posX + (world.rand.nextDouble() - 0.5D) * 0.8D,
-                        player.posY + 0.1D,
-                        player.posZ + (world.rand.nextDouble() - 0.5D) * 0.8D,
-                        0.0D,
-                        0.0D,
-                        0.0D);
-                }
+                Sparks.burst(
+                    world,
+                    SparkKind.REVERSE_PORTAL,
+                    player.posX,
+                    player.posY + 0.1D,
+                    player.posZ,
+                    12,
+                    0.4D,
+                    0.05D,
+                    0.4D,
+                    0.02D);
             }
         }
     }
@@ -224,6 +275,20 @@ public class ExoEvents {
         }
         flight(player);
         horizon(player, player.ticksExisted);
+        if (player.ticksExisted % 20 == 0 && wornActive(player, GearEffect.CORE_HEAT, 1) != null) {
+            Sparks.dust(
+                player.worldObj,
+                player.posX,
+                player.posY + 0.6D,
+                player.posZ,
+                2,
+                0.25D,
+                0.3D,
+                0.25D,
+                0.0D,
+                WARM_RGB,
+                WARM_SIZE);
+        }
         if (player.ticksExisted % 20 == 0) {
             nightVision(player);
             solar(player);
@@ -411,17 +476,8 @@ public class ExoEvents {
         double z = projectile.posZ;
         if (player.worldObj instanceof WorldServer) {
             WorldServer world = (WorldServer) player.worldObj;
-            for (int i = 0; i < 14; i++) {
-                world.spawnParticle(
-                    "portal",
-                    x + (world.rand.nextDouble() - 0.5D) * 0.3D,
-                    y + (world.rand.nextDouble() - 0.5D) * 0.3D,
-                    z + (world.rand.nextDouble() - 0.5D) * 0.3D,
-                    0.0D,
-                    0.0D,
-                    0.0D);
-            }
-            world.spawnParticle("smoke", x, y, z, 0.0D, 0.0D, 0.0D);
+            Sparks.burst(world, SparkKind.REVERSE_PORTAL, x, y, z, 14, 0.15D, 0.15D, 0.15D, 0.06D);
+            Sparks.burst(world, SparkKind.SQUID_INK, x, y, z, 3, 0.05D, 0.05D, 0.05D, 0.0D);
             world.playSoundEffect(x, y, z, "mob.endermen.portal", 0.35F, 0.5F);
         }
         projectile.setDead();
@@ -500,16 +556,17 @@ public class ExoEvents {
             }
             if (slowed && ticks % 40 == 0 && player.worldObj instanceof WorldServer) {
                 WorldServer world = (WorldServer) player.worldObj;
-                for (int i = 0; i < 10; i++) {
-                    world.spawnParticle(
-                        "portal",
-                        cx + (world.rand.nextDouble() - 0.5D) * StellarGear.HORIZON_RANGE * 0.8D,
-                        cy + (world.rand.nextDouble() - 0.5D) * 1.2D,
-                        cz + (world.rand.nextDouble() - 0.5D) * StellarGear.HORIZON_RANGE * 0.8D,
-                        0.0D,
-                        0.0D,
-                        0.0D);
-                }
+                Sparks.burst(
+                    world,
+                    SparkKind.REVERSE_PORTAL,
+                    cx,
+                    cy,
+                    cz,
+                    10,
+                    StellarGear.HORIZON_RANGE * 0.4D,
+                    0.6D,
+                    StellarGear.HORIZON_RANGE * 0.4D,
+                    0.01D);
             }
         }
     }

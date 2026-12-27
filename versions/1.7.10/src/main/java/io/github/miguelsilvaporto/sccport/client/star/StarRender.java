@@ -26,6 +26,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.structure.StructureStyle;
+import io.github.miguelsilvaporto.sccport.terminal.client.TerminalClientConfig;
 
 /** Fixed-function helpers shared by the star renderers. */
 @SideOnly(Side.CLIENT)
@@ -38,7 +39,8 @@ public final class StarRender {
     private StarRender() {}
 
     public static boolean anim() {
-        return true;
+        return TerminalClientConfig.get()
+            .isStarAnimations();
     }
 
     /**

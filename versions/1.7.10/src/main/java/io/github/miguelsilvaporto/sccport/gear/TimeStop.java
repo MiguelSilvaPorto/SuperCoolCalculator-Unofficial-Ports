@@ -10,6 +10,8 @@ import net.minecraftforge.event.entity.living.LivingEvent;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
 /**
  * Time Stop from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), TimeStop.java.
@@ -75,16 +77,17 @@ public final class TimeStop {
             living.hurtTime--;
         }
         if ((world.getTotalWorldTime() + entity.getEntityId()) % 8L == 0L) {
-            for (int i = 0; i < 3; i++) {
-                world.spawnParticle(
-                    "portal",
-                    entity.posX + (world.rand.nextDouble() - 0.5D) * entity.width * 0.8D,
-                    entity.posY + entity.height * 0.6D + (world.rand.nextDouble() - 0.5D) * entity.height * 0.6D,
-                    entity.posZ + (world.rand.nextDouble() - 0.5D) * entity.width * 0.8D,
-                    0.0D,
-                    0.0D,
-                    0.0D);
-            }
+            Sparks.burst(
+                world,
+                SparkKind.REVERSE_PORTAL,
+                entity.posX,
+                entity.posY + entity.height * 0.6D,
+                entity.posZ,
+                3,
+                entity.width * 0.4D,
+                entity.height * 0.3D,
+                entity.width * 0.4D,
+                0.0D);
         }
     }
 }

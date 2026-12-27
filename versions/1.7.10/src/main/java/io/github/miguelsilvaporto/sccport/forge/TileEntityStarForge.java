@@ -15,6 +15,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
+import io.github.miguelsilvaporto.sccport.sparks.StarBurstPayload;
 import io.github.miguelsilvaporto.sccport.structure.StructureKind;
 import io.github.miguelsilvaporto.sccport.structure.StructurePartKind;
 import io.github.miguelsilvaporto.sccport.structure.StructureSurvey;
@@ -423,7 +424,7 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
     private void announceFormed() {
         ForgeSounds.play(worldObj, xCoord + 0.5D, yCoord + 1.0D, zCoord + 0.5D, ForgeSounds.CHARGE, 1.0F, 0.6F);
         ForgeSounds.play(worldObj, xCoord + 0.5D, yCoord + 1.0D, zCoord + 0.5D, ForgeSounds.COMPLETE, 0.8F, 0.55F);
-        ForgeSounds.burst(worldObj, xCoord + 0.5D, yCoord + 0.6D, zCoord + 0.5D, 1);
+        StarBurstPayload.send(worldObj, xCoord + 0.5D, yCoord + 0.6D, zCoord + 0.5D, StarBurstPayload.FORGE_FORMED);
     }
 
     // ------------------------------------------------------------------ reaction state machine
@@ -625,7 +626,7 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
                 0.9F,
                 0.9F + tier.step() * 0.3F);
         }
-        ForgeSounds.burst(worldObj, xCoord + 0.5D, yCoord + 1.6D, zCoord + 0.5D, ForgeSounds.burstKind(event));
+        StarBurstPayload.send(worldObj, xCoord + 0.5D, yCoord + 1.6D, zCoord + 0.5D, ForgeSounds.burstKind(event));
         if (SccPort.LOG != null) {
             SccPort.LOG.debug(
                 "Star Forge at {}, {}, {} forged {}x {} ({})",

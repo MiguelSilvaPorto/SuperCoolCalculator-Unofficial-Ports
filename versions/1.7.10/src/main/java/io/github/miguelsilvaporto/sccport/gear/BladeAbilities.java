@@ -24,6 +24,8 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
+import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -287,18 +289,18 @@ public final class BladeAbilities {
             hit++;
         }
         Vec3 flashAt = eye.addVector(look.xCoord * 1.2D, look.yCoord * 1.2D, look.zCoord * 1.2D);
-        world.spawnParticle("hugeexplosion", flashAt.xCoord, flashAt.yCoord, flashAt.zCoord, 0.0D, 0.0D, 0.0D);
+        Sparks.burst(world, SparkKind.FLASH, flashAt.xCoord, flashAt.yCoord, flashAt.zCoord, 1, 0.0D, 0.0D, 0.0D, 0.0D);
         for (int i = 0; i < 40; i++) {
             double distance = 1.0D + world.rand.nextDouble() * (FLASH_RANGE - 1.0D);
-            Vec3 scatter = Vec3
-                .createVectorHelper(world.rand.nextGaussian(), world.rand.nextGaussian(), world.rand.nextGaussian());
-            scatter.normalize();
             double factor = 0.35D * distance / FLASH_RANGE;
-            Vec3 point = eye.addVector(
-                (look.xCoord + scatter.xCoord * factor) * distance,
-                (look.yCoord + scatter.yCoord * factor) * distance,
-                (look.zCoord + scatter.zCoord * factor) * distance);
-            world.spawnParticle("portal", point.xCoord, point.yCoord, point.zCoord, 0.0D, 0.0D, 0.0D);
+            Vec3 cone = look.addVector(
+                world.rand.nextGaussian() * factor,
+                world.rand.nextGaussian() * factor,
+                world.rand.nextGaussian() * factor);
+            cone.normalize();
+            Vec3 point = eye.addVector(cone.xCoord * distance, cone.yCoord * distance, cone.zCoord * distance);
+            Sparks
+                .burst(world, SparkKind.END_ROD, point.xCoord, point.yCoord, point.zCoord, 1, 0.0D, 0.0D, 0.0D, 0.01D);
         }
         world.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 0.6F, 1.8F);
         cooldown(player, FLASH, StellarGear.CD_FLASH);
@@ -394,15 +396,29 @@ public final class BladeAbilities {
         }
         for (int i = 0; i < 36; i++) {
             double angle = Math.PI * 2.0D * i / 36.0D;
-            world.spawnParticle(
-                "portal",
+            Sparks.burst(
+                world,
+                SparkKind.REVERSE_PORTAL,
                 target.posX + Math.cos(angle) * GRAVITY_RANGE * 0.8D,
                 target.posY + 0.3D,
                 target.posZ + Math.sin(angle) * GRAVITY_RANGE * 0.8D,
+                2,
                 0.1D,
                 0.1D,
-                0.1D);
+                0.1D,
+                0.02D);
         }
+        Sparks.burst(
+            world,
+            SparkKind.SQUID_INK,
+            target.posX,
+            target.posY + 0.6D,
+            target.posZ,
+            12,
+            0.3D,
+            0.3D,
+            0.3D,
+            0.05D);
         world.playSoundEffect(target.posX, target.posY, target.posZ, "mob.irongolem.throw", 1.0F, 0.7F);
         cooldown(player, GRAVITY, StellarGear.CD_GRAVITY);
         return true;
@@ -506,14 +522,17 @@ public final class BladeAbilities {
         }
         for (int i = 0; i < 64; i++) {
             double angle = Math.PI * 2.0D * i / 64.0D;
-            world.spawnParticle(
-                "portal",
+            Sparks.burst(
+                world,
+                SparkKind.REVERSE_PORTAL,
                 player.posX + Math.cos(angle) * TIMESTOP_RANGE,
                 player.posY + 1.0D,
                 player.posZ + Math.sin(angle) * TIMESTOP_RANGE,
+                3,
                 0.1D,
                 0.4D,
-                0.1D);
+                0.1D,
+                0.0D);
         }
         world.playSoundEffect(player.posX, player.posY, player.posZ, "random.levelup", 1.5F, 0.5F);
         player.addChatMessage(

@@ -23,6 +23,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.assembly.AssemblyMath;
 import io.github.miguelsilvaporto.sccport.assembly.QuarryAssembly;
+import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
 import io.github.miguelsilvaporto.sccport.client.star.StarFx;
 import io.github.miguelsilvaporto.sccport.client.star.StarModel;
 import io.github.miguelsilvaporto.sccport.client.star.StarRender;
@@ -30,6 +31,7 @@ import io.github.miguelsilvaporto.sccport.client.star.VoxelHole;
 import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.QuarryEngine;
 import io.github.miguelsilvaporto.sccport.sky.TileEntityStarQuarry;
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
@@ -375,7 +377,7 @@ public final class StarQuarryRenderer extends TileEntitySpecialRenderer {
 
     private void flights(QuarryEngine core, TileEntityStarQuarry tile, World world, double time, int color,
         boolean singularity) {
-        boolean emitParticles = singularity && world.getTotalWorldTime() != particleTick;
+        boolean emitParticles = StarRender.anim() && singularity && world.getTotalWorldTime() != particleTick;
         if (emitParticles) {
             particleTick = world.getTotalWorldTime();
         }
@@ -414,14 +416,17 @@ public final class StarQuarryRenderer extends TileEntitySpecialRenderer {
             }
             QuarryAssembly.flightPosition(elapsed, blockX, blockY, blockZ, STAR[0], STAR[1], STAR[2], singularity, POS);
             if (emitParticles && QuarryAssembly.flightParticles(elapsed, true)) {
-                world.spawnParticle(
-                    "portal",
+                SparkClient.spawn(
+                    world,
+                    SparkKind.REVERSE_PORTAL,
                     tile.xCoord + POS[0],
                     tile.yCoord + POS[1],
                     tile.zCoord + POS[2],
                     (STAR[0] - POS[0]) * 0.05D,
                     (STAR[1] - POS[1]) * 0.05D,
-                    (STAR[2] - POS[2]) * 0.05D);
+                    (STAR[2] - POS[2]) * 0.05D,
+                    0xFFFFFF,
+                    1.0F);
             }
             float scale = QuarryAssembly.flightScale(elapsed, singularity);
             float scaleY = QuarryAssembly.flightScaleY(elapsed, singularity);

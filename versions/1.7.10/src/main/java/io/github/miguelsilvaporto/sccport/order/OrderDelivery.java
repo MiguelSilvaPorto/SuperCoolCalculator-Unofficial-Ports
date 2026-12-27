@@ -70,20 +70,33 @@ public final class OrderDelivery {
 
     /** Drop sink spawning leftovers at the player's position in the world. */
     public static DropSink atPlayer(final EntityPlayer player) {
-        return new DropSink() {
+        return new PlayerDropSink(player);
+    }
 
-            @Override
-            public void drop(ItemStack stack) {
-                if (player == null || stack == null || stack.stackSize <= 0) {
-                    return;
-                }
-                World world = player.worldObj;
-                if (world == null) {
-                    return;
-                }
-                world.spawnEntityInWorld(new EntityItem(world, player.posX, player.posY, player.posZ, stack));
+    /** Named sink so a successful direct order can find the player and the terminal position. */
+    public static final class PlayerDropSink implements DropSink {
+
+        private final EntityPlayer player;
+
+        public PlayerDropSink(EntityPlayer player) {
+            this.player = player;
+        }
+
+        public EntityPlayer player() {
+            return player;
+        }
+
+        @Override
+        public void drop(ItemStack stack) {
+            if (player == null || stack == null || stack.stackSize <= 0) {
+                return;
             }
-        };
+            World world = player.worldObj;
+            if (world == null) {
+                return;
+            }
+            world.spawnEntityInWorld(new EntityItem(world, player.posX, player.posY, player.posZ, stack));
+        }
     }
 
     /** Production path: main inventory of the player and drops at the player's position. */

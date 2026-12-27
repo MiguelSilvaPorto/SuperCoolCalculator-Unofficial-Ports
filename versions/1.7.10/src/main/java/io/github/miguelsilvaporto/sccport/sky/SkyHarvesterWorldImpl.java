@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.forge.ForgeSounds;
+import io.github.miguelsilvaporto.sccport.sparks.StarBurstPayload;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
@@ -219,7 +220,7 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
             }
         }
         double py = kind == 1 ? by + GreatHarvester.lensHeight(size) : by + 1.5D;
-        ForgeSounds.burst(world, bx + 0.5D, py, bz + 0.5D, 1);
+        StarBurstPayload.send(world, bx + 0.5D, py, bz + 0.5D, StarBurstPayload.HARVESTER_FORMED);
     }
 
     @Override

@@ -20,6 +20,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.assembly.AssemblyMath;
 import io.github.miguelsilvaporto.sccport.assembly.ForgeAssembly;
+import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
 import io.github.miguelsilvaporto.sccport.client.star.StarFx;
 import io.github.miguelsilvaporto.sccport.client.star.StarModel;
 import io.github.miguelsilvaporto.sccport.client.star.StarRender;
@@ -27,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.client.star.StructureGhosts;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRecipe;
 import io.github.miguelsilvaporto.sccport.forge.StarForgeRules;
 import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
+import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
 import io.github.miguelsilvaporto.sccport.structure.StructureKind;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
@@ -600,9 +602,6 @@ public final class StarForgeRenderer extends TileEntitySpecialRenderer {
         double focusZ = tile.zCoord + 0.5D;
         int rgb = tile.tier()
             .color() & 0xFFFFFF;
-        double red = (rgb >> 16 & 0xFF) / 255.0D;
-        double green = (rgb >> 8 & 0xFF) / 255.0D;
-        double blue = (rgb & 0xFF) / 255.0D;
         int pylons = tile.pylons();
         double since = gameTime - tile.formedAt();
         for (int corner = 0; corner < 4; corner++) {
@@ -611,14 +610,19 @@ public final class StarForgeRenderer extends TileEntitySpecialRenderer {
             }
             ForgeAssembly
                 .tip(tile.isFormed(), corner, since, true, tile.chargePermille(), gameTime, StarRender.anim(), TIP);
-            world.spawnParticle(
-                "reddust",
-                tile.xCoord + TIP[0],
-                tile.yCoord + TIP[1],
-                tile.zCoord + TIP[2],
-                red,
-                green,
-                blue);
+            double px = tile.xCoord + TIP[0];
+            double py = tile.yCoord + TIP[1];
+            double pz = tile.zCoord + TIP[2];
+            SparkClient.dust(
+                world,
+                px,
+                py,
+                pz,
+                (focusX - px) * 0.09D,
+                (focusY - py) * 0.09D,
+                (focusZ - pz) * 0.09D,
+                rgb,
+                0.6F);
         }
         double remaining = tile.duration() - (gameTime - tile.startTick());
         ForgeRecipe.Event event = tile.event();
@@ -629,25 +633,31 @@ public final class StarForgeRenderer extends TileEntitySpecialRenderer {
                 double px = focusX + Math.cos(angle) * distance;
                 double py = focusY + (world.rand.nextDouble() - 0.5D) * 1.5D;
                 double pz = focusZ + Math.sin(angle) * distance;
-                world.spawnParticle(
-                    "portal",
+                SparkClient.spawn(
+                    world,
+                    SparkKind.REVERSE_PORTAL,
                     px,
                     py,
                     pz,
                     (focusX - px) * 0.05D,
                     (focusY - py) * 0.05D,
-                    (focusZ - pz) * 0.05D);
+                    (focusZ - pz) * 0.05D,
+                    0xFFFFFF,
+                    1.0F);
             }
         }
         if (event == ForgeRecipe.Event.SUPERNOVA && remaining < 14.0D && world.rand.nextBoolean()) {
-            world.spawnParticle(
-                "instantSpell",
+            SparkClient.spawn(
+                world,
+                SparkKind.END_ROD,
                 focusX,
                 focusY,
                 focusZ,
                 (world.rand.nextDouble() - 0.5D) * 0.2D,
                 (world.rand.nextDouble() - 0.5D) * 0.2D,
-                (world.rand.nextDouble() - 0.5D) * 0.2D);
+                (world.rand.nextDouble() - 0.5D) * 0.2D,
+                0xFFFFFF,
+                1.0F);
         }
     }
 }

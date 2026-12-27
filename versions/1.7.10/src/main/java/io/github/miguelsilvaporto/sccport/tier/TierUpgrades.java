@@ -188,17 +188,6 @@ public final class TierUpgrades {
         if (!creative) {
             stack.stackSize -= cost;
         }
-        UpgradeEffect.play(
-            world,
-            x,
-            y,
-            z,
-            item.from()
-                .color(),
-            item.to()
-                .color(),
-            item.to()
-                .step());
         send(player, "scc.msg.upgrade.done", tierComponent(item.to()));
         return true;
     }
@@ -293,7 +282,16 @@ public final class TierUpgrades {
         if (world == null || target == null) {
             return false;
         }
-        return swap(new WorldSwapHost(world), x, y, z, target);
+        Block oldBlock = world.getBlock(x, y, z);
+        boolean changed = swap(new WorldSwapHost(world), x, y, z, target);
+        if (changed && oldBlock instanceof Upgradable && target instanceof Upgradable) {
+            SccTier from = ((Upgradable) oldBlock).tier();
+            SccTier to = ((Upgradable) target).tier();
+            if (from != null && to != null) {
+                UpgradeEffect.play(world, x, y, z, from.color(), to.color(), to.step());
+            }
+        }
+        return changed;
     }
 
     static boolean swap(SwapHost host, int x, int y, int z, Block target) {
