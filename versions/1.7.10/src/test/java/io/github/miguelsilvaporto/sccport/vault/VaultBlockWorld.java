@@ -1,5 +1,6 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.io.File;
 import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,6 +15,9 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.storage.IPlayerFileData;
+import net.minecraft.world.storage.ISaveHandler;
+import net.minecraft.world.storage.WorldInfo;
 
 import sun.misc.Unsafe;
 
@@ -39,12 +43,69 @@ final class VaultBlockWorld extends World {
     private Map<Long, TileEntity> tiles;
     private Map<Long, Integer> metadata;
     private GameRules rules;
+    private ISaveHandler saveHandlerOverride;
+
+    private static final class TestSaveHandler implements ISaveHandler {
+
+        private final File directory;
+
+        TestSaveHandler(File directory) {
+            this.directory = directory;
+        }
+
+        @Override
+        public WorldInfo loadWorldInfo() {
+            return null;
+        }
+
+        @Override
+        public void checkSessionLock() {}
+
+        @Override
+        public net.minecraft.world.chunk.storage.IChunkLoader getChunkLoader(
+            net.minecraft.world.WorldProvider provider) {
+            return null;
+        }
+
+        @Override
+        public void saveWorldInfoWithPlayer(WorldInfo info, net.minecraft.nbt.NBTTagCompound tag) {}
+
+        @Override
+        public void saveWorldInfo(WorldInfo info) {}
+
+        @Override
+        public IPlayerFileData getSaveHandler() {
+            return null;
+        }
+
+        @Override
+        public void flush() {}
+
+        @Override
+        public File getWorldDirectory() {
+            return directory;
+        }
+
+        @Override
+        public File getMapFileFromName(String name) {
+            return null;
+        }
+
+        @Override
+        public String getWorldDirectoryName() {
+            return directory == null ? "test" : directory.getName();
+        }
+    }
 
     private VaultBlockWorld() {
         super(null, "", (WorldSettings) null, (WorldProvider) null, null);
     }
 
     static VaultBlockWorld create() {
+        return create(null);
+    }
+
+    static VaultBlockWorld create(File worldDirectory) {
         try {
             VaultBlockWorld world = (VaultBlockWorld) UNSAFE.allocateInstance(VaultBlockWorld.class);
             world.blocks = new HashMap<Long, Block>();
@@ -53,10 +114,18 @@ final class VaultBlockWorld extends World {
             world.rules = new GameRules();
             world.isRemote = false;
             world.rand = new Random(0x5CC0L);
+            if (worldDirectory != null) {
+                world.saveHandlerOverride = new TestSaveHandler(worldDirectory);
+            }
             return world;
         } catch (InstantiationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    @Override
+    public ISaveHandler getSaveHandler() {
+        return saveHandlerOverride != null ? saveHandlerOverride : super.getSaveHandler();
     }
 
     private static long key(int x, int y, int z) {
@@ -102,7 +171,10 @@ final class VaultBlockWorld extends World {
 
     @Override
     public void removeTileEntity(int x, int y, int z) {
-        tiles.remove(Long.valueOf(key(x, y, z)));
+        TileEntity removed = tiles.remove(Long.valueOf(key(x, y, z)));
+        if (removed != null) {
+            removed.invalidate();
+        }
     }
 
     @Override
@@ -139,6 +211,12 @@ final class VaultBlockWorld extends World {
 
     @Override
     public void markBlockForUpdate(int x, int y, int z) {}
+
+    @Override
+    public void markTileEntityChunkModified(int x, int y, int z, TileEntity tile) {}
+
+    @Override
+    public void func_147453_f(int x, int y, int z, Block block) {}
 
     @Override
     public void markBlockRangeForRenderUpdate(int x1, int y1, int z1, int x2, int y2, int z2) {}

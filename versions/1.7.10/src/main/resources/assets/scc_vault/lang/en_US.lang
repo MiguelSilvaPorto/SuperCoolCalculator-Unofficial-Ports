@@ -38,3 +38,4 @@ scc.msg.storage.drained=%s items moved into the network.
 scc.msg.storage.drained.none=Nothing moved - either it is empty or the rest of the network is full.
 scc.msg.storage.drained.fluid=%s mB moved into the network.
 scc.msg.storage.drained.energy=%s FE moved into the network.
+scc.vault.damaged=This vault file is damaged. The vault refuses work so nothing is lost; check the world's scc_vault folder.

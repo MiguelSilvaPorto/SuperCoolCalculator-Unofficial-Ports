@@ -40,6 +40,9 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
 
     /** Slots whose stack was counted through another connector; null when nothing is left out. */
     private boolean[] countedElsewhere;
+    private boolean[] countedChecked;
+    private Set<Object> countedSeen;
+    private StorageAccess.ItemVisibility countedVisibility;
 
     InventoryBulkStorage(IInventory inventory) {
         this(inventory, inventory, null, 0);
@@ -152,23 +155,11 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
      * the visible ones to {@code seen} so another connector cannot count them twice.
      */
     void countOnce(Set<Object> seen, StorageAccess.ItemVisibility visibility) {
-        boolean[] hidden = new boolean[getSlotCount()];
-        for (int slot = 0; slot < hidden.length; slot++) {
-            int real = realSlot(slot);
-            ItemStack stack = readRaw(real);
-            if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
-                hidden[slot] = !seen.add(new SlotKey(identity, real));
-                continue;
-            }
-            if (visibility != null && visibility.hidden(stack)) {
-                hidden[slot] = true;
-                continue;
-            }
-            boolean newSlot = seen.add(new SlotKey(identity, real));
-            boolean newStack = seen.add(stack);
-            hidden[slot] = !newSlot || !newStack;
-        }
-        countedElsewhere = hidden;
+        countedSeen = seen;
+        countedVisibility = visibility;
+        int size = getSlotCount();
+        countedElsewhere = new boolean[size];
+        countedChecked = new boolean[size];
     }
 
     private static final class SlotKey {
@@ -198,7 +189,17 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
 
     @Override
     public boolean isSlotHidden(int slot) {
-        return countedElsewhere != null && slot >= 0 && slot < countedElsewhere.length && countedElsewhere[slot];
+        if (countedElsewhere == null || slot < 0 || slot >= countedElsewhere.length) {
+            return false;
+        }
+        int real = realSlot(slot);
+        if (real < 0) {
+            return false;
+        }
+        if (!countedChecked[slot]) {
+            readCounted(slot, real);
+        }
+        return countedElsewhere[slot];
     }
 
     private int realSlot(int slot) {
@@ -239,8 +240,32 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
     }
 
     private ItemStack readCounted(int slot, int realSlot) {
-        boolean hidden = countedElsewhere != null && slot < countedElsewhere.length && countedElsewhere[slot];
-        return hidden ? null : readRaw(realSlot);
+        if (countedElsewhere == null) {
+            return readRaw(realSlot);
+        }
+        if (slot < 0 || slot >= countedElsewhere.length) {
+            return null;
+        }
+        if (countedChecked[slot]) {
+            return countedElsewhere[slot] ? null : readRaw(realSlot);
+        }
+        // Decide this slot's dedupe/visibility state the first time it is reached; huge plain
+        // inventories therefore never scan all slots just to prepare a read-only view.
+        countedChecked[slot] = true;
+        ItemStack stack = readRaw(realSlot);
+        if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
+            countedElsewhere[slot] = countedSeen != null && !countedSeen.add(new SlotKey(identity, realSlot));
+            return null;
+        }
+        if (countedVisibility != null && countedVisibility.hidden(stack)) {
+            countedElsewhere[slot] = true;
+            return null;
+        }
+        boolean newSlot = countedSeen == null || countedSeen.add(new SlotKey(identity, realSlot));
+        boolean newStack = countedSeen == null || countedSeen.add(stack);
+        boolean hidden = !newSlot || !newStack;
+        countedElsewhere[slot] = hidden;
+        return hidden ? null : stack;
     }
 
     private ItemStack readRaw(int realSlot) {

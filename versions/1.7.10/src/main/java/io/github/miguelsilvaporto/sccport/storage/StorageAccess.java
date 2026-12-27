@@ -404,11 +404,10 @@ public final class StorageAccess {
 
         /** Takes up to {@code amount}, also more than one stack. Returns null when there is nothing. */
         public ItemStack extract(ItemKey wanted, int amount, boolean simulate) {
-            ItemStack prototype = wanted == null || amount <= 0 ? null : wanted.toStack(1);
-            if (prototype == null) {
+            if (wanted == null || amount <= 0) {
                 return null;
             }
-            long taken = StorageLogic.extractBulk(Collections.singletonList(bulk), prototype, amount, simulate);
+            long taken = StorageLogic.extractKey(Collections.singletonList(bulk), wanted, amount, simulate);
             return taken <= 0L ? null : wanted.toStack((int) taken);
         }
     }

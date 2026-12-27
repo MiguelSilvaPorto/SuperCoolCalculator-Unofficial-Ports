@@ -1,10 +1,13 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.io.File;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.BulkStorage;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.tier.StorageTier;
@@ -17,6 +20,9 @@ import io.github.miguelsilvaporto.sccport.tier.StorageTier;
 public class TileEntityItemVault extends TileEntityVaultStorage implements BulkStorage, IInventory {
 
     private VaultItemStore store;
+    private String contentId;
+    private boolean damagedReference;
+    private long savedVersion = -1L;
 
     public TileEntityItemVault() {}
 
@@ -76,7 +82,28 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
 
     @Override
     public boolean emptyStore() {
+        if (damagedReference || store != null && store.isDamaged()) {
+            return false;
+        }
         return store == null || store.stored() == 0L && !store.hasUnreadable();
+    }
+
+    @Override
+    public boolean storeDamaged() {
+        return damaged() || damagedReference;
+    }
+
+    /** True when the external file could not be read; the vault refuses all work. */
+    public boolean damaged() {
+        return damagedReference || store != null && store.isDamaged();
+    }
+
+    public boolean isDamaged() {
+        return damaged();
+    }
+
+    public String storeError() {
+        return damaged() ? "scc.vault.damaged" : null;
     }
 
     @Override
@@ -90,7 +117,210 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
         syncTier();
     }
 
+    @Override
+    protected void writeStoreToTag(NBTTagCompound tag) {
+        VaultItemStore current = itemStore();
+        if (current.isDamaged() || damagedReference) {
+            if (contentId != null) {
+                tag.setString("storeId", contentId);
+            }
+            tag.setBoolean("storeDamaged", true);
+            return;
+        }
+        File directory = VaultContentFiles.directory(worldObj);
+        if (contentId != null) {
+            if (current.contentVersion() != savedVersion && directory != null) {
+                NBTTagCompound storeTag = new NBTTagCompound();
+                current.save(storeTag);
+                long version = current.contentVersion();
+                if (VaultContentFiles.write(directory, contentId, storeTag, version)) {
+                    savedVersion = version;
+                } else {
+                    SccPort.LOG.warn("Could not save external vault file {}", contentId);
+                }
+            }
+            tag.setString("storeId", contentId);
+            tag.setLong("storeVersion", savedVersion);
+            return;
+        }
+        NBTTagCompound storeTag = new NBTTagCompound();
+        current.save(storeTag);
+        if (directory != null && VaultContentFiles.shouldExternalize(current, storeTag)) {
+            String id = VaultContentClaims.claim(worldObj, contentId, this, directory);
+            long version = current.contentVersion();
+            if (VaultContentFiles.write(directory, id, storeTag, version)) {
+                contentId = id;
+                savedVersion = version;
+                tag.setString("storeId", contentId);
+                tag.setLong("storeVersion", savedVersion);
+                return;
+            }
+        }
+        tag.setTag("store", storeTag);
+    }
+
+    @Override
+    protected void readStoreFromTag(NBTTagCompound tag) {
+        VaultItemStore current = itemStore();
+        damagedReference = false;
+        String id = tag != null && tag.hasKey("storeId", 8) ? tag.getString("storeId") : null;
+        if (id != null && !id.isEmpty()) {
+            contentId = id;
+            File directory = VaultContentFiles.directory(worldObj);
+            if (directory != null) {
+                contentId = VaultContentClaims.claim(worldObj, id, this, directory);
+                long expectedVersion = tag.hasKey("storeVersion", 4) ? tag.getLong("storeVersion") : -1L;
+                VaultContentFiles.Loaded loaded = VaultContentFiles.load(directory, contentId, expectedVersion);
+                if (loaded.store != null) {
+                    current.load(loaded.store, loaded.version);
+                    savedVersion = current.contentVersion();
+                    if (loaded.recovered) {
+                        SccPort.LOG.warn("Recovered vault {} from its last good backup file", contentId);
+                    }
+                } else {
+                    markDamagedReference(current);
+                    SccPort.LOG.warn("Vault file {} is damaged; the vault refuses work", contentId);
+                }
+            } else {
+                markDamagedReference(current);
+            }
+            return;
+        }
+        contentId = null;
+        savedVersion = -1L;
+        if (tag != null && tag.getBoolean("storeDamaged")) {
+            markDamagedReference(current);
+            return;
+        }
+        if (tag != null && tag.hasKey("store", 10)) {
+            NBTTagCompound storeTag = tag.getCompoundTag("store");
+            current.load(storeTag);
+            File directory = VaultContentFiles.directory(worldObj);
+            if (directory != null && VaultContentFiles.shouldExternalize(current, storeTag)) {
+                String fresh = VaultContentClaims.claim(worldObj, null, this, directory);
+                NBTTagCompound saved = new NBTTagCompound();
+                current.save(saved);
+                long version = current.contentVersion();
+                if (VaultContentFiles.write(directory, fresh, saved, version)) {
+                    contentId = fresh;
+                    savedVersion = version;
+                }
+            }
+        }
+    }
+
+    private void markDamagedReference(VaultItemStore current) {
+        damagedReference = true;
+        current.markDamaged();
+    }
+
+    @Override
+    protected void releaseStoreClaim() {
+        if (contentId != null) {
+            VaultContentClaims.release(worldObj, contentId, this);
+        }
+    }
+
+    /** Writes the latest in-memory content to the external file before the block is dropped. */
+    boolean flushForDrop() {
+        VaultItemStore current = itemStore();
+        if (current.isDamaged() || damagedReference || contentId == null) {
+            return contentId != null;
+        }
+        if (current.contentVersion() == savedVersion) {
+            return true;
+        }
+        File directory = VaultContentFiles.directory(worldObj);
+        if (directory == null) {
+            return false;
+        }
+        NBTTagCompound storeTag = new NBTTagCompound();
+        current.save(storeTag);
+        long version = current.contentVersion();
+        if (VaultContentFiles.write(directory, contentId, storeTag, version)) {
+            savedVersion = version;
+            return true;
+        }
+        return false;
+    }
+
+    boolean hasExternalReference() {
+        return contentId != null;
+    }
+
+    String contentId() {
+        return contentId;
+    }
+
+    /** Applies a dropped item that carries a file reference instead of an inline store. */
+    boolean applyStoreReference(NBTTagCompound blockTag) {
+        VaultItemStore current = itemStore();
+        damagedReference = false;
+        String id = blockTag != null && blockTag.hasKey("storeId", 8) ? blockTag.getString("storeId") : null;
+        if (id == null || id.isEmpty()) {
+            markDamagedReference(current);
+            return true;
+        }
+        contentId = id;
+        File directory = VaultContentFiles.directory(worldObj);
+        if (directory != null) {
+            contentId = VaultContentClaims.claim(worldObj, id, this, directory);
+            long expectedVersion = blockTag.hasKey("storeVersion", 4) ? blockTag.getLong("storeVersion") : -1L;
+            VaultContentFiles.Loaded loaded = VaultContentFiles.load(directory, contentId, expectedVersion);
+            if (loaded.store != null) {
+                current.load(loaded.store, loaded.version);
+                savedVersion = current.contentVersion();
+            } else {
+                markDamagedReference(current);
+                SccPort.LOG.warn("Vault file {} is damaged; the vault refuses work", contentId);
+            }
+        } else {
+            markDamagedReference(current);
+        }
+        return true;
+    }
+
     // BulkStorage (long network view) --------------------------------------------------------
+
+    @Override
+    public boolean isKeyed() {
+        return true;
+    }
+
+    @Override
+    public long countKey(ItemKey key) {
+        return itemStore().countKey(key);
+    }
+
+    @Override
+    public boolean containsKey(ItemKey key) {
+        return itemStore().containsKey(key);
+    }
+
+    @Override
+    public long insertKey(ItemKey key, long amount, boolean simulate) {
+        return itemStore().insertKey(key, amount, simulate);
+    }
+
+    @Override
+    public long extractKey(ItemKey key, long amount, boolean simulate) {
+        return itemStore().extractKey(key, amount, simulate);
+    }
+
+    @Override
+    public boolean visitKeys(KeyVisitor visitor) {
+        return itemStore().visitKeys(visitor);
+    }
+
+    @Override
+    public long contentVersion() {
+        return itemStore().contentVersion();
+    }
+
+    @Override
+    public long roomKey(ItemKey key) {
+        return itemStore().roomKey(key);
+    }
 
     @Override
     public int getSlotCount() {
@@ -226,13 +456,5 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
 
     public long countOf(ItemKey key) {
         return itemStore().countOf(key);
-    }
-
-    public long insertKey(ItemKey key, long amount, boolean simulate) {
-        return itemStore().insertKey(key, amount, simulate);
-    }
-
-    public long extractKey(ItemKey key, long amount, boolean simulate) {
-        return itemStore().extractKey(key, amount, simulate);
     }
 }

@@ -87,6 +87,28 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     /** Reads the kind-specific store compound. */
     protected abstract void loadStoreFrom(NBTTagCompound store);
 
+    /** Writes the store part of the chunk tag; a large item vault overrides this with a file reference. */
+    protected void writeStoreToTag(NBTTagCompound tag) {
+        NBTTagCompound store = new NBTTagCompound();
+        saveStoreTo(store);
+        tag.setTag("store", store);
+    }
+
+    /** Reads the store part of the chunk tag; a large item vault overrides this with a file reference. */
+    protected void readStoreFromTag(NBTTagCompound tag) {
+        if (tag != null && tag.hasKey("store")) {
+            loadStoreFrom(tag.getCompoundTag("store"));
+        }
+    }
+
+    /** Releases any per-world claim on external content when this tile entity goes away. */
+    protected void releaseStoreClaim() {}
+
+    /** True when the store is unreadable; the tile refuses work and never deletes the file. */
+    public boolean storeDamaged() {
+        return false;
+    }
+
     /** Called whenever content changed; no per-tick work. */
     protected void onStoreChanged() {
         recomputeFill();
@@ -114,6 +136,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     @Override
     public void invalidate() {
         super.invalidate();
+        releaseStoreClaim();
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
@@ -122,6 +145,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     @Override
     public void onChunkUnload() {
         super.onChunkUnload();
+        releaseStoreClaim();
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
@@ -205,9 +229,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         // first of all: a store that is filled with the size of a smaller tier would cut off what does not fit
         readTier(tag);
         state.load(tag.getCompoundTag("Connector"));
-        if (tag.hasKey("store")) {
-            loadStoreFrom(tag.getCompoundTag("store"));
-        }
+        readStoreFromTag(tag);
         recomputeFill();
         if (worldObj != null && !worldObj.isRemote) {
             updateFillMetadata();
@@ -229,9 +251,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         state.save(stateTag);
         tag.setTag("Connector", stateTag);
         if (includeStore) {
-            NBTTagCompound store = new NBTTagCompound();
-            saveStoreTo(store);
-            tag.setTag("store", store);
+            writeStoreToTag(tag);
         }
     }
 

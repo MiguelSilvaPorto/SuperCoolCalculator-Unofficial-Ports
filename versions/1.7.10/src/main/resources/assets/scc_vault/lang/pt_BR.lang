@@ -38,3 +38,4 @@ scc.msg.storage.drained=%s itens movidos para a rede.
 scc.msg.storage.drained.none=Nada foi movido - ou está vazio, ou o resto da rede está cheio.
 scc.msg.storage.drained.fluid=%s mB movidos para a rede.
 scc.msg.storage.drained.energy=%s FE movidos para a rede.
+scc.vault.damaged=O arquivo deste cofre está danificado. O cofre recusa trabalho para não perder nada; verifique a pasta scc_vault do mundo.
