@@ -96,7 +96,8 @@ public final class ProcessingOrderJob {
             }
             Map<ItemKey, Long> outputs = new LinkedHashMap<ItemKey, Long>();
             long times = step.getTimes();
-            addCount(outputs, outputKey, (long) outputStack.stackSize * times);
+            // What a run takes of its own output is not in the used items, so only the gain is new.
+            addCount(outputs, outputKey, recipe.netGainPerRun() * times);
             for (ItemStack leftover : recipe.getLeftovers()) {
                 if (leftover != null && leftover.stackSize > 0 && leftover.getItem() != null) {
                     ItemKey key = ItemKey.of(leftover);

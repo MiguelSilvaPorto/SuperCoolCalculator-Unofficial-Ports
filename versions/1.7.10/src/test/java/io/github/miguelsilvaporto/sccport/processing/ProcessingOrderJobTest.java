@@ -496,4 +496,53 @@ class ProcessingOrderJobTest {
         assertEquals(3L, runs[0]);
         assertEquals(2L, runs[1]);
     }
+
+    /** Report 180: "1 A and 8 B give 4 A" gains three; the A that goes in must not be given back twice. */
+    @Test
+    void tableStepThatUsesItsOwnResultCreditsOnlyTheGainInAnOrderWithMachineSteps() {
+        Item ingot = item("ingot");
+        Item plate = item("plate");
+        Item product = item("product");
+        TaughtRecipe press = pressRecipe(ingot, plate);
+        List<Ingredient> ingredients = new ArrayList<Ingredient>();
+        ingredients.add(Ingredient.of(stack(product, 1)));
+        for (int i = 0; i < 8; i++) {
+            ingredients.add(Ingredient.of(stack(plate, 1)));
+        }
+        final CraftRecipe table = CraftRecipe.of(stack(product, 4), ingredients);
+        final ItemKey made = key(product);
+        RecipeSource tables = output -> made.equals(output) ? Collections.singletonList(table)
+            : Collections.<CraftRecipe>emptyList();
+        CraftPlan plan = CraftPlanner.plan(
+            stack(product, 1),
+            6,
+            Collections.singletonMap(key(ingot), 16L),
+            new MachineRecipeSource(tables, Collections.singletonList(press)),
+            FluidStore.empty(),
+            FluidOption.AUTO,
+            Collections.<ItemKey>emptyList(),
+            Collections.singletonMap(made, 1L),
+            Collections.<ItemKey>emptySet());
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+
+        FakeHost host = new FakeHost();
+        host.storage.put(ingot, 16);
+        host.storage.put(product, 1);
+        FakeMachine machine = new FakeMachine("m1", "test:press").attach(press, 1);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+        ProcessingOrderJob job = ProcessingOrderJob.create(9L, 10, 64, 0, "player", plan);
+        assertTrue(job.begin(host));
+        for (int i = 0; i < 400 && !job.isFinished(); i++) {
+            job.tick(host);
+            machine.tick();
+            if (i == 20) {
+                job = ProcessingOrderJob.readFromNBT(job.writeToNBT());
+            }
+        }
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(7L, host.storage.count(made), "one before, two runs that gain three each");
+        assertEquals(0L, host.storage.count(key(ingot)));
+        assertEquals(0L, host.storage.count(key(plate)));
+        assertEquals(7L, host.storage.total(), "nothing else appears");
+    }
 }
