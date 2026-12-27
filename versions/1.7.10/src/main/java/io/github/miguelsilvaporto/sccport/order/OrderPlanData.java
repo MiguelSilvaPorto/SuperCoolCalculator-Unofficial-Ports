@@ -221,6 +221,7 @@ public final class OrderPlanData {
     private final int amount;
     private final Kind kind;
     private final boolean possible;
+    private final boolean pinned;
     private final String reasonKey;
     private final List<Material> materials;
     private final List<Taken> taken;
@@ -256,11 +257,35 @@ public final class OrderPlanData {
     private OrderPlanData(int nonce, ItemKey target, int amount, Kind kind, boolean possible, String reasonKey,
         List<Material> materials, List<Taken> taken, List<ItemAmount> missingItems, List<FluidAmount> missingFluids,
         List<Step> steps, List<Tool> tools, List<FluidAmount> fluidsUsed, int maxAmount, int[] omitted) {
+        this(
+            nonce,
+            target,
+            amount,
+            kind,
+            possible,
+            false,
+            reasonKey,
+            materials,
+            taken,
+            missingItems,
+            missingFluids,
+            steps,
+            tools,
+            fluidsUsed,
+            maxAmount,
+            omitted);
+    }
+
+    private OrderPlanData(int nonce, ItemKey target, int amount, Kind kind, boolean possible, boolean pinned,
+        String reasonKey, List<Material> materials, List<Taken> taken, List<ItemAmount> missingItems,
+        List<FluidAmount> missingFluids, List<Step> steps, List<Tool> tools, List<FluidAmount> fluidsUsed,
+        int maxAmount, int[] omitted) {
         this.nonce = nonce;
         this.target = target;
         this.amount = amount;
         this.kind = kind == null ? Kind.PLAN : kind;
         this.possible = possible;
+        this.pinned = pinned;
         this.reasonKey = reasonKey;
         this.materials = immutable(materials);
         this.taken = immutable(taken);
@@ -303,12 +328,36 @@ public final class OrderPlanData {
         String reasonKey, List<Material> materials, List<Taken> taken, List<ItemAmount> missingItems,
         List<FluidAmount> missingFluids, List<Step> steps, List<Tool> tools, List<FluidAmount> fluidsUsed,
         int maxAmount, int[] omitted) {
+        return createDecoded(
+            nonce,
+            target,
+            amount,
+            kind,
+            possible,
+            false,
+            reasonKey,
+            materials,
+            taken,
+            missingItems,
+            missingFluids,
+            steps,
+            tools,
+            fluidsUsed,
+            maxAmount,
+            omitted);
+    }
+
+    static OrderPlanData createDecoded(int nonce, ItemKey target, int amount, Kind kind, boolean possible,
+        boolean pinned, String reasonKey, List<Material> materials, List<Taken> taken, List<ItemAmount> missingItems,
+        List<FluidAmount> missingFluids, List<Step> steps, List<Tool> tools, List<FluidAmount> fluidsUsed,
+        int maxAmount, int[] omitted) {
         return new OrderPlanData(
             nonce,
             target,
             amount,
             kind,
             possible,
+            pinned,
             reasonKey,
             materials,
             taken,
@@ -403,6 +452,11 @@ public final class OrderPlanData {
      */
     public static OrderPlanData fromPlan(CraftPlan plan, Map<ItemKey, Long> liveStock, Map<ItemKey, Long> planningStock,
         ItemKey target, int amount, int nonce) {
+        return fromPlan(plan, liveStock, planningStock, target, amount, nonce, false);
+    }
+
+    public static OrderPlanData fromPlan(CraftPlan plan, Map<ItemKey, Long> liveStock, Map<ItemKey, Long> planningStock,
+        ItemKey target, int amount, int nonce, boolean pinned) {
         if (plan == null) {
             return failed(nonce, target, amount, OrderKeys.REASON_FAILED);
         }
@@ -510,6 +564,7 @@ public final class OrderPlanData {
             amount,
             Kind.PLAN,
             plan.isPossible(),
+            pinned,
             reason,
             materials,
             taken,
@@ -518,6 +573,7 @@ public final class OrderPlanData {
             steps,
             tools,
             fluidsUsed,
+            0,
             new int[LIST_COUNT]);
     }
 
@@ -659,6 +715,7 @@ public final class OrderPlanData {
             amount,
             kind,
             possible,
+            pinned,
             reasonKey,
             cut(materials, safe[LIST_MATERIALS]),
             cut(taken, safe[LIST_TAKEN]),
@@ -711,6 +768,11 @@ public final class OrderPlanData {
 
     public boolean isPossible() {
         return possible;
+    }
+
+    /** True when the plan is impossible and pinned choices are involved (original missing.pinned hint). */
+    public boolean isPinned() {
+        return pinned;
     }
 
     public String getReasonKey() {

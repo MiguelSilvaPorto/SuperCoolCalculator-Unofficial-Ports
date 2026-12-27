@@ -15,6 +15,9 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterProxy;
+import io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor;
+import io.github.miguelsilvaporto.sccport.distributor.DistributorConfig;
+import io.github.miguelsilvaporto.sccport.distributor.TileEntityStellarDistributor;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.terminal.BlockCraftingTerminal;
@@ -179,6 +182,9 @@ public final class ControllerHooks {
         if (block instanceof BlockStorageTerminal) {
             return 100;
         }
+        if (block instanceof BlockStellarDistributor) {
+            return DistributorConfig.baseCost();
+        }
         return 0;
     }
 
@@ -189,6 +195,10 @@ public final class ControllerHooks {
     public static int rawCost(Block block, TileEntity tile) {
         if (block instanceof BlockCalculationCrafter) {
             return CrafterProxy.rawCost((BlockCalculationCrafter) block, tile);
+        }
+        if (block instanceof BlockStellarDistributor) {
+            return tile instanceof TileEntityStellarDistributor ? ((TileEntityStellarDistributor) tile).powerCost()
+                : DistributorConfig.baseCost();
         }
         if (block instanceof BlockNetworkAntenna && tile instanceof TileEntityNetworkAntenna) {
             return ((TileEntityNetworkAntenna) tile).powerCostHundredths();

@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 import net.minecraft.item.Item;
 
@@ -60,6 +63,32 @@ class OrderMaxPlannerTest {
         OrderMaxPlanner.Result result = OrderMaxPlanner
             .evaluate(stack(target, 1), stock(stack(base, 2000000)), source, FluidStore.empty(), FluidOption.AUTO);
         assertEquals(OrderLimits.MAX_AMOUNT, result.getMaxAmount());
+    }
+
+    @Test
+    void maxSearchChecksTheCancellationTokenBetweenProbes() {
+        Item target = resolver.item();
+        Item base = resolver.item();
+        OrderTestSupport.TestRecipeSource source = new OrderTestSupport.TestRecipeSource();
+        source.add(recipe(stack(target, 1), stack(base, 1)));
+        final AtomicInteger checks = new AtomicInteger();
+        BooleanSupplier cancelled = new BooleanSupplier() {
+
+            @Override
+            public boolean getAsBoolean() {
+                return checks.incrementAndGet() > 2;
+            }
+        };
+        org.junit.jupiter.api.Assertions.assertThrows(
+            CancellationException.class,
+            () -> OrderMaxPlanner.evaluate(
+                stack(target, 1),
+                stock(stack(base, 100)),
+                source,
+                FluidStore.empty(),
+                FluidOption.AUTO,
+                cancelled));
+        org.junit.jupiter.api.Assertions.assertTrue(checks.get() >= 3);
     }
 
     @Test

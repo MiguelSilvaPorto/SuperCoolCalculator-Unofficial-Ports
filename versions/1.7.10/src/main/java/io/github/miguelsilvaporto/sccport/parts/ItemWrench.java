@@ -18,6 +18,9 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 
 public class ItemWrench extends Item {
 
+    /** Client world time of the last use; the item renderer plays the spin frames around it. */
+    public static long spinTick = Long.MIN_VALUE;
+
     public ItemWrench() {
         setMaxStackSize(1);
         setUnlocalizedName("wrench");
@@ -29,6 +32,9 @@ public class ItemWrench extends Item {
         float hitX, float hitY, float hitZ) {
         if (stack == null || player == null || world == null) {
             return false;
+        }
+        if (world.isRemote) {
+            spinTick = world.getTotalWorldTime();
         }
         Block block = world.getBlock(x, y, z);
         if (player.isSneaking()) {

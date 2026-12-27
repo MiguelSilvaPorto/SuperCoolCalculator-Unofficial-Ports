@@ -438,7 +438,7 @@ class CraftToolTest {
         assertNotNull(result.getReason());
         assertTrue(
             result.getReason()
-                .contains("no space"));
+                .contains("scc.craft.msg.no_space_item"));
         for (int i = 0; i < before.length; i++) {
             CraftTestUtil.assertStackEquals(before[i], inventory.snapshot()[i]);
         }
@@ -521,9 +521,15 @@ class CraftToolTest {
             .plan(stack(out, 1), 10000L, stock(stack(base, 10000), stack(material, 100)), source);
         assertTrue(plan.isPossible(), String.valueOf(plan.getProblem()));
         assertEquals(
-            101,
+            2,
             plan.getSteps()
-                .size());
+                .size(),
+            "one batched tool craft step and one target step");
+        assertEquals(
+            100L,
+            plan.getSteps()
+                .get(0)
+                .getTimes());
         ToolSummary summary = plan.getTools()
             .get(0);
         assertEquals(10000L, summary.getUsesNeeded());
@@ -551,16 +557,25 @@ class CraftToolTest {
 
     @Test
     void stepLimitIsReportedInsteadOfHanging() {
-        Item tool = new TestItems.DamageToolItem(1);
-        Item material = TestItems.item();
+        // One craft step per intermediate would exceed the step cap before the target is reached.
         Item base = TestItems.item();
         Item out = TestItems.item();
+        int intermediates = CraftPlanner.MAX_STEPS + 10;
         TestRecipeSource source = new TestRecipeSource();
-        source.add(recipe(new ItemStack(tool, 1, 0), stack(material, 1)))
-            .add(recipe(stack(out, 1), stack(base, 1), new ItemStack(tool, 1, 0)));
-        long crafts = CraftPlanner.MAX_STEPS + 5L;
-        CraftPlan plan = CraftPlanner
-            .plan(stack(out, 1), crafts, stock(stack(base, (int) crafts), stack(material, (int) crafts)), source);
+        ItemStack[] ingredients = new ItemStack[intermediates];
+        int baseCount = 0;
+        for (int i = 0; i < intermediates; i++) {
+            Item intermediate = TestItems.item();
+            source.add(recipe(stack(intermediate, 1), stack(base, 1)));
+            ingredients[i] = stack(intermediate, 1);
+            baseCount++;
+        }
+        Ingredient[] slots = new Ingredient[ingredients.length];
+        for (int i = 0; i < ingredients.length; i++) {
+            slots[i] = Ingredient.of(ingredients[i]);
+        }
+        source.add(CraftRecipe.of(stack(out, 1), slots));
+        CraftPlan plan = CraftPlanner.plan(stack(out, 1), 1L, stock(stack(base, baseCount)), source);
         assertFalse(plan.isPossible());
         assertEquals(PlanProblem.STEP_LIMIT, plan.getProblem());
         assertTrue(plan.isLimitReached());

@@ -35,11 +35,31 @@ public final class EnergyPolicy {
         NO
     }
 
+    /** 1.7.10 has no block tags: players and pack makers sort a block or a whole mod here. */
+    public enum ClassRule {
+        AUTO,
+        MACHINE,
+        BATTERY,
+        NEVER
+    }
+
     private final Map<String, BatteryChoice> blockBattery = new LinkedHashMap<String, BatteryChoice>();
     private final Map<String, BatteryChoice> typeBattery = new LinkedHashMap<String, BatteryChoice>();
     private final Map<String, FeedMode> blockFeed = new LinkedHashMap<String, FeedMode>();
     private final Map<String, FeedMode> typeFeed = new LinkedHashMap<String, FeedMode>();
+    private final Map<String, ClassRule> blockClass = new LinkedHashMap<String, ClassRule>();
+    private final Map<String, ClassRule> typeClass = new LinkedHashMap<String, ClassRule>();
+    private final Map<String, ClassRule> modClass = new LinkedHashMap<String, ClassRule>();
     private final Set<String> linked = new LinkedHashSet<String>();
+    private long revision;
+
+    public long revision() {
+        return revision;
+    }
+
+    private void changed() {
+        revision++;
+    }
 
     public void setBatteryForBlock(String blockKey, BatteryChoice choice) {
         if (blockKey == null) {
@@ -50,6 +70,7 @@ public final class EnergyPolicy {
         } else {
             blockBattery.put(blockKey, choice);
         }
+        changed();
     }
 
     public void setBatteryForType(String typeKey, BatteryChoice choice) {
@@ -61,6 +82,7 @@ public final class EnergyPolicy {
         } else {
             typeBattery.put(typeKey, choice);
         }
+        changed();
     }
 
     public void setFeedForBlock(String blockKey, FeedMode mode) {
@@ -72,6 +94,7 @@ public final class EnergyPolicy {
         } else {
             blockFeed.put(blockKey, mode);
         }
+        changed();
     }
 
     public void setFeedForType(String typeKey, FeedMode mode) {
@@ -83,6 +106,60 @@ public final class EnergyPolicy {
         } else {
             typeFeed.put(typeKey, mode);
         }
+        changed();
+    }
+
+    public void setClassRuleForBlock(String blockKey, ClassRule rule) {
+        putRule(blockClass, blockKey, rule);
+    }
+
+    public void setClassRuleForType(String typeKey, ClassRule rule) {
+        putRule(typeClass, typeKey, rule);
+    }
+
+    public void setClassRuleForMod(String modKey, ClassRule rule) {
+        putRule(modClass, modKey, rule);
+    }
+
+    private void putRule(Map<String, ClassRule> map, String key, ClassRule rule) {
+        if (key == null) {
+            return;
+        }
+        if (rule == null || rule == ClassRule.AUTO) {
+            map.remove(key);
+        } else {
+            map.put(key, rule);
+        }
+        changed();
+    }
+
+    /** Block rule first, then the block type, then the mod rule, then AUTO. */
+    public ClassRule classRule(String blockKey, String typeKey, String modKey) {
+        if (blockKey != null && blockClass.containsKey(blockKey)) {
+            return blockClass.get(blockKey);
+        }
+        if (typeKey != null && typeClass.containsKey(typeKey)) {
+            return typeClass.get(typeKey);
+        }
+        if (modKey != null && modClass.containsKey(modKey)) {
+            return modClass.get(modKey);
+        }
+        return ClassRule.AUTO;
+    }
+
+    public Map<String, ClassRule> blockClassRules() {
+        return new LinkedHashMap<String, ClassRule>(blockClass);
+    }
+
+    public Map<String, ClassRule> modClassRules() {
+        return new LinkedHashMap<String, ClassRule>(modClass);
+    }
+
+    public void clearClassRules() {
+        blockClass.clear();
+        typeClass.clear();
+        modClass.clear();
+        changed();
     }
 
     public void setLinked(String blockKey, boolean value) {
@@ -94,6 +171,7 @@ public final class EnergyPolicy {
         } else {
             linked.remove(blockKey);
         }
+        changed();
     }
 
     public BatteryChoice batteryChoice(String blockKey, String typeKey) {

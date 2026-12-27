@@ -157,6 +157,10 @@ final class RecipeCacheFile {
     }
 
     static PreparedRecipe decodeEntry(byte[] payload, ItemNames names) throws IOException {
+        return decodeEntry(payload, names, null);
+    }
+
+    static PreparedRecipe decodeEntry(byte[] payload, ItemNames names, String id) throws IOException {
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(payload));
         boolean present = in.readBoolean();
         if (!present) {
@@ -200,7 +204,7 @@ final class RecipeCacheFile {
             if (in.available() != 0) {
                 throw new IOException("trailing bytes in recipe entry");
             }
-            return new PreparedRecipe(CraftRecipe.restore(output, ingredients, leftovers));
+            return new PreparedRecipe(CraftRecipe.restore(output, ingredients, leftovers, id));
         } catch (IllegalArgumentException e) {
             throw new IOException("invalid cached recipe", e);
         } catch (IllegalStateException e) {

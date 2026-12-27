@@ -23,6 +23,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingActionMessage;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorLayout;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorMenu;
@@ -195,12 +196,13 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private String message() {
         ProcessingClientState.Snapshot state = snapshot();
         if (state != null) {
-            return state.message() == null ? "" : state.message();
+            return Localized.translate(state.message() == null ? "" : state.message());
         }
         TileEntityProcessingCalculator tile = clientTile();
         return tile == null ? ""
-            : tile.engine()
-                .message();
+            : Localized.translate(
+                tile.engine()
+                    .message());
     }
 
     private String machineName() {
@@ -926,10 +928,10 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 int y = top + RECIPE_Y;
                 SccGui.slot(x, y);
                 if (selectedSlot == slot) {
-                    SccGui.rect(x, y, x + 18, y + 1, SccGui.ACCENT);
-                    SccGui.rect(x, y + 17, x + 18, y + 18, SccGui.ACCENT);
-                    SccGui.rect(x, y, x + 1, y + 18, SccGui.ACCENT);
-                    SccGui.rect(x + 17, y, x + 18, y + 18, SccGui.ACCENT);
+                    SccGui.rectAmongItems(x, y, x + 18, y + 1, SccGui.ACCENT);
+                    SccGui.rectAmongItems(x, y + 17, x + 18, y + 18, SccGui.ACCENT);
+                    SccGui.rectAmongItems(x, y, x + 1, y + 18, SccGui.ACCENT);
+                    SccGui.rectAmongItems(x + 17, y, x + 18, y + 18, SccGui.ACCENT);
                 }
                 TaughtRecipe recipe = book == null ? null : book.get(slot);
                 if (recipe == null) {
@@ -946,11 +948,11 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 }
                 if (!recipe.fluidIngredients()
                     .isEmpty()) {
-                    SccGui.rect(x + 1, y + 15, x + 5, y + 17, SccGui.BADGE_FLUID);
+                    SccGui.rectAmongItems(x + 1, y + 15, x + 5, y + 17, SccGui.BADGE_FLUID);
                 }
                 if (!recipe.byproducts()
                     .isEmpty()) {
-                    SccGui.rect(x + 13, y + 15, x + 17, y + 17, SccGui.BASE_COLOR);
+                    SccGui.rectAmongItems(x + 13, y + 15, x + 17, y + 17, SccGui.BASE_COLOR);
                 }
             }
         } finally {
@@ -1030,8 +1032,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 SccGui.inset(left + 130, y + 1, 16, 16);
                 SccGui.glyph("category", left + 132, y + 3, 12, 12, SccGui.ACCENT);
                 SccGui.inset(left + 148, y + 1, 16, 16);
-                SccGui.rect(left + 152, y + 5, left + 160, y + 6, SccGui.BAD);
-                SccGui.rect(left + 152, y + 9, left + 160, y + 10, SccGui.BAD);
+                SccGui.rectAmongItems(left + 152, y + 5, left + 160, y + 6, SccGui.BAD);
+                SccGui.rectAmongItems(left + 152, y + 9, left + 160, y + 10, SccGui.BAD);
             }
             SccGui.inset(
                 left + ProcessingCalculatorLayout.PATTERN_NEW_X,

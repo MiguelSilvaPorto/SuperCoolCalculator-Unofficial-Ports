@@ -732,7 +732,7 @@ class GregTechCircuitTest {
         MachineTarget crateOnly = TestMultiTarget.wrap(onlyCrafting, "only-crafting");
         String refusal = crateOnly.refusal(recipe);
         assertNotNull(refusal);
-        assertTrue(refusal.contains("no input bus"), refusal);
+        assertTrue(refusal.contains("no_input_bus") || refusal.contains("no input bus"), refusal);
 
         // A real-slot input bus receives and returns the actual circuit item.
         FakeMultiTile realTile = new FakeMultiTile();

@@ -14,22 +14,29 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.config.Configuration;
 
+import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterBlocks;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNames;
+import io.github.miguelsilvaporto.sccport.distributor.DistributorBlocks;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 import io.github.miguelsilvaporto.sccport.gear.StellarModuleItem;
+import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
+import io.github.miguelsilvaporto.sccport.tier.StorageTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
+import io.github.miguelsilvaporto.sccport.vault.VaultKind;
+import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 
 /**
  * Forging reactions (the Star Forge table) and crafting-table recipes of the Star Forge package,
- * translated from Super Cool Calculator 1.7.3 recipe JSON files (MIT, XxRonaldxX). The 51 forging
+ * translated from Super Cool Calculator 1.7.3 recipe JSON files (MIT, XxRonaldxX). The 93 forging
  * rows implemented here are every reaction whose result item exists in this branch (including the
- * 17 Calculation Crafter rows); the other rows stay documented in
- * {@code docs/research/star-forge.md}.
+ * 17 Calculation Crafter rows, the 25 machine/storage tier steps, the 5 Stellar Distributor tiers
+ * and the Big and Huge Sky Harvester cores); the other rows stay documented in
+ * {@code docs/research/star-forge.md} and {@code docs/research/nei-pages.md}.
  */
 public final class ForgeRecipes {
 
@@ -65,7 +72,10 @@ public final class ForgeRecipes {
         public Item lensNeutron;
         public Item lensSingularity;
         public Item skyHarvester;
+        public Item bigSkyHarvester;
+        public Item hugeSkyHarvester;
         public Item harvesterMast;
+        public Item harvesterMirror;
         public Item quarryBasic;
         public Item quarryRed;
         public Item quarryYellow;
@@ -82,6 +92,7 @@ public final class ForgeRecipes {
         public Item cardFilter;
         public Item starChart;
         public Item surveyTool;
+        public Item starShield;
 
         public GameItems(Item cable, Item starForge, Item starForgeFrame, Item focusPylon, Item starAnvil, Item drill,
             Item blade, Item bow, Item exoHelmet, Item exoChest, Item exoLegs, Item exoBoots) {
@@ -120,7 +131,10 @@ public final class ForgeRecipes {
             items.lensNeutron = Sky.lens(SccTier.NEUTRON_STAR);
             items.lensSingularity = Sky.lens(SccTier.SINGULARITY);
             items.skyHarvester = skyBlockItem(Sky.SKY_HARVESTER);
+            items.bigSkyHarvester = skyBlockItem(Sky.BIG_SKY_HARVESTER);
+            items.hugeSkyHarvester = skyBlockItem(Sky.HUGE_SKY_HARVESTER);
             items.harvesterMast = skyBlockItem(Sky.HARVESTER_MAST);
+            items.harvesterMirror = skyBlockItem(Sky.HARVESTER_MIRROR);
             items.quarryBasic = skyBlockItem(Sky.STAR_QUARRIES[SccTier.BASIC.ordinal()]);
             items.quarryRed = skyBlockItem(Sky.STAR_QUARRIES[SccTier.RED_DWARF.ordinal()]);
             items.quarryYellow = skyBlockItem(Sky.STAR_QUARRIES[SccTier.YELLOW_STAR.ordinal()]);
@@ -137,6 +151,7 @@ public final class ForgeRecipes {
             items.cardFilter = Sky.CARDS[io.github.miguelsilvaporto.sccport.sky.QuarryCardItem.Kind.FILTER.ordinal()];
             items.starChart = Sky.STAR_CHART;
             items.surveyTool = Sky.QUARRY_SURVEY_TOOL;
+            items.starShield = Gear.SHIELD;
             return items;
         }
     }
@@ -615,6 +630,32 @@ public final class ForgeRecipes {
                 SccTier.SINGULARITY,
                 ForgeRecipe.Event.COLLAPSE));
 
+        Item skyHarvester = skyBlockItem(Sky.SKY_HARVESTER);
+        Item bigSkyHarvester = skyBlockItem(Sky.BIG_SKY_HARVESTER);
+        Item hugeSkyHarvester = skyBlockItem(Sky.HUGE_SKY_HARVESTER);
+        list.add(
+            recipe(
+                "big_sky_harvester",
+                ForgeIngredient.item("scc:sky_harvester", skyHarvester),
+                1,
+                matter(ForgeMaterials.RED_DWARF_EMBER),
+                8,
+                new ItemStack(bigSkyHarvester, 1),
+                60000L,
+                SccTier.RED_DWARF,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "huge_sky_harvester",
+                ForgeIngredient.item("scc:big_sky_harvester", bigSkyHarvester),
+                1,
+                matter(ForgeMaterials.BLUE_PLASMA),
+                8,
+                new ItemStack(hugeSkyHarvester, 1),
+                400000L,
+                SccTier.BLUE_GIANT,
+                ForgeRecipe.Event.NORMAL));
+
         Item quarryBasic = skyBlockItem(Sky.STAR_QUARRIES[SccTier.BASIC.ordinal()]);
         Item quarryRed = skyBlockItem(Sky.STAR_QUARRIES[SccTier.RED_DWARF.ordinal()]);
         Item quarryYellow = skyBlockItem(Sky.STAR_QUARRIES[SccTier.YELLOW_STAR.ordinal()]);
@@ -677,8 +718,103 @@ public final class ForgeRecipes {
                 SccTier.SINGULARITY,
                 ForgeRecipe.Event.COLLAPSE));
 
+        appendDistributorForging(list);
         appendCrafterForging(list);
+        appendMachineTierForging(list);
         return list;
+    }
+
+    private static void appendMachineTierForging(List<ForgeRecipe> list) {
+        SccTier[] targets = { SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT, SccTier.NEUTRON_STAR,
+            SccTier.SINGULARITY };
+        Item[] matters = { ForgeMaterials.RED_DWARF_EMBER, ForgeMaterials.SUN_CORE, ForgeMaterials.BLUE_PLASMA,
+            ForgeMaterials.NEUTRONIUM, ForgeMaterials.DARK_MATTER };
+        int[] matterCounts = { 2, 2, 2, 2, 4 };
+        long[] energies = { 20000L, 80000L, 320000L, 1280000L, 5120000L };
+        ForgeRecipe.Event[] events = { ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL,
+            ForgeRecipe.Event.SUPERNOVA, ForgeRecipe.Event.COLLAPSE };
+        String[] families = { "processing_calculator", "transfer_calculator", "item_storage", "fluid_storage",
+            "energy_storage" };
+        for (String family : families) {
+            SccTier previous = SccTier.BASIC;
+            for (int i = 0; i < targets.length; i++) {
+                SccTier target = targets[i];
+                Item input = machineItem(family, previous);
+                Item output = machineItem(family, target);
+                String inputName = previous == SccTier.BASIC ? family : family + "_" + previous.id();
+                list.add(
+                    recipe(
+                        family + "_" + target.id(),
+                        our(inputName, input),
+                        1,
+                        matter(matters[i]),
+                        matterCounts[i],
+                        new ItemStack(output, 1),
+                        energies[i],
+                        target,
+                        events[i]));
+                previous = target;
+            }
+        }
+    }
+
+    private static Item machineItem(String family, SccTier tier) {
+        String key = family + ":" + tier.id();
+        Item item = null;
+        try {
+            if ("processing_calculator".equals(family)) {
+                Block block = BlockProcessingCalculator.forTier(tier);
+                item = block == null ? null : Item.getItemFromBlock(block);
+            } else if ("transfer_calculator".equals(family)) {
+                Block block = BlockTransferCalculator.forTier(tier);
+                item = block == null ? null : Item.getItemFromBlock(block);
+            } else {
+                VaultKind kind = "item_storage".equals(family) ? VaultKind.ITEM
+                    : "fluid_storage".equals(family) ? VaultKind.FLUID : VaultKind.ENERGY;
+                Block block = VaultStorage.block(kind, StorageTier.values()[tier.ordinal()]);
+                item = block == null ? null : Item.getItemFromBlock(block);
+            }
+        } catch (Throwable ignored) {
+            item = null;
+        }
+        if (item != null) {
+            return item;
+        }
+        Item fallback = FALLBACK_CRAFTERS.get(key);
+        if (fallback == null) {
+            fallback = new Item();
+            FALLBACK_CRAFTERS.put(key, fallback);
+        }
+        return fallback;
+    }
+
+    private static void appendDistributorForging(List<ForgeRecipe> list) {
+        SccTier[] targets = { SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT, SccTier.NEUTRON_STAR,
+            SccTier.SINGULARITY };
+        SccTier[] inputs = { SccTier.BASIC, SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT,
+            SccTier.NEUTRON_STAR };
+        Item[] matters = { ForgeMaterials.RED_DWARF_EMBER, ForgeMaterials.SUN_CORE, ForgeMaterials.BLUE_PLASMA,
+            ForgeMaterials.NEUTRONIUM, ForgeMaterials.DARK_MATTER };
+        int[] matterCounts = { 2, 2, 2, 2, 4 };
+        long[] energies = { 20000L, 80000L, 320000L, 1280000L, 5120000L };
+        ForgeRecipe.Event[] events = { ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL,
+            ForgeRecipe.Event.SUPERNOVA, ForgeRecipe.Event.COLLAPSE };
+        for (int i = 0; i < targets.length; i++) {
+            String inputName = "stellar_distributor" + (inputs[i] == SccTier.BASIC ? "" : "_" + inputs[i].id());
+            Item input = DistributorBlocks.item(inputs[i]);
+            Item output = DistributorBlocks.item(targets[i]);
+            list.add(
+                recipe(
+                    "stellar_distributor_" + targets[i].id(),
+                    our(inputName, input),
+                    1,
+                    matter(matters[i]),
+                    matterCounts[i],
+                    new ItemStack(output, 1),
+                    energies[i],
+                    targets[i],
+                    events[i]));
+        }
     }
 
     private static void appendCrafterForging(List<ForgeRecipe> list) {
@@ -974,6 +1110,7 @@ public final class ForgeRecipes {
         Item lensBasic = items.lensBasic != null ? items.lensBasic : new Item();
         Item skyHarvester = items.skyHarvester != null ? items.skyHarvester : new Item();
         Item harvesterMast = items.harvesterMast != null ? items.harvesterMast : new Item();
+        Item harvesterMirror = items.harvesterMirror != null ? items.harvesterMirror : new Item();
         Item quarryBasic = items.quarryBasic != null ? items.quarryBasic : new Item();
         Item cardVoid = items.cardVoid != null ? items.cardVoid : new Item();
         Item cardSilk = items.cardSilk != null ? items.cardSilk : new Item();
@@ -985,6 +1122,7 @@ public final class ForgeRecipes {
         Item cardFilter = items.cardFilter != null ? items.cardFilter : new Item();
         Item starChart = items.starChart != null ? items.starChart : new Item();
         Item surveyTool = items.surveyTool != null ? items.surveyTool : new Item();
+        Item starShield = items.starShield != null ? items.starShield : new Item();
 
         List<ForgeCrafting.Definition> list = new ArrayList<ForgeCrafting.Definition>();
 
@@ -1147,6 +1285,22 @@ public final class ForgeRecipes {
             netheriteTool("leggings", Items.diamond_leggings));
         addExo(list, "stellar_exo_boots", new ItemStack(exoBoots, 1), netheriteTool("boots", Items.diamond_boots));
 
+        Map<Character, ForgeIngredient> shieldKey = new LinkedHashMap<Character, ForgeIngredient>();
+        shieldKey.put('G', vanilla("gold_ingot", Items.gold_ingot));
+        shieldKey.put('S', our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT));
+        shieldKey.put(
+            'H',
+            ForgeIngredient.compat(
+                "minecraft:shield",
+                null,
+                Items.iron_ingot,
+                "minecraft:shield",
+                "etfuturum:shield",
+                "battlegear2:shield"));
+        list.add(
+            ForgeCrafting
+                .shaped("star_shield", new ItemStack(starShield, 1), Arrays.asList("GSG", "GHG", " S "), shieldKey));
+
         Map<Character, ForgeIngredient> lensKey = new LinkedHashMap<Character, ForgeIngredient>();
         lensKey.put('A', amethystShard());
         lensKey.put('G', vanillaBlock("glass", Blocks.glass));
@@ -1173,6 +1327,18 @@ public final class ForgeRecipes {
         list.add(
             ForgeCrafting
                 .shaped("harvester_mast", new ItemStack(harvesterMast, 2), Arrays.asList("B", "L", "B"), mastKey));
+
+        Map<Character, ForgeIngredient> mirrorKey = new LinkedHashMap<Character, ForgeIngredient>();
+        mirrorKey.put('G', vanillaBlock("glass", Blocks.glass));
+        mirrorKey.put('I', vanilla("iron_ingot", Items.iron_ingot));
+        mirrorKey.put('E', matter(ForgeMaterials.RED_DWARF_EMBER));
+        mirrorKey.put('D', vanillaBlock("daylight_detector", Blocks.daylight_detector));
+        list.add(
+            ForgeCrafting.shaped(
+                "harvester_mirror",
+                new ItemStack(harvesterMirror, 4),
+                Arrays.asList("GGG", "IEI", "IDI"),
+                mirrorKey));
 
         Map<Character, ForgeIngredient> quarryKey = new LinkedHashMap<Character, ForgeIngredient>();
         quarryKey.put('G', vanilla("gold_ingot", Items.gold_ingot));

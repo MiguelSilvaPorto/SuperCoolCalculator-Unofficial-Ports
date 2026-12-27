@@ -37,6 +37,11 @@ public final class CrafterJobView {
         return result == null ? null : result.copy();
     }
 
+    /** Internal read-only stack for the renderer; callers must not modify it. */
+    public ItemStack renderStack() {
+        return result;
+    }
+
     public ItemKey resultKey() {
         return result == null ? null : ItemKey.of(result);
     }

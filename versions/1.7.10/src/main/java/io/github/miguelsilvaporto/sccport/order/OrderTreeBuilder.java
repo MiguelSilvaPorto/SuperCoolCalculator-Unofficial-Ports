@@ -1,0 +1,684 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Craft tree construction adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX) CraftTree:
+ * recursive nodes with target/craft/storage/missing kinds, ingredient choices, parts, repeats and
+ * a bounded wish tree when the planner reports missing materials. The port builds it on the
+ * server from the immutable plan and the recipe source so fixed choices are always honoured.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.order;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import net.minecraft.item.ItemStack;
+
+import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
+import io.github.miguelsilvaporto.sccport.craft.CraftStep;
+import io.github.miguelsilvaporto.sccport.craft.Ingredient;
+import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
+import io.github.miguelsilvaporto.sccport.craft.RecipeIdentity;
+import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
+/** Builds {@link OrderTreeData.Node} trees for preview, wish trees and fixed choices. */
+public final class OrderTreeBuilder {
+
+    public static final int MAX_DEPTH = 12;
+    public static final String NOTE_WISH = "scc.gui.tree.wish";
+    public static final String NOTE_PINNED = "scc.gui.order.missing.pinned";
+
+    private final RecipeSource source;
+    private final RecipeChoices choices;
+    private final CraftPlan plan;
+    private final Map<ItemKey, Long> stock;
+    private final Map<ItemKey, Long> missing;
+    private final Map<ItemKey, List<CraftStep>> stepsByOutput = new LinkedHashMap<ItemKey, List<CraftStep>>();
+    private final Set<ItemKey> expanded = new LinkedHashSet<ItemKey>();
+    private final boolean planPossible;
+    private int nodes;
+
+    private OrderTreeBuilder(RecipeSource source, RecipeChoices choices, CraftPlan plan, Map<ItemKey, Long> stock) {
+        this.source = source;
+        this.choices = choices == null ? RecipeChoices.NONE : choices;
+        this.plan = plan;
+        this.stock = stock == null ? Collections.<ItemKey, Long>emptyMap() : stock;
+        this.missing = plan == null ? Collections.<ItemKey, Long>emptyMap() : plan.getMissingItems();
+        this.planPossible = plan != null && plan.isPossible();
+        if (plan != null) {
+            for (CraftStep step : plan.getSteps()) {
+                if (step == null || step.getRecipe() == null) {
+                    continue;
+                }
+                ItemKey output = step.getRecipe()
+                    .getOutputKey();
+                if (output == null) {
+                    continue;
+                }
+                List<CraftStep> list = stepsByOutput.get(output);
+                if (list == null) {
+                    list = new ArrayList<CraftStep>(2);
+                    stepsByOutput.put(output, list);
+                }
+                list.add(step);
+            }
+        }
+    }
+
+    public static OrderTreeData build(int nonce, ItemStack targetStack, int amount, CraftPlan plan,
+        Map<ItemKey, Long> planningStock, RecipeSource source, RecipeChoices choices) {
+        ItemKey target = ItemKey.of(targetStack);
+        if (target == null || source == null) {
+            return OrderTreeData.failed(nonce, target, amount, OrderKeys.REASON_FAILED);
+        }
+        OrderTreeBuilder builder = new OrderTreeBuilder(source, choices, plan, planningStock);
+        OrderTreeData.Node root = builder.buildNode(target, Math.max(1, amount), true, false, null, false, false, 0);
+        if (root == null) {
+            return OrderTreeData.failed(nonce, target, amount, OrderKeys.REASON_FAILED);
+        }
+        root = builder.withRecipeCounts(root);
+        String note = null;
+        if (!builder.planPossible) {
+            boolean fixed = containsFixed(root) || builder.choices.fixedRecipe(target) != null;
+            note = fixed ? NOTE_PINNED : NOTE_WISH;
+        }
+        return OrderTreeData.tree(nonce, target, amount, root, note);
+    }
+
+    private OrderTreeData.Node withRecipeCounts(OrderTreeData.Node node) {
+        List<OrderTreeData.Node> children = new ArrayList<OrderTreeData.Node>(
+            node.getChildren()
+                .size());
+        for (OrderTreeData.Node child : node.getChildren()) {
+            children.add(withRecipeCounts(child));
+        }
+        int count = recipesFor(node.getItem()).size();
+        return new OrderTreeData.Node(
+            node.getItem(),
+            node.getAmount(),
+            node.getKind(),
+            node.getRecipeId(),
+            node.getMachineType(),
+            node.getRuns(),
+            count,
+            node.isTool(),
+            node.isFixedRecipe(),
+            node.isFixedIngredient(),
+            node.isFixedAny(),
+            node.getIngredientKey(),
+            node.getAcceptedCount(),
+            node.isRepeat(),
+            node.getPart(),
+            node.getParts(),
+            children,
+            node.getOmittedChildren());
+    }
+
+    private static boolean containsFixed(OrderTreeData.Node node) {
+        if (node == null) {
+            return false;
+        }
+        if (node.isFixed()) {
+            return true;
+        }
+        for (OrderTreeData.Node child : node.getChildren()) {
+            if (containsFixed(child)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private OrderTreeData.Node buildNode(ItemKey item, long amount, boolean root, boolean tool, String ingredientKey,
+        boolean fixedIngredient, boolean fixedAny, int depth) {
+        long safeAmount = Math.max(1L, amount);
+        if (item == null) {
+            return null;
+        }
+        if (nodes >= OrderLimits.MAX_TREE_NODES) {
+            return leaf(
+                item,
+                safeAmount,
+                OrderTreeData.NodeKind.MISSING,
+                tool,
+                ingredientKey,
+                fixedIngredient,
+                fixedAny,
+                0,
+                0,
+                0,
+                0);
+        }
+        nodes++;
+        List<CraftStep> steps = stepsByOutput.get(item);
+        if (steps != null && !steps.isEmpty()) {
+            return craftFromPlan(item, safeAmount, root, tool, ingredientKey, fixedIngredient, fixedAny, depth, steps);
+        }
+        if (planPossible) {
+            OrderTreeData.NodeKind kind;
+            if (missing.containsKey(item) && value(missing, item) > 0L) {
+                kind = OrderTreeData.NodeKind.MISSING;
+            } else {
+                kind = OrderTreeData.NodeKind.STORAGE;
+            }
+            String fixedId = choices.fixedRecipe(item);
+            boolean fixedRecipe = fixedId != null;
+            return new OrderTreeData.Node(
+                item,
+                safeAmount,
+                root ? (kind == OrderTreeData.NodeKind.MISSING ? OrderTreeData.NodeKind.MISSING
+                    : OrderTreeData.NodeKind.TARGET) : kind,
+                null,
+                null,
+                0L,
+                tool,
+                fixedRecipe,
+                fixedIngredient,
+                fixedAny,
+                ingredientKey,
+                0,
+                false,
+                0,
+                0,
+                Collections.<OrderTreeData.Node>emptyList(),
+                0);
+        }
+        return wishNode(item, safeAmount, root, tool, ingredientKey, fixedIngredient, fixedAny, depth);
+    }
+
+    private OrderTreeData.Node craftFromPlan(ItemKey item, long amount, boolean root, boolean tool,
+        String ingredientKey, boolean fixedIngredient, boolean fixedAny, int depth, List<CraftStep> steps) {
+        CraftStep first = steps.get(0);
+        CraftRecipe recipe = first.getRecipe();
+        if (recipe == null) {
+            return leaf(
+                item,
+                amount,
+                OrderTreeData.NodeKind.MISSING,
+                tool,
+                ingredientKey,
+                fixedIngredient,
+                fixedAny,
+                0,
+                0,
+                0,
+                0);
+        }
+        long totalRuns = 0L;
+        for (CraftStep step : steps) {
+            totalRuns = saturatedAdd(totalRuns, step.getTimes());
+        }
+        boolean repeat = !expanded.add(item);
+        String fixedId = choices.fixedRecipe(item);
+        boolean fixedRecipe = fixedId != null && fixedId.equals(recipe.getId());
+        OrderTreeData.NodeKind kind = root ? OrderTreeData.NodeKind.TARGET : OrderTreeData.NodeKind.CRAFT;
+        if (repeat || depth >= MAX_DEPTH) {
+            return new OrderTreeData.Node(
+                item,
+                amount,
+                kind,
+                recipe.getId(),
+                recipe.getMachineType(),
+                totalRuns,
+                tool,
+                fixedRecipe,
+                fixedIngredient,
+                fixedAny,
+                ingredientKey,
+                recipe.getIngredients()
+                    .size(),
+                repeat,
+                0,
+                0,
+                Collections.<OrderTreeData.Node>emptyList(),
+                recipe.getIngredients()
+                    .isEmpty() ? 0 : 1);
+        }
+        if (steps.size() > 1) {
+            List<OrderTreeData.Node> parts = new ArrayList<OrderTreeData.Node>(steps.size());
+            int partIndex = 0;
+            for (CraftStep step : steps) {
+                partIndex++;
+                CraftRecipe partRecipe = step.getRecipe();
+                if (partRecipe == null) {
+                    continue;
+                }
+                long partAmount = saturatedMultiply(Math.max(1L, partRecipe.getOutputCount()), step.getTimes());
+                List<OrderTreeData.Node> partChildren = buildRecipeChildren(
+                    partRecipe,
+                    step.getTimes(),
+                    step,
+                    depth + 1);
+                boolean partFixed = fixedId != null && fixedId.equals(partRecipe.getId());
+                parts.add(
+                    new OrderTreeData.Node(
+                        item,
+                        Math.max(1L, partAmount),
+                        OrderTreeData.NodeKind.CRAFT,
+                        partRecipe.getId(),
+                        partRecipe.getMachineType(),
+                        step.getTimes(),
+                        tool,
+                        partFixed,
+                        false,
+                        false,
+                        null,
+                        partRecipe.getIngredients()
+                            .size(),
+                        false,
+                        partIndex,
+                        steps.size(),
+                        partChildren,
+                        0));
+            }
+            return new OrderTreeData.Node(
+                item,
+                amount,
+                kind,
+                recipe.getId(),
+                recipe.getMachineType(),
+                totalRuns,
+                tool,
+                fixedRecipe,
+                fixedIngredient,
+                fixedAny,
+                ingredientKey,
+                recipe.getIngredients()
+                    .size(),
+                false,
+                0,
+                0,
+                parts,
+                0);
+        }
+        List<OrderTreeData.Node> children = buildRecipeChildren(recipe, first.getTimes(), first, depth + 1);
+        return new OrderTreeData.Node(
+            item,
+            amount,
+            kind,
+            recipe.getId(),
+            recipe.getMachineType(),
+            totalRuns,
+            tool,
+            fixedRecipe,
+            fixedIngredient,
+            fixedAny,
+            ingredientKey,
+            recipe.getIngredients()
+                .size(),
+            false,
+            0,
+            0,
+            children,
+            0);
+    }
+
+    private OrderTreeData.Node wishNode(ItemKey item, long amount, boolean root, boolean tool, String ingredientKey,
+        boolean fixedIngredient, boolean fixedAny, int depth) {
+        long have = value(stock, item);
+        String fixedId = choices.fixedRecipe(item);
+        CraftRecipe chosen = null;
+        boolean fixedRecipe = false;
+        if (fixedId != null) {
+            chosen = recipeWithId(item, fixedId);
+            if (chosen == null) {
+                // Fixed recipe gone: red missing line, never another recipe.
+                return new OrderTreeData.Node(
+                    item,
+                    amount,
+                    OrderTreeData.NodeKind.MISSING,
+                    null,
+                    null,
+                    0L,
+                    tool,
+                    true,
+                    fixedIngredient,
+                    fixedAny,
+                    ingredientKey,
+                    0,
+                    false,
+                    0,
+                    0,
+                    Collections.<OrderTreeData.Node>emptyList(),
+                    0);
+            }
+            fixedRecipe = true;
+        } else if (have >= amount) {
+            return new OrderTreeData.Node(
+                item,
+                amount,
+                root ? OrderTreeData.NodeKind.TARGET : OrderTreeData.NodeKind.STORAGE,
+                null,
+                null,
+                0L,
+                tool,
+                false,
+                fixedIngredient,
+                fixedAny,
+                ingredientKey,
+                0,
+                false,
+                0,
+                0,
+                Collections.<OrderTreeData.Node>emptyList(),
+                0);
+        } else {
+            chosen = pickWishRecipe(item);
+            if (chosen == null) {
+                return new OrderTreeData.Node(
+                    item,
+                    amount,
+                    root ? OrderTreeData.NodeKind.MISSING : OrderTreeData.NodeKind.MISSING,
+                    null,
+                    null,
+                    0L,
+                    tool,
+                    false,
+                    fixedIngredient,
+                    fixedAny,
+                    ingredientKey,
+                    0,
+                    false,
+                    0,
+                    0,
+                    Collections.<OrderTreeData.Node>emptyList(),
+                    0);
+            }
+        }
+        long runs = Math.max(1L, ceilDiv(amount, Math.max(1, chosen.getOutputCount())));
+        boolean repeat = !expanded.add(item);
+        OrderTreeData.NodeKind kind = root ? OrderTreeData.NodeKind.TARGET : OrderTreeData.NodeKind.CRAFT;
+        if (repeat || depth >= MAX_DEPTH) {
+            return new OrderTreeData.Node(
+                item,
+                amount,
+                kind,
+                chosen.getId(),
+                chosen.getMachineType(),
+                runs,
+                tool,
+                fixedRecipe,
+                fixedIngredient,
+                fixedAny,
+                ingredientKey,
+                chosen.getIngredients()
+                    .size(),
+                repeat,
+                0,
+                0,
+                Collections.<OrderTreeData.Node>emptyList(),
+                0);
+        }
+        List<OrderTreeData.Node> children = buildRecipeChildren(chosen, runs, null, depth + 1);
+        return new OrderTreeData.Node(
+            item,
+            amount,
+            kind,
+            chosen.getId(),
+            chosen.getMachineType(),
+            runs,
+            tool,
+            fixedRecipe,
+            fixedIngredient,
+            fixedAny,
+            ingredientKey,
+            chosen.getIngredients()
+                .size(),
+            false,
+            0,
+            0,
+            children,
+            0);
+    }
+
+    private List<OrderTreeData.Node> buildRecipeChildren(CraftRecipe recipe, long runs, CraftStep step, int depth) {
+        List<OrderTreeData.Node> children = new ArrayList<OrderTreeData.Node>();
+        int omitted = 0;
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            if (recipe.isMachineRecipe() && recipe.isSelfConsuming()
+                && containsItem(ingredient, recipe.getOutputKey())) {
+                continue;
+            }
+            if (nodes >= OrderLimits.MAX_TREE_NODES) {
+                omitted++;
+                continue;
+            }
+            OrderTreeData.Node child = ingredientNode(ingredient, false, runs, step, depth);
+            if (child != null) {
+                children.add(child);
+            }
+        }
+        for (Ingredient toolIngredient : recipe.getTools()) {
+            if (nodes >= OrderLimits.MAX_TREE_NODES) {
+                omitted++;
+                continue;
+            }
+            OrderTreeData.Node child = ingredientNode(toolIngredient, true, 1L, step, depth);
+            if (child != null) {
+                children.add(child);
+            }
+        }
+        return children;
+    }
+
+    private OrderTreeData.Node ingredientNode(Ingredient ingredient, boolean tool, long runs, CraftStep step,
+        int depth) {
+        String ingredientKey = RecipeIdentity.ingredientKey(ingredient);
+        RecipeChoices.IngredientChoice fixed = choices.fixedIngredientKey(ingredientKey);
+        boolean fixedIngredient = fixed != null;
+        boolean fixedAny = fixed != null && fixed.isAny();
+        ItemKey chosen;
+        if (fixed != null && fixed.isItem()) {
+            chosen = fixed.getItem();
+        } else {
+            chosen = pickIngredientItem(ingredient, step);
+        }
+        if (chosen == null) {
+            return null;
+        }
+        int acceptedCount = ingredient.getAccepted()
+            .size();
+        long amount = Math.max(1L, runs);
+        if (fixedIngredient && !fixedAny && !containsItem(ingredient, chosen)) {
+            return new OrderTreeData.Node(
+                chosen,
+                amount,
+                OrderTreeData.NodeKind.MISSING,
+                null,
+                null,
+                0L,
+                tool,
+                false,
+                true,
+                false,
+                ingredientKey,
+                acceptedCount,
+                false,
+                0,
+                0,
+                Collections.<OrderTreeData.Node>emptyList(),
+                0);
+        }
+        OrderTreeData.Node node = buildNode(
+            chosen,
+            amount,
+            false,
+            tool,
+            ingredientKey,
+            fixedIngredient,
+            fixedAny,
+            depth);
+        if (node == null) {
+            return null;
+        }
+        // Keep the ingredient metadata on the node itself (leaf nodes do not know their parent).
+        return new OrderTreeData.Node(
+            node.getItem(),
+            node.getAmount(),
+            node.getKind(),
+            node.getRecipeId(),
+            node.getMachineType(),
+            node.getRuns(),
+            node.isTool(),
+            node.isFixedRecipe(),
+            fixedIngredient,
+            fixedAny,
+            ingredientKey,
+            acceptedCount,
+            node.isRepeat(),
+            node.getPart(),
+            node.getParts(),
+            node.getChildren(),
+            node.getOmittedChildren());
+    }
+
+    private ItemKey pickIngredientItem(Ingredient ingredient, CraftStep step) {
+        Set<ItemKey> accepted = new LinkedHashSet<ItemKey>();
+        for (ItemStack stack : ingredient.getAccepted()) {
+            ItemKey key = ItemKey.of(stack);
+            if (key != null) {
+                accepted.add(key);
+            }
+        }
+        if (accepted.isEmpty()) {
+            return null;
+        }
+        if (step != null) {
+            ItemKey planned = null;
+            long bestUsed = 0L;
+            for (Map.Entry<ItemKey, Long> entry : step.getItemsUsed()
+                .entrySet()) {
+                if (entry.getKey() != null && accepted.contains(entry.getKey())
+                    && entry.getValue() != null
+                    && entry.getValue()
+                        .longValue() > bestUsed) {
+                    bestUsed = entry.getValue()
+                        .longValue();
+                    planned = entry.getKey();
+                }
+            }
+            if (planned != null) {
+                return planned;
+            }
+        }
+        for (ItemKey key : accepted) {
+            if (value(missing, key) > 0L) {
+                return key;
+            }
+        }
+        ItemKey best = null;
+        long bestHave = -1L;
+        for (ItemKey key : accepted) {
+            long have = value(stock, key);
+            if (have > bestHave) {
+                bestHave = have;
+                best = key;
+            }
+        }
+        return best;
+    }
+
+    private CraftRecipe recipeWithId(ItemKey item, String id) {
+        for (CraftRecipe recipe : recipesFor(item)) {
+            if (recipe != null && item.equals(recipe.getOutputKey()) && id.equals(recipe.getId())) {
+                return recipe;
+            }
+        }
+        return null;
+    }
+
+    private CraftRecipe pickWishRecipe(ItemKey item) {
+        CraftRecipe best = null;
+        long bestScore = Long.MIN_VALUE;
+        for (CraftRecipe recipe : recipesFor(item)) {
+            if (recipe == null || !item.equals(recipe.getOutputKey())) {
+                continue;
+            }
+            long score = 0L;
+            for (Ingredient ingredient : recipe.getIngredients()) {
+                for (ItemStack accepted : ingredient.getAccepted()) {
+                    ItemKey key = ItemKey.of(accepted);
+                    if (key != null && value(stock, key) > 0L) {
+                        score++;
+                        break;
+                    }
+                }
+                if (ingredient.getAccepted()
+                    .size() > 1) {
+                    score += 2L;
+                }
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = recipe;
+            }
+        }
+        return best;
+    }
+
+    private List<CraftRecipe> recipesFor(ItemKey item) {
+        List<CraftRecipe> recipes = source.recipesFor(item);
+        return recipes == null ? Collections.<CraftRecipe>emptyList() : recipes;
+    }
+
+    private OrderTreeData.Node leaf(ItemKey item, long amount, OrderTreeData.NodeKind kind, boolean tool,
+        String ingredientKey, boolean fixedIngredient, boolean fixedAny, long runs, int part, int parts, int omitted) {
+        return new OrderTreeData.Node(
+            item,
+            amount,
+            kind,
+            null,
+            null,
+            runs,
+            tool,
+            false,
+            fixedIngredient,
+            fixedAny,
+            ingredientKey,
+            0,
+            false,
+            part,
+            parts,
+            Collections.<OrderTreeData.Node>emptyList(),
+            omitted);
+    }
+
+    private static boolean containsItem(Ingredient ingredient, ItemKey key) {
+        return ingredient != null && key != null && ingredient.matches(key.toStack(1));
+    }
+
+    private static long value(Map<ItemKey, Long> map, ItemKey key) {
+        if (map == null || key == null) {
+            return 0L;
+        }
+        Long value = map.get(key);
+        return value == null ? 0L : Math.max(0L, value.longValue());
+    }
+
+    private static long ceilDiv(long amount, long unit) {
+        return (amount + unit - 1L) / unit;
+    }
+
+    private static long saturatedMultiply(long first, long second) {
+        if (first <= 0L || second <= 0L) {
+            return 0L;
+        }
+        if (first > Long.MAX_VALUE / second) {
+            return Long.MAX_VALUE;
+        }
+        return first * second;
+    }
+
+    private static long saturatedAdd(long first, long second) {
+        if (Long.MAX_VALUE - first < second) {
+            return Long.MAX_VALUE;
+        }
+        return first + second;
+    }
+}

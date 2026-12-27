@@ -384,13 +384,20 @@ public class GuiSkyHarvester extends SccContainerScreen<ContainerSkyHarvester> {
         }
     }
 
-    private static String stateText(String status) {
+    private String stateText(String status) {
         if ("blind".equals(status)) {
             int percent = SkyConfig.noSkyCost();
             String cost = percent % 100 == 0 ? "x" + percent / 100
                 : "x" + String.format(java.util.Locale.ROOT, "%.2f", percent / 100.0D)
                     .replaceAll("0+$", "");
             return SkyText.trf("scc.gui.harvester.state.blind", "Blind harvesting (%s power)", cost);
+        }
+        if ("incomplete".equals(status) && harvesterContainer != null
+            && harvesterContainer.tile() != null
+            && harvesterContainer.tile()
+                .core()
+                .size() > 1) {
+            return SkyText.tr("scc.gui.harvester.state.incomplete.great", "Needs every deck mirror and mast");
         }
         return SkyText.tr("scc.gui.harvester.state." + status, status);
     }

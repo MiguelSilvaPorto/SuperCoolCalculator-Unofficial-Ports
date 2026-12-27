@@ -112,27 +112,29 @@ class SkyContentTest {
         String[] required = { "scc.sky.red_dwarf", "scc.sky.yellow_star", "scc.sky.blue_giant", "scc.sky.neutron_star",
             "scc.sky.singularity", "item.lens_basic.name", "item.lens_red_dwarf.name", "item.lens_yellow_star.name",
             "item.lens_blue_giant.name", "item.lens_neutron_star.name", "item.lens_singularity.name",
-            "item.star_chart.name", "tile.sky_harvester.name", "tile.harvester_mast.name", "tile.star_quarry.name",
-            "tile.star_quarry_red_dwarf.name", "tile.star_quarry_yellow_star.name", "tile.star_quarry_blue_giant.name",
-            "tile.star_quarry_neutron_star.name", "tile.star_quarry_singularity.name", "item.quarry_card_void.name",
-            "item.quarry_card_silk.name", "item.quarry_card_fortune.name", "item.quarry_card_ores.name",
-            "item.quarry_card_fluids.name", "item.quarry_card_fill.name", "item.quarry_card_orbital.name",
-            "item.quarry_card_filter.name", "item.quarry_survey_tool.name", "scc.gui.chart.title",
-            "scc.gui.harvester.title", "scc.gui.harvester.lens", "scc.gui.harvester.beams", "scc.gui.harvester.photons",
-            "scc.gui.harvester.photons.shared", "scc.gui.harvester.power", "scc.gui.harvester.power.need",
-            "scc.gui.harvester.mode.title", "scc.gui.harvester.mode.matter", "scc.gui.harvester.mode.photons",
-            "scc.gui.harvester.mode.off", "scc.gui.harvester.mode.tip", "scc.gui.harvester.beamshow.title",
-            "scc.gui.harvester.beamshow.on", "scc.gui.harvester.beamshow.off", "scc.gui.harvester.beamshow.tip",
-            "scc.gui.harvester.altitude", "scc.gui.harvester.progress", "scc.gui.harvester.needlens",
-            "scc.gui.harvester.map", "scc.gui.harvester.moon.tip", "scc.gui.quarry.title", "scc.gui.quarry.f.0",
-            "scc.gui.quarry.f.1", "scc.gui.quarry.f.2", "scc.gui.quarry.f.3", "scc.gui.quarry.f.4",
-            "scc.gui.quarry.f.5", "scc.gui.quarry.step", "scc.gui.quarry.estimate", "scc.gui.quarry.found",
-            "scc.gui.quarry.filter", "scc.gui.quarry.run", "scc.gui.quarry.restart", "scc.gui.quarry.scan",
-            "scc.gui.quarry.refill", "scc.gui.quarry.fluids", "scc.gui.quarry.fill", "scc.gui.quarry.survey",
-            "scc.gui.quarry.cards", "scc.gui.quarry.power", "scc.gui.quarry.map", "scc.gui.quarry.filter.empty",
-            "scc.gui.quarry.filter.black", "scc.gui.quarry.filter.white", "scc.quarry.notice.done",
-            "scc.quarry.notice.filled", "scc.msg.survey.linked", "scc.tip.quarry_survey.unlinked",
-            "scc.tip.quarry_card.void", "scc.tip.quarry_card.orbital_cost" };
+            "item.star_chart.name", "tile.sky_harvester.name", "tile.big_sky_harvester.name",
+            "tile.huge_sky_harvester.name", "tile.harvester_mast.name", "tile.harvester_mirror.name",
+            "tile.star_quarry.name", "tile.star_quarry_red_dwarf.name", "tile.star_quarry_yellow_star.name",
+            "tile.star_quarry_blue_giant.name", "tile.star_quarry_neutron_star.name",
+            "tile.star_quarry_singularity.name", "item.quarry_card_void.name", "item.quarry_card_silk.name",
+            "item.quarry_card_fortune.name", "item.quarry_card_ores.name", "item.quarry_card_fluids.name",
+            "item.quarry_card_fill.name", "item.quarry_card_orbital.name", "item.quarry_card_filter.name",
+            "item.quarry_survey_tool.name", "scc.gui.chart.title", "scc.gui.harvester.title", "scc.gui.harvester.lens",
+            "scc.gui.harvester.beams", "scc.gui.harvester.photons", "scc.gui.harvester.photons.shared",
+            "scc.gui.harvester.power", "scc.gui.harvester.power.need", "scc.gui.harvester.mode.title",
+            "scc.gui.harvester.mode.matter", "scc.gui.harvester.mode.photons", "scc.gui.harvester.mode.off",
+            "scc.gui.harvester.mode.tip", "scc.gui.harvester.beamshow.title", "scc.gui.harvester.beamshow.on",
+            "scc.gui.harvester.beamshow.off", "scc.gui.harvester.beamshow.tip", "scc.gui.harvester.altitude",
+            "scc.gui.harvester.progress", "scc.gui.harvester.needlens", "scc.gui.harvester.map",
+            "scc.gui.harvester.moon.tip", "scc.gui.quarry.title", "scc.gui.quarry.f.0", "scc.gui.quarry.f.1",
+            "scc.gui.quarry.f.2", "scc.gui.quarry.f.3", "scc.gui.quarry.f.4", "scc.gui.quarry.f.5",
+            "scc.gui.quarry.step", "scc.gui.quarry.estimate", "scc.gui.quarry.found", "scc.gui.quarry.filter",
+            "scc.gui.quarry.run", "scc.gui.quarry.restart", "scc.gui.quarry.scan", "scc.gui.quarry.refill",
+            "scc.gui.quarry.fluids", "scc.gui.quarry.fill", "scc.gui.quarry.survey", "scc.gui.quarry.cards",
+            "scc.gui.quarry.power", "scc.gui.quarry.map", "scc.gui.quarry.filter.empty", "scc.gui.quarry.filter.black",
+            "scc.gui.quarry.filter.white", "scc.quarry.notice.done", "scc.quarry.notice.filled",
+            "scc.msg.survey.linked", "scc.tip.quarry_survey.unlinked", "scc.tip.quarry_card.void",
+            "scc.tip.quarry_card.orbital_cost" };
         for (String key : required) {
             assertTrue(en.containsKey(key), "missing en " + key);
             assertFalse(
@@ -209,21 +211,38 @@ class SkyContentTest {
         assertNotNull(Sky.STAR_CHART);
         assertNotNull(Sky.QUARRY_SURVEY_TOOL);
         assertNotNull(Sky.SKY_HARVESTER);
+        assertNotNull(Sky.BIG_SKY_HARVESTER);
+        assertNotNull(Sky.HUGE_SKY_HARVESTER);
         assertNotNull(Sky.HARVESTER_MAST);
+        assertNotNull(Sky.HARVESTER_MIRROR);
         assertNotNull(Sky.blockItem(Sky.SKY_HARVESTER));
+        assertNotNull(Sky.blockItem(Sky.BIG_SKY_HARVESTER));
+        assertNotNull(Sky.blockItem(Sky.HUGE_SKY_HARVESTER));
         assertNotNull(Sky.blockItem(Sky.HARVESTER_MAST));
+        assertNotNull(Sky.blockItem(Sky.HARVESTER_MIRROR));
         for (QuarryCardItem.Kind kind : QuarryCardItem.Kind.values()) {
             assertNotNull(Sky.CARDS[kind.ordinal()]);
             assertSame(kind, Sky.CARDS[kind.ordinal()].kind());
         }
         assertTrue(NetworkBlocks.isNetworkBlock(Sky.SKY_HARVESTER));
+        assertTrue(NetworkBlocks.isNetworkBlock(Sky.BIG_SKY_HARVESTER));
+        assertTrue(NetworkBlocks.isNetworkBlock(Sky.HUGE_SKY_HARVESTER));
         assertTrue(NetworkBlocks.isNetworkBlock(Sky.STAR_QUARRIES[0]));
         assertFalse(NetworkBlocks.isNetworkBlock(Sky.HARVESTER_MAST));
+        assertFalse(NetworkBlocks.isNetworkBlock(Sky.HARVESTER_MIRROR));
 
         BlockSkyHarvester harvester = new BlockSkyHarvester();
         assertEquals(2.0F, harvester.getBlockHardness(null, 0, 0, 0), 0.0001F);
         assertEquals(6.0F, harvester.getExplosionResistance(null), 0.0001F);
         assertTrue(harvester.createNewTileEntity(null, 0) instanceof TileEntitySkyHarvester);
+        BlockSkyHarvester big = Sky.BIG_SKY_HARVESTER;
+        BlockSkyHarvester huge = Sky.HUGE_SKY_HARVESTER;
+        assertEquals(3, big.harvesterSize());
+        assertEquals(5, huge.harvesterSize());
+        assertEquals(7, big.getLightValue(null, 0, 0, 0));
+        assertEquals(9, huge.getLightValue(null, 0, 0, 0));
+        assertTrue(big.createNewTileEntity(null, 0) instanceof TileEntitySkyHarvester);
+        assertTrue(huge.createNewTileEntity(null, 0) instanceof TileEntitySkyHarvester);
         BlockHarvesterMast mast = new BlockHarvesterMast();
         assertEquals(2.0F, mast.getBlockHardness(null, 0, 0, 0), 0.0001F);
         assertEquals(6.0F, mast.getExplosionResistance(null), 0.0001F);

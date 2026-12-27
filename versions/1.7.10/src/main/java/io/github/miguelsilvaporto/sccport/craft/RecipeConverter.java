@@ -126,7 +126,7 @@ final class RecipeConverter {
         if (ingredients.isEmpty()) {
             return null;
         }
-        return confirm(raw.recipe, ingredients, layout);
+        return confirm(raw, ingredients, layout);
     }
 
     private static CraftRecipe convertShapedOre(RawRecipe raw) {
@@ -157,7 +157,7 @@ final class RecipeConverter {
         if (ingredients.isEmpty()) {
             return null;
         }
-        return confirm(raw.recipe, ingredients, layout);
+        return confirm(raw, ingredients, layout);
     }
 
     private static int[] shapedOreDimensions(RawRecipe raw) {
@@ -189,7 +189,7 @@ final class RecipeConverter {
             if (ingredients.isEmpty()) {
                 continue;
             }
-            if (confirm(raw.recipe, ingredients, layout) != null) {
+            if (confirm(raw, ingredients, layout) != null) {
                 return new int[] { candidateWidth, candidateHeight };
             }
         }
@@ -207,7 +207,7 @@ final class RecipeConverter {
             }
             ingredients.add(Ingredient.of(input.stack.toStack()));
         }
-        return confirm(raw.recipe, ingredients, null);
+        return confirm(raw, ingredients, null);
     }
 
     private static CraftRecipe convertShapelessOre(RawRecipe raw) {
@@ -222,7 +222,7 @@ final class RecipeConverter {
             }
             ingredients.add(ingredient);
         }
-        return confirm(raw.recipe, ingredients, null);
+        return confirm(raw, ingredients, null);
     }
 
     private static Ingredient ingredientFrom(RawInput input) {
@@ -252,7 +252,8 @@ final class RecipeConverter {
         return null;
     }
 
-    private static CraftRecipe confirm(IRecipe recipe, List<Ingredient> ingredients, Ingredient[][] layout) {
+    private static CraftRecipe confirm(RawRecipe raw, List<Ingredient> ingredients, Ingredient[][] layout) {
+        IRecipe recipe = raw.recipe;
         InventoryCrafting probe = new InventoryCrafting(DUMMY_CONTAINER, 3, 3);
         if (layout != null) {
             for (int y = 0; y < 3; y++) {
@@ -282,6 +283,10 @@ final class RecipeConverter {
         if (!ToolLogic.isValid(result)) {
             return null;
         }
-        return CraftRecipe.of(result.copy(), ingredients);
+        return CraftRecipe.of(result.copy(), ingredients, recipeId(raw));
+    }
+
+    private static String recipeId(RawRecipe raw) {
+        return raw == null || raw.fingerprint == null ? null : RecipeSnapshot.hex(raw.fingerprint);
     }
 }

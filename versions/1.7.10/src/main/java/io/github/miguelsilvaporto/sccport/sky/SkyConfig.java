@@ -17,6 +17,10 @@ public final class SkyConfig {
     public static final boolean DEFAULT_NO_SKY = false;
     public static final int DEFAULT_NO_SKY_COST = 200;
     public static final int DEFAULT_SURVEY_BONUS = 150;
+    public static final int DEFAULT_BIG_HARVESTER_MATTER = 400;
+    public static final int DEFAULT_HUGE_HARVESTER_MATTER = 1200;
+    public static final int DEFAULT_BIG_HARVESTER_PHOTONS = 800;
+    public static final int DEFAULT_HUGE_HARVESTER_PHOTONS = 2500;
     public static final int ORBITAL_FE = 250000;
 
     private static int harvestSpeed = DEFAULT_HARVEST_SPEED;
@@ -27,6 +31,10 @@ public final class SkyConfig {
     private static boolean noSkyAllowed = DEFAULT_NO_SKY;
     private static int noSkyCost = DEFAULT_NO_SKY_COST;
     private static int surveyBonus = DEFAULT_SURVEY_BONUS;
+    private static int bigHarvesterMatter = DEFAULT_BIG_HARVESTER_MATTER;
+    private static int hugeHarvesterMatter = DEFAULT_HUGE_HARVESTER_MATTER;
+    private static int bigHarvesterPhotons = DEFAULT_BIG_HARVESTER_PHOTONS;
+    private static int hugeHarvesterPhotons = DEFAULT_HUGE_HARVESTER_PHOTONS;
 
     private SkyConfig() {}
 
@@ -99,6 +107,38 @@ public final class SkyConfig {
         surveyBonus = Math.max(100, value);
     }
 
+    public static int bigHarvesterMatter() {
+        return bigHarvesterMatter;
+    }
+
+    public static void setBigHarvesterMatter(int value) {
+        bigHarvesterMatter = Math.max(0, value);
+    }
+
+    public static int hugeHarvesterMatter() {
+        return hugeHarvesterMatter;
+    }
+
+    public static void setHugeHarvesterMatter(int value) {
+        hugeHarvesterMatter = Math.max(0, value);
+    }
+
+    public static int bigHarvesterPhotons() {
+        return bigHarvesterPhotons;
+    }
+
+    public static void setBigHarvesterPhotons(int value) {
+        bigHarvesterPhotons = Math.max(0, value);
+    }
+
+    public static int hugeHarvesterPhotons() {
+        return hugeHarvesterPhotons;
+    }
+
+    public static void setHugeHarvesterPhotons(int value) {
+        hugeHarvesterPhotons = Math.max(0, value);
+    }
+
     public static void reset() {
         harvestSpeed = DEFAULT_HARVEST_SPEED;
         harvestEnergy = DEFAULT_HARVEST_ENERGY;
@@ -108,5 +148,9 @@ public final class SkyConfig {
         noSkyAllowed = DEFAULT_NO_SKY;
         noSkyCost = DEFAULT_NO_SKY_COST;
         surveyBonus = DEFAULT_SURVEY_BONUS;
+        bigHarvesterMatter = DEFAULT_BIG_HARVESTER_MATTER;
+        hugeHarvesterMatter = DEFAULT_HUGE_HARVESTER_MATTER;
+        bigHarvesterPhotons = DEFAULT_BIG_HARVESTER_PHOTONS;
+        hugeHarvesterPhotons = DEFAULT_HUGE_HARVESTER_PHOTONS;
     }
 }

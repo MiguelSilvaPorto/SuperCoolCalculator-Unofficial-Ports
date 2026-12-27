@@ -27,6 +27,7 @@ import net.minecraft.nbt.NBTTagList;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
@@ -444,7 +445,7 @@ public final class ProcessingEngine {
         progressSameTicks = 0;
         lastStallReason = "";
         if (!newRecipe.usable() || runsPlanned <= 0L) {
-            message = "Recipe has no net gain: " + describe(newRecipe.output());
+            message = Localized.key("scc_processing.msg.net_gain_item", describe(newRecipe.output()));
             problemItem = newRecipe.output();
             status = Status.FAILED_NET_GAIN;
             phase = Phase.IDLE;
@@ -585,7 +586,10 @@ public final class ProcessingEngine {
                 salvage(machine);
             }
             releaseMachine();
-            beginStop(Status.FAILED_MACHINE_GONE, "Machine is gone: " + recipe.machineType(), null);
+            beginStop(
+                Status.FAILED_MACHINE_GONE,
+                Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
+                null);
             tickStopping();
             return;
         }
@@ -732,7 +736,8 @@ public final class ProcessingEngine {
                 if (picked == null) {
                     if (missingTool != null) {
                         String missingText = missingToolMessage == null || missingToolMessage.trim()
-                            .isEmpty() ? "Missing tool: " + describe(missingTool) : missingToolMessage;
+                            .isEmpty() ? Localized.key("scc_processing.msg.missing_tool", describe(missingTool))
+                                : missingToolMessage;
                         beginStop(Status.FAILED_NO_TOOL, missingText, missingTool);
                         tickStopping();
                     } else if (foreignMessage != null && !sawOtherFailure) {
@@ -874,14 +879,16 @@ public final class ProcessingEngine {
             if (prep.result == PrepResult.IMPOSSIBLE) {
                 beginStop(
                     Status.FAILED_IMPOSSIBLE,
-                    prep.message == null || prep.message.isEmpty() ? "Machine refused the recipe" : prep.message,
+                    prep.message == null || prep.message.isEmpty() ? Localized.key("scc_processing.msg.machine_refused")
+                        : prep.message,
                     prep.item);
                 tickStopping();
                 return;
             }
             beginStop(
                 Status.FAILED,
-                prep.message == null || prep.message.isEmpty() ? "Machine refused the recipe" : prep.message,
+                prep.message == null || prep.message.isEmpty() ? Localized.key("scc_processing.msg.machine_refused")
+                    : prep.message,
                 prep.item);
             tickStopping();
             return;
@@ -1103,7 +1110,7 @@ public final class ProcessingEngine {
                             PrepResult.NO_SEED,
                             recipe.output(),
                             seedNeed - available,
-                            "Needs " + describe(recipe.output()) + " as a seed");
+                            Localized.key("scc_processing.msg.needs_seed", describe(recipe.output())));
                     }
                     break;
                 }
@@ -1123,7 +1130,7 @@ public final class ProcessingEngine {
                         PrepResult.MISSING_FLUID,
                         null,
                         need - drained,
-                        "Missing fluid: " + describeFluid(fluidKey));
+                        Localized.key("scc_processing.msg.missing_fluid", describeFluid(fluidKey)));
                     break;
                 }
                 int accepted = insertFluidFully(target, fluidKey, need);
@@ -1162,13 +1169,16 @@ public final class ProcessingEngine {
                                 PrepResult.NO_SEED,
                                 key,
                                 need - moved,
-                                "Needs " + describe(key) + " as a seed");
+                                Localized.key("scc_processing.msg.needs_seed", describe(key)));
                         } else {
                             runFailure = Prep.missing(
                                 PrepResult.MISSING_INGREDIENT,
                                 key,
                                 need - moved,
-                                "Missing " + (need - moved) + "x " + describe(key));
+                                Localized.key(
+                                    "scc_processing.msg.missing_item_count",
+                                    Long.valueOf(need - moved),
+                                    describe(key)));
                         }
                         break;
                     }
@@ -1351,7 +1361,10 @@ public final class ProcessingEngine {
         if (!safeAvailable(machine)) {
             salvage(machine);
             releaseMachine();
-            beginStop(Status.FAILED_MACHINE_GONE, "Machine is gone: " + recipe.machineType(), null);
+            beginStop(
+                Status.FAILED_MACHINE_GONE,
+                Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
+                null);
             tickStopping();
             return;
         }
@@ -1565,7 +1578,10 @@ public final class ProcessingEngine {
         if (machine != null && !safeAvailable(machine)) {
             salvage(machine);
             releaseMachine();
-            beginStop(Status.FAILED_MACHINE_GONE, "Machine is gone: " + recipe.machineType(), null);
+            beginStop(
+                Status.FAILED_MACHINE_GONE,
+                Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
+                null);
             tickStopping();
             return;
         }
@@ -2051,7 +2067,11 @@ public final class ProcessingEngine {
                 subtractOwnerTool(key, removed);
             }
             if (ownedTools.get(key) != null) {
-                return Prep.missing(PrepResult.MISSING_TOOL, key, 1L, "Cannot take our tool back: " + describe(key));
+                return Prep.missing(
+                    PrepResult.MISSING_TOOL,
+                    key,
+                    1L,
+                    Localized.key("scc_processing.msg.cannot_take_tool", describe(key)));
             }
             insertedTools.remove(key);
             insertedCircuits.remove(key);
@@ -2265,7 +2285,7 @@ public final class ProcessingEngine {
         if (key != null && key.equals(recipe.specialItem())) {
             return "Missing special item: " + describe(key);
         }
-        return "Missing tool: " + describe(key);
+        return Localized.key("scc_processing.msg.missing_tool", describe(key));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -3083,14 +3103,14 @@ public final class ProcessingEngine {
 
     private static String describeFluid(FluidKey key) {
         if (key == null) {
-            return "unknown fluid";
+            return Localized.key("scc_processing.msg.unknown_fluid");
         }
         return key.getName();
     }
 
     private static String describe(ItemKey key) {
         if (key == null) {
-            return "unknown item";
+            return Localized.key("scc_processing.msg.unknown_item");
         }
         try {
             ItemStack stack = key.toStack(1);

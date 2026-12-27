@@ -75,7 +75,7 @@ public final class MonitorDraw {
 
     private static int boundTexture() {
         try {
-            java.nio.IntBuffer buffer = BufferUtils.createIntBuffer(1);
+            java.nio.IntBuffer buffer = BufferUtils.createIntBuffer(16);
             GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D, buffer);
             return buffer.get(0);
         } catch (Throwable ignored) {

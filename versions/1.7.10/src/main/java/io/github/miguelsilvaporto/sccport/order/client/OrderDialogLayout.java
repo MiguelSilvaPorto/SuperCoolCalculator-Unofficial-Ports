@@ -50,6 +50,7 @@ public final class OrderDialogLayout {
         layout.button("max", text.text("scc.gui.order.max"), startX, OrderDialogModel.PRESET_Y, maxWidth, 25);
         layout.button("confirm", text.text("scc.gui.order.confirm"), 8, HEIGHT - 22, 96, 16);
         layout.button("cancel", text.text("scc.gui.order.cancel"), 108, HEIGHT - 22, 60, 16);
+        layout.button("tree", "", WIDTH - 58, HEIGHT - 22, 50, 16);
         return layout;
     }
 }

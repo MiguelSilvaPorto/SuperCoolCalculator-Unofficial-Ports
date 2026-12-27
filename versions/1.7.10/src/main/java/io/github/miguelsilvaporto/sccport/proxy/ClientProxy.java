@@ -6,6 +6,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
+import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -23,6 +24,8 @@ import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
 import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorRenderer;
 import io.github.miguelsilvaporto.sccport.client.gear.GearClient;
+import io.github.miguelsilvaporto.sccport.client.nei.NeiRecipeBridge;
+import io.github.miguelsilvaporto.sccport.client.star.StructureHintHud;
 import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarForge;
@@ -32,19 +35,33 @@ import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.forge.client.ForgeRenderer;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarForge;
+import io.github.miguelsilvaporto.sccport.forge.client.StarForgeRenderer;
+import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderIngredientCodec;
+import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
+import io.github.miguelsilvaporto.sccport.order.OrderIngredientMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderRecipeCodec;
+import io.github.miguelsilvaporto.sccport.order.OrderRecipeData;
+import io.github.miguelsilvaporto.sccport.order.OrderRecipesMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderResultCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderResultData;
 import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderTreeCodec;
+import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
+import io.github.miguelsilvaporto.sccport.order.OrderTreeMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderWire;
+import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
+import io.github.miguelsilvaporto.sccport.order.client.OrderTreeClientState;
 import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.ContainerStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
@@ -138,14 +155,17 @@ public class ClientProxy extends CommonProxy {
         int forgeId = RenderingRegistry.getNextAvailableRenderId();
         ForgeRendererIds.RENDER = forgeId;
         RenderingRegistry.registerBlockHandler(forgeId, new ForgeRenderer(forgeId));
+        ClientRegistry.bindTileEntitySpecialRenderer(TileEntityStarForge.class, new StarForgeRenderer());
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
         SccWindowEvents.register();
         MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());
+        MinecraftForge.EVENT_BUS.register(new StructureHintHud());
     }
 
     @Override
     public void postInit() {
         PanelItemRenderer.registerAll();
+        NeiRecipeBridge.ensure();
     }
 
     @Override
@@ -225,6 +245,24 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void handleOrderAvailable(final OrderAvailableMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                AvailableClient.Accepted accepted = AvailableClient.accept(message);
+                if (accepted.needsResync()) {
+                    OrderNetwork.sendToServer(
+                        new io.github.miguelsilvaporto.sccport.order.OrderAvailableRequestMessage(
+                            accepted.getX(),
+                            accepted.getY(),
+                            accepted.getZ()));
+                }
+            }
+        });
+    }
+
+    @Override
     public void handleOrderRecent(final OrderRecentMessage message) {
         onClientThread(new Runnable() {
 
@@ -234,6 +272,54 @@ public class ClientProxy extends CommonProxy {
                     OrderRecentClient.receive(OrderRecentCodec.decode(message.getData(), OrderWire.REGISTRY));
                 } catch (IllegalArgumentException e) {
                     SccPort.LOG.warn("Ignoring invalid recent orders", e);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void handleOrderTree(final OrderTreeMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    OrderTreeData data = OrderTreeCodec.decode(message.getData(), OrderWire.REGISTRY);
+                    OrderTreeClientState.onTree(data);
+                } catch (IllegalArgumentException e) {
+                    SccPort.LOG.warn("Ignoring invalid craft tree answer", e);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void handleOrderRecipes(final OrderRecipesMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    OrderRecipeData data = OrderRecipeCodec.decode(message.getData(), OrderWire.REGISTRY);
+                    OrderTreeClientState.onRecipePage(data);
+                } catch (IllegalArgumentException e) {
+                    SccPort.LOG.warn("Ignoring invalid recipe page answer", e);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void handleOrderIngredient(final OrderIngredientMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    OrderIngredientData data = OrderIngredientCodec.decode(message.getData(), OrderWire.REGISTRY);
+                    OrderTreeClientState.onIngredientOptions(data);
+                } catch (IllegalArgumentException e) {
+                    SccPort.LOG.warn("Ignoring invalid ingredient option answer", e);
                 }
             }
         });
@@ -284,7 +370,9 @@ public class ClientProxy extends CommonProxy {
     @SubscribeEvent
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         CraftableClient.clear();
+        AvailableClient.clear();
         OrderRecentClient.clear();
+        OrderTreeClientState.clear();
         RecipeProgressHud.STATE.clear();
     }
 

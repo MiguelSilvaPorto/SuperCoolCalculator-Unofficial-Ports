@@ -11,16 +11,42 @@ import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 
+import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
+
 /**
  * Tile entity wrapper of the Sky Harvester. No world query happens on load; the core surveys
- * the two masts on its first server tick. Inventory and state are synced for the window.
+ * the masts and deck on its server tick. Inventory and state are synced for the window.
  */
 public class TileEntitySkyHarvester extends TileEntity implements IInventory, ISidedInventory {
 
     public static final String INVENTORY_NAME = "container.scc_sky.harvester";
 
-    private final SkyHarvesterCore core = new SkyHarvesterCore();
+    private final SkyHarvesterCore core;
     private SkyHarvesterWorldImpl adapter;
+    private final double[] clientAim = { 0.0D, 1.0D, 0.0D, -1.0D };
+    private long clientFxTick = Long.MIN_VALUE;
+
+    public TileEntitySkyHarvester() {
+        this(1);
+    }
+
+    public TileEntitySkyHarvester(int size) {
+        this.core = new SkyHarvesterCore(size);
+    }
+
+    /** Per-client lens aim smoothing state: x, y, z, tick; a negative tick resets it. */
+    public double[] clientAim() {
+        return clientAim;
+    }
+
+    /** True once per game tick on the client, for dust and sound effects driven by the renderer. */
+    public boolean beginClientFxTick(long gameTime) {
+        if (worldObj == null || worldObj.isRemote == false || clientFxTick == gameTime) {
+            return false;
+        }
+        clientFxTick = gameTime;
+        return true;
+    }
 
     public SkyHarvesterCore core() {
         return core;
@@ -210,24 +236,74 @@ public class TileEntitySkyHarvester extends TileEntity implements IInventory, IS
         }
         core.readNBT(packet.func_148857_g());
         if (worldObj != null && worldObj.isRemote) {
-            worldObj
-                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 2, zCoord - 1, xCoord + 1, yCoord + 4, zCoord + 1);
+            int radius = core.size() > 1 ? HarvesterAssembly.reach(core.size()) + 3 : 1;
+            worldObj.markBlockRangeForRenderUpdate(
+                xCoord - radius,
+                yCoord - 2,
+                zCoord - radius,
+                xCoord + radius,
+                yCoord + core.masts() + 3,
+                zCoord + radius);
         }
     }
 
     @Override
     public AxisAlignedBB getRenderBoundingBox() {
-        return AxisAlignedBB.getBoundingBox(
-            xCoord - 32.0D,
-            yCoord - 32.0D,
-            zCoord - 32.0D,
-            xCoord + 33.0D,
-            yCoord + 260.0D,
-            zCoord + 33.0D);
+        boolean great = core.size() > 1;
+        double minX = xCoord;
+        double minY = yCoord;
+        double minZ = zCoord;
+        double maxX = xCoord + 1.0D;
+        double maxY = yCoord + 1.0D;
+        double maxZ = zCoord + 1.0D;
+        if (great) {
+            int reach = HarvesterAssembly.reach(core.size());
+            double radius = Math.max(reach + 0.5D, core.size() >= 5 ? 6.0D : 2.1D);
+            minX -= radius;
+            maxX += radius;
+            minZ -= radius;
+            maxZ += radius;
+            maxY += core.lensHeight() + 3.0D;
+        } else {
+            maxY += 4.0D;
+        }
+        int beams = core.beams();
+        if (beams != 0 && worldObj != null) {
+            double turn = SkyObject.turn(worldObj.getWorldTime(), 0.0F);
+            double cx = xCoord + 0.5D;
+            double cy = yCoord + core.lensHeight();
+            double cz = zCoord + 0.5D;
+            if (great) {
+                maxY = Math.max(maxY, cy + 222.0D);
+            }
+            for (SkyObject object : SkyObject.values()) {
+                if ((beams & 1 << object.ordinal()) == 0) {
+                    continue;
+                }
+                net.minecraft.util.Vec3 dir = object.direction(turn);
+                double ex = cx + dir.xCoord * 256.0D;
+                double ey = cy + dir.yCoord * 256.0D;
+                double ez = cz + dir.zCoord * 256.0D;
+                minX = Math.min(minX, ex);
+                minY = Math.min(minY, ey);
+                minZ = Math.min(minZ, ez);
+                maxX = Math.max(maxX, ex);
+                maxY = Math.max(maxY, ey);
+                maxZ = Math.max(maxZ, ez);
+            }
+            double pad = great ? 34.0D : 10.0D;
+            minX -= pad;
+            minY -= pad;
+            minZ -= pad;
+            maxX += pad;
+            maxY += pad;
+            maxZ += pad;
+        }
+        return AxisAlignedBB.getBoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     @Override
     public double getMaxRenderDistanceSquared() {
-        return 256.0D * 256.0D * 4.0D;
+        return 256.0D * 256.0D;
     }
 }

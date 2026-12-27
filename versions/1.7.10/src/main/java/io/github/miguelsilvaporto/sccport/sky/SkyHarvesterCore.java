@@ -13,6 +13,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 
+import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
+
 /**
  * Pure server logic of the single Sky Harvester: formation, lens, status, power, progress,
  * delivery, photon mode and NBT. The tile entity only connects it to the world.
@@ -44,7 +46,26 @@ public final class SkyHarvesterCore {
     private long formedAt = -1000L;
     private boolean mastLit;
     private int surveyTimer;
+    private int size = 1;
     private boolean dirty;
+
+    public SkyHarvesterCore() {}
+
+    public SkyHarvesterCore(int size) {
+        this.size = HarvesterAssembly.normalizedSize(size);
+    }
+
+    public int size() {
+        return size;
+    }
+
+    public int masts() {
+        return HarvesterAssembly.masts(size);
+    }
+
+    public double lensHeight() {
+        return HarvesterAssembly.lensHeight(size);
+    }
 
     public void setPosition(int x, int y, int z) {
         this.x = x;
@@ -78,6 +99,13 @@ public final class SkyHarvesterCore {
 
     public void nudgeSurvey() {
         surveyTimer = 0;
+    }
+
+    private boolean surveyFormed(SkyHarvesterWorld world) {
+        if (size > 1 && (world.gameTime() + packedPos()) % 5L != 0L) {
+            return formed;
+        }
+        return world.isFormed(x, y, z);
     }
 
     public boolean formed() {
@@ -238,21 +266,27 @@ public final class SkyHarvesterCore {
         if (world == null || !world.blockLoaded(x, y, z)) {
             return;
         }
-        if (surveyTimer-- <= 0) {
-            surveyTimer = 10;
-            boolean nowFormed = world.isFormed(x, y, z);
-            if (nowFormed != formed) {
-                formed = nowFormed;
-                formedAt = world.gameTime();
-                world.setFormed(x, y, z, formed);
-                if (formed) {
-                    world.playSound("forge_charge", x + 0.5D, y + 1.0D, z + 0.5D, 0.8F, 0.8F);
-                    world.burst(x, y + 1, z, 0);
+        surveyTimer = 0;
+        boolean nowFormed = surveyFormed(world);
+        if (nowFormed != formed) {
+            formed = nowFormed;
+            formedAt = world.gameTime();
+            world.setFormed(x, y, z, formed);
+            if (formed) {
+                float pitch = size > 1 ? 0.55F : 0.8F;
+                world.playSound("forge_charge", x + 0.5D, y + 1.5D, z + 0.5D, 0.8F, pitch);
+                if (size > 1) {
+                    world.playSound("forge_complete", x + 0.5D, y + 1.5D, z + 0.5D, 0.7F, 0.5F);
                 }
-                updateMastLit(world);
-                world.sync();
-                markDirty();
+                world.burst(x, y, z, 0);
+                if (size > 1) {
+                    world.burst(x, y, z, 1);
+                }
             }
+            world.sync();
+            markDirty();
+        } else if (formed && world.gameTime() % 20L == 0L) {
+            world.setFormed(x, y, z, true);
         }
         if (++timer >= 20) {
             timer = 0;
@@ -268,33 +302,32 @@ public final class SkyHarvesterCore {
     }
 
     private void updateMastLit(SkyHarvesterWorld world) {
-        boolean lit = formed && beams != 0 && photonOrHarvesting();
+        boolean lit = formed && beams != 0;
         if (lit != mastLit) {
             mastLit = lit;
-            world.setMastLit(x, y + MASTS, z, lit);
+            world.setMastLit(x, y + masts(), z, lit);
         }
-    }
-
-    private boolean photonOrHarvesting() {
-        return "harvesting".equals(status) || "blind".equals(status) || "photons".equals(status);
     }
 
     private void matterTick(SkyHarvesterWorld world) {
         int beamsNow = 0;
         LensItem lens = lens();
-        boolean blind = SkyConfig.noSkyAllowed() && (!world.isSkyWorld() || !world.canSeeSky(x, y + MASTS + 1, z));
+        int skyY = y + masts() + 1;
+        boolean blind = SkyConfig.noSkyAllowed() && (!world.isSkyWorld() || !world.canSeeSky(x, skyY, z));
         String next;
-        // The original checks the lens before the single-harvester formation state: without a
-        // lens it reports nolens even when the two masts are missing, and incomplete otherwise.
-        if (lens == null) {
+        // Great harvesters report incomplete before looking at the lens; the single harvester
+        // checks the lens first, exactly like the original.
+        if (size > 1 && !formed) {
+            next = "incomplete";
+        } else if (lens == null) {
             next = "nolens";
         } else if (!formed) {
             next = "incomplete";
         } else if (!blind && !world.isSkyWorld()) {
             next = "nodim";
-        } else if (!blind && !world.canSeeSky(x, y + MASTS + 1, z)) {
+        } else if (!blind && !world.canSeeSky(x, skyY, z)) {
             next = "nosky";
-        } else if (world.isRainingAt(x, y + MASTS + 1, z)) {
+        } else if (world.isRainingAt(x, skyY, z)) {
             next = "rain";
         } else if (world.powerEnabled() && !world.hasPowerSource()) {
             next = "nopower";
@@ -303,7 +336,9 @@ public final class SkyHarvesterCore {
         }
 
         boolean active = "harvesting".equals(next) || "blind".equals(next);
-        long costPerTick = active && lens != null && world.powerEnabled() ? lens.energyPerTickScaled() : 0L;
+        long costPerTick = active && lens != null && world.powerEnabled()
+            ? Math.round(lens.energyPerTickScaled() * GreatHarvester.energyFactor(size))
+            : 0L;
         if (costPerTick > 0L && blind) {
             costPerTick = costPerTick * SkyConfig.noSkyCost() / 100L;
         }
@@ -324,7 +359,7 @@ public final class SkyHarvesterCore {
 
         if (active) {
             double turn = SkyObject.turn(world.dayTime(), 0.0F);
-            double speed = lens.speed() * SkyConfig.harvestSpeed() / 100.0D;
+            double speed = lens.speed() * SkyConfig.harvestSpeed() / 100.0D * GreatHarvester.matterFactor(size);
             boolean pulseTick = world.gameTime() / 20L % 2L == 0L;
             boolean full = false;
             for (SkyObject object : SkyObject.values()) {
@@ -342,7 +377,7 @@ public final class SkyHarvesterCore {
                         continue;
                     }
                     gain *= 2.0D;
-                    world.playSound("harvester_pulse", x + 0.5D, y + MASTS + 1.0D, z + 0.5D, 0.35F, 1.0F);
+                    world.playSound("harvester_pulse", x + 0.5D, y + masts() + 1.5D, z + 0.5D, 0.35F, 1.0F);
                 }
                 int ordinal = object.ordinal();
                 progress[ordinal] += gain;
@@ -356,7 +391,7 @@ public final class SkyHarvesterCore {
                     world.playSound(
                         "harvester_collect",
                         x + 0.5D,
-                        y + MASTS + 1.0D,
+                        y + masts() + 1.5D,
                         z + 0.5D,
                         0.5F,
                         0.8F + object.ordinal() * 0.12F);
@@ -412,8 +447,11 @@ public final class SkyHarvesterCore {
 
     private void photonTick(SkyHarvesterWorld world) {
         LensItem lens = lens();
+        int skyY = y + masts() + 1;
         String next;
-        if (lens == null) {
+        if (size > 1 && !formed) {
+            next = "incomplete";
+        } else if (lens == null) {
             next = "nolens";
         } else if (!formed) {
             next = "incomplete";
@@ -421,9 +459,9 @@ public final class SkyHarvesterCore {
             next = "nodim";
         } else if (!Photons.allowed()) {
             next = "photonoff";
-        } else if (!world.canSeeSky(x, y + MASTS + 1, z)) {
+        } else if (!world.canSeeSky(x, skyY, z)) {
             next = "nosky";
-        } else if (world.isRainingAt(x, y + MASTS + 1, z)) {
+        } else if (world.isRainingAt(x, skyY, z)) {
             next = "rain";
         } else {
             next = "photons";
@@ -434,7 +472,8 @@ public final class SkyHarvesterCore {
         int beamsNow = 0;
         double raw = 0.0D;
         if ("photons".equals(next)) {
-            raw = Photons.rate(lens.photonPerTick(), lens.objects(), world.dayTime());
+            raw = Photons.rate(lens.photonPerTick(), lens.objects(), world.dayTime())
+                * GreatHarvester.photonFactor(size);
             double shareFactor = SkyPhotonTrack.share(this, raw, SkyConfig.photonRange());
             shareNow = (int) Math.round(shareFactor * 100.0D);
             long wanted = Math.round(raw * shareFactor * 20.0D);
@@ -494,6 +533,7 @@ public final class SkyHarvesterCore {
         tag.setLong("FormedAt", formedAt);
         tag.setBoolean("MastLit", mastLit);
         tag.setInteger("Timer", timer);
+        tag.setInteger("Size", size);
     }
 
     public void readNBT(NBTTagCompound tag) {
@@ -523,6 +563,7 @@ public final class SkyHarvesterCore {
         formedAt = tag.hasKey("FormedAt") ? tag.getLong("FormedAt") : -1000L;
         mastLit = tag.getBoolean("MastLit");
         timer = tag.hasKey("Timer") ? tag.getInteger("Timer") : 0;
+        size = tag.hasKey("Size") ? HarvesterAssembly.normalizedSize(tag.getInteger("Size")) : size;
         surveyTimer = 0;
     }
 }

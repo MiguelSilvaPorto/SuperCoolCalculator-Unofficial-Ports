@@ -39,6 +39,28 @@ class StarForgeTileEntityTest {
     }
 
     @Test
+    void descriptionPacketCarriesFormedAtWithoutClientReplay() {
+        NBTTagCompound source = new NBTTagCompound();
+        source.setBoolean("Formed", true);
+        source.setLong("FormedAt", 4321L);
+        source.setString("Phase", "IDLE");
+        source.setString("Status", "idle");
+        TileEntityStarForge server = new TileEntityStarForge();
+        server.readState(source);
+        assertTrue(server.isFormed());
+        assertEquals(4321L, server.formedAt());
+        net.minecraft.network.play.server.S35PacketUpdateTileEntity packet = (net.minecraft.network.play.server.S35PacketUpdateTileEntity) server
+            .getDescriptionPacket();
+        NBTTagCompound synced = packet.func_148857_g();
+        assertTrue(synced.getBoolean("Formed"));
+        assertEquals(4321L, synced.getLong("FormedAt"));
+        TileEntityStarForge client = new TileEntityStarForge();
+        client.onDataPacket(null, packet);
+        assertTrue(client.isFormed());
+        assertEquals(4321L, client.formedAt(), "late clients must receive the saved timestamp, not restart it");
+    }
+
+    @Test
     void normalReactionChargesConsumesAndCopiesWorkNameAndBlockData() {
         TileEntityStarForge tile = new TileEntityStarForge();
         ItemStack work = stack(ForgeMaterials.PROTOSTAR_SHELL, 3);

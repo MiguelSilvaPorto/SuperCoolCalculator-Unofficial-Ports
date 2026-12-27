@@ -42,6 +42,12 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 @SideOnly(Side.CLIENT)
 public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
 
+    @Override
+    public void onGuiClosed() {
+        super.onGuiClosed();
+        StarQuarryRenderer.clearPreview();
+    }
+
     private static final int ROW_Y = 18;
     private static final int ROW_H = 12;
     private static final int MAP_X = 118;
@@ -113,6 +119,10 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
     @Override
     public void initGui() {
         super.initGui();
+        if (quarryContainer != null && quarryContainer.tile() != null) {
+            StarQuarryRenderer
+                .preview(quarryContainer.tile().xCoord, quarryContainer.tile().yCoord, quarryContainer.tile().zCoord);
+        }
         buttonsBuilt = false;
         rebuildButtons();
         if (core() != null && !core().estimateDone()
@@ -883,7 +893,8 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
             lines.add(EnumChatFormatting.GOLD + SkyText.tr("scc.gui.quarry.fill", "Fill"));
             Item fill = core.fillItem();
             lines.add(
-                EnumChatFormatting.WHITE + (fill == null ? "Cobblestone" : new ItemStack(fill, 1, 0).getDisplayName()));
+                EnumChatFormatting.WHITE + (fill == null ? SkyText.tr("scc.gui.quarry.fill.default", "Cobblestone")
+                    : new ItemStack(fill, 1, 0).getDisplayName()));
             lines.add(
                 EnumChatFormatting.GRAY
                     + SkyText.tr("scc.gui.quarry.fill.tip", "Put a full block here to choose it as filler."));

@@ -30,6 +30,7 @@ import net.minecraftforge.fluids.FluidTankInfo;
 import net.minecraftforge.fluids.IFluidHandler;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** {@link MachineTarget} for a formed GregTech multiblock controller. */
@@ -280,19 +281,19 @@ public class GregTechMultiTarget implements MachineTarget {
     @Override
     public String refusal(TaughtRecipe recipe) {
         if (recipe == null) {
-            return "No recipe selected";
+            return Localized.key("scc_processing.refusal.no_recipe");
         }
         if (!controllerPresent()) {
-            return "GregTech multiblock controller is missing";
+            return Localized.key("scc_processing.refusal.no_controller");
         }
         if (!formed()) {
-            return "GregTech multiblock is not formed";
+            return Localized.key("scc_processing.refusal.not_formed");
         }
         if (!allowedToWork()) {
-            return "GregTech multiblock is disabled";
+            return Localized.key("scc_processing.refusal.disabled");
         }
         if (maintenanceIncomplete()) {
-            return "GregTech multiblock maintenance is incomplete";
+            return Localized.key("scc_processing.refusal.maintenance");
         }
         boolean needsItems = !recipe.consumedPerRun()
             .isEmpty()
@@ -301,27 +302,27 @@ public class GregTechMultiTarget implements MachineTarget {
             || recipe.circuit() != null
             || recipe.specialItem() != null;
         if (needsItems && usableInputBusses().isEmpty()) {
-            return "GregTech multiblock has no input bus";
+            return Localized.key("scc_processing.refusal.no_input_bus");
         }
         if (!recipe.fluidIngredients()
             .isEmpty() && inputHatches().isEmpty()) {
-            return "GregTech multiblock has no input hatch";
+            return Localized.key("scc_processing.refusal.no_input_hatch");
         }
         if (outputBusses().isEmpty()) {
-            return "GregTech multiblock has no output bus";
+            return Localized.key("scc_processing.refusal.no_output_bus");
         }
         if (!recipe.fluidOutputs()
             .isEmpty() && outputHatches().isEmpty()) {
-            return "GregTech multiblock has no output hatch";
+            return Localized.key("scc_processing.refusal.no_output_hatch");
         }
         if (energyHatches().isEmpty()) {
-            return "GregTech multiblock has no energy hatch";
+            return Localized.key("scc_processing.refusal.no_energy_hatch");
         }
         if (!hasRoomForOutput(recipe.output(), recipe.outputCount())) {
-            return "GregTech multiblock output bus is full";
+            return Localized.key("scc_processing.refusal.output_bus_full");
         }
         if (!hasRoomForOutputFluids(recipe)) {
-            return "GregTech multiblock output hatch is full";
+            return Localized.key("scc_processing.refusal.output_hatch_full");
         }
         boolean ghost = recipe.circuitGhostable() && recipe.circuit() != null && anySelectableBus();
         return GregTechValidation.validate(recipeMap, recipe, queryVoltage(), maxPower(), ghost, true);

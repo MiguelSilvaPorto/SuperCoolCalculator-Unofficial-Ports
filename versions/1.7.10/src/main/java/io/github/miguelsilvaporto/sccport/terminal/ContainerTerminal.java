@@ -97,7 +97,7 @@ public class ContainerTerminal extends Container {
             this.columns = TerminalLayout.clampColumns(saved[0]);
             this.rows = TerminalLayout.clampRows(saved[1]);
             if (player instanceof EntityPlayerMP) {
-                OrderServer.playerOpenedTerminal((EntityPlayerMP) player);
+                OrderServer.playerOpenedTerminal((EntityPlayerMP) player, world, x, y, z);
             }
         }
         addPlayerSlots(player.inventory);
@@ -291,6 +291,14 @@ public class ContainerTerminal extends Container {
     }
 
     @Override
+    public void onContainerClosed(EntityPlayer p) {
+        super.onContainerClosed(p);
+        if (serverSide && p instanceof EntityPlayerMP && world != null) {
+            OrderServer.playerClosedTerminal((EntityPlayerMP) p, world, x, y, z);
+        }
+    }
+
+    @Override
     public void detectAndSendChanges() {
         super.detectAndSendChanges();
         if (!serverSide || world == null || world.isRemote) {
@@ -415,6 +423,7 @@ public class ContainerTerminal extends Container {
         }
         syncFluidList(new NetworkFluids(network));
         Map<ItemKey, Long> current = network.list();
+        OrderServer.terminalPolled((EntityPlayerMP) player, world, x, y, z, network, current);
         for (ItemKey key : unencodable) {
             current.remove(key);
         }

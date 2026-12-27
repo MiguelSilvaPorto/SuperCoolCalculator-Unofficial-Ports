@@ -557,7 +557,7 @@ public class GuiConnector extends GuiContainer {
                     y + 1);
                 String tag = ItemFilter.tagOf(entry);
                 if (tag != null) {
-                    SccGui.rect(x + 9, y + 9, x + 17, y + 17, SccGui.ITEM_SHADE);
+                    SccGui.rectAmongItems(x + 9, y + 9, x + 17, y + 17, SccGui.ITEM_SHADE);
                     fontRendererObj.drawString("#", x + 11, y + 10, SccGui.ACCENT);
                 }
                 if (ItemFilter.denied(entry)) {

@@ -855,6 +855,41 @@ Own recipes, modules and wall forms of the Processing Calculator (1.7.10 port):
 GregTech multiblock adapter (reflection over the optional GT5U API described in
 docs/research/machine-crafting.md, no GT classes copied):
      GregTechMultiTarget.java
+Item models added by the item-models task (1.7.3 -> 1.7.10):
+Models copied (395 JSON files, exact sets):
+  x/assets/scc/models/item/wireless_terminal.json
+  x/assets/scc/models/item/wireless_terminal_open1..4.json
+  x/assets/scc/models/item/wireless_crafting_terminal.json
+  x/assets/scc/models/item/wireless_crafting_terminal_open1..4.json
+  x/assets/scc/models/item/wrench.json
+  x/assets/scc/models/item/wrench_spin1..3.json
+  x/assets/scc/models/item/network_tool.json
+  x/assets/scc/models/item/settings_card.json
+  x/assets/scc/models/item/stellar_drill*.json (root, 107 override models)
+  x/assets/scc/models/item/stellar_blade*.json (root, 31 override models)
+  x/assets/scc/models/item/stellar_bow*.json (root, 47 override models)
+  x/assets/scc/models/item/gear3d/*.json (3 display files and 188 composite/shared gear models)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/
+Textures copied (from x/assets/scc/textures/item to textures/items, 90 files):
+  x/assets/scc/textures/item/gear3d/blade_*.png and their .png.mcmeta files (24 png, 12 mcmeta)
+  x/assets/scc/textures/item/gear3d/bow_*.png (12 png)
+  x/assets/scc/textures/item/gear3d/drill_*.png and their .png.mcmeta files (24 png, 18 mcmeta)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/gear3d/
+Java (logic, model properties and animation rules adapted):
+  de/scc/calculator/client/SccClientSetup.java (wrench spin, open, open animation)
+  de/scc/calculator/client/SccClientEvents.java (tickFlip, ease)
+  de/scc/calculator/client/gear/GearClient.java (tier, pulling and pull properties)
+  de/scc/calculator/client/gear/GearLook.java (spinFrame, igniteStage, held blade key)
+  de/scc/calculator/client/cosmos/CosmosClient.java (designed property)
+  de/scc/calculator/network/WrenchItem.java (spinTick on client use)
+  de/scc/calculator/network/WirelessTerminalItem.java (flip fields)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/itemmodel/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/itemmodel/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/ItemWrench.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/GearClient.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/client/PartsClientProxy.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/TerminalClientProxy.java
+  docs/research/item-models.md (format and transform derivation)
 The sky objects, Sky Harvester and Star Quarry (task sky-harvest; 1.7.10 port):
 - de/scc/calculator/star/SkyObject.java, Conjunctions.java, Photons.java, LensItem.java
   (positions, visibility, yield bonuses, conjunction window, photon rate/share, lens table)
@@ -928,3 +963,158 @@ The sky objects, Sky Harvester and Star Quarry (task sky-harvest; 1.7.10 port):
   x/assets/scc/lang/en_us.json and pt_br.json
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/pt_BR.lang
+
+The Star Forge / Sky Harvester / Calculation Crafter / Star Quarry assembly animations
+(task assembly-animation; 1.7.10 port):
+- de/scc/calculator/client/star/StarForgeRenderer.java, GreatHarvesterRenderer.java,
+  GreatCrafterRenderer.java, StarQuarryRenderer.java, StarFx.java, VoxelHole.java, StarParts.java,
+  ForgeClient.java, HarvesterClient.java, BlackHole.java and StarForgeRenderer.anim formulas
+  (arm/ring/lens/beam/shockwave/afterglow/collapse/particle timelines and draw order)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/assembly/AssemblyMath.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/assembly/HarvesterAssembly.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/assembly/ForgeAssembly.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/assembly/CrafterAssembly.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/assembly/QuarryAssembly.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StarModel.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StarFx.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StarRender.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/VoxelHole.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/SkyHarvesterRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/GreatHarvesterRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/SkyBlockRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/StarQuarryRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/client/StarForgeRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/client/ForgeRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/crafter/client/GreatCrafterRenderer.java
+- de/scc/calculator/star/GreatHarvester.java, GreatHarvesterBlock.java, HarvesterMirrorBlock.java,
+  HarvesterMastBlock.java, SkyHarvesterBlockEntity.java (great sizes, survey, factors, timing)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/GreatHarvester.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/BlockGreatHarvester.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/BlockHarvesterMirror.java
+- x/assets/scc/models/block/: star_forge.json, star_forge_frame.json, focus_pylon.json,
+  sky_harvester.json, big_sky_harvester.json, huge_sky_harvester.json, harvester_mirror.json,
+  harvester_mast.json, crafter_lattice.json, crafter_lattice_formed.json, crafter_spire.json,
+  crafter_spire_formed.json; star_forge/{base,arm,ring,frame_port,frame_port_up}.json;
+  harvester/{foot,lattice,lens,petal,strut,spire,crown,rim,corner,deck}.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/star_parts/
+- x/assets/scc/textures/environment/effect/{beam,glow,laser,plasma,shockwave,voxel}.png and
+  sky_black_hole.png (256x4096); x/assets/scc/textures/block/cable_socket.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/environment/
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/cable_socket.png
+
+The structure ghost previews and shared multiblock definitions (task structure-ghosts; 1.7.10 port):
+- de/scc/calculator/client/star/StarForgeRenderer.java, GreatHarvesterRenderer.java,
+  GreatCrafterRenderer.java, StellarCradleRenderer.java (held items, distances, preview alpha pulse,
+  scale, full-bright colour, shape boxes, line box, support rule, completion rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureKind.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructurePartKind.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureRequirement.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureSurvey.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureStyle.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureHintText.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StructureGhosts.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StructureGhostCache.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StructureHintHud.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StarRender.java
+- de/scc/calculator/star/StarForgeBlockEntity.java, GreatHarvester.java, SkyHarvesterBlockEntity.java,
+  GreatCrafterBlockEntity.java, Multiblock.java, StellarCradleBlockEntity.java (structure part rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureKind.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureView.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureWorld.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureScanCache.java
+- x/assets/scc/lang/en_us.json and pt_br.json (scc.gui.greatcrafter.build,
+  scc.gui.forge.state.incomplete and scc.gui.harvester.state.* reused; new scc.hud.structure.missing)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/pt_BR.lang
+
+Worn 3D Exo armour and Star Wings (worn-armour task):
+- de/scc/calculator/client/gear/ExoArmorModel.java (part loading, visibility,
+  glow pass, pulse, animation and design layer rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/ExoArmorModel.java
+- de/scc/calculator/client/gear/ExoModelClient.java (armour model selection,
+  design colour and reload cache hook)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/StellarExoItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/ExoArmorModel.java
+- de/scc/calculator/client/gear/StarWingsClient.java (wings layer, visibility,
+  textures, full-bright glow and flight pose)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/StarWingsRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/StarWingsModel.java
+  (wing geometry/animation numbers follow Minecraft 1.21.1 ElytraModel, which
+  StarWingsClient.java renders)
+- x/assets/scc/exo3d/base.json, red_dwarf.json, yellow_star.json,
+  blue_giant.json, neutron_star.json, singularity.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/exo3d/
+  -> versions/1.7.10/src/test/resources/worn-armour-parts.tsv (part table)
+- x/assets/scc/textures/models/armor/stellar_exo3d_<tier>.png and
+  stellar_exo3d_<tier>_design.png for base, red_dwarf, yellow_star,
+  blue_giant, neutron_star, singularity
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/models/armor/
+- x/assets/scc/textures/entity/star_wings.png, star_wings_glow.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/entity/
+- docs/research/worn-armour.md (study, part table reference and differences)
+- Star Forge, Star Anvil and Sky Harvester NEI recipe pages adapted from
+  x/de/scc/calculator/compat/jei/StarForgingCategory.java,
+  x/de/scc/calculator/compat/jei/StarAnvilCategory.java,
+  x/de/scc/calculator/compat/emi/StarForgingEmi.java, and the JEI/matter strings from
+  x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/nei/NeiRecipeAdapter.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiPage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiRecipePages.java
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/pt_BR.lang
+
+Available craftables filter (task available-items; 1.7.10 port):
+  de/scc/calculator/client/screen/NetworkTerminalScreen.java (onlyAvailableCraftable button,
+    check glyph, texts, answer generation rebuild), TerminalList.java (stored rows always kept,
+    showCraftable gate, onlyAvailable filter, held shown rows), CraftSim.java (reverse proof
+    from stock, exact check, cache invalidation), calc/RecipeBook.java (reverse recipes by output),
+    SccConfig.java (onlyAvailableCraftable default true)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/AvailabilityIndex.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/AvailabilityRecipes.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/AvailabilityChecker.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/AvailableServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/AvailableDelivery.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/AvailableCodec.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderAvailableMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderAvailableRequestMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderAvailableHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderAvailableRequestHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/AvailableClient.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java (check glyph)
+  -> versions/1.7.10/src/main/resources/assets/scc_order/lang/en_US.lang and pt_BR.lang
+     (scc.gui.terminal.bar.available and scc.gui.terminal.available.tip)
+
+Stellar Distributor (distributor task):
+- de/scc/calculator/network/StellarDistributorBlock.java, StellarDistributorBlockEntity.java,
+  DistributorScan.java, DistributorLinks.java, network/NetworkToolItem.java,
+  network/SccPower.java (distributor cost), network/SccEnergyStore.java (int getter rule),
+  client/screen/StellarDistributorScreen.java, client/DistributorOverlay.java,
+  ItemCharging loss math and SccServerConfig distributor defaults
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/distributor/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/ItemNetworkTool.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/DistributorClassifier.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/DistributorEngine.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/RfEnergyEndpoint.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/EuEnergyEndpoint.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/EuStorageEndpoint.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/distributor/DistributorConfig.java
+  (reviewed and extended; see docs/research/distributor.md)
+- x/data/scc/recipe/stellar_distributor.json, fe_module.json, charging_module.json,
+  recipe/forging/stellar_distributor_{red_dwarf,yellow_star,blue_giant,neutron_star,singularity}.json
+  (recipes and Star Forge tiers)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/distributor/DistributorRecipes.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeRecipes.java
+- x/assets/scc/textures/block/stellar_distributor_*.png and .mcmeta
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/textures/blocks/
+- x/assets/scc/textures/item/fe_module.png, source_module.png, charging_module.png
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/textures/items/
+- Stellar Distributor, module, window, chat, guide, advancement and JEI/Jade texts adapted from
+  x/assets/scc/lang/en_us.json and pt_br.json (with port notes for Ars Nouveau, Refill tanks and
+  config rules instead of block tags)
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/pt_BR.lang
+  -> docs/research/distributor.md (study, GregTech findings and port decisions)

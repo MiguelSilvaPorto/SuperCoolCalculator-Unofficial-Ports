@@ -15,6 +15,10 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
+import io.github.miguelsilvaporto.sccport.structure.StructureKind;
+import io.github.miguelsilvaporto.sccport.structure.StructurePartKind;
+import io.github.miguelsilvaporto.sccport.structure.StructureSurvey;
+import io.github.miguelsilvaporto.sccport.structure.StructureWorld;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
@@ -63,6 +67,16 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
     private boolean soundPlayed;
     private long formedAt = -1000L;
     private boolean lastLit;
+    private long clientFxTick = Long.MIN_VALUE;
+
+    /** True once per game tick on the client, for the forge particle effects. */
+    public boolean beginClientFxTick(long gameTime) {
+        if (worldObj == null || !worldObj.isRemote || clientFxTick == gameTime) {
+            return false;
+        }
+        clientFxTick = gameTime;
+        return true;
+    }
 
     public Phase phase() {
         return phase;
@@ -256,31 +270,23 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
         }
     }
 
-    private void survey() {
+    void survey() {
         if (worldObj == null) {
             return;
         }
-        Block[] ring = new Block[8];
-        int index = 0;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if (dx == 0 && dz == 0) {
-                    continue;
-                }
-                int nx = xCoord + dx;
-                int nz = zCoord + dz;
-                ring[index++] = worldObj.blockExists(nx, yCoord, nz) ? worldObj.getBlock(nx, yCoord, nz) : null;
+        StructureSurvey survey = StructureKind.STAR_FORGE
+            .survey(StructureWorld.of(worldObj), xCoord, yCoord, zCoord, 0);
+        boolean ringComplete = survey.complete();
+        int mask = 0;
+        for (int i = 0; i < StarForgeRules.CORNERS.length; i++) {
+            if (survey.present(
+                StructurePartKind.FOCUS_PYLON,
+                StarForgeRules.CORNERS[i][0],
+                1,
+                StarForgeRules.CORNERS[i][1])) {
+                mask |= 1 << i;
             }
         }
-        Block[] corners = new Block[4];
-        for (int i = 0; i < StarForgeRules.CORNERS.length; i++) {
-            int cx = xCoord + StarForgeRules.CORNERS[i][0];
-            int cy = yCoord + 1;
-            int cz = zCoord + StarForgeRules.CORNERS[i][1];
-            corners[i] = worldObj.blockExists(cx, cy, cz) ? worldObj.getBlock(cx, cy, cz) : null;
-        }
-        boolean ringComplete = StarForgeRules.ringComplete(ring);
-        int mask = StarForgeRules.pylonMask(corners);
         boolean clearAbove = false;
         if (worldObj.blockExists(xCoord, yCoord + 1, zCoord)) {
             Block above = worldObj.getBlock(xCoord, yCoord + 1, zCoord);
@@ -667,6 +673,7 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
         if (worldObj != null && !worldObj.isRemote) {
             worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
         }
+        markDirty();
     }
 
     // ------------------------------------------------------------------ inventory
@@ -958,5 +965,16 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
     /** Exposed for the client screen and tests; no client classes are referenced here. */
     public boolean isCharging() {
         return phase == Phase.CHARGE;
+    }
+
+    @Override
+    public net.minecraft.util.AxisAlignedBB getRenderBoundingBox() {
+        return net.minecraft.util.AxisAlignedBB
+            .getBoundingBox(xCoord - 8.0D, yCoord - 2.0D, zCoord - 8.0D, xCoord + 9.0D, yCoord + 6.0D, zCoord + 9.0D);
+    }
+
+    @Override
+    public double getMaxRenderDistanceSquared() {
+        return 96.0D * 96.0D;
     }
 }

@@ -21,6 +21,7 @@ import net.minecraftforge.oredict.OreDictionary;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
@@ -546,7 +547,7 @@ public final class ProcessingOrderJob {
         if (engine.isActive()) {
             engine.cancel();
         } else {
-            message = "Cancelled";
+            message = Localized.key("scc_processing.msg.cancelled");
             startReturn(host, State.CANCELLED);
         }
         return true;
@@ -575,14 +576,14 @@ public final class ProcessingOrderJob {
         }
         while (stepIndex < steps.size()) {
             if (cancelRequested) {
-                message = "Cancelled";
+                message = Localized.key("scc_processing.msg.cancelled");
                 startReturn(host, State.CANCELLED);
                 return;
             }
             Step step = steps.get(stepIndex);
             if (!step.machine) {
                 if (!stock.hasAll(step.tableInputs)) {
-                    fail(host, "Missing materials for table step " + step.output);
+                    fail(host, Localized.key("scc_processing.msg.missing_table_materials", step.output));
                     return;
                 }
                 stock.removeAll(step.tableInputs);
@@ -599,7 +600,7 @@ public final class ProcessingOrderJob {
             long netGain = step.recipe.selfConsuming() ? step.recipe.netGainPerRun() : step.recipe.outputCount();
             long want = netGain <= 0L ? 0L : Math.multiplyExact(netGain, step.times);
             if (want <= 0L) {
-                fail(host, "Recipe has no net gain");
+                fail(host, Localized.key("scc_processing.msg.net_gain_none"));
                 return;
             }
             lastTarget = want;
@@ -609,7 +610,7 @@ public final class ProcessingOrderJob {
                 fail(
                     host,
                     engine.message() == null || engine.message()
-                        .isEmpty() ? "Recipe cannot start" : engine.message());
+                        .isEmpty() ? Localized.key("scc_processing.msg.recipe_cannot_start") : engine.message());
                 return;
             }
             tickEngine(host, slots);
@@ -752,7 +753,7 @@ public final class ProcessingOrderJob {
             if (!stillThere && !cancelRequested && !slots.isEmpty()) {
                 cancelRequested = true;
                 engine.cancel();
-                message = "Machine is gone";
+                message = Localized.key("scc_processing.state.failed_machine_gone");
             }
         }
         try {
@@ -795,7 +796,7 @@ public final class ProcessingOrderJob {
                 waiting.z,
                 false,
                 ProcessingEngine.Status.WAITING_MACHINE.name(),
-                "Waiting for a machine",
+                Localized.key("scc_processing.msg.waiting_machine"),
                 lastDelivered,
                 lastTarget,
                 0L,
@@ -808,7 +809,7 @@ public final class ProcessingOrderJob {
         lastDelivered = engine.delivered();
         lastTarget = engine.targetAmount();
         if (cancelRequested || engine.status() == ProcessingEngine.Status.CANCELLED) {
-            message = "Cancelled";
+            message = Localized.key("scc_processing.msg.cancelled");
             startReturn(host, State.CANCELLED);
             return;
         }
@@ -823,7 +824,8 @@ public final class ProcessingOrderJob {
         fail(
             host,
             engine.message() == null || engine.message()
-                .isEmpty() ? "Machine step failed: " + engine.status() : engine.message());
+                .isEmpty() ? Localized.key("scc_processing.msg.machine_step_failed", engine.status())
+                    : engine.message());
     }
 
     private void clearProgress(ProcessingOrderHost host) {

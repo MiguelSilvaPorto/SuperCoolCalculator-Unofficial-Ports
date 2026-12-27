@@ -549,11 +549,11 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
                 int slot = inPage * 9 + i;
                 renderItem(draft.ingredient(slot), draft.ingredientCount(slot), x, y);
                 if (draft.ingredient(slot) != null && draft.ingredientKept(slot)) {
-                    SccGui.rect(x + 1, y + 1, x + 5, y + 2, SccGui.WARN);
-                    SccGui.rect(x + 1, y + 1, x + 2, y + 5, SccGui.WARN);
+                    SccGui.rectAmongItems(x + 1, y + 1, x + 5, y + 2, SccGui.WARN);
+                    SccGui.rectAmongItems(x + 1, y + 1, x + 2, y + 5, SccGui.WARN);
                 }
             }
-            SccGui.outline(left + MAIN_X - 3, top + MAIN_Y - 3, 24, 24, SccGui.ACCENT);
+            SccGui.outlineAmongItems(left + MAIN_X - 3, top + MAIN_Y - 3, 24, 24, SccGui.ACCENT);
             SccGui.slot(left + MAIN_X, top + MAIN_Y);
             renderItem(draft.mainItem(), draft.mainCount(), left + MAIN_X, top + MAIN_Y);
             for (int i = 0; i < CustomRecipeDraft.MAX_BYPRODUCTS; i++) {
@@ -566,7 +566,7 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
                 int x = left + FLUID_X;
                 int y = top + FLUID_Y + i * FIELD_SIZE;
                 SccGui.slot(x, y);
-                SccGui.rect(x, y - 4, x + 18, y - 2, 0xFF3A7BD5);
+                SccGui.rectAmongItems(x, y - 4, x + 18, y - 2, 0xFF3A7BD5);
                 renderFluid(i, x, y);
             }
             SccGui.slotsAround(left + 8, top + CustomRecipeMenu.INV_Y, 9, 3);

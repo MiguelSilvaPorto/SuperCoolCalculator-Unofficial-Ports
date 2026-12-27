@@ -25,24 +25,38 @@ import net.minecraft.world.World;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.forge.ForgeBlockIcons;
 
-/** Single Sky Harvester core: an iron base with a tower, formed by two masts above it. */
+/** Sky Harvester core: single (1x1), Big (3x3) and Huge (5x5) variants. */
 public class BlockSkyHarvester extends BlockContainer {
 
     public static final int META_FORMED = 1;
 
+    private final int harvesterSize;
+    private final int lightLevel;
+
     public BlockSkyHarvester() {
+        this(1, "sky_harvester", 6);
+    }
+
+    protected BlockSkyHarvester(int size, String name, int light) {
         super(Material.iron);
+        this.harvesterSize = HarvesterAssembly.normalizedSize(size);
+        this.lightLevel = light;
         setHardness(2.0F);
         // 1.7.10 divides by 5 and multiplies by 3, so 10 gives the original 6.0 resistance.
         setResistance(10.0F);
         setStepSound(soundTypeMetal);
         setLightOpacity(0);
-        setLightLevel(6.0F / 15.0F);
-        setBlockName("sky_harvester");
+        setLightLevel(light / 15.0F);
+        setBlockName(name);
         setBlockTextureName(SccPort.MODID + ":star_forge/plate");
+    }
+
+    public int harvesterSize() {
+        return harvesterSize;
     }
 
     public static boolean isFormed(int metadata) {
@@ -65,20 +79,32 @@ public class BlockSkyHarvester extends BlockContainer {
     }
 
     public static void unform(World world, int x, int y, int z) {
+        if (world == null || !world.blockExists(x, y, z)) {
+            return;
+        }
+        Block block = world.getBlock(x, y, z);
+        int size = block instanceof BlockSkyHarvester ? ((BlockSkyHarvester) block).harvesterSize() : 1;
+        unform(world, x, y, z, size);
+    }
+
+    public static void unform(World world, int x, int y, int z, int size) {
         if (world == null) {
             return;
         }
-        if (world.blockExists(x, y, z)) {
+        if (size > 1) {
+            GreatHarvester.unform(world, x, y, z, size);
             BlockSkyHarvester.setFormed(world, x, y, z, false);
-            BlockHarvesterMast.setFormed(world, x, y + 1, z, false);
-            BlockHarvesterMast.setFormed(world, x, y + 2, z, false);
-            BlockHarvesterMast.setLit(world, x, y + 2, z, false);
+            return;
         }
+        BlockSkyHarvester.setFormed(world, x, y, z, false);
+        BlockHarvesterMast.setFormed(world, x, y + 1, z, false);
+        BlockHarvesterMast.setFormed(world, x, y + 2, z, false);
+        BlockHarvesterMast.setLit(world, x, y + 2, z, false);
     }
 
     @Override
     public TileEntity createNewTileEntity(World world, int metadata) {
-        return new TileEntitySkyHarvester();
+        return new TileEntitySkyHarvester(harvesterSize);
     }
 
     @Override
@@ -101,39 +127,81 @@ public class BlockSkyHarvester extends BlockContainer {
         setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
     }
 
+    private static void addBox(List list, AxisAlignedBB mask, double minX, double minY, double minZ, double maxX,
+        double maxY, double maxZ) {
+        AxisAlignedBB box = AxisAlignedBB.getBoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
+        if (mask == null || mask.intersectsWith(box)) {
+            list.add(box);
+        }
+    }
+
     @SuppressWarnings("unchecked")
     @Override
     public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, List list,
         Entity entity) {
-        AxisAlignedBB base = AxisAlignedBB.getBoundingBox(x, y, z, x + 1.0D, y + 4.0D / 16.0D, z + 1.0D);
-        if (base != null && mask.intersectsWith(base)) {
-            list.add(base);
+        boolean formed = world != null && world.blockExists(x, y, z) && isFormed(world.getBlockMetadata(x, y, z));
+        if (harvesterSize > 1) {
+            if (!formed) {
+                addBox(list, mask, x, y, z, x + 1.0D, y + 1.0D, z + 1.0D);
+                return;
+            }
+            addBox(list, mask, x, y, z, x + 1.0D, y + 4.0D / 16.0D, z + 1.0D);
+            addBox(
+                list,
+                mask,
+                x + 2.0D / 16.0D,
+                y + 4.0D / 16.0D,
+                z + 2.0D / 16.0D,
+                x + 14.0D / 16.0D,
+                y + 1.0D,
+                z + 14.0D / 16.0D);
+            return;
         }
-        AxisAlignedBB tower = AxisAlignedBB.getBoundingBox(
+        addBox(list, mask, x, y, z, x + 1.0D, y + 4.0D / 16.0D, z + 1.0D);
+        addBox(
+            list,
+            mask,
             x + 1.5D / 16.0D,
             y + 4.0D / 16.0D,
             z + 1.5D / 16.0D,
             x + 14.5D / 16.0D,
-            y + 1.0D,
+            y + 13.0D / 16.0D,
             z + 14.5D / 16.0D);
-        if (tower != null && mask.intersectsWith(tower)) {
-            list.add(tower);
-        }
+        addBox(
+            list,
+            mask,
+            x + 3.0D / 16.0D,
+            y + 13.0D / 16.0D,
+            z + 3.0D / 16.0D,
+            x + 13.0D / 16.0D,
+            y + 1.0D,
+            z + 13.0D / 16.0D);
     }
 
     @Override
     public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
-        return AxisAlignedBB.getBoundingBox(x, y, z, x + 1.0D, y + 4.0D / 16.0D, z + 1.0D);
+        if (harvesterSize > 1 && world != null
+            && world.blockExists(x, y, z)
+            && isFormed(world.getBlockMetadata(x, y, z))) {
+            return AxisAlignedBB
+                .getBoundingBox(x + 2.0D / 16.0D, y, z + 2.0D / 16.0D, x + 14.0D / 16.0D, y + 1.0D, z + 14.0D / 16.0D);
+        }
+        return AxisAlignedBB.getBoundingBox(x, y, z, x + 1.0D, y + 1.0D, z + 1.0D);
     }
 
     @Override
     public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+        if (harvesterSize > 1 && world != null
+            && world.blockExists(x, y, z)
+            && isFormed(world.getBlockMetadata(x, y, z))) {
+            return getCollisionBoundingBoxFromPool(world, x, y, z);
+        }
         return AxisAlignedBB.getBoundingBox(x, y, z, x + 1.0D, y + 1.0D, z + 1.0D);
     }
 
     @Override
     public int getLightValue(IBlockAccess world, int x, int y, int z) {
-        return 6;
+        return lightLevel;
     }
 
     @Override
@@ -190,7 +258,7 @@ public class BlockSkyHarvester extends BlockContainer {
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int metadata) {
         if (world != null && !world.isRemote) {
-            unform(world, x, y, z);
+            unform(world, x, y, z, harvesterSize);
             TileEntity tile = world.getTileEntity(x, y, z);
             if (tile instanceof TileEntitySkyHarvester) {
                 TileEntitySkyHarvester harvester = (TileEntitySkyHarvester) tile;
@@ -219,10 +287,16 @@ public class BlockSkyHarvester extends BlockContainer {
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(int side, int metadata) {
         if (side == 1) {
+            if (harvesterSize > 1 && isFormed(metadata)) {
+                return ForgeBlockIcons.forgeCrystalLit;
+            }
             return ForgeBlockIcons.forgeTread;
         }
         if (side == 0) {
             return ForgeBlockIcons.forgePlate;
+        }
+        if (harvesterSize > 1) {
+            return ForgeBlockIcons.forgeTrim;
         }
         return ForgeBlockIcons.forgePlate;
     }

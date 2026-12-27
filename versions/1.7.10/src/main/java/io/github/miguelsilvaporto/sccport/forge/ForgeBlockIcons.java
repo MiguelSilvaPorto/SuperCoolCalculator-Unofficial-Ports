@@ -39,6 +39,7 @@ public final class ForgeBlockIcons {
     public static IIcon forgeTrim;
     public static IIcon forgeVent;
     public static IIcon forgeVentLit;
+    public static IIcon forgeCableSocket;
 
     private ForgeBlockIcons() {}
 
@@ -72,5 +73,6 @@ public final class ForgeBlockIcons {
         forgeTrim = register.registerIcon(forge + "trim");
         forgeVent = register.registerIcon(forge + "vent");
         forgeVentLit = register.registerIcon(forge + "vent_c");
+        forgeCableSocket = register.registerIcon(id + "cable_socket");
     }
 }

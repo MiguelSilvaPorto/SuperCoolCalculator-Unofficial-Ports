@@ -31,6 +31,8 @@ public class TileEntityStarQuarry extends TileEntity implements IInventory, ISid
     private QuarryWorldImpl adapter;
     private int syncCooldown;
     private int tickCounter;
+    private final double[] renderStar = new double[3];
+    private final double[] renderBoxScratch = new double[6];
 
     public TileEntityStarQuarry() {
         this(SccTier.BASIC);
@@ -243,20 +245,46 @@ public class TileEntityStarQuarry extends TileEntity implements IInventory, ISid
 
     @Override
     public AxisAlignedBB getRenderBoundingBox() {
-        int size = Math.max(32, engine.stats().maxSide + 32);
-        int height = 64;
+        QuarryEngine.Area area = engine.area();
+        boolean orbital = engine.orbital();
+        io.github.miguelsilvaporto.sccport.assembly.QuarryAssembly.starPosition(
+            area.minX(),
+            area.maxX(),
+            area.minZ(),
+            area.maxZ(),
+            area.maxY(),
+            xCoord,
+            yCoord,
+            zCoord,
+            orbital,
+            renderStar);
+        io.github.miguelsilvaporto.sccport.assembly.QuarryAssembly.renderBox(
+            xCoord,
+            yCoord,
+            zCoord,
+            area.minX(),
+            area.maxX(),
+            area.minY(),
+            area.maxY(),
+            area.minZ(),
+            area.maxZ(),
+            renderStar[0],
+            renderStar[1],
+            renderStar[2],
+            orbital,
+            renderBoxScratch);
         return AxisAlignedBB.getBoundingBox(
-            xCoord - size,
-            yCoord - height,
-            zCoord - size,
-            xCoord + size + 1,
-            yCoord + height + 1,
-            zCoord + size + 1);
+            renderBoxScratch[0],
+            renderBoxScratch[1],
+            renderBoxScratch[2],
+            renderBoxScratch[3],
+            renderBoxScratch[4],
+            renderBoxScratch[5]);
     }
 
     @Override
     public double getMaxRenderDistanceSquared() {
-        return 256.0D * 256.0D * 4.0D;
+        return 4096.0D * 4096.0D;
     }
 
     // ------------------------------------------------------------------ energy straight from a cable, 1 RF = 1 FE

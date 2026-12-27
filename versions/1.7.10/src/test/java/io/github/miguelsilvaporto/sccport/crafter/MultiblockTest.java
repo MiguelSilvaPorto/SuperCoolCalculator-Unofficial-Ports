@@ -183,6 +183,26 @@ class MultiblockTest {
     }
 
     @Test
+    void greatCrafterRenderBoxAndDistanceMatchTheOriginal() {
+        TileEntityGreatCrafter big = new TileEntityGreatCrafter(SccTier.BASIC, 3);
+        big.xCoord = 10;
+        big.yCoord = 64;
+        big.zCoord = -4;
+        assertEquals(10.0D - 1.5D, big.getRenderBoundingBox().minX, 0.0D);
+        assertEquals(64.0D, big.getRenderBoundingBox().minY, 0.0D);
+        assertEquals(10.0D + 2.5D, big.getRenderBoundingBox().maxX, 0.0D);
+        assertEquals(64.0D + 7.0D, big.getRenderBoundingBox().maxY, 0.0D);
+        assertEquals(96.0D * 96.0D, big.getMaxRenderDistanceSquared(), 0.0D);
+        TileEntityGreatCrafter huge = new TileEntityGreatCrafter(SccTier.BASIC, 5);
+        huge.xCoord = 0;
+        huge.yCoord = 64;
+        huge.zCoord = 0;
+        assertEquals(-2.5D, huge.getRenderBoundingBox().minX, 0.0D);
+        assertEquals(3.5D, huge.getRenderBoundingBox().maxX, 0.0D);
+        assertEquals(64.0D + 8.0D, huge.getRenderBoundingBox().maxY, 0.0D);
+    }
+
+    @Test
     void greatTileReloadKeepsSizePiecesAndCapacity() {
         TileEntityGreatCrafter huge = new TileEntityGreatCrafter(SccTier.YELLOW_STAR, 5);
         NBTTagCompound tag = new NBTTagCompound();

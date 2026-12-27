@@ -1,7 +1,8 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * Multi-box shapes adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX) rock/iron
- * harvester models; this port approximates the meshes with boxes and full-face UVs.
+ * Harvester block models adapted from Super Cool Calculator 1.7.3 by XxRonaldxX (MIT),
+ * files models/block/{sky_harvester,big_sky_harvester,huge_sky_harvester,harvester_mast,
+ * harvester_mirror}.json, star_forge/frame_port*.json and blockstates of the same blocks.
  * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
 package io.github.miguelsilvaporto.sccport.sky.client;
@@ -9,26 +10,26 @@ package io.github.miguelsilvaporto.sccport.sky.client;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.World;
 
 import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.forge.ForgeBlockIcons;
+import io.github.miguelsilvaporto.sccport.client.star.StarModel;
 import io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMast;
+import io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMirror;
 import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
 
+/**
+ * ISBRH of the Sky Harvester blocks. Formed cores and formed masts emit no quads (their parts
+ * are drawn by the tile entity renderers); formed mirrors switch from their standalone model to
+ * the dish deck model plus frame ports toward linked neighbours, like the original blockstate.
+ */
 @SideOnly(Side.CLIENT)
 public class SkyBlockRenderer implements ISimpleBlockRenderingHandler {
-
-    private static final double[][] FACE_POINTS = { { 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1 },
-        { 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0 }, { 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0 },
-        { 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1 }, { 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1 },
-        { 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0 } };
-    private static final float[] FACE_SHADE = { 0.5F, 1.0F, 0.8F, 0.8F, 0.6F, 0.6F };
 
     private final int renderId;
 
@@ -49,19 +50,70 @@ public class SkyBlockRenderer implements ISimpleBlockRenderingHandler {
     @Override
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId,
         RenderBlocks renderer) {
-        if (!(block instanceof BlockSkyHarvester) && !(block instanceof BlockHarvesterMast)) {
+        boolean harvester = block instanceof BlockSkyHarvester;
+        boolean mast = block instanceof BlockHarvesterMast;
+        boolean mirror = block instanceof BlockHarvesterMirror;
+        if (!harvester && !mast && !mirror) {
             return false;
         }
         boolean savedAO = renderer.enableAO;
         renderer.enableAO = false;
         try {
-            Tessellator tessellator = Tessellator.instance;
-            tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
             int meta = world.getBlockMetadata(x, y, z);
-            if (block instanceof BlockSkyHarvester) {
-                drawHarvester(tessellator, x, y, z, BlockSkyHarvester.isFormed(meta));
+            if (harvester) {
+                if (BlockSkyHarvester.isFormed(meta)) {
+                    // Hidden blockstate: the tile entity renderer draws the whole machine.
+                    return true;
+                }
+                int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
+                StarModel.bindAtlas();
+                Tessellator tessellator = Tessellator.instance;
+                String part;
+                int size = ((BlockSkyHarvester) block).harvesterSize();
+                if (size >= 5) {
+                    part = "huge_sky_harvester";
+                } else if (size >= 3) {
+                    part = "big_sky_harvester";
+                } else {
+                    part = "sky_harvester";
+                }
+                StarModel.emitWorld(tessellator, part, 0xFFFFFF, brightness, x, y, z, true);
+            } else if (mast) {
+                if (BlockHarvesterMast.isFormed(meta)) {
+                    // Hidden blockstate: drawn as lattice columns by the core renderer.
+                    return true;
+                }
+                int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
+                StarModel.bindAtlas();
+                StarModel.emitWorld(Tessellator.instance, "harvester_mast", 0xFFFFFF, brightness, x, y, z, true);
             } else {
-                drawMast(tessellator, x, y, z, BlockHarvesterMast.isFormed(meta), BlockHarvesterMast.isLit(meta));
+                int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
+                StarModel.bindAtlas();
+                Tessellator tessellator = Tessellator.instance;
+                if (!BlockHarvesterMirror.isFormed(meta)) {
+                    StarModel.emitWorld(tessellator, "harvester_mirror", 0xFFFFFF, brightness, x, y, z, true);
+                } else {
+                    StarModel.emitWorld(tessellator, "harvester/deck", 0xFFFFFF, brightness, x, y, z, true);
+                    int[][] links = { { 0, -1, 0 }, { 1, 0, 3 }, { 0, 1, 2 }, { -1, 0, 1 } };
+                    for (int[] link : links) {
+                        if (linked(world, x + link[0], y, z + link[1])) {
+                            StarModel.emitWorldRotated(
+                                tessellator,
+                                "star_forge/frame_port",
+                                0xFFFFFF,
+                                brightness,
+                                x,
+                                y,
+                                z,
+                                true,
+                                link[2]);
+                        }
+                    }
+                    if (exists(world, x, y + 1, z) && world.getBlock(x, y + 1, z) instanceof BlockHarvesterMast) {
+                        StarModel
+                            .emitWorld(tessellator, "star_forge/frame_port_up", 0xFFFFFF, brightness, x, y, z, true);
+                    }
+                }
             }
         } finally {
             renderer.enableAO = savedAO;
@@ -69,9 +121,24 @@ public class SkyBlockRenderer implements ISimpleBlockRenderingHandler {
         return true;
     }
 
+    private static boolean exists(IBlockAccess world, int x, int y, int z) {
+        return !(world instanceof World) || ((World) world).blockExists(x, y, z);
+    }
+
+    private static boolean linked(IBlockAccess world, int x, int y, int z) {
+        if (!exists(world, x, y, z)) {
+            return false;
+        }
+        Block neighbor = world.getBlock(x, y, z);
+        return neighbor instanceof BlockHarvesterMirror || neighbor instanceof BlockHarvesterMast;
+    }
+
     @Override
     public void renderInventoryBlock(Block block, int metadata, int modelId, RenderBlocks renderer) {
-        if (!(block instanceof BlockSkyHarvester) && !(block instanceof BlockHarvesterMast)) {
+        boolean harvester = block instanceof BlockSkyHarvester;
+        boolean mast = block instanceof BlockHarvesterMast;
+        boolean mirror = block instanceof BlockHarvesterMirror;
+        if (!harvester && !mast && !mirror) {
             return;
         }
         boolean savedAO = renderer.enableAO;
@@ -79,86 +146,22 @@ public class SkyBlockRenderer implements ISimpleBlockRenderingHandler {
         GL11.glPushMatrix();
         GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
         try {
+            StarModel.bindAtlas();
             Tessellator tessellator = Tessellator.instance;
             tessellator.startDrawingQuads();
-            if (block instanceof BlockSkyHarvester) {
-                drawHarvester(tessellator, 0.0D, 0.0D, 0.0D, false);
+            if (harvester) {
+                int size = ((BlockSkyHarvester) block).harvesterSize();
+                String part = size >= 5 ? "huge_sky_harvester" : (size >= 3 ? "big_sky_harvester" : "sky_harvester");
+                StarModel.emitWorld(tessellator, part, 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, false);
+            } else if (mast) {
+                StarModel.emitWorld(tessellator, "harvester_mast", 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, false);
             } else {
-                drawMast(tessellator, 0.0D, 0.0D, 0.0D, false, false);
+                StarModel.emitWorld(tessellator, "harvester_mirror", 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, false);
             }
             tessellator.draw();
         } finally {
             GL11.glPopMatrix();
             renderer.enableAO = savedAO;
-        }
-    }
-
-    private static void drawHarvester(Tessellator tessellator, double ox, double oy, double oz, boolean formed) {
-        IIcon plate = ForgeBlockIcons.forgePlate;
-        IIcon steel = ForgeBlockIcons.forgeSteel;
-        IIcon trim = ForgeBlockIcons.forgeTrim;
-        IIcon hazard = ForgeBlockIcons.forgeHazard;
-        IIcon vent = formed ? ForgeBlockIcons.forgeVentLit : ForgeBlockIcons.forgeVent;
-        IIcon tread = ForgeBlockIcons.forgeTread;
-        IIcon joint = ForgeBlockIcons.forgeJoint;
-        IIcon core = formed ? ForgeBlockIcons.forgeCoreLit : ForgeBlockIcons.forgeCore;
-        if (plate == null) {
-            return;
-        }
-        drawBox(tessellator, ox, oy, oz, 0.0D, 0.0D, 0.0D, 16.0D, 4.0D, 16.0D, tread, plate, steel);
-        drawBox(tessellator, ox, oy, oz, 0.0D, 4.0D, 0.0D, 3.0D, 6.5D, 3.0D, hazard, steel, hazard);
-        drawBox(tessellator, ox, oy, oz, 13.0D, 4.0D, 0.0D, 16.0D, 6.5D, 3.0D, hazard, steel, hazard);
-        drawBox(tessellator, ox, oy, oz, 0.0D, 4.0D, 13.0D, 3.0D, 6.5D, 16.0D, hazard, steel, hazard);
-        drawBox(tessellator, ox, oy, oz, 13.0D, 4.0D, 13.0D, 16.0D, 6.5D, 16.0D, hazard, steel, hazard);
-        drawBox(tessellator, ox, oy, oz, 2.5D, 4.0D, 2.5D, 13.5D, 10.5D, 13.5D, vent, steel, core);
-        drawBox(tessellator, ox, oy, oz, 1.5D, 10.5D, 1.5D, 14.5D, 12.5D, 14.5D, trim, trim, steel);
-        drawBox(tessellator, ox, oy, oz, 3.0D, 12.5D, 3.0D, 13.0D, 15.5D, 13.0D, joint, steel, core);
-        drawBox(tessellator, ox, oy, oz, 7.0D, 15.5D, 7.0D, 9.0D, 16.0D, 9.0D, core, steel, core);
-    }
-
-    private static void drawMast(Tessellator tessellator, double ox, double oy, double oz, boolean formed,
-        boolean lit) {
-        IIcon steel = ForgeBlockIcons.forgeSteel;
-        IIcon trim = ForgeBlockIcons.forgeTrim;
-        IIcon pipe = lit ? ForgeBlockIcons.forgeVentLit : ForgeBlockIcons.forgeVent;
-        IIcon core = lit ? ForgeBlockIcons.forgeCoreLit : ForgeBlockIcons.forgeCore;
-        if (steel == null) {
-            return;
-        }
-        drawBox(tessellator, ox, oy, oz, 3.0D, 0.0D, 3.0D, 5.0D, 16.0D, 5.0D, steel, trim, steel);
-        drawBox(tessellator, ox, oy, oz, 11.0D, 0.0D, 3.0D, 13.0D, 16.0D, 5.0D, steel, trim, steel);
-        drawBox(tessellator, ox, oy, oz, 3.0D, 0.0D, 11.0D, 5.0D, 16.0D, 13.0D, steel, trim, steel);
-        drawBox(tessellator, ox, oy, oz, 11.0D, 0.0D, 11.0D, 13.0D, 16.0D, 13.0D, steel, trim, steel);
-        drawBox(tessellator, ox, oy, oz, 1.5D, 0.5D, 1.5D, 14.5D, 2.0D, 14.5D, trim, trim, steel);
-        drawBox(tessellator, ox, oy, oz, 2.0D, 7.0D, 2.0D, 14.0D, 7.8D, 14.0D, trim, trim, steel);
-        drawBox(tessellator, ox, oy, oz, 3.0D, 14.0D, 3.0D, 13.0D, 15.5D, 13.0D, trim, trim, steel);
-        drawBox(tessellator, ox, oy, oz, 6.5D, 2.0D, 6.5D, 9.5D, 14.0D, 9.5D, pipe, steel, core);
-        if (formed) {
-            drawBox(tessellator, ox, oy, oz, 7.0D, 2.5D, 5.5D, 9.0D, 13.5D, 6.5D, core, steel, core);
-            drawBox(tessellator, ox, oy, oz, 7.0D, 2.5D, 9.5D, 9.0D, 13.5D, 10.5D, core, steel, core);
-        }
-    }
-
-    private static void drawBox(Tessellator tessellator, double ox, double oy, double oz, double x1, double y1,
-        double z1, double x2, double y2, double z2, IIcon top, IIcon bottom, IIcon side) {
-        double[] min = { x1 / 16.0D, y1 / 16.0D, z1 / 16.0D };
-        double[] max = { x2 / 16.0D, y2 / 16.0D, z2 / 16.0D };
-        for (int face = 0; face < 6; face++) {
-            IIcon icon = face == 1 ? top : face == 0 ? bottom : side;
-            if (icon == null) {
-                continue;
-            }
-            double[] p = FACE_POINTS[face];
-            float shade = FACE_SHADE[face];
-            tessellator.setColorOpaque_F(shade, shade, shade);
-            for (int vertex = 0; vertex < 4; vertex++) {
-                double px = ox + (p[vertex * 3] != 0.0D ? max[0] : min[0]);
-                double py = oy + (p[vertex * 3 + 1] != 0.0D ? max[1] : min[1]);
-                double pz = oz + (p[vertex * 3 + 2] != 0.0D ? max[2] : min[2]);
-                double u = (vertex == 0 || vertex == 3) ? icon.getMinU() : icon.getMaxU();
-                double v = (vertex == 0 || vertex == 1) ? icon.getMaxV() : icon.getMinV();
-                tessellator.addVertexWithUV(px, py, pz, u, v);
-            }
         }
     }
 }

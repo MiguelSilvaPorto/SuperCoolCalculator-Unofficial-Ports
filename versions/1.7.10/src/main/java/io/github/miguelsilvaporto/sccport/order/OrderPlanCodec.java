@@ -22,7 +22,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 public final class OrderPlanCodec {
 
     private static final int MAGIC = 0x53434F50;
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     private static final int MAX_DECOMPRESSED_BYTES = 8 * 1024 * 1024;
     private static final int MAX_LIST_ENTRIES = 1000000;
     private static final int MAX_TEXT_CHARS = 512;
@@ -71,6 +71,7 @@ public final class OrderPlanCodec {
                 data.getKind()
                     .ordinal());
             out.writeBoolean(data.isPossible());
+            out.writeBoolean(data.isPinned());
             writeText(out, data.getReasonKey(), "reason");
             for (int i = 0; i < OrderPlanData.LIST_COUNT; i++) {
                 OrderWire.writeVarInt(out, data.getOmitted(i));
@@ -195,6 +196,7 @@ public final class OrderPlanCodec {
             }
             OrderPlanData.Kind kind = OrderPlanData.Kind.values()[kindOrdinal];
             boolean possible = in.readBoolean();
+            boolean pinned = in.readBoolean();
             String reason = readText(in);
             int[] omitted = new int[OrderPlanData.LIST_COUNT];
             for (int i = 0; i < OrderPlanData.LIST_COUNT; i++) {
@@ -219,6 +221,7 @@ public final class OrderPlanCodec {
                 amount,
                 kind,
                 possible,
+                pinned,
                 reason,
                 materials,
                 taken,
@@ -421,12 +424,37 @@ public final class OrderPlanCodec {
             List<OrderPlanData.ItemAmount> missingItems, List<OrderPlanData.FluidAmount> missingFluids,
             List<OrderPlanData.Step> steps, List<OrderPlanData.Tool> tools, List<OrderPlanData.FluidAmount> fluidsUsed,
             int maxAmount, int[] omitted) {
+            return create(
+                nonce,
+                target,
+                amount,
+                kind,
+                possible,
+                false,
+                reason,
+                materials,
+                taken,
+                missingItems,
+                missingFluids,
+                steps,
+                tools,
+                fluidsUsed,
+                maxAmount,
+                omitted);
+        }
+
+        OrderPlanData create(int nonce, ItemKey target, int amount, OrderPlanData.Kind kind, boolean possible,
+            boolean pinned, String reason, List<OrderPlanData.Material> materials, List<OrderPlanData.Taken> taken,
+            List<OrderPlanData.ItemAmount> missingItems, List<OrderPlanData.FluidAmount> missingFluids,
+            List<OrderPlanData.Step> steps, List<OrderPlanData.Tool> tools, List<OrderPlanData.FluidAmount> fluidsUsed,
+            int maxAmount, int[] omitted) {
             return OrderPlanData.createDecoded(
                 nonce,
                 target,
                 amount,
                 kind,
                 possible,
+                pinned,
                 reason,
                 materials,
                 taken,

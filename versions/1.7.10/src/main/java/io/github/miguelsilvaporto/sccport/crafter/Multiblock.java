@@ -10,16 +10,23 @@ import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.structure.StructureKind;
+import io.github.miguelsilvaporto.sccport.structure.StructurePartKind;
+import io.github.miguelsilvaporto.sccport.structure.StructureSurvey;
+import io.github.miguelsilvaporto.sccport.structure.StructureView;
+
 /** Pure survey/apply rules; never loads chunks. */
 public final class Multiblock {
 
     private Multiblock() {}
 
     /** Minimal read view so the survey can be unit-tested without a World. */
-    public interface View {
+    public interface View extends StructureView {
 
+        @Override
         boolean loaded(int x, int y, int z);
 
+        @Override
         Block block(int x, int y, int z);
 
         int meta(int x, int y, int z);
@@ -228,44 +235,24 @@ public final class Multiblock {
         }
 
         int latticeTotal = (2 * reach + 1) * (2 * reach + 1) - 1;
-        int latticePresent = 0;
-        boolean hasMissing = false;
-        int missX = 0, missY = 0, missZ = 0;
-        for (int dx = -reach; dx <= reach; dx++) {
-            for (int dz = -reach; dz <= reach; dz++) {
-                if (dx == 0 && dz == 0) {
-                    continue;
-                }
-                Block block = world.block(x + dx, y, z + dz);
-                if (block instanceof BlockCrafterLattice) {
-                    latticePresent++;
-                } else if (!hasMissing) {
-                    hasMissing = true;
-                    missX = x + dx;
-                    missY = y;
-                    missZ = z + dz;
-                }
-            }
-        }
         int spireTotal = pillar * 4;
-        int spirePresent = 0;
-        int[] corners = { -reach, reach };
-        for (int cx : corners) {
-            for (int cz : corners) {
-                for (int dy = 1; dy <= pillar; dy++) {
-                    Block block = world.block(x + cx, y + dy, z + cz);
-                    if (block instanceof BlockCrafterSpire) {
-                        spirePresent++;
-                    } else if (!hasMissing) {
-                        hasMissing = true;
-                        missX = x + cx;
-                        missY = y + dy;
-                        missZ = z + cz;
-                    }
-                }
-            }
+        StructureSurvey shared = StructureKind.GREAT_CRAFTER.survey(world, x, y, z, size);
+        if (shared.hasUnloaded()) {
+            return null;
         }
-        boolean complete = !blocked && latticePresent == latticeTotal && spirePresent == spireTotal;
+        int latticePresent = shared.presentCount(StructurePartKind.CRAFTER_LATTICE);
+        int spirePresent = shared.presentCount(StructurePartKind.CRAFTER_SPIRE);
+        boolean hasMissing = shared.firstMissing() != null;
+        int missX = 0, missY = 0, missZ = 0;
+        if (hasMissing) {
+            missX = x + shared.firstMissing()
+                .dx();
+            missY = y + shared.firstMissing()
+                .dy();
+            missZ = z + shared.firstMissing()
+                .dz();
+        }
+        boolean complete = shared.complete() && !blocked;
         return new Survey(
             complete,
             latticePresent,
