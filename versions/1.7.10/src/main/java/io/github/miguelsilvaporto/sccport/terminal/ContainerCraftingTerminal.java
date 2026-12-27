@@ -96,6 +96,11 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         return access == null ? null : access.gridState();
     }
 
+    /** True when this container belongs to a Wireless Crafting Terminal item. */
+    public boolean wirelessCrafting() {
+        return access instanceof WirelessCraftingGridAccess;
+    }
+
     @Override
     public boolean canInteractWith(EntityPlayer p) {
         if (!isServerSide()) {

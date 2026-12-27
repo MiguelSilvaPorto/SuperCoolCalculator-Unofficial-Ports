@@ -29,6 +29,7 @@ scc.msg.wireless.linked=Linked to the antenna at %s %s %s.
 scc.msg.wireless.unlinked=Right click a Network Antenna first.
 scc.msg.wireless.noantenna=The linked antenna is gone.
 scc.msg.wireless.outofrange=Out of range (%s blocks).
+scc.msg.wireless.inuse=This wireless terminal is in use. Keep it in your inventory while the window is open.
 scc.msg.antenna.full=No room for another upgrade.
 scc.msg.antenna.info=%s range upgrades - range: %s
 scc.msg.antenna.anywhere=anywhere, any dimension

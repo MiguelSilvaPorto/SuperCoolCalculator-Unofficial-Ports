@@ -1,7 +1,9 @@
 package io.github.miguelsilvaporto.sccport.terminal.network;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -12,11 +14,15 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerWirelessTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.PlayerMainInventory;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClick;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClicks;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSounds;
+import io.github.miguelsilvaporto.sccport.wireless.WirelessAccess;
+import io.github.miguelsilvaporto.sccport.wireless.WirelessTerminalItem;
 
 /** Server side click handler. Everything is validated again on the server. */
 public final class TerminalClickHandler implements IMessageHandler<TerminalClickMessage, IMessage> {
@@ -75,8 +81,9 @@ public final class TerminalClickHandler implements IMessageHandler<TerminalClick
             }
             NetworkView network = NetworkCache.view(world, container.getX(), container.getY(), container.getZ());
             ItemStack cursor = player.inventory.getItemStack();
+            ItemStack protectedStack = protectedStack(container, player, click, cursor);
             TerminalClicks.Result outcome = TerminalClicks
-                .applyWithSound(network, container.getPlayerMainInventory(), cursor, click);
+                .applyWithSound(network, container.getPlayerMainInventory(), cursor, click, protectedStack);
             player.inventory.setItemStack(outcome.getCursor());
             if (outcome.getSound() == TerminalClicks.Sound.STORED) {
                 TerminalSounds.itemStored(player);
@@ -90,5 +97,36 @@ public final class TerminalClickHandler implements IMessageHandler<TerminalClick
             SccPort.LOG.warn("Ignoring invalid terminal click", e);
         }
         return null;
+    }
+
+    private static ItemStack protectedStack(ContainerTerminal container, EntityPlayerMP player, TerminalClick click,
+        ItemStack cursor) {
+        boolean crafting;
+        if (container instanceof ContainerWirelessTerminal) {
+            crafting = ((ContainerWirelessTerminal) container).crafting();
+        } else if (container instanceof ContainerCraftingTerminal
+            && ((ContainerCraftingTerminal) container).wirelessCrafting()) {
+                crafting = true;
+            } else {
+                return null;
+            }
+        ItemStack candidate = null;
+        if (click.getArea() == TerminalClick.AREA_STORAGE && cursor != null) {
+            candidate = cursor;
+        } else if (click.getArea() == TerminalClick.AREA_PLAYER && click.isShift()) {
+            IInventory main = container.getPlayerMainInventory();
+            int slot = click.getSlot();
+            candidate = slot >= 0 && slot < main.getSizeInventory() ? main.getStackInSlot(slot) : null;
+        }
+        if (candidate == null || !(candidate.getItem() instanceof WirelessTerminalItem)
+            || ((WirelessTerminalItem) candidate.getItem()).crafting() != crafting) {
+            return null;
+        }
+        if (!WirelessAccess
+            .keepsWindowOpen(player, candidate, container.getX(), container.getY(), container.getZ(), crafting)) {
+            return null;
+        }
+        player.addChatMessage(new ChatComponentTranslation("scc.msg.wireless.inuse"));
+        return candidate;
     }
 }
