@@ -98,6 +98,15 @@ public abstract class BlockPartMachine extends BlockContainer {
             return;
         }
         world.setBlockMetadataWithNotify(x, y, z, PartFrontTurn.facingForPlacer(placer), 2);
+        if (placer instanceof EntityPlayer) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            EntityPlayer player = (EntityPlayer) placer;
+            if (tile instanceof TileEntityDestructor) {
+                ((TileEntityDestructor) tile).setOwner(player);
+            } else if (tile instanceof TileEntityConstructor) {
+                ((TileEntityConstructor) tile).setOwner(player);
+            }
+        }
         NetworkCache.invalidate(world);
     }
 

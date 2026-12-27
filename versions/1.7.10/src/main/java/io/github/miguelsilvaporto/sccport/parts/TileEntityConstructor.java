@@ -10,8 +10,10 @@ package io.github.miguelsilvaporto.sccport.parts;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
@@ -44,6 +46,8 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
     private int order;
     private int every = DEFAULT_EVERY;
     private long placed;
+    private UUID owner;
+    private String ownerName = "";
     private transient long nextAttempt;
     private transient int cursor;
 
@@ -87,6 +91,26 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
 
     public long placed() {
         return placed;
+    }
+
+    public UUID owner() {
+        return owner;
+    }
+
+    public String ownerName() {
+        return ownerName == null ? "" : ownerName;
+    }
+
+    public void setOwner(UUID owner, String ownerName) {
+        this.owner = owner;
+        this.ownerName = ownerName == null ? "" : ownerName;
+        markSync();
+    }
+
+    public void setOwner(EntityPlayer player) {
+        if (player != null) {
+            setOwner(player.getUniqueID(), player.getCommandSenderName());
+        }
     }
 
     public static String modeId(int mode) {
@@ -305,7 +329,8 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
         if (!block.canPlaceBlockOnSide(world, tx, ty, tz, ForgeDirection.OPPOSITES[direction.ordinal()])) {
             return false;
         }
-        if (!PartProtection.canPlace(world, tx, ty, tz, world.getBlock(xCoord, yCoord, zCoord), null, prototype)) {
+        if (!PartProtection
+            .canPlace(world, tx, ty, tz, world.getBlock(xCoord, yCoord, zCoord), null, prototype, owner, ownerName)) {
             return false;
         }
         PartMachineLogic.Sink sink = new PartMachineLogic.Sink() {
@@ -368,6 +393,10 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
         }
         writeConfig(tag);
         tag.setLong("placed", placed);
+        if (owner != null) {
+            tag.setString("owner", owner.toString());
+            tag.setString("ownerName", ownerName == null ? "" : ownerName);
+        }
     }
 
     private void readState(NBTTagCompound tag) {
@@ -376,6 +405,17 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
         }
         readConfig(tag);
         placed = Math.max(0L, tag.getLong("placed"));
+        owner = null;
+        ownerName = "";
+        if (tag.hasKey("owner")) {
+            try {
+                owner = UUID.fromString(tag.getString("owner"));
+                ownerName = tag.getString("ownerName");
+            } catch (Throwable ignored) {
+                owner = null;
+                ownerName = "";
+            }
+        }
         nextAttempt = 0L;
     }
 
