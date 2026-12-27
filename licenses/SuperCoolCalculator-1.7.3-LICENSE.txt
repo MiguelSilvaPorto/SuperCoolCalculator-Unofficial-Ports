@@ -928,3 +928,28 @@ The sky objects, Sky Harvester and Star Quarry (task sky-harvest; 1.7.10 port):
   x/assets/scc/lang/en_us.json and pt_br.json
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/pt_BR.lang
+Worn 3D Exo armour and Star Wings (worn-armour task):
+- de/scc/calculator/client/gear/ExoArmorModel.java (part loading, visibility,
+  glow pass, pulse, animation and design layer rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/ExoArmorModel.java
+- de/scc/calculator/client/gear/ExoModelClient.java (armour model selection,
+  design colour and reload cache hook)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/StellarExoItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/ExoArmorModel.java
+- de/scc/calculator/client/gear/StarWingsClient.java (wings layer, visibility,
+  textures, full-bright glow and flight pose)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/StarWingsRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/StarWingsModel.java
+  (wing geometry/animation numbers follow Minecraft 1.21.1 ElytraModel, which
+  StarWingsClient.java renders)
+- x/assets/scc/exo3d/base.json, red_dwarf.json, yellow_star.json,
+  blue_giant.json, neutron_star.json, singularity.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/exo3d/
+  -> versions/1.7.10/src/test/resources/worn-armour-parts.tsv (part table)
+- x/assets/scc/textures/models/armor/stellar_exo3d_<tier>.png and
+  stellar_exo3d_<tier>_design.png for base, red_dwarf, yellow_star,
+  blue_giant, neutron_star, singularity
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/models/armor/
+- x/assets/scc/textures/entity/star_wings.png, star_wings_glow.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/entity/
+- docs/research/worn-armour.md (study, part table reference and differences)
