@@ -38,6 +38,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.processing.FluidOutputStorage;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
@@ -650,6 +651,13 @@ public final class OrderServer {
                     return;
                 }
                 if (hasMachineStep(plan)) {
+                    if (!FluidOutputStorage
+                        .hasEnoughFluidStorage(plan, new NetworkFluidStore(new NetworkFluids(network)))) {
+                        sendResult(
+                            player,
+                            OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FLUID_STORAGE));
+                        return;
+                    }
                     ProcessingOrderJob job = ProcessingOrders.start(world, x, y, z, player, plan);
                     if (job == null) {
                         sendResult(player, OrderResultData.executionFailed(targetKey, amount));
