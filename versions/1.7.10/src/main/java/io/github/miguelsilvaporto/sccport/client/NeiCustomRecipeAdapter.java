@@ -17,6 +17,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.processing.CustomRecipeFluids;
 
 @SideOnly(Side.CLIENT)
 public final class NeiCustomRecipeAdapter {
@@ -175,8 +176,9 @@ public final class NeiCustomRecipeAdapter {
             if (inputs.isEmpty() && outputs.isEmpty()) {
                 return false;
             }
-            List<FluidStack> fluids = new ArrayList<FluidStack>();
-            screen.applyViewerRecipe(outputs, inputs, fluids);
+            CustomRecipeFluids.Split split = CustomRecipeFluids.split(inputs);
+            List<FluidStack> fluids = new ArrayList<FluidStack>(split.fluids);
+            screen.applyViewerRecipe(outputs, split.items, fluids);
             return true;
         } catch (Throwable ignored) {
             return false;

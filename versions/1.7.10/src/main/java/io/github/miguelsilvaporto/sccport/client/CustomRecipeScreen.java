@@ -21,7 +21,6 @@ import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.Fluid;
-import net.minecraftforge.fluids.FluidContainerRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import org.lwjgl.input.Mouse;
@@ -31,6 +30,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeDraft;
+import io.github.miguelsilvaporto.sccport.processing.CustomRecipeFluids;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeMenu;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingClientState;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
@@ -452,8 +452,8 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
         if (carried == null || carried.getItem() == null || carried.stackSize <= 0) {
             return;
         }
-        FluidStack fluid = FluidContainerRegistry.getFluidForFilledItem(carried);
-        if (fluid == null || fluid.getFluid() == null) {
+        FluidStack fluid = CustomRecipeFluids.resolve(carried);
+        if (fluid == null || fluid.getFluid() == null || fluid.amount <= 0) {
             return;
         }
         FluidKey key = FluidKey.of(fluid.getFluid(), fluid.tag);
@@ -832,12 +832,12 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
         if (stack.getItem() == null || stack.stackSize <= 0) {
             return;
         }
-        ItemKey key = ItemKey.of(stack);
-        if (key == null) {
-            return;
-        }
         if (field >= 120) {
             putFluidFromCarried(field - 120, stack);
+            return;
+        }
+        ItemKey key = ItemKey.of(stack);
+        if (key == null) {
             return;
         }
         if (field < 9) {
