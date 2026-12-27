@@ -32,6 +32,7 @@ public final class GearClient {
     public static void init() {
         RenderingRegistry.registerEntityRenderingHandler(StarArrowEntity.class, new StarArrowRenderer());
         RenderingRegistry.registerEntityRenderingHandler(PlasmaSickleEntity.class, new PlasmaSickleRenderer());
+        StarWingsRenderer.init();
         StellarGear.SHIFT = new BooleanSupplier() {
 
             @Override
