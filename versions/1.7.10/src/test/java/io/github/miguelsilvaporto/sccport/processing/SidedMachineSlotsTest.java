@@ -101,6 +101,15 @@ class SidedMachineSlotsTest {
             TestStore store = pull(machine, "test:above", side);
             assertEquals(3L, store.count(key(dust)), "side " + side);
             assertEquals(3L, store.total(), "what lies in the input stays, side " + side);
+            machine.faces[ForgeDirection.NORTH.ordinal()] = new int[] { 2 };
+            target = MachineTargets.wrap(machine, "m", "test:above", side);
+            assertEquals(
+                Integer.valueOf(2),
+                target.storedItemContents()
+                    .get(key(ore)),
+                "the closed slot is no foreign item in the way");
+            assertEquals(2, target.takeIngredient(key(ore), 3));
+            assertEquals(1, machine.slots[2].stackSize, "and nothing is ever taken from it");
         }
     }
 

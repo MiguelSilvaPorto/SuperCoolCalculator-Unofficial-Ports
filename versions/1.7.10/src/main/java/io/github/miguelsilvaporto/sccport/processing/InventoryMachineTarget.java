@@ -250,7 +250,12 @@ public class InventoryMachineTarget implements MachineTarget {
         return inventory;
     }
 
-    /** Whether what lies in one of the input slots belongs there; adapters with fixed slots know it already. */
+    /** Whether something in one of the input slots is shown as content of the machine. */
+    protected boolean isContent(int slot, ItemStack stack) {
+        return true;
+    }
+
+    /** Whether the machine takes this item in this input slot; only that may be taken back out of it. */
     protected boolean isInput(int slot, ItemStack stack) {
         return true;
     }
@@ -451,7 +456,7 @@ public class InventoryMachineTarget implements MachineTarget {
         int count = 0;
         for (int slot : inputSlots) {
             ItemStack stack = stack(slot);
-            if (valid(stack) && key.matches(stack) && isInput(slot, stack)) {
+            if (valid(stack) && key.matches(stack) && isContent(slot, stack)) {
                 count += stack.stackSize;
             }
         }
@@ -516,7 +521,10 @@ public class InventoryMachineTarget implements MachineTarget {
     public Map<ItemKey, Integer> inputContents() {
         Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         for (int slot : inputSlots) {
-            addSlotContent(result, slot);
+            ItemStack stack = stack(slot);
+            if (valid(stack) && isContent(slot, stack)) {
+                addSlotContent(result, stack);
+            }
         }
         return result;
     }
@@ -526,23 +534,21 @@ public class InventoryMachineTarget implements MachineTarget {
         Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         Set<Integer> seen = new java.util.HashSet<Integer>();
         for (int slot : inputSlots) {
-            if (seen.add(Integer.valueOf(slot))) {
-                addSlotContent(result, slot);
+            ItemStack stack = stack(slot);
+            if (seen.add(Integer.valueOf(slot)) && valid(stack) && isInput(slot, stack)) {
+                addSlotContent(result, stack);
             }
         }
         for (int slot : toolSlots) {
-            if (seen.add(Integer.valueOf(slot))) {
-                addSlotContent(result, slot);
+            ItemStack stack = stack(slot);
+            if (seen.add(Integer.valueOf(slot)) && valid(stack) && isInput(slot, stack)) {
+                addSlotContent(result, stack);
             }
         }
         return result;
     }
 
-    private void addSlotContent(Map<ItemKey, Integer> result, int slot) {
-        ItemStack stack = stack(slot);
-        if (!valid(stack) || !isInput(slot, stack)) {
-            return;
-        }
+    private static void addSlotContent(Map<ItemKey, Integer> result, ItemStack stack) {
         ItemKey key = ItemKey.of(stack);
         if (key == null) {
             return;

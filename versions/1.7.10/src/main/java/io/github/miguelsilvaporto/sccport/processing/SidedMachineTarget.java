@@ -80,8 +80,14 @@ final class SidedMachineTarget extends InventoryMachineTarget {
         if (own != null && own.matches(stack)) {
             return true;
         }
-        Answer in = ask(slot, stack, true);
-        return in == Answer.YES || in == Answer.NO && ask(slot, stack, false) == Answer.NO;
+        return ask(slot, stack, true) == Answer.YES;
+    }
+
+    /** An upgrade that no pipe may move is shown, but it neither stops an order nor is it ever taken. */
+    @Override
+    protected boolean isContent(int slot, ItemStack stack) {
+        return isInput(slot, stack)
+            || ask(slot, stack, true) == Answer.NO && ask(slot, stack, false) == Answer.NO;
     }
 
     @Override
