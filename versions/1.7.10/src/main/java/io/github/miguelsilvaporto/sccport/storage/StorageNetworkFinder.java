@@ -21,7 +21,8 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageHub;
 /** Finds the storage inventories connected to a Storage Hub by flood filling loaded blocks. */
 public final class StorageNetworkFinder {
 
-    public static final int MAX_NETWORK_BLOCKS = 256;
+    /** Same limit as the original mod (version 1.7.3). */
+    public static final int MAX_NETWORK_BLOCKS = 4096;
 
     private static final int[][] NEIGHBOUR_OFFSETS = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 },
         { 0, 0, 1 }, { 0, 0, -1 } };

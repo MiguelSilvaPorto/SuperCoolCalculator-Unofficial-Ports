@@ -189,7 +189,7 @@ class StorageNetworkFinderFloodFillTest {
     @Test
     void limitsNetworkAtMaxNetworkBlocks() {
         FakeStorageWorld world = new FakeStorageWorld();
-        for (int x = 0; x <= 300; x++) {
+        for (int x = 0; x <= 5000; x++) {
             if (x % 2 == 0) {
                 world.hub(x, 0, 0);
             } else {
@@ -199,33 +199,33 @@ class StorageNetworkFinderFloodFillTest {
 
         List<IInventory> found = StorageNetworkFinder.find(world, 0, 0, 0);
 
-        assertEquals(128, found.size());
+        assertEquals(2048, found.size());
         long slots = 0L;
         for (IInventory inventory : found) {
             slots += inventory.getSizeInventory();
         }
-        assertEquals(128L * 27L, slots);
+        assertEquals(2048L * 27L, slots);
     }
 
     @Test
     void doubleChestFitsExactlyOnNetworkLimit() {
         FakeStorageWorld world = new FakeStorageWorld().hub(0, 0, 0);
-        for (int x = 1; x <= 252; x++) {
+        for (int x = 1; x <= 4092; x++) {
             if (x % 2 == 1) {
                 world.chest(x, 0, 0, NORMAL_CHEST, new TileEntityChest());
             } else {
                 world.hub(x, 0, 0);
             }
         }
-        world.hub(253, 0, 0)
-            .chest(254, 0, 0, NORMAL_CHEST, new TileEntityChest())
-            .chest(255, 0, 0, NORMAL_CHEST, new TileEntityChest())
-            .hub(256, 0, 0)
-            .chest(257, 0, 0, NORMAL_CHEST, new TileEntityChest());
+        world.hub(4093, 0, 0)
+            .chest(4094, 0, 0, NORMAL_CHEST, new TileEntityChest())
+            .chest(4095, 0, 0, NORMAL_CHEST, new TileEntityChest())
+            .hub(4096, 0, 0)
+            .chest(4097, 0, 0, NORMAL_CHEST, new TileEntityChest());
 
         List<IInventory> found = StorageNetworkFinder.find(world, 0, 0, 0);
 
-        assertEquals(127, found.size());
+        assertEquals(2047, found.size());
         int largeChests = 0;
         int singleChests = 0;
         long slots = 0L;
@@ -238,8 +238,8 @@ class StorageNetworkFinderFloodFillTest {
             slots += inventory.getSizeInventory();
         }
         assertEquals(1, largeChests);
-        assertEquals(126, singleChests);
-        assertEquals(3456L, slots);
+        assertEquals(2046, singleChests);
+        assertEquals(55296L, slots);
     }
 
     @Test
