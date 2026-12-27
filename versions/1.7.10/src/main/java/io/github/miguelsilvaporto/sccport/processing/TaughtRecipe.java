@@ -170,7 +170,21 @@ public final class TaughtRecipe {
     }
 
     public boolean matchesMachine(String type) {
-        return ANY_MACHINE.equals(machineType) || (type != null && machineType.equals(type));
+        if (ANY_MACHINE.equals(machineType)) {
+            return true;
+        }
+        if (type == null) {
+            return false;
+        }
+        if (machineType.equals(type)) {
+            return true;
+        }
+        if (machineType.indexOf('@') >= 0) {
+            return false;
+        }
+        int at = type.lastIndexOf('@');
+        String base = at >= 0 ? type.substring(0, at) : type;
+        return machineType.equals(base);
     }
 
     public ItemKey output() {

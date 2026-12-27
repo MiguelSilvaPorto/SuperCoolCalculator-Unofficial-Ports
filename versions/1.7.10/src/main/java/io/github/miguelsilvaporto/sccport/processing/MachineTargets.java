@@ -5,6 +5,7 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+
 import net.minecraft.inventory.IInventory;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityFurnace;
@@ -31,11 +32,25 @@ public final class MachineTargets {
      * match taught recipes for plain inventories; null becomes any machine.
      */
     public static MachineTarget wrap(TileEntity tile, String id, String blockName) {
-        return wrap(tile, id, blockName, ForgeDirection.UNKNOWN);
+        return wrap(tile, id, blockName, 0, ForgeDirection.UNKNOWN);
     }
 
     /** Same as {@link #wrap(TileEntity, String, String)} with the face the calculator touches. */
     public static MachineTarget wrap(TileEntity tile, String id, String blockName, ForgeDirection side) {
+        return wrap(tile, id, blockName, 0, side);
+    }
+
+    /** Machine type key for a block and its metadata; old name-only recipes match the base. */
+    public static String typeFor(String blockName, int meta) {
+        if (blockName == null || blockName.trim()
+            .isEmpty()) {
+            return TaughtRecipe.ANY_MACHINE;
+        }
+        return blockName.trim() + "@" + meta;
+    }
+
+    /** Same with the metadata of the block in front, so machines sharing a block id differ. */
+    public static MachineTarget wrap(TileEntity tile, String id, String blockName, int meta, ForgeDirection side) {
         if (tile == null) {
             return null;
         }
@@ -89,8 +104,7 @@ public final class MachineTargets {
             for (int i = 0; i < inputs.length; i++) {
                 inputs[i] = i;
             }
-            String type = blockName == null || blockName.trim()
-                .isEmpty() ? TaughtRecipe.ANY_MACHINE : blockName;
+            String type = typeFor(blockName, meta);
             return new InventoryMachineTarget(
                 tile,
                 id,
@@ -102,5 +116,5 @@ public final class MachineTargets {
                 side);
         }
         return null;
-    }
+
 }

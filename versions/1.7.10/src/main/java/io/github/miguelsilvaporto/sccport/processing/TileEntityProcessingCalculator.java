@@ -329,6 +329,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
                 return null;
             }
             String blockName = Block.blockRegistry.getNameForObject(block);
+            int blockMeta = worldObj.getBlockMetadata(tx, ty, tz);
             if ("minecraft:lit_furnace".equals(blockName)) {
                 // a furnace changes its block while it burns, but it is the same machine
                 blockName = FurnaceMachineTarget.TYPE;
@@ -345,7 +346,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
                 for (int i = 0; i < inputs.length; i++) {
                     inputs[i] = i;
                 }
-                String type = blockName == null || blockName.isEmpty() ? TaughtRecipe.ANY_MACHINE : blockName;
+                String type = MachineTargets.typeFor(blockName, blockMeta);
                 target = new InventoryMachineTarget(
                     tile,
                     id,
@@ -357,7 +358,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
             } else {
                 ForgeDirection side = ForgeDirection.getOrientation(facing())
                     .getOpposite();
-                target = MachineTargets.wrap(tile, id, blockName, side);
+                target = MachineTargets.wrap(tile, id, blockName, blockMeta, side);
             }
             return applyRouting(target, tile);
         } catch (Throwable ignored) {

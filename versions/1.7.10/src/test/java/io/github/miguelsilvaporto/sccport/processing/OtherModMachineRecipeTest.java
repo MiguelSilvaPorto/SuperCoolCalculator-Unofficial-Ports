@@ -282,6 +282,32 @@ class OtherModMachineRecipeTest {
             "unsupported EnderIO machine must not fall back to the generic inventory target");
     }
 
+    @Test
+    void taughtMachineTypesIncludeMetadataButOldNamesKeepMatching() {
+        Item input = item("type_in");
+        Item output = item("type_out");
+        TaughtRecipe oldRecipe = new TaughtRecipe(
+            "old",
+            "forestry:bee_machine",
+            key(output),
+            1,
+            Collections.singletonList(new RecipeIngredient(key(input), 1, false)));
+        assertTrue(oldRecipe.matchesMachine("forestry:bee_machine@1"));
+        assertTrue(oldRecipe.matchesMachine("forestry:bee_machine"));
+        assertTrue(oldRecipe.matchesMachine("forestry:bee_machine@7"));
+        TaughtRecipe newRecipe = new TaughtRecipe(
+            "new",
+            "forestry:bee_machine@1",
+            key(output),
+            1,
+            Collections.singletonList(new RecipeIngredient(key(input), 1, false)));
+        assertTrue(newRecipe.matchesMachine("forestry:bee_machine@1"));
+        assertFalse(newRecipe.matchesMachine("forestry:bee_machine@2"));
+        assertFalse(newRecipe.matchesMachine("forestry:bee_machine"));
+        assertEquals("forestry:bee_machine@3", MachineTargets.typeFor("forestry:bee_machine", 3));
+        assertEquals(TaughtRecipe.ANY_MACHINE, MachineTargets.typeFor("", 3));
+    }
+
     /** Minimal inventory host for target tests; mode can be switched to test refusal. */
     private static final class TargetInventory extends TileEntity implements IInventory {
 
