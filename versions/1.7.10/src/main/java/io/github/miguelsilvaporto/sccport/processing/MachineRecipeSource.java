@@ -275,34 +275,35 @@ public final class MachineRecipeSource implements RecipeSource {
         return result;
     }
 
-    /** All deterministic item-only GregTech recipes for the given machine types (uncached helper). */
+    /**
+     * All planable item-target views of the given GregTech machine types (uncached helper). Uses
+     * every map in {@code RecipeMap.ALL_RECIPE_MAPS}; hidden real recipes are included, every
+     * guaranteed output is a target and alternative inputs become concrete variants.
+     */
     public static List<TaughtRecipe> gregTechRecipes(java.util.Set<String> machineTypes) {
         if (machineTypes == null || machineTypes.isEmpty()) {
             return Collections.emptyList();
         }
         List<TaughtRecipe> result = new ArrayList<TaughtRecipe>();
         try {
-            Class<?> maps = Class.forName("gregtech.api.recipe.RecipeMaps");
-            for (java.lang.reflect.Field field : maps.getFields()) {
-                if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+            java.util.Map<String, Object> maps = MachineRecipeCatalog.gregTechMaps();
+            for (String machineType : machineTypes) {
+                if (machineType == null || !machineType.startsWith("gregtech:")) {
                     continue;
                 }
-                Class<?> type = field.getType();
-                if (type == null || !type.getName()
-                    .equals("gregtech.api.recipe.RecipeMap")) {
-                    continue;
-                }
-                Object map = field.get(null);
+                Object map = maps.get(machineType);
                 if (map == null) {
                     continue;
                 }
-                String machineType = GregTechRecipes.machineType(map);
-                if (machineType.isEmpty() || !machineTypes.contains(machineType)) {
-                    continue;
-                }
-                for (TaughtRecipe recipe : GregTechRecipes.recipes(map)) {
-                    if (recipe != null && recipe.usable() && machineTypes.contains(recipe.machineType())) {
-                        result.add(recipe);
+                MachineRecipeReadResult read = GregTechRecipeReader.readMap(map);
+                for (MachineRecipe model : read.models()) {
+                    if (!model.hasGuaranteedItemOutput()) {
+                        continue;
+                    }
+                    for (TaughtRecipe recipe : MachineRecipeViews.taughtRecipes(model)) {
+                        if (recipe != null && recipe.usable() && machineTypes.contains(recipe.machineType())) {
+                            result.add(recipe);
+                        }
                     }
                 }
             }

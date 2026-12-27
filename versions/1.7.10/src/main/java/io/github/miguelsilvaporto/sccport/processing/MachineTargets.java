@@ -41,6 +41,12 @@ public final class MachineTargets {
         }
         String className = tile.getClass()
             .getName();
+        if (className.startsWith("crazypants.enderio.machine.")) {
+            return EnderIoMachineTarget.wrap(tile, id);
+        }
+        if (className.startsWith("mods.railcraft.common.blocks.machine.")) {
+            return RailcraftMachineTarget.wrap(tile, id);
+        }
         if (className.startsWith("appeng.") && className.contains("Inscriber")) {
             MachineTarget inscriber = Ae2InscriberTarget.wrap(tile, id);
             if (inscriber != null) {

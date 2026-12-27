@@ -14,6 +14,8 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
+import io.github.miguelsilvaporto.sccport.processing.MachineRecipeCatalog;
+import io.github.miguelsilvaporto.sccport.processing.MachineRecipeStats;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkScanner;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -28,7 +30,7 @@ public class CommandNetwork extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/scc help [command] | network [x y z] | list | power [on|off] | <setting> [value]";
+        return "/scc help [command] | network [x y z] | list | status | power [on|off] | <setting> [value]";
     }
 
     @SuppressWarnings("unchecked")
@@ -52,6 +54,14 @@ public class CommandNetwork extends CommandBase {
             for (IChatComponent line : SccHelp.lines(args.length > 1 ? args[1] : null, operator)) {
                 sender.addChatMessage(line);
             }
+            return;
+        }
+        if ("status".equalsIgnoreCase(args[0])) {
+            if (!operator) {
+                sender.addChatMessage(new ChatComponentTranslation("scc.cmd.status.noperm"));
+                return;
+            }
+            sendStatus(sender);
             return;
         }
         ControllerCommandLogic.Result handled = ControllerCommandLogic.handle(ControllerConfig.get(), args, operator);
@@ -153,5 +163,48 @@ public class CommandNetwork extends CommandBase {
                     spots.toString()));
         }
         sender.addChatMessage(message);
+    }
+
+    private static void sendStatus(ICommandSender sender) {
+        MachineRecipeStats.Summary summary = MachineRecipeCatalog.status();
+        MachineRecipeStats.ListStats totals = summary.totals();
+        sender.addChatMessage(new ChatComponentTranslation("scc.cmd.status.header"));
+        sender.addChatMessage(
+            new ChatComponentTranslation(
+                "scc.cmd.status.lists",
+                Long.valueOf(summary.knownLists()),
+                Long.valueOf(summary.readLists())));
+        sender.addChatMessage(
+            new ChatComponentTranslation(
+                "scc.cmd.status.recipes",
+                Long.valueOf(totals.raw()),
+                Long.valueOf(totals.itemRecipes()),
+                Long.valueOf(totals.itemTargets())));
+        sender.addChatMessage(
+            new ChatComponentTranslation(
+                "scc.cmd.status.included",
+                Long.valueOf(totals.hidden()),
+                Long.valueOf(totals.fluidOnly()),
+                Long.valueOf(totals.fluidChanceOnly()),
+                Long.valueOf(totals.chanceOnly()),
+                Long.valueOf(totals.alternatives()),
+                Long.valueOf(totals.multiOutput())));
+        sender.addChatMessage(
+            new ChatComponentTranslation(
+                "scc.cmd.status.left",
+                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.FAKE)),
+                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.DISABLED)),
+                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.NO_INPUT)),
+                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.NO_OUTPUT)),
+                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.INPUT_CHANCE)),
+                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.SPECIAL_REQUIREMENT)),
+                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.FLUID_AMOUNT)),
+                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.ALTERNATIVE_LIMIT)),
+                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.MALFORMED))));
+        sender.addChatMessage(
+            new ChatComponentTranslation(
+                "scc.cmd.status.assembly",
+                Long.valueOf(totals.assemblyLineRecipes()),
+                Long.valueOf(totals.assemblyLineSupported())));
     }
 }
