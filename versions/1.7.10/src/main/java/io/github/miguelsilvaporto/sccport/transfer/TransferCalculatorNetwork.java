@@ -20,7 +20,7 @@ public final class TransferCalculatorNetwork {
         if (channel != null) {
             return;
         }
-        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_unofficial_transfer");
+        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_transfer");
         channel.registerMessage(TransferActionMessage.Handler.class, TransferActionMessage.class, 0, Side.SERVER);
         channel.registerMessage(TransferSyncMessage.Handler.class, TransferSyncMessage.class, 1, Side.CLIENT);
     }

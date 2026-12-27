@@ -15,7 +15,7 @@ public final class ControllerNetwork {
         if (channel != null) {
             return;
         }
-        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_unofficial_controller");
+        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_controller");
         channel.registerMessage(ControllerActionMessage.Handler.class, ControllerActionMessage.class, 0, Side.SERVER);
     }
 

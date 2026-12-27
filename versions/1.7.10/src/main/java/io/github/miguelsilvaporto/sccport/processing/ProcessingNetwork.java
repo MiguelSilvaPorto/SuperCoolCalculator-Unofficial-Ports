@@ -23,7 +23,7 @@ public final class ProcessingNetwork {
         if (channel != null) {
             return;
         }
-        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_unofficial_processing");
+        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_processing");
         channel.registerMessage(ProcessingActionMessage.Handler.class, ProcessingActionMessage.class, 0, Side.SERVER);
         channel.registerMessage(ProcessingSyncMessage.Handler.class, ProcessingSyncMessage.class, 1, Side.CLIENT);
         channel.registerMessage(CustomRecipeMessage.Handler.class, CustomRecipeMessage.class, 2, Side.SERVER);
