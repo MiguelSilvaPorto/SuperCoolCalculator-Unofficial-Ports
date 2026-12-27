@@ -47,7 +47,12 @@ public interface BulkStorage {
 
     boolean isCreative(int slot);
 
-    void markDirty();
+    /**
+     * Tells the owner to save. Not named like the method of IInventory: only that one is renamed in the built mod, and
+     * a
+     * class with both would lose this one.
+     */
+    void contentChanged();
 
     /** Identity of the underlying storage used to count shared storages once. */
     default Object getStorageIdentity() {

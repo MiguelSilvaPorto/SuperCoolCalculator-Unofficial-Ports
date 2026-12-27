@@ -689,7 +689,7 @@ public final class StorageLogic {
     private static void markChanged(Set<BulkStorage> changed, Operation operation) {
         for (BulkStorage storage : changed) {
             try {
-                storage.markDirty();
+                storage.contentChanged();
             } catch (RuntimeException e) {
                 operation.fail(storage, e);
             } catch (LinkageError e) {

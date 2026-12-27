@@ -8,6 +8,11 @@ import net.minecraft.item.ItemStack;
 public abstract class BulkInventory implements IInventory, BulkStorage {
 
     @Override
+    public final void contentChanged() {
+        markDirty();
+    }
+
+    @Override
     public int getSizeInventory() {
         return getSlotCount();
     }
