@@ -101,6 +101,7 @@ public final class AvailableServer {
         RecipeCache lastCache;
         ComputeToken runningToken;
         Set<ItemKey> availableSet;
+        final AvailabilityChecker.Cache passCache = new AvailabilityChecker.Cache();
 
         NetworkState(NetworkView view, World world) {
             this.view = view;
@@ -363,7 +364,8 @@ public final class AvailableServer {
                     machineTools,
                     craftable,
                     BUDGET_NANOS,
-                    token);
+                    token,
+                    state.passCache);
             }
         }, new OrderWorker.Done<AvailabilityChecker.Result>() {
 

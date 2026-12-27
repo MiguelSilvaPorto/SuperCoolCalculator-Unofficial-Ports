@@ -19,6 +19,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -31,15 +34,16 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
  * Server side availability pass: a cheap forward closure from the stored items over the reverse
- * ingredient index finds a small candidate set, then each candidate is checked exactly with
- * amounts by a compact boolean copy of the {@link CraftPlanner} search (same recipes, choices,
- * alternatives, amounts, container returns, tool wear, fluids and cycle rules, without building
- * steps or item deltas).
+ * ingredient index finds a small candidate set. A compact boolean pass may answer YES quickly on
+ * its own; every NO for a candidate that survived the closure is confirmed by the planner's own
+ * rules ({@link CraftPlanner#plan}) through the index-backed recipe source. This keeps the filter
+ * from drifting from order planning without touching the planner's files.
  *
  * <p>
  * Search limits are the same as {@link CraftPlanner}: depth 64, 4096 steps and 100000 visited
- * nodes per check. The pass additionally has a wall-clock budget and a cancellation check; if
- * either expires, only candidates already verified are reported (never a false positive).
+ * nodes per check. The pass additionally has a wall-clock budget and a cancellation check; an
+ * expired budget or search limit is neither YES nor NO, so unconfirmed candidates stay visible
+ * while confirmed NOs are hidden. Cancelled passes never report false positives.
  */
 public final class AvailabilityChecker {
 
@@ -64,6 +68,9 @@ public final class AvailabilityChecker {
         private final Set<ItemKey> available;
         private final int candidateCount;
         private final int checkedCount;
+        private final int confirmedNoCount;
+        private final int plannerCheckCount;
+        private final int cacheHitCount;
         private final int searchLimitedCount;
         private final long cheapNanos;
         private final long exactNanos;
@@ -71,11 +78,15 @@ public final class AvailabilityChecker {
         private final boolean cancelled;
         private final boolean budgetExceeded;
 
-        Result(Set<ItemKey> available, int candidateCount, int checkedCount, int searchLimitedCount, long cheapNanos,
-            long exactNanos, long totalNanos, boolean cancelled, boolean budgetExceeded) {
+        Result(Set<ItemKey> available, int candidateCount, int checkedCount, int confirmedNoCount,
+            int plannerCheckCount, int cacheHitCount, int searchLimitedCount, long cheapNanos, long exactNanos,
+            long totalNanos, boolean cancelled, boolean budgetExceeded) {
             this.available = Collections.unmodifiableSet(new LinkedHashSet<ItemKey>(available));
             this.candidateCount = candidateCount;
             this.checkedCount = checkedCount;
+            this.confirmedNoCount = confirmedNoCount;
+            this.plannerCheckCount = plannerCheckCount;
+            this.cacheHitCount = cacheHitCount;
             this.searchLimitedCount = searchLimitedCount;
             this.cheapNanos = cheapNanos;
             this.exactNanos = exactNanos;
@@ -95,6 +106,21 @@ public final class AvailabilityChecker {
         /** Candidates that survived the cheap pass and were handed to the exact check. */
         public int getCheckedCount() {
             return checkedCount;
+        }
+
+        /** Candidates ruled out by the planner's rules (not just by the quick pass). */
+        public int getConfirmedNoCount() {
+            return confirmedNoCount;
+        }
+
+        /** Candidates handed to the full planner confirmation in this pass. */
+        public int getPlannerCheckCount() {
+            return plannerCheckCount;
+        }
+
+        /** Candidate verdicts reused from a prior pass with the same snapshot. */
+        public int getCacheHitCount() {
+            return cacheHitCount;
         }
 
         public int getSearchLimitedCount() {
@@ -138,6 +164,28 @@ public final class AvailabilityChecker {
     public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
         FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<ItemKey> craftableKeys,
         long budgetNanos, CancelCheck cancel) {
+        AvailabilityRecipes resolved = graph == null ? AvailabilityRecipes.of(AvailabilityIndex.empty()) : graph;
+        return compute(
+            resolved,
+            stock,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            craftableKeys,
+            budgetNanos,
+            cancel,
+            resolved.passCache());
+    }
+
+    /**
+     * Same pass with an optional persistent cache of exact candidate verdicts. Entries are
+     * reused only when the recipe graph, stock, fluids, option, seeds and machine tools are
+     * equal to the snapshot that produced them; anything else starts a fresh cache generation.
+     */
+    public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
+        FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<ItemKey> craftableKeys,
+        long budgetNanos, CancelCheck cancel, Cache cache) {
         long started = System.nanoTime();
         long deadline = deadline(started, budgetNanos);
         AvailabilityRecipes recipes = graph == null ? AvailabilityRecipes.of(AvailabilityIndex.empty()) : graph;
@@ -149,7 +197,7 @@ public final class AvailabilityChecker {
             seedStock,
             machineTools);
         Set<ItemKey> allowed = craftableKeys == null ? Collections.<ItemKey>emptySet() : craftableKeys;
-        Cheap cheap = cheapClosure(ctx, allowed, deadline, cancel);
+        Cheap cheap = cheapClosure(ctx, deadline, cancel);
         long cheapDone = System.nanoTime();
         LinkedHashSet<ItemKey> available = new LinkedHashSet<ItemKey>();
         int allowedCandidates = 0;
@@ -159,10 +207,24 @@ public final class AvailabilityChecker {
             }
         }
         int checked = 0;
+        int confirmedNo = 0;
+        int plannerChecks = 0;
+        int cacheHits = 0;
         int searchLimited = 0;
         boolean cancelled = cheap.cancelled;
         boolean budgetExceeded = cheap.budgetExceeded;
+        Set<ItemKey> denied = new HashSet<ItemKey>();
         if (!cancelled) {
+            PassCancel passCancel = new PassCancel(cancel, deadline);
+            Map<ItemKey, Boolean> cachedVerdicts = null;
+            if (cache != null && !budgetExceeded
+                && !isCancelled(cancel)
+                && !Thread.currentThread()
+                    .isInterrupted()
+                && (deadline == 0L || System.nanoTime() <= deadline)) {
+                cachedVerdicts = cache
+                    .prepare(recipes, ctx.option, ctx.baseStock, ctx.seedStock, ctx.machineTools, ctx.fluids);
+            }
             for (ItemKey key : cheap.reachable) {
                 if (!allowed.contains(key)) {
                     continue;
@@ -171,30 +233,88 @@ public final class AvailabilityChecker {
                     available.add(key);
                     continue;
                 }
-                if (cancelled || budgetExceeded
-                    || isCancelled(cancel)
+                if (budgetExceeded || isCancelled(cancel)
+                    || Thread.currentThread()
+                        .isInterrupted()
                     || deadline != 0L && System.nanoTime() > deadline) {
-                    if (isCancelled(cancel)) {
+                    if (isCancelled(cancel) || Thread.currentThread()
+                        .isInterrupted()) {
                         cancelled = true;
                     } else {
                         budgetExceeded = true;
                     }
                     break;
                 }
+                Boolean cached = cachedVerdicts == null ? null : cachedVerdicts.get(key);
+                if (cached != null) {
+                    cacheHits++;
+                    if (cached.booleanValue()) {
+                        available.add(key);
+                    } else {
+                        denied.add(key);
+                    }
+                    continue;
+                }
                 Search search = new Search(ctx, deadline, cancel, CraftPlanner.MAX_VISITED_NODES);
-                Verdict verdict = search.check(key, 1L, new State(ctx));
                 checked++;
-                if (verdict == Verdict.YES) {
-                    available.add(key);
-                } else if (search.aborted) {
-                    if (isCancelled(cancel)) {
+                Verdict verdict = search.check(key, 1L, new State(ctx));
+                if (search.aborted) {
+                    if (isCancelled(cancel) || Thread.currentThread()
+                        .isInterrupted()) {
                         cancelled = true;
                     } else {
                         budgetExceeded = true;
                     }
                     break;
-                } else if (verdict == Verdict.LIMIT) {
+                }
+                if (verdict == Verdict.YES && isTrivialPlan(ctx, key)) {
+                    available.add(key);
+                    if (cachedVerdicts != null) {
+                        cachedVerdicts.put(key, Boolean.TRUE);
+                    }
+                    continue;
+                }
+                if (verdict == Verdict.LIMIT) {
                     searchLimited++;
+                    // A search limit is neither possible nor impossible: keep the item visible.
+                    available.add(key);
+                    continue;
+                }
+                plannerChecks++;
+                PlannerAnswer confirmed = confirmWithPlanner(ctx, key.toStack(1), 1L, passCancel);
+                if (confirmed == PlannerAnswer.CANCELLED) {
+                    if (passCancel.cancelHit || isCancelled(cancel)
+                        || Thread.currentThread()
+                            .isInterrupted()) {
+                        cancelled = true;
+                    } else {
+                        budgetExceeded = true;
+                    }
+                    break;
+                }
+                if (confirmed == PlannerAnswer.LIMIT) {
+                    searchLimited++;
+                    available.add(key);
+                } else if (confirmed == PlannerAnswer.YES) {
+                    available.add(key);
+                    if (cachedVerdicts != null) {
+                        cachedVerdicts.put(key, Boolean.TRUE);
+                    }
+                } else {
+                    denied.add(key);
+                    confirmedNo++;
+                    if (cachedVerdicts != null) {
+                        cachedVerdicts.put(key, Boolean.FALSE);
+                    }
+                }
+            }
+            if (!cancelled && budgetExceeded) {
+                // An exhausted budget is not a NO: keep every surviving candidate that was not
+                // already confirmed impossible visible instead of dropping it from the list.
+                for (ItemKey key : cheap.reachable) {
+                    if (allowed.contains(key) && !denied.contains(key)) {
+                        available.add(key);
+                    }
                 }
             }
         }
@@ -203,6 +323,9 @@ public final class AvailabilityChecker {
             available,
             allowedCandidates,
             checked,
+            confirmedNo,
+            plannerChecks,
+            cacheHits,
             searchLimited,
             cheapDone - started,
             ended - cheapDone,
@@ -212,8 +335,8 @@ public final class AvailabilityChecker {
     }
 
     /**
-     * Direct boolean check for one target, matching {@link CraftPlanner#plan} for amount one
-     * without building a plan. Used by tests and callers that need a single verdict.
+     * Direct boolean check for one target. The fast boolean pass may answer YES; a NO is
+     * confirmed by {@link CraftPlanner#plan} with the same index-backed recipe source.
      */
     public static Verdict canMake(AvailabilityRecipes graph, ItemStack target, long amount, Map<ItemKey, Long> stock,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools) {
@@ -257,7 +380,327 @@ public final class AvailabilityChecker {
             cancel,
             visitLimit <= 0L ? CraftPlanner.MAX_VISITED_NODES : visitLimit);
         Verdict verdict = search.check(key, amount, new State(ctx));
-        return search.aborted ? Verdict.LIMIT : verdict;
+        if (search.aborted || verdict == Verdict.LIMIT) {
+            return Verdict.LIMIT;
+        }
+        if (verdict == Verdict.YES && (ctx.baseStockCount(key) >= amount || isTrivialPlan(ctx, key))) {
+            return Verdict.YES;
+        }
+        PlannerAnswer confirmed = confirmWithPlanner(ctx, target, amount, new PassCancel(cancel, deadlineNanos));
+        return confirmed == PlannerAnswer.YES ? Verdict.YES
+            : confirmed == PlannerAnswer.NO ? Verdict.NO : Verdict.LIMIT;
+    }
+
+    private enum PlannerAnswer {
+        YES,
+        NO,
+        LIMIT,
+        CANCELLED
+    }
+
+    /**
+     * True when the reachable recipe graph has one plain recipe per key, one plain template per
+     * slot, no tools, fluids or container choices. For that deterministic shape the compact pass
+     * and the planner evaluate the same recursive choices, so a quick YES is already the
+     * planner's answer without a second full plan.
+     */
+    private static boolean isTrivialPlan(RunContext ctx, ItemKey targetKey) {
+        if (targetKey == null) {
+            return true;
+        }
+        Set<ItemKey> seen = new HashSet<ItemKey>();
+        ArrayDeque<ItemKey> queue = new ArrayDeque<ItemKey>();
+        queue.add(targetKey);
+        while (!queue.isEmpty()) {
+            ItemKey key = queue.poll();
+            if (!seen.add(key)) {
+                continue;
+            }
+            AvailabilityIndex.RecipeNode only = null;
+            int count = 0;
+            for (int p = 0; p < ctx.graph.parts()
+                .size(); p++) {
+                for (AvailabilityIndex.RecipeNode node : ctx.graph.parts()
+                    .get(p)
+                    .recipesFor(key)) {
+                    count++;
+                    only = node;
+                    if (count > 1) {
+                        return false;
+                    }
+                }
+            }
+            if (count == 0) {
+                continue;
+            }
+            if (only.outputCount <= 0 || only.selfPerRun > 0L
+                || only.hasFluidContainer
+                || !only.fluidInputs.isEmpty()
+                || !only.toolSlots.isEmpty()) {
+                return false;
+            }
+            for (int i = 0; i < only.slots.size(); i++) {
+                AvailabilityIndex.Slot slot = only.slots.get(i);
+                if (slot.templates.size() != 1) {
+                    return false;
+                }
+                AvailabilityIndex.StackInfo info = slot.templates.get(0);
+                if (info.fluidInfo != null || info.empty != null
+                    || info.toolKind != null
+                    || info.matchKind != null
+                    || info.toolStack
+                    || info.stack.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
+                    return false;
+                }
+                ItemKey next = ItemKey.of(info.stack);
+                if (next != null && !seen.contains(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+        return true;
+    }
+
+    private static PlannerAnswer confirmWithPlanner(RunContext ctx, ItemStack target, long amount,
+        PassCancel cancellation) {
+        try {
+            Set<Item> relevant = relevantItems(ctx, ItemKey.of(target));
+            CraftPlan plan = CraftPlanner.plan(
+                target,
+                amount,
+                stockFor(ctx, relevant),
+                ctx.graph.recipeSource(),
+                ctx.fluids,
+                ctx.option,
+                Collections.<ItemKey>emptyList(),
+                seedFor(ctx, relevant),
+                toolsFor(ctx, relevant),
+                cancellation);
+            if (plan.isLimitReached()) {
+                return PlannerAnswer.LIMIT;
+            }
+            return plan.isPossible() && !plan.hasMissing() ? PlannerAnswer.YES : PlannerAnswer.NO;
+        } catch (CancellationException e) {
+            return PlannerAnswer.CANCELLED;
+        } catch (ArithmeticException e) {
+            return PlannerAnswer.LIMIT;
+        }
+    }
+
+    /**
+     * Items that can take part in a plan for one target: every reachable recipe, tool pattern
+     * and container remainder contributes its item. Unrelated stock, seed and held-tool entries
+     * are omitted so the planner does not copy thousands of irrelevant entries per confirmation.
+     */
+    private static Set<Item> relevantItems(RunContext ctx, ItemKey targetKey) {
+        Set<Item> items = new LinkedHashSet<Item>();
+        Set<ItemKey> seenKeys = new HashSet<ItemKey>();
+        Set<CraftRecipe> seenRecipes = Collections.newSetFromMap(new IdentityHashMap<CraftRecipe, Boolean>());
+        ArrayDeque<ItemKey> queue = new ArrayDeque<ItemKey>();
+        enqueueRelevantKey(targetKey, queue, seenKeys, items);
+        while (!queue.isEmpty()) {
+            ItemKey key = queue.poll();
+            for (int p = 0; p < ctx.graph.parts()
+                .size(); p++) {
+                AvailabilityIndex part = ctx.graph.parts()
+                    .get(p);
+                for (AvailabilityIndex.RecipeNode node : part.recipesFor(key)) {
+                    visitRelevantNode(ctx, node, queue, seenKeys, seenRecipes, items);
+                }
+            }
+        }
+        return items;
+    }
+
+    private static Map<ItemKey, Long> stockFor(RunContext ctx, Set<Item> items) {
+        Map<ItemKey, Long> filtered = new LinkedHashMap<ItemKey, Long>();
+        for (Item item : items) {
+            List<ItemKey> keys = ctx.stockKeysForItem(item);
+            for (int i = 0; i < keys.size(); i++) {
+                ItemKey key = keys.get(i);
+                Long value = ctx.baseStock.get(key);
+                if (value != null) {
+                    filtered.put(key, value);
+                }
+            }
+        }
+        return filtered;
+    }
+
+    private static Map<ItemKey, Long> seedFor(RunContext ctx, Set<Item> items) {
+        Map<ItemKey, Long> filtered = new LinkedHashMap<ItemKey, Long>();
+        for (Item item : items) {
+            List<ItemKey> keys = ctx.seedKeysForItem(item);
+            for (int i = 0; i < keys.size(); i++) {
+                ItemKey key = keys.get(i);
+                Long value = ctx.seedStock.get(key);
+                if (value != null) {
+                    filtered.put(key, value);
+                }
+            }
+        }
+        return filtered;
+    }
+
+    private static Set<ItemKey> toolsFor(RunContext ctx, Set<Item> items) {
+        Set<ItemKey> filtered = new LinkedHashSet<ItemKey>();
+        for (ItemKey key : ctx.machineTools) {
+            if (key != null && key.getItem() != null && items.contains(key.getItem())) {
+                filtered.add(key);
+            }
+        }
+        return filtered;
+    }
+
+    private static void visitRelevantNode(RunContext ctx, RecipeNode node, Deque<ItemKey> queue, Set<ItemKey> seenKeys,
+        Set<CraftRecipe> seenRecipes, Set<Item> items) {
+        if (node == null || node.recipe == null || !seenRecipes.add(node.recipe)) {
+            return;
+        }
+        if (node.output != null) {
+            enqueueRelevantKey(node.output, queue, seenKeys, items);
+        }
+        for (int i = 0; i < node.slots.size(); i++) {
+            visitRelevantSlot(ctx, node.slots.get(i), false, queue, seenKeys, seenRecipes, items);
+        }
+        for (int i = 0; i < node.toolSlots.size(); i++) {
+            visitRelevantSlot(ctx, node.toolSlots.get(i), true, queue, seenKeys, seenRecipes, items);
+        }
+    }
+
+    private static void visitRelevantSlot(RunContext ctx, Slot slot, boolean machineTool, Deque<ItemKey> queue,
+        Set<ItemKey> seenKeys, Set<CraftRecipe> seenRecipes, Set<Item> items) {
+        for (int i = 0; i < slot.templates.size(); i++) {
+            visitRelevantStack(ctx, slot.templates.get(i), machineTool, queue, seenKeys, seenRecipes, items);
+        }
+    }
+
+    private static void visitRelevantStack(RunContext ctx, AvailabilityIndex.StackInfo info, boolean machineTool,
+        Deque<ItemKey> queue, Set<ItemKey> seenKeys, Set<CraftRecipe> seenRecipes, Set<Item> items) {
+        if (info == null) {
+            return;
+        }
+        Item item = info.stack.getItem();
+        if (item != null) {
+            items.add(item);
+        }
+        ItemKey key = ItemKey.of(info.stack);
+        if (key != null) {
+            enqueueRelevantKey(key, queue, seenKeys, items);
+        }
+        if (info.stack.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
+            ItemStack fallback = info.stack.copy();
+            fallback.stackSize = 1;
+            fallback.setItemDamage(0);
+            enqueueRelevantKey(ItemKey.of(fallback), queue, seenKeys, items);
+        }
+        if (info.empty != null) {
+            visitRelevantStack(ctx, info.empty, false, queue, seenKeys, seenRecipes, items);
+        }
+        if (machineTool || info.toolStack) {
+            for (int p = 0; p < ctx.graph.parts()
+                .size(); p++) {
+                AvailabilityIndex part = ctx.graph.parts()
+                    .get(p);
+                for (AvailabilityIndex.RecipeNode matched : part.recipesMatchingOutput(info.stack)) {
+                    visitRelevantNode(ctx, matched, queue, seenKeys, seenRecipes, items);
+                }
+            }
+        }
+    }
+
+    private static void enqueueRelevantKey(ItemKey key, Deque<ItemKey> queue, Set<ItemKey> seenKeys, Set<Item> items) {
+        if (key == null) {
+            return;
+        }
+        if (key.getItem() != null) {
+            items.add(key.getItem());
+        }
+        if (seenKeys.add(key)) {
+            queue.add(key);
+        }
+    }
+
+    /** Cancellation/deadline supplier passed into the planner confirmation search. */
+    private static final class PassCancel implements BooleanSupplier {
+
+        private final CancelCheck cancel;
+        private final long deadlineNanos;
+        private long checks;
+        boolean cancelHit;
+        boolean timeoutHit;
+
+        PassCancel(CancelCheck cancel, long deadlineNanos) {
+            this.cancel = cancel;
+            this.deadlineNanos = deadlineNanos;
+        }
+
+        @Override
+        public boolean getAsBoolean() {
+            if (isCancelled(cancel) || Thread.currentThread()
+                .isInterrupted()) {
+                cancelHit = true;
+                return true;
+            }
+            checks++;
+            if (deadlineNanos != 0L && (checks == 1L || (checks & 255L) == 0L) && System.nanoTime() > deadlineNanos) {
+                timeoutHit = true;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    /**
+     * Verdict cache for repeated availability passes. Each generation is bound to the exact
+     * snapshot it was computed from; a changed graph part, stock count, fluid amount, option,
+     * seed or machine tool set replaces the generation instead of reusing stale answers.
+     */
+    public static final class Cache {
+
+        private List<AvailabilityIndex> parts = Collections.emptyList();
+        private FluidOption option;
+        private Map<ItemKey, Long> stock = Collections.emptyMap();
+        private Map<ItemKey, Long> seedStock = Collections.emptyMap();
+        private Set<ItemKey> machineTools = Collections.emptySet();
+        private List<FluidKey> fluidKeys = Collections.emptyList();
+        private long[] fluidAmounts = new long[0];
+        private Map<ItemKey, Boolean> verdicts = new ConcurrentHashMap<ItemKey, Boolean>();
+
+        synchronized Map<ItemKey, Boolean> prepare(AvailabilityRecipes recipes, FluidOption passOption,
+            Map<ItemKey, Long> passStock, Map<ItemKey, Long> passSeedStock, Set<ItemKey> passMachineTools,
+            FluidStore fluids) {
+            List<FluidKey> keys = recipes.fluidKeys();
+            boolean same = parts.equals(recipes.parts()) && option == passOption
+                && stock.equals(passStock)
+                && seedStock.equals(passSeedStock)
+                && machineTools.equals(passMachineTools)
+                && fluidKeys.equals(keys)
+                && fluidAmounts.length == keys.size();
+            if (same) {
+                for (int i = 0; i < fluidKeys.size(); i++) {
+                    if (fluids.getAmount(fluidKeys.get(i)) != fluidAmounts[i]) {
+                        same = false;
+                        break;
+                    }
+                }
+            }
+            if (same) {
+                return verdicts;
+            }
+            parts = new ArrayList<AvailabilityIndex>(recipes.parts());
+            option = passOption;
+            stock = new LinkedHashMap<ItemKey, Long>(passStock);
+            seedStock = new LinkedHashMap<ItemKey, Long>(passSeedStock);
+            machineTools = new LinkedHashSet<ItemKey>(passMachineTools);
+            fluidKeys = new ArrayList<FluidKey>(keys);
+            fluidAmounts = new long[keys.size()];
+            for (int i = 0; i < keys.size(); i++) {
+                fluidAmounts[i] = fluids.getAmount(keys.get(i));
+            }
+            verdicts = new ConcurrentHashMap<ItemKey, Boolean>();
+            return verdicts;
+        }
     }
 
     private static long deadline(long started, long budgetNanos) {
@@ -307,6 +750,46 @@ public final class AvailabilityChecker {
         }
     }
 
+    private static final class CheapGuard {
+
+        final CancelCheck cancel;
+        final long deadlineNanos;
+        long ops;
+        boolean cancelled;
+        boolean budgetExceeded;
+
+        CheapGuard(CancelCheck cancel, long deadlineNanos) {
+            this.cancel = cancel;
+            this.deadlineNanos = deadlineNanos;
+        }
+
+        void check() {
+            if (cancelled || budgetExceeded) {
+                return;
+            }
+            if (isCancelled(cancel) || Thread.currentThread()
+                .isInterrupted()) {
+                cancelled = true;
+            } else if (deadlineNanos != 0L && System.nanoTime() > deadlineNanos) {
+                budgetExceeded = true;
+            }
+        }
+
+        boolean tick() {
+            if (cancelled || budgetExceeded) {
+                return false;
+            }
+            if ((++ops & PACE_MASK) == 0L) {
+                check();
+            }
+            return !cancelled && !budgetExceeded;
+        }
+
+        boolean stopped() {
+            return cancelled || budgetExceeded;
+        }
+    }
+
     private static final class ClosureRun {
 
         final RecipeNode node;
@@ -315,18 +798,24 @@ public final class AvailabilityChecker {
         final boolean fluidsReady;
         boolean fired;
 
-        ClosureRun(RecipeNode node, boolean fluidsReady, RunContext ctx) {
+        ClosureRun(RecipeNode node, boolean fluidsReady, RunContext ctx, CheapGuard guard) {
             this.node = node;
             this.satisfied = new boolean[node.slots.size() + node.toolSlots.size()];
             this.remaining = node.closureSlots;
             this.fluidsReady = fluidsReady;
             if (ctx.option != FluidOption.CONTAINER_ONLY) {
                 for (int i = 0; i < node.slots.size(); i++) {
+                    if (!guard.tick()) {
+                        return;
+                    }
                     Slot slot = node.slots.get(i);
                     if (node.selfPerRun > 0L && node.ingredientIsOutput[i]) {
                         continue;
                     }
                     for (int t = 0; t < slot.templates.size(); t++) {
+                        if (!guard.tick()) {
+                            return;
+                        }
                         FluidContainerInfo info = slot.templates.get(t).fluidInfo;
                         if (info != null && ctx.fluids.getAmount(info.getFluid()) >= info.getAmount()) {
                             satisfied[slot.index] = true;
@@ -339,17 +828,18 @@ public final class AvailabilityChecker {
         }
     }
 
-    private static Cheap cheapClosure(RunContext ctx, Set<ItemKey> allowed, long deadlineNanos, CancelCheck cancel) {
+    private static Cheap cheapClosure(RunContext ctx, long deadlineNanos, CancelCheck cancel) {
         LinkedHashSet<ItemKey> reachable = new LinkedHashSet<ItemKey>();
         ArrayDeque<ItemKey> queue = new ArrayDeque<ItemKey>();
-        if (isCancelled(cancel) || Thread.currentThread()
-            .isInterrupted()) {
-            return new Cheap(reachable, true, false);
-        }
-        if (deadlineNanos != 0L && System.nanoTime() > deadlineNanos) {
-            return new Cheap(reachable, false, true);
+        CheapGuard guard = new CheapGuard(cancel, deadlineNanos);
+        guard.check();
+        if (guard.stopped()) {
+            return new Cheap(reachable, guard.cancelled, guard.budgetExceeded);
         }
         for (Map.Entry<ItemKey, Long> entry : ctx.baseStock.entrySet()) {
+            if (!guard.tick()) {
+                return new Cheap(reachable, guard.cancelled, guard.budgetExceeded);
+            }
             if (entry.getValue() != null && entry.getValue()
                 .longValue() > 0L && reachable.add(entry.getKey())) {
                 queue.add(entry.getKey());
@@ -357,119 +847,111 @@ public final class AvailabilityChecker {
         }
         Map<RecipeNode, ClosureRun> runs = new IdentityHashMap<RecipeNode, ClosureRun>();
         Set<RecipeNode> fired = new HashSet<RecipeNode>();
-        boolean cancelled = false;
-        boolean budgetExceeded = false;
-        long ops = 0L;
         // Machine-held tools can satisfy machine tool slots, never ordinary ingredients.
         for (ItemKey held : ctx.machineTools) {
             if (held == null) {
                 continue;
             }
-            if ((++ops & PACE_MASK) == 0L) {
-                if (isCancelled(cancel)) {
-                    cancelled = true;
-                    break;
-                }
-                if (deadlineNanos != 0L && System.nanoTime() > deadlineNanos) {
-                    budgetExceeded = true;
-                    break;
-                }
+            if (!guard.tick()) {
+                break;
             }
-            processCheapKey(ctx, held, true, reachable, queue, runs, fired);
+            if (!processCheapKey(ctx, held, true, reachable, queue, runs, fired, guard)) {
+                break;
+            }
         }
-        if (!cancelled && !budgetExceeded) {
+        if (!guard.stopped()) {
             // Recipes that need no item slot at all (fluid-only recipes, or machine self recipes
             // whose only item slots are the seed): check them before processing the queue.
             for (AvailabilityIndex part : ctx.graph.parts()) {
                 for (RecipeNode node : part.nodes()) {
+                    if (!guard.tick()) {
+                        break;
+                    }
                     if (node.selfPerRun > 0L && node.netGain <= 0L) {
                         continue;
                     }
                     if (node.closureSlots == 0) {
-                        if ((++ops & PACE_MASK) == 0L) {
-                            if (isCancelled(cancel) || Thread.currentThread()
-                                .isInterrupted()) {
-                                cancelled = true;
-                                break;
-                            }
-                            if (deadlineNanos != 0L && System.nanoTime() > deadlineNanos) {
-                                budgetExceeded = true;
-                                break;
-                            }
-                        }
                         if (fluidsReady(node, ctx.fluids) && (node.selfPerRun <= 0L || reachable.contains(node.output)
                             || seedStockCount(ctx, node.output) >= node.selfPerRun)) {
                             fireCheap(ctx, node, reachable, queue, fires(fired, node));
                         }
                     } else if (node.hasFluidContainer) {
-                        ClosureRun run = new ClosureRun(node, fluidsReady(node, ctx.fluids), ctx);
+                        ClosureRun run = new ClosureRun(node, fluidsReady(node, ctx.fluids), ctx, guard);
+                        if (guard.stopped()) {
+                            break;
+                        }
                         runs.put(node, run);
                         if (run.remaining <= 0) {
                             maybeFireCheap(ctx, run, reachable, queue, fired);
                         }
                     }
                 }
-                if (cancelled || budgetExceeded) {
+                if (guard.stopped()) {
                     break;
                 }
             }
         }
-        while (!cancelled && !budgetExceeded && !queue.isEmpty()) {
-            if ((++ops & PACE_MASK) == 0L) {
-                if (isCancelled(cancel) || Thread.currentThread()
-                    .isInterrupted()) {
-                    cancelled = true;
-                    break;
-                }
-                if (deadlineNanos != 0L && System.nanoTime() > deadlineNanos) {
-                    budgetExceeded = true;
-                    break;
-                }
+        while (!guard.stopped() && !queue.isEmpty()) {
+            if (!guard.tick()) {
+                break;
             }
             ItemKey key = queue.poll();
-            processCheapKey(ctx, key, false, reachable, queue, runs, fired);
+            if (!processCheapKey(ctx, key, false, reachable, queue, runs, fired, guard)) {
+                break;
+            }
             ItemKey remainder = ctx.containerRemainder(key);
             if (remainder != null && reachable.add(remainder)) {
                 queue.add(remainder);
             }
         }
-        return new Cheap(reachable, cancelled, budgetExceeded);
+        return new Cheap(reachable, guard.cancelled, guard.budgetExceeded);
     }
 
     private static Boolean fires(Set<RecipeNode> fired, RecipeNode node) {
         return Boolean.valueOf(fired.add(node));
     }
 
-    private static void processCheapKey(RunContext ctx, ItemKey key, boolean toolsOnly,
+    private static boolean processCheapKey(RunContext ctx, ItemKey key, boolean toolsOnly,
         LinkedHashSet<ItemKey> reachable, Deque<ItemKey> queue, final Map<RecipeNode, ClosureRun> runs,
-        final Set<RecipeNode> fired) {
+        final Set<RecipeNode> fired, final CheapGuard guard) {
         ItemStack stack = key.toStack(1);
         for (AvailabilityIndex part : ctx.graph.parts()) {
-            part.visitSlots(key, stack, toolsOnly, new AvailabilityIndex.SlotVisitor() {
+            boolean finished = part.visitSlots(key, stack, toolsOnly, new AvailabilityIndex.SlotVisitor() {
 
                 @Override
-                public void visit(AvailabilityIndex.SlotRef ref) {
+                public boolean visit(AvailabilityIndex.SlotRef ref) {
+                    if (!guard.tick()) {
+                        return false;
+                    }
                     RecipeNode node = ref.slot.recipe;
                     if (node.selfPerRun > 0L && node.netGain <= 0L) {
-                        return;
+                        return true;
                     }
                     ClosureRun run = runs.get(node);
                     if (run == null) {
                         if (fired.contains(node)) {
-                            return;
+                            return true;
                         }
-                        run = new ClosureRun(node, fluidsReady(node, ctx.fluids), ctx);
+                        run = new ClosureRun(node, fluidsReady(node, ctx.fluids), ctx, guard);
+                        if (guard.stopped()) {
+                            return false;
+                        }
                         runs.put(node, run);
                     }
                     if (run.fired || run.satisfied[ref.slot.index]) {
-                        return;
+                        return true;
                     }
                     run.satisfied[ref.slot.index] = true;
                     run.remaining--;
                     maybeFireCheap(ctx, run, reachable, queue, fired);
+                    return true;
                 }
             });
+            if (!finished) {
+                return false;
+            }
         }
+        return true;
     }
 
     private static void maybeFireCheap(RunContext ctx, ClosureRun run, LinkedHashSet<ItemKey> reachable,
@@ -504,6 +986,7 @@ public final class AvailabilityChecker {
         final AvailabilityRecipes graph;
         final Map<ItemKey, Long> baseStock;
         final Map<Item, List<ItemKey>> stockByItem = new IdentityHashMap<Item, List<ItemKey>>();
+        final Map<Item, List<ItemKey>> seedByItem = new IdentityHashMap<Item, List<ItemKey>>();
         final FluidStore fluids;
         final FluidOption option;
         final Map<ItemKey, Long> seedStock;
@@ -552,6 +1035,19 @@ public final class AvailabilityChecker {
                 }
             }
             this.seedStock = Collections.unmodifiableMap(seeds);
+            for (Map.Entry<ItemKey, Long> entry : seeds.entrySet()) {
+                Item item = entry.getKey()
+                    .getItem();
+                if (item == null) {
+                    continue;
+                }
+                List<ItemKey> list = seedByItem.get(item);
+                if (list == null) {
+                    list = new ArrayList<ItemKey>(4);
+                    seedByItem.put(item, list);
+                }
+                list.add(entry.getKey());
+            }
             Set<ItemKey> tools = new LinkedHashSet<ItemKey>();
             if (machineTools != null) {
                 for (ItemKey key : machineTools) {
@@ -570,6 +1066,11 @@ public final class AvailabilityChecker {
 
         List<ItemKey> stockKeysForItem(Item item) {
             List<ItemKey> list = stockByItem.get(item);
+            return list == null ? Collections.<ItemKey>emptyList() : list;
+        }
+
+        List<ItemKey> seedKeysForItem(Item item) {
+            List<ItemKey> list = seedByItem.get(item);
             return list == null ? Collections.<ItemKey>emptyList() : list;
         }
 

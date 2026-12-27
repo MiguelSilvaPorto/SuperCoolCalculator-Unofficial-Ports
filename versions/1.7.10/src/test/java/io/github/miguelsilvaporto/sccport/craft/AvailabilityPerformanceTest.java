@@ -1,5 +1,6 @@
 package io.github.miguelsilvaporto.sccport.craft;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
@@ -100,30 +102,74 @@ class AvailabilityPerformanceTest {
         AvailabilityIndex index = AvailabilityIndex.of(source);
         long indexNanos = System.nanoTime() - indexStart;
         AvailabilityRecipes graph = AvailabilityRecipes.of(index);
-        long computeStart = System.nanoTime();
-        AvailabilityChecker.Result result = AvailabilityChecker.compute(
-            graph,
-            stock,
-            FluidStore.empty(),
-            FluidOption.AUTO,
-            stock,
-            Collections.<ItemKey>emptySet(),
-            craftable,
-            Long.MAX_VALUE,
-            null);
-        long computeNanos = System.nanoTime() - computeStart;
-        long warmStart = System.nanoTime();
-        AvailabilityChecker.Result warm = AvailabilityChecker.compute(
-            graph,
-            stock,
-            FluidStore.empty(),
-            FluidOption.AUTO,
-            stock,
-            Collections.<ItemKey>emptySet(),
-            craftable,
-            Long.MAX_VALUE,
-            null);
-        long warmNanos = System.nanoTime() - warmStart;
+        final AvailabilityChecker.Result[] results = new AvailabilityChecker.Result[2];
+        final long[] computeNano = new long[1];
+        final long[] warmNano = new long[1];
+        final boolean[] workerName = new boolean[1];
+        final Throwable[] workerError = new Throwable[1];
+        OrderWorker worker = new OrderWorker("availability-perf", 1);
+        try {
+            worker.submit(new OrderWorker.Job<Object>() {
+
+                @Override
+                public Object run() {
+                    workerName[0] = OrderWorker.SERVER_SIDE.equals(
+                        Thread.currentThread()
+                            .getName());
+                    AvailabilityChecker.Cache passCache = new AvailabilityChecker.Cache();
+                    long computeStart = System.nanoTime();
+                    results[0] = AvailabilityChecker.compute(
+                        graph,
+                        stock,
+                        FluidStore.empty(),
+                        FluidOption.AUTO,
+                        stock,
+                        Collections.<ItemKey>emptySet(),
+                        craftable,
+                        Long.MAX_VALUE,
+                        null,
+                        passCache);
+                    computeNano[0] = System.nanoTime() - computeStart;
+                    long warmStart = System.nanoTime();
+                    results[1] = AvailabilityChecker.compute(
+                        graph,
+                        stock,
+                        FluidStore.empty(),
+                        FluidOption.AUTO,
+                        stock,
+                        Collections.<ItemKey>emptySet(),
+                        craftable,
+                        Long.MAX_VALUE,
+                        null,
+                        passCache);
+                    warmNano[0] = System.nanoTime() - warmStart;
+                    return null;
+                }
+            }, new OrderWorker.Done<Object>() {
+
+                @Override
+                public void done(Object value, Throwable error) {
+                    workerError[0] = error;
+                }
+            });
+            long waitStarted = System.nanoTime();
+            while (worker.pendingCompletions() == 0 && System.nanoTime() - waitStarted < 10_000_000_000L) {
+                Thread.sleep(1L);
+            }
+            assertTrue(worker.drain() == 1, "worker completion should be queued");
+        } catch (InterruptedException e) {
+            Thread.currentThread()
+                .interrupt();
+            throw new AssertionError(e);
+        } finally {
+            worker.close();
+        }
+        assertTrue(workerError[0] == null, "availability worker failed: " + workerError[0]);
+        AvailabilityChecker.Result result = results[0];
+        AvailabilityChecker.Result warm = results[1];
+        long computeNanos = computeNano[0];
+        long warmNanos = warmNano[0];
+        assertTrue(workerName[0], "availability pass must run on the OrderWorker thread");
         System.out.println(
             "[available] recipes=" + index.recipeCount()
                 + " storedKinds="
@@ -139,6 +185,12 @@ class AvailabilityPerformanceTest {
                 + result.getCandidateCount()
                 + ", exactChecked="
                 + result.getCheckedCount()
+                + ", noConfirmed="
+                + result.getConfirmedNoCount()
+                + ", plannerChecks="
+                + result.getPlannerCheckCount()
+                + ", cacheHits="
+                + result.getCacheHitCount()
                 + ", exact="
                 + (result.getExactNanos() / 1000000L)
                 + " ms, total="
@@ -152,6 +204,12 @@ class AvailabilityPerformanceTest {
                 + warm.getCandidateCount()
                 + ", exactChecked="
                 + warm.getCheckedCount()
+                + ", noConfirmed="
+                + warm.getConfirmedNoCount()
+                + ", plannerChecks="
+                + warm.getPlannerCheckCount()
+                + ", cacheHits="
+                + warm.getCacheHitCount()
                 + ", exact="
                 + (warm.getExactNanos() / 1000000L)
                 + " ms, total="
@@ -162,11 +220,24 @@ class AvailabilityPerformanceTest {
 
         assertTrue(result.getCandidateCount() < 10000, "cheap pass should leave few candidates");
         assertTrue(result.getCheckedCount() >= 2000, "expected the reachable candidates to be checked");
+        assertTrue(result.getConfirmedNoCount() >= 2000, "expected the impossible candidates to be confirmed");
+        assertEquals(2000, result.getPlannerCheckCount(), "only the NOs need the full planner confirmation");
+        assertEquals(4000, result.getCheckedCount());
+        assertEquals(0, result.getCacheHitCount());
+        assertEquals(4000, warm.getCacheHitCount(), "the unchanged second pass reuses confirmed verdicts");
+        assertEquals(0, warm.getCheckedCount(), "cached verdicts need no second confirmation");
+        assertEquals(0, warm.getConfirmedNoCount());
+        assertEquals(0, warm.getPlannerCheckCount());
         assertTrue(
             result.getAvailable()
                 .size() == 2000,
             "expected 2000 available outputs, got " + result.getAvailable()
                 .size());
+        assertTrue(
+            warm.getAvailable()
+                .equals(result.getAvailable()),
+            "cached warm pass returns the same set");
+        assertTrue(warmNanos < 750_000_000L, "warm availability pass must stay below 0.75 s");
         assertTrue(computeNanos < 5_000_000_000L, "availability pass took too long");
     }
 
