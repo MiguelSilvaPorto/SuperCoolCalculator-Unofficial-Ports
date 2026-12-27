@@ -47,6 +47,8 @@ public final class SccRecipes {
         GLASS("glass"),
         IRON_INGOT("iron_ingot"),
         CHEST("chest"),
+        BUCKET("bucket"),
+        REDSTONE_BLOCK("redstone_block"),
         ENDER_PEARL("ender_pearl"),
         ENDER_EYE("ender_eye"),
         NETHER_STAR("nether_star");
@@ -71,6 +73,10 @@ public final class SccRecipes {
                     return Items.iron_ingot;
                 case CHEST:
                     return Blocks.chest;
+                case BUCKET:
+                    return Items.bucket;
+                case REDSTONE_BLOCK:
+                    return Blocks.redstone_block;
                 case ENDER_PEARL:
                     return Items.ender_pearl;
                 case ENDER_EYE:
@@ -247,6 +253,16 @@ public final class SccRecipes {
      * @param connectorItem the port's Storage Connector item
      */
     public static List<Definition> definitions(Item cableItem, Item connectorItem) {
+        return definitions(cableItem, connectorItem, null, null, null);
+    }
+
+    /**
+     * Full table including the three Basic storage block recipes (item_storage.json,
+     * fluid_storage.json, energy_storage.json). Higher tiers come from the Star Forge, which is
+     * not in this port yet; callers pass null for a missing item to skip its recipe.
+     */
+    public static List<Definition> definitions(Item cableItem, Item connectorItem, Item itemStorage, Item fluidStorage,
+        Item energyStorage) {
         if (cableItem == null || connectorItem == null) {
             throw new IllegalArgumentException("cable and connector items are required");
         }
@@ -342,6 +358,32 @@ public final class SccRecipes {
             TierItems.UPGRADE_BLUE_GIANT_TO_NEUTRON_STAR,
             TierItems.UPGRADE_NEUTRON_STAR_TO_SINGULARITY);
 
+        // item_storage.json: IGI / GCG / IGI -> Item Storage.
+        if (itemStorage != null) {
+            Map<Character, Ingredient> key = new LinkedHashMap<Character, Ingredient>();
+            key.put('I', Ingredient.vanilla(Vanilla.IRON_INGOT));
+            key.put('G', Ingredient.vanilla(Vanilla.GLASS));
+            key.put('C', Ingredient.vanilla(Vanilla.CHEST));
+            list.add(shaped("item_storage", new ItemStack(itemStorage, 1), Arrays.asList("IGI", "GCG", "IGI"), key));
+        }
+        // fluid_storage.json: IGI / GBG / IGI -> Fluid Storage.
+        if (fluidStorage != null) {
+            Map<Character, Ingredient> key = new LinkedHashMap<Character, Ingredient>();
+            key.put('I', Ingredient.vanilla(Vanilla.IRON_INGOT));
+            key.put('G', Ingredient.vanilla(Vanilla.GLASS));
+            key.put('B', Ingredient.vanilla(Vanilla.BUCKET));
+            list.add(shaped("fluid_storage", new ItemStack(fluidStorage, 1), Arrays.asList("IGI", "GBG", "IGI"), key));
+        }
+        // energy_storage.json: IGI / GRG / IGI -> Energy Storage.
+        if (energyStorage != null) {
+            Map<Character, Ingredient> key = new LinkedHashMap<Character, Ingredient>();
+            key.put('I', Ingredient.vanilla(Vanilla.IRON_INGOT));
+            key.put('G', Ingredient.vanilla(Vanilla.GLASS));
+            key.put('R', Ingredient.vanilla(Vanilla.REDSTONE_BLOCK));
+            list.add(
+                shaped("energy_storage", new ItemStack(energyStorage, 1), Arrays.asList("IGI", "GRG", "IGI"), key));
+        }
+
         return Collections.unmodifiableList(list);
     }
 
@@ -395,7 +437,13 @@ public final class SccRecipes {
 
     /** Registers every enabled recipe with Forge's crafting manager. */
     public static void register(Configuration config, Item cableItem, Item connectorItem) {
-        List<Definition> all = definitions(cableItem, connectorItem);
+        register(config, cableItem, connectorItem, null, null, null);
+    }
+
+    /** Registers the cable/connector/tier recipes plus the three Basic storage block recipes. */
+    public static void register(Configuration config, Item cableItem, Item connectorItem, Item itemStorage,
+        Item fluidStorage, Item energyStorage) {
+        List<Definition> all = definitions(cableItem, connectorItem, itemStorage, fluidStorage, energyStorage);
         for (Definition definition : enabled(config, all)) {
             registerDefinition(definition);
         }

@@ -27,6 +27,14 @@ public interface BulkStorage {
     /** Maximum total amount the slot can hold of the given item. */
     long getCapacity(int slot, ItemStack stack);
 
+    /**
+     * Total capacity of the whole storage when it is not the sum of its logical slots (for example
+     * a vault with a virtual overflow slot, or unlimited storage). Returns {@code -1} to sum slots.
+     */
+    default long totalCapacity() {
+        return -1L;
+    }
+
     /** Inserts up to {@code amount}; returns the accepted amount. Must not change anything when simulating. */
     long insert(int slot, ItemStack stack, long amount, boolean simulate);
 

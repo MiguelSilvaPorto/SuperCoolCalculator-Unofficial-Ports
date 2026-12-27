@@ -10,6 +10,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
+import io.github.miguelsilvaporto.sccport.vault.TileEntityVaultStorage;
 
 /**
  * Breadth-first walk of a network, ported from Super Cool Calculator 1.7.3
@@ -97,6 +98,10 @@ public final class NetworkScanner {
         } else if (tile instanceof TileEntityStorageConnector) {
             TileEntityStorageConnector connector = (TileEntityStorageConnector) tile;
             view.addConnector(connector.connectorRef(world, x, y, z));
+        } else if (tile instanceof TileEntityVaultStorage) {
+            // Own storage blocks sit directly on the network and are their own connector.
+            TileEntityVaultStorage vault = (TileEntityVaultStorage) tile;
+            view.addConnector(vault.connectorRef(world, x, y, z));
         }
     }
 }

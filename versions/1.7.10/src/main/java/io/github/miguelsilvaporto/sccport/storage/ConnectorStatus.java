@@ -49,6 +49,16 @@ public final class ConnectorStatus {
         if (ref == null || !ref.alive()) {
             return new Result(Reason.NO_CONTAINER, 0L, 0L);
         }
+        try {
+            net.minecraft.tileentity.TileEntity tile = ref.world()
+                .getTileEntity(ref.targetX(), ref.targetY(), ref.targetZ());
+            if (tile instanceof io.github.miguelsilvaporto.sccport.vault.TileEntityVaultStorage) {
+                io.github.miguelsilvaporto.sccport.vault.TileEntityVaultStorage vault = (io.github.miguelsilvaporto.sccport.vault.TileEntityVaultStorage) tile;
+                return new Result(Reason.OK, vault.fillUsed(), vault.fillTotal());
+            }
+        } catch (Throwable ignored) {
+            // Fall through to the ordinary storage inspection.
+        }
         StorageAccess.Target target;
         try {
             target = StorageAccess.inspect(ref.world(), ref.targetX(), ref.targetY(), ref.targetZ(), ref.targetSide());

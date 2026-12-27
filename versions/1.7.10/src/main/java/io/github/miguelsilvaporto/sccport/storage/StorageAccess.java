@@ -157,10 +157,14 @@ public final class StorageAccess {
         Set<Object> seen) {
         BulkStorage bulk;
         int keySide = NO_SIDE;
-        IInventory known = tile instanceof TileEntityChest ? null
+        IInventory known = tile instanceof TileEntityChest || tile instanceof BulkStorage ? null
             : StorageAdapters.wrapKnownStorage(tile, seen == null ? newSeen() : seen);
         if (tile instanceof TileEntityChest) {
             bulk = chest(world, x, y, z, (TileEntityChest) tile);
+        } else if (tile instanceof BulkStorage) {
+            // Own vault storage blocks expose long counts directly; wrapping them as a plain
+            // IInventory would cap each slot at int stack size and lose kinds.
+            bulk = (BulkStorage) tile;
         } else if (known != null) {
             bulk = known instanceof BulkStorage ? (BulkStorage) known : new InventoryBulkStorage(known);
         } else if (StorageAdapters.isKnownStorage(tile)) {
@@ -311,6 +315,10 @@ public final class StorageAccess {
 
         /** How many items fit in all: the real size of a slot that has an item, a normal stack for others. */
         public long capacity() {
+            long fixed = bulk.totalCapacity();
+            if (fixed >= 0L) {
+                return fixed;
+            }
             long total = 0L;
             boolean plain = bulk instanceof InventoryBulkStorage;
             for (int slot = 0; slot < bulk.getSlotCount(); slot++) {

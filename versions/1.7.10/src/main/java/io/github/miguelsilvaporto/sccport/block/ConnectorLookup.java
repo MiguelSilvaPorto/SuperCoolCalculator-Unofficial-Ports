@@ -4,6 +4,8 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
+import io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage;
+import io.github.miguelsilvaporto.sccport.vault.TileEntityVaultStorage;
 
 /** Finds the connector at a position/side for packets, containers and commands. Never loads a chunk. */
 public final class ConnectorLookup {
@@ -35,6 +37,15 @@ public final class ConnectorLookup {
             }
             TileEntityStorageConnector connector = BlockStorageConnector.connectorAt(world, x, y, z);
             return connector == null ? null : connector.connectorRef(storageWorld, x, y, z);
+        }
+        if (block instanceof BlockVaultStorage) {
+            if (encodedSide != STANDALONE && encodedSide != -1) {
+                return null;
+            }
+            net.minecraft.tileentity.TileEntity tile = world.getTileEntity(x, y, z);
+            return tile instanceof TileEntityVaultStorage
+                ? ((TileEntityVaultStorage) tile).connectorRef(storageWorld, x, y, z)
+                : null;
         }
         return null;
     }

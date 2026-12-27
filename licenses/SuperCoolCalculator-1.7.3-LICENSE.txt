@@ -280,3 +280,28 @@ The original 1.7.3 sources used for this port are:
 Only files from Super Cool Calculator 1.7.3 or older are used; nothing comes from
 2.0.0 or a newer version. The port remains unofficial.
 Original license:
+
+Storage blocks (task storage-blocks; textures copied, Java/data/texts adapted):
+  x/assets/scc/textures/block/item_storage*.png and .png.mcmeta
+  x/assets/scc/textures/block/fluid_storage*.png and .png.mcmeta
+  x/assets/scc/textures/block/energy_storage*.png and .png.mcmeta
+  (126 PNG + 21 Singularity mcmeta copied to
+  versions/1.7.10/src/main/resources/assets/scc_vault/textures/blocks/)
+  de/scc/calculator/network/StorageTier.java
+  de/scc/calculator/network/SccStorageBlock.java
+  de/scc/calculator/network/SccStorageBlockEntity.java
+  de/scc/calculator/network/SccItemStore.java
+  de/scc/calculator/network/SccFluidStore.java
+  de/scc/calculator/network/SccEnergyStore.java
+  de/scc/calculator/network/StorageConnectorBlockEntity.java (settings, filter, flow)
+  de/scc/calculator/network/SccCapabilities.java (storage capability rules)
+  de/scc/calculator/network/TierUpgrades.java and TierUpgradeItem.java
+  de/scc/calculator/network/StorageUpgradeRecipe.java (content-copy rule)
+  de/scc/calculator/client/screen/StorageConnectorScreen.java (fill, drain, colours)
+  de/scc/calculator/client/SccTooltips.java (storage tooltip lines)
+  de/scc/calculator/client/screen/SccContainerScreen.java and SccTier.java (tier colours)
+  de/scc/calculator/SccServerConfig.java (built-in storage defaults)
+  x/assets/scc/lang/en_us.json, pt_br.json (block names, fill/core/drain/tooltip texts)
+  x/data/scc/recipe/item_storage.json, fluid_storage.json, energy_storage.json
+  x/data/scc/recipe/forging/{item,fluid,energy}_storage_*.json (read for tier values;
+  Star Forge recipes are not craftable in the 1.7.10 port yet)
