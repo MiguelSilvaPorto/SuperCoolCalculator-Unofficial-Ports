@@ -245,14 +245,14 @@ class CraftPlannerTest {
 
         CraftPlan noStockBlock = CraftPlanner.plan(stack(block, 1), 1L, stock(), source);
         assertFalse(noStockBlock.isPossible());
-        assertEquals(PlanProblem.RECIPE_LOOP, noStockBlock.getProblem());
+        assertCount(noStockBlock.getMissingItems(), stack(ingot, 1), 9L);
         assertTrue(
             noStockBlock.getSteps()
                 .isEmpty());
 
         CraftPlan noStockIngot = CraftPlanner.plan(stack(ingot, 9), 1L, stock(), source);
         assertFalse(noStockIngot.isPossible());
-        assertEquals(PlanProblem.RECIPE_LOOP, noStockIngot.getProblem());
+        assertCount(noStockIngot.getMissingItems(), stack(block, 1), 1L);
 
         CraftPlan stockBlockTooFew = CraftPlanner.plan(stack(block, 1), 2L, stock(stack(block, 1)), source);
         assertFalse(stockBlockTooFew.isPossible());

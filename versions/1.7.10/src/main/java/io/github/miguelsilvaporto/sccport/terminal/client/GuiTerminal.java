@@ -1283,7 +1283,12 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     @Override
     protected void drawOverlay(int mouseX, int mouseY) {
         if (orderDialog.isOpen()) {
-            orderDialog.render(fontRendererObj, mouseX, mouseY, width, height);
+            beginOverlay();
+            try {
+                orderDialog.render(fontRendererObj, mouseX, mouseY, width, height);
+            } finally {
+                endOverlay();
+            }
             return;
         }
         drawGrip(mouseX, mouseY);

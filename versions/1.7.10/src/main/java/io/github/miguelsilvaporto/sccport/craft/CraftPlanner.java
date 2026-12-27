@@ -34,6 +34,7 @@ public final class CraftPlanner {
     private final FluidOption fluidOption;
     private final List<ItemKey> preferred;
     private long visited;
+    private boolean circleIsMissing;
 
     private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred) {
         this.source = source;
@@ -83,12 +84,21 @@ public final class CraftPlanner {
                 }
             }
         }
+        Map<ItemKey, Long> stored = stock == null ? Collections.<ItemKey, Long>emptyMap() : stock;
         CraftPlanner planner = new CraftPlanner(
             source,
             fluidStore == null ? FluidStore.empty() : fluidStore,
             fluidOption == null ? FluidOption.AUTO : fluidOption,
             Collections.unmodifiableList(preferred));
-        return planner.run(targetKey, amount, stock == null ? Collections.<ItemKey, Long>emptyMap() : stock);
+        CraftPlan plan = planner.run(targetKey, amount, stored);
+        if (plan.getProblem() != PlanProblem.RECIPE_LOOP) {
+            return plan;
+        }
+        // Diamonds come from diamond blocks, which come from diamonds: say what is missing instead of "no recipe".
+        planner.visited = 0L;
+        planner.circleIsMissing = true;
+        CraftPlan explained = planner.run(targetKey, amount, stored);
+        return !explained.isPossible() && explained.hasMissing() ? explained : plan;
     }
 
     private CraftPlan run(ItemKey targetKey, long amount, Map<ItemKey, Long> stockInput) {
@@ -346,10 +356,11 @@ public final class CraftPlanner {
         if (sawLimit) {
             return Outcome.failure(Failure.limit(limitProblem == null ? PlanProblem.VISITED_LIMIT : limitProblem));
         }
-        if (sawCycle) {
+        boolean stuck = sawCycle && circleIsMissing && !state.path.isEmpty();
+        if (sawCycle && !stuck) {
             return Outcome.failure(Failure.cycle());
         }
-        if (!attempted) {
+        if (!attempted || stuck) {
             State next = state.copy();
             addMissingItem(next, key, shortage);
             addProduced(next, key, shortage);
