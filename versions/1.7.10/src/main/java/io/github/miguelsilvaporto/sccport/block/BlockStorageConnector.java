@@ -84,6 +84,7 @@ public class BlockStorageConnector extends BlockContainer {
     }
 
     @Override
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
     public void registerBlockIcons(net.minecraft.client.renderer.texture.IIconRegister register) {
         BlockIcons.register(register);
         blockIcon = BlockIcons.connectorFront;

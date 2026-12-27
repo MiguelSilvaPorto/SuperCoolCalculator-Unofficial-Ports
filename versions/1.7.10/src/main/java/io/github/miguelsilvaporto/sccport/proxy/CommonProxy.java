@@ -24,6 +24,8 @@ public class CommonProxy {
 
     public void handleTerminalFluidList(TerminalFluidListMessage message) {}
 
+    public void openController(World world, int x, int y, int z) {}
+
     public void preInit() {
         TerminalFluidNetwork.register();
     }

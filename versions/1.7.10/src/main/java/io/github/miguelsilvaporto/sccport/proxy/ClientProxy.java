@@ -16,6 +16,7 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
+import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
@@ -112,6 +113,12 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void handleTerminalFluidList(TerminalFluidListMessage message) {
         TerminalFluidClientState.accept(message);
+    }
+
+    @Override
+    public void openController(World world, int x, int y, int z) {
+        Minecraft.getMinecraft()
+            .displayGuiScreen(new GuiCalculatorController(world, x, y, z));
     }
 
     @SubscribeEvent

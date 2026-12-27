@@ -16,6 +16,7 @@ public final class BlockIcons {
 
     private BlockIcons() {}
 
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
     public static void register(IIconRegister register) {
         // Every time: each resource reload builds a new texture sheet, old icons would show other textures.
         cable = register.registerIcon(SccPort.MODID + ":cable");

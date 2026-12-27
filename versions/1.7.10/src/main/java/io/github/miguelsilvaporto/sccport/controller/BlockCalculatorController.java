@@ -2,7 +2,6 @@ package io.github.miguelsilvaporto.sccport.controller;
 
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
@@ -48,6 +47,7 @@ public class BlockCalculatorController extends BlockContainer {
     }
 
     @Override
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
     public void registerBlockIcons(IIconRegister register) {
         side = register.registerIcon(SccPort.MODID + ":calculator_controller");
         sideActive = register.registerIcon(SccPort.MODID + ":calculator_controller_active");
@@ -81,8 +81,8 @@ public class BlockCalculatorController extends BlockContainer {
             return false;
         }
         if (world.isRemote) {
-            Minecraft.getMinecraft()
-                .displayGuiScreen(new GuiCalculatorController(world, x, y, z));
+            // the window is client code; naming it here would stop a dedicated server from starting
+            SccPort.proxy.openController(world, x, y, z);
         }
         return true;
     }
