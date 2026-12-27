@@ -99,8 +99,27 @@ public final class TransferEngine {
             || prototype.stackSize <= 0) {
             return 0;
         }
+        int touched = normalizeFace(face);
+        int room = roomOnFace(container, touched, prototype, limit);
+        if (room > 0 || !(container instanceof ISidedInventory) || sideAcceptsInsert(container, touched, prototype)) {
+            return room;
+        }
+        int best = room;
+        for (int alternate = 0; alternate < SideModes.FACES; alternate++) {
+            if (alternate == touched) {
+                continue;
+            }
+            int other = roomOnFace(container, alternate, prototype, limit);
+            if (other > best) {
+                best = other;
+            }
+        }
+        return best;
+    }
+
+    private static int roomOnFace(IInventory container, int face, ItemStack prototype, int limit) {
         try {
-            ContainerAccess access = new ContainerAccess(container, normalizeFace(face));
+            ContainerAccess access = new ContainerAccess(container, face);
             if (access.size <= 0 || access.limit <= 0) {
                 return 0;
             }
@@ -121,8 +140,7 @@ public final class TransferEngine {
             request.stackSize = bound;
             ItemStack remainder = StorageLogic
                 .insert(java.util.Collections.<IInventory>singletonList(memory), request, true);
-            int accepted = bound - (remainder == null ? 0 : remainder.stackSize);
-            return Math.max(0, accepted);
+            return Math.max(0, bound - (remainder == null ? 0 : remainder.stackSize));
         } catch (Throwable ignored) {
             return 0;
         }
@@ -378,17 +396,13 @@ public final class TransferEngine {
         if (!exportList.hasPositive()) {
             return budget;
         }
-        if (!hasAnyRoom(call)) {
+        if (!hasAnyRoomOnAnyFace(call)) {
             call.targetFull = true;
             if (call.moved == 0) {
                 call.status = TransferStatus.TARGET_FULL;
             }
             return budget;
         }
-        ContainerInsertMemory containerInsert = new ContainerInsertMemory(
-            call.containerWorking,
-            call.container,
-            call.access);
         int maxScan = Math.min(call.remainingReads, call.totalNetworkSlots);
         if (maxScan <= 0) {
             return budget;
@@ -431,6 +445,11 @@ public final class TransferEngine {
             if (current.getMaxStackSize() <= 0) {
                 continue;
             }
+            ContainerAccess itemAccess = insertAccessFor(call, current);
+            ContainerInsertMemory containerInsert = new ContainerInsertMemory(
+                call.containerWorking,
+                call.container,
+                itemAccess);
             ItemStack[] containerBackup = copyStacks(call.containerWorking);
             ItemStack input = current.copy();
             input.stackSize = allowed;
@@ -442,7 +461,7 @@ public final class TransferEngine {
                 if (call.moved == 0) {
                     call.status = TransferStatus.TARGET_FULL;
                 }
-                if (!hasAnyRoom(call)) {
+                if (!hasAnyRoomOnAnyFace(call)) {
                     break;
                 }
                 continue;
@@ -462,7 +481,7 @@ public final class TransferEngine {
             if (call.status == null) {
                 call.status = TransferStatus.WORKING;
             }
-            if (!hasAnyRoom(call)) {
+            if (!hasAnyRoomOnAnyFace(call)) {
                 call.targetFull = true;
                 break;
             }
@@ -612,7 +631,10 @@ public final class TransferEngine {
     }
 
     private boolean hasAnyRoom(Call call) {
-        ContainerAccess access = call.access;
+        return hasAnyRoom(call, call.access);
+    }
+
+    private boolean hasAnyRoom(Call call, ContainerAccess access) {
         if (access.limit <= 0) {
             return false;
         }
@@ -628,6 +650,67 @@ public final class TransferEngine {
             if (limit > 0 && stack.stackSize < limit) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    private boolean hasAnyRoomOnAnyFace(Call call) {
+        if (hasAnyRoom(call)) {
+            return true;
+        }
+        if (!canFallbackOnSides(call)) {
+            return false;
+        }
+        for (int face = 0; face < SideModes.FACES; face++) {
+            if (face == call.access.face) {
+                continue;
+            }
+            try {
+                if (hasAnyRoom(call, new ContainerAccess(call.container, face))) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // An unreadable side cannot accept exports either.
+            }
+        }
+        return false;
+    }
+
+    private boolean canFallbackOnSides(Call call) {
+        return call.container instanceof ISidedInventory && !settings.sides()
+            .manual(SideModes.ITEMS);
+    }
+
+    private ContainerAccess insertAccessFor(Call call, ItemStack stack) {
+        if (!(call.container instanceof ISidedInventory)
+            || sideAcceptsInsert(call.container, call.access.face, stack)) {
+            return call.access;
+        }
+        if (!canFallbackOnSides(call)) {
+            return call.access;
+        }
+        for (int face = 0; face < SideModes.FACES; face++) {
+            if (face != call.access.face && sideAcceptsInsert(call.container, face, stack)) {
+                return new ContainerAccess(call.container, face);
+            }
+        }
+        return call.access;
+    }
+
+    private static boolean sideAcceptsInsert(IInventory container, int face, ItemStack stack) {
+        if (!(container instanceof ISidedInventory) || stack == null || stack.getItem() == null) {
+            return false;
+        }
+        try {
+            ContainerAccess access = new ContainerAccess(container, face);
+            ISidedInventory sided = (ISidedInventory) container;
+            for (int slot = 0; slot < access.size; slot++) {
+                if (access.accessible[slot] && sided.canInsertItem(slot, stack.copy(), face)) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+            // A throwing side check means this side cannot take the item.
         }
         return false;
     }
