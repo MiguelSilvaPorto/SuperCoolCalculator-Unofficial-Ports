@@ -263,9 +263,10 @@ public class TileEntityCalculatorController extends TileEntity {
             this.powerEnabled = config.power();
         }
 
-        if (run != null && run.isRunning()) {
+        if (run != null && (run.isRunning() || run.hasPendingGiveBacks())) {
+            boolean wasRunning = run.isRunning();
             run.tick();
-            if (!run.isRunning()) {
+            if (wasRunning && !run.isRunning()) {
                 onRunFinished();
             }
             markDirty();

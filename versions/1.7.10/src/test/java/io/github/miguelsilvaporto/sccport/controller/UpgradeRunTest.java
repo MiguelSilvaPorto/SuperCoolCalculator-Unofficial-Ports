@@ -158,6 +158,30 @@ class UpgradeRunTest {
     }
 
     @Test
+    void refusedStoneIsRetriedUntilStorageTakesItBackAndSurvivesSave() {
+        UpgradeSite refused = site("refused-giveback");
+        storage.put(s0, 1L);
+        UpgradePlan plan = plan(ControllerEngineTestSupport.list(refused), ControllerTier.RED_DWARF, 1L, 0L);
+        world.refuseOnSwap(refused);
+        storage.refuseGive = true;
+        UpgradeRun run = UpgradeRun.start(plan, world, storage, crafting, stones);
+
+        run.tick();
+
+        assertTrue(run.giveBackFailed());
+        assertEquals(0L, storage.count(s0), "storage refused the give back for now");
+
+        NBTTagCompound saved = new NBTTagCompound();
+        run.save(saved, codec);
+        UpgradeRun loaded = UpgradeRun.load(saved, codec, world, storage, crafting, stones);
+        assertNotNull(loaded);
+
+        storage.refuseGive = false;
+        loaded.tick();
+        assertEquals(1L, storage.count(s0), "the held stone returns once storage accepts it");
+    }
+
+    @Test
     void changedBlockConsumesStoneAndAnAlreadyUpgradedBlockConsumesNothing() {
         UpgradeSite success = site("success");
         storage.put(s0, 1L);
