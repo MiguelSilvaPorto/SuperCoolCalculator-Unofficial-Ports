@@ -32,6 +32,7 @@ import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
 import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -459,6 +460,29 @@ public final class OrderServer {
                 } catch (RuntimeException e) {
                     SccPort.LOG.warn("Could not open storage network for order execution", e);
                     sendResult(player, OrderResultData.executionFailed(targetKey, amount));
+                    return;
+                }
+                CrafterOrderRouting.Result routed = CrafterOrderRouting
+                    .route(world, network, plan, player.getCommandSenderName());
+                if (routed.assigned()) {
+                    long crafts = 0L;
+                    for (CraftStep step : plan.getSteps()) {
+                        crafts += step.getTimes();
+                    }
+                    refreshTerminal(player, network, x, y, z);
+                    RecentOrders.record(player, targetKey, amount);
+                    sendResult(
+                        player,
+                        OrderResultData.ordered(
+                            targetKey,
+                            amount,
+                            plan.getSteps()
+                                .size(),
+                            crafts));
+                    return;
+                }
+                if (routed.full()) {
+                    sendResult(player, OrderResultData.busy(targetKey, amount));
                     return;
                 }
                 ExecutionResult execution;

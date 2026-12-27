@@ -323,6 +323,18 @@ class ControllerJoinTest {
             ItemKey.of(stack(TierItems.UPGRADE_RED_DWARF_TO_YELLOW_STAR, 1)),
             ControllerHooks.stoneFor(ControllerTier.RED_DWARF));
         assertEquals(UpgradeGroup.TRANSFER, ControllerJoin.groupFor(new BlockTransferCalculator(SccTier.BASIC)));
+        assertEquals(
+            UpgradeGroup.CRAFTER,
+            ControllerJoin
+                .groupFor(new io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter(SccTier.BASIC)));
+        assertEquals(
+            200,
+            ControllerHooks
+                .rawCost(new io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter(SccTier.BASIC)));
+        assertEquals(
+            1200,
+            ControllerHooks
+                .rawCost(new io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter(SccTier.SINGULARITY)));
         assertEquals(UpgradeGroup.OTHER, ControllerJoin.groupFor(new OtherUpgradable()));
         assertNull(ControllerJoin.groupFor(new PlainBlock()));
     }

@@ -1,0 +1,173 @@
+package io.github.miguelsilvaporto.sccport.crafter;
+
+import java.util.List;
+
+import net.minecraft.block.BlockContainer;
+import net.minecraft.block.material.Material;
+import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IIcon;
+import net.minecraft.world.World;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
+import io.github.miguelsilvaporto.sccport.tier.Upgradable;
+
+/** Calculation Crafter core block (six tiers, 1.4.1 style wiring through the own mod). */
+public class BlockCalculationCrafter extends BlockContainer implements Upgradable {
+
+    private final SccTier tier;
+    private final String textureName;
+
+    public BlockCalculationCrafter(SccTier tier) {
+        this(tier, CrafterNames.calculation(tier), "calculation_crafter_" + tier.id());
+    }
+
+    protected BlockCalculationCrafter(SccTier tier, String name, String textureName) {
+        super(Material.rock);
+        this.tier = tier;
+        this.textureName = textureName;
+        setBlockName(name);
+        setBlockTextureName("scc_unofficial:" + textureName);
+        setCreativeTab(CreativeTabs.tabRedstone);
+        setHardness(3.5F);
+        setResistance(3.0F);
+        setStepSound(soundTypeMetal);
+    }
+
+    @Override
+    public SccTier tier() {
+        return tier;
+    }
+
+    @Override
+    public net.minecraft.block.Block upgradedBlock(SccTier target) {
+        if (target == null || target == tier) {
+            return this;
+        }
+        if (this instanceof BlockGreatCrafter) {
+            boolean huge = ((BlockGreatCrafter) this).size() == BlockGreatCrafter.HUGE_SIZE;
+            return huge ? CrafterBlocks.HUGE.get(target) : CrafterBlocks.BIG.get(target);
+        }
+        return CrafterBlocks.CALCULATION.get(target);
+    }
+
+    protected String textureName() {
+        return textureName;
+    }
+
+    @Override
+    public TileEntity createNewTileEntity(World world, int metadata) {
+        return new TileEntityCalculationCrafter(tier);
+    }
+
+    @Override
+    public boolean hasTileEntity(int metadata) {
+        return true;
+    }
+
+    @Override
+    public int getRenderType() {
+        return CrafterRendererIds.RENDER;
+    }
+
+    @Override
+    public boolean renderAsNormalBlock() {
+        return false;
+    }
+
+    @Override
+    public boolean isOpaqueCube() {
+        return false;
+    }
+
+    @Override
+    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
+        return AxisAlignedBB.getBoundingBox(x, y, z, x + 1.0D, y + 1.0D, z + 1.0D);
+    }
+
+    @Override
+    public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+        return AxisAlignedBB.getBoundingBox(x, y, z, x + 1.0D, y + 1.0D, z + 1.0D);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void registerBlockIcons(net.minecraft.client.renderer.texture.IIconRegister register) {
+        io.github.miguelsilvaporto.sccport.crafter.client.CrafterIcons.register(register);
+        blockIcon = register.registerIcon("scc_unofficial:" + textureName);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public IIcon getIcon(int side, int metadata) {
+        return blockIcon;
+    }
+
+    @Override
+    public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
+        float hitY, float hitZ) {
+        if (world == null || player == null) {
+            return false;
+        }
+        if (!world.isRemote) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (tile instanceof TileEntityCalculationCrafter) {
+                announce(world, x, y, z, (TileEntityCalculationCrafter) tile, player);
+            }
+        }
+        return true;
+    }
+
+    /** Chat report printed when right-clicking a crafter (the original had no window for calculation crafters). */
+    protected void announce(World world, int x, int y, int z, TileEntityCalculationCrafter tile, EntityPlayer player) {
+        int cap = tile.capacity();
+        int free = tile.freeSlots();
+        int speed = tile.speed();
+        player.addChatMessage(
+            new ChatComponentTranslation(
+                "scc.msg.crafter.info",
+                EnumChatFormatting.AQUA + tile.tier()
+                    .id() + EnumChatFormatting.RESET,
+                Integer.valueOf(cap),
+                Integer.valueOf(Math.max(0, cap - free)),
+                Integer.valueOf(speed)));
+        List<CrafterJobView> views = tile.views();
+        for (CrafterJobView view : views) {
+            String name = view.result() == null ? "?"
+                : view.result()
+                    .getDisplayName();
+            String status = "scc.job.status." + view.statusKeySuffix();
+            player.addChatMessage(
+                new ChatComponentTranslation(
+                    "scc.msg.crafter.job",
+                    name + " x" + view.amount(),
+                    Integer.valueOf(view.step()),
+                    Integer.valueOf(view.stepCount()),
+                    new ChatComponentTranslation(status),
+                    Long.valueOf(view.doneCrafts()),
+                    Long.valueOf(view.totalCrafts())));
+        }
+    }
+
+    @Override
+    public void onBlockPlacedBy(World world, int x, int y, int z, net.minecraft.entity.EntityLivingBase placer,
+        ItemStack stack) {
+        // Tile entity tier comes from the block; nothing to restore.
+    }
+
+    @Override
+    public int getLightValue(net.minecraft.world.IBlockAccess world, int x, int y, int z) {
+        try {
+            return CrafterMeta.active(world.getBlockMetadata(x, y, z)) ? 7 : 0;
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+}

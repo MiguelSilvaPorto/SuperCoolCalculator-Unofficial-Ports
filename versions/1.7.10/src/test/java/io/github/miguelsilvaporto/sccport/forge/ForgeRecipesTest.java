@@ -34,9 +34,9 @@ import io.github.miguelsilvaporto.sccport.tier.TierItems;
 class ForgeRecipesTest {
 
     @Test
-    void forgingTableHasAllThirtyFourImplementedReactions() {
+    void forgingTableHasAllFiftyOneImplementedReactions() {
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(34, recipes.size());
+        assertEquals(51, recipes.size());
         Set<String> ids = new HashSet<String>();
         for (ForgeRecipe recipe : recipes) {
             assertTrue(ids.add(recipe.id()), "duplicate id " + recipe.id());
@@ -736,5 +736,122 @@ class ForgeRecipesTest {
                 }
             }
         }
+    }
+
+    @Test
+    void crafterForgingRowsMatchTheOriginalTable() {
+        String[] calcIds = { "calculation_crafter_red_dwarf", "calculation_crafter_yellow_star",
+            "calculation_crafter_blue_giant", "calculation_crafter_neutron_star", "calculation_crafter_singularity" };
+        SccTier[] calcTiers = { SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT, SccTier.NEUTRON_STAR,
+            SccTier.SINGULARITY };
+        Item[] calcMatters = { ForgeMaterials.RED_DWARF_EMBER, ForgeMaterials.SUN_CORE, ForgeMaterials.BLUE_PLASMA,
+            ForgeMaterials.NEUTRONIUM, ForgeMaterials.DARK_MATTER };
+        int[] calcMatterCounts = { 2, 2, 2, 2, 4 };
+        long[] calcEnergies = { 20000L, 80000L, 320000L, 1280000L, 5120000L };
+        ForgeRecipe.Event[] calcEvents = { ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL,
+            ForgeRecipe.Event.SUPERNOVA, ForgeRecipe.Event.COLLAPSE };
+        Item previous = null;
+        for (int i = 0; i < calcIds.length; i++) {
+            ForgeRecipe recipe = ForgeRecipes.byId(calcIds[i]);
+            assertNotNull(recipe, calcIds[i]);
+            if (previous == null) {
+                assertEquals(
+                    "scc:calculation_crafter",
+                    recipe.input()
+                        .label(),
+                    calcIds[i]);
+            } else {
+                assertSame(
+                    previous,
+                    recipe.input()
+                        .sampleItem(),
+                    calcIds[i] + " chains from the previous crafter");
+            }
+            assertSame(
+                calcMatters[i],
+                recipe.matter()
+                    .fixedItem(),
+                calcIds[i]);
+            assertEquals(calcMatterCounts[i], recipe.matterCount(), calcIds[i]);
+            assertEquals(calcEnergies[i], recipe.energy(), calcIds[i]);
+            assertEquals(calcTiers[i], recipe.tier(), calcIds[i]);
+            assertEquals(calcEvents[i], recipe.event(), calcIds[i]);
+            assertEquals(1, recipe.result().stackSize, calcIds[i]);
+            previous = recipe.result()
+                .getItem();
+        }
+
+        ForgeRecipe bigBase = ForgeRecipes.byId("big_calculation_crafter");
+        assertNotNull(bigBase);
+        assertEquals(
+            "scc:calculation_crafter",
+            bigBase.input()
+                .label());
+        assertSame(
+            ForgeMaterials.SUN_CORE,
+            bigBase.matter()
+                .fixedItem());
+        assertEquals(8, bigBase.matterCount());
+        assertEquals(100000L, bigBase.energy());
+        assertEquals(SccTier.YELLOW_STAR, bigBase.tier());
+        assertEquals(ForgeRecipe.Event.NORMAL, bigBase.event());
+        String[] bigIds = { "big_calculation_crafter_red_dwarf", "big_calculation_crafter_yellow_star",
+            "big_calculation_crafter_blue_giant", "big_calculation_crafter_neutron_star",
+            "big_calculation_crafter_singularity" };
+        int[] bigMatterCounts = { 18, 18, 18, 18, 36 };
+        long[] bigEnergies = { 180000L, 720000L, 2880000L, 11520000L, 46080000L };
+        previous = bigBase.result()
+            .getItem();
+        previous = assertLadder(bigIds, previous, calcMatters, calcTiers, bigMatterCounts, bigEnergies, null);
+
+        ForgeRecipe hugeBase = ForgeRecipes.byId("huge_calculation_crafter");
+        assertNotNull(hugeBase);
+        assertEquals(
+            "scc:big_calculation_crafter",
+            hugeBase.input()
+                .label());
+        assertSame(
+            ForgeMaterials.BLUE_PLASMA,
+            hugeBase.matter()
+                .fixedItem());
+        assertEquals(8, hugeBase.matterCount());
+        assertEquals(400000L, hugeBase.energy());
+        assertEquals(SccTier.BLUE_GIANT, hugeBase.tier());
+        assertEquals(ForgeRecipe.Event.NORMAL, hugeBase.event());
+        String[] hugeIds = { "huge_calculation_crafter_red_dwarf", "huge_calculation_crafter_yellow_star",
+            "huge_calculation_crafter_blue_giant", "huge_calculation_crafter_neutron_star",
+            "huge_calculation_crafter_singularity" };
+        int[] hugeMatterCounts = { 50, 50, 50, 50, 64 };
+        long[] hugeEnergies = { 500000L, 2000000L, 8000000L, 32000000L, 128000000L };
+        previous = hugeBase.result()
+            .getItem();
+        assertLadder(hugeIds, previous, calcMatters, calcTiers, hugeMatterCounts, hugeEnergies, null);
+    }
+
+    private static Item assertLadder(String[] ids, Item previous, Item[] matters, SccTier[] tiers, int[] counts,
+        long[] energies, ForgeRecipe.Event[] events) {
+        Item current = previous;
+        for (int i = 0; i < ids.length; i++) {
+            ForgeRecipe recipe = ForgeRecipes.byId(ids[i]);
+            assertNotNull(recipe, ids[i]);
+            assertSame(
+                current,
+                recipe.input()
+                    .sampleItem(),
+                ids[i] + " chains from the previous crafter");
+            assertSame(
+                matters[i],
+                recipe.matter()
+                    .fixedItem(),
+                ids[i]);
+            assertEquals(counts[i], recipe.matterCount(), ids[i]);
+            assertEquals(energies[i], recipe.energy(), ids[i]);
+            assertEquals(tiers[i], recipe.tier(), ids[i]);
+            assertSame(ForgeRecipe.Event.NORMAL, events == null ? ForgeRecipe.Event.NORMAL : events[i], ids[i]);
+            assertEquals(1, recipe.result().stackSize, ids[i]);
+            current = recipe.result()
+                .getItem();
+        }
+        return current;
     }
 }

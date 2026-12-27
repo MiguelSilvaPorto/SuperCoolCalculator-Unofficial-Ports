@@ -14,6 +14,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.config.Configuration;
 
+import io.github.miguelsilvaporto.sccport.crafter.CrafterBlocks;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterNames;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
@@ -23,15 +25,22 @@ import io.github.miguelsilvaporto.sccport.tier.TierItems;
 
 /**
  * Forging reactions (the Star Forge table) and crafting-table recipes of the Star Forge package,
- * translated from Super Cool Calculator 1.7.3 recipe JSON files (MIT, XxRonaldxX). The 34 forging
- * rows implemented here are every reaction whose result item exists in this branch; the other
- * rows stay documented in {@code docs/research/star-forge.md}.
+ * translated from Super Cool Calculator 1.7.3 recipe JSON files (MIT, XxRonaldxX). The 51 forging
+ * rows implemented here are every reaction whose result item exists in this branch (including the
+ * 17 Calculation Crafter rows); the other rows stay documented in
+ * {@code docs/research/star-forge.md}.
  */
 public final class ForgeRecipes {
 
     private static List<ForgeRecipe> forging;
+    private static final Map<String, Item> FALLBACK_CRAFTERS = new LinkedHashMap<String, Item>();
 
     private ForgeRecipes() {}
+
+    /** Drops the cached table after blocks register (or after a test injects recipes). */
+    public static synchronized void resetForgeCache() {
+        forging = null;
+    }
 
     /** Items needed to build the crafting definitions; injectable so tests avoid Forge startup. */
     public static final class GameItems {
@@ -494,7 +503,135 @@ public final class ForgeRecipes {
             120000L,
             SccTier.YELLOW_STAR);
 
+        appendCrafterForging(list);
         return list;
+    }
+
+    private static void appendCrafterForging(List<ForgeRecipe> list) {
+        SccTier[] targets = { SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT, SccTier.NEUTRON_STAR,
+            SccTier.SINGULARITY };
+        Item[] matters = { ForgeMaterials.RED_DWARF_EMBER, ForgeMaterials.SUN_CORE, ForgeMaterials.BLUE_PLASMA,
+            ForgeMaterials.NEUTRONIUM, ForgeMaterials.DARK_MATTER };
+        int[] calcMatter = { 2, 2, 2, 2, 4 };
+        long[] calcEnergy = { 20000L, 80000L, 320000L, 1280000L, 5120000L };
+        ForgeRecipe.Event[] calcEvents = { ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL,
+            ForgeRecipe.Event.SUPERNOVA, ForgeRecipe.Event.COLLAPSE };
+        // Single crafters: Basic -> Red Dwarf -> ... -> Singularity.
+        SccTier previous = SccTier.BASIC;
+        for (int i = 0; i < targets.length; i++) {
+            SccTier target = targets[i];
+            Item input = crafterItem("calculation", previous);
+            Item output = crafterItem("calculation", target);
+            list.add(
+                recipe(
+                    "calculation_crafter_" + target.id(),
+                    our(
+                        previous == SccTier.BASIC ? "calculation_crafter" : "calculation_crafter_" + previous.id(),
+                        input),
+                    1,
+                    matter(matters[i]),
+                    calcMatter[i],
+                    new ItemStack(output, 1),
+                    calcEnergy[i],
+                    target,
+                    calcEvents[i]));
+            previous = target;
+        }
+
+        // Big crafters: base from the Basic Calculation Crafter + 8 Sun Cores, then the ladder.
+        list.add(
+            recipe(
+                "big_calculation_crafter",
+                our("calculation_crafter", crafterItem("calculation", SccTier.BASIC)),
+                1,
+                matter(ForgeMaterials.SUN_CORE),
+                8,
+                new ItemStack(crafterItem("big", SccTier.BASIC), 1),
+                100000L,
+                SccTier.YELLOW_STAR,
+                ForgeRecipe.Event.NORMAL));
+        appendBigHuge(
+            list,
+            "big",
+            SccTier.BASIC,
+            new int[] { 18, 18, 18, 18, 36 },
+            new long[] { 180000L, 720000L, 2880000L, 11520000L, 46080000L },
+            targets,
+            matters);
+
+        // Huge crafters: base from the Basic Big Calculation Crafter + 8 Blue Plasma, then the ladder.
+        list.add(
+            recipe(
+                "huge_calculation_crafter",
+                our("big_calculation_crafter", crafterItem("big", SccTier.BASIC)),
+                1,
+                matter(ForgeMaterials.BLUE_PLASMA),
+                8,
+                new ItemStack(crafterItem("huge", SccTier.BASIC), 1),
+                400000L,
+                SccTier.BLUE_GIANT,
+                ForgeRecipe.Event.NORMAL));
+        appendBigHuge(
+            list,
+            "huge",
+            SccTier.BASIC,
+            new int[] { 50, 50, 50, 50, 64 },
+            new long[] { 500000L, 2000000L, 8000000L, 32000000L, 128000000L },
+            targets,
+            matters);
+    }
+
+    private static void appendBigHuge(List<ForgeRecipe> list, String family, SccTier baseTier, int[] matterCounts,
+        long[] energies, SccTier[] targets, Item[] matters) {
+        SccTier previous = baseTier;
+        for (int i = 0; i < targets.length; i++) {
+            SccTier target = targets[i];
+            String id = (family.equals("big") ? "big_calculation_crafter_" : "huge_calculation_crafter_") + target.id();
+            list.add(
+                recipe(
+                    id,
+                    our(
+                        (family.equals("big") ? "big_calculation_crafter" : "huge_calculation_crafter")
+                            + (previous == SccTier.BASIC ? "" : "_" + previous.id()),
+                        crafterItem(family, previous)),
+                    1,
+                    matter(matters[i]),
+                    matterCounts[i],
+                    new ItemStack(crafterItem(family, target), 1),
+                    energies[i],
+                    target,
+                    ForgeRecipe.Event.NORMAL));
+            previous = target;
+        }
+    }
+
+    /** Resolves the registered block item, falling back to a stable test item before registration. */
+    private static Item crafterItem(String family, SccTier tier) {
+        String key = family + ":" + tier.id();
+        String name = family.equals("calculation") ? CrafterNames.calculation(tier)
+            : family.equals("big") ? CrafterNames.big(tier) : CrafterNames.huge(tier);
+        Block block = null;
+        try {
+            if (family.equals("calculation")) {
+                block = CrafterBlocks.CALCULATION.get(tier);
+            } else if (family.equals("big")) {
+                block = CrafterBlocks.BIG.get(tier);
+            } else {
+                block = CrafterBlocks.HUGE.get(tier);
+            }
+        } catch (Throwable ignored) {
+            block = null;
+        }
+        Item item = block == null ? null : Item.getItemFromBlock(block);
+        if (item != null) {
+            return item;
+        }
+        Item fallback = FALLBACK_CRAFTERS.get(key);
+        if (fallback == null) {
+            fallback = new Item();
+            FALLBACK_CRAFTERS.put(key, fallback);
+        }
+        return fallback;
     }
 
     private static void addModule(List<ForgeRecipe> list, StellarModule module, ForgeIngredient input, Item matterItem,

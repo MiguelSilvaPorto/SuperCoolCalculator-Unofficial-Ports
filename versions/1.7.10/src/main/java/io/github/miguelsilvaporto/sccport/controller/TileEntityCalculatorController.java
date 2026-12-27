@@ -394,7 +394,8 @@ public class TileEntityCalculatorController extends TileEntity {
             }
             long raw;
             if (block instanceof io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna
-                || block instanceof io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter) {
+                || block instanceof io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter
+                || block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter) {
                 raw = ControllerHooks.rawCost(block, worldObj.getTileEntity(site.x(), site.y(), site.z()));
             } else {
                 raw = ControllerHooks.rawCost(block);
@@ -406,7 +407,10 @@ public class TileEntityCalculatorController extends TileEntity {
             } else if (block instanceof BlockCalculatorController) {
                 addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "other", cost);
             } else if (raw > 0) {
-                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "machines", cost);
+                String group = block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter
+                    ? "crafters"
+                    : "machines";
+                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", group, cost);
                 rate += cost;
             }
         }

@@ -74,6 +74,26 @@ public final class CraftPlan {
         this.tools = Collections.unmodifiableList(new ArrayList<ToolSummary>(tools));
     }
 
+    /**
+     * A possible plan carrying only the net deltas stored in a crafter job; used when a job
+     * finishes on the server thread. Step progress lives in the job, not in this plan.
+     */
+    public static CraftPlan deltas(ItemKey targetKey, long targetAmount, Map<ItemKey, Long> itemsTaken,
+        Map<ItemKey, Long> itemsLeft, Map<FluidKey, Long> fluidUsed) {
+        return new CraftPlan(
+            targetKey,
+            targetAmount,
+            true,
+            PlanProblem.NONE,
+            Collections.<CraftStep>emptyList(),
+            itemsTaken == null ? Collections.<ItemKey, Long>emptyMap() : itemsTaken,
+            itemsLeft == null ? Collections.<ItemKey, Long>emptyMap() : itemsLeft,
+            fluidUsed == null ? Collections.<FluidKey, Long>emptyMap() : fluidUsed,
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<FluidKey, Long>emptyMap(),
+            Collections.<ToolSummary>emptyList());
+    }
+
     public ItemKey getTargetKey() {
         return targetKey;
     }

@@ -32,6 +32,8 @@ import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterProxy;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -112,6 +114,9 @@ public final class ControllerJoin {
     static UpgradeGroup groupFor(Block block) {
         if (block instanceof BlockTransferCalculator) {
             return UpgradeGroup.TRANSFER;
+        }
+        if (block instanceof BlockCalculationCrafter) {
+            return UpgradeGroup.CRAFTER;
         }
         if (block instanceof Upgradable) {
             return UpgradeGroup.OTHER;
@@ -207,6 +212,9 @@ public final class ControllerJoin {
         public int rawCost(Block block) {
             if (block instanceof BlockTransferCalculator) {
                 return ((BlockTransferCalculator) block).rawPowerCostHundredths();
+            }
+            if (block instanceof BlockCalculationCrafter) {
+                return CrafterProxy.rawCost((BlockCalculationCrafter) block, null);
             }
             return 0;
         }
