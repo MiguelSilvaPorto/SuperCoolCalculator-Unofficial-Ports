@@ -7,6 +7,8 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import net.minecraft.nbt.NBTTagCompound;
 
+import io.github.miguelsilvaporto.sccport.transfer.SideModes;
+
 /**
  * Every adjustable setting of the Processing Calculator window. All values are clamped to the
  * limits of the original (batch 1..4096, priority -64..64, fuel keeps 1..64 and 250..64000 mB) and
@@ -87,6 +89,7 @@ public final class ProcessingSettings {
     private boolean alsoJei = false;
     private boolean fuelItem = true;
     private boolean fuelFluid = false;
+    private final SideModes sides = new SideModes();
 
     public boolean autoPull() {
         return autoPull;
@@ -231,6 +234,19 @@ public final class ProcessingSettings {
         fuelFluid = value;
     }
 
+    public SideModes sides() {
+        return sides;
+    }
+
+    public boolean sidesManual() {
+        for (int kind = 0; kind < SideModes.TYPES; kind++) {
+            if (sides.manual(kind)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void reset() {
         autoPull = true;
         autoDrain = false;
@@ -245,6 +261,9 @@ public final class ProcessingSettings {
         alsoJei = false;
         fuelItem = true;
         fuelFluid = false;
+        for (int kind = 0; kind < SideModes.TYPES; kind++) {
+            sides.reset(kind);
+        }
     }
 
     private static int clamp(int value, int min, int max) {
@@ -263,7 +282,8 @@ public final class ProcessingSettings {
             && !ownBook
             && !alsoJei
             && fuelItem
-            && !fuelFluid;
+            && !fuelFluid
+            && !sidesManual();
     }
 
     public NBTTagCompound writeToNBT() {
@@ -289,6 +309,7 @@ public final class ProcessingSettings {
         tag.setBoolean("alsoJei", alsoJei);
         tag.setBoolean("fuelItem", fuelItem);
         tag.setBoolean("fuelFluid", fuelFluid);
+        sides.writeToNBT(tag, "sides");
     }
 
     public void readFromNBT(NBTTagCompound tag) {
@@ -335,6 +356,7 @@ public final class ProcessingSettings {
         if (tag.hasKey("fuelFluid")) {
             fuelFluid = tag.getBoolean("fuelFluid");
         }
+        sides.readFromNBT(tag, "sides");
     }
 
     public ProcessingSettings copy() {

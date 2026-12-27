@@ -91,6 +91,28 @@ public interface MachineTarget {
         return false;
     }
 
+    /** Contents of the machine's input tanks keyed by fluid identity. */
+    default Map<FluidKey, Integer> inputFluids() {
+        return Collections.emptyMap();
+    }
+
+    /** True when the machine has a dedicated fuel slot (for example a furnace). */
+    default boolean hasFuelSlot() {
+        return false;
+    }
+
+    default int countFuelItems() {
+        return 0;
+    }
+
+    default boolean acceptsFuelItem(ItemKey key) {
+        return false;
+    }
+
+    default int insertFuelItem(ItemKey key, int count) {
+        return 0;
+    }
+
     /** Reservation owner, null when free. */
     Object owner();
 

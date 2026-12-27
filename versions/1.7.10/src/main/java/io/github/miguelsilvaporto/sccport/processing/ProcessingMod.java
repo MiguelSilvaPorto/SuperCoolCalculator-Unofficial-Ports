@@ -33,6 +33,7 @@ public final class ProcessingMod {
         ProcessingNetwork.init();
         ProcessingModules.register(SccPort.tabStorage);
         ProcessingModules.registerRecipes();
+        ProcessingWallBootstrap.register();
         NetworkRegistry.INSTANCE.registerGuiHandler(this, new ProcessingGuiHandler());
     }
 }

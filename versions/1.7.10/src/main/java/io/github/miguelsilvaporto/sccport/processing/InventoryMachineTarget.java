@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -55,14 +56,21 @@ public class InventoryMachineTarget implements MachineTarget {
     protected final String id;
     protected final String machineType;
     protected final IInventory inventory;
-    protected final int[] inputSlots;
-    protected final int[] toolSlots;
-    protected final int[] outputSlots;
+    protected int[] inputSlots;
+    protected int[] toolSlots;
+    protected int[] outputSlots;
     protected boolean checkSlotValidity = true;
     private BusyCheck busyCheck;
     private RunningCheck runningCheck;
     private ToolsCheck toolsCheck;
     protected final ForgeDirection fluidSide;
+    private int fuelSlot = -1;
+    private ISidedInventory sidedInventory;
+    private int[] inputFaces;
+    private int[] outputFaces;
+    private int[] fuelFaces;
+    private int[] fluidInputFaces;
+    private int[] fluidOutputFaces;
 
     public InventoryMachineTarget(Object host, String id, String machineType, IInventory inventory, int[] inputSlots,
         int[] toolSlots, int[] outputSlots) {
@@ -103,6 +111,126 @@ public class InventoryMachineTarget implements MachineTarget {
     public InventoryMachineTarget strictSlots(boolean value) {
         this.checkSlotValidity = value;
         return this;
+    }
+
+    public InventoryMachineTarget fuelSlot(int slot) {
+        this.fuelSlot = slot;
+        return this;
+    }
+
+    /** Restricts item input/output slots by the routing module side modes. */
+    public InventoryMachineTarget routeItems(ISidedInventory sided, int[] inputs, int[] outputs, int[] fuels) {
+        this.sidedInventory = sided;
+        this.inputFaces = inputs == null ? null : inputs.clone();
+        this.outputFaces = outputs == null ? null : outputs.clone();
+        this.fuelFaces = fuels == null ? null : fuels.clone();
+        if (this.inputFaces != null) {
+            this.inputSlots = filterAccessible(this.inputSlots, this.inputFaces);
+        }
+        if (this.outputFaces != null) {
+            this.outputSlots = filterAccessible(this.outputSlots, this.outputFaces);
+        }
+        return this;
+    }
+
+    /** Restricts fluid fill/drain to the routing module's fluid faces. */
+    public InventoryMachineTarget routeFluids(int[] inputs, int[] outputs) {
+        this.fluidInputFaces = inputs == null ? null : inputs.clone();
+        this.fluidOutputFaces = outputs == null ? null : outputs.clone();
+        return this;
+    }
+
+    private int[] filterAccessible(int[] slots, int[] faces) {
+        if (faces == null) {
+            return slots;
+        }
+        if (sidedInventory == null) {
+            return faces.length == 0 ? new int[0] : slots;
+        }
+        List<Integer> kept = new ArrayList<Integer>();
+        for (int slot : slots) {
+            if (accessibleFrom(slot, faces)) {
+                kept.add(Integer.valueOf(slot));
+            }
+        }
+        int[] result = new int[kept.size()];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = kept.get(i)
+                .intValue();
+        }
+        return result;
+    }
+
+    private boolean accessibleFrom(int slot, int[] faces) {
+        if (faces == null) {
+            return true;
+        }
+        if (faces.length == 0) {
+            return false;
+        }
+        if (sidedInventory == null) {
+            return true;
+        }
+        try {
+            for (int face : faces) {
+                int[] accessible = sidedInventory.getAccessibleSlotsFromSide(face);
+                if (accessible == null) {
+                    continue;
+                }
+                for (int candidate : accessible) {
+                    if (candidate == slot) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+        return false;
+    }
+
+    private boolean canInsertOnFaces(int slot, ItemStack stack, int[] faces) {
+        if (faces == null) {
+            return true;
+        }
+        if (faces.length == 0) {
+            return false;
+        }
+        if (sidedInventory == null) {
+            return true;
+        }
+        try {
+            for (int face : faces) {
+                if (sidedInventory.canInsertItem(slot, stack, face) && accessibleFrom(slot, new int[] { face })) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+        return false;
+    }
+
+    private boolean canExtractOnFaces(int slot, ItemStack stack) {
+        if (outputFaces == null) {
+            return true;
+        }
+        if (outputFaces.length == 0) {
+            return false;
+        }
+        if (sidedInventory == null) {
+            return true;
+        }
+        try {
+            for (int face : outputFaces) {
+                if (sidedInventory.canExtractItem(slot, stack, face) && accessibleFrom(slot, new int[] { face })) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+        return false;
     }
 
     protected IInventory inventory() {
@@ -249,6 +377,9 @@ public class InventoryMachineTarget implements MachineTarget {
             if (checkSlotValidity && !validSlot(slot, offered)) {
                 continue;
             }
+            if (!canInsertOnFaces(slot, offered, inputFaces)) {
+                continue;
+            }
             set(slot, offered);
             return 1;
         }
@@ -332,6 +463,9 @@ public class InventoryMachineTarget implements MachineTarget {
                 offered = current.copy();
                 offered.stackSize = have + put;
             }
+            if (!canInsertOnFaces(slot, offered, inputFaces)) {
+                continue;
+            }
             if (!set(slot, offered)) {
                 continue;
             }
@@ -351,7 +485,7 @@ public class InventoryMachineTarget implements MachineTarget {
         Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         for (int slot : outputSlots) {
             ItemStack stack = stack(slot);
-            if (!valid(stack)) {
+            if (!valid(stack) || !accessibleFrom(slot, outputFaces) || !canExtractOnFaces(slot, stack)) {
                 continue;
             }
             ItemKey key = ItemKey.of(stack);
@@ -366,7 +500,29 @@ public class InventoryMachineTarget implements MachineTarget {
 
     @Override
     public int takeOutput(ItemKey key, int count) {
-        return takeFrom(outputSlots, key, count);
+        if (key == null || count <= 0) {
+            return 0;
+        }
+        int remaining = count;
+        int removed = 0;
+        for (int slot : outputSlots) {
+            if (remaining <= 0) {
+                break;
+            }
+            ItemStack current = stack(slot);
+            if (!valid(current) || !key.matches(current) || !accessibleFrom(slot, outputFaces)
+                || !canExtractOnFaces(slot, current)) {
+                continue;
+            }
+            int take = Math.min(remaining, current.stackSize);
+            ItemStack taken = decr(slot, take);
+            int got = taken == null ? 0 : Math.min(take, Math.max(0, taken.stackSize));
+            if (got > 0) {
+                removed += got;
+                remaining -= got;
+            }
+        }
+        return removed;
     }
 
     private int takeFrom(int[] slots, ItemKey key, int count) {
@@ -398,9 +554,18 @@ public class InventoryMachineTarget implements MachineTarget {
         return host instanceof IFluidHandler ? (IFluidHandler) host : null;
     }
 
+    private int[] fluidFaces(boolean input) {
+        int[] configured = input ? fluidInputFaces : fluidOutputFaces;
+        if (configured != null) {
+            return configured;
+        }
+        return new int[] { fluidSide.ordinal() };
+    }
+
     @Override
     public boolean acceptsFluids() {
-        return fluidHandler() != null;
+        return fluidHandler() != null
+            && (fluidInputFaces == null || fluidInputFaces.length > 0);
     }
 
     @Override
@@ -412,42 +577,87 @@ public class InventoryMachineTarget implements MachineTarget {
         if (handler == null) {
             return 0;
         }
-        try {
-            FluidTankInfo[] tanks = handler.getTankInfo(fluidSide);
-            if (tanks == null) {
-                return 0;
-            }
-            int count = 0;
-            for (FluidTankInfo tank : tanks) {
-                if (tank == null || tank.fluid == null || tank.fluid.getFluid() == null) {
+        int count = 0;
+        for (int face : fluidFaces(true)) {
+            try {
+                FluidTankInfo[] tanks = handler.getTankInfo(ForgeDirection.getOrientation(face));
+                if (tanks == null) {
                     continue;
                 }
-                if (tank.fluid.getFluid() == key.getFluid()
-                    && sameTag(tank.fluid, key)) {
-                    count += Math.max(0, tank.fluid.amount);
+                for (FluidTankInfo tank : tanks) {
+                    if (tank == null || tank.fluid == null || tank.fluid.getFluid() == null) {
+                        continue;
+                    }
+                    if (tank.fluid.getFluid() == key.getFluid() && sameTag(tank.fluid, key)) {
+                        count = Math.max(count, Math.max(0, tank.fluid.amount));
+                    }
                 }
+            } catch (Throwable ignored) {
+                // foreign tank
             }
-            return count;
-        } catch (Throwable ignored) {
-            return 0;
         }
+        return count;
+    }
+
+    @Override
+    public Map<FluidKey, Integer> inputFluids() {
+        Map<FluidKey, Integer> result = new LinkedHashMap<FluidKey, Integer>();
+        IFluidHandler handler = fluidHandler();
+        if (handler == null) {
+            return result;
+        }
+        for (int face : fluidFaces(true)) {
+            try {
+                FluidTankInfo[] tanks = handler.getTankInfo(ForgeDirection.getOrientation(face));
+                if (tanks == null) {
+                    continue;
+                }
+                for (FluidTankInfo tank : tanks) {
+                    if (tank == null || tank.fluid == null || tank.fluid.getFluid() == null
+                        || tank.fluid.amount <= 0) {
+                        continue;
+                    }
+                    FluidKey key = FluidKey.of(tank.fluid.getFluid(), tank.fluid.tag);
+                    if (key == null) {
+                        continue;
+                    }
+                    Integer current = result.get(key);
+                    result.put(
+                        key,
+                        Integer.valueOf(Math.max(current == null ? 0 : current.intValue(), tank.fluid.amount)));
+                }
+            } catch (Throwable ignored) {
+                // foreign tank
+            }
+        }
+        return result;
     }
 
     @Override
     public int insertFluid(FluidKey key, int amount) {
-        if (key == null || amount <= 0) {
+        if (key == null || amount <= 0 || fluidInputFaces != null && fluidInputFaces.length == 0) {
             return 0;
         }
         IFluidHandler handler = fluidHandler();
         if (handler == null) {
             return 0;
         }
-        try {
-            int accepted = handler.fill(fluidSide, key.toFluidStack(amount), true);
-            return Math.max(0, Math.min(amount, accepted));
-        } catch (Throwable ignored) {
-            return 0;
+        int remaining = amount;
+        int accepted = 0;
+        for (int face : fluidFaces(true)) {
+            if (remaining <= 0) {
+                break;
+            }
+            try {
+                int got = handler.fill(ForgeDirection.getOrientation(face), fluidStack(key, remaining), true);
+                int took = Math.max(0, Math.min(remaining, got));
+                accepted += took;
+                remaining -= took;
+            } catch (Throwable ignored) {
+                // try the next face
+            }
         }
+        return Math.min(amount, accepted);
     }
 
     @Override
@@ -459,12 +669,158 @@ public class InventoryMachineTarget implements MachineTarget {
         if (handler == null) {
             return 0;
         }
-        try {
-            FluidStack drained = handler.drain(fluidSide, key.toFluidStack(amount), true);
-            return drained == null ? 0 : Math.max(0, Math.min(amount, drained.amount));
-        } catch (Throwable ignored) {
+        int remaining = amount;
+        int removed = 0;
+        for (int face : fluidFaces(true)) {
+            if (remaining <= 0) {
+                break;
+            }
+            try {
+                FluidStack drained = handler.drain(
+                    ForgeDirection.getOrientation(face),
+                    fluidStack(key, remaining),
+                    true);
+                if (drained != null) {
+                    int took = Math.max(0, Math.min(remaining, drained.amount));
+                    removed += took;
+                    remaining -= took;
+                }
+            } catch (Throwable ignored) {
+                // try the next face
+            }
+        }
+        return Math.min(amount, removed);
+    }
+
+    @Override
+    public Map<FluidKey, Integer> outputFluids() {
+        Map<FluidKey, Integer> result = new LinkedHashMap<FluidKey, Integer>();
+        IFluidHandler handler = fluidHandler();
+        if (handler == null) {
+            return result;
+        }
+        for (int face : fluidFaces(false)) {
+            try {
+                FluidTankInfo[] tanks = handler.getTankInfo(ForgeDirection.getOrientation(face));
+                if (tanks == null) {
+                    continue;
+                }
+                for (FluidTankInfo tank : tanks) {
+                    if (tank == null || tank.fluid == null || tank.fluid.getFluid() == null
+                        || tank.fluid.amount <= 0) {
+                        continue;
+                    }
+                    FluidKey key = FluidKey.of(tank.fluid.getFluid(), tank.fluid.tag);
+                    if (key != null) {
+                        result.put(key, Integer.valueOf(tank.fluid.amount));
+                    }
+                }
+            } catch (Throwable ignored) {
+                // foreign tank
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public int takeOutputFluid(FluidKey key, int amount) {
+        if (key == null || amount <= 0) {
             return 0;
         }
+        IFluidHandler handler = fluidHandler();
+        if (handler == null) {
+            return 0;
+        }
+        int remaining = amount;
+        int removed = 0;
+        for (int face : fluidFaces(false)) {
+            if (remaining <= 0) {
+                break;
+            }
+            try {
+                FluidStack drained = handler.drain(
+                    ForgeDirection.getOrientation(face),
+                    fluidStack(key, remaining),
+                    true);
+                if (drained != null) {
+                    int took = Math.max(0, Math.min(remaining, drained.amount));
+                    removed += took;
+                    remaining -= took;
+                }
+            } catch (Throwable ignored) {
+                // try the next face
+            }
+        }
+        return Math.min(amount, removed);
+    }
+
+    @Override
+    public boolean hasFuelSlot() {
+        return fuelSlot >= 0 && fuelSlot < inventory.getSizeInventory();
+    }
+
+    @Override
+    public int countFuelItems() {
+        if (!hasFuelSlot()) {
+            return 0;
+        }
+        ItemStack current = stack(fuelSlot);
+        return valid(current) ? current.stackSize : 0;
+    }
+
+    @Override
+    public boolean acceptsFuelItem(ItemKey key) {
+        if (key == null || !hasFuelSlot()) {
+            return false;
+        }
+        ItemStack current = stack(fuelSlot);
+        if (valid(current) && !key.matches(current)) {
+            return false;
+        }
+        ItemStack offered = key.toStack(1);
+        if (checkSlotValidity && !validSlot(fuelSlot, offered)) {
+            return false;
+        }
+        if (fuelFaces != null) {
+            if (fuelFaces.length == 0) {
+                return false;
+            }
+            if (sidedInventory != null && !canInsertOnFaces(fuelSlot, offered, fuelFaces)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public int insertFuelItem(ItemKey key, int count) {
+        if (key == null || count <= 0 || !acceptsFuelItem(key)) {
+            return 0;
+        }
+        ItemStack current = stack(fuelSlot);
+        boolean empty = !valid(current);
+        int limit = Math.min(slotLimit(fuelSlot), maxStack(key));
+        int have = empty ? 0 : current.stackSize;
+        int room = limit - have;
+        if (room <= 0) {
+            return 0;
+        }
+        int put = Math.min(count, room);
+        ItemStack offered = empty ? key.toStack(put) : current.copy();
+        if (!empty) {
+            offered.stackSize = have + put;
+        }
+        if (fuelFaces != null && sidedInventory != null && !canInsertOnFaces(fuelSlot, offered, fuelFaces)) {
+            return 0;
+        }
+        if (!set(fuelSlot, offered)) {
+            return 0;
+        }
+        return put;
+    }
+
+    protected FluidStack fluidStack(FluidKey key, int amount) {
+        return key.toFluidStack(amount);
     }
 
     private static boolean sameTag(FluidStack stack, FluidKey key) {

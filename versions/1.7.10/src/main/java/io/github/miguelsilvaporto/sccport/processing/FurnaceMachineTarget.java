@@ -17,6 +17,7 @@ public final class FurnaceMachineTarget extends InventoryMachineTarget {
     public FurnaceMachineTarget(final TileEntityFurnace furnace, String id) {
         super(furnace, id, TYPE, furnace, new int[] { 0 }, new int[] {}, new int[] { 2 });
         strictSlots(true);
+        fuelSlot(1);
         running(new RunningCheck() {
 
             @Override

@@ -79,13 +79,11 @@ public final class ProcessingModules {
     /** Registers the three items; called from the mod pre-initialisation handler. */
     public static void register(CreativeTabs tab) {
         for (ProcessingModuleItem item : ALL) {
-            if (item.bit() == PATTERN) {
-                if (tab != null) {
-                    item.setCreativeTab(tab);
-                }
-                GameRegistry.registerItem(item, item.moduleId());
-                REGISTERED_BITS[item.bit()] = true;
+            if (tab != null) {
+                item.setCreativeTab(tab);
             }
+            GameRegistry.registerItem(item, item.moduleId());
+            REGISTERED_BITS[item.bit()] = true;
         }
     }
 
@@ -102,6 +100,32 @@ public final class ProcessingModules {
             net.minecraft.init.Items.iron_ingot,
             'W',
             net.minecraft.init.Items.writable_book,
+            'G',
+            net.minecraft.init.Items.gold_ingot);
+        GameRegistry.addRecipe(
+            new ItemStack(ROUTING_MODULE, 1),
+            " R ",
+            "ICI",
+            " G ",
+            'R',
+            net.minecraft.init.Items.redstone,
+            'I',
+            net.minecraft.init.Items.iron_ingot,
+            'C',
+            net.minecraft.init.Blocks.chest,
+            'G',
+            net.minecraft.init.Items.gold_ingot);
+        GameRegistry.addRecipe(
+            new ItemStack(SUPPLY_MODULE, 1),
+            " R ",
+            "IFI",
+            " G ",
+            'R',
+            net.minecraft.init.Items.redstone,
+            'I',
+            net.minecraft.init.Items.iron_ingot,
+            'F',
+            net.minecraft.init.Items.coal,
             'G',
             net.minecraft.init.Items.gold_ingot);
     }

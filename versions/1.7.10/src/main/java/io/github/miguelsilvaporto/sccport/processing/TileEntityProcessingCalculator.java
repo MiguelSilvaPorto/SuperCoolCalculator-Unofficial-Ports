@@ -15,6 +15,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockChest;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.inventory.InventoryLargeChest;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -33,6 +34,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
+import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 
 /**
  * One Processing Calculator block. It keeps the six-tier recipe book (all 30 slots persisted so an
@@ -52,6 +54,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
     private SccTier tier = SccTier.BASIC;
     private int syncRevision;
     private int engineCooldown;
+    private int fuelCooldown;
     private int activeSlot = -1;
     private long lastRunsDone = -1L;
     private ProcessingEngine.Status lastStatus = ProcessingEngine.Status.IDLE;
@@ -314,6 +317,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
             }
             String blockName = Block.blockRegistry.getNameForObject(block);
             String id = "calculator:" + xCoord + "," + yCoord + "," + zCoord + ":" + blockName;
+            MachineTarget target;
             if (tile instanceof TileEntityChest && block instanceof BlockChest) {
                 IInventory inventory = chestContainer(tx, ty, tz, (TileEntityChest) tile, (BlockChest) block);
                 int size = inventory.getSizeInventory();
@@ -325,7 +329,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
                     inputs[i] = i;
                 }
                 String type = blockName == null || blockName.isEmpty() ? TaughtRecipe.ANY_MACHINE : blockName;
-                return new InventoryMachineTarget(
+                target = new InventoryMachineTarget(
                     tile,
                     id,
                     type,
@@ -333,13 +337,62 @@ public class TileEntityProcessingCalculator extends TileEntity {
                     inputs,
                     new int[0],
                     new int[] { size - 1 });
+            } else {
+                ForgeDirection side = ForgeDirection.getOrientation(facing())
+                    .getOpposite();
+                target = MachineTargets.wrap(tile, id, blockName, side);
             }
-            ForgeDirection side = ForgeDirection.getOrientation(facing())
-                .getOpposite();
-            return MachineTargets.wrap(tile, id, blockName, side);
+            return applyRouting(target, tile);
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    private MachineTarget applyRouting(MachineTarget target, TileEntity tile) {
+        if (target == null || !settings.routingModule() || !(target instanceof InventoryMachineTarget)) {
+            return target;
+        }
+        InventoryMachineTarget routed = (InventoryMachineTarget) target;
+        SideModes sides = settings.sides();
+        if (sides.manual(SideModes.ITEMS)) {
+            int[] inputFaces = faces(sides, SideModes.ITEMS, SideModes.IN);
+            int[] outputFaces = faces(sides, SideModes.ITEMS, SideModes.OUT);
+            int[] fuelFaces = new int[6];
+            int fuelCount = 0;
+            for (int face = 0; face < SideModes.FACES; face++) {
+                if (sides.fuel(SideModes.ITEMS, face)) {
+                    fuelFaces[fuelCount++] = face;
+                }
+            }
+            int[] fuels = new int[fuelCount];
+            System.arraycopy(fuelFaces, 0, fuels, 0, fuelCount);
+            routed.routeItems(
+                tile instanceof ISidedInventory ? (ISidedInventory) tile : null,
+                inputFaces,
+                outputFaces,
+                fuels);
+        }
+        if (sides.manual(SideModes.FLUIDS)) {
+            routed.routeFluids(
+                faces(sides, SideModes.FLUIDS, SideModes.IN),
+                faces(sides, SideModes.FLUIDS, SideModes.OUT));
+        }
+        return routed;
+    }
+
+    private static int[] faces(SideModes modes, int kind, int mode) {
+        int[] result = new int[SideModes.FACES];
+        int count = 0;
+        for (int face = 0; face < SideModes.FACES; face++) {
+            int current = modes.get(kind, face);
+            if (mode == SideModes.IN && (current == SideModes.IN || current == SideModes.BOTH)
+                || mode == SideModes.OUT && (current == SideModes.OUT || current == SideModes.BOTH)) {
+                result[count++] = face;
+            }
+        }
+        int[] trimmed = new int[count];
+        System.arraycopy(result, 0, trimmed, 0, count);
+        return trimmed;
     }
 
     private IInventory chestContainer(int tx, int ty, int tz, TileEntityChest chest, BlockChest block) {
@@ -515,6 +568,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
 
     public void wake() {
         engineCooldown = 0;
+        fuelCooldown = 0;
     }
 
     private void setBlockActive(boolean active) {
@@ -536,6 +590,10 @@ public class TileEntityProcessingCalculator extends TileEntity {
         if (worldObj == null || worldObj.isRemote) {
             return;
         }
+        boolean engineActive = engine.isActive();
+        if (!engineActive && !externalActive) {
+            return;
+        }
         Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
         if (!(block instanceof BlockProcessingCalculator)) {
             return;
@@ -544,7 +602,22 @@ public class TileEntityProcessingCalculator extends TileEntity {
         if (blockTier != null && blockTier != tier) {
             setTier(blockTier);
         }
-        if (!engine.isActive()) {
+        if (settings.supplyModule()) {
+            if (fuelCooldown > 0) {
+                fuelCooldown--;
+            } else {
+                fuelCooldown = 20;
+                try {
+                    MachineTarget front = machineInFront();
+                    if (front != null) {
+                        ProcessingFuel.topUp(front, networkStore, networkStore, settings);
+                    }
+                } catch (Throwable ignored) {
+                    // a foreign machine must never break the tick
+                }
+            }
+        }
+        if (!engineActive) {
             return;
         }
         if (engineCooldown > 0) {

@@ -667,7 +667,9 @@ Own recipes, modules and wall forms of the Processing Calculator (1.7.10 port):
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/
      CustomRecipeDraft.java, CustomRecipeMessage.java, CustomRecipeValidator.java,
      ProcessingModuleItem.java, ProcessingModules.java, ProcessingMod.java,
-     ProcessingGuiHandler.java, CustomRecipeMenu.java, RecipeFluid.java, RecipeByproduct.java
+     ProcessingGuiHandler.java, CustomRecipeMenu.java, RecipeFluid.java, RecipeByproduct.java,
+     BlockWallProcessingCalculator.java, ItemWallProcessingCalculator.java,
+     ProcessingWallBootstrap.java, ProcessingFuel.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/
      CustomRecipeScreen.java, NeiCustomRecipeBridge.java, NeiCustomRecipeAdapter.java
   -> versions/1.7.10/src/main/resources/assets/scc_processing/lang/en_US.lang and pt_BR.lang

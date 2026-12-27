@@ -35,6 +35,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierUpgrades;
+import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 
 @SideOnly(Side.CLIENT)
 public final class ProcessingCalculatorScreen extends SccContainerScreen<ProcessingCalculatorMenu> {
@@ -75,6 +76,20 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private SccButton priorityPlus;
     private SccButton bookButton;
     private SccButton jeiButton;
+    private static final int[] ROUTE_KINDS = { SideModes.ITEMS, SideModes.FLUIDS };
+    private static final String[] FACE_KEYS = { "scc_processing.face.down", "scc_processing.face.up",
+        "scc_processing.face.north", "scc_processing.face.south", "scc_processing.face.west",
+        "scc_processing.face.east" };
+    private final SccButton[][] sideButtons = new SccButton[ROUTE_KINDS.length][SideModes.FACES];
+    private final SccButton[] cycleAllSides = new SccButton[ROUTE_KINDS.length];
+    private final SccButton[] offAllSides = new SccButton[ROUTE_KINDS.length];
+    private final SccButton[] autoAllSides = new SccButton[ROUTE_KINDS.length];
+    private SccButton fuelItemButton;
+    private SccButton fuelFluidButton;
+    private SccButton fuelKeepMinus;
+    private SccButton fuelKeepPlus;
+    private SccButton fuelFluidKeepMinus;
+    private SccButton fuelFluidKeepPlus;
     private final List<TabButton> tabButtons = new ArrayList<TabButton>();
 
     private static final class TabButton {
@@ -361,6 +376,109 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         jeiButton = addButton(new SccButton("", () -> sendAction(ProcessingActionMessage.TOGGLE_ALSO_JEI, 0, 0, 0))
             .icon("eye")
             .bounds(guiLeft + 156, guiTop + 56, 16, 16));
+
+        for (int k = 0; k < ROUTE_KINDS.length; k++) {
+            final int kind = ROUTE_KINDS[k];
+            for (int f = 0; f < SideModes.FACES; f++) {
+                final int face = f;
+                sideButtons[k][f] = addButton(new SccButton("", () -> {
+                    ProcessingSettings shown = viewSettings();
+                    sendAction(
+                        ProcessingActionMessage.SET_SIDE,
+                        kind,
+                        face,
+                        nextSideMode(shown, kind, face));
+                }).bounds(guiLeft + 8 + f * 27, guiTop + (k == 0 ? 46 : 74), 25, 14));
+            }
+            cycleAllSides[k] = addButton(
+                new SccButton(tr("scc_processing.gui.routing.all_cycle"), () -> {
+                    sendAction(ProcessingActionMessage.CYCLE_ALL_SIDES, kind, 0, 0);
+                }).bounds(guiLeft + 8, guiTop + 94, 48, 14));
+            offAllSides[k] = addButton(
+                new SccButton(tr("scc_processing.gui.routing.all_off"), () -> {
+                    sendAction(ProcessingActionMessage.SIDES_OFF, kind, 0, 0);
+                }).bounds(guiLeft + 60, guiTop + 94, 48, 14));
+            autoAllSides[k] = addButton(
+                new SccButton(tr("scc_processing.gui.routing.all_auto"), () -> {
+                    sendAction(ProcessingActionMessage.SIDES_AUTO, kind, 0, 0);
+                }).bounds(guiLeft + 112, guiTop + 94, 56, 14));
+        }
+
+        fuelItemButton = addButton(new SccButton(tr("scc_processing.gui.supply.fuel_item"), () -> {
+            sendAction(ProcessingActionMessage.TOGGLE_FUEL_ITEM, 0, 0, 0);
+        }).bounds(guiLeft + 8, guiTop + 42, 112, 14));
+        fuelFluidButton = addButton(new SccButton(tr("scc_processing.gui.supply.fuel_fluid"), () -> {
+            sendAction(ProcessingActionMessage.TOGGLE_FUEL_FLUID, 0, 0, 0);
+        }).bounds(guiLeft + 8, guiTop + 62, 112, 14));
+        fuelKeepMinus = addButton(new SccButton("-", () -> sendAction(ProcessingActionMessage.ADJUST_FUEL_KEEP, 0, 0, -1))
+            .bounds(guiLeft + 136, guiTop + 82, 14, 14));
+        fuelKeepPlus = addButton(new SccButton("+", () -> sendAction(ProcessingActionMessage.ADJUST_FUEL_KEEP, 0, 0, 1))
+            .bounds(guiLeft + 152, guiTop + 82, 14, 14));
+        fuelFluidKeepMinus = addButton(
+            new SccButton("-", () -> sendAction(ProcessingActionMessage.ADJUST_FUEL_FLUID, 0, 0, -1))
+                .bounds(guiLeft + 136, guiTop + 102, 14, 14));
+        fuelFluidKeepPlus = addButton(
+            new SccButton("+", () -> sendAction(ProcessingActionMessage.ADJUST_FUEL_FLUID, 0, 0, 1))
+                .bounds(guiLeft + 152, guiTop + 102, 14, 14));
+    }
+
+    private static int nextSideMode(ProcessingSettings shown, int kind, int face) {
+        SideModes sides = shown.sides();
+        if (!sides.manual(kind)) {
+            return SideModes.IN;
+        }
+        int current = sides.get(kind, face);
+        switch (current) {
+            case SideModes.IN:
+                return SideModes.OUT;
+            case SideModes.OUT:
+                return SideModes.BOTH;
+            case SideModes.BOTH:
+                return kind == SideModes.ITEMS ? SideModes.FUEL : SideModes.OFF;
+            case SideModes.FUEL:
+                return SideModes.OFF;
+            default:
+                return SideModes.IN;
+        }
+    }
+
+    private static String modeNameKey(int mode) {
+        switch (mode) {
+            case SideModes.IN:
+                return "scc_processing.gui.routing.mode.in";
+            case SideModes.OUT:
+                return "scc_processing.gui.routing.mode.out";
+            case SideModes.BOTH:
+                return "scc_processing.gui.routing.mode.both";
+            case SideModes.FUEL:
+                return "scc_processing.gui.routing.mode.fuel";
+            case SideModes.OFF:
+                return "scc_processing.gui.routing.mode.off";
+            default:
+                return "scc_processing.gui.routing.mode.auto";
+        }
+    }
+
+    private static String modeShortKey(int mode) {
+        switch (mode) {
+            case SideModes.IN:
+                return "scc_processing.gui.routing.short.in";
+            case SideModes.OUT:
+                return "scc_processing.gui.routing.short.out";
+            case SideModes.BOTH:
+                return "scc_processing.gui.routing.short.both";
+            case SideModes.FUEL:
+                return "scc_processing.gui.routing.short.fuel";
+            case SideModes.OFF:
+                return "scc_processing.gui.routing.short.off";
+            default:
+                return "scc_processing.gui.routing.short.auto";
+        }
+    }
+
+    private static String kindNameKey(int kind) {
+        return kind == SideModes.ITEMS ? "scc_processing.gui.routing.items"
+            : "scc_processing.gui.routing.fluids";
     }
 
     private boolean tabVisible(int index) {
@@ -822,6 +940,90 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         bookButton.hidden(tab != TAB_PATTERN);
         jeiButton.hidden(tab != TAB_PATTERN);
 
+        boolean routingTab = tab == TAB_ROUTING;
+        boolean supplyTab = tab == TAB_SUPPLY;
+        for (int k = 0; k < ROUTE_KINDS.length; k++) {
+            int kind = ROUTE_KINDS[k];
+            boolean auto = !shown.sides()
+                .manual(kind);
+            for (int f = 0; f < SideModes.FACES; f++) {
+                SccButton button = sideButtons[k][f];
+                if (button == null) {
+                    continue;
+                }
+                button.hidden(!routingTab);
+                int mode = auto ? SideModes.AUTO
+                    : shown.sides()
+                        .get(kind, f);
+                button.selected(mode == SideModes.IN || mode == SideModes.BOTH || mode == SideModes.FUEL);
+                button.describe(
+                    tr("scc_processing.gui.routing.side", tr(FACE_KEYS[f])),
+                    tr(modeNameKey(mode)) + " - " + tr(kindNameKey(kind)),
+                    tr("scc_processing.gui.routing.side.tip"));
+            }
+            if (cycleAllSides[k] != null) {
+                cycleAllSides[k].hidden(!routingTab);
+                cycleAllSides[k].describe(
+                    tr("scc_processing.gui.routing.all_cycle"),
+                    tr(kindNameKey(kind)),
+                    tr("scc_processing.gui.routing.all_cycle.tip"));
+            }
+            if (offAllSides[k] != null) {
+                offAllSides[k].hidden(!routingTab);
+                offAllSides[k].describe(
+                    tr("scc_processing.gui.routing.all_off"),
+                    tr(kindNameKey(kind)),
+                    tr("scc_processing.gui.routing.all_off.tip"));
+            }
+            if (autoAllSides[k] != null) {
+                autoAllSides[k].hidden(!routingTab);
+                autoAllSides[k].describe(
+                    tr("scc_processing.gui.routing.all_auto"),
+                    tr(kindNameKey(kind)),
+                    tr("scc_processing.gui.routing.all_auto.tip"));
+            }
+        }
+
+        if (fuelItemButton != null) {
+            fuelItemButton.hidden(!supplyTab);
+            fuelItemButton.selected(shown.fuelItem());
+            fuelItemButton.describe(
+                tr("scc_processing.gui.supply.fuel_item"),
+                tr(shown.fuelItem() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+                tr("scc_processing.gui.supply.fuel_item.tip"));
+            fuelFluidButton.hidden(!supplyTab);
+            fuelFluidButton.selected(shown.fuelFluid());
+            fuelFluidButton.describe(
+                tr("scc_processing.gui.supply.fuel_fluid"),
+                tr(shown.fuelFluid() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+                tr("scc_processing.gui.supply.fuel_fluid.tip"));
+            fuelKeepMinus.hidden(!supplyTab);
+            fuelKeepMinus.active(hasSettings && shown.fuelKeep() > ProcessingSettings.FUEL_KEEP_MIN);
+            fuelKeepMinus.describe(
+                tr("scc_processing.gui.supply.fuel_keep", Integer.valueOf(shown.fuelKeep())),
+                null,
+                tr("scc_processing.gui.supply.fuel_keep.tip"));
+            fuelKeepPlus.hidden(!supplyTab);
+            fuelKeepPlus.active(hasSettings && shown.fuelKeep() < ProcessingSettings.FUEL_KEEP_MAX);
+            fuelKeepPlus.describe(
+                tr("scc_processing.gui.supply.fuel_keep", Integer.valueOf(shown.fuelKeep())),
+                null,
+                tr("scc_processing.gui.supply.fuel_keep.tip"));
+            fuelFluidKeepMinus.hidden(!supplyTab);
+            fuelFluidKeepMinus
+                .active(hasSettings && shown.fuelFluidKeep() > ProcessingSettings.FUEL_FLUID_KEEP_MIN);
+            fuelFluidKeepMinus.describe(
+                tr("scc_processing.gui.supply.fuel_fluid_keep", Integer.valueOf(shown.fuelFluidKeep())),
+                null,
+                tr("scc_processing.gui.supply.fuel_fluid_keep.tip"));
+            fuelFluidKeepPlus.hidden(!supplyTab);
+            fuelFluidKeepPlus.active(hasSettings && shown.fuelFluidKeep() < ProcessingSettings.FUEL_FLUID_KEEP_MAX);
+            fuelFluidKeepPlus.describe(
+                tr("scc_processing.gui.supply.fuel_fluid_keep", Integer.valueOf(shown.fuelFluidKeep())),
+                null,
+                tr("scc_processing.gui.supply.fuel_fluid_keep.tip"));
+        }
+
         startButton.active(hasRecipe && !working && hasSettings);
         cancelButton.active(working);
         forgetButton.active(hasRecipe && hasSettings);
@@ -989,9 +1191,86 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 86,
                 full ? SccGui.MUTED : SccGui.TEXT);
         } else if (tab == TAB_ROUTING) {
-            SccGui.clippedText(fontRendererObj, tr("scc_processing.gui.routing.soon"), 8, 40, IMAGE_W - 16, SccGui.MUTED);
+            drawRoutingTab(shown);
         } else if (tab == TAB_SUPPLY) {
-            SccGui.clippedText(fontRendererObj, tr("scc_processing.gui.supply.soon"), 8, 40, IMAGE_W - 16, SccGui.MUTED);
+            drawSupplyTab(shown);
+        }
+    }
+
+    private void drawRoutingTab(ProcessingSettings shown) {
+        SccGui.clippedText(
+            fontRendererObj,
+            tr("scc_processing.gui.routing.title"),
+            8,
+            26,
+            IMAGE_W - 16,
+            SccGui.ACCENT);
+        for (int k = 0; k < ROUTE_KINDS.length; k++) {
+            int kind = ROUTE_KINDS[k];
+            int labelY = k == 0 ? 36 : 64;
+            int buttonY = k == 0 ? 46 : 74;
+            SccGui.clippedText(fontRendererObj, tr(kindNameKey(kind)), 8, labelY, IMAGE_W - 16, SccGui.TEXT);
+            boolean auto = !shown.sides()
+                .manual(kind);
+            for (int f = 0; f < SideModes.FACES; f++) {
+                int mode = auto ? SideModes.AUTO
+                    : shown.sides()
+                        .get(kind, f);
+                String label = tr(modeShortKey(mode));
+                int x = 8 + f * 27 + (25 - fontRendererObj.getStringWidth(label)) / 2;
+                int color = mode == SideModes.AUTO || mode == SideModes.OFF ? SccGui.MUTED : SccGui.TEXT;
+                fontRendererObj.drawString(label, x, buttonY + 3, color, false);
+            }
+        }
+        drawWrappedText(tr("scc_processing.gui.routing.hint"), 8, 114, IMAGE_W - 16, 146, SccGui.MUTED);
+    }
+
+    private void drawSupplyTab(ProcessingSettings shown) {
+        SccGui.clippedText(
+            fontRendererObj,
+            tr("scc_processing.gui.supply.title"),
+            8,
+            26,
+            IMAGE_W - 16,
+            SccGui.ACCENT);
+        fontRendererObj.drawString(
+            tr(shown.fuelItem() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+            124,
+            45,
+            shown.fuelItem() ? SccGui.GOOD : SccGui.MUTED,
+            false);
+        fontRendererObj.drawString(
+            tr(shown.fuelFluid() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+            124,
+            65,
+            shown.fuelFluid() ? SccGui.GOOD : SccGui.MUTED,
+            false);
+        SccGui.clippedText(
+            fontRendererObj,
+            tr("scc_processing.gui.supply.fuel_keep", Integer.valueOf(shown.fuelKeep())),
+            8,
+            85,
+            126,
+            SccGui.TEXT);
+        SccGui.clippedText(
+            fontRendererObj,
+            tr("scc_processing.gui.supply.fuel_fluid_keep", Integer.valueOf(shown.fuelFluidKeep())),
+            8,
+            105,
+            126,
+            SccGui.TEXT);
+        String hint = tr("scc_processing.gui.supply.hint") + " " + tr("scc_processing.gui.supply.fluid_hint");
+        drawWrappedText(hint, 8, 121, IMAGE_W - 16, 146, SccGui.MUTED);
+    }
+
+    private void drawWrappedText(String text, int x, int y, int width, int maxY, int color) {
+        int lineY = y;
+        for (String line : fontRendererObj.listFormattedStringToWidth(text, width)) {
+            if (lineY + 8 > maxY) {
+                break;
+            }
+            fontRendererObj.drawString(line, x, lineY, color, false);
+            lineY += 9;
         }
     }
 

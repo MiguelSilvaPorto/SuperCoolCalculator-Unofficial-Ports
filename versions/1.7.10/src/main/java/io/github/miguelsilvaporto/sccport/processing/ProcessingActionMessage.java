@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 import io.netty.buffer.ByteBuf;
 
 /** One action from the Processing Calculator window; validated again on the server. */
@@ -33,6 +34,13 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int TOGGLE_ALSO_JEI = 14;
     public static final int INSTALL_MODULE = 15;
     public static final int REMOVE_MODULE = 16;
+    public static final int CYCLE_SIDE = 17;
+    public static final int CYCLE_ALL_SIDES = 18;
+    public static final int SIDES_OFF = 19;
+    public static final int SIDES_AUTO = 20;
+    public static final int TOGGLE_FUEL_ITEM = 21;
+    public static final int TOGGLE_FUEL_FLUID = 22;
+    public static final int SET_SIDE = 23;
 
     private int x;
     private int y;
@@ -200,6 +208,55 @@ public final class ProcessingActionMessage implements IMessage {
                 break;
             case REMOVE_MODULE:
                 changed = tile.removeModule(a);
+                break;
+            case CYCLE_SIDE:
+                if (a < 0 || a >= SideModes.TYPES || b < 0 || b >= SideModes.FACES) {
+                    return false;
+                }
+                settings.sides()
+                    .cycle(a, b, c != 0);
+                changed = true;
+                break;
+            case CYCLE_ALL_SIDES:
+                if (a < 0 || a >= SideModes.TYPES) {
+                    return false;
+                }
+                settings.sides()
+                    .cycleAll(a, c != 0);
+                changed = true;
+                break;
+            case SIDES_OFF:
+                if (a < 0 || a >= SideModes.TYPES) {
+                    return false;
+                }
+                settings.sides()
+                    .allOff(a);
+                changed = true;
+                break;
+            case SIDES_AUTO:
+                if (a < 0 || a >= SideModes.TYPES) {
+                    return false;
+                }
+                settings.sides()
+                    .reset(a);
+                changed = true;
+                break;
+            case TOGGLE_FUEL_ITEM:
+                settings.setFuelItem(!settings.fuelItem());
+                changed = true;
+                break;
+            case TOGGLE_FUEL_FLUID:
+                settings.setFuelFluid(!settings.fuelFluid());
+                changed = true;
+                break;
+            case SET_SIDE:
+                if (a < 0 || a >= SideModes.TYPES || b < 0 || b >= SideModes.FACES || c < SideModes.AUTO
+                    || c > SideModes.OFF) {
+                    return false;
+                }
+                settings.sides()
+                    .set(a, b, c);
+                changed = true;
                 break;
             default:
                 return false;
