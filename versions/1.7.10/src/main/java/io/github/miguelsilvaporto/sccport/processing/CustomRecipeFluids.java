@@ -143,7 +143,7 @@ public final class CustomRecipeFluids {
                 if (viaUtility.amount <= 0) {
                     viaUtility.amount = DEFAULT_DISPLAY_AMOUNT;
                 }
-                return viaUtility.copy();
+                return copyFluid(viaUtility);
             }
         } catch (Throwable ignored) {
             // GTUtility absent or a different GT version
