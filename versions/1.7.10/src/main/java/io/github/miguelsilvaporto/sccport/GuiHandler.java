@@ -1,0 +1,40 @@
+package io.github.miguelsilvaporto.sccport;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.World;
+
+import cpw.mods.fml.common.network.IGuiHandler;
+import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
+import io.github.miguelsilvaporto.sccport.client.GuiConnector;
+import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
+
+/**
+ * Opens the Storage Connector screen. GUI ids 0..5 are connector parts on the sides of a cable,
+ * id 6 is a standalone connector block.
+ */
+public class GuiHandler implements IGuiHandler {
+
+    public static final int BASE = 0;
+    public static final int MAX_ID = BASE + ConnectorLookup.STANDALONE;
+
+    @Override
+    public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (player == null || world == null || id < BASE || id > MAX_ID) {
+            return null;
+        }
+        int encodedSide = id - BASE;
+        ConnectorRef ref = ConnectorLookup.find(world, x, y, z, encodedSide);
+        if (ref == null) {
+            return null;
+        }
+        return new ContainerConnector(player.inventory, world, x, y, z, encodedSide);
+    }
+
+    @Override
+    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (player == null || world == null || id < BASE || id > MAX_ID) {
+            return null;
+        }
+        return new GuiConnector(player.inventory, world, x, y, z, id - BASE);
+    }
+}
