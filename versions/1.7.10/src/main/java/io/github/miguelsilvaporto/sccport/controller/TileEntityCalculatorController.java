@@ -345,7 +345,7 @@ public class TileEntityCalculatorController extends TileEntity {
                 int meta = worldObj.getBlockMetadata(site.x(), site.y(), site.z());
                 long cableCost = ControllerEnergy.costOf(ControllerHooks.rawCost(block), config.powerFactor());
                 if (BlockCable.hasCable(meta)) {
-                    addCost(byName, byGroup, block.getUnlocalizedName(), "cables", cableCost);
+                    addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "cables", cableCost);
                     rate += cableCost;
                 }
                 TileEntity tile = worldObj.getTileEntity(site.x(), site.y(), site.z());
@@ -364,12 +364,12 @@ public class TileEntityCalculatorController extends TileEntity {
             long raw = ControllerHooks.rawCost(block);
             long cost = ControllerEnergy.costOf((int) Math.min(Integer.MAX_VALUE, raw), config.powerFactor());
             if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockStorageConnector) {
-                addCost(byName, byGroup, block.getUnlocalizedName(), "storage", cost);
+                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "storage", cost);
                 rate += cost;
             } else if (block instanceof BlockCalculatorController) {
-                addCost(byName, byGroup, block.getUnlocalizedName(), "other", cost);
+                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "other", cost);
             } else if (raw > 0) {
-                addCost(byName, byGroup, block.getUnlocalizedName(), "machines", cost);
+                addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "machines", cost);
                 rate += cost;
             }
         }

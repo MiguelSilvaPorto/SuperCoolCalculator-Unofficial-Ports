@@ -7,6 +7,7 @@
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
@@ -46,9 +47,9 @@ public final class SccWindowEvents {
         if (mc == null) {
             return;
         }
-        if (mc.currentScreen instanceof SccContainerScreen) {
-            SccContainerScreen<?> screen = (SccContainerScreen<?>) mc.currentScreen;
-            int wanted = screen.wantedGuiScale();
+        if (mc.currentScreen instanceof ScaledWindow) {
+            GuiScreen screen = mc.currentScreen;
+            int wanted = ((ScaledWindow) screen).wantedGuiScale();
             if (wanted > 0) {
                 SccGuiScale.apply(wanted);
             } else if (SccGuiScale.touched()) {
@@ -67,7 +68,7 @@ public final class SccWindowEvents {
 
     @SubscribeEvent
     public void onGuiOpen(GuiOpenEvent event) {
-        if (event != null && !(event.gui instanceof SccContainerScreen) && SccGuiScale.touched()) {
+        if (event != null && !(event.gui instanceof ScaledWindow) && SccGuiScale.touched()) {
             SccGuiScale.restore();
         }
     }

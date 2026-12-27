@@ -14,6 +14,8 @@ import net.minecraft.world.World;
 import org.lwjgl.input.Mouse;
 
 import io.github.miguelsilvaporto.sccport.client.SccGui;
+import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 
 /**
  * Calculator Controller window in the SCC 1.7.3 look: Blocks tab, Power tab, the five-tab strip
@@ -21,7 +23,7 @@ import io.github.miguelsilvaporto.sccport.client.SccGui;
  * XxRonaldxX), CalculatorControllerScreen, UpgradeConfirmPanel, UpgradePriorityPanel and
  * ControllerPowerPanel.
  */
-public class GuiCalculatorController extends GuiScreen {
+public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
 
     private static final int W = 230;
     private static final int H = 268;
@@ -73,7 +75,16 @@ public class GuiCalculatorController extends GuiScreen {
     }
 
     @Override
+    public int wantedGuiScale() {
+        return SccGuiScale.wanted(0, W + 8, H + 8);
+    }
+
+    @Override
     public void initGui() {
+        int wanted = wantedGuiScale();
+        if (wanted > 0 && SccGuiScale.apply(wanted)) {
+            return;
+        }
         super.initGui();
         left = (width - W) / 2;
         top = (height - H) / 2;

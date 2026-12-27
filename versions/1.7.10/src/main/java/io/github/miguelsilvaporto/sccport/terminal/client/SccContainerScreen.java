@@ -31,7 +31,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
  * controller extend this later just like the terminal does.
  */
 @SideOnly(Side.CLIENT)
-public abstract class SccContainerScreen<T extends Container> extends GuiContainer {
+public abstract class SccContainerScreen<T extends Container> extends GuiContainer implements ScaledWindow {
 
     protected static final int GRIP = TerminalLayout.GRIP_SIZE;
     protected static final int RAIL_BTN = 16;
@@ -72,6 +72,7 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     }
 
     /** GUI scale this window wants while open, 0 when the player's own scale fits it. */
+    @Override
     public int wantedGuiScale() {
         return SccGuiScale.wanted(
             TerminalClientConfig.get()
