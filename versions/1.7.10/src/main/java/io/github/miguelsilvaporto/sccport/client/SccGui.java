@@ -6,6 +6,8 @@ import java.util.Map;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 
+import org.lwjgl.opengl.GL11;
+
 import io.github.miguelsilvaporto.sccport.window.TextFit;
 import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
@@ -88,6 +90,19 @@ public final class SccGui extends Gui {
 
     public static void rect(int x1, int y1, int x2, int y2, int color) {
         drawRect(x1, y1, x2, y2, color);
+    }
+
+    /**
+     * A rectangle between items. With the item light on its colour would follow whatever was drawn before, and with
+     * the depth test on the icons of a window behind would cut holes into it.
+     */
+    public static void rectAmongItems(int x1, int y1, int x2, int y2, int color) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        rect(x1, y1, x2, y2, color);
+        GL11.glPopAttrib();
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     public static void panel(int x, int y, int w, int h, int fill) {

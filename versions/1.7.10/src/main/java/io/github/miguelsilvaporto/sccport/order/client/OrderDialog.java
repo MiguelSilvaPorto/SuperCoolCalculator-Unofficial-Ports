@@ -428,7 +428,7 @@ public final class OrderDialog {
             int slotY = top + (i / cols) * OrderDialogModel.COST_CELL;
             int color = costColor(material);
             if (color != 0) {
-                SccGui.rect(slotX + 1, slotY + 1, slotX + 17, slotY + 17, color);
+                SccGui.rectAmongItems(slotX + 1, slotY + 1, slotX + 17, slotY + 17, color);
             }
             renderItem(
                 font,
