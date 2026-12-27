@@ -48,6 +48,8 @@ public final class SccRecipes {
         IRON_INGOT("iron_ingot"),
         CHEST("chest"),
         HOPPER("hopper"),
+        BUCKET("bucket"),
+        REDSTONE_BLOCK("redstone_block"),
         ENDER_PEARL("ender_pearl"),
         ENDER_EYE("ender_eye"),
         NETHER_STAR("nether_star");
@@ -74,6 +76,10 @@ public final class SccRecipes {
                     return Blocks.chest;
                 case HOPPER:
                     return Blocks.hopper;
+                case BUCKET:
+                    return Items.bucket;
+                case REDSTONE_BLOCK:
+                    return Blocks.redstone_block;
                 case ENDER_PEARL:
                     return Items.ender_pearl;
                 case ENDER_EYE:
@@ -250,16 +256,25 @@ public final class SccRecipes {
      * @param connectorItem the port's Storage Connector item
      */
     public static List<Definition> definitions(Item cableItem, Item connectorItem) {
-        return definitions(cableItem, connectorItem, null, null);
+        return definitions(cableItem, connectorItem, null, null, null, null, null);
+    }
+
+    public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem) {
+        return definitions(cableItem, connectorItem, terminalItem, transferCalculatorItem, null, null, null);
+    }
+
+    public static List<Definition> definitions(Item cableItem, Item connectorItem, Item itemStorage, Item fluidStorage,
+        Item energyStorage) {
+        return definitions(cableItem, connectorItem, null, null, itemStorage, fluidStorage, energyStorage);
     }
 
     /**
-     * Like {@link #definitions(Item, Item)}, with the Transfer Calculator recipe when the terminal
-     * and transfer calculator items are given: {@code IHI / RTR / III} with iron, hopper,
-     * redstone and the Storage Terminal, as in SCC 1.7.3 {@code transfer_calculator.json}.
+     * The whole table. A recipe is left out when its result (or the terminal the Transfer Calculator needs) is null.
+     * Higher tiers come from the Star Forge.
      */
     public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
-        Item transferCalculatorItem) {
+        Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage) {
         if (cableItem == null || connectorItem == null) {
             throw new IllegalArgumentException("cable and connector items are required");
         }
@@ -368,6 +383,31 @@ public final class SccRecipes {
                     Arrays.asList("IHI", "RTR", "III"),
                     transferKey));
         }
+        // item_storage.json: IGI / GCG / IGI -> Item Storage.
+        if (itemStorage != null) {
+            Map<Character, Ingredient> key = new LinkedHashMap<Character, Ingredient>();
+            key.put('I', Ingredient.vanilla(Vanilla.IRON_INGOT));
+            key.put('G', Ingredient.vanilla(Vanilla.GLASS));
+            key.put('C', Ingredient.vanilla(Vanilla.CHEST));
+            list.add(shaped("item_storage", new ItemStack(itemStorage, 1), Arrays.asList("IGI", "GCG", "IGI"), key));
+        }
+        // fluid_storage.json: IGI / GBG / IGI -> Fluid Storage.
+        if (fluidStorage != null) {
+            Map<Character, Ingredient> key = new LinkedHashMap<Character, Ingredient>();
+            key.put('I', Ingredient.vanilla(Vanilla.IRON_INGOT));
+            key.put('G', Ingredient.vanilla(Vanilla.GLASS));
+            key.put('B', Ingredient.vanilla(Vanilla.BUCKET));
+            list.add(shaped("fluid_storage", new ItemStack(fluidStorage, 1), Arrays.asList("IGI", "GBG", "IGI"), key));
+        }
+        // energy_storage.json: IGI / GRG / IGI -> Energy Storage.
+        if (energyStorage != null) {
+            Map<Character, Ingredient> key = new LinkedHashMap<Character, Ingredient>();
+            key.put('I', Ingredient.vanilla(Vanilla.IRON_INGOT));
+            key.put('G', Ingredient.vanilla(Vanilla.GLASS));
+            key.put('R', Ingredient.vanilla(Vanilla.REDSTONE_BLOCK));
+            list.add(
+                shaped("energy_storage", new ItemStack(energyStorage, 1), Arrays.asList("IGI", "GRG", "IGI"), key));
+        }
 
         return Collections.unmodifiableList(list);
     }
@@ -422,13 +462,20 @@ public final class SccRecipes {
 
     /** Registers every enabled recipe with Forge's crafting manager. */
     public static void register(Configuration config, Item cableItem, Item connectorItem) {
-        register(config, cableItem, connectorItem, null, null);
+        register(config, cableItem, connectorItem, null, null, null, null, null);
     }
 
-    /** Registers the table recipes, including the Transfer Calculator when both items are given. */
+    /** Registers the whole table, see {@link #definitions}. */
     public static void register(Configuration config, Item cableItem, Item connectorItem, Item terminalItem,
-        Item transferCalculatorItem) {
-        List<Definition> all = definitions(cableItem, connectorItem, terminalItem, transferCalculatorItem);
+        Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage) {
+        List<Definition> all = definitions(
+            cableItem,
+            connectorItem,
+            terminalItem,
+            transferCalculatorItem,
+            itemStorage,
+            fluidStorage,
+            energyStorage);
         for (Definition definition : enabled(config, all)) {
             registerDefinition(definition);
         }

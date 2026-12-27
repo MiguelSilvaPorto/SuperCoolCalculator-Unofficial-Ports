@@ -16,6 +16,7 @@ public final class ModNetwork {
     public static final int ACTION_ADD_TAKE_PRIORITY = 5;
     public static final int ACTION_CLEAR_TAKE_PRIORITY = 6;
     public static final int ACTION_SET_FILTER_READS = 7;
+    public static final int ACTION_DRAIN = 8;
 
     private static SimpleNetworkWrapper channel;
 

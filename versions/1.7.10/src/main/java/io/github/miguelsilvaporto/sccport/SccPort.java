@@ -66,6 +66,8 @@ import io.github.miguelsilvaporto.sccport.tier.SccRecipes;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 import io.github.miguelsilvaporto.sccport.transfer.TransferCalculatorNetwork;
+import io.github.miguelsilvaporto.sccport.vault.VaultKind;
+import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 
 /** Unofficial 1.7.10 port of Super Cool Calculator by XxRonaldxX, based on version 1.7.3. */
 @Mod(modid = SccPort.MODID, version = Tags.VERSION, name = SccPort.NAME, acceptedMinecraftVersions = "[1.7.10]")
@@ -160,6 +162,7 @@ public class SccPort {
 
         TierItems.registerAll(tabStorage);
         ControllerJoin.register();
+        VaultStorage.register(tabStorage);
 
         GameRegistry.addRecipe(
             new ItemStack(calculatorController),
@@ -213,7 +216,10 @@ public class SccPort {
             Item.getItemFromBlock(cable),
             Item.getItemFromBlock(storageConnector),
             Item.getItemFromBlock(storageTerminal),
-            Item.getItemFromBlock(transferCalculator));
+            Item.getItemFromBlock(transferCalculator),
+            VaultStorage.baseItem(VaultKind.ITEM),
+            VaultStorage.baseItem(VaultKind.FLUID),
+            VaultStorage.baseItem(VaultKind.ENERGY));
         if (config.hasChanged()) {
             config.save();
         }

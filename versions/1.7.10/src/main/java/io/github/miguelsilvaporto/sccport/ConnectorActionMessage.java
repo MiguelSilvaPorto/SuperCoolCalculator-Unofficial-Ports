@@ -10,6 +10,7 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
+import io.github.miguelsilvaporto.sccport.vault.VaultDrain;
 import io.netty.buffer.ByteBuf;
 
 /** One action from the Storage Connector screen: filter edit, flow, priorities or filter-hides. */
@@ -81,11 +82,11 @@ public class ConnectorActionMessage implements IMessage {
             if (ref == null) {
                 return null;
             }
-            apply(ref, message);
+            apply(player, ref, message);
             return null;
         }
 
-        private static void apply(ConnectorRef ref, ConnectorActionMessage message) {
+        private static void apply(EntityPlayerMP player, ConnectorRef ref, ConnectorActionMessage message) {
             ConnectorState state = ref.state();
             boolean changed = true;
             switch (message.action) {
@@ -111,6 +112,12 @@ public class ConnectorActionMessage implements IMessage {
                     break;
                 case ModNetwork.ACTION_SET_FILTER_READS:
                     state.setFilterReads(message.value != 0);
+                    break;
+                case ModNetwork.ACTION_DRAIN:
+                    if (ref.targetsSelf()) {
+                        VaultDrain.drain(player, ref);
+                    }
+                    changed = false;
                     break;
                 default:
                     changed = false;

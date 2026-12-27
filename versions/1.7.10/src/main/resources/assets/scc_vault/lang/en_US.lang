@@ -1,0 +1,40 @@
+tile.item_storage.name=Item Storage
+tile.item_storage_red_dwarf.name=Item Storage (Red Dwarf)
+tile.item_storage_yellow_star.name=Item Storage (Yellow Star)
+tile.item_storage_blue_giant.name=Item Storage (Blue Giant)
+tile.item_storage_neutron_star.name=Item Storage (Neutron Star)
+tile.item_storage_singularity.name=Item Storage (Singularity)
+tile.fluid_storage.name=Fluid Storage
+tile.fluid_storage_red_dwarf.name=Fluid Storage (Red Dwarf)
+tile.fluid_storage_yellow_star.name=Fluid Storage (Yellow Star)
+tile.fluid_storage_blue_giant.name=Fluid Storage (Blue Giant)
+tile.fluid_storage_neutron_star.name=Fluid Storage (Neutron Star)
+tile.fluid_storage_singularity.name=Fluid Storage (Singularity)
+tile.energy_storage.name=Energy Storage
+tile.energy_storage_red_dwarf.name=Energy Storage (Red Dwarf)
+tile.energy_storage_yellow_star.name=Energy Storage (Yellow Star)
+tile.energy_storage_blue_giant.name=Energy Storage (Blue Giant)
+tile.energy_storage_neutron_star.name=Energy Storage (Neutron Star)
+tile.energy_storage_singularity.name=Energy Storage (Singularity)
+
+scc.tip.storage.endless=Holds anything - no limit
+scc.tip.storage.filled=Contains %s
+scc.tip.storage.size=Holds %s
+
+scc.gui.connector.fill=%s of %s
+scc.gui.connector.fill.endless=%s - no limit
+scc.gui.connector.fill.fe=%s FE
+scc.gui.connector.fill.items=%s items
+scc.gui.connector.fill.mb=%s mB
+scc.gui.connector.core.stored=Stored
+scc.gui.connector.core.capacity=Capacity
+scc.gui.connector.core.free=Free
+scc.gui.connector.drain=Empty out
+scc.gui.connector.drain.tip=Move everything in this storage block into the rest of the network - what finds no room stays. The short way to swapping a storage block out without losing what is in it.
+scc.gui.connector.drain.fluid.tip=Move all fluids in this storage block into the rest of the network - what finds no room stays. The short way to swapping a fluid storage block out without losing what is in it.
+scc.gui.connector.drain.other.tip=Move everything in this storage block into the rest of the network - what finds no room stays. The short way to swapping it out without losing what is in it.
+
+scc.msg.storage.drained=%s items moved into the network.
+scc.msg.storage.drained.none=Nothing moved - either it is empty or the rest of the network is full.
+scc.msg.storage.drained.fluid=%s mB moved into the network.
+scc.msg.storage.drained.energy=%s FE moved into the network.

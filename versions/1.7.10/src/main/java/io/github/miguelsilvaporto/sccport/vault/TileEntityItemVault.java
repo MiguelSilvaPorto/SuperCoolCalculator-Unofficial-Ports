@@ -1,0 +1,238 @@
+package io.github.miguelsilvaporto.sccport.vault;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+
+import io.github.miguelsilvaporto.sccport.storage.BulkStorage;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.tier.StorageTier;
+
+/**
+ * Item Storage block entity for all six tiers. Implements both {@link BulkStorage} (long counts,
+ * used by the network through {@code StorageLogic}) and {@link IInventory} (for hoppers/pipes and
+ * other 1.7.10 mods). Contents are saved under {@code store} and travel in the dropped item.
+ */
+public class TileEntityItemVault extends TileEntityVaultStorage implements BulkStorage, IInventory {
+
+    private VaultItemStore store;
+
+    public TileEntityItemVault() {}
+
+    public TileEntityItemVault(StorageTier tier) {
+        super(tier);
+    }
+
+    @Override
+    public VaultKind kind() {
+        return VaultKind.ITEM;
+    }
+
+    public VaultItemStore itemStore() {
+        if (store == null) {
+            store = new VaultItemStore(tier().items(), new Runnable() {
+
+                @Override
+                public void run() {
+                    onStoreChanged();
+                }
+            });
+        }
+        syncTier();
+        return store;
+    }
+
+    private void syncTier() {
+        if (store != null) {
+            long wanted = tier().items();
+            if (store.capacityLimit() != wanted) {
+                store.setCapacity(wanted);
+            }
+        }
+    }
+
+    @Override
+    public void validate() {
+        super.validate();
+        itemStore();
+    }
+
+    @Override
+    public void readFromNBT(NBTTagCompound tag) {
+        super.readFromNBT(tag);
+        itemStore();
+    }
+
+    @Override
+    protected void recomputeFill() {
+        if (store == null) {
+            return;
+        }
+        long total = tier().total(StorageTier.Kind.ITEM);
+        fillUsed = store.stored();
+        fillTotal = total < 0L ? 0L : total;
+    }
+
+    @Override
+    public boolean emptyStore() {
+        return store == null || store.stored() == 0L && !store.hasUnreadable();
+    }
+
+    @Override
+    protected void saveStoreTo(NBTTagCompound target) {
+        itemStore().save(target);
+    }
+
+    @Override
+    protected void loadStoreFrom(NBTTagCompound source) {
+        itemStore().load(source);
+        syncTier();
+    }
+
+    // BulkStorage (long network view) --------------------------------------------------------
+
+    @Override
+    public int getSlotCount() {
+        return itemStore().getSlotCount();
+    }
+
+    @Override
+    public ItemStack getPrototype(int slot) {
+        return itemStore().getPrototype(slot);
+    }
+
+    @Override
+    public long getCount(int slot) {
+        return itemStore().getCount(slot);
+    }
+
+    @Override
+    public boolean canInsert(int slot, ItemStack stack) {
+        return itemStore().canInsert(slot, stack);
+    }
+
+    @Override
+    public long totalCapacity() {
+        return itemStore().capacity();
+    }
+
+    @Override
+    public long getCapacity(int slot, ItemStack stack) {
+        return itemStore().getCapacity(slot, stack);
+    }
+
+    @Override
+    public long insert(int slot, ItemStack stack, long amount, boolean simulate) {
+        return itemStore().insert(slot, stack, amount, simulate);
+    }
+
+    @Override
+    public long extract(int slot, ItemStack prototype, long amount, boolean simulate) {
+        return itemStore().extract(slot, prototype, amount, simulate);
+    }
+
+    @Override
+    public boolean isVoid(int slot) {
+        return false;
+    }
+
+    @Override
+    public boolean isCreative(int slot) {
+        return false;
+    }
+
+    @Override
+    public void contentChanged() {
+        markDirty();
+    }
+
+    @Override
+    public void markDirty() {
+        super.markDirty();
+    }
+
+    @Override
+    public Object getStorageIdentity() {
+        return this;
+    }
+
+    // IInventory (other mods) ----------------------------------------------------------------
+
+    @Override
+    public int getSizeInventory() {
+        return itemStore().getSizeInventory();
+    }
+
+    @Override
+    public ItemStack getStackInSlot(int slot) {
+        return itemStore().getStackInSlot(slot);
+    }
+
+    @Override
+    public ItemStack decrStackSize(int slot, int amount) {
+        return itemStore().decrStackSize(slot, amount);
+    }
+
+    @Override
+    public ItemStack getStackInSlotOnClosing(int slot) {
+        return itemStore().getStackInSlotOnClosing(slot);
+    }
+
+    @Override
+    public void setInventorySlotContents(int slot, ItemStack stack) {
+        itemStore().setInventorySlotContents(slot, stack);
+    }
+
+    @Override
+    public String getInventoryName() {
+        BlockVaultStorage block = vaultBlock();
+        return block == null ? "item_storage" : block.getLocalizedName();
+    }
+
+    @Override
+    public boolean hasCustomInventoryName() {
+        return false;
+    }
+
+    @Override
+    public int getInventoryStackLimit() {
+        return itemStore().getInventoryStackLimit();
+    }
+
+    @Override
+    public boolean isUseableByPlayer(EntityPlayer player) {
+        if (player == null || worldObj == null || worldObj.isRemote) {
+            return true;
+        }
+        return player.getDistanceSq(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D) <= 64.0D;
+    }
+
+    @Override
+    public void openInventory() {}
+
+    @Override
+    public void closeInventory() {}
+
+    @Override
+    public boolean isItemValidForSlot(int slot, ItemStack stack) {
+        return itemStore().isItemValidForSlot(slot, stack);
+    }
+
+    // Helpers used by tests/drops ------------------------------------------------------------
+    public long stored() {
+        return itemStore().stored();
+    }
+
+    public long countOf(ItemKey key) {
+        return itemStore().countOf(key);
+    }
+
+    public long insertKey(ItemKey key, long amount, boolean simulate) {
+        return itemStore().insertKey(key, amount, simulate);
+    }
+
+    public long extractKey(ItemKey key, long amount, boolean simulate) {
+        return itemStore().extractKey(key, amount, simulate);
+    }
+}

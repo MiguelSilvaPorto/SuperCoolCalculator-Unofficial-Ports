@@ -29,8 +29,19 @@ public final class ConnectorRef {
     private final int side;
     private final ConnectorState state;
     private final Lifecycle lifecycle;
+    private final boolean selfTarget;
 
     public ConnectorRef(StorageWorld world, int x, int y, int z, int side, ConnectorState state, Lifecycle lifecycle) {
+        this(world, x, y, z, side, state, lifecycle, false);
+    }
+
+    /**
+     * @param selfTarget true for a storage block that is its own storage connector: its target is
+     *                   its own position instead of the neighbour in front of it (original
+     *                   {@code SccStorageBlockEntity.storagePos()})
+     */
+    public ConnectorRef(StorageWorld world, int x, int y, int z, int side, ConnectorState state, Lifecycle lifecycle,
+        boolean selfTarget) {
         this.world = world;
         this.x = x;
         this.y = y;
@@ -38,6 +49,12 @@ public final class ConnectorRef {
         this.side = side;
         this.state = state;
         this.lifecycle = lifecycle;
+        this.selfTarget = selfTarget;
+    }
+
+    /** True when this connector reads and writes the block it sits in. */
+    public boolean targetsSelf() {
+        return selfTarget;
     }
 
     public StorageWorld world() {
@@ -74,20 +91,21 @@ public final class ConnectorRef {
     }
 
     public int targetX() {
-        return x + direction().offsetX;
+        return selfTarget ? x : x + direction().offsetX;
     }
 
     public int targetY() {
-        return y + direction().offsetY;
+        return selfTarget ? y : y + direction().offsetY;
     }
 
     public int targetZ() {
-        return z + direction().offsetZ;
+        return selfTarget ? z : z + direction().offsetZ;
     }
 
     public int targetSide() {
-        return direction().getOpposite()
-            .ordinal();
+        return selfTarget ? 0
+            : direction().getOpposite()
+                .ordinal();
     }
 
     public boolean alive() {

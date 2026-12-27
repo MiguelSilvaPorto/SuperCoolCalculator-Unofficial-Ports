@@ -22,7 +22,7 @@ public final class ForgeFluidSide implements FluidSide {
         this(handler, side, FluidStackFactory.FORGE);
     }
 
-    ForgeFluidSide(IFluidHandler handler, ForgeDirection side, FluidStackFactory stacks) {
+    public ForgeFluidSide(IFluidHandler handler, ForgeDirection side, FluidStackFactory stacks) {
         if (handler == null) {
             throw new IllegalArgumentException("handler is missing");
         }

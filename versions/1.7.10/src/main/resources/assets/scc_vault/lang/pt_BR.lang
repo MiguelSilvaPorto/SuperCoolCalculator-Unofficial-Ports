@@ -1,0 +1,40 @@
+tile.item_storage.name=Armazenamento de Itens
+tile.item_storage_red_dwarf.name=Armazenamento de Itens (Anã Vermelha)
+tile.item_storage_yellow_star.name=Armazenamento de Itens (Estrela Amarela)
+tile.item_storage_blue_giant.name=Armazenamento de Itens (Gigante Azul)
+tile.item_storage_neutron_star.name=Armazenamento de Itens (Estrela de Nêutrons)
+tile.item_storage_singularity.name=Armazenamento de Itens (Singularidade)
+tile.fluid_storage.name=Armazenamento de Fluidos
+tile.fluid_storage_red_dwarf.name=Armazenamento de Fluidos (Anã Vermelha)
+tile.fluid_storage_yellow_star.name=Armazenamento de Fluidos (Estrela Amarela)
+tile.fluid_storage_blue_giant.name=Armazenamento de Fluidos (Gigante Azul)
+tile.fluid_storage_neutron_star.name=Armazenamento de Fluidos (Estrela de Nêutrons)
+tile.fluid_storage_singularity.name=Armazenamento de Fluidos (Singularidade)
+tile.energy_storage.name=Armazenamento de Energia
+tile.energy_storage_red_dwarf.name=Armazenamento de Energia (Anã Vermelha)
+tile.energy_storage_yellow_star.name=Armazenamento de Energia (Estrela Amarela)
+tile.energy_storage_blue_giant.name=Armazenamento de Energia (Gigante Azul)
+tile.energy_storage_neutron_star.name=Armazenamento de Energia (Estrela de Nêutrons)
+tile.energy_storage_singularity.name=Armazenamento de Energia (Singularidade)
+
+scc.tip.storage.endless=Guarda qualquer coisa - sem limite
+scc.tip.storage.filled=Contém %s
+scc.tip.storage.size=Comporta %s
+
+scc.gui.connector.fill=%s de %s
+scc.gui.connector.fill.endless=%s - sem limite
+scc.gui.connector.fill.fe=%s FE
+scc.gui.connector.fill.items=%s itens
+scc.gui.connector.fill.mb=%s mB
+scc.gui.connector.core.stored=Guardado
+scc.gui.connector.core.capacity=Capacidade
+scc.gui.connector.core.free=Livre
+scc.gui.connector.drain=Esvaziar
+scc.gui.connector.drain.tip=Move tudo deste bloco de armazenamento para o resto da rede - o que não encontrar espaço fica. O jeito rápido de trocar um bloco de armazenamento sem perder o que há nele.
+scc.gui.connector.drain.fluid.tip=Move todos os fluidos deste bloco de armazenamento para o resto da rede - o que não couber fica. O jeito rápido de trocar um armazenamento de fluidos sem perder o conteúdo.
+scc.gui.connector.drain.other.tip=Move tudo deste bloco de armazenamento para o resto da rede - o que não couber fica. O jeito rápido de trocá-lo sem perder o conteúdo.
+
+scc.msg.storage.drained=%s itens movidos para a rede.
+scc.msg.storage.drained.none=Nada foi movido - ou está vazio, ou o resto da rede está cheio.
+scc.msg.storage.drained.fluid=%s mB movidos para a rede.
+scc.msg.storage.drained.energy=%s FE movidos para a rede.

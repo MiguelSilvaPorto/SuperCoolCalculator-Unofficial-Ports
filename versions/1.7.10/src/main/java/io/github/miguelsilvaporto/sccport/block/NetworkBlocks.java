@@ -5,6 +5,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
+import io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage;
 
 /**
  * The one list of blocks that belong to a cable network. The server scans and the client draws
@@ -25,6 +26,7 @@ public final class NetworkBlocks {
         return block instanceof BlockCable || block instanceof BlockStorageConnector
             || block instanceof BlockStorageTerminal
             || block instanceof BlockTransferCalculator
-            || block instanceof BlockCalculatorController;
+            || block instanceof BlockCalculatorController
+            || block instanceof BlockVaultStorage;
     }
 }

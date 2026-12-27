@@ -64,6 +64,14 @@ public class GuiHandler implements IGuiHandler {
         if (player == null || world == null || id < BASE || id > MAX_ID) {
             return null;
         }
+        if (world.getBlock(x, y, z) instanceof io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage) {
+            return new io.github.miguelsilvaporto.sccport.vault.client.GuiVaultStorage(
+                player.inventory,
+                world,
+                x,
+                y,
+                z);
+        }
         return new GuiConnector(player.inventory, world, x, y, z, id - BASE);
     }
 }

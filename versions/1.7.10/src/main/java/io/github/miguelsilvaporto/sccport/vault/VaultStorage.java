@@ -1,0 +1,323 @@
+package io.github.miguelsilvaporto.sccport.vault;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import net.minecraft.block.Block;
+import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
+
+import cpw.mods.fml.common.registry.GameRegistry;
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.controller.BatteryPool;
+import io.github.miguelsilvaporto.sccport.controller.ControllerHooks;
+import io.github.miguelsilvaporto.sccport.controller.EnergyEndpoint;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
+import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
+import io.github.miguelsilvaporto.sccport.tier.StorageTier;
+
+/**
+ * Registration and shared helpers for the six-tier Item, Fluid and Energy Storage blocks.
+ * Names, capacities and recipes follow Super Cool Calculator 1.7.3 (MIT, XxRonaldxX).
+ */
+public final class VaultStorage {
+
+    /** Asset domain used by the vault blocks, window and language files. */
+    public static final String ASSET_DOMAIN = "scc_vault";
+    /** Compressed NBT must stay below the signed-short limit of 1.7.10 packets (32767). */
+    public static final int MAX_DROP_COMPRESSED_BYTES = 28000;
+
+    private static final BlockVaultStorage[][] BLOCKS = new BlockVaultStorage[VaultKind.values().length][StorageTier
+        .values().length];
+    private static final List<BlockVaultStorage> ALL;
+
+    static {
+        List<BlockVaultStorage> all = new ArrayList<BlockVaultStorage>();
+        for (VaultKind kind : VaultKind.values()) {
+            for (StorageTier tier : StorageTier.values()) {
+                BlockVaultStorage block = new BlockVaultStorage(tier, kind);
+                BLOCKS[kind.ordinal()][tier.ordinal()] = block;
+                all.add(block);
+            }
+        }
+        ALL = Collections.unmodifiableList(all);
+    }
+
+    private static volatile boolean registered;
+
+    private VaultStorage() {}
+
+    public static BlockVaultStorage block(VaultKind kind, StorageTier tier) {
+        if (kind == null || tier == null) {
+            return null;
+        }
+        return BLOCKS[kind.ordinal()][tier.ordinal()];
+    }
+
+    public static List<BlockVaultStorage> blocks() {
+        return ALL;
+    }
+
+    /** The item of the Basic block of a kind, used by the recipe table. */
+    public static Item baseItem(VaultKind kind) {
+        return Item.getItemFromBlock(block(kind, StorageTier.BASIC));
+    }
+
+    /** Registers all blocks, items, tile entities and the controller battery provider once. */
+    public static synchronized void register(CreativeTabs tab) {
+        if (registered) {
+            return;
+        }
+        registered = true;
+        for (BlockVaultStorage block : ALL) {
+            if (tab != null) {
+                block.setCreativeTab(tab);
+            }
+            String name = block.storageTier()
+                .blockName(
+                    block.vaultKind()
+                        .family());
+            GameRegistry.registerBlock(block, ItemVaultStorage.class, name);
+        }
+        GameRegistry.registerTileEntity(TileEntityItemVault.class, SccPort.MODID + ":vault_item_storage");
+        GameRegistry.registerTileEntity(TileEntityFluidVault.class, SccPort.MODID + ":vault_fluid_storage");
+        GameRegistry.registerTileEntity(RfEnergyBridge.tileClass(), SccPort.MODID + ":vault_energy_storage");
+        ControllerHooks.setBatteryProvider(new Batteries());
+    }
+
+    public static TileEntityEnergyVault newEnergyTile(StorageTier tier) {
+        return RfEnergyBridge.newTile(tier);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Drop / item helpers
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * Drops the block item carrying the contents (like the original's dropped shulker-like
+     * storage item). If the compressed NBT would exceed a 1.7.10 packet's short length, the
+     * contents are split over several block items so nothing is lost and no packet overflows.
+     */
+    public static List<ItemStack> dropStacks(BlockVaultStorage block, TileEntityVaultStorage tile) {
+        List<ItemStack> result = new ArrayList<ItemStack>();
+        if (block == null || tile == null || tile.emptyStore()) {
+            if (block != null) {
+                result.add(new ItemStack(block, 1, 0));
+            }
+            return result;
+        }
+        List<NBTTagCompound> parts = new ArrayList<NBTTagCompound>();
+        if (tile instanceof TileEntityItemVault) {
+            parts.addAll(
+                ((TileEntityItemVault) tile).itemStore()
+                    .splitStore(MAX_DROP_COMPRESSED_BYTES));
+        } else if (tile instanceof TileEntityFluidVault) {
+            parts.addAll(
+                ((TileEntityFluidVault) tile).fluidStore()
+                    .splitStore(MAX_DROP_COMPRESSED_BYTES));
+        } else if (tile instanceof TileEntityEnergyVault) {
+            NBTTagCompound store = new NBTTagCompound();
+            ((TileEntityEnergyVault) tile).energyStore()
+                .save(store);
+            parts.add(store);
+        }
+        if (parts.isEmpty()) {
+            result.add(new ItemStack(block, 1, 0));
+            return result;
+        }
+        for (NBTTagCompound store : parts) {
+            result.add(withStore(block, store));
+        }
+        return result;
+    }
+
+    /** Applies the {@code BlockEntityTag.store} of a dropped item to a freshly placed vault tile. */
+    public static boolean applyItemStore(ItemStack stack, TileEntityVaultStorage tile) {
+        if (stack == null || tile == null || stack.stackTagCompound == null) {
+            return false;
+        }
+        NBTTagCompound root = stack.stackTagCompound;
+        if (!root.hasKey("BlockEntityTag")) {
+            return false;
+        }
+        NBTTagCompound blockTag = root.getCompoundTag("BlockEntityTag");
+        if (!blockTag.hasKey("store")) {
+            return false;
+        }
+        tile.loadStoreFrom(blockTag.getCompoundTag("store"));
+        tile.afterStoreLoaded();
+        return true;
+    }
+
+    public static ItemStack withStore(Block block, NBTTagCompound store) {
+        ItemStack stack = new ItemStack(block, 1, 0);
+        if (store != null) {
+            NBTTagCompound blockEntityTag = new NBTTagCompound();
+            blockEntityTag.setTag("store", store.copy());
+            NBTTagCompound root = new NBTTagCompound();
+            root.setTag("BlockEntityTag", blockEntityTag);
+            stack.stackTagCompound = root;
+        }
+        return stack;
+    }
+
+    /** Total contents shown on an item tooltip, or 0 when the item has no saved store. */
+    public static long storedInItem(ItemStack stack) {
+        if (stack == null || stack.stackTagCompound == null) {
+            return 0L;
+        }
+        NBTTagCompound root = stack.stackTagCompound;
+        if (!root.hasKey("BlockEntityTag")) {
+            return 0L;
+        }
+        NBTTagCompound blockTag = root.getCompoundTag("BlockEntityTag");
+        if (!blockTag.hasKey("store")) {
+            return 0L;
+        }
+        NBTTagCompound store = blockTag.getCompoundTag("store");
+        if (store.hasKey("entries")) {
+            return VaultItemStore.storedInTag(store);
+        }
+        if (store.hasKey("tanks")) {
+            long total = 0L;
+            net.minecraft.nbt.NBTTagList list = store.getTagList("tanks", 10);
+            for (int i = 0; i < list.tagCount(); i++) {
+                NBTTagCompound row = list.getCompoundTagAt(i);
+                long amount = row.getInteger("Amount");
+                if (amount > 0L) {
+                    total = amount > Long.MAX_VALUE - total ? Long.MAX_VALUE : total + amount;
+                }
+            }
+            return total;
+        }
+        if (store.hasKey("fe")) {
+            return Math.max(0L, store.getLong("fe"));
+        }
+        return 0L;
+    }
+
+    public static String unitText(VaultKind kind, long amount) {
+        String formatted = String.format(Locale.ROOT, "%,d", Long.valueOf(Math.max(0L, amount)));
+        switch (kind) {
+            case ITEM:
+                return net.minecraft.util.StatCollector
+                    .translateToLocalFormatted("scc.gui.connector.fill.items", formatted);
+            case FLUID:
+                return net.minecraft.util.StatCollector
+                    .translateToLocalFormatted("scc.gui.connector.fill.mb", formatted);
+            default:
+                return net.minecraft.util.StatCollector
+                    .translateToLocalFormatted("scc.gui.connector.fill.fe", formatted);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Controller battery provider: network energy storages are batteries, never machines
+    // ---------------------------------------------------------------------------------------
+
+    public static final class Batteries implements ControllerHooks.BatteryProvider {
+
+        @Override
+        public List<BatteryPool.Entry> batteries(World world, NetworkView view) {
+            if (world == null || view == null) {
+                return Collections.emptyList();
+            }
+            int dimension = world.provider == null ? 0 : world.provider.dimensionId;
+            return batteries(new WorldStorageWorld(world), view, dimension);
+        }
+
+        /** Testable form over the port's narrow {@link StorageWorld} seam. */
+        public List<BatteryPool.Entry> batteries(StorageWorld world, NetworkView view, int dimension) {
+            if (world == null || view == null) {
+                return Collections.emptyList();
+            }
+            List<BatteryPool.Entry> entries = new ArrayList<BatteryPool.Entry>();
+            for (NetworkView.Site site : view.sites()) {
+                int x = site.x();
+                int y = site.y();
+                int z = site.z();
+                if (!world.isLoaded(x, y, z)) {
+                    continue;
+                }
+                TileEntity tile;
+                try {
+                    tile = world.getTileEntity(x, y, z);
+                } catch (Throwable ignored) {
+                    tile = null;
+                }
+                if (!(tile instanceof TileEntityEnergyVault)) {
+                    continue;
+                }
+                TileEntityEnergyVault energy = (TileEntityEnergyVault) tile;
+                String typeKey = "scc_vault:" + energy.kind()
+                    .family()
+                    + "_"
+                    + energy.tier()
+                        .id();
+                String blockKey = dimension + ":" + x + "," + y + "," + z;
+                entries.add(new BatteryPool.Entry(new BatteryEndpoint(energy, blockKey), blockKey, typeKey));
+            }
+            return entries;
+        }
+    }
+
+    /** One energy vault as a controller battery; network flow gates taking/giving. */
+    public static final class BatteryEndpoint implements EnergyEndpoint {
+
+        private final TileEntityEnergyVault tile;
+        private final String id;
+
+        BatteryEndpoint(TileEntityEnergyVault tile, String id) {
+            this.tile = tile;
+            this.id = id;
+        }
+
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public Kind kind() {
+            return Kind.BATTERY;
+        }
+
+        @Override
+        public long stored() {
+            return tile.storedExact();
+        }
+
+        @Override
+        public long capacity() {
+            return tile.capacityExact();
+        }
+
+        @Override
+        public long insert(long amount, boolean simulate) {
+            if (!tile.state()
+                .flow()
+                .writes()) {
+                return 0L;
+            }
+            return tile.giveEnergy(amount, simulate);
+        }
+
+        @Override
+        public long extract(long amount, boolean simulate) {
+            if (!tile.state()
+                .flow()
+                .reads()) {
+                return 0L;
+            }
+            return tile.takeEnergy(amount, simulate);
+        }
+    }
+
+}

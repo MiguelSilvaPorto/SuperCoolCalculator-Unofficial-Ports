@@ -21,8 +21,12 @@ public final class NetworkFluids implements TerminalFluids {
     private final FluidNetwork open = new FluidNetwork();
 
     public NetworkFluids(NetworkView network) {
+        this(network, FluidStackFactory.FORGE);
+    }
+
+    public NetworkFluids(NetworkView network, FluidStackFactory stacks) {
         for (ConnectorRef connector : network.storages()) {
-            FluidSide tank = tankOf(connector);
+            FluidSide tank = tankOf(connector, stacks);
             if (tank == null) {
                 continue;
             }
@@ -43,7 +47,7 @@ public final class NetworkFluids implements TerminalFluids {
         }
     }
 
-    private static FluidSide tankOf(ConnectorRef connector) {
+    private static FluidSide tankOf(ConnectorRef connector, FluidStackFactory stacks) {
         StorageWorld world = connector.world();
         int x = connector.targetX();
         int y = connector.targetY();
@@ -54,7 +58,10 @@ public final class NetworkFluids implements TerminalFluids {
             }
             TileEntity tile = world.getTileEntity(x, y, z);
             return tile instanceof IFluidHandler
-                ? new ForgeFluidSide((IFluidHandler) tile, ForgeDirection.getOrientation(connector.targetSide()))
+                ? new ForgeFluidSide(
+                    (IFluidHandler) tile,
+                    ForgeDirection.getOrientation(connector.targetSide()),
+                    stacks)
                 : null;
         } catch (RuntimeException e) {
             return null;
