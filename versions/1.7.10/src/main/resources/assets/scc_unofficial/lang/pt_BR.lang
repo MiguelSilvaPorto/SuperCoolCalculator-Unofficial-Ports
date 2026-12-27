@@ -1,0 +1,3 @@
+tile.storage_hub.name=Hub de Armazenamento
+itemGroup.scc_unofficial_storage=Armazenamento
+chat.scc_unofficial.storage_hub.summary=Hub de Armazenamento: %s inventários, %s / %s espaços usados, %s itens

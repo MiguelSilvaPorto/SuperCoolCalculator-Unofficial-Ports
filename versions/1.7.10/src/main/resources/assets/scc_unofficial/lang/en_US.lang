@@ -1,0 +1,3 @@
+tile.storage_hub.name=Storage Hub
+itemGroup.scc_unofficial_storage=Storage
+chat.scc_unofficial.storage_hub.summary=Storage Hub: %s inventories, %s / %s slots used, %s items
