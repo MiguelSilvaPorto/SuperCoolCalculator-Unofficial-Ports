@@ -684,13 +684,30 @@ public final class AvailabilityChecker {
         if (info.empty != null) {
             visitRelevantStack(ctx, info.empty, false, queue, seenKeys, seenRecipes, items);
         }
-        if (machineTool || info.toolStack) {
+        boolean toolLike = info.toolKind != null || info.matchKind != null;
+        if (machineTool || info.toolStack || toolLike) {
             for (int p = 0; p < ctx.graph.parts()
                 .size(); p++) {
                 AvailabilityIndex part = ctx.graph.parts()
                     .get(p);
                 for (AvailabilityIndex.RecipeNode matched : part.recipesMatchingOutput(info.stack)) {
                     visitRelevantNode(ctx, matched, queue, seenKeys, seenRecipes, items);
+                }
+            }
+        }
+        if (toolLike && item != null) {
+            ToolKind kind = info.matchKind != null ? info.matchKind : info.toolKind;
+            for (ItemKey stockKey : ctx.stockKeysForItem(item)) {
+                if (!ToolLogic.compatible(kind, stockKey.toStack(1))) {
+                    continue;
+                }
+                for (int p = 0; p < ctx.graph.parts()
+                    .size(); p++) {
+                    AvailabilityIndex part = ctx.graph.parts()
+                        .get(p);
+                    for (AvailabilityIndex.RecipeNode matched : part.recipesMatchingOutput(stockKey.toStack(1))) {
+                        visitRelevantNode(ctx, matched, queue, seenKeys, seenRecipes, items);
+                    }
                 }
             }
         }

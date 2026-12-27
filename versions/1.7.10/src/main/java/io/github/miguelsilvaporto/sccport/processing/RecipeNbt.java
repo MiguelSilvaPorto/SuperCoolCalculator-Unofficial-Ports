@@ -167,6 +167,9 @@ public final class RecipeNbt {
                 NBTTagCompound one = new NBTTagCompound();
                 one.setString("name", name);
                 one.setInteger("amount", fluid.amount());
+                if (fluid.chance() != RecipeFluid.FULL_CHANCE) {
+                    one.setInteger("chance", fluid.chance());
+                }
                 fluids.appendTag(one);
             }
             if (fluids.tagCount() > 0) {
@@ -274,11 +277,15 @@ public final class RecipeNbt {
                 }
                 String name = one.getString("name");
                 int amount = one.getInteger("amount");
+                int chance = one.hasKey("chance") ? one.getInteger("chance") : RecipeFluid.FULL_CHANCE;
                 Fluid fluid = FluidNames.byName(name);
-                if (fluid == null || amount <= 0 || amount > RecipeFluid.MAX_AMOUNT) {
+                if (fluid == null || amount <= 0
+                    || amount > RecipeFluid.MAX_AMOUNT
+                    || chance < 0
+                    || chance > RecipeFluid.FULL_CHANCE) {
                     return null;
                 }
-                fluidOutputs.add(new RecipeFluid(FluidKey.of(fluid, null), amount));
+                fluidOutputs.add(new RecipeFluid(FluidKey.of(fluid, null), amount, chance));
             }
         }
         List<RecipeByproduct> byproducts = new ArrayList<RecipeByproduct>();
@@ -312,8 +319,10 @@ public final class RecipeNbt {
         }
         ItemKey circuit = tag.hasKey("circuit", 10) ? readKey(tag.getCompoundTag("circuit")) : null;
         ItemKey special = tag.hasKey("specialItem", 10) ? readKey(tag.getCompoundTag("specialItem")) : null;
-        int gtEut = tag.hasKey("gtEut") ? tag.getInteger("gtEut") : -1;
-        int gtDuration = tag.hasKey("gtDuration") ? tag.getInteger("gtDuration") : -1;
+        int gtEut = tag.hasKey("gtEut") ? tag.getInteger("gtEut")
+            : tag.hasKey("euPerTick") ? (int) Math.min(Integer.MAX_VALUE, Math.max(0L, tag.getLong("euPerTick"))) : -1;
+        int gtDuration = tag.hasKey("gtDuration") ? tag.getInteger("gtDuration")
+            : tag.hasKey("duration") ? tag.getInteger("duration") : -1;
         try {
             return new TaughtRecipe(
                 tag.getString("id"),

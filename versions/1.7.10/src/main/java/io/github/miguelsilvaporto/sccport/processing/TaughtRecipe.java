@@ -46,13 +46,26 @@ public final class TaughtRecipe {
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients) {
-        this(id, machineType, output, outputCount, ingredients, null, null, false);
+        this(id, machineType, output, outputCount, ingredients, null, null, null, false, null, null, -1, -1);
     }
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
         boolean reversed) {
-        this(id, machineType, output, outputCount, ingredients, fluidIngredients, byproducts, null, reversed);
+        this(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            null,
+            reversed,
+            null,
+            null,
+            -1,
+            -1);
     }
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
@@ -74,6 +87,27 @@ public final class TaughtRecipe {
             -1);
     }
 
+    /** Full machine recipe with GregTech duration ticks and EU/t (0 when unknown). */
+    public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
+        List<RecipeFluid> fluidOutputs, boolean reversed, int durationTicks, long euPerTick) {
+        this(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            null,
+            null,
+            euPerTick > 0L ? (int) Math.min(Integer.MAX_VALUE, euPerTick) : -1,
+            durationTicks > 0 ? durationTicks : -1);
+    }
+
+    /** Full machine recipe with circuit, special-slot item and GregTech metadata. */
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
         List<RecipeFluid> fluidOutputs, boolean reversed, ItemKey circuit, ItemKey specialItem, int gtEut,
@@ -181,6 +215,41 @@ public final class TaughtRecipe {
         return outputCount;
     }
 
+    /** Duration of one run in ticks (0 when unknown). */
+    public int durationTicks() {
+        return gtDuration > 0 ? gtDuration : 0;
+    }
+
+    /** Energy used per tick during one run (0 when unknown or free). */
+    public long euPerTick() {
+        return gtEut > 0 ? (long) gtEut : 0L;
+    }
+
+    /** The programmed circuit required by this recipe, or null when it needs none. */
+    public ItemKey circuit() {
+        return circuit;
+    }
+
+    /** True when a selectable GregTech circuit slot can provide this recipe's circuit. */
+    public boolean circuitGhostable() {
+        return circuit != null && GregTechRecipes.isGhostCircuitKey(circuit);
+    }
+
+    /** Special-slot item required by this recipe (mould, lens, ...), or null. */
+    public ItemKey specialItem() {
+        return specialItem;
+    }
+
+    /** Recipe EU/t read from GregTech, or -1 for a recipe not converted from a GT map. */
+    public int gtEut() {
+        return gtEut;
+    }
+
+    /** Recipe duration read from GregTech, or -1 for a recipe not converted from a GT map. */
+    public int gtDuration() {
+        return gtDuration;
+    }
+
     public List<RecipeIngredient> ingredients() {
         return ingredients;
     }
@@ -231,31 +300,6 @@ public final class TaughtRecipe {
             }
         }
         return new ArrayList<ItemKey>(seen);
-    }
-
-    /** The programmed circuit required by this recipe, or null when it needs none. */
-    public ItemKey circuit() {
-        return circuit;
-    }
-
-    /** True when a selectable GregTech circuit slot can provide this recipe's circuit. */
-    public boolean circuitGhostable() {
-        return circuit != null && GregTechRecipes.isGhostCircuitKey(circuit);
-    }
-
-    /** Special-slot item required by this recipe (mould, lens, ...), or null. */
-    public ItemKey specialItem() {
-        return specialItem;
-    }
-
-    /** Recipe EU/t read from GregTech, or -1 for a recipe not converted from a GT map. */
-    public int gtEut() {
-        return gtEut;
-    }
-
-    /** Recipe duration read from GregTech, or -1 for a recipe not converted from a GT map. */
-    public int gtDuration() {
-        return gtDuration;
     }
 
     public long consumedPerRun(ItemKey key) {

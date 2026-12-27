@@ -457,7 +457,8 @@ public final class GregTechRecipes {
                 continue;
             }
             FluidStack stack = (FluidStack) value;
-            if (stack.getFluid() == null || stack.amount <= 0 || chanceOf(chances, i) <= 0) {
+            int chance = chanceOf(chances, i);
+            if (stack.getFluid() == null || stack.amount <= 0 || chance <= 0) {
                 continue;
             }
             if (stack.amount > RecipeFluid.MAX_AMOUNT) {
@@ -465,7 +466,7 @@ public final class GregTechRecipes {
             }
             FluidKey key = FluidKey.of(stack);
             if (key != null) {
-                result.add(new RecipeFluid(key, stack.amount));
+                result.add(new RecipeFluid(key, stack.amount, Math.min(RecipeFluid.FULL_CHANCE, chance)));
             }
         }
         return result;

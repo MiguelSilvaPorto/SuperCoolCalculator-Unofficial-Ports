@@ -61,6 +61,16 @@ public interface MachineTarget {
         }
     }
 
+    /** Maximum EU/t the machine accepts (32 for LV, 128 for MV, ...). */
+    default long voltage() {
+        return 32L;
+    }
+
+    /** True when the machine has energy to run; a present machine without power cannot work now. */
+    default boolean powered() {
+        return true;
+    }
+
     /** Item keys in the machine's tool slots and any tools the machine itself reports. */
     List<ItemKey> heldTools();
 
