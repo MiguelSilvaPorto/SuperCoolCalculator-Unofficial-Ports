@@ -513,6 +513,26 @@ class OneAtATimeTest {
         }
 
         @Override
+        public boolean hasStoredItemContents() {
+            return !inputs.isEmpty() || !tools.isEmpty();
+        }
+
+        @Override
+        public boolean hasInputFluidContents() {
+            return !fluids.isEmpty();
+        }
+
+        @Override
+        public boolean hasOutputItemContents() {
+            return !outputs.isEmpty();
+        }
+
+        @Override
+        public boolean hasOutputFluidContents() {
+            return !outputFluids.isEmpty();
+        }
+
+        @Override
         public Map<ItemKey, Integer> inputContents() {
             return new LinkedHashMap<ItemKey, Integer>(inputs);
         }

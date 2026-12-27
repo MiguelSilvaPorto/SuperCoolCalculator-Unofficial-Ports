@@ -20,6 +20,11 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingTime;
+import io.github.miguelsilvaporto.sccport.processing.WorldOrderHost;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
@@ -68,11 +73,17 @@ public final class NetworkReport {
         } catch (Throwable ignored) {
             return line(new StringBuilder(), 'b', tr("scc.gui.tool.failed")).toString();
         }
-        return report(view, x, y, z);
+        return report(view, x, y, z, ProcessingOrders.jobs(world), WorldOrderHost.networkKeyOf(world));
     }
 
     /** Pure view report; used by the item and by tests with a fake view. */
     public static String report(NetworkView view, int x, int y, int z) {
+        return report(view, x, y, z, Collections.<ProcessingOrderJob>emptyList(), "");
+    }
+
+    /** Pure view report with the running jobs of the same network shown in the Orders section. */
+    public static String report(NetworkView view, int x, int y, int z, List<ProcessingOrderJob> jobs,
+        String networkKey) {
         StringBuilder out = new StringBuilder(512);
         line(out, 't', tr("scc.gui.tool.title"));
         line(out, 'm', x + " / " + y + " / " + z);
@@ -166,8 +177,103 @@ public final class NetworkReport {
             }
         }
         line(out, 'a', tr("scc.gui.tool.jobs.head"));
-        line(out, 'm', tr("scc.gui.tool.nojobs"));
+        appendJobs(out, jobs, networkKey);
         return out.toString();
+    }
+
+    private static void appendJobs(StringBuilder out, List<ProcessingOrderJob> jobs, String networkKey) {
+        List<ProcessingOrderJob> shown = new ArrayList<ProcessingOrderJob>();
+        if (jobs != null) {
+            String wanted = networkKey == null ? "" : networkKey;
+            for (ProcessingOrderJob job : jobs) {
+                if (job == null || job.isFinished()) {
+                    continue;
+                }
+                if (!wanted.isEmpty() && !job.networkKey()
+                    .equals(wanted)) {
+                    continue;
+                }
+                shown.add(job);
+            }
+        }
+        if (shown.isEmpty()) {
+            line(out, 'm', tr("scc.gui.tool.nojobs"));
+            return;
+        }
+        line(out, 'n', tr("scc.gui.tool.jobs.count", Integer.toString(shown.size())));
+        int jobLimit = Math.min(4, shown.size());
+        for (int i = 0; i < jobLimit; i++) {
+            ProcessingOrderJob job = shown.get(i);
+            line(
+                out,
+                'n',
+                tr(
+                    "scc.gui.tool.job.order",
+                    Long.toString(job.id()),
+                    Long.toString(job.amount()),
+                    itemName(job.target()),
+                    job.state()
+                        .name()));
+            long eta = job.estimatedTicksRemaining();
+            line(
+                out,
+                'm',
+                eta >= 0L ? tr("scc.gui.tool.job.eta", ProcessingTime.formatTicks(eta))
+                    : tr("scc.gui.tool.job.eta.unknown"));
+            Map<Integer, List<ProcessingOrderJob.MachineUseView>> byStep = new LinkedHashMap<Integer, List<ProcessingOrderJob.MachineUseView>>();
+            for (ProcessingOrderJob.MachineUseView use : job.machineUses()) {
+                Integer step = Integer.valueOf(use.stepIndex);
+                List<ProcessingOrderJob.MachineUseView> list = byStep.get(step);
+                if (list == null) {
+                    list = new ArrayList<ProcessingOrderJob.MachineUseView>();
+                    byStep.put(step, list);
+                }
+                list.add(use);
+            }
+            for (List<ProcessingOrderJob.MachineUseView> machines : byStep.values()) {
+                if (machines.isEmpty()) {
+                    continue;
+                }
+                String stepName = itemName(machines.get(0).stepOutput);
+                line(
+                    out,
+                    'n',
+                    tr(
+                        "scc.gui.tool.job.step",
+                        stepName.isEmpty() ? tr("scc.gui.tool.job.step.default") : stepName,
+                        Integer.toString(machines.size())));
+                int machineLimit = Math.min(4, machines.size());
+                for (int m = 0; m < machineLimit; m++) {
+                    ProcessingOrderJob.MachineUseView use = machines.get(m);
+                    String name = use.machineName == null || use.machineName.isEmpty() ? use.machineId
+                        : blockName(use.machineName);
+                    String place = use.place == null || use.place.isEmpty() ? "?" : use.place;
+                    line(out, 'm', tr("scc.gui.tool.job.machine", name, place));
+                }
+                if (machines.size() > machineLimit) {
+                    line(out, 'm', tr("scc.gui.tool.job.more", Integer.toString(machines.size() - machineLimit)));
+                }
+            }
+        }
+        if (shown.size() > jobLimit) {
+            line(out, 'm', tr("scc.gui.tool.job.orders_more", Integer.toString(shown.size() - jobLimit)));
+        }
+    }
+
+    private static String itemName(ItemKey key) {
+        if (key == null) {
+            return "";
+        }
+        try {
+            String name = key.toStack(1)
+                .getDisplayName();
+            if (name != null && !name.isEmpty()) {
+                return name;
+            }
+        } catch (Throwable ignored) {
+            // fall back to the key
+        }
+        return String.valueOf(key);
     }
 
     private static TileEntityCalculatorController firstController(NetworkView view) {

@@ -67,6 +67,9 @@ public class TileEntityProcessingCalculator extends TileEntity {
     private long externalTarget;
     private long externalRunsDone;
     private long externalRunsPlanned;
+    private long externalEtaTicks = -1L;
+    private int externalStepMachines;
+    private String externalMachineLines = "";
 
     public TileEntityProcessingCalculator() {
         this(SccTier.BASIC);
@@ -156,8 +159,38 @@ public class TileEntityProcessingCalculator extends TileEntity {
         }
     }
 
+    /** Job-window detail for the active order: ETA, machine count and their names/places. */
+    public void setExternalJob(long etaTicks, int stepMachines, String machineLines) {
+        String lines = machineLines == null ? "" : machineLines;
+        if (externalEtaTicks == etaTicks && externalStepMachines == stepMachines
+            && externalMachineLines.equals(lines)) {
+            return;
+        }
+        externalEtaTicks = etaTicks;
+        externalStepMachines = Math.max(0, stepMachines);
+        externalMachineLines = lines;
+        syncRevision++;
+        markDirty();
+    }
+
+    public long externalEtaTicks() {
+        return externalEtaTicks;
+    }
+
+    public int externalStepMachines() {
+        return externalStepMachines;
+    }
+
+    public String externalMachineLines() {
+        return externalMachineLines == null ? "" : externalMachineLines;
+    }
+
     public void clearExternalTask() {
-        if (!externalActive && externalStatus.isEmpty() && externalMessage.isEmpty()) {
+        if (!externalActive && externalStatus.isEmpty()
+            && externalMessage.isEmpty()
+            && externalEtaTicks < 0L
+            && externalStepMachines == 0
+            && externalMachineLines.isEmpty()) {
             return;
         }
         externalActive = false;
@@ -167,6 +200,9 @@ public class TileEntityProcessingCalculator extends TileEntity {
         externalTarget = 0L;
         externalRunsDone = 0L;
         externalRunsPlanned = 0L;
+        externalEtaTicks = -1L;
+        externalStepMachines = 0;
+        externalMachineLines = "";
         syncRevision++;
         markDirty();
         if (!engine.isActive()) {
@@ -852,6 +888,9 @@ public class TileEntityProcessingCalculator extends TileEntity {
             tag.setLong("delivered", externalDelivered);
             tag.setLong("runsPlanned", externalRunsPlanned);
             tag.setLong("runsDone", externalRunsDone);
+            tag.setLong("etaTicks", externalEtaTicks);
+            tag.setInteger("stepMachines", externalStepMachines);
+            tag.setString("machineLines", externalMachineLines);
             tag.setString("recipeId", "");
             tag.setString("problemItem", "");
         } else {

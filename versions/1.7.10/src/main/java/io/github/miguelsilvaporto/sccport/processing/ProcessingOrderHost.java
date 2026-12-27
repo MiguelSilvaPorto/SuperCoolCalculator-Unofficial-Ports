@@ -9,6 +9,7 @@ import java.util.List;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Everything a {@link ProcessingOrderJob} needs from the world, without depending on it. */
 public interface ProcessingOrderHost {
@@ -22,19 +23,26 @@ public interface ProcessingOrderHost {
         public final MachineTarget target;
         public final ProcessingSettings settings;
         public final boolean redstonePowered;
+        public final SccTier tier;
 
         public MachineSlot(int x, int y, int z, MachineTarget target) {
-            this(x, y, z, target, new ProcessingSettings(), false);
+            this(x, y, z, target, new ProcessingSettings(), false, SccTier.BASIC);
         }
 
         public MachineSlot(int x, int y, int z, MachineTarget target, ProcessingSettings settings,
             boolean redstonePowered) {
+            this(x, y, z, target, settings, redstonePowered, SccTier.BASIC);
+        }
+
+        public MachineSlot(int x, int y, int z, MachineTarget target, ProcessingSettings settings,
+            boolean redstonePowered, SccTier tier) {
             this.x = x;
             this.y = y;
             this.z = z;
             this.target = target;
             this.settings = settings == null ? new ProcessingSettings() : settings;
             this.redstonePowered = redstonePowered;
+            this.tier = tier == null ? SccTier.BASIC : tier;
         }
     }
 
@@ -55,9 +63,33 @@ public interface ProcessingOrderHost {
     /** Calculators with a machine in front, refreshed on each tick. */
     List<MachineSlot> machines();
 
+    /**
+     * Stable id of the network this host belongs to, used to share machines fairly between
+     * orders. Empty when the host has no network identity (tests and world-free hosts).
+     */
+    default String networkKey() {
+        return "";
+    }
+
+    /**
+     * World time for cooldowns and fair rotation, or a negative value when the host has no
+     * clock (tests and world-free hosts then use the shared logical tick).
+     */
+    default long worldTicks() {
+        return -1L;
+    }
+
     /** Progress shown in the calculator window. */
     void progress(int x, int y, int z, boolean working, String status, String message, long delivered, long target,
         long runsDone, long runsPlanned);
+
+    /**
+     * Job-window detail synchronised with the calculator window: remaining ticks (-1 when
+     * unknown), how many machines work on this calculator's current step, and those machines
+     * (name and place). The default is a no-op for world-free hosts.
+     */
+    default void progressJob(int x, int y, int z, long etaTicks, int stepMachines,
+        List<ProcessingOrderJob.MachineUseView> machines) {}
 
     void clearProgress(int x, int y, int z);
 }

@@ -135,7 +135,8 @@ public final class NetworkMachines {
                             site.z(),
                             target,
                             calculator.settings(),
-                            calculator.redstonePowered()));
+                            calculator.redstonePowered(),
+                            calculator.tier()));
                 }
             } catch (Throwable ignored) {
                 // foreign tile
