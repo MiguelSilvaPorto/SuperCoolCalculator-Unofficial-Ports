@@ -243,6 +243,8 @@ public final class ProcessingEngine {
     private int lastProgress = -1;
     private int progressSameTicks;
     private String lastStallReason = "";
+    /** Tool or special item the current machine lacks and the storage did not have, or null. */
+    private ItemKey waitingTool;
 
     public ProcessingEngine(ItemStore storage) {
         if (storage == null) {
@@ -342,6 +344,11 @@ public final class ProcessingEngine {
     /** Net target items delivered so far (after seed accounting for self-consuming recipes). */
     public long delivered() {
         return delivered;
+    }
+
+    /** A tool this task waits for while it keeps its machine; whoever can should put it into the storage. */
+    public ItemKey waitingTool() {
+        return waitingTool;
     }
 
     /** Last report of items/fluids found in the machine that the engine did not put there. */
@@ -734,6 +741,7 @@ public final class ProcessingEngine {
     }
 
     private void tickBound(List<Offer> offers) {
+        waitingTool = null;
         if (machine != null && !safeAvailable(machine)) {
             if (safeSalvageAfterGone(machine)) {
                 salvage(machine);
@@ -1028,11 +1036,14 @@ public final class ProcessingEngine {
                     // machine; keep the order and report instead of losing what is loaded.
                     status = Status.WAITING_STALLED;
                     message = prep.message == null ? "" : prep.message;
+                    waitingTool = prep.item;
                     return;
                 }
                 missingTool = prep.item;
                 missingToolMessage = prep.message;
                 MachineTarget failed = machine;
+                // what is ours in there goes back before the machine is given up
+                recoverOwnedAndCheckEmpty(machine);
                 releaseMachine();
                 if (tried == null) {
                     tried = new HashSet<MachineTarget>();
@@ -1867,6 +1878,14 @@ public final class ProcessingEngine {
             message = foreign;
             return;
         }
+        if (!outputsComplete && !working && (ownedInputsCount() > 0L || ownedFluidsCount() > 0L)) {
+            String missing = replaceLostTools(machine, requiredTools, desiredSpecial, useGhost);
+            if (missing != null) {
+                status = Status.WAITING_STALLED;
+                message = missing;
+                return;
+            }
+        }
         if (stall != null) {
             status = classifyStall(stall);
             message = stall;
@@ -1879,6 +1898,47 @@ public final class ProcessingEngine {
         }
         status = Status.WAITING_OUTPUT;
         message = "";
+    }
+
+    /**
+     * The ingredients are in the machine but it cannot start, because somebody took the tool out. Puts one from the
+     * storage in again. Returns what is missing, or null.
+     */
+    private String replaceLostTools(MachineTarget target, Set<ItemKey> requiredTools, ItemKey desiredSpecial,
+        boolean useGhost) {
+        for (ItemKey key : requiredTools) {
+            if (safeCountTool(target, key) > 0) {
+                continue;
+            }
+            ItemStack got = extractQuietly(key, 1);
+            if (got == null || got.stackSize < 1) {
+                waitingTool = key;
+                return missingToolMessage(key, useGhost);
+            }
+            if (safeInsertTool(target, key, 1) > 0) {
+                addOwnerTool(key, 1L);
+                if (key.equals(recipe.circuit()) && !useGhost) {
+                    insertedCircuits.add(key);
+                }
+            } else {
+                addPending(key, 1L);
+                flushPending();
+            }
+        }
+        if (desiredSpecial != null && safeSpecialSlotItem(target) == null) {
+            ItemStack got = extractQuietly(desiredSpecial, 1);
+            if (got == null || got.stackSize < 1) {
+                waitingTool = desiredSpecial;
+                return "Missing special item: " + describe(desiredSpecial);
+            }
+            if (safeInsertSpecialItem(target, desiredSpecial, 1) > 0) {
+                insertedSpecial = desiredSpecial;
+            } else {
+                addPending(desiredSpecial, 1L);
+                flushPending();
+            }
+        }
+        return null;
     }
 
     private void collectOutputs(MachineTarget target, boolean creditMain) {

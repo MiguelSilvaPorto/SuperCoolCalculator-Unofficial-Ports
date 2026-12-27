@@ -1250,6 +1250,9 @@ public final class ProcessingOrderJob {
             use.observedRuns = done;
         }
         if (engine.isActive()) {
+            if (engine.waitingTool() != null && !aborting && !cancelRequested) {
+                ensureFromNetwork(host.storage(), engine.waitingTool(), 1L, now);
+            }
             return;
         }
         handleInactiveUse(host, use, now);
@@ -2438,6 +2441,10 @@ public final class ProcessingOrderJob {
                 }
             }
             if (found != null) {
+                if (safeOwner(found.target) != null) {
+                    // Another order works in this machine, maybe with our tool. It is taken when that order is done.
+                    continue;
+                }
                 if (safeAvailable(found.target) || safeSalvageAfterGone(found.target)) {
                     ledger.recover(found.target, stock);
                 } else {
