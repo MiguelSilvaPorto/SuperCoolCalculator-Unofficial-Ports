@@ -1,11 +1,13 @@
 package io.github.miguelsilvaporto.sccport;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.network.IGuiHandler;
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
+import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.client.GuiConnector;
 import io.github.miguelsilvaporto.sccport.client.ProcessingCalculatorScreen;
@@ -17,7 +19,7 @@ import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorMenu;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
-import io.github.miguelsilvaporto.sccport.terminal.TerminalGuiHandler;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 import io.github.miguelsilvaporto.sccport.transfer.TransferCalculatorMenu;
 
 /**
@@ -30,12 +32,15 @@ public class GuiHandler implements IGuiHandler {
     public static final int BASE = 0;
     public static final int MAX_ID = BASE + ConnectorLookup.STANDALONE;
 
-    private final TerminalGuiHandler terminal = new TerminalGuiHandler();
-
     @Override
     public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
         if (id == SccPort.GUI_TERMINAL) {
-            return terminal.getServerGuiElement(id, player, world, x, y, z);
+            if (!(player instanceof EntityPlayerMP) || world == null
+                || world.isRemote
+                || !(world.getTileEntity(x, y, z) instanceof TileEntityStorageTerminal)) {
+                return null;
+            }
+            return new ContainerTerminal(player, world, x, y, z, true);
         }
         if (id == SccPort.GUI_TRANSFER) {
             if (player == null || world == null || world.isRemote) {
@@ -89,7 +94,7 @@ public class GuiHandler implements IGuiHandler {
     @Override
     public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
         if (id == SccPort.GUI_TERMINAL) {
-            return terminal.getClientGuiElement(id, player, world, x, y, z);
+            return SccPort.proxy.getClientGuiElement(id, player, world, x, y, z);
         }
         if (id == SccPort.GUI_TRANSFER) {
             if (player == null || world == null) {
