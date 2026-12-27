@@ -51,6 +51,8 @@ class IdlePullWorldTest {
     void emptyWorld() {
         world = DistributorTestWorld.create();
         world.emptySavedData();
+        world.loadChunk(-1, 0);
+        world.loadChunk(0, -1);
         storage = new PlainInventory(27);
         world.putTile(0, 64, 2, DistributorTestBlocks.STONE, 0, storage);
         world.putTile(0, 64, 1, new BlockStorageConnector(), SOUTH, new TileEntityStorageConnector(SOUTH));
@@ -321,5 +323,127 @@ class IdlePullWorldTest {
         ticks(60, first, second);
         assertEquals(ProcessingEngine.Status.DONE, first.engine().status());
         assertEquals(1L, stored(ingot));
+    }
+
+    @Test
+    void aMachineAtTheEdgeOfTheLoadedWorldMayBelongToACalculatorThatIsNotLoaded() {
+        Item ingot = item("edge_ingot");
+        TileEntityFurnace furnace = new TileEntityFurnace();
+        furnace.setInventorySlotContents(2, stack(ingot, 5));
+        world.putTile(15, 64, 5, DistributorTestBlocks.STONE, 0, furnace);
+        TileEntityProcessingCalculator tile = calculator(14, 5, EAST);
+        ticks(60, tile);
+        assertEquals(5, furnace.getStackInSlot(2).stackSize);
+    }
+
+    /** What a player smelted himself blocks the furnace for an order, so it has to be cleared for it. */
+    @Test
+    void pullMakesRoomForAnOrderThatWaitsForTheMachine() {
+        Item ore = item("room_ore");
+        Item ingot = item("room_ingot");
+        Item glass = item("room_glass");
+        TaughtRecipe smelt = new TaughtRecipe(
+            "smelt",
+            FurnaceMachineTarget.TYPE,
+            key(ingot),
+            1,
+            Collections.singletonList(new RecipeIngredient(key(ore), 1, false)));
+        storage.slots[0] = stack(ore, 1);
+        TileEntityFurnace furnace = new TileEntityFurnace() {
+
+            @Override
+            public boolean isItemValidForSlot(int slot, ItemStack stack) {
+                return slot != 2;
+            }
+        };
+        furnace.setInventorySlotContents(2, stack(glass, 64));
+        world.putTile(1, 64, 0, DistributorTestBlocks.STONE, 0, furnace);
+        TileEntityProcessingCalculator tile = calculator(0, 0, EAST);
+        CraftPlan plan = CraftPlanner.plan(
+            stack(ingot, 1),
+            1,
+            Collections.singletonMap(key(ore), 1L),
+            new MachineRecipeSource(RecipeSource.empty(), Collections.singletonList(smelt)),
+            FluidStore.empty(),
+            FluidOption.AUTO);
+        assertTrue(ProcessingOrders.start(world, 0, 64, 0, null, plan) != null);
+        for (int i = 0; i < 100; i++) {
+            ProcessingOrders.tickWorld(world);
+            tile.updateEntity();
+        }
+        assertEquals(64L, stored(glass));
+        assertTrue(furnace.getStackInSlot(0) != null, "the order has begun");
+    }
+
+    /** A block whose damage is its kind and whose other metadata bits are facing and state. */
+    private static final class KindBlock extends net.minecraft.block.Block {
+
+        KindBlock() {
+            super(net.minecraft.block.material.Material.iron);
+            setBlockName("scc_test_kind");
+        }
+
+        @Override
+        public int damageDropped(int meta) {
+            return meta & 1;
+        }
+    }
+
+    @Test
+    void aMachineKeepsItsTypeWhenItTurnsOrRuns() {
+        net.minecraft.block.Block block = new KindBlock();
+        ProcessingTestSupport.registerBlock(block, "scc_processing_test:kind_block");
+        TileEntityProcessingCalculator tile = calculator(0, 0, EAST);
+        world.putTile(1, 64, 0, block, 1, new Crate());
+        String first = tile.targetMachineType();
+        assertEquals("scc_processing_test:kind_block@1", first);
+        for (int meta = 3; meta < 16; meta += 2) {
+            world.putTile(1, 64, 0, block, meta, new Crate());
+            assertEquals(first, tile.targetMachineType(), "metadata " + meta);
+        }
+        world.putTile(1, 64, 0, block, 2, new Crate());
+        assertEquals("scc_processing_test:kind_block@0", tile.targetMachineType(), "another kind");
+
+        gregtech.test.FakeMetaTile gregTech = new gregtech.test.FakeMetaTile(1234);
+        world.putTile(1, 64, 0, block, 2, gregTech);
+        String machine = tile.targetMachineType();
+        assertEquals("scc_processing_test:kind_block@1234", machine);
+        assertTrue(
+            new TaughtRecipe(
+                "old",
+                "scc_processing_test:kind_block",
+                key(item("kind_out")),
+                1,
+                Collections.singletonList(new RecipeIngredient(key(item("kind_in")), 1, false)))
+                    .matchesMachine(machine),
+            "recipes of the released version have no kind");
+    }
+
+    @Test
+    void aConstructorPlacesNoOtherKindThanTheOneNamed() {
+        Item kinds = item("constructor_kinds");
+        kinds.setHasSubtypes(true);
+        storage.slots[0] = stack(kinds, 4, 3);
+        io.github.miguelsilvaporto.sccport.parts.TileEntityConstructor tile = new io.github.miguelsilvaporto.sccport.parts.TileEntityConstructor();
+        world.putTile(0, 65, 1, new io.github.miguelsilvaporto.sccport.parts.BlockConstructor(), 1, tile);
+        world.putBlock(1, 65, 1, new BlockCable(), BlockCable.META_CABLE);
+        tile.cycleMode();
+        tile.setEvery(1);
+        String id = "i:" + Item.itemRegistry.getNameForObject(kinds);
+        tile.setFilterEntry(0, id + "|5");
+        tile.updateEntity();
+        assertEquals(4L, stored(kinds), "damage 3 is something else");
+        assertEquals(0L, tile.placed());
+
+        // An entry of the released version names no damage and means every kind.
+        tile.setFilterEntry(0, id);
+        tile.setEvery(1);
+        tile.updateEntity();
+        assertEquals(1L, tile.placed());
+        assertEquals(3L, stored(kinds));
+        tile.setFilterEntry(0, id + "|3");
+        tile.setEvery(1);
+        tile.updateEntity();
+        assertEquals(2L, stored(kinds));
     }
 }

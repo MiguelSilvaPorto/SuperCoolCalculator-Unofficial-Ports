@@ -62,6 +62,8 @@ public class TileEntityProcessingCalculator extends TileEntity {
     private String lastMessage = "";
     private boolean worked;
     private boolean externalActive;
+    /** False while the order shown here still waits for a machine. */
+    private boolean externalWorking;
     private String externalStatus = "";
     private String externalMessage = "";
     private long externalDelivered;
@@ -142,6 +144,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         // Ownership stays true while an order job waits for a machine or works, so the window
         // shows progress and its Cancel button remains usable.
         externalActive = true;
+        externalWorking = working;
         externalStatus = status == null ? "" : status;
         externalMessage = message == null ? "" : message;
         externalDelivered = delivered;
@@ -162,6 +165,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
             return;
         }
         externalActive = false;
+        externalWorking = false;
         externalStatus = "";
         externalMessage = "";
         externalDelivered = 0L;
@@ -665,6 +669,10 @@ public class TileEntityProcessingCalculator extends TileEntity {
             }
         }
         if (!engineActive) {
+            if (!externalWorking) {
+                // The order may be waiting because of what lies in the machine.
+                tickIdle();
+            }
             return;
         }
         if (engineCooldown > 0) {
