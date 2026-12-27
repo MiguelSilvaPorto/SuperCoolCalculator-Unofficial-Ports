@@ -364,4 +364,47 @@ class TransferOrdersTest {
             worker.close();
         }
     }
+
+    /** With sides set by hand the export uses only the touched face, so the room behind others is no reason. */
+    @Test
+    void nothingIsOrderedForAFaceThatTheSidesSetByHandDoNotAllow() {
+        OrderWorker worker = new OrderWorker("transfer-order-sides", 1);
+        try {
+            Item target = stackable();
+            Backend backend = new Backend();
+            TransferSettings settings = new TransferSettings();
+            settings.setMode(TransferMode.EXPORT);
+            settings.setCraftExports(true);
+            settings.exportList()
+                .setFilter(0, stack(target, 1));
+            settings.sides()
+                .set(SideModes.ITEMS, 0, SideModes.IN);
+            SidedTestInventory container = new SidedTestInventory(2);
+            container.setAccessible(0, 0);
+            container.blockInsert(0, 0);
+            container.setAccessible(1, 1);
+            TransferTestInventory source = new TransferTestInventory(2);
+            source.put(0, stack(target, 5));
+            assertEquals(
+                0,
+                new TransferEngine(settings)
+                    .work(
+                        Collections.<net.minecraft.inventory.IInventory>singletonList(source),
+                        container,
+                        0,
+                        false)
+                    .getMoved(),
+                "nothing can be exported here");
+            assertFalse(
+                TransferOrderTrigger
+                    .requestMissing(new TransferOrders(worker), backend, settings, 32, container, 0));
+            settings.sides()
+                .reset(SideModes.ITEMS);
+            assertTrue(
+                TransferOrderTrigger
+                    .requestMissing(new TransferOrders(worker), backend, settings, 32, container, 0));
+        } finally {
+            worker.close();
+        }
+    }
 }

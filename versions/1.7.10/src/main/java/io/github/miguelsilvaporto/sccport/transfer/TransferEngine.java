@@ -93,6 +93,12 @@ public final class TransferEngine {
      * orders items for a container that cannot take them.
      */
     public static int roomInContainer(IInventory container, int face, ItemStack prototype, int limit) {
+        return roomInContainer(container, face, prototype, limit, true);
+    }
+
+    /** The same; {@code otherFaces} is false when the sides are set by hand, as the export then uses only this one. */
+    public static int roomInContainer(IInventory container, int face, ItemStack prototype, int limit,
+        boolean otherFaces) {
         if (container == null || prototype == null
             || prototype.getItem() == null
             || limit <= 0
@@ -101,7 +107,9 @@ public final class TransferEngine {
         }
         int touched = normalizeFace(face);
         int room = roomOnFace(container, touched, prototype, limit);
-        if (room > 0 || !(container instanceof ISidedInventory) || sideAcceptsInsert(container, touched, prototype)) {
+        if (room > 0 || !otherFaces
+            || !(container instanceof ISidedInventory)
+            || sideAcceptsInsert(container, touched, prototype)) {
             return room;
         }
         int best = room;
