@@ -64,4 +64,9 @@ public final class WorldStorageWorld implements StorageWorld {
     public Object worldKey() {
         return world;
     }
+
+    @Override
+    public int dimension() {
+        return world == null || world.provider == null ? 0 : world.provider.dimensionId;
+    }
 }

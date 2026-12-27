@@ -1,0 +1,74 @@
+package io.github.miguelsilvaporto.sccport.terminal.network;
+
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
+
+import cpw.mods.fml.common.network.NetworkRegistry;
+import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
+
+/** Packet channel of the terminal additions (crafting grid actions and transfers). */
+public final class CraftingTerminalNetwork {
+
+    private static SimpleNetworkWrapper channel;
+
+    private CraftingTerminalNetwork() {}
+
+    public static void init() {
+        if (channel != null) {
+            return;
+        }
+        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_terminals");
+        channel.registerMessage(CraftingActionHandler.class, CraftingActionMessage.class, 0, Side.SERVER);
+        channel.registerMessage(CraftingTransferHandler.class, CraftingTransferMessage.class, 1, Side.SERVER);
+        channel.registerMessage(CraftingGridSyncHandler.class, CraftingGridSyncMessage.class, 2, Side.CLIENT);
+        channel.registerMessage(CraftingGridRequestHandler.class, CraftingGridRequestMessage.class, 3, Side.SERVER);
+    }
+
+    public static void requestGridSync(int x, int y, int z) {
+        SimpleNetworkWrapper active = channel();
+        if (active != null) {
+            active.sendToServer(new CraftingGridRequestMessage(x, y, z));
+        }
+    }
+
+    private static SimpleNetworkWrapper channel() {
+        if (channel == null) {
+            init();
+        }
+        return channel;
+    }
+
+    public static void sendAction(int x, int y, int z, int action, int slot, int button, boolean shift) {
+        if (channel == null) {
+            init();
+        }
+        if (channel != null) {
+            channel.sendToServer(new CraftingActionMessage(x, y, z, action, slot, button, shift));
+        }
+    }
+
+    public static void sendTransfer(int x, int y, int z, ItemStack[] targets) {
+        if (channel == null) {
+            init();
+        }
+        if (channel != null) {
+            channel.sendToServer(new CraftingTransferMessage(x, y, z, targets));
+        }
+    }
+
+    public static void sendGridSync(EntityPlayerMP player, int x, int y, int z, long revision, ItemStack[] grid,
+        ItemStack result) {
+        if (channel == null) {
+            init();
+        }
+        if (channel != null && player != null) {
+            ItemStack[] copy = new ItemStack[CraftingGridState.SLOTS];
+            for (int i = 0; i < copy.length; i++) {
+                copy[i] = i < grid.length && grid[i] != null ? grid[i].copy() : null;
+            }
+            channel.sendTo(new CraftingGridSyncMessage(x, y, z, revision, copy, result), player);
+        }
+    }
+}

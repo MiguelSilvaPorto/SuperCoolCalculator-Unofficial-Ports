@@ -84,7 +84,7 @@ public class ItemStorageConnector extends ItemBlock {
         Block block = world.getBlock(x, y, z);
         if (block instanceof BlockCable) {
             TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
-            return cable != null && cable.getPart(side) != null;
+            return cable != null && (cable.getPart(side) != null || cable.getPanel(side) != null);
         }
         if (block instanceof BlockStorageConnector) {
             TileEntityStorageConnector connector = BlockStorageConnector.connectorAt(world, x, y, z);
@@ -101,7 +101,7 @@ public class ItemStorageConnector extends ItemBlock {
                 showPart(world, cable, facing, stack);
                 return true;
             }
-            if (cable == null || cable.getPart(facing) != null) {
+            if (cable == null || cable.getPart(facing) != null || cable.getPanel(facing) != null) {
                 // The client may show a part that is not there.
                 world.markBlockForUpdate(x, y, z);
                 return false;

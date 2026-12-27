@@ -19,6 +19,7 @@ import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.BlockCraftingTerminal;
 
 /** Renders the terminal block with the real 1.7.3 model shape in the world and in the inventory. */
 @SideOnly(Side.CLIENT)
@@ -105,7 +106,7 @@ public final class TerminalBlockRenderer implements ISimpleBlockRenderingHandler
                     && isOpaqueNeighbour(world, blockX, blockY, blockZ, direction, rotation)) {
                     continue;
                 }
-                IIcon icon = override != null ? override : ((BlockStorageTerminal) block).getModelIcon(face.texture);
+                IIcon icon = override != null ? override : modelIcon(block, face.texture);
                 if (icon == null) {
                     continue;
                 }
@@ -164,6 +165,16 @@ public final class TerminalBlockRenderer implements ISimpleBlockRenderingHandler
                 addFace(tessellator, icon, face, box, direction, rotation, blockX, blockY, blockZ, scale);
             }
         }
+    }
+
+    private static IIcon modelIcon(Block block, int texture) {
+        if (block instanceof BlockCraftingTerminal) {
+            return ((BlockCraftingTerminal) block).getModelIcon(texture);
+        }
+        if (block instanceof BlockStorageTerminal) {
+            return ((BlockStorageTerminal) block).getModelIcon(texture);
+        }
+        return null;
     }
 
     private static void addFace(Tessellator tessellator, IIcon icon, Face face, float[] box, int direction,

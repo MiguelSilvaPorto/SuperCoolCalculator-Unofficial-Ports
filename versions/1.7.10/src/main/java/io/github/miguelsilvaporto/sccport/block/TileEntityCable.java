@@ -13,6 +13,7 @@ import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 
 /**
  * Tile entity of a Network Cable. One tile entity holds the cable flag and up to six Storage
@@ -23,6 +24,7 @@ public class TileEntityCable extends TileEntity {
 
     private boolean hasCable = true;
     private final ConnectorState[] parts = new ConnectorState[6];
+    private final TerminalPanelState[] panels = new TerminalPanelState[6];
 
     public TileEntityCable() {}
 
@@ -43,7 +45,7 @@ public class TileEntityCable extends TileEntity {
     }
 
     public ConnectorState addPart(int side, ConnectorState state) {
-        if (side < 0 || side >= 6 || state == null || parts[side] != null) {
+        if (side < 0 || side >= 6 || state == null || parts[side] != null || panels[side] != null) {
             return null;
         }
         state.setFacing(side);
@@ -64,6 +66,68 @@ public class TileEntityCable extends TileEntity {
         int count = 0;
         for (ConnectorState part : parts) {
             if (part != null) {
+                count++;
+            }
+        }
+        for (TerminalPanelState panel : panels) {
+            if (panel != null) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public int connectorCount() {
+        int count = 0;
+        for (ConnectorState part : parts) {
+            if (part != null) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public TerminalPanelState getPanel(int side) {
+        return side >= 0 && side < 6 ? panels[side] : null;
+    }
+
+    public TerminalPanelState addPanel(int side, TerminalPanelState state) {
+        if (side < 0 || side >= 6 || state == null || parts[side] != null || panels[side] != null) {
+            return null;
+        }
+        panels[side] = state;
+        return state;
+    }
+
+    public TerminalPanelState removePanel(int side) {
+        if (side < 0 || side >= 6) {
+            return null;
+        }
+        TerminalPanelState removed = panels[side];
+        panels[side] = null;
+        return removed;
+    }
+
+    public TerminalPanelState[] panels() {
+        return panels.clone();
+    }
+
+    public int[] panelSides() {
+        int count = panelCount();
+        int[] result = new int[count];
+        int index = 0;
+        for (int side = 0; side < 6; side++) {
+            if (panels[side] != null) {
+                result[index++] = side;
+            }
+        }
+        return result;
+    }
+
+    public int panelCount() {
+        int count = 0;
+        for (TerminalPanelState panel : panels) {
+            if (panel != null) {
                 count++;
             }
         }
@@ -130,9 +194,28 @@ public class TileEntityCable extends TileEntity {
     }
 
     public void readState(NBTTagCompound tag) {
+        readState(tag, true);
+    }
+
+    public void readState(NBTTagCompound tag, boolean includePanelContents) {
         hasCable = tag.getBoolean("Cable");
         Arrays.fill(parts, null);
+        Arrays.fill(panels, null);
+        NBTTagList panelList = tag.getTagList("Panels", 10);
+        for (int i = 0; i < panelList.tagCount(); i++) {
+            NBTTagCompound panelTag = panelList.getCompoundTagAt(i);
+            int side = panelTag.getInteger("Side");
+            if (side < 0 || side >= 6 || !panelTag.hasKey("State", 10)) {
+                continue;
+            }
+            TerminalPanelState state = TerminalPanelState
+                .readFromNBT(panelTag.getCompoundTag("State"), includePanelContents);
+            if (state != null) {
+                panels[side] = state;
+            }
+        }
         NBTTagList list = tag.getTagList("Parts", 10);
+        // Panels were read above; connectors continue below.
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound partTag = list.getCompoundTagAt(i);
             int side = partTag.getInteger("Side");
@@ -156,7 +239,25 @@ public class TileEntityCable extends TileEntity {
     }
 
     public void writeState(NBTTagCompound tag) {
+        writeState(tag, true);
+    }
+
+    public void writeState(NBTTagCompound tag, boolean includePanelContents) {
         tag.setBoolean("Cable", hasCable);
+        NBTTagList panelList = new NBTTagList();
+        for (int side = 0; side < 6; side++) {
+            TerminalPanelState state = panels[side];
+            if (state == null) {
+                continue;
+            }
+            NBTTagCompound panelTag = new NBTTagCompound();
+            panelTag.setInteger("Side", side);
+            NBTTagCompound stateTag = new NBTTagCompound();
+            state.writeToNBT(stateTag, includePanelContents);
+            panelTag.setTag("State", stateTag);
+            panelList.appendTag(panelTag);
+        }
+        tag.setTag("Panels", panelList);
         NBTTagList list = new NBTTagList();
         for (int side = 0; side < 6; side++) {
             ConnectorState state = parts[side];
@@ -176,13 +277,13 @@ public class TileEntityCable extends TileEntity {
     @Override
     public net.minecraft.network.Packet getDescriptionPacket() {
         NBTTagCompound tag = new NBTTagCompound();
-        writeState(tag);
+        writeState(tag, false);
         return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, tag);
     }
 
     @Override
     public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity pkt) {
-        readState(pkt.func_148857_g());
+        readState(pkt.func_148857_g(), false);
         if (worldObj != null && worldObj.isRemote) {
             PlacementGuess.confirm(worldObj, xCoord, yCoord, zCoord);
             worldObj

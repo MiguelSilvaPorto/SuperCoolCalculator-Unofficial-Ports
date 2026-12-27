@@ -21,6 +21,10 @@ import io.github.miguelsilvaporto.sccport.GuiHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingDrops;
+import io.github.miguelsilvaporto.sccport.terminal.MonitorActions;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalMod;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 
 /**
  * Network Cable block. It carries the cable and/or up to six Storage Connector parts in one
@@ -116,6 +120,23 @@ public class BlockCable extends BlockContainer {
 
     @Override
     public void breakBlock(World world, int x, int y, int z, net.minecraft.block.Block block, int metadata) {
+        if (!world.isRemote) {
+            TileEntityCable cable = cableAt(world, x, y, z);
+            if (cable != null) {
+                for (int side = 0; side < 6; side++) {
+                    TerminalPanelState state = cable.getPanel(side);
+                    if (state != null && state.crafting() && state.gridState() != null) {
+                        CraftingDrops.drop(
+                            world,
+                            x,
+                            y,
+                            z,
+                            state.gridState()
+                                .drainAndForgetPatterns());
+                    }
+                }
+            }
+        }
         super.breakBlock(world, x, y, z, block, metadata);
         if (!world.isRemote) {
             NetworkCache.invalidate(world);
@@ -135,9 +156,29 @@ public class BlockCable extends BlockContainer {
                 if (state != null) {
                     drops.add(ItemStorageConnector.createStack(state));
                 }
+                TerminalPanelState panel = cable.getPanel(side);
+                if (panel != null) {
+                    drops.add(panelItem(panel));
+                }
             }
         }
         return drops;
+    }
+
+    private static ItemStack panelItem(TerminalPanelState panel) {
+        if (panel == null) {
+            return null;
+        }
+        switch (panel.kind()) {
+            case TerminalPanelState.KIND_CRAFTING:
+                return new ItemStack(TerminalMod.wallCraftingTerminal, 1, 0);
+            case TerminalPanelState.KIND_STORAGE_MONITOR:
+                return new ItemStack(TerminalMod.storageMonitor, 1, 0);
+            case TerminalPanelState.KIND_CRAFTING_MONITOR:
+                return new ItemStack(TerminalMod.craftingMonitor, 1, 0);
+            default:
+                return new ItemStack(TerminalMod.wallTerminal, 1, 0);
+        }
     }
 
     @Override
@@ -154,6 +195,9 @@ public class BlockCable extends BlockContainer {
             if (part >= 0 && cable.getPart(part) != null) {
                 return ItemStorageConnector.createStack(cable.getPart(part));
             }
+            if (part >= 0 && cable.getPanel(part) != null) {
+                return panelItem(cable.getPanel(part));
+            }
         }
         if (hasCable(world.getBlockMetadata(x, y, z))) {
             return new ItemStack(SccPort.cable, 1, 0);
@@ -162,6 +206,10 @@ public class BlockCable extends BlockContainer {
             int[] sides = cable.partSides();
             if (sides.length > 0) {
                 return ItemStorageConnector.createStack(cable.getPart(sides[0]));
+            }
+            int[] panelSides = cable.panelSides();
+            if (panelSides.length > 0) {
+                return panelItem(cable.getPanel(panelSides[0]));
             }
         }
         return null;
@@ -179,7 +227,34 @@ public class BlockCable extends BlockContainer {
             return false;
         }
         if (!world.isRemote && player != null) {
-            player.openGui(SccPort.instance, GuiHandler.BASE + part, world, x, y, z);
+            if (cable.getPart(part) != null) {
+                player.openGui(SccPort.instance, GuiHandler.BASE + part, world, x, y, z);
+            } else if (cable.getPanel(part) != null) {
+                TerminalPanelState panel = cable.getPanel(part);
+                if (panel.storageMonitor()) {
+                    MonitorActions.useStorage(world, player, panel.monitorState(), x, y, z, new Runnable() {
+
+                        @Override
+                        public void run() {
+                            cable.markPartChanged();
+                        }
+                    });
+                } else if (panel.craftingMonitor()) {
+                    MonitorActions.report(world, player, x, y, z);
+                } else if (panel.crafting()) {
+                    player.openGui(
+                        TerminalMod.instance,
+                        TerminalMod.GUI_WALL_CRAFTING_TERMINAL_BASE + part,
+                        world,
+                        x,
+                        y,
+                        z);
+                } else {
+                    player.openGui(TerminalMod.instance, TerminalMod.GUI_WALL_TERMINAL_BASE + part, world, x, y, z);
+                }
+            } else {
+                return false;
+            }
         }
         return true;
     }
@@ -190,17 +265,23 @@ public class BlockCable extends BlockContainer {
             return -1;
         }
         for (int part = 0; part < 6; part++) {
-            if (cable.getPart(part) == null) {
+            boolean connector = cable.getPart(part) != null;
+            boolean panel = cable.getPanel(part) != null;
+            if (!connector && !panel) {
                 continue;
             }
-            List<double[]> boxes = CableBoxes.connectorPartBoxes(part, hasCable, true);
+            boolean monitor = panel && cable.getPanel(part)
+                .monitor();
+            List<double[]> boxes = connector ? CableBoxes.connectorPartBoxes(part, hasCable, true)
+                : CableBoxes.panelPartBoxes(part, hasCable, true, monitor);
             for (double[] box : boxes) {
                 if (CableBoxes.contains(box, (float) hitX, (float) hitY, (float) hitZ, 0.02D)) {
                     return part;
                 }
             }
         }
-        return clickedSide >= 0 && clickedSide < 6 && cable.getPart(clickedSide) != null ? clickedSide : -1;
+        return clickedSide >= 0 && clickedSide < 6
+            && (cable.getPart(clickedSide) != null || cable.getPanel(clickedSide) != null) ? clickedSide : -1;
     }
 
     /** Which connector part (if any) a player's look ray hits on this cable block. */
@@ -216,10 +297,15 @@ public class BlockCable extends BlockContainer {
         double best = Double.MAX_VALUE;
         int bestPart = -1;
         for (int part = 0; part < 6; part++) {
-            if (cable.getPart(part) == null) {
+            boolean connector = cable.getPart(part) != null;
+            boolean panel = cable.getPanel(part) != null;
+            if (!connector && !panel) {
                 continue;
             }
-            List<double[]> boxes = CableBoxes.connectorPartBoxes(part, hasCable, true);
+            boolean monitor = panel && cable.getPanel(part)
+                .monitor();
+            List<double[]> boxes = connector ? CableBoxes.connectorPartBoxes(part, hasCable, true)
+                : CableBoxes.panelPartBoxes(part, hasCable, true, monitor);
             for (double[] box : boxes) {
                 AxisAlignedBB worldBox = CableBoxes.worldBox(box, x, y, z);
                 MovingObjectPosition hit = worldBox.calculateIntercept(start, end);
@@ -259,6 +345,36 @@ public class BlockCable extends BlockContainer {
             return false;
         }
         boolean drop = player == null || !player.capabilities.isCreativeMode;
+        if (partSide >= 0 && partSide < 6 && cable.getPanel(partSide) != null) {
+            TerminalPanelState removed = cable.removePanel(partSide);
+            if (!world.isRemote) {
+                if (drop && removed != null) {
+                    dropStack(world, x, y, z, panelItem(removed));
+                }
+                if (drop && removed != null && removed.crafting() && removed.gridState() != null) {
+                    CraftingDrops.drop(
+                        world,
+                        x,
+                        y,
+                        z,
+                        removed.gridState()
+                            .drainAndForgetPatterns());
+                } else if (!drop && removed != null && removed.crafting() && removed.gridState() != null) {
+                    removed.gridState()
+                        .drainAndForgetPatterns();
+                }
+                if (!cable.hasCable() && cable.partCount() == 0) {
+                    world.setBlockToAir(x, y, z);
+                } else {
+                    cable.markPartChanged();
+                    world.notifyBlocksOfNeighborChange(x, y, z, this);
+                }
+            }
+            if (world.isRemote) {
+                world.markBlockRangeForRenderUpdate(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
+            }
+            return true;
+        }
         if (partSide >= 0 && partSide < 6 && cable.getPart(partSide) != null) {
             ConnectorState removed = cable.removePart(partSide);
             if (!world.isRemote) {
@@ -308,7 +424,11 @@ public class BlockCable extends BlockContainer {
         int mask = hasCable ? CableWiring.armMaskForRender(world, x, y, z) : 0;
         TileEntityCable cable = cableAt(world, x, y, z);
         ConnectorState[] parts = cable == null ? null : cable.parts();
-        return CableBoxes.cableBlockBoxes(hasCable, mask, parts, true);
+        List<double[]> boxes = CableBoxes.cableBlockBoxes(hasCable, mask, parts, true);
+        if (cable != null && cable.panelCount() > 0) {
+            CableBoxes.withPanelBoxes(boxes, hasCable, cable.panels(), true);
+        }
+        return boxes;
     }
 
     @Override

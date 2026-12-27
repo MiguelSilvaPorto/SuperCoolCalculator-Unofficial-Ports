@@ -1,0 +1,117 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Wireless terminal access and validation adapted from Super Cool Calculator 1.7.3 (MIT,
+ * XxRonaldxX), network/WirelessAccess.java and NetworkAntennaBlockEntity.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.wireless;
+
+import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.world.World;
+import net.minecraftforge.common.DimensionManager;
+
+import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalMod;
+import io.github.miguelsilvaporto.sccport.terminal.TileEntityNetworkAntenna;
+
+/** Server-only rules binding wireless terminal items to loaded Network Antennas. */
+public final class WirelessAccess {
+
+    private WirelessAccess() {}
+
+    public static boolean open(EntityPlayer player, ItemStack stack, boolean crafting) {
+        if (!(player instanceof EntityPlayerMP) || player.worldObj == null || player.worldObj.isRemote) {
+            return false;
+        }
+        WirelessLink link = WirelessLink.read(stack);
+        if (link == null) {
+            player.addChatMessage(new ChatComponentTranslation("scc.msg.wireless.unlinked"));
+            return false;
+        }
+        TileEntityNetworkAntenna antenna = findAntenna(player.worldObj, link);
+        if (antenna == null) {
+            player.addChatMessage(new ChatComponentTranslation("scc.msg.wireless.noantenna"));
+            return false;
+        }
+        int dim = player.worldObj.provider.dimensionId;
+        if (!antenna.reaches(dim, player.posX, player.posY + 0.5D, player.posZ)) {
+            player.addChatMessage(
+                new ChatComponentTranslation("scc.msg.wireless.outofrange", Integer.valueOf(antenna.range())));
+            return false;
+        }
+        World antennaWorld = antenna.getWorldObj();
+        player.openGui(
+            TerminalMod.instance,
+            crafting ? TerminalMod.GUI_WIRELESS_CRAFTING_TERMINAL : TerminalMod.GUI_WIRELESS_TERMINAL,
+            antennaWorld,
+            link.x(),
+            link.y(),
+            link.z());
+        return true;
+    }
+
+    /** Resolves a linked Network Antenna without loading chunks or unloaded dimensions. */
+    public static TileEntityNetworkAntenna findAntenna(World currentWorld, WirelessLink link) {
+        if (link == null || currentWorld == null || currentWorld.isRemote) {
+            return null;
+        }
+        World world = currentWorld.provider.dimensionId == link.dimension() ? currentWorld
+            : DimensionManager.getWorld(link.dimension());
+        if (world == null || world.isRemote) {
+            return null;
+        }
+        if (!world.blockExists(link.x(), link.y(), link.z())) {
+            return null;
+        }
+        Block block = world.getBlock(link.x(), link.y(), link.z());
+        if (!(block instanceof BlockNetworkAntenna)) {
+            return null;
+        }
+        TileEntity tile = world.getTileEntity(link.x(), link.y(), link.z());
+        return tile instanceof TileEntityNetworkAntenna ? (TileEntityNetworkAntenna) tile : null;
+    }
+
+    /** Finds a terminal item in the player's main inventory with a live antenna in range. */
+    public static ItemStack findValidTerminalStack(EntityPlayer player, int x, int y, int z, boolean crafting) {
+        if (player == null || player.worldObj == null || player.worldObj.isRemote || player.inventory == null) {
+            return null;
+        }
+        int dim = player.worldObj.provider.dimensionId;
+        for (int i = 0; i < player.inventory.mainInventory.length; i++) {
+            ItemStack stack = player.inventory.mainInventory[i];
+            if (stack == null || !(stack.getItem() instanceof WirelessTerminalItem)) {
+                continue;
+            }
+            if (((WirelessTerminalItem) stack.getItem()).crafting() != crafting) {
+                continue;
+            }
+            WirelessLink link = WirelessLink.read(stack);
+            if (link == null || link.x() != x || link.y() != y || link.z() != z) {
+                continue;
+            }
+            TileEntityNetworkAntenna antenna = findAntenna(player.worldObj, link);
+            if (antenna == null) {
+                continue;
+            }
+            if (!antenna.reaches(dim, player.posX, player.posY + 0.5D, player.posZ)) {
+                continue;
+            }
+            return stack;
+        }
+        return null;
+    }
+
+    public static WirelessLink findValidLink(EntityPlayer player, int x, int y, int z, boolean crafting) {
+        ItemStack stack = findValidTerminalStack(player, x, y, z, crafting);
+        return stack == null ? null : WirelessLink.read(stack);
+    }
+
+    public static boolean validFor(EntityPlayer player, int x, int y, int z, boolean crafting) {
+        return findValidTerminalStack(player, x, y, z, crafting) != null;
+    }
+}

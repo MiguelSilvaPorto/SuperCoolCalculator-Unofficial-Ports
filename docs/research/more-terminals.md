@@ -180,11 +180,18 @@ adapter class is never loaded and compilation/runtime need no NEI dependency.
   model boxes and textures.
 - Wireless range/upgrade rules and power costs are shared (`WirelessRange`) by the Network
   Antenna and Wireless Transmitter; chunk checks use `blockExists`/`isLoaded` and never load
-  chunks. The wireless terminal checks its link, antenna/transmitter existence and range on
-  the server in every container validation. `dimensional` allows the terminal/link check
-  across dimensions; receiver-to-receiver network scans stay within the same loaded
-  dimension because `NetworkView` is one-dimensional in this port.
+  chunks. The wireless terminal checks its link, antenna existence and range on the server
+  in every container validation. `dimensional` allows the terminal/link check across
+  dimensions; receiver-to-transmitter network scans stay within the same loaded dimension
+  because `NetworkView` is one-dimensional in this port, and both ends check the loaded flag
+  before reading anything. The controller's power recount charges the wireless blocks
+  (200 base, 200 + reach cost for antenna/transmitter, 200 receiver), the crafting terminal
+  (150), storage terminals/panels (100), crafting panels (150) and monitors (50); the
+  dedicated-server power loop itself is not exercised by the unit tests.
 - Monitors in the port are implemented as wall/cable panels with the original names,
-  textures, recipes (where ingredients exist), item drawer behavior, count/rate sampling and
-  right-click report; wall merging, energy/fluid/source/soul modes and job lists are omitted
-  if the corresponding machines are not part of this port.
+  textures, recipes (the Crafting Monitor uses the Crafting Terminal as centre because the
+  1.7.3 calculation crafter is absent), Storage Monitor right-click drawer behavior (store
+  held stack, sneak store all matching inventory stacks, empty-hand take one, sneak +
+  empty-hand clear the watched item, set the watched item from the first stored stack) and
+  Crafting Monitor live network stock report. World count/rate text, count flash, animated
+  front frames, wall merging, energy/fluid/source/soul modes and craft job lists are omitted.

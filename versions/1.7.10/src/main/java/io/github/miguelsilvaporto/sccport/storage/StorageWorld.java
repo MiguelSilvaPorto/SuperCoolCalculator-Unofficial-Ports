@@ -30,4 +30,9 @@ public interface StorageWorld {
 
     /** Identity of the world; two positions in different worlds never compare equal. */
     Object worldKey();
+
+    /** Dimension id of this world; in-memory test worlds use 0. */
+    default int dimension() {
+        return 0;
+    }
 }

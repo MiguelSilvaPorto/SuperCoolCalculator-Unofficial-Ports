@@ -1,0 +1,303 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Crafting grid window, Clear button and result click adapted from Super Cool Calculator 1.7.3
+ * (MIT, XxRonaldxX), client/screen/CraftingTerminalScreen.java and
+ * network/CraftingTerminalMenu.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.terminal.client;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+
+import org.lwjgl.opengl.GL11;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingTerminalLayout;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
+import io.github.miguelsilvaporto.sccport.terminal.network.CraftingActionMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.CraftingTerminalNetwork;
+
+/** Crafting Terminal window: the storage terminal plus the shared 3x3 grid and result slot. */
+@SideOnly(Side.CLIENT)
+public class GuiCraftingTerminal extends GuiTerminal {
+
+    private final ItemStack[] grid = new ItemStack[CraftingGridState.SLOTS];
+    private ItemStack result;
+    private long gridRevision = Long.MIN_VALUE;
+
+    public GuiCraftingTerminal(EntityPlayer player, int x, int y, int z) {
+        this(new ContainerCraftingTerminal(player, null, x, y, z, null, false), x, y, z);
+    }
+
+    public GuiCraftingTerminal(ContainerCraftingTerminal container, int x, int y, int z) {
+        super(container, x, y, z);
+    }
+
+    public boolean matchesCraftingTerminal(int x, int y, int z) {
+        return terminalX == x && terminalY == y && terminalZ == z;
+    }
+
+    @Override
+    protected int windowHeightFor(int rowCount) {
+        return CraftingTerminalLayout.windowHeight(rowCount);
+    }
+
+    @Override
+    protected String windowTitle() {
+        return I18n.format("scc.gui.crafting_terminal.title");
+    }
+
+    @Override
+    public void initGui() {
+        super.initGui();
+        CraftingTerminalNetwork.requestGridSync(terminalX, terminalY, terminalZ);
+        NeiCraftingTransfer.ensure();
+    }
+
+    public void handleGridMessage(CraftingGridSyncMessage message) {
+        if (message == null || !message.isValid()
+            || !matchesCraftingTerminal(message.getX(), message.getY(), message.getZ())) {
+            return;
+        }
+        for (int i = 0; i < grid.length; i++) {
+            ItemStack stack = message.getGridStack(i);
+            grid[i] = stack == null ? null : stack.copy();
+        }
+        result = message.getResult();
+        gridRevision = message.getRevision();
+    }
+
+    private int localX(int mouseX) {
+        return mouseX - guiLeft;
+    }
+
+    private int localY(int mouseY) {
+        return mouseY - guiTop;
+    }
+
+    private boolean overClear(int mouseX, int mouseY) {
+        return CraftingTerminalLayout.overClear(localX(mouseX), localY(mouseY), cols(), rows()) && !modalOpen();
+    }
+
+    private boolean overResult(int mouseX, int mouseY) {
+        return CraftingTerminalLayout.overResult(localX(mouseX), localY(mouseY), cols(), rows()) && !modalOpen();
+    }
+
+    private int gridSlotAt(int mouseX, int mouseY) {
+        return CraftingTerminalLayout.slotAt(localX(mouseX), localY(mouseY), cols(), rows());
+    }
+
+    @Override
+    protected void drawWindowBackground(float partialTicks, int mouseX, int mouseY) {
+        super.drawWindowBackground(partialTicks, mouseX, mouseY);
+        int left = guiLeft;
+        int top = guiTop;
+        int columns = cols();
+        int rows = rows();
+        int gx = left + CraftingTerminalLayout.gridX(columns);
+        int gy = top + CraftingTerminalLayout.gridY(rows);
+        SccGui.well(gx, gy, 3, 3);
+        SccGui.slotGridLight(gx, gy, 3, 3);
+        int rx = left + CraftingTerminalLayout.resultX(columns);
+        int ry = top + CraftingTerminalLayout.resultY(rows);
+        SccGui.well(rx, ry, 1, 1);
+        SccGui.slotLight(rx, ry);
+        drawArrow(gx + 58, gy + 27, result != null);
+        int cx = left + CraftingTerminalLayout.clearX(columns);
+        int cy = top + CraftingTerminalLayout.clearY(rows);
+        boolean clearHover = overClear(mouseX, mouseY);
+        SccGui.rect(cx, cy, cx + 12, cy + 12, clearHover ? SccGui.ROW_HOVER : SccGui.BG);
+        SccGui.outline(cx, cy, 12, 12, clearHover ? SccGui.BAD : SccGui.BORDER);
+    }
+
+    private static void drawArrow(int x, int y, boolean ready) {
+        int color = ready ? SccGui.ACCENT : SccGui.MUTED;
+        SccGui.rect(x, y + 4, x + 12, y + 5, color);
+        SccGui.rect(x, y + 3, x + 1, y + 6, color);
+        SccGui.rect(x + 11, y + 2, x + 12, y + 7, color);
+        SccGui.rect(x + 12, y + 3, x + 13, y + 6, color);
+        SccGui.rect(x + 13, y + 4, x + 14, y + 5, color);
+    }
+
+    @Override
+    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
+        super.drawGuiContainerForegroundLayer(mouseX, mouseY);
+        int columns = cols();
+        int rows = rows();
+        int gx = CraftingTerminalLayout.gridX(columns);
+        int gy = CraftingTerminalLayout.gridY(rows);
+        int rx = CraftingTerminalLayout.resultX(columns);
+        int ry = CraftingTerminalLayout.resultY(rows);
+        boolean depthWasEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        RenderHelper.enableGUIStandardItemLighting();
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
+        this.zLevel = 200.0F;
+        this.itemRender.zLevel = 200.0F;
+        for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
+            ItemStack stack = grid[slot];
+            if (stack == null || stack.getItem() == null) {
+                continue;
+            }
+            int col = slot % 3;
+            int row = slot / 3;
+            int x = gx + col * 18 + 1;
+            int y = gy + row * 18 + 1;
+            this.itemRender.renderItemAndEffectIntoGUI(this.fontRendererObj, this.mc.getTextureManager(), stack, x, y);
+        }
+        if (result != null && result.getItem() != null) {
+            this.itemRender
+                .renderItemAndEffectIntoGUI(this.fontRendererObj, this.mc.getTextureManager(), result, rx + 1, ry + 1);
+        }
+        this.zLevel = 0.0F;
+        this.itemRender.zLevel = 0.0F;
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderHelper.disableStandardItemLighting();
+        if (depthWasEnabled) {
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+        }
+        for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
+            ItemStack stack = grid[slot];
+            if (stack != null && stack.stackSize > 1) {
+                int col = slot % 3;
+                int row = slot / 3;
+                SccGui.count(
+                    this.fontRendererObj,
+                    gx + col * 18,
+                    gy + row * 18,
+                    TerminalNumbers.shortNumber(stack.stackSize),
+                    true,
+                    SccGui.COUNT_TEXT);
+            }
+        }
+        if (result != null && result.stackSize > 1) {
+            SccGui.count(
+                this.fontRendererObj,
+                rx,
+                ry,
+                TerminalNumbers.shortNumber(result.stackSize),
+                true,
+                SccGui.COUNT_TEXT);
+        }
+        drawClearCross(
+            CraftingTerminalLayout.clearX(columns),
+            CraftingTerminalLayout.clearY(rows),
+            overClear(mouseX, mouseY));
+        if (depthWasEnabled) {
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+        }
+    }
+
+    private void drawClearCross(int x, int y, boolean hover) {
+        int color = hover ? SccGui.BAD_HOVER : SccGui.BAD;
+        for (int i = 0; i < 8; i++) {
+            SccGui.rect(x + 2 + i, y + 2 + i, x + 4 + i, y + 4 + i, color);
+            SccGui.rect(x + 9 - i, y + 2 + i, x + 11 - i, y + 4 + i, color);
+        }
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (!modalOpen()) {
+            if (overClear(mouseX, mouseY)) {
+                if (mouseButton == 0) {
+                    SccButton.clickSound();
+                    CraftingTerminalNetwork
+                        .sendAction(terminalX, terminalY, terminalZ, CraftingActionMessage.ACTION_CLEAR, -1, 0, false);
+                }
+                return;
+            }
+            if (overResult(mouseX, mouseY)) {
+                if (mouseButton == 0 || mouseButton == 1) {
+                    CraftingTerminalNetwork.sendAction(
+                        terminalX,
+                        terminalY,
+                        terminalZ,
+                        CraftingActionMessage.ACTION_RESULT,
+                        -1,
+                        mouseButton,
+                        GuiScreen.isShiftKeyDown());
+                }
+                return;
+            }
+            int slot = gridSlotAt(mouseX, mouseY);
+            if (slot >= 0) {
+                if (mouseButton == 0 || mouseButton == 1) {
+                    CraftingTerminalNetwork.sendAction(
+                        terminalX,
+                        terminalY,
+                        terminalZ,
+                        CraftingActionMessage.ACTION_GRID,
+                        slot,
+                        mouseButton,
+                        GuiScreen.isShiftKeyDown());
+                }
+                return;
+            }
+        }
+        super.mouseClicked(mouseX, mouseY, mouseButton);
+    }
+
+    @Override
+    protected void drawOverlay(int mouseX, int mouseY) {
+        super.drawOverlay(mouseX, mouseY);
+        if (modalOpen()) {
+            return;
+        }
+        if (overClear(mouseX, mouseY)) {
+            drawTooltip(Collections.singletonList(I18n.format("scc.gui.crafting_terminal.clear.tip")), mouseX, mouseY);
+            return;
+        }
+        if (overResult(mouseX, mouseY) && result != null && result.getItem() != null) {
+            List<String> lines = new ArrayList<String>();
+            try {
+                lines.addAll(result.getTooltip(this.mc.thePlayer, this.mc.gameSettings.advancedItemTooltips));
+            } catch (RuntimeException e) {
+                lines.add(result.getDisplayName());
+            }
+            if (lines.isEmpty()) {
+                lines.add(result.getDisplayName());
+            } else {
+                lines.set(0, result.getRarity().rarityColor + lines.get(0));
+            }
+            drawTooltip(lines, mouseX, mouseY);
+        }
+    }
+
+    /** Called by the optional NEI recipe transfer adapter; sends the nine target stacks. */
+    public void requestRecipeTransfer(ItemStack[] targets) {
+        if (targets == null) {
+            return;
+        }
+        ItemStack[] copy = new ItemStack[CraftingGridState.SLOTS];
+        for (int i = 0; i < copy.length; i++) {
+            copy[i] = i < targets.length && targets[i] != null ? targets[i].copy() : null;
+        }
+        CraftingTerminalNetwork.sendTransfer(terminalX, terminalY, terminalZ, copy);
+    }
+
+    public ItemStack[] currentGrid() {
+        ItemStack[] copy = new ItemStack[CraftingGridState.SLOTS];
+        for (int i = 0; i < copy.length; i++) {
+            copy[i] = grid[i] == null ? null : grid[i].copy();
+        }
+        return copy;
+    }
+
+    public long gridRevision() {
+        return gridRevision;
+    }
+}

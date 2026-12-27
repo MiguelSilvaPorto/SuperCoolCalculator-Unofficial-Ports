@@ -36,7 +36,7 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMes
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 
 /** Container of the storage terminal; owns the server side list snapshot and polling. */
-public final class ContainerTerminal extends Container {
+public class ContainerTerminal extends Container {
 
     public static final int GRID_COLUMNS = TerminalLayout.DEFAULT_COLUMNS;
     public static final int GRID_ROWS = TerminalLayout.DEFAULT_ROWS;
@@ -58,7 +58,7 @@ public final class ContainerTerminal extends Container {
     private long nextFullListTime;
     private boolean fullListWanted;
 
-    private final EntityPlayer player;
+    protected final EntityPlayer player;
     private final World world;
     private final int x;
     private final int y;
@@ -107,10 +107,22 @@ public final class ContainerTerminal extends Container {
         this(player, null, x, y, z, false);
     }
 
+    protected int windowHeightFor(int rowCount) {
+        return TerminalLayout.windowHeight(rowCount);
+    }
+
+    protected int playerMainYFor(int rowCount) {
+        return TerminalLayout.playerMainY(rowCount);
+    }
+
+    protected int playerHotbarYFor(int rowCount) {
+        return TerminalLayout.playerHotbarY(rowCount);
+    }
+
     private void addPlayerSlots(InventoryPlayer inventory) {
         int slotX = TerminalLayout.inventoryX(columns);
-        int mainY = TerminalLayout.playerMainY(rows);
-        int hotbarY = TerminalLayout.playerHotbarY(rows);
+        int mainY = playerMainYFor(rows);
+        int hotbarY = playerHotbarYFor(rows);
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlotToContainer(
@@ -124,8 +136,8 @@ public final class ContainerTerminal extends Container {
 
     private void layoutPlayerSlots() {
         int slotX = TerminalLayout.inventoryX(columns);
-        int mainY = TerminalLayout.playerMainY(rows);
-        int hotbarY = TerminalLayout.playerHotbarY(rows);
+        int mainY = playerMainYFor(rows);
+        int hotbarY = playerHotbarYFor(rows);
         for (int i = 0; i < inventorySlots.size(); i++) {
             Slot slot = inventorySlots.get(i);
             if (i < 27) {
@@ -151,7 +163,7 @@ public final class ContainerTerminal extends Container {
     }
 
     public int getWindowHeight() {
-        return TerminalLayout.windowHeight(rows);
+        return windowHeightFor(rows);
     }
 
     public int getInventoryX() {
@@ -159,11 +171,23 @@ public final class ContainerTerminal extends Container {
     }
 
     public int getPlayerMainY() {
-        return TerminalLayout.playerMainY(rows);
+        return playerMainYFor(rows);
     }
 
     public int getPlayerHotbarY() {
-        return TerminalLayout.playerHotbarY(rows);
+        return playerHotbarYFor(rows);
+    }
+
+    protected EntityPlayer terminalPlayer() {
+        return player;
+    }
+
+    protected World terminalWorld() {
+        return world;
+    }
+
+    protected void markTerminalDirty() {
+        // hook for subclasses that keep a block entity or item state
     }
 
     /** Changes the client container's slot positions and window size. */

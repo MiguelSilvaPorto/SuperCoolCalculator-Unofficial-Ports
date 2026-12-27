@@ -16,6 +16,7 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.CableWiring;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 
 /**
  * ISBRH of the Network Cable and Storage Connector. Draws the cable core and arms and the
@@ -87,6 +88,32 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                 drawModel(x, y, z, NECK_BOX, NECK_UV, cableIcons, side, true);
             }
         }
+        TerminalPanelState[] panels = cable.panels();
+        for (int side = 0; side < 6; side++) {
+            if (panels == null || side >= panels.length || panels[side] == null) {
+                continue;
+            }
+            TerminalPanelState panel = panels[side];
+            if (panel.monitor()) {
+                drawModel(
+                    x,
+                    y,
+                    z,
+                    MONITOR_PLATE_BOX,
+                    MONITOR_PLATE_UV,
+                    monitorIcons(panel.craftingMonitor()),
+                    side,
+                    true);
+                if (hasCable) {
+                    drawModel(x, y, z, MONITOR_NECK_BOX, MONITOR_NECK_UV, cableIcons, side, true);
+                }
+            } else {
+                drawModel(x, y, z, PANEL_PLATE_BOX, PANEL_PLATE_UV, panelIcons(panel.crafting()), side, true);
+                if (hasCable) {
+                    drawModel(x, y, z, PANEL_NECK_BOX, PANEL_NECK_UV, cableIcons, side, true);
+                }
+            }
+        }
     }
 
     @Override
@@ -127,6 +154,18 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
     private static final double[] NECK_BOX = { 6, 6, 3, 10, 10, 6 };
     private static final double[][] NECK_UV = { { 6, 10, 10, 13 }, { 6, 3, 10, 6 }, { 6, 6, 10, 10 }, { 6, 6, 10, 10 },
         { 3, 6, 6, 10 }, { 10, 6, 13, 10 } };
+    private static final double[] MONITOR_PLATE_BOX = { 0, 0, 0, 16, 16, 3 };
+    private static final double[][] MONITOR_PLATE_UV = { { 0, 0, 16, 3 }, { 0, 0, 16, 3 }, { 0, 0, 16, 16 },
+        { 0, 0, 16, 16 }, { 13, 0, 16, 16 }, { 0, 0, 3, 16 } };
+    private static final double[] MONITOR_NECK_BOX = { 5, 5, 3, 11, 11, 11 };
+    private static final double[][] MONITOR_NECK_UV = { { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 },
+        { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 } };
+    private static final double[] PANEL_PLATE_BOX = { 2, 2, 0, 14, 14, 2 };
+    private static final double[][] PANEL_PLATE_UV = { { 2, 14, 14, 16 }, { 2, 0, 14, 2 }, { 0, 0, 16, 16 },
+        { 0, 0, 16, 16 }, { 0, 2, 2, 14 }, { 14, 2, 16, 14 } };
+    private static final double[] PANEL_NECK_BOX = { 6, 6, 2, 10, 10, 6 };
+    private static final double[][] PANEL_NECK_UV = { { 6, 10, 10, 14 }, { 6, 2, 10, 6 }, { 6, 6, 10, 10 },
+        { 6, 6, 10, 10 }, { 2, 6, 6, 10 }, { 10, 6, 14, 10 } };
     private static final float[] SHADE = { 0.5F, 1.0F, 0.8F, 0.8F, 0.6F, 0.6F };
 
     private static IIcon[] cableIcons() {
@@ -137,6 +176,27 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
     private static IIcon[] plateIcons() {
         return new IIcon[] { BlockIcons.connectorTop, BlockIcons.connectorTop, BlockIcons.connectorFront,
             BlockIcons.connectorBack, BlockIcons.connectorSide, BlockIcons.connectorSide };
+    }
+
+    private static IIcon[] panelIcons(boolean crafting) {
+        if (crafting) {
+            return new IIcon[] { BlockIcons.craftingTerminalBottom, BlockIcons.craftingTerminalTop,
+                BlockIcons.craftingTerminalFront, BlockIcons.craftingTerminalBack, BlockIcons.craftingTerminalSideL,
+                BlockIcons.craftingTerminalSideR };
+        }
+        return new IIcon[] { BlockIcons.terminalBottom, BlockIcons.terminalTop, BlockIcons.terminalFront,
+            BlockIcons.terminalBack, BlockIcons.terminalSideL, BlockIcons.terminalSideR };
+    }
+
+    private static IIcon[] monitorIcons(boolean crafting) {
+        if (crafting) {
+            return new IIcon[] { BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorTop,
+                BlockIcons.craftingMonitorFront, BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorSide,
+                BlockIcons.craftingMonitorSide };
+        }
+        return new IIcon[] { BlockIcons.storageMonitorBack, BlockIcons.storageMonitorTop,
+            BlockIcons.storageMonitorFront, BlockIcons.storageMonitorBack, BlockIcons.storageMonitorSide,
+            BlockIcons.storageMonitorSide };
     }
 
     /** Draws one model box made for the north side, turned to {@code facing}. The tessellator must be drawing. */

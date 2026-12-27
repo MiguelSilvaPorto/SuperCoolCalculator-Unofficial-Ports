@@ -20,6 +20,7 @@ final class FakeStorageWorld implements StorageWorld {
 
     private final Map<Position, Cell> cells = new HashMap<Position, Cell>();
     private final Set<Position> loaded = new HashSet<Position>();
+    private int dimension;
 
     FakeStorageWorld cable(int x, int y, int z) {
         putCable(x, y, z, true);
@@ -105,6 +106,22 @@ final class FakeStorageWorld implements StorageWorld {
         return this;
     }
 
+    FakeStorageWorld dimension(int value) {
+        this.dimension = value;
+        return this;
+    }
+
+    /** Adds a loaded wireless/network node; the test owns the tile entity coordinates. */
+    FakeStorageWorld putNode(int x, int y, int z, TileEntity tileEntity) {
+        Position position = new Position(x, y, z);
+        Cell cell = new Cell();
+        cell.tileEntity = tileEntity;
+        cell.networkNode = true;
+        loaded.add(position);
+        cells.put(position, cell);
+        return this;
+    }
+
     FakeStorageWorld remove(int x, int y, int z) {
         Position position = new Position(x, y, z);
         Cell cell = cells.get(position);
@@ -156,6 +173,11 @@ final class FakeStorageWorld implements StorageWorld {
     @Override
     public Object worldKey() {
         return this;
+    }
+
+    @Override
+    public int dimension() {
+        return dimension;
     }
 
     private Cell cellAt(int x, int y, int z) {
