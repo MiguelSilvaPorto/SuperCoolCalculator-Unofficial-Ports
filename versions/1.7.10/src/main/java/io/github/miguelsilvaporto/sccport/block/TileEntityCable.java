@@ -13,6 +13,8 @@ import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
+import io.github.miguelsilvaporto.sccport.terminal.MonitorServer;
+import io.github.miguelsilvaporto.sccport.terminal.MonitorWalls;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 
 /**
@@ -25,6 +27,7 @@ public class TileEntityCable extends TileEntity {
     private boolean hasCable = true;
     private final ConnectorState[] parts = new ConnectorState[6];
     private final TerminalPanelState[] panels = new TerminalPanelState[6];
+    private boolean hasMonitorPanel;
 
     public TileEntityCable() {}
 
@@ -96,6 +99,8 @@ public class TileEntityCable extends TileEntity {
             return null;
         }
         panels[side] = state;
+        refreshMonitorFlag();
+        MonitorWalls.changed();
         return state;
     }
 
@@ -105,7 +110,20 @@ public class TileEntityCable extends TileEntity {
         }
         TerminalPanelState removed = panels[side];
         panels[side] = null;
+        refreshMonitorFlag();
+        MonitorWalls.changed();
         return removed;
+    }
+
+    private void refreshMonitorFlag() {
+        boolean any = false;
+        for (TerminalPanelState panel : panels) {
+            if (panel != null && panel.monitor() && !panel.craftingMonitor()) {
+                any = true;
+                break;
+            }
+        }
+        hasMonitorPanel = any;
     }
 
     public TerminalPanelState[] panels() {
@@ -214,6 +232,7 @@ public class TileEntityCable extends TileEntity {
                 panels[side] = state;
             }
         }
+        refreshMonitorFlag();
         NBTTagList list = tag.getTagList("Parts", 10);
         // Panels were read above; connectors continue below.
         for (int i = 0; i < list.tagCount(); i++) {
@@ -284,6 +303,7 @@ public class TileEntityCable extends TileEntity {
     @Override
     public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity pkt) {
         readState(pkt.func_148857_g(), false);
+        MonitorWalls.changed();
         if (worldObj != null && worldObj.isRemote) {
             PlacementGuess.confirm(worldObj, xCoord, yCoord, zCoord);
             worldObj
@@ -319,7 +339,25 @@ public class TileEntityCable extends TileEntity {
     }
 
     @Override
+    public void updateEntity() {
+        if (worldObj == null || worldObj.isRemote || !hasMonitorPanel) {
+            return;
+        }
+        for (int side = 0; side < 6; side++) {
+            TerminalPanelState panel = panels[side];
+            if (panel == null) {
+                continue;
+            }
+            if (panel.storageMonitor() && panel.monitorState() != null) {
+                MonitorServer.tickStorage(worldObj, xCoord, yCoord, zCoord, side, panel.monitorState());
+            } else if (panel.calculatorMonitor() && panel.calculatorState() != null) {
+                MonitorServer.tickCalculator(worldObj, xCoord, yCoord, zCoord, side, panel.calculatorState());
+            }
+        }
+    }
+
+    @Override
     public boolean canUpdate() {
-        return false;
+        return hasMonitorPanel;
     }
 }

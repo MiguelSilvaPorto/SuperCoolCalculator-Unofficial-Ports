@@ -16,6 +16,7 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.CableWiring;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
+import io.github.miguelsilvaporto.sccport.terminal.MonitorKind;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 
 /**
@@ -101,7 +102,7 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                     z,
                     MONITOR_PLATE_BOX,
                     MONITOR_PLATE_UV,
-                    monitorIcons(panel.craftingMonitor()),
+                    monitorIcons(panel.monitorKind()),
                     side,
                     true);
                 if (hasCable) {
@@ -188,15 +189,34 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             BlockIcons.terminalBack, BlockIcons.terminalSideL, BlockIcons.terminalSideR };
     }
 
-    private static IIcon[] monitorIcons(boolean crafting) {
-        if (crafting) {
-            return new IIcon[] { BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorTop,
-                BlockIcons.craftingMonitorFront, BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorSide,
-                BlockIcons.craftingMonitorSide };
+    private static IIcon[] storageMonitorIcons;
+    private static IIcon[] craftingMonitorIcons;
+    private static IIcon[] calculatorMonitorIcons;
+
+    private static IIcon[] monitorIcons(MonitorKind kind) {
+        if (kind == MonitorKind.CRAFTING) {
+            if (craftingMonitorIcons == null || craftingMonitorIcons[2] != BlockIcons.craftingMonitorFront) {
+                craftingMonitorIcons = new IIcon[] { BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorTop,
+                    BlockIcons.craftingMonitorFront, BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorSide,
+                    BlockIcons.craftingMonitorSide };
+            }
+            return craftingMonitorIcons;
         }
-        return new IIcon[] { BlockIcons.storageMonitorBack, BlockIcons.storageMonitorTop,
-            BlockIcons.storageMonitorFront, BlockIcons.storageMonitorBack, BlockIcons.storageMonitorSide,
-            BlockIcons.storageMonitorSide };
+        if (kind == MonitorKind.CALCULATOR) {
+            if (calculatorMonitorIcons == null || calculatorMonitorIcons[2] != BlockIcons.calculatorMonitorFront) {
+                calculatorMonitorIcons = new IIcon[] { BlockIcons.calculatorMonitorBack,
+                    BlockIcons.calculatorMonitorTop, BlockIcons.calculatorMonitorFront,
+                    BlockIcons.calculatorMonitorBack, BlockIcons.calculatorMonitorSide,
+                    BlockIcons.calculatorMonitorSide };
+            }
+            return calculatorMonitorIcons;
+        }
+        if (storageMonitorIcons == null || storageMonitorIcons[2] != BlockIcons.storageMonitorFront) {
+            storageMonitorIcons = new IIcon[] { BlockIcons.storageMonitorBack, BlockIcons.storageMonitorTop,
+                BlockIcons.storageMonitorFront, BlockIcons.storageMonitorBack, BlockIcons.storageMonitorSide,
+                BlockIcons.storageMonitorSide };
+        }
+        return storageMonitorIcons;
     }
 
     /** Draws one model box made for the north side, turned to {@code facing}. The tessellator must be drawing. */

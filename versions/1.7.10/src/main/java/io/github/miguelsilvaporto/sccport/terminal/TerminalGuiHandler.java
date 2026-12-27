@@ -20,6 +20,9 @@ public final class TerminalGuiHandler implements IGuiHandler {
     public static final int GUI_WALL_CRAFTING_TERMINAL = 14;
     public static final int GUI_WIRELESS_TERMINAL = 15;
     public static final int GUI_WIRELESS_CRAFTING_TERMINAL = 16;
+    // High ids keep clear of the terminal/crafting-monitor ids owned by the other monitor task.
+    public static final int GUI_CALCULATOR_MONITOR = 30;
+    public static final int GUI_CALCULATOR_MONITOR_BASE = 31;
 
     private static boolean registered;
 
@@ -103,6 +106,25 @@ public final class TerminalGuiHandler implements IGuiHandler {
             }
             return crafting ? ContainerCraftingTerminal.forWireless(player, world, x, y, z, true)
                 : ContainerWirelessTerminal.forWireless(player, world, x, y, z, false, true);
+        }
+        if (id == GUI_CALCULATOR_MONITOR) {
+            if (!validBlock(world, x, y, z) || player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
+                return null;
+            }
+            if (MonitorAccess.cellAt(world, x, y, z, -1, MonitorKind.CALCULATOR) == null) {
+                return null;
+            }
+            return new ContainerCalculatorMonitor(player, world, x, y, z, -1);
+        }
+        if (id >= GUI_CALCULATOR_MONITOR_BASE && id < GUI_CALCULATOR_MONITOR_BASE + 6) {
+            int side = id - GUI_CALCULATOR_MONITOR_BASE;
+            if (!validBlock(world, x, y, z) || player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
+                return null;
+            }
+            if (MonitorAccess.cellAt(world, x, y, z, side, MonitorKind.CALCULATOR) == null) {
+                return null;
+            }
+            return new ContainerCalculatorMonitor(player, world, x, y, z, side);
         }
         return null;
     }

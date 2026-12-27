@@ -16,10 +16,12 @@ public final class TerminalPanelState {
     public static final int KIND_CRAFTING = 1;
     public static final int KIND_STORAGE_MONITOR = 2;
     public static final int KIND_CRAFTING_MONITOR = 3;
+    public static final int KIND_CALCULATOR_MONITOR = 4;
 
     private final int kind;
     private final CraftingGridState grid;
     private final StorageMonitorState monitor;
+    private final CalculatorMonitorState calculator;
 
     public TerminalPanelState(boolean crafting) {
         this(crafting ? KIND_CRAFTING : KIND_TERMINAL);
@@ -29,10 +31,11 @@ public final class TerminalPanelState {
         this.kind = normalizeKind(kind);
         this.grid = this.kind == KIND_CRAFTING ? new CraftingGridState() : null;
         this.monitor = this.kind == KIND_STORAGE_MONITOR ? new StorageMonitorState() : null;
+        this.calculator = this.kind == KIND_CALCULATOR_MONITOR ? new CalculatorMonitorState() : null;
     }
 
     private static int normalizeKind(int kind) {
-        return kind >= KIND_TERMINAL && kind <= KIND_CRAFTING_MONITOR ? kind : KIND_TERMINAL;
+        return kind >= KIND_TERMINAL && kind <= KIND_CALCULATOR_MONITOR ? kind : KIND_TERMINAL;
     }
 
     public int kind() {
@@ -44,7 +47,7 @@ public final class TerminalPanelState {
     }
 
     public boolean monitor() {
-        return kind == KIND_STORAGE_MONITOR || kind == KIND_CRAFTING_MONITOR;
+        return kind == KIND_STORAGE_MONITOR || kind == KIND_CRAFTING_MONITOR || kind == KIND_CALCULATOR_MONITOR;
     }
 
     public boolean storageMonitor() {
@@ -55,6 +58,14 @@ public final class TerminalPanelState {
         return kind == KIND_CRAFTING_MONITOR;
     }
 
+    public boolean calculatorMonitor() {
+        return kind == KIND_CALCULATOR_MONITOR;
+    }
+
+    public MonitorKind monitorKind() {
+        return MonitorKind.byPanelKind(kind);
+    }
+
     /** Null for non-crafting panels; the shared grid for a Crafting Terminal panel. */
     public CraftingGridState gridState() {
         return grid;
@@ -63,6 +74,11 @@ public final class TerminalPanelState {
     /** Non-null only for a Storage Monitor panel. */
     public StorageMonitorState monitorState() {
         return monitor;
+    }
+
+    /** Non-null only for a Calculator Monitor panel. */
+    public CalculatorMonitorState calculatorState() {
+        return calculator;
     }
 
     public void writeToNBT(NBTTagCompound tag, boolean includeGrid) {
@@ -80,6 +96,11 @@ public final class TerminalPanelState {
             NBTTagCompound monitorTag = new NBTTagCompound();
             monitor.writeToNBT(monitorTag);
             tag.setTag("Monitor", monitorTag);
+        }
+        if (calculator != null) {
+            NBTTagCompound calculatorTag = new NBTTagCompound();
+            calculator.writeToNBT(calculatorTag);
+            tag.setTag("Calculator", calculatorTag);
         }
     }
 
@@ -99,6 +120,9 @@ public final class TerminalPanelState {
         }
         if (state.monitor != null && tag.hasKey("Monitor", 10)) {
             state.monitor.readFromNBT(tag.getCompoundTag("Monitor"));
+        }
+        if (state.calculator != null && tag.hasKey("Calculator", 10)) {
+            state.calculator.readFromNBT(tag.getCompoundTag("Calculator"));
         }
         return state;
     }

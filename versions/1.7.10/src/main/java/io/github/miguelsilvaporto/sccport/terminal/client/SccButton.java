@@ -236,18 +236,49 @@ public final class SccButton {
             color = SccGui.BTN_SEL_TEXT;
         }
         if (SccIcons.has(icon)) {
-            SccIcons.draw(
-                icon,
-                x,
-                y,
-                width,
-                height,
-                !active ? SccIcons.Look.DISABLED : dim ? SccIcons.Look.DIM : SccIcons.Look.NORMAL);
+            SccIcons.Look look = !active ? SccIcons.Look.DISABLED
+                : dim ? SccIcons.Look.DIM : SccIcons.Look.NORMAL;
+            if (font != null && !label.isEmpty() && width >= 40) {
+                drawIconWithLabel(font, look, color);
+            } else {
+                SccIcons.draw(icon, x, y, width, height, look);
+            }
         } else if (SccGui.hasGlyph(glyph)) {
             SccGui.glyph(glyph, x, y, width, height, color);
         } else if (font != null && !label.isEmpty()) {
             int textWidth = width - 4;
             SccGui.clippedText(font, label, x + 2, y + (height - 8) / 2, textWidth, color);
+        }
+    }
+
+    /** Icon on the left and the centred label on the right, as in the original wide buttons. */
+    private void drawIconWithLabel(FontRenderer font, SccIcons.Look look, int color) {
+        int size = Math.min(height, 16);
+        SccIcons.draw(icon, x + 2, y + (height - size) / 2, size, size, look);
+        int offset = size + 2;
+        int maxWidth = width - 6 - offset;
+        if (maxWidth <= 0) {
+            return;
+        }
+        int raw = font.getStringWidth(label);
+        float scale = raw <= maxWidth ? 1.0F : Math.max(0.7F, (float) maxWidth / raw);
+        int allowed = (int) (maxWidth / scale);
+        String shown = raw > allowed ? font.trimStringToWidth(label, allowed) : label;
+        if (shown.isEmpty()) {
+            return;
+        }
+        float drawn = font.getStringWidth(shown) * scale;
+        float centerX = x + offset + (width - offset) / 2.0F;
+        org.lwjgl.opengl.GL11.glPushMatrix();
+        try {
+            org.lwjgl.opengl.GL11.glTranslatef(
+                centerX - drawn / 2.0F,
+                y + (height - 8) / 2.0F + 8.0F * (1.0F - scale) / 2.0F,
+                0.0F);
+            org.lwjgl.opengl.GL11.glScalef(scale, scale, 1.0F);
+            font.drawString(shown, 0, 0, color, true);
+        } finally {
+            org.lwjgl.opengl.GL11.glPopMatrix();
         }
     }
 

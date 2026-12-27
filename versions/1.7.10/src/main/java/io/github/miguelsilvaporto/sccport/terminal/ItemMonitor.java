@@ -47,9 +47,7 @@ public class ItemMonitor extends ItemBlock {
                 if (world.isRemote) {
                     return true;
                 }
-                TerminalPanelState state = new TerminalPanelState(
-                    block.craftingMonitor() ? TerminalPanelState.KIND_CRAFTING_MONITOR
-                        : TerminalPanelState.KIND_STORAGE_MONITOR);
+                TerminalPanelState state = new TerminalPanelState(block.monitorKind().panelKind());
                 cable.addPanel(side, state);
                 cable.markPartChanged();
                 world.playSoundAtEntity(player, block.stepSound.func_150496_b(), 1.0F, 1.0F);
@@ -70,10 +68,6 @@ public class ItemMonitor extends ItemBlock {
         int placeY = y + direction.offsetY;
         int placeZ = z + direction.offsetZ;
         int facing = side;
-        if (clickedCable) {
-            facing = direction.getOpposite()
-                .ordinal();
-        }
         if (!world.blockExists(placeX, placeY, placeZ)) {
             return false;
         }
@@ -89,7 +83,7 @@ public class ItemMonitor extends ItemBlock {
         }
         TileEntity tile = world.getTileEntity(placeX, placeY, placeZ);
         if (!(tile instanceof TileEntityMonitor)) {
-            tile = new TileEntityMonitor(block.craftingMonitor());
+            tile = new TileEntityMonitor(block.monitorKind());
             tile.setWorldObj(world);
             tile.xCoord = placeX;
             tile.yCoord = placeY;
@@ -113,7 +107,10 @@ public class ItemMonitor extends ItemBlock {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        boolean crafting = field_150939_a instanceof BlockMonitor && ((BlockMonitor) field_150939_a).craftingMonitor();
-        tooltip.add(StatCollector.translateToLocal(crafting ? "scc.tip.crafting_monitor" : "scc.tip.storage_monitor"));
+        MonitorKind kind = field_150939_a instanceof BlockMonitor ? ((BlockMonitor) field_150939_a).monitorKind()
+            : MonitorKind.STORAGE;
+        String key = kind == MonitorKind.CRAFTING ? "scc.tip.crafting_monitor"
+            : kind == MonitorKind.CALCULATOR ? "scc.tip.calculator_monitor" : "scc.tip.storage_monitor";
+        tooltip.add(StatCollector.translateToLocal(key));
     }
 }

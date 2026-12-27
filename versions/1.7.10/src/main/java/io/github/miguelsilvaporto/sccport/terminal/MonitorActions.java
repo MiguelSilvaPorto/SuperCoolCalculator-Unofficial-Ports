@@ -1,8 +1,8 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * Storage monitor drawer interaction and crafting monitor report adapted from Super Cool
- * Calculator 1.7.3 (MIT, XxRonaldxX), network/StorageMonitorBlock.java,
- * StorageMonitorBlockEntity.java (handOut, takeIn, watched key) and CraftingMonitorBlock.java.
+ * Storage/Calculator Monitor server interactions adapted from Super Cool Calculator 1.7.3 (MIT,
+ * XxRonaldxX), network/StorageMonitorBlock.java, StorageMonitorBlockEntity.java,
+ * CalculatorMonitorBlock.java, MonitorSlotGesture.java and SccEvents.onLeftClickMonitor.
  * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
 package io.github.miguelsilvaporto.sccport.terminal;
@@ -11,21 +11,60 @@ import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.ForgeFluidContainerAccess;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
 
-/** Server side actions of the Storage Monitor and Crafting Monitor panels. */
+/** Server side actions of the Storage, Calculator and Crafting Monitor panels. */
 public final class MonitorActions {
 
     private MonitorActions() {}
 
+    // ---------------------------------------------------------------------------------------
+    // Storage Monitor
+    // ---------------------------------------------------------------------------------------
+
+    /** Handles a right-click on the monitor at the position; clicks on a wall act on its master. */
+    public static boolean useStorage(World world, EntityPlayer player, int x, int y, int z, int side,
+        MonitorKind kind) {
+        if (world == null || player == null) {
+            return false;
+        }
+        if (world.isRemote) {
+            return true;
+        }
+        MonitorCell clicked = MonitorAccess.cellAt(world, x, y, z, side, MonitorKind.STORAGE);
+        if (clicked == null) {
+            return false;
+        }
+        MonitorCell master = MonitorAccess.masterCell(world, x, y, z, side);
+        if (master == null) {
+            master = clicked;
+        }
+        StorageMonitorState state = MonitorAccess.storageState(world, master);
+        if (state == null) {
+            return false;
+        }
+        return useStorage(world, player, state, master.x(), master.y(), master.z(), master.side(), null);
+    }
+
+    /** Compatibility entry point for a known state (used by older callers/tests). */
     public static boolean useStorage(World world, EntityPlayer player, StorageMonitorState state, int x, int y, int z,
         Runnable changed) {
+        return useStorage(world, player, state, x, y, z, -1, changed);
+    }
+
+    public static boolean useStorage(World world, EntityPlayer player, StorageMonitorState state, int x, int y, int z,
+        int side, Runnable changed) {
         if (world == null || player == null || state == null) {
             return false;
         }
@@ -33,103 +72,196 @@ public final class MonitorActions {
             return true;
         }
         NetworkView view = NetworkCache.view(world, x, y, z);
-        ItemStack held = player.getCurrentEquippedItem();
-        if (held == null) {
-            if (player.isSneaking()) {
-                if (state.hasWatched()) {
-                    state.clear();
-                    tell(player, "scc.msg.monitor.cleared");
-                    mark(changed);
-                } else {
-                    tell(player, "scc.msg.monitor.no_watch");
-                }
-                return true;
-            }
-            ItemStack watched = state.watched();
-            if (watched == null) {
-                tell(player, "scc.msg.monitor.no_watch");
-                return true;
-            }
-            ItemKey key = ItemKey.of(watched);
-            ItemStack taken = view == null || key == null ? null : view.extract(key, 1, false);
-            if (taken == null || taken.getItem() == null || taken.stackSize <= 0) {
-                tell(player, "scc.msg.monitor.empty", displayName(watched));
-                return true;
-            }
-            if (taken.stackSize > 1) {
-                taken.stackSize = 1;
-            }
-            give(player, taken);
-            tell(player, "scc.msg.monitor.taken", displayName(taken));
-            return true;
+        IInventory inventory = new PlayerMainInventory(player.inventory);
+        int heldSlot = player.inventory.currentItem;
+        ItemStack held = heldSlot >= 0 && heldSlot < inventory.getSizeInventory() ? inventory.getStackInSlot(heldSlot)
+            : null;
+        TerminalFluids fluids = view == null ? TerminalFluids.EMPTY : new NetworkFluids(view);
+        MonitorClicks.Result outcome;
+        if (held != null && held.getItem() != null) {
+            MonitorClicks.Result fluid = MonitorFluidActions.useHeldContainer(
+                ForgeFluidContainerAccess.INSTANCE,
+                fluids,
+                state,
+                inventory,
+                heldSlot);
+            outcome = fluid != null ? fluid
+                : MonitorClicks.withItem(view, state, inventory, heldSlot, player.isSneaking());
+        } else if (player.isSneaking()) {
+            outcome = MonitorClicks.emptyHand(view, state, inventory, true);
+        } else if (state.fluidMode()) {
+            outcome = MonitorFluidActions.fillBucketFromStorage(
+                ForgeFluidContainerAccess.INSTANCE,
+                fluids,
+                view,
+                state,
+                inventory,
+                new ItemStack(Items.bucket));
+        } else {
+            outcome = MonitorClicks.emptyHand(view, state, inventory, false);
         }
-        if (held.getItem() == null) {
-            return true;
+        applyResult(world, player, outcome, state, x, y, z, side, changed);
+        return true;
+    }
+
+    private static void applyResult(World world, EntityPlayer player, MonitorClicks.Result outcome,
+        StorageMonitorState state, int x, int y, int z, int side, Runnable changed) {
+        if (outcome == null) {
+            return;
         }
-        ItemStack prototype = held.copy();
-        prototype.stackSize = 1;
-        String name = displayName(held);
-        if (player.isSneaking()) {
-            ItemKey heldKey = ItemKey.of(held);
-            int stored = 0;
-            for (int slot = 0; slot < player.inventory.mainInventory.length; slot++) {
-                ItemStack stack = player.inventory.mainInventory[slot];
-                if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
-                    continue;
-                }
-                if (!heldKey.equals(ItemKey.of(stack))) {
-                    continue;
-                }
-                ItemStack remainder = view == null ? stack.copy() : view.insert(stack.copy(), false);
-                int accepted = stack.stackSize - (remainder == null ? 0 : remainder.stackSize);
-                if (accepted <= 0) {
-                    continue;
-                }
-                stored += accepted;
-                if (remainder == null || remainder.stackSize <= 0 || remainder.getItem() == null) {
-                    player.inventory.setInventorySlotContents(slot, null);
-                } else {
-                    remainder.stackSize = Math.max(0, stack.stackSize - accepted);
-                    player.inventory.setInventorySlotContents(slot, remainder.stackSize <= 0 ? null : remainder);
-                }
-            }
-            if (stored > 0) {
-                if (!state.hasWatched()) {
-                    state.setWatched(prototype);
-                    mark(changed);
-                }
-                player.inventory.markDirty();
-                updateHeld(player);
-                tell(player, "scc.msg.monitor.stored", Integer.valueOf(stored), name);
-            } else {
-                tell(player, "scc.msg.monitor.full", name);
-            }
-            return true;
+        if (outcome.getOverflow() != null && outcome.getOverflow()
+            .getItem() != null && outcome.getOverflow().stackSize > 0) {
+            player.dropPlayerItemWithRandomChoice(outcome.getOverflow(), false);
         }
-        ItemStack inserted = view == null ? held.copy() : view.insert(held.copy(), false);
-        int accepted = held.stackSize - (inserted == null ? 0 : inserted.stackSize);
-        if (accepted > 0) {
-            if (inserted == null || inserted.stackSize <= 0 || inserted.getItem() == null) {
-                player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
-            } else {
-                player.inventory.setInventorySlotContents(player.inventory.currentItem, inserted);
-            }
-            if (!state.hasWatched()) {
-                state.setWatched(prototype);
-                mark(changed);
-            }
+        if (outcome.isChanged()) {
             player.inventory.markDirty();
             updateHeld(player);
-            if (inserted == null || inserted.stackSize <= 0) {
-                tell(player, "scc.msg.monitor.stored", Integer.valueOf(accepted), name);
-            } else {
-                tell(player, "scc.msg.monitor.stored_part", Integer.valueOf(accepted), name);
+        }
+        if (outcome.getMessageKey() != null) {
+            tell(player, outcome.getMessageKey(), outcome.getMessageArgs());
+        }
+        if (player instanceof EntityPlayerMP) {
+            if (outcome.getSound() == MonitorClicks.Sound.STORED) {
+                TerminalSounds.itemStored((EntityPlayerMP) player);
+            } else if (outcome.getSound() == MonitorClicks.Sound.TAKEN) {
+                TerminalSounds.itemTaken((EntityPlayerMP) player);
             }
-        } else {
-            tell(player, "scc.msg.monitor.full", name);
+        }
+        MonitorSync.note(state);
+        MonitorSync.flush(world, x, y, z, side, MonitorKind.STORAGE, state.displayTag(), state.syncTracker());
+        if (outcome.isChanged()) {
+            mark(changed);
+        }
+    }
+
+    /** Left click (not sneaking): take a stack or fill a bucket; the caller cancels the block hit. */
+    public static boolean leftClickStorage(World world, EntityPlayer player, int x, int y, int z, int side) {
+        if (world == null || player == null || world.isRemote) {
+            return false;
+        }
+        MonitorCell master = MonitorAccess.masterCell(world, x, y, z, side);
+        if (master == null) {
+            master = MonitorAccess.cellAt(world, x, y, z, side, MonitorKind.STORAGE);
+        }
+        if (master == null) {
+            return false;
+        }
+        StorageMonitorState state = MonitorAccess.storageState(world, master);
+        if (state == null || !state.hasWatch()) {
+            return false;
+        }
+        NetworkView view = NetworkCache.view(world, master.x(), master.y(), master.z());
+        IInventory inventory = new PlayerMainInventory(player.inventory);
+        TerminalFluids fluids = view == null ? TerminalFluids.EMPTY : new NetworkFluids(view);
+        MonitorClicks.Result outcome = state.fluidMode()
+            ? MonitorFluidActions.fillBucketFromStorage(
+                ForgeFluidContainerAccess.INSTANCE,
+                fluids,
+                view,
+                state,
+                inventory,
+                new ItemStack(Items.bucket))
+            : MonitorClicks.leftClick(view, state, inventory);
+        applyResult(world, player, outcome, state, master.x(), master.y(), master.z(), master.side(), null);
+        return true;
+    }
+
+    public static boolean leftClickStorage(World world, EntityPlayer player, int x, int y, int z) {
+        return leftClickStorage(world, player, x, y, z, -1);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Calculator Monitor
+    // ---------------------------------------------------------------------------------------
+
+    public static boolean useCalculator(World world, EntityPlayer player, int x, int y, int z, int side) {
+        if (world == null || player == null) {
+            return false;
+        }
+        if (world.isRemote) {
+            return true;
+        }
+        MonitorCell clicked = MonitorAccess.cellAt(world, x, y, z, side, MonitorKind.CALCULATOR);
+        if (clicked == null) {
+            return false;
+        }
+        MonitorCell master = MonitorAccess.masterCell(world, x, y, z, side);
+        if (master == null) {
+            master = clicked;
+        }
+        CalculatorMonitorState state = MonitorAccess.calculatorState(world, master);
+        if (state == null) {
+            return false;
+        }
+        if (player.isSneaking()) {
+            MonitorSlotGesture.cycle(state, world, master.x(), master.y(), master.z(), player);
+            MonitorAccess.markDirty(world, master);
+            MonitorSync.note(state);
+            MonitorSync.flush(
+                world,
+                master.x(),
+                master.y(),
+                master.z(),
+                master.side(),
+                MonitorKind.CALCULATOR,
+                state.displayTag(),
+                state.syncTracker());
+            return true;
+        }
+        int guiId = side >= 0 ? TerminalGuiHandler.GUI_CALCULATOR_MONITOR_BASE + side
+            : TerminalGuiHandler.GUI_CALCULATOR_MONITOR;
+        player.openGui(TerminalMod.instance, guiId, world, x, y, z);
+        return true;
+    }
+
+    /** Network report requested by the Calculator Monitor window button. */
+    public static boolean reportCalculator(World world, EntityPlayer player, int x, int y, int z, int side) {
+        if (world == null || player == null || world.isRemote) {
+            return false;
+        }
+        MonitorCell master = MonitorAccess.masterCell(world, x, y, z, side);
+        if (master == null) {
+            return false;
+        }
+        CalculatorMonitorState state = MonitorAccess.calculatorState(world, master);
+        if (state == null) {
+            return false;
+        }
+        NetworkView view = NetworkCache.view(world, master.x(), master.y(), master.z());
+        int nodes = view == null ? 0 : view.nodeCount();
+        int connectors = view == null ? 0
+            : view.storages()
+                .size();
+        int asleep = view == null ? 0
+            : view.asleep()
+                .size();
+        java.util.List<CalculatorMonitorReport.Entry> entries = CalculatorMonitorReport.parse(state.report());
+        tell(
+            player,
+            "scc.msg.monitor.calculator_report",
+            "Network report: %s network blocks, %s connectors, %s calculators, %s asleep.",
+            Integer.valueOf(nodes),
+            Integer.valueOf(connectors),
+            Integer.valueOf(entries.size()),
+            Integer.valueOf(asleep));
+        for (CalculatorMonitorReport.Entry entry : entries) {
+            tell(
+                player,
+                "scc.msg.monitor.calculator_entry",
+                "%s at %s - %s, load %s%%, tier %s",
+                entry.machine()
+                    .isEmpty() ? entry.block() : entry.machine(),
+                entry.where(),
+                entry.status(),
+                Integer.valueOf(entry.load()),
+                entry.tier());
         }
         return true;
     }
+
+    // ---------------------------------------------------------------------------------------
+    // Crafting Monitor (another task owns the job list; this keeps the stock report working)
+    // ---------------------------------------------------------------------------------------
 
     /** Crafting Monitor report: live network stock summary (craft jobs are outside this port). */
     public static boolean report(World world, EntityPlayer player, int x, int y, int z) {
@@ -177,24 +309,9 @@ public final class MonitorActions {
     }
 
     private static void tell(EntityPlayer player, String key, Object... args) {
-        player.addChatMessage(new ChatComponentTranslation(key, args));
-    }
-
-    private static String displayName(ItemStack stack) {
-        if (stack == null || stack.getItem() == null) {
-            return "";
-        }
-        return stack.getDisplayName();
-    }
-
-    private static void give(EntityPlayer player, ItemStack stack) {
-        if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
+        if (key == null) {
             return;
         }
-        if (!player.inventory.addItemStackToInventory(stack)) {
-            player.dropPlayerItemWithRandomChoice(stack, false);
-        }
-        player.inventory.markDirty();
-        updateHeld(player);
+        player.addChatMessage(new ChatComponentTranslation(key, args));
     }
 }

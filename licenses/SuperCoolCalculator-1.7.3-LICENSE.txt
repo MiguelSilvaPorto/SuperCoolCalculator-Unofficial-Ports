@@ -629,3 +629,38 @@ Java adapted (MIT, XxRonaldxX):
      monitor interaction texts adjusted to the port's implemented drawer behavior; the
      crafting monitor recipe uses the port's Crafting Terminal because the 1.7.3
      calculation crafter is not part of this port)
+
+Monitor screens (Storage, Calculator and wall joining; Crafting Monitor face left to its task):
+Textures copied (to assets/scc_unofficial/textures/blocks/):
+  x/assets/scc/textures/block/calculator_monitor_{front,back,side,top}.png
+Java adapted (MIT, XxRonaldxX):
+  de/scc/calculator/network/StorageMonitorBlockEntity.java, StorageMonitorBlock.java,
+    CalculatorMonitorBlockEntity.java, CalculatorMonitorBlock.java,
+    CalculatorMonitorMenu.java, MonitorWalls.java, MonitorSlots.java,
+    MonitorSlotGesture.java, Flash.java, Glide.java, SccEvents.java (left click gesture)
+  de/scc/calculator/client/StorageMonitorRenderer.java,
+    CalculatorMonitorRenderer.java, MonitorScreen.java, PanelPose.java,
+    client/screen/CalculatorMonitorScreen.java, SccButton.java, SccContainerScreen.java,
+    SccGui.java (number/color/row/scroll helpers)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/
+     MonitorKind.java, MonitorFlash.java, MonitorGlide.java, MonitorSyncTracker.java,
+     MonitorReach.java, MonitorNumbers.java, MonitorCell.java, MonitorWallSync.java,
+     MonitorAccess.java, MonitorWalls.java, MonitorSlots.java, MonitorSlotGesture.java,
+     MonitorLoads.java, CalculatorMonitorState.java, MonitorCalculator.java,
+     CalculatorMonitorReport.java, ContainerCalculatorMonitor.java, MonitorSync.java,
+     MonitorServer.java, MonitorClicks.java, MonitorFluidActions.java, MonitorEvents.java,
+     MonitorTerminalText.java, StorageMonitorState.java, MonitorActions.java,
+     network/MonitorSyncMessage.java, MonitorSyncHandler.java,
+     MonitorReportRequestMessage.java, MonitorReportRequestHandler.java,
+     client/MonitorDraw.java, StorageMonitorRenderer.java, CalculatorMonitorRenderer.java,
+     MonitorTileRenderer.java, CableMonitorRenderer.java, GuiCalculatorMonitor.java,
+     client/SccButton.java (wide icon + label rule), TerminalPanelState.java (calculator
+     panel kind), TileEntityMonitor.java, BlockMonitor.java, ItemMonitor.java,
+     TerminalMod.java, TerminalGuiHandler.java, TerminalCommonProxy.java,
+     TerminalClientProxy.java, network/CraftingTerminalNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/
+     BlockIcons.java, BlockCable.java, TileEntityCable.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/CableRenderer.java
+  -> versions/1.7.10/src/main/resources/assets/scc_terminals/lang/en_US.lang and pt_BR.lang
+     (calculator monitor, fluid monitor messages and monitor tooltips; reserved counts and
+     item/fluid gestures follow this port's storage network)

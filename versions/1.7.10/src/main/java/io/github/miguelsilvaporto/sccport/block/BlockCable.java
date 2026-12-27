@@ -23,6 +23,7 @@ import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingDrops;
 import io.github.miguelsilvaporto.sccport.terminal.MonitorActions;
+import io.github.miguelsilvaporto.sccport.terminal.MonitorKind;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalMod;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 
@@ -176,6 +177,8 @@ public class BlockCable extends BlockContainer {
                 return new ItemStack(TerminalMod.storageMonitor, 1, 0);
             case TerminalPanelState.KIND_CRAFTING_MONITOR:
                 return new ItemStack(TerminalMod.craftingMonitor, 1, 0);
+            case TerminalPanelState.KIND_CALCULATOR_MONITOR:
+                return new ItemStack(TerminalMod.calculatorMonitor, 1, 0);
             default:
                 return new ItemStack(TerminalMod.wallTerminal, 1, 0);
         }
@@ -232,13 +235,9 @@ public class BlockCable extends BlockContainer {
             } else if (cable.getPanel(part) != null) {
                 TerminalPanelState panel = cable.getPanel(part);
                 if (panel.storageMonitor()) {
-                    MonitorActions.useStorage(world, player, panel.monitorState(), x, y, z, new Runnable() {
-
-                        @Override
-                        public void run() {
-                            cable.markPartChanged();
-                        }
-                    });
+                    MonitorActions.useStorage(world, player, x, y, z, part, MonitorKind.STORAGE);
+                } else if (panel.calculatorMonitor()) {
+                    MonitorActions.useCalculator(world, player, x, y, z, part);
                 } else if (panel.craftingMonitor()) {
                     MonitorActions.report(world, player, x, y, z);
                 } else if (panel.crafting()) {

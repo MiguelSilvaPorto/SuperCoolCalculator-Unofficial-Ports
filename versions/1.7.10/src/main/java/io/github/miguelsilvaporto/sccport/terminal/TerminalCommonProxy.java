@@ -8,6 +8,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.MonitorSyncMessage;
 
 public class TerminalCommonProxy {
 
@@ -18,4 +19,6 @@ public class TerminalCommonProxy {
     }
 
     public void handleCraftingGridSync(CraftingGridSyncMessage message) {}
+
+    public void handleMonitorSync(MonitorSyncMessage message) {}
 }
