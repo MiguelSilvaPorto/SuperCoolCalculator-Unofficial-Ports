@@ -21,12 +21,13 @@ official release later.
 
 Every version follows the same steps. A step is done when it works in single player and on a server.
 
-1. **Storage network:** joins connected chests into one storage.
+1. **Storage network:** joins connected chests into one storage, up to 4096 blocks like the original.
 2. **Terminal:** search, store and take items.
-3. **Autocrafting:** crafting table recipes, using the items in the network.
-4. **Calculator:** shows the base materials an item costs.
+3. **Wireless link:** a transmitter and a receiver join networks that are far apart or in another dimension.
+4. **Autocrafting:** crafting table recipes, using the items in the network.
+5. **Calculator:** shows the base materials an item costs.
 
-Later, and only if the four steps above work well: fluids, wireless terminals, machine recipes.
+Later, and only if the five steps above work well: fluids, wireless terminals, machine recipes.
 
 **Not planned:** Star Forge and star tiers, Sky Harvester, armor and tools, and the integrations with mods that
 only exist in newer versions.
