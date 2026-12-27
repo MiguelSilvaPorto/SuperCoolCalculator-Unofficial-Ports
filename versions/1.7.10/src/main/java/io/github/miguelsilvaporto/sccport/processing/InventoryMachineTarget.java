@@ -17,7 +17,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidTankInfo;
+import net.minecraftforge.fluids.IFluidHandler;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
@@ -57,13 +62,20 @@ public class InventoryMachineTarget implements MachineTarget {
     private BusyCheck busyCheck;
     private RunningCheck runningCheck;
     private ToolsCheck toolsCheck;
+    protected final ForgeDirection fluidSide;
 
     public InventoryMachineTarget(Object host, String id, String machineType, IInventory inventory, int[] inputSlots,
         int[] toolSlots, int[] outputSlots) {
+        this(host, id, machineType, inventory, inputSlots, toolSlots, outputSlots, ForgeDirection.UNKNOWN);
+    }
+
+    public InventoryMachineTarget(Object host, String id, String machineType, IInventory inventory, int[] inputSlots,
+        int[] toolSlots, int[] outputSlots, ForgeDirection fluidSide) {
         if (inventory == null) {
             throw new IllegalArgumentException("inventory");
         }
         this.host = host == null ? inventory : host;
+        this.fluidSide = fluidSide == null ? ForgeDirection.UNKNOWN : fluidSide;
         this.id = id == null ? "" : id;
         this.machineType = machineType == null ? TaughtRecipe.ANY_MACHINE : machineType;
         this.inventory = inventory;
@@ -380,6 +392,87 @@ public class InventoryMachineTarget implements MachineTarget {
             }
         }
         return removed;
+    }
+
+    protected IFluidHandler fluidHandler() {
+        return host instanceof IFluidHandler ? (IFluidHandler) host : null;
+    }
+
+    @Override
+    public boolean acceptsFluids() {
+        return fluidHandler() != null;
+    }
+
+    @Override
+    public int countFluid(FluidKey key) {
+        if (key == null) {
+            return 0;
+        }
+        IFluidHandler handler = fluidHandler();
+        if (handler == null) {
+            return 0;
+        }
+        try {
+            FluidTankInfo[] tanks = handler.getTankInfo(fluidSide);
+            if (tanks == null) {
+                return 0;
+            }
+            int count = 0;
+            for (FluidTankInfo tank : tanks) {
+                if (tank == null || tank.fluid == null || tank.fluid.getFluid() == null) {
+                    continue;
+                }
+                if (tank.fluid.getFluid() == key.getFluid()
+                    && sameTag(tank.fluid, key)) {
+                    count += Math.max(0, tank.fluid.amount);
+                }
+            }
+            return count;
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    @Override
+    public int insertFluid(FluidKey key, int amount) {
+        if (key == null || amount <= 0) {
+            return 0;
+        }
+        IFluidHandler handler = fluidHandler();
+        if (handler == null) {
+            return 0;
+        }
+        try {
+            int accepted = handler.fill(fluidSide, key.toFluidStack(amount), true);
+            return Math.max(0, Math.min(amount, accepted));
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    @Override
+    public int takeFluid(FluidKey key, int amount) {
+        if (key == null || amount <= 0) {
+            return 0;
+        }
+        IFluidHandler handler = fluidHandler();
+        if (handler == null) {
+            return 0;
+        }
+        try {
+            FluidStack drained = handler.drain(fluidSide, key.toFluidStack(amount), true);
+            return drained == null ? 0 : Math.max(0, Math.min(amount, drained.amount));
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    private static boolean sameTag(FluidStack stack, FluidKey key) {
+        if (key.getTag() == null) {
+            return stack.tag == null;
+        }
+        return key.getTag()
+            .equals(stack.tag);
     }
 
     @Override

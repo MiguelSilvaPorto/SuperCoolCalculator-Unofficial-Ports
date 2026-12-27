@@ -8,6 +8,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityFurnace;
+import net.minecraftforge.common.util.ForgeDirection;
 
 /** Factory from a live tile entity to a {@link MachineTarget}. */
 public final class MachineTargets {
@@ -30,6 +31,11 @@ public final class MachineTargets {
      * match taught recipes for plain inventories; null becomes any machine.
      */
     public static MachineTarget wrap(TileEntity tile, String id, String blockName) {
+        return wrap(tile, id, blockName, ForgeDirection.UNKNOWN);
+    }
+
+    /** Same as {@link #wrap(TileEntity, String, String)} with the face the calculator touches. */
+    public static MachineTarget wrap(TileEntity tile, String id, String blockName, ForgeDirection side) {
         if (tile == null) {
             return null;
         }
@@ -71,7 +77,15 @@ public final class MachineTargets {
             }
             String type = blockName == null || blockName.trim()
                 .isEmpty() ? TaughtRecipe.ANY_MACHINE : blockName;
-            return new InventoryMachineTarget(tile, id, type, inventory, inputs, new int[0], new int[] { size - 1 });
+            return new InventoryMachineTarget(
+                tile,
+                id,
+                type,
+                inventory,
+                inputs,
+                new int[0],
+                new int[] { size - 1 },
+                side);
         }
         return null;
     }

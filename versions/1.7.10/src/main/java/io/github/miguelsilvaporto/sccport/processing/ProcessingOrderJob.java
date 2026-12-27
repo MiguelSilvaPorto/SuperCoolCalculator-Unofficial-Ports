@@ -446,6 +446,7 @@ public final class ProcessingOrderJob {
         if (host == null) {
             return;
         }
+        engine.setFluidStore(host.fluids());
         if (state == State.RETURNING) {
             flush(host);
             return;

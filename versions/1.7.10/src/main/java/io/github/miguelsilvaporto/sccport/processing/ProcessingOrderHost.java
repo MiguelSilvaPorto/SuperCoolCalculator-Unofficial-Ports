@@ -7,6 +7,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.List;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
 /** Everything a {@link ProcessingOrderJob} needs from the world, without depending on it. */
@@ -36,6 +37,11 @@ public interface ProcessingOrderHost {
 
     /** Network storage at the anchor; may be null while a chunk is not loaded. */
     ItemStore storage();
+
+    /** Network fluid storage for machine recipes with fluids; empty when there is none. */
+    default FluidStore fluids() {
+        return FluidStore.empty();
+    }
 
     /** Calculators with a machine in front, refreshed on each tick. */
     List<MachineSlot> machines();

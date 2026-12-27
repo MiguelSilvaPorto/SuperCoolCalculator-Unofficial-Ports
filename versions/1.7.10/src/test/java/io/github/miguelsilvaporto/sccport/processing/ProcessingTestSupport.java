@@ -15,6 +15,7 @@ import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.util.RegistrySimple;
 
 import cpw.mods.fml.common.registry.RegistryDelegate;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
@@ -176,6 +177,9 @@ final class ProcessingTestSupport {
         final Map<ItemKey, Integer> tools = new LinkedHashMap<ItemKey, Integer>();
         final Map<ItemKey, Integer> inputs = new LinkedHashMap<ItemKey, Integer>();
         final Map<ItemKey, Integer> outputs = new LinkedHashMap<ItemKey, Integer>();
+        final Map<FluidKey, Integer> fluids = new LinkedHashMap<FluidKey, Integer>();
+        boolean acceptFluids = true;
+        int fluidCapacity = 100000;
         final List<String> events = new ArrayList<String>();
         TaughtRecipe activeRecipe;
         ItemKey extraOutputKey;
@@ -233,6 +237,12 @@ final class ProcessingTestSupport {
                     return false;
                 }
             }
+            for (RecipeFluid fluid : activeRecipe.fluidIngredients()) {
+                Integer have = fluids.get(fluid.fluid());
+                if (have == null || have.intValue() < fluid.amount()) {
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -245,6 +255,9 @@ final class ProcessingTestSupport {
                     entry.getKey(),
                     entry.getValue()
                         .intValue());
+            }
+            for (RecipeFluid fluid : activeRecipe.fluidIngredients()) {
+                removeFluid(fluid.fluid(), fluid.amount());
             }
             add(outputs, activeRecipe.output(), activeRecipe.outputCount());
             if (extraOutputKey != null && extraOutputCount > 0) {
@@ -269,6 +282,18 @@ final class ProcessingTestSupport {
                 map.put(key, Integer.valueOf(have - taken));
             } else {
                 map.remove(key);
+            }
+            return taken;
+        }
+
+        private int removeFluid(FluidKey key, int amount) {
+            Integer current = fluids.get(key);
+            int have = current == null ? 0 : current.intValue();
+            int taken = Math.min(have, amount);
+            if (have - taken > 0) {
+                fluids.put(key, Integer.valueOf(have - taken));
+            } else {
+                fluids.remove(key);
             }
             return taken;
         }
@@ -421,6 +446,43 @@ final class ProcessingTestSupport {
                 return 0;
             }
             return remove(outputs, key, count);
+        }
+
+        @Override
+        public boolean acceptsFluids() {
+            return acceptFluids;
+        }
+
+        @Override
+        public int countFluid(FluidKey key) {
+            Integer count = fluids.get(key);
+            return count == null ? 0 : count.intValue();
+        }
+
+        @Override
+        public int insertFluid(FluidKey key, int amount) {
+            if (!available || !acceptFluids || amount <= 0) {
+                return 0;
+            }
+            int total = 0;
+            for (Integer value : fluids.values()) {
+                total += value == null ? 0 : value.intValue();
+            }
+            int room = Math.max(0, fluidCapacity - total);
+            int accepted = Math.min(amount, room);
+            if (accepted > 0) {
+                Integer current = fluids.get(key);
+                fluids.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + accepted));
+            }
+            return accepted;
+        }
+
+        @Override
+        public int takeFluid(FluidKey key, int amount) {
+            if (amount <= 0 || (!available && !keepContentsWhenGone)) {
+                return 0;
+            }
+            return removeFluid(key, amount);
         }
 
         @Override

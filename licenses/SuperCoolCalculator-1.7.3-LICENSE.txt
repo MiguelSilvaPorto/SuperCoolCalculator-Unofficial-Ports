@@ -660,3 +660,16 @@ Java adapted (MIT, XxRonaldxX):
      monitor interaction texts adjusted to the port's implemented drawer behavior; the
      crafting monitor recipe uses the port's Crafting Terminal because the 1.7.3
      calculation crafter is not part of this port)
+Own recipes, modules and wall forms of the Processing Calculator (1.7.10 port):
+- de/scc/calculator/network/CustomRecipe.java, network/CustomRecipePayload.java,
+  network/ProcessorModules.java, network/CustomProcessingCalculatorBlockEntity.java,
+  network/WallProcessingCalculatorBlock.java, client/screen/CustomRecipeScreen.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/
+     CustomRecipeDraft.java, CustomRecipeMessage.java, CustomRecipeValidator.java,
+     ProcessingModuleItem.java, ProcessingModules.java, ProcessingMod.java,
+     ProcessingGuiHandler.java, CustomRecipeMenu.java, RecipeFluid.java, RecipeByproduct.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/
+     CustomRecipeScreen.java, NeiCustomRecipeBridge.java, NeiCustomRecipeAdapter.java
+  -> versions/1.7.10/src/main/resources/assets/scc_processing/lang/en_US.lang and pt_BR.lang
+     (own-recipe editor, module and tab texts in the port's own wording; by-product chance is a
+     documented 1.7.10 extension of this port)

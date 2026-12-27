@@ -24,10 +24,14 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
@@ -42,7 +46,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
 
     private final RecipeBook book = new RecipeBook();
     private final ProcessingSettings settings = new ProcessingSettings();
-    private final ItemStore networkStore = new NetworkStore();
+    private final NetworkStore networkStore = new NetworkStore();
     private final ProcessingEngine engine = new ProcessingEngine(networkStore);
 
     private SccTier tier = SccTier.BASIC;
@@ -66,6 +70,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
 
     public TileEntityProcessingCalculator(SccTier tier) {
         this.tier = tier == null ? SccTier.BASIC : tier;
+        engine.setFluidStore(networkStore);
     }
 
     public SccTier tier() {
@@ -184,7 +189,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
     // Machine in front and network storage
     // ---------------------------------------------------------------------------------------------
 
-    private final class NetworkStore implements ItemStore {
+    private final class NetworkStore implements ItemStore, FluidStore {
 
         private NetworkView view() {
             if (worldObj == null || worldObj.isRemote) {
@@ -194,6 +199,49 @@ public class TileEntityProcessingCalculator extends TileEntity {
                 return NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
             } catch (Throwable ignored) {
                 return null;
+            }
+        }
+
+        @Override
+        public long getAmount(FluidKey fluid) {
+            NetworkView current = view();
+            if (current == null || fluid == null) {
+                return 0L;
+            }
+            try {
+                Long amount = new NetworkFluids(current).list()
+                    .get(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()));
+                return amount == null ? 0L : amount.longValue();
+            } catch (Throwable ignored) {
+                return 0L;
+            }
+        }
+
+        @Override
+        public long drain(FluidKey fluid, long amount, boolean simulate) {
+            NetworkView current = view();
+            if (current == null || fluid == null || amount <= 0L) {
+                return 0L;
+            }
+            try {
+                return new NetworkFluids(current)
+                    .drain(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()), amount, simulate);
+            } catch (Throwable ignored) {
+                return 0L;
+            }
+        }
+
+        @Override
+        public long fill(FluidKey fluid, long amount, boolean simulate) {
+            NetworkView current = view();
+            if (current == null || fluid == null || amount <= 0L) {
+                return 0L;
+            }
+            try {
+                return new NetworkFluids(current)
+                    .fill(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()), amount, simulate);
+            } catch (Throwable ignored) {
+                return 0L;
             }
         }
 
@@ -286,7 +334,9 @@ public class TileEntityProcessingCalculator extends TileEntity {
                     new int[0],
                     new int[] { size - 1 });
             }
-            return MachineTargets.wrap(tile, id, blockName);
+            ForgeDirection side = ForgeDirection.getOrientation(facing())
+                .getOpposite();
+            return MachineTargets.wrap(tile, id, blockName, side);
         } catch (Throwable ignored) {
             return null;
         }
@@ -399,6 +449,62 @@ public class TileEntityProcessingCalculator extends TileEntity {
         syncRevision++;
         wake();
         markDirty();
+    }
+
+    public boolean patternModule() {
+        return settings.patternModule();
+    }
+
+    public boolean installModule(int bit) {
+        if (!settings.installModule(bit)) {
+            return false;
+        }
+        syncRevision++;
+        wake();
+        markDirty();
+        return true;
+    }
+
+    public boolean removeModule(int bit) {
+        if (!settings.removeModule(bit)) {
+            return false;
+        }
+        syncRevision++;
+        wake();
+        markDirty();
+        return true;
+    }
+
+    public boolean customOnly() {
+        return patternModule() && !settings.alsoJei() && book.hasUsable(tier);
+    }
+
+    /**
+     * Validates and stores one own recipe from a client payload (or deletes it when the tag is
+     * empty). Requires the Custom Pattern Module.
+     */
+    public boolean saveCustomRecipe(int slot, NBTTagCompound tag) {
+        if (!patternModule() || !CustomRecipeValidator.validSlot(tier, slot)) {
+            return false;
+        }
+        if (tag == null || tag.hasNoTags()) {
+            if (!book.remove(tier, slot)) {
+                return false;
+            }
+            syncRevision++;
+            wake();
+            markDirty();
+            return true;
+        }
+        TaughtRecipe recipe = CustomRecipeValidator.sanitize(tag, tier, slot, targetMachineType());
+        if (recipe == null) {
+            return false;
+        }
+        book.set(tier, slot, recipe);
+        syncRevision++;
+        wake();
+        markDirty();
+        return true;
     }
 
     public void markSettingsChanged() {

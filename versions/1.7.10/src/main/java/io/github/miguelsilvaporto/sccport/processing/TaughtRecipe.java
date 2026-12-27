@@ -33,11 +33,20 @@ public final class TaughtRecipe {
     private final String id;
     private final String machineType;
     private final List<RecipeIngredient> ingredients;
+    private final List<RecipeFluid> fluidIngredients;
+    private final List<RecipeByproduct> byproducts;
+    private final boolean reversed;
     private final ItemKey output;
     private final int outputCount;
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients) {
+        this(id, machineType, output, outputCount, ingredients, null, null, false);
+    }
+
+    public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients,
+        List<RecipeByproduct> byproducts, boolean reversed) {
         if (id == null || id.trim()
             .isEmpty()) {
             id = "recipe";
@@ -48,20 +57,43 @@ public final class TaughtRecipe {
         if (outputCount <= 0) {
             throw new IllegalArgumentException("recipe output count");
         }
-        if (ingredients == null || ingredients.isEmpty()) {
+        List<RecipeIngredient> copy = new ArrayList<RecipeIngredient>();
+        if (ingredients != null) {
+            for (RecipeIngredient ingredient : ingredients) {
+                if (ingredient == null) {
+                    throw new IllegalArgumentException("recipe ingredient");
+                }
+                copy.add(ingredient);
+            }
+        }
+        List<RecipeFluid> fluidCopy = new ArrayList<RecipeFluid>();
+        if (fluidIngredients != null) {
+            for (RecipeFluid fluid : fluidIngredients) {
+                if (fluid == null) {
+                    throw new IllegalArgumentException("recipe fluid");
+                }
+                fluidCopy.add(fluid);
+            }
+        }
+        if (copy.isEmpty() && fluidCopy.isEmpty()) {
             throw new IllegalArgumentException("recipe needs at least one ingredient");
         }
-        List<RecipeIngredient> copy = new ArrayList<RecipeIngredient>(ingredients.size());
-        for (RecipeIngredient ingredient : ingredients) {
-            if (ingredient == null) {
-                throw new IllegalArgumentException("recipe ingredient");
+        List<RecipeByproduct> byproductCopy = new ArrayList<RecipeByproduct>();
+        if (byproducts != null) {
+            for (RecipeByproduct byproduct : byproducts) {
+                if (byproduct == null) {
+                    throw new IllegalArgumentException("recipe byproduct");
+                }
+                byproductCopy.add(byproduct);
             }
-            copy.add(ingredient);
         }
         this.id = id;
         this.machineType = machineType == null || machineType.trim()
             .isEmpty() ? ANY_MACHINE : machineType.trim();
         this.ingredients = Collections.unmodifiableList(copy);
+        this.fluidIngredients = Collections.unmodifiableList(fluidCopy);
+        this.byproducts = Collections.unmodifiableList(byproductCopy);
+        this.reversed = reversed;
         this.output = output;
         this.outputCount = outputCount;
     }
@@ -95,6 +127,21 @@ public final class TaughtRecipe {
 
     public List<RecipeIngredient> ingredients() {
         return ingredients;
+    }
+
+    /** Fluid ingredients consumed once per run (at most two in a player-taught recipe). */
+    public List<RecipeFluid> fluidIngredients() {
+        return fluidIngredients;
+    }
+
+    /** Extra results of a player-taught recipe; collected when present, never promised in plans. */
+    public List<RecipeByproduct> byproducts() {
+        return byproducts;
+    }
+
+    /** True when a player-taught recipe asks for reversed item insertion. */
+    public boolean reversed() {
+        return reversed;
     }
 
     /** Consumed ingredients merged by item key, preserving the recipe order. */

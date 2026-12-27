@@ -122,10 +122,12 @@ public final class NetworkMachines {
                 }
                 TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;
                 info.calculators.add(new Position(site.x(), site.y(), site.z()));
-                for (TaughtRecipe recipe : calculator.recipeBook()
-                    .all(calculator.tier())) {
-                    if (recipe != null) {
-                        info.taught.add(recipe);
+                if (calculator.patternModule()) {
+                    for (TaughtRecipe recipe : calculator.recipeBook()
+                        .all(calculator.tier())) {
+                        if (recipe != null && recipe.usable()) {
+                            info.taught.add(recipe);
+                        }
                     }
                 }
                 MachineTarget target = calculator.machineInFront();
@@ -133,7 +135,7 @@ public final class NetworkMachines {
                     try {
                         if (target.available()) {
                             String type = target.machineType();
-                            if (type != null && !type.isEmpty()) {
+                            if (type != null && !type.isEmpty() && !calculator.customOnly()) {
                                 info.machineTypes.add(type);
                             }
                             List<ItemKey> tools = target.heldTools();

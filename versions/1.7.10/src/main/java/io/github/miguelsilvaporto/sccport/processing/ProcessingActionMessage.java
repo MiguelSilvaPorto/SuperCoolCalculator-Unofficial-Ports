@@ -28,6 +28,11 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int REMOVE_RECIPE = 9;
     public static final int START_RECIPE = 10;
     public static final int CANCEL_TASK = 11;
+    public static final int OPEN_CUSTOM_EDITOR = 12;
+    public static final int TOGGLE_OWN_BOOK = 13;
+    public static final int TOGGLE_ALSO_JEI = 14;
+    public static final int INSTALL_MODULE = 15;
+    public static final int REMOVE_MODULE = 16;
 
     private int x;
     private int y;
@@ -182,10 +187,25 @@ public final class ProcessingActionMessage implements IMessage {
             case CANCEL_TASK:
                 changed = tile.cancelTask();
                 break;
+            case TOGGLE_OWN_BOOK:
+                settings.setOwnBook(!settings.ownBook());
+                changed = true;
+                break;
+            case TOGGLE_ALSO_JEI:
+                settings.setAlsoJei(!settings.alsoJei());
+                changed = true;
+                break;
+            case INSTALL_MODULE:
+                changed = tile.installModule(a);
+                break;
+            case REMOVE_MODULE:
+                changed = tile.removeModule(a);
+                break;
             default:
                 return false;
         }
-        if (changed && action != REMOVE_RECIPE && action != START_RECIPE && action != CANCEL_TASK) {
+        if (changed && action != REMOVE_RECIPE && action != START_RECIPE && action != CANCEL_TASK
+            && action != INSTALL_MODULE && action != REMOVE_MODULE) {
             tile.markSettingsChanged();
         }
         return changed;
@@ -228,8 +248,39 @@ public final class ProcessingActionMessage implements IMessage {
                     return null;
                 }
                 TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;
-                boolean changed;
-                if (message.action == CANCEL_TASK && calculator.hasExternalTask()) {
+                boolean changed = false;
+                if (message.action == OPEN_CUSTOM_EDITOR) {
+                    if (calculator.patternModule()
+                        && CustomRecipeValidator.validSlot(calculator.tier(), message.a)) {
+                        ProcessingNetwork.sendSync(player, calculator);
+                        player.openGui(
+                            ProcessingMod.instance,
+                            ProcessingMod.GUI_CUSTOM_RECIPE,
+                            world,
+                            message.x,
+                            message.y,
+                            message.z);
+                    }
+                    return null;
+                }
+                if (message.action == INSTALL_MODULE) {
+                    if (ProcessingModules.isRegistered(message.a)) {
+                        boolean had = calculator.settings()
+                            .hasModule(message.a);
+                        if (!had && ProcessingModules.takeFromPlayer(player, message.a)) {
+                            changed = calculator.installModule(message.a);
+                        }
+                    }
+                } else if (message.action == REMOVE_MODULE) {
+                    if (ProcessingModules.isRegistered(message.a)) {
+                        boolean had = calculator.settings()
+                            .hasModule(message.a);
+                        if (had && calculator.removeModule(message.a)) {
+                            ProcessingModules.giveToPlayer(player, message.a);
+                            changed = true;
+                        }
+                    }
+                } else if (message.action == CANCEL_TASK && calculator.hasExternalTask()) {
                     changed = ProcessingOrders.cancelAtCalculator(world, message.x, message.y, message.z);
                     message.applyTo(calculator);
                 } else {

@@ -5,6 +5,7 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.network.NetworkRegistry;
@@ -25,6 +26,16 @@ public final class ProcessingNetwork {
         channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_unofficial_processing");
         channel.registerMessage(ProcessingActionMessage.Handler.class, ProcessingActionMessage.class, 0, Side.SERVER);
         channel.registerMessage(ProcessingSyncMessage.Handler.class, ProcessingSyncMessage.class, 1, Side.CLIENT);
+        channel.registerMessage(CustomRecipeMessage.Handler.class, CustomRecipeMessage.class, 2, Side.SERVER);
+    }
+
+    public static void sendCustomRecipe(int x, int y, int z, int slot, NBTTagCompound recipe) {
+        if (channel == null) {
+            init();
+        }
+        if (channel != null) {
+            channel.sendToServer(new CustomRecipeMessage(x, y, z, slot, recipe));
+        }
     }
 
     public static void sendAction(int x, int y, int z, int action, int a, int b, int c) {
