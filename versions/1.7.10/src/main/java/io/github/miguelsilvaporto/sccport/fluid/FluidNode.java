@@ -19,6 +19,8 @@ public final class FluidNode {
     private final FluidSide side;
     private final Object identity;
     private FluidKey lockedFluid;
+    /** What endless tanks of other mods show. */
+    private static final long ENDLESS = Integer.MAX_VALUE;
 
     public FluidNode(FluidSide side) {
         this(side, side == null ? null : side.identity());
@@ -111,6 +113,10 @@ public final class FluidNode {
         return result;
     }
 
+    /**
+     * What can be taken out. Some machines also show fluids that only go in; those are left out. Never asks by a
+     * simulated drain, because some tanks lose fluid even then.
+     */
     public Map<FluidKey, Long> list() {
         Map<FluidKey, Long> totals = new LinkedHashMap<FluidKey, Long>();
         List<TankState> states = snapshotTanks();
@@ -123,13 +129,16 @@ public final class FluidNode {
                 continue;
             }
             Long current = totals.get(key);
+            if (current == null && !canDrain(key)) {
+                continue;
+            }
             totals.put(key, Long.valueOf(saturatedAdd(current == null ? 0L : current.longValue(), state.getAmount())));
         }
         return totals;
     }
 
     public long count(FluidKey fluid) {
-        if (!allows(fluid)) {
+        if (!allows(fluid) || !canDrain(fluid)) {
             return 0L;
         }
         List<TankState> states = snapshotTanks();
@@ -233,9 +242,10 @@ public final class FluidNode {
             return 0L;
         }
         long beforeAmount = amountOf(before, fluid);
+        long claimed = 0L;
         boolean threw = false;
         try {
-            side.drain(fluid, want, false);
+            claimed = side.drain(fluid, want, false);
         } catch (RuntimeException e) {
             threw = true;
             fail(e);
@@ -255,6 +265,10 @@ public final class FluidNode {
             }
         }
         long removed = beforeAmount - amountOf(after, fluid);
+        if (removed == 0L && beforeAmount == ENDLESS) {
+            // an endless tank never sinks, so its own answer is all there is
+            return Math.max(0L, Math.min(claimed, want));
+        }
         if (removed < 0L) {
             removeDirect(fluid, -removed);
             if (!threw) {

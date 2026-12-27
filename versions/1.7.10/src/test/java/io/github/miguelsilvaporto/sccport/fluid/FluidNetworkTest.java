@@ -492,4 +492,73 @@ class FluidNetworkTest {
         }
         return total;
     }
+
+    @Test
+    void fluidThatOnlyGoesInIsNotShown() {
+        FakeFluidSide vat = new FakeFluidSide();
+        vat.addTank(WATER_KEY, 3000L, 8000L);
+        vat.allowDrain = false;
+        FluidNetwork network = new FluidNetwork();
+        network.add(vat);
+        assertTrue(
+            network.list()
+                .isEmpty());
+        assertEquals(0L, network.count(WATER_KEY));
+        assertEquals(0L, vat.simulateDrainCalls);
+        assertEquals(500L, network.fill(WATER_KEY, 500L, false));
+        assertEquals(3500L, vat.total(WATER_KEY));
+    }
+
+    @Test
+    void endlessTankGivesButOnlyWhatItSays() {
+        FluidSide endless = new FluidSide() {
+
+            @Override
+            public Object identity() {
+                return this;
+            }
+
+            @Override
+            public String typeName() {
+                return "endless";
+            }
+
+            @Override
+            public java.util.List<TankState> tanks() {
+                return java.util.Collections
+                    .singletonList(new TankState(WATER_KEY, Integer.MAX_VALUE, Integer.MAX_VALUE));
+            }
+
+            @Override
+            public boolean canFill(FluidKey fluid) {
+                return true;
+            }
+
+            @Override
+            public boolean canDrain(FluidKey fluid) {
+                return true;
+            }
+
+            @Override
+            public long fill(FluidKey fluid, long amount, boolean simulate) {
+                return amount;
+            }
+
+            @Override
+            public long drain(FluidKey fluid, long amount, boolean simulate) {
+                return Math.min(amount, 1000L);
+            }
+        };
+        FluidNetwork network = new FluidNetwork();
+        network.add(endless);
+        assertEquals(1000L, network.drain(WATER_KEY, 1000L, false));
+        assertEquals(1000L, network.drain(WATER_KEY, 5000L, false));
+
+        FakeFluidSide liar = new FakeFluidSide();
+        liar.addTank(LAVA_KEY, 0L, 1000L);
+        liar.drainClaim = Claim.REQUEST;
+        FluidNetwork other = new FluidNetwork();
+        other.add(liar);
+        assertEquals(0L, other.drain(LAVA_KEY, 1000L, false));
+    }
 }
