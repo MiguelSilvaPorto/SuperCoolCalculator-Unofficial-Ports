@@ -342,6 +342,9 @@ public final class StellarGear {
                 return true;
             }
         }
+        if (action == ACT_UNLINK) {
+            return GearLink.unlink(stack);
+        }
         if (hasWings(stack)) {
             if (action == ACT_WINGS_MODE) {
                 setMode(stack, mode(stack) ^ MODE_WINGS_ELYTRA);
@@ -575,6 +578,15 @@ public final class StellarGear {
             lines.add(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("scc.gear.tip.omni"));
         } else if (kind == GearEffect.Kind.DRILL && SHIFT.getAsBoolean()) {
             lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.omni.how"));
+        }
+        GearLink.Link link = GearLink.link(stack);
+        if (link != null) {
+            lines.add(
+                EnumChatFormatting.DARK_AQUA + StatCollector.translateToLocalFormatted(
+                    "scc.gear.tip.linked",
+                    link.x,
+                    link.y,
+                    link.z));
         }
         String design = GearDesign.design(stack);
         if (design != null) {

@@ -136,7 +136,7 @@ public final class BowAbilities {
     }
 
     public static boolean isSickleTarget(EntityPlayer player, Entity entity) {
-        return isPassive(player, entity);
+        return BladeAbilities.isSickleTarget(player, entity);
     }
 
     public static void gravityPulse(World world, EntityPlayer player, double x, double y, double z) {

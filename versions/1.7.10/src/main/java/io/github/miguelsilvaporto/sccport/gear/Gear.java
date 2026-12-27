@@ -45,17 +45,22 @@ public final class Gear {
         GearEvents events = new GearEvents();
         ExoEvents exo = new ExoEvents();
         ModuleEvents modules = new ModuleEvents();
+        TimeStop timeStop = new TimeStop();
         MinecraftForge.EVENT_BUS.register(events);
         MinecraftForge.EVENT_BUS.register(exo);
         MinecraftForge.EVENT_BUS.register(modules);
+        MinecraftForge.EVENT_BUS.register(timeStop);
         FMLCommonHandler.instance()
             .bus()
             .register(exo);
         FMLCommonHandler.instance()
             .bus()
             .register(modules);
+        GearNetwork.init();
         if (SccPort.instance != null) {
             EntityRegistry.registerModEntity(StarArrowEntity.class, "star_arrow", 0, SccPort.instance, 64, 1, true);
+            EntityRegistry
+                .registerModEntity(PlasmaSickleEntity.class, "plasma_sickle", 1, SccPort.instance, 64, 1, true);
         }
     }
 

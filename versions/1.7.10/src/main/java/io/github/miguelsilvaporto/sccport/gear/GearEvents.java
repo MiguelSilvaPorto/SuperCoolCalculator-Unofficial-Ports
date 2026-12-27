@@ -1,29 +1,19 @@
 package io.github.miguelsilvaporto.sccport.gear;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 import net.minecraft.block.BlockOre;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.boss.EntityDragon;
-import net.minecraft.entity.boss.EntityWither;
 import net.minecraft.entity.item.EntityXPOrb;
-import net.minecraft.entity.monster.EntityGhast;
-import net.minecraft.entity.monster.EntityMob;
-import net.minecraft.entity.monster.EntitySlime;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.FurnaceRecipes;
-import net.minecraft.potion.Potion;
-import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
@@ -46,8 +36,6 @@ public class GearEvents {
 
     private static boolean busy;
     private static GearMining.Pos veinOrigin;
-    private static final Map<UUID, Long> FLASH_READY = new HashMap<UUID, Long>();
-    private static final long[] TIER_COLORS = { 0x8A6C0EL, 0xD24FBA, 0xF0B36C, 0x3F7FF2, 0xD8F3F4, 0xFFB018 };
 
     static boolean inVein() {
         return busy && veinOrigin != null;
@@ -329,9 +317,12 @@ public class GearEvents {
                 event.setCanceled(true);
                 return;
             }
-            if (StellarGear.energy(stack) > 0 && StellarGear.active(stack, GearEffect.RED_HARVEST)
-                && event.target instanceof EntityLivingBase) {
-                // The Looting +1 is applied in the drops hook when available; healing is on death.
+            if (!player.worldObj.isRemote && StellarGear.energy(stack) > 0) {
+                if (event.target instanceof EntityLivingBase
+                    && BladeAbilities.isFoe(player, event.target)) {
+                    BladeAbilities.gravity(player, stack, (EntityLivingBase) event.target);
+                }
+                BladeAbilities.sickle(player, stack, event.target);
             }
         }
     }
@@ -371,90 +362,10 @@ public class GearEvents {
     }
 
     public static boolean trySunFlash(EntityPlayer player, ItemStack stack) {
-        if (player == null || stack == null || !StellarGear.active(stack, GearEffect.SUN_FLASH)) {
-            return false;
-        }
-        World world = player.worldObj;
-        long now = world.getTotalWorldTime();
-        Long ready = FLASH_READY.get(player.getUniqueID());
-        if (ready != null && ready > now) {
-            return false;
-        }
-        if (!StellarGear.hasEnergy(stack, StellarGear.FE_FLASH)) {
-            return false;
-        }
-        if (!StellarGear.use(stack, StellarGear.FE_FLASH, player)) {
-            return false;
-        }
-        long cooldown = player.capabilities.isCreativeMode ? 40 : StellarGear.CD_FLASH;
-        FLASH_READY.put(player.getUniqueID(), now + cooldown);
-        if (world.isRemote) {
-            return true;
-        }
-        Vec3 eye = Vec3.createVectorHelper(player.posX, player.posY + player.getEyeHeight(), player.posZ);
-        Vec3 look = player.getLookVec();
-        look.normalize();
-        double range = 8.0D;
-        double cos = Math.cos(Math.toRadians(50.0D));
-        List<?> entities = world
-            .getEntitiesWithinAABB(EntityLivingBase.class, player.boundingBox.expand(range, range, range));
-        for (Object object : entities) {
-            if (!(object instanceof EntityLivingBase)) {
-                continue;
-            }
-            EntityLivingBase target = (EntityLivingBase) object;
-            if (target == player || !target.isEntityAlive() || !isFoe(player, target)) {
-                continue;
-            }
-            Vec3 delta = Vec3.createVectorHelper(
-                target.posX - eye.xCoord,
-                target.posY + target.getEyeHeight() - eye.yCoord,
-                target.posZ - eye.zCoord);
-            double length = delta.lengthVector();
-            if (length > range || length < 0.01D) {
-                continue;
-            }
-            if (delta.normalize()
-                .dotProduct(look) < cos) {
-                continue;
-            }
-            if (!player.canEntityBeSeen(target)) {
-                continue;
-            }
-            if (target instanceof EntityDragon || target instanceof EntityWither) {
-                target.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 20, 0));
-            } else {
-                target.addPotionEffect(new PotionEffect(Potion.blindness.id, 60, 0));
-                target.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 60, 1));
-                if (target instanceof EntityLiving) {
-                    EntityLiving living = (EntityLiving) target;
-                    living.setAttackTarget(null);
-                    living.getNavigator()
-                        .clearPathEntity();
-                }
-            }
-        }
-        world.playSoundEffect(player.posX, player.posY, player.posZ, "random.explode", 0.35F, 1.8F);
-        return true;
+        return BladeAbilities.flash(player, stack);
     }
 
     static boolean isFoe(EntityPlayer player, Entity entity) {
-        if (entity == null || entity == player || !(entity instanceof EntityLivingBase)) {
-            return false;
-        }
-        EntityLivingBase living = (EntityLivingBase) entity;
-        if (!living.isEntityAlive() || living instanceof EntityPlayer) {
-            return false;
-        }
-        if (living instanceof EntityMob || living instanceof EntitySlime
-            || living instanceof EntityGhast
-            || living instanceof EntityDragon
-            || living instanceof EntityWither) {
-            return true;
-        }
-        if (living instanceof EntityLiving && ((EntityLiving) living).getAttackTarget() == player) {
-            return true;
-        }
-        return false;
+        return BladeAbilities.isFoe(player, entity);
     }
 }
