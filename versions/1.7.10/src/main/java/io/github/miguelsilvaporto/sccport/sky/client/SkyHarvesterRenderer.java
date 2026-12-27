@@ -10,6 +10,7 @@ package io.github.miguelsilvaporto.sccport.sky.client;
 import java.util.HashMap;
 import java.util.Map;
 
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ResourceLocation;
@@ -70,9 +71,13 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
                 | GL11.GL_TEXTURE_BIT
                 | GL11.GL_CURRENT_BIT);
         GL11.glPushMatrix();
+        float lightX = OpenGlHelper.lastBrightnessX;
+        float lightY = OpenGlHelper.lastBrightnessY;
         try {
             GL11.glTranslatef((float) x, (float) y, (float) z);
             StarFx.setRenderOrigin(tile.xCoord, tile.yCoord, tile.zCoord);
+            // Effects and beams shine by themselves: no block light, no fog over the added light.
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glDisable(GL11.GL_FOG);
@@ -141,6 +146,7 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
                     size >= 5 ? Sky.HUGE_SKY_HARVESTER : (size >= 3 ? Sky.BIG_SKY_HARVESTER : Sky.SKY_HARVESTER));
             }
         } finally {
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lightX, lightY);
             GL11.glShadeModel(GL11.GL_FLAT);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, boundTexture);
             GL11.glPopMatrix();
@@ -321,7 +327,7 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
         float visibility = SkyObject
             .visibility(world.getCelestialAngle(partialTicks), world.getRainStrength(partialTicks));
         boolean singularity = lens.tier() == SccTier.SINGULARITY;
-        float scroll = StarRender.anim() ? (float) (-fxTime * 0.035D) : 0.0F;
+        float scroll = StarRender.anim() ? BeamShape.flow(world.getTotalWorldTime(), partialTicks) : 0.0F;
         beginGlow(StarFx.BEAM);
 
         for (SkyObject object : SkyObject.values()) {
@@ -495,16 +501,12 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
                 u2);
             return;
         }
-        double upX = Math.abs(dirY) > 0.95D ? 1.0D : 0.0D;
-        double upY = Math.abs(dirY) > 0.95D ? 0.0D : 1.0D;
-        double upZ = 0.0D;
-        double sideX = dirY * upZ - dirZ * upY;
-        double sideY = dirZ * upX - dirX * upZ;
-        double sideZ = dirX * upY - dirY * upX;
-        double length = Math.sqrt(sideX * sideX + sideY * sideY + sideZ * sideZ);
-        sideX /= length;
-        sideY /= length;
-        sideZ /= length;
+        double[] side = BeamShape.side(
+            new double[] { dirX, dirY, dirZ },
+            Math.abs(dirY) > 0.95D ? new double[] { -1.0D, 0.0D, 0.0D } : new double[] { 0.0D, -1.0D, 0.0D });
+        double sideX = side[0];
+        double sideY = side[1];
+        double sideZ = side[2];
         double amplitude = 7.0D * (0.75D + 0.25D * Math.sin(fxTime * 0.05D));
         int segments = 10;
         double prevX = ox + dirX * 24.0D;

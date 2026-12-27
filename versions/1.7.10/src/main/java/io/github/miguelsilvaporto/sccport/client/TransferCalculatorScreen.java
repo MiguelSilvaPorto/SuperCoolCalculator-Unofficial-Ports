@@ -567,7 +567,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
                 if (filters.isFluid(slot)) {
                     drawFluidBadge(x + 9, y + 9);
                 } else if (filters.isExact(slot)) {
-                    SccGui.rect(x + 9, y + 9, x + 17, y + 17, SccGui.BADGE_BG);
+                    SccGui.rectAmongItems(x + 9, y + 9, x + 17, y + 17, SccGui.BADGE_BG);
                     fontRendererObj.drawString("=", x + 11, y + 10, SccGui.BADGE_EXACT);
                 }
                 if (filters.isDenied(slot)) {

@@ -15,6 +15,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.sky.client.BeamShape;
 
 /**
  * Fixed-function replacement for the original StarFx render types: camera-facing billboards,
@@ -24,7 +25,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 public final class StarFx {
 
-    public static final ResourceLocation BEAM = tex("star_effect_beam");
+    public static final ResourceLocation BEAM = tex("beam");
     public static final ResourceLocation LASER = tex("star_effect_laser");
     public static final ResourceLocation GLOW = tex("star_effect_glow");
     public static final ResourceLocation PLASMA = tex("star_effect_plasma");
@@ -189,24 +190,18 @@ public final class StarFx {
         tessellator.addVertexWithUV(x + yawX, y + rotY, z + rotZ, u, v);
     }
 
-    /** World-space ribbon; widths are full widths (half on each side), exactly like StarFx.ribbon. */
+    /** World-space ribbon; widths are full widths (half on each side), turned to the camera. */
     public static void ribbon(double x1, double y1, double z1, double x2, double y2, double z2, float startWidth,
         float endWidth, int startRgb, float startAlpha, int endRgb, float endAlpha, double u1, double u2) {
         ensureCamera();
-        double dx = x2 - x1;
-        double dy = y2 - y1;
-        double dz = z2 - z1;
-        if (dx * dx + dy * dy + dz * dz < 1.0E-6D) {
+        double[][] corners = BeamShape.ribbon(
+            new double[] { x1 - camX, y1 - camY, z1 - camZ },
+            new double[] { x2 - camX, y2 - camY, z2 - camZ },
+            startWidth,
+            endWidth);
+        if (corners == null) {
             return;
         }
-        double[] startSide = side(dx, dy, dz, camX - x1, camY - y1, camZ - z1, startWidth * 0.5F);
-        double startX = startSide[0];
-        double startY = startSide[1];
-        double startZ = startSide[2];
-        double[] endSide = side(dx, dy, dz, camX - x2, camY - y2, camZ - z2, endWidth * 0.5F);
-        double endX = endSide[0];
-        double endY = endSide[1];
-        double endZ = endSide[2];
         Tessellator tessellator = Tessellator.instance;
         tessellator.startDrawingQuads();
         tessellator.setBrightness(0xF000F0);
@@ -215,36 +210,15 @@ public final class StarFx {
             (startRgb >> 8 & 0xFF) / 255.0F,
             (startRgb & 0xFF) / 255.0F,
             startAlpha);
-        tessellator.addVertexWithUV(x1 - startX, y1 - startY, z1 - startZ, 0.0D, u1);
-        tessellator.addVertexWithUV(x1 + startX, y1 + startY, z1 + startZ, 1.0D, u1);
+        tessellator.addVertexWithUV(corners[0][0] + camX, corners[0][1] + camY, corners[0][2] + camZ, 0.0D, u1);
+        tessellator.addVertexWithUV(corners[1][0] + camX, corners[1][1] + camY, corners[1][2] + camZ, 1.0D, u1);
         tessellator.setColorRGBA_F(
             (endRgb >> 16 & 0xFF) / 255.0F,
             (endRgb >> 8 & 0xFF) / 255.0F,
             (endRgb & 0xFF) / 255.0F,
             endAlpha);
-        tessellator.addVertexWithUV(x2 + endX, y2 + endY, z2 + endZ, 1.0D, u2);
-        tessellator.addVertexWithUV(x2 - endX, y2 - endY, z2 - endZ, 0.0D, u2);
+        tessellator.addVertexWithUV(corners[2][0] + camX, corners[2][1] + camY, corners[2][2] + camZ, 1.0D, u2);
+        tessellator.addVertexWithUV(corners[3][0] + camX, corners[3][1] + camY, corners[3][2] + camZ, 0.0D, u2);
         tessellator.draw();
-    }
-
-    private static final double[] SIDE = new double[3];
-
-    private static double[] side(double dx, double dy, double dz, double cx, double cy, double cz, float halfWidth) {
-        double sx = dy * cz - dz * cy;
-        double sy = dz * cx - dx * cz;
-        double sz = dx * cy - dy * cx;
-        double lengthSq = sx * sx + sy * sy + sz * sz;
-        if (lengthSq < 1.0E-8D) {
-            // Original fallback: direction x (0, 1, 0.001).
-            sx = dy * 0.001D - dz;
-            sy = -dx * 0.001D;
-            sz = dx;
-            lengthSq = sx * sx + sy * sy + sz * sz;
-        }
-        double length = lengthSq <= 1.0E-12D ? 1.0D : Math.sqrt(lengthSq);
-        SIDE[0] = sx / length * halfWidth;
-        SIDE[1] = sy / length * halfWidth;
-        SIDE[2] = sz / length * halfWidth;
-        return SIDE;
     }
 }

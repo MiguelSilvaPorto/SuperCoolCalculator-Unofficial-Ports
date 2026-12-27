@@ -347,3 +347,5 @@ scc.gear.ui.tools_none=You carry no Stellar tools.
 scc.gear.ui.unlink=Unbind
 scc.gear.ui.unlink.tip=Removes the network binding: drops no longer go into SCC storage. Bind again by right-clicking an antenna or controller.
 item.star_shield.name=Star Shield
+scc.gear.wings.name=Star Wings
+scc.gear.omni.name=Omni Mining

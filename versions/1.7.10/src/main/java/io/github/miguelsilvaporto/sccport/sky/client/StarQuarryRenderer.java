@@ -9,6 +9,7 @@ package io.github.miguelsilvaporto.sccport.sky.client;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
@@ -112,9 +113,12 @@ public final class StarQuarryRenderer extends TileEntitySpecialRenderer {
                 | GL11.GL_TEXTURE_BIT
                 | GL11.GL_CURRENT_BIT);
         GL11.glPushMatrix();
+        float lightX = OpenGlHelper.lastBrightnessX;
+        float lightY = OpenGlHelper.lastBrightnessY;
         try {
             GL11.glTranslatef((float) x, (float) y, (float) z);
             StarFx.setRenderOrigin(tile.xCoord, tile.yCoord, tile.zCoord);
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glDisable(GL11.GL_FOG);
@@ -174,6 +178,7 @@ public final class StarQuarryRenderer extends TileEntitySpecialRenderer {
                 }
             }
         } finally {
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lightX, lightY);
             GL11.glShadeModel(GL11.GL_FLAT);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, boundTexture);
             GL11.glPopMatrix();

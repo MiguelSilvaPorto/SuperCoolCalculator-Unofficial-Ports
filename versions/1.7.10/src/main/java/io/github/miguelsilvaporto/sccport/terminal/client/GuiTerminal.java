@@ -30,6 +30,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentLine;
+import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderDialog;
@@ -107,9 +108,13 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private final TerminalPinRow pinRow = new TerminalPinRow();
     private final OrderDialog orderDialog;
     private int craftableRevision = -1;
+    private int availableRevision = -1;
     private int recentRevision = -1;
+    private int hiddenRevision = -1;
+    private boolean availableRequested;
 
     private List<TerminalEntry> allEntries = Collections.emptyList();
+    private List<OrderRecentLine> recentLines = Collections.emptyList();
     private Map<ItemKey, Long> stock = Collections.emptyMap();
     private boolean hasNetwork;
     private boolean limitReached;
@@ -156,6 +161,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         this.sortMode = preferences.getSortMode();
         this.category = preferences.getCategory();
         this.filterMod = preferences.getFilterMod();
+        AvailableClient.resetTerminal(terminalX, terminalY, terminalZ);
+        hiddenRevision = NeiHidden.revision();
         this.pins = new TerminalPins();
         this.pins.setEncoded(preferences.getPinnedItems());
         this.searchField.setHistory(preferences.getSearchHistory());
@@ -201,6 +208,10 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         updateFilterButton();
         rebuildView();
         OrderRecentClient.request(terminalX, terminalY, terminalZ);
+        if (!availableRequested) {
+            availableRequested = true;
+            AvailableClient.requestFull(terminalX, terminalY, terminalZ);
+        }
         if (preferences.isNeiSync() && NeiSearch.available()) {
             neiSyncAt = System.currentTimeMillis() + NEI_SYNC_DELAY_MS;
         }
@@ -343,8 +354,16 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     private void rebuildFromState() {
         stock = listState.snapshot();
+        List<ItemKey> craftableKeys;
+        if (!preferences.isShowCraftable()) {
+            craftableKeys = Collections.emptyList();
+        } else if (preferences.isOnlyAvailableCraftable()) {
+            craftableKeys = AvailableClient.keys(terminalX, terminalY, terminalZ);
+        } else {
+            craftableKeys = CraftableClient.keys();
+        }
         allEntries = TerminalSearch
-            .entries(OrderTerminalList.merge(stock, CraftableClient.keys(), preferences.isShowCraftable()));
+            .entries(NeiHidden.filterEntries(OrderTerminalList.merge(stock, craftableKeys, true)));
         viewModel.setEntries(allEntries);
         if (filterWindow.isOpen()) {
             filterWindow.updateEntries(allEntries, filterMod);
@@ -361,7 +380,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     private void rebuildView() {
         syncModel();
-        pinRow.update(pins, cols());
+        pinRow.update(pins, cols(), stock);
+        recentLines = NeiHidden.filterRecent(OrderRecentClient.lines(), stock);
         int max = maxScrollRow();
         if (scrollRow > max) {
             scrollRow = max;
@@ -445,8 +465,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     private int recentRows() {
-        return !OrderRecentClient.lines()
-            .isEmpty() && rows() - pinRows() >= 2 ? 1 : 0;
+        return !recentLines.isEmpty() && rows() - pinRows() >= 2 ? 1 : 0;
     }
 
     private int pinRowY() {
@@ -471,7 +490,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             return -1;
         }
         return OrderRecentRow
-            .indexAt(localX, localY, TerminalLayout.GRID_X, TerminalLayout.GRID_Y, cols(), OrderRecentClient.lines());
+            .indexAt(localX, localY, TerminalLayout.GRID_X, TerminalLayout.GRID_Y, cols(), recentLines);
     }
 
     private int maxScrollRow() {
@@ -515,6 +534,27 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private TerminalCell getHoveredCell(int mouseX, int mouseY) {
         int index = hoveredIndex(mouseX, mouseY);
         return index < 0 ? null : cells().get(index);
+    }
+
+    private ItemStack stackAtMouse() {
+        int mouseX = Mouse.getX() * width / mc.displayWidth;
+        int mouseY = height - Mouse.getY() * height / mc.displayHeight - 1;
+        int localX = mouseX - guiLeft;
+        int localY = mouseY - guiTop;
+        int pin = pinRow.indexAt(mouseX, mouseY, guiLeft + TerminalLayout.GRID_X, guiTop + pinRowY());
+        if (pin >= 0) {
+            ItemKey pinned = pinRow.keyAt(pin);
+            return pinned == null ? null : pinned.toStack(1);
+        }
+        if (isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
+            TerminalCell cell = cellAt((localY - listY()) / CELL, (localX - TerminalLayout.GRID_X) / CELL);
+            TerminalEntry entry = cell == null ? null : cell.item();
+            return entry == null ? null
+                : entry.getKey()
+                    .toStack(1);
+        }
+        Slot slot = findPlayerSlot(mouseX, mouseY);
+        return slot == null ? null : slot.getStack();
     }
 
     private Slot findPlayerSlot(int mouseX, int mouseY) {
@@ -663,7 +703,23 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 .selected(preferences.isShowCraftable())
                 .help(I18n.format("scc.gui.terminal.craftable.tip"))
                 .keepOpen());
-        entries.add(TerminalBar.reserved("available"));
+        entries
+            .add(TerminalBar.entry("available", "check", I18n.format("scc.gui.terminal.bar.available"), new Runnable() {
+
+                @Override
+                public void run() {
+                    boolean next = !preferences.isOnlyAvailableCraftable();
+                    preferences.setOnlyAvailableCraftable(next);
+                    TerminalClientConfig.save();
+                    scrollRow = 0;
+                    rebuildFromState();
+                    buildTabs();
+                }
+            })
+                .state(TerminalBar.onOff(preferences.isOnlyAvailableCraftable()))
+                .selected(preferences.isOnlyAvailableCraftable())
+                .help(I18n.format("scc.gui.terminal.available.tip"))
+                .keepOpen());
         if (NeiSearch.available()) {
             entries.add(
                 TerminalBar
@@ -966,8 +1022,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         if (inRecentRow(localX, localY)) {
             int index = recentIndexAt(localX, localY);
             if (index >= 0 && cursorEmpty()) {
-                OrderRecentLine line = OrderRecentClient.lines()
-                    .get(index);
+                OrderRecentLine line = recentLines.get(index);
                 if (mouseButton == 1) {
                     OrderRecentClient.forget(terminalX, terminalY, terminalZ, line.getKey());
                 } else if (mouseButton == 0) {
@@ -1200,6 +1255,14 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 return;
             }
         }
+        // As in the original: without focus in the search field the recipe keys come before typing.
+        if (!searchField.isFocused() && !GuiScreen.isCtrlKeyDown()
+            && !categoryMenu.isOpen()
+            && !filterWindow.isOpen()
+            && !bar.isOpen()
+            && NeiLookup.open(stackAtMouse())) {
+            return;
+        }
         TerminalSearchField.Result result = searchField
             .pressKey(keyCode, typedChar, GuiScreen.isCtrlKeyDown(), GuiScreen.getClipboardString());
         switch (result) {
@@ -1223,9 +1286,20 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     public void updateScreen() {
         super.updateScreen();
         orderDialog.tick(System.currentTimeMillis());
+        int hidden = NeiHidden.revision();
+        if (hiddenRevision != hidden) {
+            hiddenRevision = hidden;
+            rebuildFromState();
+        }
         if (craftableRevision != CraftableClient.revision()) {
             craftableRevision = CraftableClient.revision();
             rebuildFromState();
+        }
+        if (availableRevision != AvailableClient.revision()) {
+            availableRevision = AvailableClient.revision();
+            if (preferences.isOnlyAvailableCraftable()) {
+                rebuildFromState();
+            }
         }
         if (recentRevision != OrderRecentClient.revision()) {
             recentRevision = OrderRecentClient.revision();
@@ -1255,6 +1329,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             closeSound = true;
             SccSounds.terminalClose();
         }
+        AvailableClient.forget(terminalX, terminalY, terminalZ);
         super.onGuiClosed();
     }
 
@@ -1420,12 +1495,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         }
         int recentIndex = recentIndexAt(localX, localY);
         if (recentIndex >= 0) {
-            drawTooltip(
-                OrderRecentRow.tooltip(
-                    OrderRecentClient.lines()
-                        .get(recentIndex)),
-                mouseX,
-                mouseY);
+            drawTooltip(OrderRecentRow.tooltip(recentLines.get(recentIndex)), mouseX, mouseY);
             return;
         }
         int pinIndex = pinRow.indexAt(mouseX, mouseY, guiLeft + TerminalLayout.GRID_X, guiTop + pinRowY());
@@ -1700,7 +1770,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                     TerminalLayout.GRID_X,
                     TerminalLayout.GRID_Y,
                     columns,
-                    OrderRecentClient.lines());
+                    recentLines);
             }
             if (drawPins) {
                 pinRow
@@ -1742,7 +1812,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                     TerminalLayout.GRID_X,
                     TerminalLayout.GRID_Y,
                     columns,
-                    OrderRecentClient.lines(),
+                    recentLines,
                     localMouseX,
                     localMouseY);
             }

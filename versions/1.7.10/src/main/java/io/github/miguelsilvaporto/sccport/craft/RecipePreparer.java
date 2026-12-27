@@ -809,12 +809,30 @@ public final class RecipePreparer implements RecipeSource {
     }
 
     @Override
+    public java.util.Set<ItemKey> outputKeys() {
+        RecipeCache currentCache = cache;
+        if (currentCache == null || state != State.READY) {
+            return Collections.emptySet();
+        }
+        return currentCache.outputKeys();
+    }
+
+    @Override
     public List<CraftRecipe> recipesFor(ItemKey output) {
         RecipeCache currentCache = cache;
         if (currentCache == null || state != State.READY) {
             return Collections.emptyList();
         }
         return currentCache.recipesFor(output);
+    }
+
+    @Override
+    public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+        RecipeCache currentCache = cache;
+        if (currentCache == null || state != State.READY) {
+            return Collections.emptyList();
+        }
+        return currentCache.recipesMatchingOutput(pattern);
     }
 
     /** Waits for preparation; returns whether it became ready in time. Caller must keep ticking. */

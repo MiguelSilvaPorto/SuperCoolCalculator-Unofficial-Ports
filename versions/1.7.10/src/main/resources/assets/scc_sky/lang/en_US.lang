@@ -241,3 +241,8 @@ subtitles.scc.harvester_beam=Sky Harvester hums
 subtitles.scc.harvester_collect=Star matter arrives
 subtitles.scc.harvester_pulse=Neutron Star pulses
 subtitles.scc.lens_insert=Lens clicks in
+
+# Containers and defaults
+container.scc_sky.harvester=Sky Harvester
+container.scc_sky.quarry=Star Quarry
+scc.gui.quarry.fill.default=Cobblestone

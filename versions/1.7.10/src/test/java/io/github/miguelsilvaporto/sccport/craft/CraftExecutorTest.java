@@ -84,7 +84,7 @@ class CraftExecutorTest {
         assertNotNull(result.getReason());
         assertTrue(
             result.getReason()
-                .contains("missing item"));
+                .contains("scc.craft.msg.missing_item_count"));
         assertSnapshot(before, inventory);
         assertEquals(marksBefore, inventory.markDirtyCalls);
     }
@@ -106,7 +106,7 @@ class CraftExecutorTest {
         assertFalse(result.isSuccess());
         assertTrue(
             result.getReason()
-                .contains("no space"));
+                .contains("scc.craft.msg.no_space_item"));
         assertSnapshot(before, inventory);
     }
 
@@ -143,7 +143,7 @@ class CraftExecutorTest {
         assertFalse(result.isSuccess());
         assertTrue(
             result.getReason()
-                .contains("mB"));
+                .contains("scc.craft.msg.missing_fluid"));
         assertSnapshot(before, inventory);
         assertEquals(marksBefore, inventory.markDirtyCalls);
         assertEquals(fluidBefore, store.snapshot());
@@ -173,7 +173,7 @@ class CraftExecutorTest {
         assertFalse(result.isSuccess());
         assertTrue(
             result.getReason()
-                .contains("no space"));
+                .contains("scc.craft.msg.no_space_item"));
         assertSnapshot(before, inventory);
         assertEquals(fluidBefore, store.snapshot());
     }
@@ -226,7 +226,7 @@ class CraftExecutorTest {
         assertFalse(result.isSuccess());
         assertTrue(
             result.getReason()
-                .contains("mB"));
+                .contains("scc.craft.msg.missing_fluid"));
         assertSnapshot(before, inventory);
         assertEquals(fluidBefore, store.snapshot());
     }

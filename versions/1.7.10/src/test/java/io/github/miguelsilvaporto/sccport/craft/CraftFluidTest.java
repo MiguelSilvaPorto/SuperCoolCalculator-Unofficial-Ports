@@ -166,12 +166,20 @@ class CraftFluidTest {
         assertTrue(
             plan.getMissingItems()
                 .isEmpty());
-        assertTrue(
+        assertEquals(
+            1,
             plan.getSteps()
-                .isEmpty());
-        assertTrue(
+                .size(),
+            "the partial fluid step is kept");
+        assertEquals(
+            Long.valueOf(2000L),
             plan.getFluidUsed()
-                .isEmpty());
+                .get(fluidKey),
+            "the fluid that could be planned is kept");
+        assertEquals(
+            Long.valueOf(3000L),
+            plan.getMissingFluids()
+                .get(fluidKey));
         assertEquals(2000L, store.getAmount(fluidKey));
     }
 
@@ -194,9 +202,16 @@ class CraftFluidTest {
             Long.valueOf(1000L),
             plan.getMissingFluids()
                 .get(fluidKey));
-        assertFalse(
+        assertEquals(
+            1,
+            plan.getSteps()
+                .size(),
+            "the partial fluid plan keeps its step");
+        assertEquals(
+            Long.valueOf(1000L),
             plan.getFluidUsed()
-                .containsKey(fluidKey));
+                .get(fluidKey),
+            "the fluid that could be planned is kept");
     }
 
     @Test

@@ -27,22 +27,29 @@ public final class CraftRecipe {
     private final String machineType;
     private final Map<FluidKey, Long> fluidInputs;
     private final Map<FluidKey, Long> fluidOutputs;
+    private final String id;
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients) {
-        this(output, ingredients, null, null, null, null, null);
+        this(output, ingredients, null, null, null, null, null, null);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers) {
-        this(output, ingredients, storedLeftovers, null, null, null, null);
+        this(output, ingredients, storedLeftovers, null, null, null, null, null);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs) {
-        this(output, ingredients, storedLeftovers, machineType, tools, fluidInputs, null);
+        this(output, ingredients, storedLeftovers, machineType, tools, fluidInputs, null, null);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs) {
+        this(output, ingredients, storedLeftovers, machineType, tools, fluidInputs, fluidOutputs, null);
+    }
+
+    private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        String explicitId) {
         if (!ToolLogic.isValid(output)) {
             throw new IllegalArgumentException("recipe output must be a non-empty item stack");
         }
@@ -116,20 +123,45 @@ public final class CraftRecipe {
             }
             this.leftovers = Collections.unmodifiableList(copies);
         }
+        String normalized = RecipeIdentity.normalizeId(explicitId);
+        this.id = normalized != null ? normalized : RecipeIdentity.contentId(this);
+    }
+
+    /** Stable recipe identity: explicit content fingerprint or a hash of the canonical content. */
+    public String getId() {
+        return id;
     }
 
     /** Rebuilds a cached recipe without recomputing its leftovers again. */
     static CraftRecipe restore(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers) {
-        return new CraftRecipe(output, ingredients, leftovers == null ? Collections.<ItemStack>emptyList() : leftovers);
+        return restore(output, ingredients, leftovers, null);
+    }
+
+    static CraftRecipe restore(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers, String id) {
+        return new CraftRecipe(
+            output,
+            ingredients,
+            leftovers == null ? Collections.<ItemStack>emptyList() : leftovers,
+            null,
+            null,
+            null,
+            null,
+            id);
     }
 
     static CraftRecipe restoreMachine(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs) {
-        return restoreMachine(output, ingredients, leftovers, machineType, tools, fluidInputs, null);
+        return restoreMachine(output, ingredients, leftovers, machineType, tools, fluidInputs, null, null);
     }
 
     static CraftRecipe restoreMachine(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs) {
+        return restoreMachine(output, ingredients, leftovers, machineType, tools, fluidInputs, fluidOutputs, null);
+    }
+
+    static CraftRecipe restoreMachine(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        String id) {
         return new CraftRecipe(
             output,
             ingredients,
@@ -137,7 +169,8 @@ public final class CraftRecipe {
             machineType,
             tools,
             fluidInputs,
-            fluidOutputs);
+            fluidOutputs,
+            id);
     }
 
     public static CraftRecipe of(ItemStack output, Ingredient... ingredients) {
@@ -146,6 +179,11 @@ public final class CraftRecipe {
 
     public static CraftRecipe of(ItemStack output, List<Ingredient> ingredients) {
         return new CraftRecipe(output, ingredients);
+    }
+
+    /** Recipe with an explicit stable identity (used for confirmed table recipes and cache reuse). */
+    public static CraftRecipe of(ItemStack output, List<Ingredient> ingredients, String id) {
+        return new CraftRecipe(output, ingredients, null, null, null, null, null, id);
     }
 
     /** Machine recipe (furnace, Inscriber, GT or taught machine) with kept tools. */

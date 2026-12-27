@@ -19,6 +19,7 @@ public final class OrderKeys {
 
     public static final String MSG_ORDERED = "scc_order.msg.ordered";
     public static final String MSG_FAILED = "scc_order.msg.failed";
+    public static final String CHOICE_DROPPED = "scc_order.choice.dropped";
 
     public static final String SUBTITLE_ORDER_PLACED = "subtitles.scc_order.order_placed";
 

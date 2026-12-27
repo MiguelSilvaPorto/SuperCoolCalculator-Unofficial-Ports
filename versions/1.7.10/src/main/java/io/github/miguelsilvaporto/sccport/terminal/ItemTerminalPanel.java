@@ -66,7 +66,8 @@ public class ItemTerminalPanel extends ItemBlock {
                         player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
                     }
                     player.inventory.markDirty();
-                    if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
+                    if (player instanceof net.minecraft.entity.player.EntityPlayerMP
+                        && ((net.minecraft.entity.player.EntityPlayerMP) player).playerNetServerHandler != null) {
                         ((net.minecraft.entity.player.EntityPlayerMP) player).updateHeldItem();
                     }
                 }
@@ -112,7 +113,8 @@ public class ItemTerminalPanel extends ItemBlock {
                 player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
             }
             player.inventory.markDirty();
-            if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
+            if (player instanceof net.minecraft.entity.player.EntityPlayerMP
+                && ((net.minecraft.entity.player.EntityPlayerMP) player).playerNetServerHandler != null) {
                 ((net.minecraft.entity.player.EntityPlayerMP) player).updateHeldItem();
             }
         }

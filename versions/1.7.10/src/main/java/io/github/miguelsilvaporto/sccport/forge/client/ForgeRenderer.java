@@ -74,7 +74,7 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
             if (block instanceof BlockStarAnvil) {
                 Tessellator tessellator = Tessellator.instance;
                 tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
-                drawAnvil(tessellator, x, y, z, BlockStarAnvil.isXAxis(meta));
+                drawAnvil(tessellator, true, x, y, z, BlockStarAnvil.isXAxis(meta));
             } else if (block instanceof BlockStarForge) {
                 if (BlockStarForge.isFormed(meta)) {
                     return true;
@@ -151,14 +151,14 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
             Tessellator tessellator = Tessellator.instance;
             if (block instanceof BlockStarAnvil) {
                 tessellator.startDrawingQuads();
-                drawAnvil(tessellator, 0.0D, 0.0D, 0.0D, BlockStarAnvil.isXAxis(metadata));
+                drawAnvil(tessellator, false, 0.0D, 0.0D, 0.0D, BlockStarAnvil.isXAxis(metadata));
                 tessellator.draw();
             } else {
                 StarModel.bindAtlas();
                 tessellator.startDrawingQuads();
                 String part = block instanceof BlockStarForge ? "star_forge"
                     : (block instanceof BlockStarForgeFrame ? "star_forge_frame" : "focus_pylon");
-                StarModel.emitWorld(tessellator, part, 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, true);
+                StarModel.emitWorld(tessellator, part, 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, false);
                 tessellator.draw();
             }
         } finally {
@@ -167,7 +167,8 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
         }
     }
 
-    private static void drawAnvil(Tessellator tessellator, double ox, double oy, double oz, boolean xAxis) {
+    private static void drawAnvil(Tessellator tessellator, boolean shaded, double ox, double oy, double oz,
+        boolean xAxis) {
         IIcon base = ForgeBlockIcons.anvilBase;
         IIcon bottom = ForgeBlockIcons.anvilBottom;
         IIcon core = ForgeBlockIcons.anvilCoreLit;
@@ -177,20 +178,20 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
         if (base == null) {
             return;
         }
-        drawBox(tessellator, ox, oy, oz, 2, 0, 2, 14, 4, 14, top, bottom, base);
+        drawBox(tessellator, shaded, ox, oy, oz, 2, 0, 2, 14, 4, 14, top, bottom, base);
         if (xAxis) {
-            drawBox(tessellator, ox, oy, oz, 3, 4, 4, 13, 5, 12, core, end, end);
-            drawBox(tessellator, ox, oy, oz, 4, 5, 6, 12, 10, 10, end, end, side);
-            drawBox(tessellator, ox, oy, oz, 0, 10, 3, 16, 16, 13, top, end, side);
+            drawBox(tessellator, shaded, ox, oy, oz, 3, 4, 4, 13, 5, 12, core, end, end);
+            drawBox(tessellator, shaded, ox, oy, oz, 4, 5, 6, 12, 10, 10, end, end, side);
+            drawBox(tessellator, shaded, ox, oy, oz, 0, 10, 3, 16, 16, 13, top, end, side);
         } else {
-            drawBox(tessellator, ox, oy, oz, 4, 4, 3, 12, 5, 13, core, end, end);
-            drawBox(tessellator, ox, oy, oz, 6, 5, 4, 10, 10, 12, end, end, side);
-            drawBox(tessellator, ox, oy, oz, 3, 10, 0, 13, 16, 16, top, end, side);
+            drawBox(tessellator, shaded, ox, oy, oz, 4, 4, 3, 12, 5, 13, core, end, end);
+            drawBox(tessellator, shaded, ox, oy, oz, 6, 5, 4, 10, 10, 12, end, end, side);
+            drawBox(tessellator, shaded, ox, oy, oz, 3, 10, 0, 13, 16, 16, top, end, side);
         }
     }
 
-    private static void drawBox(Tessellator tessellator, double ox, double oy, double oz, double x1, double y1,
-        double z1, double x2, double y2, double z2, IIcon top, IIcon bottom, IIcon side) {
+    private static void drawBox(Tessellator tessellator, boolean shaded, double ox, double oy, double oz, double x1,
+        double y1, double z1, double x2, double y2, double z2, IIcon top, IIcon bottom, IIcon side) {
         double minX = ox + x1 / 16.0D;
         double minY = oy + y1 / 16.0D;
         double minZ = oz + z1 / 16.0D;
@@ -206,7 +207,8 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
             double[] points = FACE_POINTS[face];
             double[] normal = FACE_NORMALS[face];
             tessellator.setNormal((float) normal[0], (float) normal[1], (float) normal[2]);
-            float shade = FACE_SHADE[face];
+            // In a slot the game's own item light already darkens the sides.
+            float shade = shaded ? FACE_SHADE[face] : 1.0F;
             tessellator.setColorOpaque_F(shade, shade, shade);
             double minU = icon.getMinU();
             double maxU = icon.getMaxU();

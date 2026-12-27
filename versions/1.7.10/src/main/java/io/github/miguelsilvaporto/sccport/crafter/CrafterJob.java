@@ -280,7 +280,7 @@ public final class CrafterJob {
 
     public static String statusFor(String reason) {
         String text = reason == null ? "" : reason;
-        if (text.contains("no space")) {
+        if (text.contains("scc.craft.msg.no_space_item") || text.contains("no space")) {
             return "storagefull";
         }
         if (text.contains("missing")) {

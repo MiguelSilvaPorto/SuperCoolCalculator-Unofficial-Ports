@@ -152,11 +152,11 @@ public class SkyBlockRenderer implements ISimpleBlockRenderingHandler {
             if (harvester) {
                 int size = ((BlockSkyHarvester) block).harvesterSize();
                 String part = size >= 5 ? "huge_sky_harvester" : (size >= 3 ? "big_sky_harvester" : "sky_harvester");
-                StarModel.emitWorld(tessellator, part, 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, true);
+                StarModel.emitWorld(tessellator, part, 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, false);
             } else if (mast) {
-                StarModel.emitWorld(tessellator, "harvester_mast", 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, true);
+                StarModel.emitWorld(tessellator, "harvester_mast", 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, false);
             } else {
-                StarModel.emitWorld(tessellator, "harvester_mirror", 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, true);
+                StarModel.emitWorld(tessellator, "harvester_mirror", 0xFFFFFF, 0xF000F0, 0.0D, 0.0D, 0.0D, false);
             }
             tessellator.draw();
         } finally {

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -24,12 +25,15 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
 import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
+import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
@@ -57,12 +61,59 @@ import io.github.miguelsilvaporto.sccport.terminal.PlayerMainInventory;
 public final class OrderServer {
 
     private static final OrderRateLimit PLAN_LIMIT = new OrderRateLimit();
+    private static final OrderRateLimit TREE_LIMIT = new OrderRateLimit(
+        OrderLimits.TREE_REQUESTS_PER_WINDOW,
+        OrderLimits.REQUEST_WINDOW_TICKS);
+    private static final OrderRateLimit RECIPE_LIMIT = new OrderRateLimit(
+        OrderLimits.RECIPE_REQUESTS_PER_WINDOW,
+        OrderLimits.REQUEST_WINDOW_TICKS);
+    private static final OrderRateLimit CHOICE_LIMIT = new OrderRateLimit(
+        OrderLimits.CHOICE_REQUESTS_PER_WINDOW,
+        OrderLimits.REQUEST_WINDOW_TICKS);
     private static final OrderRequestQueue REQUESTS = new OrderRequestQueue();
+    private static final OrderPlanTracker PLAN_TRACKER = new OrderPlanTracker();
     private static final AtomicLong EPOCH = new AtomicLong();
     private static volatile OrderWorker worker;
     private static final Map<EntityPlayerMP, Boolean> OPENED = new WeakHashMap<EntityPlayerMP, Boolean>();
     private static final Set<EntityPlayerMP> WAITING = Collections
         .newSetFromMap(new WeakHashMap<EntityPlayerMP, Boolean>());
+    private static final Map<EntityPlayerMP, PlanSignature> LAST_PLAN = new WeakHashMap<EntityPlayerMP, PlanSignature>();
+    private static final Map<EntityPlayerMP, Long> LAST_PLAN_TICK = new WeakHashMap<EntityPlayerMP, Long>();
+
+    private static final class PlanSignature {
+
+        final int x;
+        final int y;
+        final int z;
+        final ItemKey target;
+
+        PlanSignature(int x, int y, int z, ItemKey target) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.target = target;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof PlanSignature)) {
+                return false;
+            }
+            PlanSignature other = (PlanSignature) obj;
+            return x == other.x && y == other.y && z == other.z && target.equals(other.target);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = 31 * x + y;
+            result = 31 * result + z;
+            return 31 * result + target.hashCode();
+        }
+    }
+
     private static final CraftableSync CRAFTABLE_SYNC = new CraftableSync();
     private static RecipeCache craftableCache;
     private static CraftableSync.Payload craftablePayload;
@@ -84,16 +135,28 @@ public final class OrderServer {
         return current;
     }
 
+    /** Submits availability work to the same server-side worker pool as order planning. */
+    static <T> void submitAvailabilityJob(OrderWorker.Job<T> job, OrderWorker.Done<T> done) {
+        worker().submit(job, done);
+    }
+
     private static void resetSession(boolean closeWorker) {
         EPOCH.incrementAndGet();
+        AvailableServer.reset();
         OrderWorker old;
         synchronized (OrderServer.class) {
             old = worker;
             worker = null;
             REQUESTS.clear();
+            PLAN_TRACKER.clear();
             PLAN_LIMIT.clear();
+            TREE_LIMIT.clear();
+            RECIPE_LIMIT.clear();
+            CHOICE_LIMIT.clear();
             OPENED.clear();
             WAITING.clear();
+            LAST_PLAN.clear();
+            LAST_PLAN_TICK.clear();
             CRAFTABLE_SYNC.clear();
             craftableCache = null;
             craftablePayload = null;
@@ -116,8 +179,16 @@ public final class OrderServer {
 
     /** Called from ContainerTerminal when a server side terminal is opened. */
     public static void playerOpenedTerminal(EntityPlayerMP player) {
+        playerOpenedTerminal(player, null, 0, 0, 0);
+    }
+
+    /** Opens a server side terminal for the craftable set and the availability filter. */
+    public static void playerOpenedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
         if (player == null) {
             return;
+        }
+        if (world != null) {
+            AvailableServer.playerOpenedTerminal(player, world, x, y, z);
         }
         synchronized (OrderServer.class) {
             OPENED.put(player, Boolean.TRUE);
@@ -129,6 +200,19 @@ public final class OrderServer {
             WAITING.remove(player);
             CRAFTABLE_SYNC.offer(player, payload);
         }
+    }
+
+    /** Called from ContainerTerminal when a server side terminal closes. */
+    public static void playerClosedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
+        if (player != null && world != null) {
+            AvailableServer.playerClosedTerminal(player, world, x, y, z);
+        }
+    }
+
+    /** Called from ContainerTerminal's stock poll with the current network listing. */
+    public static void terminalPolled(EntityPlayerMP player, World world, int x, int y, int z, NetworkView network,
+        Map<ItemKey, Long> stock) {
+        AvailableServer.terminalPolled(player, world, x, y, z, network, stock);
     }
 
     private static CraftableSync.Payload craftablePayloadLocked() {
@@ -217,6 +301,19 @@ public final class OrderServer {
         }
     }
 
+    /** Queue a craft tree, recipe page or fixed choice request; the server tick runs it. */
+    public static void enqueueTreeRequest(final EntityPlayerMP player, final OrderTreeRequestMessage message) {
+        if (player != null && message != null) {
+            REQUESTS.add(new Runnable() {
+
+                @Override
+                public void run() {
+                    handleTreeRequest(player, message);
+                }
+            });
+        }
+    }
+
     /** Called every server tick after recipe preparation; drains queued requests and worker results. */
     public static void tickServer() {
         try {
@@ -271,6 +368,11 @@ public final class OrderServer {
                     (EntityPlayerMP) target);
             }
         }
+        try {
+            AvailableServer.tickServer();
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Available set tick failed", e);
+        }
     }
 
     private static boolean isOnline(EntityPlayerMP player) {
@@ -298,10 +400,20 @@ public final class OrderServer {
         int amount = message.getAmount();
         int nonce = message.getNonce();
         long now = player.worldObj == null ? 0L : player.worldObj.getTotalWorldTime();
-        if (!PLAN_LIMIT.allow(player, now)) {
+        PlanSignature signature = new PlanSignature(message.getX(), message.getY(), message.getZ(), targetKey);
+        PlanSignature last = LAST_PLAN.get(player);
+        Long lastTick = LAST_PLAN_TICK.get(player);
+        boolean revision = last != null && last.equals(signature)
+            && lastTick != null
+            && now >= lastTick.longValue()
+            && now - lastTick.longValue() < OrderLimits.PLAN_WINDOW_TICKS;
+        OrderPlanTracker.Search running = PLAN_TRACKER.current(player);
+        if (!revision && running == null && !PLAN_LIMIT.allow(player, now)) {
             sendPlan(player, encodeBoundedOrFallback(OrderPlanData.busy(nonce, targetKey, amount)));
             return;
         }
+        LAST_PLAN.put(player, signature);
+        LAST_PLAN_TICK.put(player, Long.valueOf(now));
         RecipePreparer preparer = RecipePreparer.current();
         String stateKey = OrderKeys.stateKey(preparer);
         if (stateKey != null || preparer == null) {
@@ -333,48 +445,79 @@ public final class OrderServer {
         final Map<ItemKey, Long> seedStock = liveStock;
         final Set<ItemKey> machineTools = machines.heldTools();
         final boolean maxRequest = message.isMaxRequest();
+        final RecipeChoices rawChoices = OrderChoices.choicesFor(player);
         final long epoch = EPOCH.get();
-        worker().submit(new OrderWorker.Job<byte[]>() {
+        final OrderPlanTracker.Search search = PLAN_TRACKER
+            .begin(player, message.getX(), message.getY(), message.getZ());
+        worker().submit(new OrderWorker.Job<PlanTask>() {
 
             @Override
-            public byte[] run() {
+            public PlanTask run() {
+                search.lock.lock();
                 try {
-                    OrderPlanData answer;
-                    if (maxRequest) {
-                        OrderMaxPlanner.Result max = OrderMaxPlanner
-                            .evaluate(planTarget, liveStock, preparer, liveFluids, FluidOption.AUTO);
-                        answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
-                    } else {
-                        answer = OrderPlanning.planAnswer(
-                            nonce,
-                            planTarget,
-                            amount,
-                            liveStock,
-                            source,
-                            liveFluids,
-                            FluidOption.AUTO,
-                            seedStock,
-                            machineTools);
+                    if (search.isCancelled() || !PLAN_TRACKER.isCurrent(search)) {
+                        return null;
                     }
-                    return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
-                        .getData();
-                } catch (Throwable e) {
-                    SccPort.LOG.warn("Order plan failed", e);
-                    OrderPlanData answer = maxRequest
-                        ? OrderPlanData.maxAnswer(nonce, targetKey, 0, OrderKeys.REASON_FAILED)
-                        : OrderPlanData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
-                    return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
-                        .getData();
+                    try {
+                        OrderChoiceRules.Pruned pruned = OrderChoiceRules.prune(rawChoices, source);
+                        RecipeChoices choices = pruned.kept;
+                        OrderPlanData answer;
+                        if (maxRequest) {
+                            OrderMaxPlanner.Result max = OrderMaxPlanner.evaluate(
+                                planTarget,
+                                liveStock,
+                                source,
+                                liveFluids,
+                                FluidOption.AUTO,
+                                choices,
+                                search::isCancelled);
+                            answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
+                        } else {
+                            answer = OrderPlanning.planAnswer(
+                                nonce,
+                                planTarget,
+                                amount,
+                                liveStock,
+                                source,
+                                liveFluids,
+                                FluidOption.AUTO,
+                                seedStock,
+                                machineTools,
+                                choices,
+                                search::isCancelled);
+                        }
+                        byte[] data = encodeBoundedOrFallback(answer);
+                        return new PlanTask(data, choices, pruned.dropped, !pruned.dropped.isEmpty());
+                    } catch (CancellationException cancelled) {
+                        return null;
+                    } catch (Throwable e) {
+                        if (search.isCancelled()) {
+                            return null;
+                        }
+                        SccPort.LOG.warn("Order plan failed", e);
+                        OrderPlanData answer = maxRequest
+                            ? OrderPlanData.maxAnswer(nonce, targetKey, 0, OrderKeys.REASON_FAILED)
+                            : OrderPlanData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
+                        byte[] data = encodeBoundedOrFallback(answer);
+                        return new PlanTask(data, rawChoices, Collections.<OrderChoiceRules.Dropped>emptyList(), false);
+                    }
+                } finally {
+                    search.lock.unlock();
                 }
             }
-        }, new OrderWorker.Done<byte[]>() {
+        }, new OrderWorker.Done<PlanTask>() {
 
             @Override
-            public void done(byte[] result, Throwable error) {
-                if (EPOCH.get() != epoch || !isOnline(player)) {
+            public void done(PlanTask result, Throwable error) {
+                boolean current = PLAN_TRACKER.isCurrent(search);
+                PLAN_TRACKER.finish(search);
+                if (EPOCH.get() != epoch || !current || !isOnline(player)) {
                     return;
                 }
-                byte[] data = result;
+                if (result != null && result.save) {
+                    OrderChoices.saveAndNotify(player, result.choices, result.dropped);
+                }
+                byte[] data = result == null ? null : result.data;
                 if (error != null || data == null) {
                     if (error != null) {
                         SccPort.LOG.warn("Order plan worker failed", error);
@@ -438,12 +581,14 @@ public final class OrderServer {
         final RecipeSource source = machines.source(preparer);
         final Map<ItemKey, Long> seedStock = liveStock;
         final Set<ItemKey> machineTools = machines.heldTools();
+        final RecipeChoices rawChoices = OrderChoices.choicesFor(player);
         final long epoch = EPOCH.get();
-        worker().submit(new OrderWorker.Job<CraftPlan>() {
+        worker().submit(new OrderWorker.Job<OrderTask>() {
 
             @Override
-            public CraftPlan run() {
-                return OrderPlanning.planCraft(
+            public OrderTask run() {
+                OrderChoiceRules.Pruned pruned = OrderChoiceRules.prune(rawChoices, source);
+                CraftPlan planned = OrderPlanning.planCraft(
                     planTarget,
                     amount,
                     liveStock,
@@ -451,12 +596,14 @@ public final class OrderServer {
                     liveFluids,
                     FluidOption.AUTO,
                     seedStock,
-                    machineTools);
+                    machineTools,
+                    pruned.kept);
+                return new OrderTask(planned, pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
             }
-        }, new OrderWorker.Done<CraftPlan>() {
+        }, new OrderWorker.Done<OrderTask>() {
 
             @Override
-            public void done(CraftPlan plan, Throwable error) {
+            public void done(OrderTask task, Throwable error) {
                 if (EPOCH.get() != epoch || !isOnline(player)) {
                     return;
                 }
@@ -465,6 +612,14 @@ public final class OrderServer {
                     sendResult(player, OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FAILED));
                     return;
                 }
+                if (task == null) {
+                    sendResult(player, OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FAILED));
+                    return;
+                }
+                if (task.save) {
+                    OrderChoices.saveAndNotify(player, task.choices, task.dropped);
+                }
+                CraftPlan plan = task.plan;
                 if (plan == null) {
                     sendResult(player, OrderResultData.planFailed(targetKey, amount, OrderKeys.REASON_FAILED));
                     return;
@@ -567,6 +722,655 @@ public final class OrderServer {
                 sendResult(player, result);
             }
         });
+    }
+
+    private static final class PlanTask {
+
+        final byte[] data;
+        final RecipeChoices choices;
+        final List<OrderChoiceRules.Dropped> dropped;
+        final boolean save;
+
+        PlanTask(byte[] data, RecipeChoices choices, List<OrderChoiceRules.Dropped> dropped, boolean save) {
+            this.data = data;
+            this.choices = choices;
+            this.dropped = dropped;
+            this.save = save;
+        }
+    }
+
+    private static final class OrderTask {
+
+        final CraftPlan plan;
+        final RecipeChoices choices;
+        final List<OrderChoiceRules.Dropped> dropped;
+        final boolean save;
+
+        OrderTask(CraftPlan plan, RecipeChoices choices, List<OrderChoiceRules.Dropped> dropped, boolean save) {
+            this.plan = plan;
+            this.choices = choices;
+            this.dropped = dropped;
+            this.save = save;
+        }
+    }
+
+    private static final class TreeTask {
+
+        final byte[] data;
+        final RecipeChoices choices;
+        final List<OrderChoiceRules.Dropped> dropped;
+        final boolean save;
+
+        TreeTask(byte[] data, RecipeChoices choices, List<OrderChoiceRules.Dropped> dropped, boolean save) {
+            this.data = data;
+            this.choices = choices;
+            this.dropped = dropped;
+            this.save = save;
+        }
+    }
+
+    private static final class NetworkSnapshot {
+
+        final Map<ItemKey, Long> stock;
+        final FluidStore fluids;
+        final NetworkMachines.Info machines;
+
+        NetworkSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines) {
+            this.stock = stock;
+            this.fluids = fluids;
+            this.machines = machines;
+        }
+    }
+
+    private static NetworkSnapshot snapshot(World world, int x, int y, int z) {
+        NetworkView network = NetworkCache.view(world, x, y, z);
+        Map<ItemKey, Long> stock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
+        FluidStore fluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
+        NetworkMachines.Info machines = NetworkMachines.scan(world, network);
+        return new NetworkSnapshot(stock, fluids, machines);
+    }
+
+    /** Server thread handler for tree, recipe page, ingredient option and fixed choice requests. */
+    private static void handleTreeRequest(EntityPlayerMP player, OrderTreeRequestMessage message) {
+        if (player == null || message == null || !message.isValid()) {
+            return;
+        }
+        ContainerTerminal container = OrderValidation
+            .openTerminal(player, message.getX(), message.getY(), message.getZ());
+        if (container == null) {
+            return;
+        }
+        World world = container.getWorld();
+        if (world == null || world.isRemote) {
+            return;
+        }
+        long now = world.getTotalWorldTime();
+        switch (message.getOperation()) {
+            case OrderTreeRequestMessage.OP_TREE:
+                handleTreeOnly(player, message, world, now);
+                break;
+            case OrderTreeRequestMessage.OP_RECIPES:
+                handleRecipePage(player, message, world, now);
+                break;
+            case OrderTreeRequestMessage.OP_INGREDIENT:
+                handleIngredientOptions(player, message, world, now);
+                break;
+            case OrderTreeRequestMessage.OP_FIX_RECIPE:
+                handleFixRecipe(player, message, world, now);
+                break;
+            case OrderTreeRequestMessage.OP_FIX_INGREDIENT:
+                handleFixIngredient(player, message, world, now);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static void handleTreeOnly(EntityPlayerMP player, OrderTreeRequestMessage message, World world, long now) {
+        final ItemStack targetStack = OrderValidation.validTarget(message.getRootTarget());
+        if (targetStack == null || !OrderValidation.validAmount(message.getRootAmount())) {
+            return;
+        }
+        final ItemKey targetKey = ItemKey.of(targetStack);
+        if (targetKey == null) {
+            return;
+        }
+        final int amount = message.getRootAmount();
+        final int nonce = message.getNonce();
+        if (!TREE_LIMIT.allow(player, now)) {
+            sendTree(player, treeBytes(OrderTreeData.busy(nonce, targetKey, amount)));
+            return;
+        }
+        RecipePreparer preparer = RecipePreparer.current();
+        String stateKey = OrderKeys.stateKey(preparer);
+        if (stateKey != null || preparer == null) {
+            sendTree(player, treeBytes(OrderTreeData.notReady(nonce, targetKey, amount, stateKey)));
+            return;
+        }
+        final NetworkSnapshot snap;
+        try {
+            snap = snapshot(world, message.getX(), message.getY(), message.getZ());
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not list storage for craft tree", e);
+            sendTree(player, treeBytes(OrderTreeData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED)));
+            return;
+        }
+        final ItemStack planTarget = targetStack.copy();
+        planTarget.stackSize = 1;
+        final RecipeSource source = snap.machines.source(preparer);
+        final RecipeChoices rawChoices = OrderChoices.choicesFor(player);
+        final long epoch = EPOCH.get();
+        worker().submit(new OrderWorker.Job<TreeTask>() {
+
+            @Override
+            public TreeTask run() {
+                try {
+                    OrderChoiceRules.Pruned pruned = OrderChoiceRules.prune(rawChoices, source);
+                    OrderTreeData tree = OrderTreePlanner.planAndBuild(
+                        nonce,
+                        planTarget,
+                        amount,
+                        snap.stock,
+                        source,
+                        snap.fluids,
+                        snap.stock,
+                        snap.machines.heldTools(),
+                        pruned.kept);
+                    return new TreeTask(treeBytes(tree), pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
+                } catch (Throwable e) {
+                    SccPort.LOG.warn("Craft tree failed", e);
+                    return new TreeTask(
+                        treeBytes(OrderTreeData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED)),
+                        rawChoices,
+                        Collections.<OrderChoiceRules.Dropped>emptyList(),
+                        false);
+                }
+            }
+        }, new OrderWorker.Done<TreeTask>() {
+
+            @Override
+            public void done(TreeTask result, Throwable error) {
+                if (EPOCH.get() != epoch || !isOnline(player)) {
+                    return;
+                }
+                if (result != null && result.save) {
+                    PLAN_TRACKER.cancel(player);
+                    OrderChoices.saveAndNotify(player, result.choices, result.dropped);
+                }
+                byte[] data = result == null ? null : result.data;
+                if (error != null || data == null || data.length == 0) {
+                    if (error != null) {
+                        SccPort.LOG.warn("Craft tree worker failed", error);
+                    }
+                    data = treeBytes(OrderTreeData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED));
+                }
+                sendTree(player, data);
+            }
+        });
+    }
+
+    private static void handleRecipePage(EntityPlayerMP player, OrderTreeRequestMessage message, World world,
+        long now) {
+        final ItemStack itemStack = OrderValidation.validTarget(message.getItemStack());
+        if (itemStack == null) {
+            return;
+        }
+        final ItemKey itemKey = ItemKey.of(itemStack);
+        if (itemKey == null) {
+            return;
+        }
+        final int page = message.getPage();
+        final int pageSize = message.getPageSize();
+        final int nonce = message.getNonce();
+        if (page < 0 || pageSize < 1 || pageSize > OrderLimits.MAX_RECIPE_PAGE) {
+            return;
+        }
+        if (!RECIPE_LIMIT.allow(player, now)) {
+            sendRecipes(player, recipesBytes(OrderRecipeData.busy(nonce, itemKey, page, pageSize)));
+            return;
+        }
+        RecipePreparer preparer = RecipePreparer.current();
+        String stateKey = OrderKeys.stateKey(preparer);
+        if (stateKey != null || preparer == null) {
+            sendRecipes(player, recipesBytes(OrderRecipeData.notReady(nonce, itemKey, page, pageSize, stateKey)));
+            return;
+        }
+        final NetworkSnapshot snap;
+        try {
+            snap = snapshot(world, message.getX(), message.getY(), message.getZ());
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not list storage for recipe page", e);
+            sendRecipes(
+                player,
+                recipesBytes(OrderRecipeData.failed(nonce, itemKey, page, pageSize, OrderKeys.REASON_FAILED)));
+            return;
+        }
+        final ItemStack planItem = itemStack.copy();
+        planItem.stackSize = 1;
+        final RecipeSource source = snap.machines.source(preparer);
+        final RecipeChoices choices = OrderChoices.choicesFor(player);
+        final long epoch = EPOCH.get();
+        worker().submit(new OrderWorker.Job<TreeTask>() {
+
+            @Override
+            public TreeTask run() {
+                try {
+                    OrderRecipeData data = OrderRecipeBuilder
+                        .build(nonce, planItem, page, pageSize, source, choices, snap.stock);
+                    return new TreeTask(
+                        recipesBytes(data),
+                        choices,
+                        Collections.<OrderChoiceRules.Dropped>emptyList(),
+                        false);
+                } catch (Throwable e) {
+                    SccPort.LOG.warn("Recipe page failed", e);
+                    return new TreeTask(
+                        recipesBytes(OrderRecipeData.failed(nonce, itemKey, page, pageSize, OrderKeys.REASON_FAILED)),
+                        choices,
+                        Collections.<OrderChoiceRules.Dropped>emptyList(),
+                        false);
+                }
+            }
+        }, new OrderWorker.Done<TreeTask>() {
+
+            @Override
+            public void done(TreeTask result, Throwable error) {
+                if (EPOCH.get() != epoch || !isOnline(player)) {
+                    return;
+                }
+                byte[] data = result == null ? null : result.data;
+                if (error != null || data == null || data.length == 0) {
+                    if (error != null) {
+                        SccPort.LOG.warn("Recipe page worker failed", error);
+                    }
+                    data = recipesBytes(
+                        OrderRecipeData.failed(nonce, itemKey, page, pageSize, OrderKeys.REASON_FAILED));
+                }
+                sendRecipes(player, data);
+            }
+        });
+    }
+
+    private static void handleIngredientOptions(EntityPlayerMP player, OrderTreeRequestMessage message, World world,
+        long now) {
+        final ItemStack itemStack = OrderValidation.validTarget(message.getItemStack());
+        final String ingredientKey = message.getIngredientKey();
+        if (itemStack == null || ingredientKey == null || ingredientKey.isEmpty()) {
+            return;
+        }
+        final ItemKey itemKey = ItemKey.of(itemStack);
+        if (itemKey == null) {
+            return;
+        }
+        final int nonce = message.getNonce();
+        if (!TREE_LIMIT.allow(player, now)) {
+            sendIngredient(player, ingredientBytes(OrderIngredientData.busy(nonce, itemKey, ingredientKey)));
+            return;
+        }
+        RecipePreparer preparer = RecipePreparer.current();
+        String stateKey = OrderKeys.stateKey(preparer);
+        if (stateKey != null || preparer == null) {
+            sendIngredient(
+                player,
+                ingredientBytes(OrderIngredientData.notReady(nonce, itemKey, ingredientKey, stateKey)));
+            return;
+        }
+        final NetworkSnapshot snap;
+        try {
+            snap = snapshot(world, message.getX(), message.getY(), message.getZ());
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not list storage for ingredient options", e);
+            sendIngredient(
+                player,
+                ingredientBytes(OrderIngredientData.failed(nonce, itemKey, ingredientKey, OrderKeys.REASON_FAILED)));
+            return;
+        }
+        final ItemStack planItem = itemStack.copy();
+        planItem.stackSize = 1;
+        final RecipeSource source = snap.machines.source(preparer);
+        final RecipeChoices choices = OrderChoices.choicesFor(player);
+        final long epoch = EPOCH.get();
+        worker().submit(new OrderWorker.Job<TreeTask>() {
+
+            @Override
+            public TreeTask run() {
+                try {
+                    OrderIngredientData data = OrderIngredientBuilder
+                        .build(nonce, planItem, ingredientKey, source, choices, snap.stock);
+                    return new TreeTask(
+                        ingredientBytes(data),
+                        choices,
+                        Collections.<OrderChoiceRules.Dropped>emptyList(),
+                        false);
+                } catch (Throwable e) {
+                    SccPort.LOG.warn("Ingredient options failed", e);
+                    return new TreeTask(
+                        ingredientBytes(
+                            OrderIngredientData.failed(nonce, itemKey, ingredientKey, OrderKeys.REASON_FAILED)),
+                        choices,
+                        Collections.<OrderChoiceRules.Dropped>emptyList(),
+                        false);
+                }
+            }
+        }, new OrderWorker.Done<TreeTask>() {
+
+            @Override
+            public void done(TreeTask result, Throwable error) {
+                if (EPOCH.get() != epoch || !isOnline(player)) {
+                    return;
+                }
+                byte[] data = result == null ? null : result.data;
+                if (error != null || data == null || data.length == 0) {
+                    if (error != null) {
+                        SccPort.LOG.warn("Ingredient options worker failed", error);
+                    }
+                    data = ingredientBytes(
+                        OrderIngredientData.failed(nonce, itemKey, ingredientKey, OrderKeys.REASON_FAILED));
+                }
+                sendIngredient(player, data);
+            }
+        });
+    }
+
+    private static void handleFixRecipe(EntityPlayerMP player, OrderTreeRequestMessage message, World world, long now) {
+        final ItemStack rootTarget = OrderValidation.validTarget(message.getRootTarget());
+        final ItemStack itemStack = OrderValidation.validTarget(message.getItemStack());
+        if (rootTarget == null || itemStack == null || !OrderValidation.validAmount(message.getRootAmount())) {
+            return;
+        }
+        final ItemKey rootKey = ItemKey.of(rootTarget);
+        final ItemKey itemKey = ItemKey.of(itemStack);
+        if (rootKey == null || itemKey == null) {
+            return;
+        }
+        final int amount = message.getRootAmount();
+        final int nonce = message.getNonce();
+        if (!CHOICE_LIMIT.allow(player, now)) {
+            sendTree(player, treeBytes(OrderTreeData.busy(nonce, rootKey, amount)));
+            return;
+        }
+        RecipePreparer preparer = RecipePreparer.current();
+        String stateKey = OrderKeys.stateKey(preparer);
+        if (stateKey != null || preparer == null) {
+            sendTree(player, treeBytes(OrderTreeData.notReady(nonce, rootKey, amount, stateKey)));
+            return;
+        }
+        final NetworkSnapshot snap;
+        try {
+            snap = snapshot(world, message.getX(), message.getY(), message.getZ());
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not list storage for fixed recipe", e);
+            sendTree(player, treeBytes(OrderTreeData.failed(nonce, rootKey, amount, OrderKeys.REASON_FAILED)));
+            return;
+        }
+        final ItemStack rootPlan = rootTarget.copy();
+        rootPlan.stackSize = 1;
+        final ItemStack fixedItem = itemStack.copy();
+        fixedItem.stackSize = 1;
+        final RecipeSource source = snap.machines.source(preparer);
+        final RecipeChoices rawChoices = OrderChoices.choicesFor(player);
+        final String recipeId = message.getRecipeId();
+        final long epoch = EPOCH.get();
+        worker().submit(new OrderWorker.Job<TreeTask>() {
+
+            @Override
+            public TreeTask run() {
+                try {
+                    OrderChoiceRules.Pruned pruned = OrderChoiceRules.prune(rawChoices, source);
+                    RecipeChoices updated = pruned.kept;
+                    boolean changed = false;
+                    if (recipeId == null) {
+                        RecipeChoices next = updated.withRecipe(itemKey, null);
+                        changed = !next.fixedRecipes()
+                            .equals(updated.fixedRecipes());
+                        updated = next;
+                    } else {
+                        CraftRecipe match = OrderChoiceRules.findRecipe(source, itemKey, recipeId);
+                        if (match != null) {
+                            RecipeChoices next = updated.withRecipe(itemKey, recipeId);
+                            if (OrderChoicesData.fitsLimit(next)) {
+                                changed = !next.fixedRecipes()
+                                    .equals(updated.fixedRecipes());
+                                updated = next;
+                            }
+                        }
+                    }
+                    if (changed) {
+                        PLAN_TRACKER.cancel(player);
+                    }
+                    OrderTreeData tree = OrderTreePlanner.planAndBuild(
+                        nonce,
+                        rootPlan,
+                        amount,
+                        snap.stock,
+                        source,
+                        snap.fluids,
+                        snap.stock,
+                        snap.machines.heldTools(),
+                        updated);
+                    return new TreeTask(treeBytes(tree), updated, pruned.dropped, changed || !pruned.dropped.isEmpty());
+                } catch (Throwable e) {
+                    SccPort.LOG.warn("Fixed recipe request failed", e);
+                    return new TreeTask(
+                        treeBytes(OrderTreeData.failed(nonce, rootKey, amount, OrderKeys.REASON_FAILED)),
+                        rawChoices,
+                        Collections.<OrderChoiceRules.Dropped>emptyList(),
+                        false);
+                }
+            }
+        }, new OrderWorker.Done<TreeTask>() {
+
+            @Override
+            public void done(TreeTask result, Throwable error) {
+                if (EPOCH.get() != epoch || !isOnline(player)) {
+                    return;
+                }
+                if (result != null && result.save) {
+                    PLAN_TRACKER.cancel(player);
+                    OrderChoices.saveAndNotify(player, result.choices, result.dropped);
+                }
+                byte[] data = result == null ? null : result.data;
+                if (error != null || data == null || data.length == 0) {
+                    if (error != null) {
+                        SccPort.LOG.warn("Fixed recipe worker failed", error);
+                    }
+                    data = treeBytes(OrderTreeData.failed(nonce, rootKey, amount, OrderKeys.REASON_FAILED));
+                }
+                sendTree(player, data);
+            }
+        });
+    }
+
+    private static void handleFixIngredient(EntityPlayerMP player, OrderTreeRequestMessage message, World world,
+        long now) {
+        final ItemStack rootTarget = OrderValidation.validTarget(message.getRootTarget());
+        final ItemStack itemStack = OrderValidation.validTarget(message.getItemStack());
+        if (rootTarget == null || itemStack == null || !OrderValidation.validAmount(message.getRootAmount())) {
+            return;
+        }
+        final ItemKey rootKey = ItemKey.of(rootTarget);
+        final ItemKey itemKey = ItemKey.of(itemStack);
+        if (rootKey == null || itemKey == null) {
+            return;
+        }
+        final String ingredientKey = message.getIngredientKey();
+        final byte choiceKind = message.getChoiceKind();
+        if (ingredientKey == null || ingredientKey.isEmpty()) {
+            return;
+        }
+        final int amount = message.getRootAmount();
+        final int nonce = message.getNonce();
+        if (!CHOICE_LIMIT.allow(player, now)) {
+            sendTree(player, treeBytes(OrderTreeData.busy(nonce, rootKey, amount)));
+            return;
+        }
+        RecipePreparer preparer = RecipePreparer.current();
+        String stateKey = OrderKeys.stateKey(preparer);
+        if (stateKey != null || preparer == null) {
+            sendTree(player, treeBytes(OrderTreeData.notReady(nonce, rootKey, amount, stateKey)));
+            return;
+        }
+        final NetworkSnapshot snap;
+        try {
+            snap = snapshot(world, message.getX(), message.getY(), message.getZ());
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not list storage for fixed ingredient", e);
+            sendTree(player, treeBytes(OrderTreeData.failed(nonce, rootKey, amount, OrderKeys.REASON_FAILED)));
+            return;
+        }
+        final ItemStack rootPlan = rootTarget.copy();
+        rootPlan.stackSize = 1;
+        final ItemStack fixedItem = itemStack.copy();
+        fixedItem.stackSize = 1;
+        final ItemStack choiceStack = message.getChoiceItem() == null ? null
+            : message.getChoiceItem()
+                .copy();
+        final RecipeSource source = snap.machines.source(preparer);
+        final RecipeChoices rawChoices = OrderChoices.choicesFor(player);
+        final long epoch = EPOCH.get();
+        worker().submit(new OrderWorker.Job<TreeTask>() {
+
+            @Override
+            public TreeTask run() {
+                try {
+                    OrderChoiceRules.Pruned pruned = OrderChoiceRules.prune(rawChoices, source);
+                    RecipeChoices updated = pruned.kept;
+                    boolean changed = false;
+                    Ingredient found = OrderIngredientBuilder
+                        .findIngredient(ItemKey.of(fixedItem), ingredientKey, source);
+                    if (found != null) {
+                        if (choiceKind == OrderTreeRequestMessage.CHOICE_AUTO) {
+                            RecipeChoices next = updated.withIngredient(ingredientKey, null);
+                            changed = !next.fixedIngredients()
+                                .equals(updated.fixedIngredients());
+                            updated = next;
+                        } else if (choiceKind == OrderTreeRequestMessage.CHOICE_ANY) {
+                            RecipeChoices.IngredientChoice choice = RecipeChoices.IngredientChoice.any();
+                            if (!choice.equals(updated.fixedIngredientKey(ingredientKey))) {
+                                RecipeChoices next = updated.withIngredient(ingredientKey, choice);
+                                if (OrderChoicesData.fitsLimit(next)) {
+                                    updated = next;
+                                    changed = true;
+                                }
+                            }
+                        } else if (choiceKind == OrderTreeRequestMessage.CHOICE_ITEM && choiceStack != null) {
+                            ItemKey chosen = ItemKey.of(choiceStack);
+                            if (chosen != null && OrderIngredientBuilder.accepts(found, chosen)) {
+                                RecipeChoices.IngredientChoice choice = RecipeChoices.IngredientChoice.item(chosen);
+                                if (!choice.equals(updated.fixedIngredientKey(ingredientKey))) {
+                                    RecipeChoices next = updated.withIngredient(ingredientKey, choice);
+                                    if (OrderChoicesData.fitsLimit(next)) {
+                                        updated = next;
+                                        changed = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (changed) {
+                        PLAN_TRACKER.cancel(player);
+                    }
+                    OrderTreeData tree = OrderTreePlanner.planAndBuild(
+                        nonce,
+                        rootPlan,
+                        amount,
+                        snap.stock,
+                        source,
+                        snap.fluids,
+                        snap.stock,
+                        snap.machines.heldTools(),
+                        updated);
+                    return new TreeTask(treeBytes(tree), updated, pruned.dropped, changed || !pruned.dropped.isEmpty());
+                } catch (Throwable e) {
+                    SccPort.LOG.warn("Fixed ingredient request failed", e);
+                    return new TreeTask(
+                        treeBytes(OrderTreeData.failed(nonce, rootKey, amount, OrderKeys.REASON_FAILED)),
+                        rawChoices,
+                        Collections.<OrderChoiceRules.Dropped>emptyList(),
+                        false);
+                }
+            }
+        }, new OrderWorker.Done<TreeTask>() {
+
+            @Override
+            public void done(TreeTask result, Throwable error) {
+                if (EPOCH.get() != epoch || !isOnline(player)) {
+                    return;
+                }
+                if (result != null && result.save) {
+                    PLAN_TRACKER.cancel(player);
+                    OrderChoices.saveAndNotify(player, result.choices, result.dropped);
+                }
+                byte[] data = result == null ? null : result.data;
+                if (error != null || data == null || data.length == 0) {
+                    if (error != null) {
+                        SccPort.LOG.warn("Fixed ingredient worker failed", error);
+                    }
+                    data = treeBytes(OrderTreeData.failed(nonce, rootKey, amount, OrderKeys.REASON_FAILED));
+                }
+                sendTree(player, data);
+            }
+        });
+    }
+
+    private static byte[] treeBytes(OrderTreeData data) {
+        try {
+            return OrderTreeCodec.encodeBounded(data, OrderWire.REGISTRY, OrderLimits.MAX_TREE_BYTES);
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not encode craft tree", e);
+            if (data == null || data.getTarget() == null) {
+                return new byte[0];
+            }
+            OrderTreeData failed = OrderTreeData
+                .failed(data.getNonce(), data.getTarget(), data.getAmount(), OrderKeys.REASON_FAILED);
+            return OrderTreeCodec.encodeBounded(failed, OrderWire.REGISTRY, OrderLimits.MAX_TREE_BYTES);
+        }
+    }
+
+    private static byte[] recipesBytes(OrderRecipeData data) {
+        try {
+            return OrderRecipeCodec.encodeBounded(data, OrderWire.REGISTRY, OrderLimits.MAX_RECIPES_BYTES);
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not encode recipe page", e);
+            if (data == null || data.getItem() == null) {
+                return new byte[0];
+            }
+            OrderRecipeData failed = OrderRecipeData
+                .failed(data.getNonce(), data.getItem(), data.getPage(), data.getPageSize(), OrderKeys.REASON_FAILED);
+            return OrderRecipeCodec.encodeBounded(failed, OrderWire.REGISTRY, OrderLimits.MAX_RECIPES_BYTES);
+        }
+    }
+
+    private static byte[] ingredientBytes(OrderIngredientData data) {
+        try {
+            return OrderIngredientCodec.encodeBounded(data, OrderWire.REGISTRY, OrderLimits.MAX_INGREDIENT_BYTES);
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not encode ingredient options", e);
+            if (data == null || data.getItem() == null || data.getIngredientKey() == null) {
+                return new byte[0];
+            }
+            OrderIngredientData failed = OrderIngredientData
+                .failed(data.getNonce(), data.getItem(), data.getIngredientKey(), OrderKeys.REASON_FAILED);
+            return OrderIngredientCodec.encodeBounded(failed, OrderWire.REGISTRY, OrderLimits.MAX_INGREDIENT_BYTES);
+        }
+    }
+
+    private static void sendTree(EntityPlayerMP player, byte[] data) {
+        if (isOnline(player) && data != null && data.length > 0) {
+            OrderNetwork.sendTo(new OrderTreeMessage(data), player);
+        }
+    }
+
+    private static void sendRecipes(EntityPlayerMP player, byte[] data) {
+        if (isOnline(player) && data != null && data.length > 0) {
+            OrderNetwork.sendTo(new OrderRecipesMessage(data), player);
+        }
+    }
+
+    private static void sendIngredient(EntityPlayerMP player, byte[] data) {
+        if (isOnline(player) && data != null && data.length > 0) {
+            OrderNetwork.sendTo(new OrderIngredientMessage(data), player);
+        }
     }
 
     private static boolean hasMachineStep(CraftPlan plan) {
