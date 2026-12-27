@@ -11,6 +11,7 @@ import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.itemmodel.ModelMath;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelNode;
 
 /** Star Shield display transforms, box geometry and the copied 64x64 shield texture. */
@@ -184,6 +185,20 @@ class StarShieldTransformTest {
         }
     }
 
+    /** The hand holds the handle: with a wrong offset the shield floats half a block away. */
+    @Test
+    void theHandleLiesInTheHand() {
+        for (boolean blocking : new boolean[] { false, true }) {
+            float[] inHand = ModelMath.multiply(
+                ModelMath.inverse(ModelNode.THIRD_PERSON_BASE),
+                StarShieldTransform.matrix(ModelNode.CONTEXT_EQUIPPED, blocking));
+            float[] center = new float[3];
+            ModelMath.transformPoint(inHand, 0.0F, 0.0F, 2.0F / 16.0F, center);
+            double distance = Math.sqrt(center[0] * center[0] + center[1] * center[1] + center[2] * center[2]);
+            assertTrue(distance < 0.3D, "blocking " + blocking + " handle " + distance + " blocks from the hand");
+        }
+    }
+
     @Test
     void shieldModelHasHandleAndPlateBoxesWithVanillaGeometry() {
         ExoArmorModel.ExoBox handle = StarShieldRenderer.box(0);
@@ -191,12 +206,12 @@ class StarShieldTransformTest {
         assertNotNull(handle);
         assertNotNull(plate);
         assertEquals(2, StarShieldRenderer.boxCount());
-        assertEquals(44, handle.u);
-        assertEquals(10, handle.v);
+        assertEquals(26, handle.u);
+        assertEquals(0, handle.v);
         assertEquals(-1.0F, handle.x, 0.0F);
         assertEquals(-3.0F, handle.y, 0.0F);
         assertEquals(-1.0F, handle.z, 0.0F);
-        assertEquals(6.0F, handle.w, 0.0F);
+        assertEquals(2.0F, handle.w, 0.0F);
         assertEquals(6.0F, handle.h, 0.0F);
         assertEquals(6.0F, handle.d, 0.0F);
         assertEquals(0, plate.u);
@@ -219,6 +234,15 @@ class StarShieldTransformTest {
             assertNotNull(image);
             assertEquals(64, image.getWidth());
             assertEquals(64, image.getHeight());
+            // Every side of the handle has to lie on painted pixels, or it cannot be seen.
+            ExoArmorModel.ExoBox handle = StarShieldRenderer.box(0);
+            int d = (int) handle.d;
+            for (int x = 0; x < 2 * (handle.w + handle.d); x++) {
+                for (int y = d; y < d + handle.h; y++) {
+                    int alpha = image.getRGB(handle.u + x, handle.v + y) >>> 24;
+                    assertTrue(alpha > 26, "handle pixel " + x + "," + y);
+                }
+            }
             assertTrue(
                 image.getColorModel()
                     .hasAlpha());

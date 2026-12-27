@@ -62,6 +62,8 @@ public final class ItemModelClient {
 
     private static volatile ModelLibrary library;
     private static boolean registered;
+    /** Part of the running tick, the same number vanilla turns the drawn bow with. */
+    static float partialTicks;
     private static float flipPlain;
     private static float flipCrafting;
 
@@ -372,6 +374,13 @@ public final class ItemModelClient {
 
     @SideOnly(Side.CLIENT)
     public static final class TickEvents {
+
+        @SubscribeEvent
+        public void onRenderTick(TickEvent.RenderTickEvent event) {
+            if (event != null && event.phase == TickEvent.Phase.START) {
+                partialTicks = event.renderTickTime;
+            }
+        }
 
         @SubscribeEvent
         public void onClientTick(TickEvent.ClientTickEvent event) {

@@ -133,6 +133,18 @@ public final class SparkClient {
         spawnRaw(minecraft, world, kind, x, y, z, vx, vy, vz, rgb, size, rgb, false);
     }
 
+    /** A flame of another size (0.5 is the 1.21 SMALL_FLAME) or the blue soul fire flame. */
+    public static void flame(World world, double x, double y, double z, double vx, double vy, double vz, float scale,
+        boolean soul) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (world == null || minecraft == null || minecraft.theWorld == null || minecraft.effectRenderer == null) {
+            return;
+        }
+        if (allowed(minecraft, world)) {
+            minecraft.effectRenderer.addEffect(new FlameFX(world, x, y, z, vx, vy, vz, scale, soul));
+        }
+    }
+
     /** Moving/tinted dust with DustParticleOptions colour and size. */
     public static void dust(World world, double x, double y, double z, double vx, double vy, double vz, int rgb,
         float size) {
@@ -233,8 +245,10 @@ public final class SparkClient {
             case SQUID_INK:
                 effect = new EntitySuspendFX(world, x, y, z, vx, vy, vz);
                 break;
-            case FLAME:
             case SOUL_FIRE_FLAME:
+                effect = new FlameFX(world, x, y, z, vx, vy, vz, 1.0F, true);
+                break;
+            case FLAME:
                 effect = new EntityFlameFX(world, x, y, z, vx, vy, vz);
                 break;
             case ENCHANT:

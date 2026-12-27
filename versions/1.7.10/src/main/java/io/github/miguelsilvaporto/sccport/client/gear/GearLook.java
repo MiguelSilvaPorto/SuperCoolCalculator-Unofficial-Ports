@@ -26,8 +26,6 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 
-import org.lwjgl.input.Mouse;
-
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
@@ -90,7 +88,7 @@ public final class GearLook {
             return false;
         }
         try {
-            return Mouse.isButtonDown(0);
+            return mc.gameSettings != null && mc.gameSettings.keyBindAttack.getIsKeyPressed();
         } catch (Throwable ignored) {
             return false;
         }
@@ -155,8 +153,11 @@ public final class GearLook {
             state.update(now, activeUse(player, mc));
             holders.add(player);
         }
-        tickBladeSparks(mc, world);
-        tickDrillSparks(mc, world, local);
+        pruneEntities(world);
+        if (!mc.isGamePaused()) {
+            tickBladeSparks(mc, world);
+            tickDrillSparks(mc, world, local);
+        }
         if (!settings) {
             return;
         }
@@ -180,7 +181,6 @@ public final class GearLook {
             mc.getSoundHandler()
                 .playSound(created);
         }
-        pruneEntities(world);
     }
 
     /** Original GearLook.tick blade sparks: every nearby player holding a powered blade. */
@@ -208,7 +208,7 @@ public final class GearLook {
                 continue;
             }
             double dx = player.posX - camX;
-            double dy = player.posY - camY;
+            double dy = player.boundingBox.minY - camY;
             double dz = player.posZ - camZ;
             if (dx * dx + dy * dy + dz * dz > GearLookMath.BLADE_SPARK_RANGE_SQ || player.isInvisible()) {
                 continue;
@@ -332,12 +332,12 @@ public final class GearLook {
             GearLookMath.cameraUp(player.rotationYaw, player.rotationPitch, up);
             double[] cross = new double[3];
             GearLookMath.crossNormalized(view, up, cross);
-            double[] eye = { player.posX, player.posY + player.getEyeHeight(), player.posZ };
+            double[] eye = { player.posX, ClientEyes.y(player), player.posZ };
             GearLookMath.alongBladeFirstPerson(view, up, cross, eye, t, out);
         } else {
             GearLookMath.alongBladeThirdPerson(
                 player.posX,
-                player.posY,
+                player.boundingBox.minY,
                 player.posZ,
                 player.renderYawOffset,
                 player.isSneaking(),

@@ -145,8 +145,9 @@ public final class ModuleHud {
     }
 
     @SubscribeEvent
-    public void onOverlay(RenderGameOverlayEvent.Post event) {
-        if (event == null || event.type != RenderGameOverlayEvent.ElementType.ALL) {
+    public void onOverlay(RenderGameOverlayEvent.Pre event) {
+        // Before the chat, as the original layer: chat lines stay readable above the strip.
+        if (event == null || event.type != RenderGameOverlayEvent.ElementType.CHAT) {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
@@ -267,9 +268,7 @@ public final class ModuleHud {
                 }
             }
         }
-        if (mc.theWorld == null || mc.thePlayer == null
-            || (mc.isSingleplayer() && mc.currentScreen != null && mc.currentScreen.doesGuiPauseGame())
-            || !fxOn()) {
+        if (mc.theWorld == null || mc.thePlayer == null || mc.isGamePaused() || !fxOn()) {
             if (mc.theWorld == null) {
                 GROUND.clear();
             }
@@ -294,7 +293,7 @@ public final class ModuleHud {
                 continue;
             }
             double dx = player.posX - camX;
-            double dy = player.posY - camY;
+            double dy = player.boundingBox.minY - camY;
             double dz = player.posZ - camZ;
             if (dx * dx + dy * dy + dz * dz > 1024.0D) {
                 continue;
@@ -354,7 +353,7 @@ public final class ModuleHud {
             SparkClient.dust(
                 world,
                 player.posX + dirX + ox,
-                player.posY + oy,
+                player.boundingBox.minY + oy,
                 player.posZ + dirZ + oz,
                 0.0D,
                 0.0D,
@@ -372,7 +371,7 @@ public final class ModuleHud {
             SparkClient.dust(
                 world,
                 player.posX + cx * ModuleHudRules.JUMP_RING_RADIUS,
-                player.posY + ModuleHudRules.JUMP_RING_Y,
+                player.boundingBox.minY + ModuleHudRules.JUMP_RING_Y,
                 player.posZ + sz * ModuleHudRules.JUMP_RING_RADIUS,
                 cx * ModuleHudRules.JUMP_RING_SPEED,
                 0.0D,
@@ -409,7 +408,7 @@ public final class ModuleHud {
         SparkClient.dust(
             world,
             player.posX + (world.rand.nextDouble() - 0.5D) * 0.6D,
-            player.posY + height,
+            player.boundingBox.minY + height,
             player.posZ + (world.rand.nextDouble() - 0.5D) * 0.6D,
             0.0D,
             0.01D,

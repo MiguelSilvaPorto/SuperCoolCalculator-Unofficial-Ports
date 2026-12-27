@@ -10,6 +10,7 @@ package io.github.miguelsilvaporto.sccport.client.gear;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.item.ItemStack;
@@ -77,6 +78,7 @@ public final class GearHologram {
             GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, FULL_BRIGHT, FULL_BRIGHT);
+            inventoryLight();
             if (stack.getItem() instanceof StellarExoItem) {
                 armor(minecraft, stack, cx, cy, radius, yaw);
             } else {
@@ -87,13 +89,30 @@ public final class GearHologram {
                 LOG.warn("[scc] module window hologram failed", error);
             }
             failed = true;
+            GL11.glPopMatrix();
+            GL11.glPushMatrix();
             fallbackIcon(minecraft, stack, cx, cy);
         } finally {
+            RenderHelper.disableStandardItemLighting();
+            // The sockets, icons and texts drawn next must not vanish behind the model.
+            GL11.glDepthMask(true);
+            GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
             GL11.glPopMatrix();
             GL11.glPopAttrib();
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, oldLightX, oldLightY);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, boundTexture);
         }
+    }
+
+    /** The light of a player in the inventory window (original Lighting.setupForEntityInInventory). */
+    private static void inventoryLight() {
+        GL11.glPushMatrix();
+        GL11.glScalef(-1.0F, 1.0F, 1.0F);
+        GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
+        GL11.glRotatef(135.0F, 0.0F, 1.0F, 0.0F);
+        RenderHelper.enableStandardItemLighting();
+        GL11.glPopMatrix();
+        GL11.glEnable(GL11.GL_NORMALIZE);
     }
 
     private static void armor(Minecraft minecraft, ItemStack stack, int cx, int cy, float radius, float yaw) {

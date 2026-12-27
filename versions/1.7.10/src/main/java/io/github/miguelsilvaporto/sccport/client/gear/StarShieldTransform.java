@@ -6,14 +6,14 @@
  */
 package io.github.miguelsilvaporto.sccport.client.gear;
 
+import io.github.miguelsilvaporto.sccport.itemmodel.FirstPersonUse;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelMath;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelNode;
 
 /**
  * Pure display matrices of the Star Shield for the 1.7.10 item renderer contexts. The shield
- * geometry is in blocks centred at zero (the 1.21 BlockEntityWithoutLevelRenderer space), so
- * the C = T(-0.5) of the normal item model path is kept in the matrix and the renderer offsets
- * the model vertices by +0.5 before drawing.
+ * is drawn as in 1.21: ItemRenderer moves by T(-0.5) after the display transform and the shield
+ * renderer only turns its boxes over; the display numbers of the shield count on that offset.
  */
 public final class StarShieldTransform {
 
@@ -63,7 +63,13 @@ public final class StarShieldTransform {
 
     private StarShieldTransform() {}
 
+    /** Everything between the 1.7.10 item renderer and the boxes of the shield, in blocks. */
     public static float[] matrix(int context, boolean blocking) {
+        // StarShieldRenderer.renderByItem: scale(1, -1, -1).
+        return ModelMath.multiply(itemMatrix(context, blocking), ModelMath.scale(1.0F, -1.0F, -1.0F));
+    }
+
+    private static float[] itemMatrix(int context, boolean blocking) {
         Display display = displayFor(context, blocking);
         float[] displayMatrix = display.normalizedMatrix();
         if (context == ModelNode.CONTEXT_GROUND) {
@@ -77,7 +83,8 @@ public final class StarShieldTransform {
             return ModelMath.multiply(m, ModelMath.translation(-0.5F, -0.5F, -0.5F));
         }
         if (context == ModelNode.CONTEXT_FIRST_PERSON) {
-            float[] m = ModelMath.multiply(ModelNode.FIRST_PERSON_BASE, displayMatrix);
+            float[] m = ModelMath
+                .multiply(blocking ? FirstPersonUse.blockBase() : ModelNode.FIRST_PERSON_BASE, displayMatrix);
             return ModelMath.multiply(m, ModelMath.translation(-0.5F, -0.5F, -0.5F));
         }
         float[] m = ModelMath.multiply(ModelNode.FRAME_BASE, displayMatrix);
@@ -138,7 +145,7 @@ public final class StarShieldTransform {
             this.scaleZ = scaleZ;
         }
 
-        /** T(t/16) * Rz * Ry * Rx * S, the same order as DisplayTransform.normalizedMatrix. */
+        /** T(t/16) * Rx * Ry * Rz * S, the same order as DisplayTransform.normalizedMatrix. */
         public float[] normalizedMatrix() {
             float[] m = ModelMath.translation(translationX / 16.0F, translationY / 16.0F, translationZ / 16.0F);
             m = ModelMath.multiply(m, ModelMath.rotationXYZ(rotationX, rotationY, rotationZ));

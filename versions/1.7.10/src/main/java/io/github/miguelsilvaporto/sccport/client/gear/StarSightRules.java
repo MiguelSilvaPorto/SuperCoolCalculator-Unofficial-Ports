@@ -45,6 +45,15 @@ public final class StarSightRules {
 
     private StarSightRules() {}
 
+    /** Block names of the ores of GregTech and BartWorks in GTNH ("gt.blockores2", "bw.blockores.01"). */
+    public static boolean gregTechOre(String unlocalizedName) {
+        if (unlocalizedName == null) {
+            return false;
+        }
+        String name = unlocalizedName.startsWith("tile.") ? unlocalizedName.substring(5) : unlocalizedName;
+        return name.startsWith("gt.blockores") || name.startsWith("bw.blockores");
+    }
+
     public static int rangeForLevel(int level) {
         if (level <= 0) {
             return 0;

@@ -42,7 +42,7 @@ gameplay system or 1.21-only hook is absent or explicitly deferred).
 | `StellarGearScreen` | Settings panel host (~250 wide, header 14, item slot, effect rows) | **ported** in existing work: `StellarGearScreen.java` (title, gear slot, panel, module button). |
 | `PlasmaSickleRenderer` | 3 additive layers, colours `{-1,-8614744,-13090726}`, scale `1+min(0.35,(ticks+partial)*0.05)`, layer scale `*(1-i*0.1)`, z offset `i*0.45`, quads in local XZ, yaw `atan2(dx,dz)`, pitch `-asin(dy)`, y+0.25, full bright, no shadow | **ported**: `PlasmaSickleRenderer.java`, `PlasmaSickleEntity.getBrightnessForRender`; GL push/pop and texture/light restore. |
 | `StarArrowRenderer` | Six tier textures `base, red_dwarf, yellow_star, blue_giant, neutron_star, singularity`, block light 15 | **ported**: `StarArrowRenderer.java` (cached textures, fullbright `StarArrowEntity.getBrightnessForRender`). |
-| `StarShieldRenderer` | 3D ShieldModel boxes: handle texOffs(44,10) (-1,-3,-1) 6x6x6, plate texOffs(0,0) (-6,-11,-2) 12x22x1, texture 64x64, display transforms of `star_shield.json`/`star_shield_blocking.json`, blocking property, enchantment glint; GUI remains flat icon | **ported**: `StarShieldRenderer.java`, `StarShieldTransform.java`, `StarShieldTransformTest`, texture `assets/scc_unofficial/textures/entity/star_shield.png`. |
+| `StarShieldRenderer` | 3D ShieldModel boxes: handle texOffs(26,0) (-1,-3,-1) 2x6x6, plate texOffs(0,0) (-6,-11,-2) 12x22x1, texture 64x64, display transforms of `star_shield.json`/`star_shield_blocking.json`, blocking property, enchantment glint; GUI remains flat icon | **ported**: `StarShieldRenderer.java`, `StarShieldTransform.java`, `StarShieldTransformTest`, texture `assets/scc_unofficial/textures/entity/star_shield.png`. |
 | `HammerPreview` | Cyan line edges colour (0.5, 0.91, 1.0, 0.75), line render type, cache key (pos, face, mode, tier, off, powered, gameTime), requires drill, not sneak, correct tool, Hammer active, no Black Hole vein, energy cap by `feCost(100)` (original approximation) | **ported, exact server loop**: `HammerPreview.java` + `GearMining.hammerTargets`/`limitHammerByEnergy`, `GearMiningHammerPreviewTest`. Preview outlines exactly the area blocks broken by the server (energy pre-check 100 FE, Efficiency +10 per level, Unbreaking discount, hardness-0 free blocks, creative, 3/5/7 wide and depth 1/3, plasma cutter, Black Hole redirect). |
 | `ModuleHud` | HUD strip: cell 13, row 16, bottom available `guiWidth/2-91-12` else `guiWidth-8`, `cols=max(1,min(n,(available-3)/13))`, `rows=ceil(n/cols)`, box `cols*13+3` by `rows*16`, x right `guiWidth-w-4` else 4, y bottom `guiHeight-h-(right?4:52)` else 4; bg `1879443986`, top line `1090519039`, underline on colour alpha 0.9 / off `5923443` alpha 0.5, icon at +1,+2 scale 0.6875, off overlay `-1609558752`, roman scale 0.5 colour -1/-7497813, z 200; FX speed trail (sprint, not passenger, local 1/3 ticks, count min(3,level), white first then speed colour, size 0.55, push 0.3), jump ring (14, radius 0.55, y 0.05, speed 0.06, size 0.7, motionY > 0.3), glint (1/40, random armor slot head/chest/legs/feet heights 1.65/1.15/0.65/0.15 scaled max(0.3,height/1.8), dust 0.45, speed 0.01); settings moduleHud, moduleHudPos (4 corners), moduleFx | **ported**: `ModuleHud.java`, `ModuleHudRules.java`, `ModuleHudRulesTest`, `TerminalPreferences` keys + `TerminalModuleSettingsTest`, keybind `key.scc.module_menu` (unbound default, registered via `ClientRegistry`), texts added to `gear_lang`. 1.7.10 has no offhand, so `WHERE={2,3,4,5,0}`; gravity frame is identity so `GravityClient.toBody` rotations are the identity; no dev counters. |
 | `ModuleQuickScreen` | Radial quick menu: radius `clamp(34+4*n,62,92)`, start angle -90°, hex radius 12 (+2 hover), hover radius 196, open 180 ms scale 0.6..1, bg `-2012936176`, glow rgb `7329023` alpha .25/.12, on hex `-267710440` + colour alpha .95 / off grey 5923443 alpha .7, pulse 500 ms ring 14+..26 alpha, off hex radius 10 `-1878521070`, roman scale .6 colour colour alpha1 / -7497813, centre disc 40 `-536145896` + ellipse alpha .4, hover texts colours -1642760/-7358519/-7497813/-8592501, title -9448193, hint -7497813, small scale .75 max 74px, left click toggles, right click closes, no pause | **ported**: `ModuleQuickScreen.java`; opens from the keybind; toggles with `GearModules.apply` + `GearNetwork.sendModuleAction`, `ModuleSounds.toggle/refused`. 1.7.10 primitives replace `StarFx` beams/ellipse with `line`/`disc`; no dev hooks. |
@@ -96,7 +96,7 @@ gameplay system or 1.21-only hook is absent or explicitly deferred).
   blade(t=0.9) to target bounding box centre with sine jitter 0.18; i%3==0 electric else
   bright dust 0.7. Original `var1.level().isClientSide()` is our `worldObj.isRemote` plus
   local player check.
-- Deviation: `isPlayerMining` uses crosshair block + left mouse (private
+- Deviation: `isPlayerMining` uses crosshair block + the attack key (private
   `PlayerControllerMP.isHittingBlock` in 1.7.10). Original used `gameMode.isDestroying()`
   and block hit result. Block crumbs use `SparkClient.blockCrack` (`EntityDiggingFX`,
   colour multiplier, particle setting) because 1.7.10 has no `BlockParticleOption`.
@@ -142,7 +142,7 @@ gameplay system or 1.21-only hook is absent or explicitly deferred).
 ### 2.4 StarShieldRenderer and StarShieldTransform
 
 - Geometry in block-centred coordinates (the 1.21 `BlockEntityWithoutLevelRenderer`
-  space): handle `u=44,v=10`, box `(-1,-3,-1) 6x6x6`; plate `u=0,v=0`,
+  space): handle `u=26,v=0`, box `(-1,-3,-1) 2x6x6`; plate `u=0,v=0`,
   box `(-6,-11,-2) 12x22x1`; texture 64x64; model scale 0.0625. Reuses
   `ExoArmorModel.ExoBox` UV/quad layout.
 - Display tables (`translation` in 1/16 blocks, rotations XYZ degrees, scale):
@@ -151,9 +151,10 @@ gameplay system or 1.21-only hook is absent or explicitly deferred).
   - blocking third `[45,155,0] [-3.49,11,-2] 1`; blocking first `[0,180,-5]
     [-15,5,-11] 1.25`; blocking ground/fixed identity
 - Matrix order in `StarShieldTransform.Display.normalizedMatrix` is
-  `T(translation/16) * Rz * Ry * Rx * S`; context bases `GROUND_BASE`, `FRAME_BASE`,
-  `THIRD_PERSON_BASE`, `FIRST_PERSON_BASE` from `ModelNode`; renderer applies
-  `T(0.5)*S(1,-1,-1)` and draws boxes with `MODEL_SCALE`. The two hand contexts and
+  `T(translation/16) * Rx * Ry * Rz * S`; context bases `GROUND_BASE`, `FRAME_BASE`,
+  `THIRD_PERSON_BASE`, `FIRST_PERSON_BASE` from `ModelNode`; then
+  `T(-0.5)` (ItemRenderer) and `S(1,-1,-1)` (renderByItem) as in 1.21, boxes with `MODEL_SCALE`.
+  While blocking, 1.7.10 turns the own hand like a sword; `FirstPersonUse.blockBase` takes that back. The two hand contexts and
   blocking state are selected by `StarShieldRenderer.blocking(player, stack)`
   (`player.isUsingItem() && getItemInUse() == stack`).
 - Inventory/GUI remains the flat copied item icon; only `EQUIPPED`,
@@ -183,10 +184,10 @@ gameplay system or 1.21-only hook is absent or explicitly deferred).
   `GearMining.Pos` list and clears on `WorldEvent.Unload`. No player/world references are
   retained.
 - Rendering: `RenderWorldLastEvent`, camera position from `renderViewEntity` interpolated
-  by `partialTicks`; lines (0.5, 0.91, 1.0, 0.75), line width 1.0, texture/lighting/alpha/
-  blend/cull off, depth test on, depth mask false; each target uses
-  `block.getCollisionBoundingBoxFromPool`, skipping empty shapes like the original
-  `VoxelShape.isEmpty()`; GL_ALL push/pop and texture rebind.
+  by `partialTicks`; lines (0.5, 0.91, 1.0, 0.75), blended, line width max(2.5, width/1920*2.5) as
+  `RenderType.lines`, texture/lighting/alpha/cull off, depth test on, depth mask false; each target
+  uses `block.getSelectedBoundingBoxFromPool` (the outline shape: plants have no collision box but
+  break), grown by 0.002 against flicker; hidden with F1; GL_ALL push/pop and texture rebind.
 
 ### 2.6 ModuleHud, ModuleHudRules and ModuleQuickScreen
 
@@ -212,12 +213,11 @@ gameplay system or 1.21-only hook is absent or explicitly deferred).
   (indices 3/2/1/0), height table * max(0.3, height/1.8), random active module colour,
   size 0.45, velocity 0.01. Uses `SparkClient.dust`; no `GravityClient` rotation (listed).
 - Quick menu: opens from `key.scc.module_menu` (unbound default, `Keyboard.KEY_NONE`) in
-  `ModuleHud.tick`, closes on right click/Esc/key; radius/angle/hover/hex/pulse/colours
+  `ModuleHud.tick`, closes on right click/Esc/key; rings are outlines and beams carry two pulses to the centre (`StarFx.ellipse`, `pulseBeam`); radius/angle/hover/hex/pulse/colours
   follow original numbers in section 1; draws 3 orbiting centre stars and only glows
   active hexes; left click toggles via `GearModules.apply` and
   `GearNetwork.sendModuleAction(where, TOGGLE, ordinal, 0)`, plays `ModuleSounds`;
-  `doesGuiPauseGame=false`. Uses a CPU line (`StarFx.px`) and `StarFx.disc`/`star`/`glow`
-  because 1.7.10 has no `pulseBeam`/ellipse primitive. Keybind texts added to
+  `doesGuiPauseGame=false`.  Keybind texts added to
   `gear_lang/en_US.lang` and `pt_BR.lang` using original en/pt strings.
 
 ### 2.7 StarSightClient and StarSightRules
@@ -234,12 +234,13 @@ gameplay system or 1.21-only hook is absent or explicitly deferred).
   `0.85*(0.65+0.35*sin(ms/300))`, ore box inset 0.06; living entities within `player
   .boundingBox.expand(range)` excluding player and dead, interpolated by partialTicks,
   hostile `IMob` (1,0.35,0.4) / passive (0.45,0.8,1.0) alpha 0.9; camera from
-  `renderViewEntity` interpolated; GL_ALL push/pop, matrix push/pop, texture restored.
+  `renderViewEntity` interpolated and subtracted in doubles; GL_ALL push/pop, texture restored.
 - Failure/no-work guards: out-of-range/no module returns before scan and render, empty
   ores/mobs returns before GL; world kept only via WeakReference; unload clears.
 - Differences: original has debug fields `drawnOres`, `drawnMobs`, `firstOre` (not ported;
   no public consumer in gameplay); `Enemy` replaced by `IMob`; `Blocks.ORES` replaced by
-  BlockOre + OreDictionary; optional client-only method `isOreBlock` tested with vanilla
+  BlockOre + OreDictionary + the block names of GregTech/BartWorks (their generated ores have a
+  metadata, +8000, that the dictionary does not know); optional client-only method `isOreBlock` tested with vanilla
   ores.
 
 ### 2.8 Module window hologram
@@ -250,9 +251,10 @@ gameplay system or 1.21-only hook is absent or explicitly deferred).
   colour), scanline bounds/floor/cone alpha/width/stripes/band alpha, tested in
   `GearHologramRulesTest`.
 - `GearHologram.render`:
-  - common: push attrib/matrix, disable lighting/cull/blend, enable texture/alpha/depth,
+  - common: push attrib/matrix, light of the inventory player, disable cull/blend, enable texture/alpha/depth,
     depth mask true, clear depth buffer (the GUI depth buffer is not cleared elsewhere),
-    full bright lightmap, restore lightmap/texture/matrix/attrib.
+    full bright lightmap, clear the depth buffer again (sockets and texts must not vanish behind the
+    model), restore lightmap/texture/matrix/attrib.
   - Exo: `ExoArmorModel.get(tier, piece)`, `setDesignColor(GearDesign.color)`,
     `resetHologramPose(StarFx.time())` (resets seven biped roots to ModelBiped defaults,
     zero rotations, isChild/isSneak/isRiding false, all Exo parts back to stored pivots/
@@ -262,8 +264,9 @@ gameplay system or 1.21-only hook is absent or explicitly deferred).
     (tools use `ItemModelRenderer` fixed context, shield uses `StarShieldRenderer` fixed
     context); if none or failure, flat icon fallback.
 - `StellarModuleScreen` replaces the old flat centre icon with `drawStage`: `StarFx.stage`
-  (tier colour, seed `6032869+where`), centre glow radius `min(stageW,stageH)/3`, two
-  ground discs, three orbiting stars at `time*0.05 + i*2pi/3` radius `min(36,stageW/4)`
+  (tier colour, seed `6032869+where`), centre glow radius `min(stageW,stageH)/3`, a
+  ground plate with two flat rings, a beam from every used socket (pulses while the module runs), a
+  bolt and widening rings for one second after installing, three orbiting stars at `time*0.05 + i*2pi/3` radius `min(36,stageW/4)`
   and y amplitude 5, then hologram and scanlines; tooltip when mouse inside
   `0.6*radius` returns gear hover name in tier format + "Drag to rotate"; dragging only
   starts on empty stage (not on hits) with left button and updates in
@@ -311,6 +314,21 @@ gameplay system or 1.21-only hook is absent or explicitly deferred).
   - Other players / item frames / ground: tools use `IItemRenderer` contexts
     `EQUIPPED`, `EQUIPPED_FIRST_PERSON`, `ENTITY` with `RenderItem.renderInFrame` for
     frame; arbitrary entity renderers for sickle/arrow; wings only worn.
+
+### 2.11 Traps found when this work was checked
+
+- `posY` of the own player is the height of the eyes: aura, thrusters, trail, jump ring, glints and
+  the blade in third person started 1.62 blocks too high. Feet are `boundingBox.minY`
+  (`GearEffectPlacesTest`). The hammer preview aimed 0.12 blocks too high and could show another
+  face than the server uses; both now use feet + 1.62.
+- SMALL_FLAME is half a flame, SOUL_FIRE_FLAME is blue. `FlameFX` draws both; 1.7.10 has no picture
+  of the soul flame, so it is a round blue glow without the shape of a flame.
+- The bow in the own hand kept the 1.7.10 pose while drawn; `FirstPersonUse.bowBase` replaces it by
+  the numbers of 1.21.1.
+- Known differences: the raised arm of a blocking player seen from outside is the 1.7.10 sword pose;
+  thrusters of other flying players show only while they sprint, because 1.7.10 does not send
+  flying to other clients; the drill also turns in creative mode, the original only while a block
+  takes time; the settings of the strip exist only in the client file.
 
 ## 3. Listed-only features (not in this task)
 

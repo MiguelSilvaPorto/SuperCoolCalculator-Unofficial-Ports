@@ -132,22 +132,27 @@ public final class StarSightClient {
         try {
             Item item = Item.getItemFromBlock(block);
             if (item != null) {
-                ItemStack stack = new ItemStack(block, 1, metadata);
-                int[] ids = OreDictionary.getOreIDs(stack);
-                if (ids != null) {
-                    for (int i = 0; i < ids.length && !ore; i++) {
-                        String name = OreDictionary.getOreName(ids[i]);
-                        if (name != null && name.length() >= 3 && name.regionMatches(true, 0, "ore", 0, 3)) {
-                            ore = true;
-                        }
-                    }
-                }
+                // Ores of GregTech that grew with the world have a metadata of their own, which the
+                // dictionary does not know: ask for the block's name and for what it drops as well.
+                ore = StarSightRules.gregTechOre(block.getUnlocalizedName())
+                    || inDictionary(new ItemStack(block, 1, metadata))
+                    || inDictionary(new ItemStack(block, 1, block.damageDropped(metadata)));
             }
         } catch (Throwable ignored) {
             ore = false;
         }
         ORE_CACHE.put(Long.valueOf(key), Boolean.valueOf(ore));
         return ore;
+    }
+
+    private static boolean inDictionary(ItemStack stack) {
+        for (int id : OreDictionary.getOreIDs(stack)) {
+            String name = OreDictionary.getOreName(id);
+            if (name != null && name.regionMatches(true, 0, "ore", 0, 3)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SubscribeEvent
@@ -164,7 +169,7 @@ public final class StarSightClient {
             return;
         }
         int px = (int) Math.floor(player.posX);
-        int py = (int) Math.floor(player.posY);
+        int py = (int) Math.floor(player.boundingBox.minY);
         int pz = (int) Math.floor(player.posZ);
         WeakReference<World> ref = scannedWorld;
         boolean sameWorld = ref != null && ref.get() == world;
@@ -203,7 +208,6 @@ public final class StarSightClient {
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
-            GL11.glTranslatef((float) -camX, (float) -camY, (float) -camZ);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_ALPHA_TEST);
@@ -218,12 +222,12 @@ public final class StarSightClient {
             tessellator.startDrawing(GL11.GL_LINES);
             for (int i = 0; i < ORES.size(); i++) {
                 GearMining.Pos ore = ORES.get(i);
-                double x1 = ore.x + StarSightRules.ORE_INSET;
-                double y1 = ore.y + StarSightRules.ORE_INSET;
-                double z1 = ore.z + StarSightRules.ORE_INSET;
-                double x2 = ore.x + 1.0D - StarSightRules.ORE_INSET;
-                double y2 = ore.y + 1.0D - StarSightRules.ORE_INSET;
-                double z2 = ore.z + 1.0D - StarSightRules.ORE_INSET;
+                double x1 = ore.x - camX + StarSightRules.ORE_INSET;
+                double y1 = ore.y - camY + StarSightRules.ORE_INSET;
+                double z1 = ore.z - camZ + StarSightRules.ORE_INSET;
+                double x2 = ore.x - camX + 1.0D - StarSightRules.ORE_INSET;
+                double y2 = ore.y - camY + 1.0D - StarSightRules.ORE_INSET;
+                double z2 = ore.z - camZ + 1.0D - StarSightRules.ORE_INSET;
                 addBox(
                     tessellator,
                     x1,
@@ -249,9 +253,9 @@ public final class StarSightClient {
                 double ix = entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * partial;
                 double iy = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partial;
                 double iz = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * partial;
-                double dx = ix - entity.posX;
-                double dy = iy - entity.posY;
-                double dz = iz - entity.posZ;
+                double dx = ix - entity.posX - camX;
+                double dy = iy - entity.posY - camY;
+                double dz = iz - entity.posZ - camZ;
                 AxisAlignedBB box = entity.boundingBox;
                 boolean hostile = entity instanceof IMob;
                 addBox(

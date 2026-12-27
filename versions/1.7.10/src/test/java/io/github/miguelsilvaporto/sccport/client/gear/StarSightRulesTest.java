@@ -241,4 +241,15 @@ class StarSightRulesTest {
         assertEquals(0, StarSightClient.oreCount(), "range 0 clears and scans nothing");
         StarSightClient.clear();
     }
+
+    /** Ores of GregTech from the world generator carry a metadata that no dictionary entry has. */
+    @Test
+    void gregTechOresAreKnownByTheirName() {
+        assertTrue(StarSightRules.gregTechOre("gt.blockores"));
+        assertTrue(StarSightRules.gregTechOre("gt.blockores2"));
+        assertTrue(StarSightRules.gregTechOre("tile.bw.blockores.01"));
+        assertFalse(StarSightRules.gregTechOre("gt.blockstones"));
+        assertFalse(StarSightRules.gregTechOre("tile.stone"));
+        assertFalse(StarSightRules.gregTechOre(null));
+    }
 }

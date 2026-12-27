@@ -108,8 +108,8 @@ public final class ModuleQuickScreen extends GuiScreen {
             float elapsed = Math.min(1.0F, (Minecraft.getSystemTime() - opened) / 180.0F);
             int openRadius = Math.round(radius() * (0.6F + 0.4F * elapsed));
             StarFx.glow(cx, cy, openRadius + 30, 7329023, 0.35F * elapsed);
-            StarFx.disc(cx, cy, openRadius, StarFx.argb(7329023, 0.25F));
-            StarFx.disc(cx, cy, Math.max(1, openRadius - 18), StarFx.argb(7329023, 0.12F));
+            StarFx.ellipse(cx, cy, openRadius, openRadius, StarFx.argb(7329023, 0.25F));
+            StarFx.ellipse(cx, cy, openRadius - 18, openRadius - 18, StarFx.argb(7329023, 0.12F));
             float time = StarFx.time();
             for (int i = 0; i < 3; i++) {
                 double angle = time * 0.03D + i * Math.PI * 2.0D / 3.0D;
@@ -133,7 +133,11 @@ public final class ModuleQuickScreen extends GuiScreen {
             for (int i = 0; i < entries.size(); i++) {
                 int[] point = scaled(pos(i), cx, cy, elapsed);
                 ModuleHud.Active active = entries.get(i);
-                line(cx, cy, point[0], point[1], StarFx.argb(active.module.color(), active.powered ? 0.55F : 0.12F));
+                if (active.powered) {
+                    StarFx.pulseBeam(point[0], point[1], cx, cy, active.module.color(), 0.55F, 0.02F);
+                } else {
+                    StarFx.wire(point[0], point[1], cx, cy, StarFx.argb(active.module.color(), 0.12F));
+                }
             }
             for (int i = 0; i < entries.size(); i++) {
                 int[] point = scaled(pos(i), cx, cy, elapsed);
@@ -202,7 +206,7 @@ public final class ModuleQuickScreen extends GuiScreen {
                 GL11.glPopMatrix();
             }
             StarFx.disc(cx, cy, 40, -536145896);
-            StarFx.glow(cx, cy, 40, 7329023, 0.4F);
+            StarFx.ellipse(cx, cy, 40, 40, StarFx.argb(7329023, 0.4F));
             if (hovered >= 0 && hovered < entries.size()) {
                 ModuleHud.Active active = entries.get(hovered);
                 boolean on = GearModules.on(active.gear, active.module);
@@ -235,17 +239,6 @@ public final class ModuleQuickScreen extends GuiScreen {
             GL11.glPopAttrib();
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, oldLightX, oldLightY);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture);
-        }
-    }
-
-    private static void line(int x1, int y1, int x2, int y2, int color) {
-        int dx = Math.abs(x2 - x1);
-        int dy = Math.abs(y2 - y1);
-        int steps = Math.max(1, Math.max(dx, dy));
-        for (int i = 0; i <= steps; i++) {
-            int x = x1 + Math.round((x2 - x1) * (float) i / steps);
-            int y = y1 + Math.round((y2 - y1) * (float) i / steps);
-            StarFx.px(x, y, color);
         }
     }
 

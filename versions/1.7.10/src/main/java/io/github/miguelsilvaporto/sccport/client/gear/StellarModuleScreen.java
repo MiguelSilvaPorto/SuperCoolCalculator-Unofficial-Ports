@@ -78,6 +78,7 @@ public final class StellarModuleScreen extends GuiScreen {
     private int contentY;
     private int contentH;
     private int barY;
+    private final Map<StellarModule, Long> flashAt = new EnumMap<StellarModule, Long>(StellarModule.class);
     private float dragYaw;
     private boolean dragging;
     private int dragFrom;
@@ -268,8 +269,16 @@ public final class StellarModuleScreen extends GuiScreen {
             } else {
                 boolean on = GearModules.on(gear, module);
                 int edge = 0xFF000000 | (on ? module.color() : 0xFF8D97AB);
+                if (on) {
+                    StarFx.glow(sx, sy, 19, module.color(), 0.7F);
+                }
                 hex(sx, sy, 13, 0xFF0C1118, edge);
                 hex(sx, sy, 9, 0, 0xFF18222F);
+                float flash = flash(module);
+                if (flash > 0.0F) {
+                    hex(sx, sy, 15 + Math.round((1.0F - flash) * 14.0F), 0, StarFx.argb(module.color(), flash));
+                    hex(sx, sy, 13 + Math.round((1.0F - flash) * 7.0F), 0, StarFx.argb(16777215, flash * 0.8F));
+                }
                 addIcon(module, sx - 8, sy - 8);
                 hits.add(new Hit(sx - 13, sy - 13, 26, 26, HIT_SOCKET, module, 0));
             }
@@ -350,14 +359,16 @@ public final class StellarModuleScreen extends GuiScreen {
         StarFx.glow(cx, cy, Math.min(stageW, stageH) / 3, color, 0.55F);
         int floorY = GearHologramRules.scanFloorY(cy, stageH);
         int floorRx = Math.min(36, stageW / 4);
-        StarFx.disc(cx, floorY + 2, floorRx + 4, StarFx.argb(color, 0.06F));
-        StarFx.disc(cx, floorY, floorRx, StarFx.argb(color, 0.12F));
+        StarFx.ellipseFill(cx, floorY + 2, floorRx + 4, 6, -15064526, -16117992);
+        StarFx.ellipse(cx, floorY, floorRx, 5, StarFx.argb(color, 0.85F));
+        StarFx.ellipse(cx, floorY, Math.max(1, floorRx - 9), 3, StarFx.argb(color, 0.45F));
         for (int i = 0; i < 3; i++) {
             double angle = time * 0.05D + i * Math.PI * 2.0D / 3.0D;
             int sx = cx + (int) Math.round(Math.cos(angle) * floorRx);
             int sy = floorY + (int) Math.round(Math.sin(angle) * 5.0D);
             StarFx.star(sx, sy, 2, StarFx.argb(16777215, 0.9F));
         }
+        drawBeams(gear, cx, cy, time);
         float radius = GearHologramRules.radius(stageW, stageH);
         float yaw = GearHologramRules.yaw(time, dragYaw);
         GearHologram.render(gear, cx, cy, radius, yaw);
@@ -368,6 +379,40 @@ public final class StellarModuleScreen extends GuiScreen {
             GearHologramRules.scanY2(cy, radius),
             floorY,
             color);
+    }
+
+    /** Original ModuleScreen.renderStage: a beam from every used socket, a bolt after installing. */
+    private void drawBeams(ItemStack gear, int cx, int cy, float time) {
+        List<StellarModule> installed = GearModules.installed(gear);
+        boolean energy = StellarGear.energy(gear) > 0;
+        int[][] sockets = socketPositions();
+        for (int i = 0; i < installed.size() && i < 6; i++) {
+            StellarModule module = installed.get(i);
+            int sx = sockets[i][0];
+            int sy = sockets[i][1];
+            if (energy && GearModules.on(gear, module)) {
+                StarFx.pulseBeam(sx, sy, cx, cy, module.color(), 0.9F, 0.025F);
+            } else {
+                StarFx.wire(sx, sy, cx, cy, StarFx.argb(module.color(), 0.18F));
+            }
+            float flash = flash(module);
+            if (flash > 0.0F) {
+                StarFx.bolt(sx, sy, cx, cy, module.color(), flash, (long) (time / 3.0F), 3);
+            }
+        }
+    }
+
+    /** 1 right after a module was installed, 0 one second later. */
+    private float flash(StellarModule module) {
+        Long at = flashAt.get(module);
+        if (at == null) {
+            return 0.0F;
+        }
+        float left = GearHologramRules.flash(Minecraft.getSystemTime() - at.longValue());
+        if (left <= 0.0F) {
+            flashAt.remove(module);
+        }
+        return left;
     }
 
     private void drawIcons() {
@@ -838,6 +883,7 @@ public final class StellarModuleScreen extends GuiScreen {
             if (seeded && previousCount != null) {
                 if (count > previousCount.intValue()) {
                     ModuleSounds.install();
+                    flashAt.put(module, Long.valueOf(Minecraft.getSystemTime()));
                 } else if (count < previousCount.intValue()) {
                     ModuleSounds.remove();
                 } else if (count > 0 && previousOn != null && previousOn.booleanValue() != on) {

@@ -11,6 +11,7 @@ import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -34,7 +35,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 
 /**
  * Outlines the blocks the Stellar Drill Hammer will break at the target block. The outline
- * colour is the original (0.5, 0.91, 1.0, 0.75), line width 1, depth test on without depth
+ * colour is the original (0.5, 0.91, 1.0, 0.75), blended, line width 2.5, depth test on without depth
  * writes. The outline is computed only while a powered drill is held and the crosshair is on
  * a block; no memory of players or worlds is kept.
  */
@@ -45,7 +46,11 @@ public final class HammerPreview {
     public static final float GREEN = 0.91F;
     public static final float BLUE = 1.0F;
     public static final float ALPHA = 0.75F;
-    public static final float LINE_WIDTH = 1.0F;
+
+    /** Vanilla 1.21 line width: 2.5, wider on screens above 1920 pixels. */
+    public static float lineWidth(int displayWidth) {
+        return Math.max(2.5F, displayWidth / 1920.0F * 2.5F);
+    }
 
     private boolean hasKey;
     private int keyX;
@@ -94,7 +99,7 @@ public final class HammerPreview {
         Vec3 look = player.getLookVec();
         ForgeDirection face = GearMining.hitFace(
             player.posX,
-            player.posY + player.getEyeHeight(),
+            ClientEyes.serverY(player),
             player.posZ,
             look.xCoord,
             look.yCoord,
@@ -150,7 +155,10 @@ public final class HammerPreview {
     @SubscribeEvent
     public void onRenderWorldLast(RenderWorldLastEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc == null || mc.theWorld == null || mc.thePlayer == null) {
+        if (mc == null || mc.theWorld == null
+            || mc.thePlayer == null
+            || mc.gameSettings == null
+            || mc.gameSettings.hideGUI) {
             return;
         }
         World world = mc.theWorld;
@@ -168,15 +176,15 @@ public final class HammerPreview {
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
-            GL11.glTranslatef((float) -camX, (float) -camY, (float) -camZ);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_ALPHA_TEST);
-            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_BLEND);
+            OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
-            GL11.glLineWidth(LINE_WIDTH);
+            GL11.glLineWidth(lineWidth(mc.displayWidth));
             Tessellator tessellator = Tessellator.instance;
             tessellator.startDrawing(GL11.GL_LINES);
             tessellator.setColorRGBA_F(RED, GREEN, BLUE, ALPHA);
@@ -189,11 +197,17 @@ public final class HammerPreview {
                 if (block == null) {
                     continue;
                 }
-                AxisAlignedBB box = block.getCollisionBoundingBoxFromPool(world, pos.x, pos.y, pos.z);
+                // The outline shape, not the collision box: plants and torches have none, yet they break.
+                block.setBlockBoundsBasedOnState(world, pos.x, pos.y, pos.z);
+                AxisAlignedBB box = block.getSelectedBoundingBoxFromPool(world, pos.x, pos.y, pos.z);
                 if (box == null) {
                     continue;
                 }
-                addEdges(tessellator, box);
+                // Camera offset in doubles: a float translation trembles far from the origin.
+                addEdges(
+                    tessellator,
+                    box.expand(0.002D, 0.002D, 0.002D)
+                        .getOffsetBoundingBox(-camX, -camY, -camZ));
             }
             tessellator.draw();
         } finally {

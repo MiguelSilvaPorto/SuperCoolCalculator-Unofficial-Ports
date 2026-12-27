@@ -33,7 +33,7 @@ import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelNode;
 
 /**
- * Renders the Star Shield as the original ShieldModel: a handle box (6x6x6) and a 12x22x1
+ * Renders the Star Shield as the original ShieldModel: a handle box (2x6x6) and a 12x22x1
  * plate with the entity texture, using the display transforms of star_shield.json and
  * star_shield_blocking.json. It only handles hand, first person and ground/frame; the
  * inventory keeps the copied flat icon. Every GL state touched here is restored.
@@ -61,7 +61,7 @@ public final class StarShieldRenderer implements IItemRenderer {
     private static final List<ExoArmorModel.ExoBox> BOXES = new ArrayList<ExoArmorModel.ExoBox>();
     private static StarShieldRenderer instance;
 
-    // Vanilla 1.21.1 ShieldModel.createLayer(): handle texOffs(44,10) box (-1,-3,-1) 6x6x6,
+    // Vanilla 1.21.1 ShieldModel.createLayer(): handle texOffs(26,0) box (-1,-3,-1) 2x6x6,
     // plate texOffs(0,0) box (-6,-11,-2) 12x22x1, texture 64x64.
     static {
         ModelBase holder = new ModelBase() {
@@ -74,7 +74,7 @@ public final class StarShieldRenderer implements IItemRenderer {
         part.textureWidth = 64.0F;
         part.textureHeight = 64.0F;
         part.mirror = false;
-        BOXES.add(new ExoArmorModel.ExoBox(part, 44, 10, -1.0F, -3.0F, -1.0F, 6.0F, 6.0F, 6.0F, 0.0F, 0.0F, 0.0F));
+        BOXES.add(new ExoArmorModel.ExoBox(part, 26, 0, -1.0F, -3.0F, -1.0F, 2.0F, 6.0F, 6.0F, 0.0F, 0.0F, 0.0F));
         BOXES.add(new ExoArmorModel.ExoBox(part, 0, 0, -6.0F, -11.0F, -2.0F, 12.0F, 22.0F, 1.0F, 0.0F, 0.0F, 0.0F));
     }
 
@@ -101,7 +101,7 @@ public final class StarShieldRenderer implements IItemRenderer {
             return false;
         }
         EntityPlayer player = (EntityPlayer) entity;
-        return player.isUsingItem() && player.getItemInUse() == stack;
+        return player.getItemInUseCount() > 0 && player.getItemInUse() == stack;
     }
 
     @Override
@@ -147,6 +147,10 @@ public final class StarShieldRenderer implements IItemRenderer {
             holder = (EntityLivingBase) data[1];
         }
         boolean isBlocking = blocking(holder, item);
+        if (type == ItemRenderType.EQUIPPED_FIRST_PERSON && holder instanceof EntityPlayer) {
+            // The same question vanilla asks before it turns the hand, or both poses would mix.
+            isBlocking = ((EntityPlayer) holder).getItemInUseCount() > 0;
+        }
         float[] matrix = StarShieldTransform.matrix(context, isBlocking);
         Minecraft minecraft = Minecraft.getMinecraft();
         if (minecraft == null) {
@@ -162,8 +166,6 @@ public final class StarShieldRenderer implements IItemRenderer {
             MATRIX_BUFFER.put(matrix);
             MATRIX_BUFFER.flip();
             GL11.glMultMatrix(MATRIX_BUFFER);
-            GL11.glTranslatef(0.5F, 0.5F, 0.5F);
-            GL11.glScalef(1.0F, -1.0F, -1.0F);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);

@@ -96,6 +96,7 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc_processing.gui.routing.short.in", "layout code IN");
         ALLOWED_EQUAL.put("scc_processing.gui.routing.short.off", "layout code OFF");
         ALLOWED_EQUAL.put("scc_processing.gui.routing.short.out", "layout code OUT");
+        ALLOWED_EQUAL.put("key.categories.scc", "name of the mod");
         ALLOWED_EQUAL.put("scc.gui.breaking.rate", "unit format");
         ALLOWED_EQUAL.put("scc.gui.breaking.rate.od", "unit format");
         ALLOWED_EQUAL.put("scc.gui.breaking.overdrive", "original term Overdrive");

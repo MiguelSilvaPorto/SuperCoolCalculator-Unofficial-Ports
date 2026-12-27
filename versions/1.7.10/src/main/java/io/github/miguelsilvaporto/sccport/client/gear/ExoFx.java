@@ -33,9 +33,7 @@ public final class ExoFx {
     private ExoFx() {}
 
     public static void tick(Minecraft mc) {
-        if (mc == null || mc.theWorld == null
-            || mc.thePlayer == null
-            || mc.isSingleplayer() && mc.currentScreen != null && mc.currentScreen.doesGuiPauseGame()) {
+        if (mc == null || mc.theWorld == null || mc.thePlayer == null || mc.isGamePaused()) {
             return;
         }
         Entity view = mc.renderViewEntity;
@@ -58,7 +56,7 @@ public final class ExoFx {
                 continue;
             }
             double dx = player.posX - camX;
-            double dy = player.posY - camY;
+            double dy = player.boundingBox.minY - camY;
             double dz = player.posZ - camZ;
             if (dx * dx + dy * dy + dz * dz > ExoFxRules.EFFECT_RANGE_SQ) {
                 continue;
@@ -74,7 +72,7 @@ public final class ExoFx {
             double[] forward = { Math.sin(yaw), 0.0D, -Math.cos(yaw) };
             double[] side = { -Math.cos(yaw), 0.0D, -Math.sin(yaw) };
             double crouch = player.isSneaking() ? 0.2D : 0.0D;
-            double[] base = { player.posX, player.posY - crouch, player.posZ };
+            double[] base = { player.posX, player.boundingBox.minY - crouch, player.posZ };
             aura(world, tier, base, forward, side);
             double horizontalSpeedSq = player.motionX * player.motionX + player.motionZ * player.motionZ;
             boolean wingsGlide = player.capabilities != null && player.capabilities.isFlying
@@ -174,6 +172,9 @@ public final class ExoFx {
                 vz,
                 ExoFxRules.glowColor(tier),
                 ExoFxRules.auraDustSize(tier));
+        } else if (kind == SparkKind.FLAME) {
+            // SMALL_FLAME: half the size of a flame.
+            SparkClient.flame(world, point[0], point[1], point[2], vx, vy, vz, 0.5F, false);
         } else {
             spawn(world, kind, point, new double[] { vx, vy, vz }, 0xFFFFFF, 1.0F);
         }

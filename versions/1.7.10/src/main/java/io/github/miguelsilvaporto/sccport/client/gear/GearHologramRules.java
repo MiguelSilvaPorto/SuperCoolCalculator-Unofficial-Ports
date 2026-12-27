@@ -103,6 +103,11 @@ public final class GearHologramRules {
         return y1 + (int) (time * 1.1F % Math.max(1, y2 - y1 + 20)) - 10;
     }
 
+    /** Original ModuleScreen.flash: fades from 1 to 0 within a second after a module was installed. */
+    public static float flash(long elapsedMillis) {
+        return Math.max(0.0F, Math.min(1.0F, 1.0F - elapsedMillis / 1000.0F));
+    }
+
     public static float bandAlpha(int index) {
         return SCAN_BAND_ALPHA * (1.0F - index / 6.0F);
     }
