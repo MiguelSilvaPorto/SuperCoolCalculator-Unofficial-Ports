@@ -31,6 +31,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalCell;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClick;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalEntry;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalFilters;
@@ -46,6 +47,13 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalRecency;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSearch;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSearchField;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalViewModel;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.FluidContainerAccess;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.ForgeFluidContainerAccess;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidEntry;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidRecency;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidClient;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidClientState;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutMessage;
@@ -98,6 +106,11 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private TerminalCategory category;
     private String filterMod;
     private int scrollRow;
+    private final TerminalFluidRecency fluidRecency = new TerminalFluidRecency();
+    private List<TerminalCell> cells = Collections.emptyList();
+    private List<TerminalEntry> cellItems;
+    private Map<TerminalFluidKey, Long> cellFluids;
+    private String cellLook;
     private boolean draggingScrollbar;
     private long neiSyncAt;
     private boolean lastSearchDirty;
@@ -337,6 +350,31 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         return viewModel.getView();
     }
 
+    /** Items and fluids in the order of the grid. Made anew only when something changed. */
+    private List<TerminalCell> cells() {
+        List<TerminalEntry> items = view();
+        Map<TerminalFluidKey, Long> fluids = TerminalFluidClientState.list(terminalX, terminalY, terminalZ);
+        String look = searchField.getText() + '|' + sortMode + '|' + category + '|' + filterMod;
+        if (items != cellItems || !fluids.equals(cellFluids) || !look.equals(cellLook)) {
+            cellItems = items;
+            cellFluids = fluids;
+            cellLook = look;
+            cells = TerminalCell.join(
+                items,
+                TerminalFluidClient.view(
+                    terminalX,
+                    terminalY,
+                    terminalZ,
+                    searchField.getText(),
+                    sortMode,
+                    category,
+                    filterMod,
+                    fluidRecency),
+                sortMode);
+        }
+        return cells;
+    }
+
     private int cols() {
         return container.getColumns();
     }
@@ -390,16 +428,16 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     private int maxScrollRow() {
-        int rowCount = (view().size() + cols() - 1) / cols();
+        int rowCount = (cells().size() + cols() - 1) / cols();
         return Math.max(0, rowCount - listRows());
     }
 
-    private TerminalEntry entryAt(int row, int col) {
+    private TerminalCell cellAt(int row, int col) {
         int index = (scrollRow + row) * cols() + col;
-        if (col < 0 || col >= cols() || row < 0 || row >= listRows() || index < 0 || index >= view().size()) {
+        if (col < 0 || col >= cols() || row < 0 || row >= listRows() || index < 0 || index >= cells().size()) {
             return null;
         }
-        return view().get(index);
+        return cells().get(index);
     }
 
     private int hoveredIndex(int mouseX, int mouseY) {
@@ -417,7 +455,7 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             return -1;
         }
         int index = (scrollRow + row) * cols() + col;
-        return index >= 0 && index < view().size() ? index : -1;
+        return index >= 0 && index < cells().size() ? index : -1;
     }
 
     private long stockFor(ItemKey key) {
@@ -427,9 +465,9 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         return stock.getOrDefault(key, Long.valueOf(0L));
     }
 
-    private TerminalEntry getHoveredEntry(int mouseX, int mouseY) {
+    private TerminalCell getHoveredCell(int mouseX, int mouseY) {
         int index = hoveredIndex(mouseX, mouseY);
-        return index < 0 ? null : view().get(index);
+        return index < 0 ? null : cells().get(index);
     }
 
     private Slot findPlayerSlot(int mouseX, int mouseY) {
@@ -471,6 +509,39 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     private boolean cursorEmpty() {
         return mc == null || mc.thePlayer == null || mc.thePlayer.inventory.getItemStack() == null;
+    }
+
+    /**
+     * Fluid part of a click on the list: an empty hand or an empty container on a fluid fills one, a
+     * right click with a filled container empties it into the network.
+     */
+    private boolean clickFluid(TerminalCell cell, int mouseButton) {
+        if (mouseButton != 0 && mouseButton != 1) {
+            return false;
+        }
+        ItemStack held = mc.thePlayer.inventory.getItemStack();
+        FluidContainerAccess containers = ForgeFluidContainerAccess.INSTANCE;
+        boolean container = held != null && containers.isFluidContainer(held);
+        boolean filled = container && containers.fluidOf(held) != null;
+        boolean shift = GuiScreen.isShiftKeyDown();
+        boolean ctrl = GuiScreen.isCtrlKeyDown();
+        if (cell != null && cell.fluid() != null && (held == null || container && !filled)) {
+            TerminalFluidClient.sendRowClick(
+                terminalX,
+                terminalY,
+                terminalZ,
+                cell.fluid()
+                    .getKey(),
+                mouseButton,
+                shift,
+                ctrl);
+            return true;
+        }
+        if (filled && mouseButton == 1) {
+            TerminalFluidClient.sendCarriedClick(terminalX, terminalY, terminalZ, held, mouseButton, shift, ctrl);
+            return true;
+        }
+        return false;
     }
 
     private void sendStorageClick(int mouseButton, ItemStack target) {
@@ -830,7 +901,11 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         if (isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
             int col = (localX - TerminalLayout.GRID_X) / CELL;
             int row = (localY - listY()) / CELL;
-            TerminalEntry entry = entryAt(row, col);
+            TerminalCell cell = cellAt(row, col);
+            if (clickFluid(cell, mouseButton)) {
+                return;
+            }
+            TerminalEntry entry = cell == null ? null : cell.item();
             if (mouseButton == 1 && GuiScreen.isShiftKeyDown() && cursorEmpty() && entry != null) {
                 togglePin(entry.getKey());
                 return;
@@ -929,7 +1004,7 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     private void scrollToMouse(int mouseY) {
         scrollRow = SccGui
-            .scrollFromMouse(mouseY, guiTop + listY(), listRows() * CELL, view().size(), cols(), listRows());
+            .scrollFromMouse(mouseY, guiTop + listY(), listRows() * CELL, cells().size(), cols(), listRows());
         int max = maxScrollRow();
         if (scrollRow > max) {
             scrollRow = max;
@@ -1163,9 +1238,15 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 return;
             }
         }
-        TerminalEntry hovered = getHoveredEntry(mouseX, mouseY);
-        if (hovered != null) {
-            drawTooltip(itemTooltip(hovered), mouseX, mouseY);
+        TerminalCell hovered = getHoveredCell(mouseX, mouseY);
+        if (hovered == null) {
+            return;
+        }
+        if (hovered.item() != null) {
+            drawTooltip(itemTooltip(hovered.item()), mouseX, mouseY);
+        } else {
+            TerminalFluidEntry fluid = hovered.fluid();
+            drawTooltip(TerminalFluidClient.tooltipLines(fluid.getKey(), fluid.getAmount(), false), mouseX, mouseY);
         }
     }
 
@@ -1326,7 +1407,7 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 gridCenter,
                 listTop + height / 2 - 5,
                 SccGui.MUTED);
-        } else if (synced && hasNetwork && view().isEmpty()) {
+        } else if (synced && hasNetwork && cells().isEmpty()) {
             String message;
             boolean storageEmpty = !TerminalFilters.any(filterMod) && category == TerminalCategory.ALL
                 && fullQuery.trim()
@@ -1381,7 +1462,8 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         int columns = cols();
         int rowCount = listRows();
         int visibleSlots = columns * rowCount;
-        boolean drawGrid = synced && hasNetwork && !view().isEmpty();
+        List<TerminalCell> shown = cells();
+        boolean drawGrid = synced && hasNetwork && !shown.isEmpty();
         boolean drawPins = pinRows() > 0;
         if (drawGrid || drawPins) {
             boolean depthWasEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
@@ -1401,10 +1483,14 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             if (drawGrid) {
                 for (int i = 0; i < visibleSlots; i++) {
                     int index = scrollRow * columns + i;
-                    if (index >= view().size()) {
+                    if (index >= shown.size()) {
                         break;
                     }
-                    TerminalEntry entry = view().get(index);
+                    TerminalEntry entry = shown.get(index)
+                        .item();
+                    if (entry == null) {
+                        continue;
+                    }
                     int col = i % columns;
                     int row = i / columns;
                     int x = TerminalLayout.GRID_X + col * CELL + 1;
@@ -1436,14 +1522,21 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             if (drawGrid) {
                 for (int i = 0; i < visibleSlots; i++) {
                     int index = scrollRow * columns + i;
-                    if (index >= view().size()) {
+                    if (index >= shown.size()) {
                         break;
                     }
-                    TerminalEntry entry = view().get(index);
                     int col = i % columns;
                     int row = i / columns;
                     int x = TerminalLayout.GRID_X + col * CELL;
                     int y = listTop + row * CELL;
+                    TerminalEntry entry = shown.get(index)
+                        .item();
+                    if (entry == null) {
+                        TerminalFluidEntry fluid = shown.get(index)
+                            .fluid();
+                        TerminalFluidClient.drawSlot(fontRendererObj, fluid.getKey(), fluid.getAmount(), x + 1, y + 1);
+                        continue;
+                    }
                     float flash = flashes.intensity(entry.getKey(), now);
                     if (flash > 0.0F) {
                         SccGui.rect(
@@ -1464,6 +1557,6 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             }
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
-        SccGui.verticalScrollbar(scrollX(), listTop, height, view().size(), columns, rowCount, scrollRow);
+        SccGui.verticalScrollbar(scrollX(), listTop, height, shown.size(), columns, rowCount, scrollRow);
     }
 }

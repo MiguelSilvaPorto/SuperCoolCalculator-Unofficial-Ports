@@ -20,6 +20,9 @@ import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
 import io.github.miguelsilvaporto.sccport.terminal.client.TerminalBlockRenderer;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidClientState;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidIcons;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
@@ -38,6 +41,8 @@ public class ClientProxy extends CommonProxy {
 
     @Override
     public void preInit() {
+        super.preInit();
+        TerminalFluidIcons.registerReloadListener();
         int cableId = RenderingRegistry.getNextAvailableRenderId();
         CableRendererIds.cable = cableId;
         CableRendererIds.connector = cableId;
@@ -102,6 +107,11 @@ public class ClientProxy extends CommonProxy {
             return;
         }
         mc.func_152344_a(action);
+    }
+
+    @Override
+    public void handleTerminalFluidList(TerminalFluidListMessage message) {
+        TerminalFluidClientState.accept(message);
     }
 
     @SubscribeEvent
