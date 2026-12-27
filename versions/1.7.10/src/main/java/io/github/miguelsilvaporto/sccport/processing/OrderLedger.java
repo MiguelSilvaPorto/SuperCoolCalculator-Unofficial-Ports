@@ -182,6 +182,8 @@ final class OrderLedger {
         if (target == null || stock == null) {
             return false;
         }
+        // A multiblock that is not formed shows no buses, so an empty answer means nothing then.
+        boolean present = safeAvailable(target);
         for (ItemKey key : new ArrayList<ItemKey>(parked.tools.keySet())) {
             long want = parked.tools.get(key) == null ? 0L
                 : parked.tools.get(key)
@@ -204,6 +206,12 @@ final class OrderLedger {
                     parked.tools.remove(key);
                 }
             }
+            if (parked.tools.containsKey(key) && present
+                && safeCountTool(target, key) <= 0
+                && safeCountIngredient(target, key) <= 0) {
+                // the player took it out by hand; it is his now
+                parked.tools.remove(key);
+            }
         }
         if (parked.special != null) {
             ItemKey current = safeSpecialSlotItem(target);
@@ -217,7 +225,7 @@ final class OrderLedger {
                         parked.special = null;
                     }
                 }
-            } else {
+            } else if (present) {
                 parked.special = null;
             }
         }
@@ -339,6 +347,22 @@ final class OrderLedger {
             return id == null ? "" : id;
         } catch (Throwable ignored) {
             return "";
+        }
+    }
+
+    private static boolean safeAvailable(MachineTarget target) {
+        try {
+            return target.available();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static int safeCountIngredient(MachineTarget target, ItemKey key) {
+        try {
+            return Math.max(0, target.countIngredient(key));
+        } catch (Throwable ignored) {
+            return 0;
         }
     }
 

@@ -422,6 +422,18 @@ class OrderSafetyTest {
         }
     }
 
+    @Test
+    void playerTakingAParkedMouldDropsItsLedgerEntryAndFinishesTheOrder() {
+        Parked parked = new Parked("hand", 1);
+        assertEquals(1, parked.world.takeToolByPlayer(parked.machine, key(parked.mould)));
+        assertTrue(parked.job.cancel(parked.host));
+        runUntilFinished(parked.world, parked.host, parked.job, 50);
+        assertEquals(ProcessingOrderJob.State.CANCELLED, parked.job.state());
+        assertEquals(1L, parked.world.player.count(key(parked.mould)), "the player keeps the mould");
+        assertEquals(0L, parked.network.rawStorage.count(key(parked.mould)), "no second mould");
+        assertEquals(parked.before, parked.world.totalItems());
+    }
+
     /** Passes everything on; what an older host does not know stays unknown. */
     private static class ProcessingTestHost implements ProcessingOrderHost {
 
