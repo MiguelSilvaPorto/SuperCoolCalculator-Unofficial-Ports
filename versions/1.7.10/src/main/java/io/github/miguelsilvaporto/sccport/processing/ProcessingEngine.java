@@ -2305,9 +2305,6 @@ public final class ProcessingEngine {
         insertedTools.clear();
         insertedCircuits.clear();
         insertedSpecial = null;
-        lingeringTools.clear();
-        lingeringSpecial = null;
-        lingeringMachineId = "";
         if (status == Status.CANCELLED) {
             message = "";
             problemItem = null;

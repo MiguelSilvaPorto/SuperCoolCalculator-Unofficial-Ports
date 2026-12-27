@@ -164,7 +164,7 @@ says it is the same idea as AE2 pattern provider blocking mode.
 `ProcessingEngine` now loads **batches** and tracks every run put into a machine
 (`runsSent`), the main results taken (`outputTakenUnits`), results flushed to storage
 (`outputFlushedUnits`) and exact per-key/per-fluid ownership (`ownedInputs`, `ownedFluids`,
-`ownedTools`, `ownedSpecial`). `MachineClaims` uses a per-engine owner key persisted in NBT so
+`ownedTools`, `insertedSpecial`). `MachineClaims` uses a per-engine owner key persisted in NBT so
 a reloaded calculator/order keeps its claim, and other calculators are serialised by the same
 host.
 
@@ -177,6 +177,8 @@ host.
   into network storage, the machine progress is finished, and the consumed input slots/tanks
   and special leftovers of the batch are empty/cleaned. With `batch = 1` this is exactly one
   run inside the machine; with `batch = N` a set of at most N runs is loaded together.
+  An engine-owned special item is also returned to storage between batches (and loaded again
+  for the next batch), so the special slot is empty before the next run's ingredients go in.
 - **EMPTY**: like RESULT, and additionally returns the batch's kept tools/special items to
   storage at the end of the batch so **nothing** of that batch remains in the machine in
   front (inventory, special slot and tanks) before the next batch or completion.
@@ -261,6 +263,12 @@ Port: `assets/scc_processing/lang/en_US.lang` and `pt_BR.lang` under
 
 ## 5. Known limits of this note
 
+- The automated coverage is in `OneAtATimeTest` (batch, all four lock modes, foreign items and
+  fluids, four stall reasons, two calculators, restart/unloaded ticks), `OneAtATimeOrderTest`
+  (two orders, calculator batch setting, unloaded order), `OneAtATimeRandomTest` (six
+  deterministic random runs and two-calculator random runs counting all items/fluids every
+  tick and recording the largest number of runs inside the fake machine), plus the existing
+  GregTech/Furnace tests for the adapter stall reasons.
 - No real game/dedicated server was started here; game-side GT/NEI/Create behaviour is
   inferred from the decompiled 1.7.3 sources and the port adapters/tests.
 - GT5U's real energy/maintenance/recipe-map internals are reflection-based; the new stall

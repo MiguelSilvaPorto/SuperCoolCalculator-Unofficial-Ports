@@ -762,6 +762,40 @@ class OneAtATimeTest {
     }
 
     @Test
+    void batchStopsEarlyWithoutLosingAPartialRun() {
+        Item a = item("partial_a");
+        Item b = item("partial_b");
+        Item out = item("partial_out");
+        TaughtRecipe recipe = new TaughtRecipe(
+            "partial",
+            "test:faithful",
+            key(out),
+            2,
+            Arrays.asList(RecipeIngredient.of(stack(a, 1), 1), RecipeIngredient.of(stack(b, 1), 1)));
+        TestStore store = new TestStore().put(a, 4)
+            .put(b, 4);
+        FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(recipe);
+        machine.cookTicks = 2;
+        machine.inputCapacity = 5;
+        ProcessingEngine engine = new ProcessingEngine(store);
+        engine.setBatchMultiplier(3);
+        assertTrue(engine.start(recipe, 8));
+        long before = totalItems(store, machine, engine);
+        for (int i = 0; i < 180 && !engine.isFinished(); i++) {
+            engine.tickOffers(Collections.singletonList(new ProcessingEngine.Offer(machine, engine.settings(), false)));
+            machine.tick();
+            assertEquals(before, totalItems(store, machine, engine), "items conserved at tick " + i);
+        }
+        assertEquals(ProcessingEngine.Status.DONE, engine.status(), engine.message());
+        assertEquals(4L, engine.runsDone());
+        assertEquals(8L, store.count(key(out)));
+        assertEquals(0L, store.count(key(a)));
+        assertEquals(0L, store.count(key(b)));
+        assertEquals(2, machine.maxRunsInside, "a full machine ends the batch early at two runs");
+        assertTrue(machine.maxRunsInside <= 3);
+    }
+
+    @Test
     void lockOffPipelinesNextBatchAsSoonAsMachineTakesPrevious() {
         Item a = item("pipe_a");
         Item b = item("pipe_b");
