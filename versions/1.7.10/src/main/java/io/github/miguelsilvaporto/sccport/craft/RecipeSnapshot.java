@@ -71,7 +71,7 @@ final class RecipeSnapshot {
                 if (recipe == null) {
                     continue;
                 }
-                rawRecipes.add(captureRecipeSafe(recipe, itemNames, capturedOres));
+                rawRecipes.addAll(captureRecipesSafe(recipe, itemNames, capturedOres));
             }
         }
         return finishCapture(rawRecipes, capturedOres, itemNames);
@@ -144,41 +144,54 @@ final class RecipeSnapshot {
     }
 
     static RawRecipe captureRecipeSafe(IRecipe recipe, ItemNames names, CapturedOres ores) {
+        List<RawRecipe> all = captureRecipesSafe(recipe, names, ores);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    static List<RawRecipe> captureRecipesSafe(IRecipe recipe, ItemNames names, CapturedOres ores) {
         String className = safeClassName(recipe);
         try {
-            return captureRecipe(recipe, className, names, ores);
+            return captureRecipes(recipe, className, names, ores);
         } catch (Throwable e) {
-            return new RawRecipe(
-                recipe,
-                RawRecipe.Kind.UNSUPPORTED,
-                -1,
-                -1,
-                Collections.<RawInput>emptyList(),
-                null,
-                className,
-                Collections.<String>emptyList(),
-                true,
-                e);
+            return Collections.singletonList(
+                new RawRecipe(
+                    recipe,
+                    RawRecipe.Kind.UNSUPPORTED,
+                    -1,
+                    -1,
+                    Collections.<RawInput>emptyList(),
+                    null,
+                    className,
+                    Collections.<String>emptyList(),
+                    true,
+                    e));
         }
     }
 
-    private static RawRecipe captureRecipe(IRecipe recipe, String className, ItemNames names, CapturedOres ores) {
+    private static List<RawRecipe> captureRecipes(IRecipe recipe, String className, ItemNames names,
+        CapturedOres ores) {
         StackData output = StackData.capture(recipe.getRecipeOutput(), names);
         if (OptionalRecipeKinds.isOptional(className)) {
-            RawRecipe optional = OptionalRecipeKinds.capture(recipe, className, output, names, ores);
-            if (optional != null) {
+            List<RawRecipe> optional = OptionalRecipeKinds.captureAll(recipe, className, output, names, ores);
+            if (!optional.isEmpty()) {
                 return optional;
             }
-            return new RawRecipe(
-                recipe,
-                RawRecipe.Kind.UNSUPPORTED,
-                -1,
-                -1,
-                Collections.<RawInput>emptyList(),
-                output,
-                className,
-                Collections.<String>emptyList());
+            return Collections.singletonList(
+                new RawRecipe(
+                    recipe,
+                    RawRecipe.Kind.UNSUPPORTED,
+                    -1,
+                    -1,
+                    Collections.<RawInput>emptyList(),
+                    output,
+                    className,
+                    Collections.<String>emptyList()));
         }
+        return Collections.singletonList(captureBuiltInRecipe(recipe, className, output, names, ores));
+    }
+
+    private static RawRecipe captureBuiltInRecipe(IRecipe recipe, String className, StackData output, ItemNames names,
+        CapturedOres ores) {
 
         if (recipe instanceof ShapedOreRecipe) {
             ShapedOreRecipe shapedOre = (ShapedOreRecipe) recipe;
