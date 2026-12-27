@@ -195,32 +195,43 @@ public class GearEvents {
                 event.drops.clear();
                 event.drops.addAll(silk);
             }
-            if (StellarGear.active(stack, GearEffect.EMBER)) {
+            if (StellarGear.active(stack, GearEffect.EMBER) && StellarGear.hasEnergy(stack, StellarGear.FE_SMELT)) {
                 float xp = 0.0F;
                 boolean smelted = false;
                 FurnaceRecipes recipes = FurnaceRecipes.smelting();
+                ArrayList<ItemStack> processed = new ArrayList<ItemStack>(event.drops.size());
                 for (int i = 0; i < event.drops.size(); i++) {
                     ItemStack drop = event.drops.get(i);
                     if (drop == null) {
+                        processed.add(null);
                         continue;
                     }
                     ItemStack input = drop.copy();
                     input.stackSize = 1;
                     if (!isAutosmelt(input)) {
+                        processed.add(drop);
                         continue;
                     }
                     ItemStack result = recipes.getSmeltingResult(input);
-                    if (result == null) {
+                    if (result == null || result.getItem() == null || result.stackSize <= 0) {
+                        processed.add(drop);
                         continue;
                     }
                     xp += recipes.func_151398_b(input) * drop.stackSize;
-                    ItemStack cooked = result.copy();
-                    cooked.stackSize = Math.min(cooked.getMaxStackSize(), cooked.stackSize * drop.stackSize);
-                    event.drops.set(i, cooked);
+                    long total = (long) result.stackSize * drop.stackSize;
+                    int max = Math.max(1, result.getMaxStackSize());
+                    while (total > 0L) {
+                        int size = (int) Math.min(max, total);
+                        ItemStack cooked = result.copy();
+                        cooked.stackSize = size;
+                        processed.add(cooked);
+                        total -= size;
+                    }
                     smelted = true;
                 }
-                if (smelted) {
-                    StellarGear.use(stack, StellarGear.FE_SMELT, player);
+                if (smelted && StellarGear.use(stack, StellarGear.FE_SMELT, player)) {
+                    event.drops.clear();
+                    event.drops.addAll(processed);
                     int whole = (int) xp;
                     if (event.world.rand.nextFloat() < xp - whole) {
                         whole++;
