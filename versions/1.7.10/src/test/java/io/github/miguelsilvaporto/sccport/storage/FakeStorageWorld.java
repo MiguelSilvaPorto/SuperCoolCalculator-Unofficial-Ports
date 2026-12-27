@@ -8,8 +8,11 @@ import java.util.Set;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 
+import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
+
 /**
- * In-memory {@link StorageWorld} for flood fill tests. Reading anything other than the loaded flag
+ * In-memory {@link StorageWorld} for network tests. Reading anything other than the loaded flag
  * at an unloaded position throws an error so tests catch accesses to unloaded positions.
  */
 final class FakeStorageWorld implements StorageWorld {
@@ -17,13 +20,47 @@ final class FakeStorageWorld implements StorageWorld {
     private final Map<Position, Cell> cells = new HashMap<Position, Cell>();
     private final Set<Position> loaded = new HashSet<Position>();
 
-    FakeStorageWorld hub(int x, int y, int z) {
+    FakeStorageWorld cable(int x, int y, int z) {
+        putCable(x, y, z, true);
+        return this;
+    }
+
+    TileEntityCable putCable(int x, int y, int z, boolean hasCable) {
+        TileEntityCable cable = new TileEntityCable(hasCable);
         Position position = new Position(x, y, z);
         Cell cell = new Cell();
-        cell.hub = true;
+        cell.tileEntity = cable;
+        cell.networkNode = true;
+        cell.cable = hasCable;
         loaded.add(position);
         cells.put(position, cell);
-        return this;
+        return cable;
+    }
+
+    TileEntityCable putHost(int x, int y, int z) {
+        return putCable(x, y, z, false);
+    }
+
+    TileEntityStorageConnector putConnector(int x, int y, int z, int facing) {
+        TileEntityStorageConnector connector = new TileEntityStorageConnector(facing);
+        Position position = new Position(x, y, z);
+        Cell cell = new Cell();
+        cell.tileEntity = connector;
+        cell.networkNode = true;
+        cell.cable = false;
+        loaded.add(position);
+        cells.put(position, cell);
+        return connector;
+    }
+
+    TileEntityCable getCable(int x, int y, int z) {
+        TileEntity tile = getTileEntity(x, y, z);
+        return tile instanceof TileEntityCable ? (TileEntityCable) tile : null;
+    }
+
+    TileEntityStorageConnector getConnector(int x, int y, int z) {
+        TileEntity tile = getTileEntity(x, y, z);
+        return tile instanceof TileEntityStorageConnector ? (TileEntityStorageConnector) tile : null;
     }
 
     FakeStorageWorld chest(int x, int y, int z, int chestType, TileEntityChest chest) {
@@ -40,8 +77,32 @@ final class FakeStorageWorld implements StorageWorld {
         Position position = new Position(x, y, z);
         Cell cell = new Cell();
         cell.tileEntity = tileEntity;
+        if (tileEntity instanceof TileEntityCable) {
+            cell.networkNode = true;
+            cell.cable = ((TileEntityCable) tileEntity).hasCable();
+        } else if (tileEntity instanceof TileEntityStorageConnector) {
+            cell.networkNode = true;
+        }
         loaded.add(position);
         cells.put(position, cell);
+        return this;
+    }
+
+    FakeStorageWorld remove(int x, int y, int z) {
+        Position position = new Position(x, y, z);
+        Cell cell = cells.get(position);
+        if (cell != null) {
+            cell.tileEntity = null;
+            cell.networkNode = false;
+            cell.cable = false;
+            cell.chestType = null;
+        }
+        return this;
+    }
+
+    FakeStorageWorld unload(int x, int y, int z) {
+        Position position = new Position(x, y, z);
+        loaded.remove(position);
         return this;
     }
 
@@ -51,8 +112,13 @@ final class FakeStorageWorld implements StorageWorld {
     }
 
     @Override
-    public boolean isHub(int x, int y, int z) {
-        return cellAt(x, y, z).hub;
+    public boolean isNetworkNode(int x, int y, int z) {
+        return cellAt(x, y, z).networkNode;
+    }
+
+    @Override
+    public boolean isCable(int x, int y, int z) {
+        return cellAt(x, y, z).cable;
     }
 
     @Override
@@ -65,6 +131,11 @@ final class FakeStorageWorld implements StorageWorld {
         return cellAt(x, y, z).chestType;
     }
 
+    @Override
+    public Object worldKey() {
+        return this;
+    }
+
     private Cell cellAt(int x, int y, int z) {
         Position position = new Position(x, y, z);
         if (!loaded.contains(position)) {
@@ -75,7 +146,8 @@ final class FakeStorageWorld implements StorageWorld {
 
     private static final class Cell {
 
-        private boolean hub;
+        private boolean networkNode;
+        private boolean cable;
         private TileEntity tileEntity;
         private Integer chestType;
     }

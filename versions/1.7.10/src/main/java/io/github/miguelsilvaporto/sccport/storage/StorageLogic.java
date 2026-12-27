@@ -176,6 +176,61 @@ public final class StorageLogic {
         return result;
     }
 
+    /**
+     * Extracts up to {@code amount} items across slots and stacks, without the one-stack cap of
+     * {@link #extract(List, ItemStack, int, boolean)}. Used by the network view to drain several stacks
+     * or connectors in one request.
+     */
+    public static ItemStack extractMany(List<IInventory> inventories, ItemStack prototype, int amount,
+        boolean simulate) {
+        if (prototype == null || prototype.getItem() == null || amount <= 0) {
+            return null;
+        }
+        ItemKey key = ItemKey.of(prototype);
+        if (key == null) {
+            return null;
+        }
+
+        long remaining = amount;
+        Set<IInventory> changed = Collections.newSetFromMap(new IdentityHashMap<IInventory, Boolean>());
+
+        for (IInventory inventory : inventories) {
+            if (inventory == null || remaining <= 0) {
+                continue;
+            }
+            int size = inventory.getSizeInventory();
+            for (int slot = 0; slot < size && remaining > 0; slot++) {
+                ItemStack existing = inventory.getStackInSlot(slot);
+                if (!isNonEmpty(existing) || !key.matches(existing)) {
+                    continue;
+                }
+                long taken = Math.min(remaining, (long) existing.stackSize);
+                if (!simulate) {
+                    if (taken == existing.stackSize) {
+                        inventory.setInventorySlotContents(slot, null);
+                    } else {
+                        ItemStack reduced = existing.copy();
+                        reduced.stackSize = existing.stackSize - (int) taken;
+                        inventory.setInventorySlotContents(slot, reduced);
+                    }
+                    changed.add(inventory);
+                }
+                remaining -= taken;
+            }
+        }
+
+        if (!simulate) {
+            markChanged(changed);
+        }
+        int taken = amount - (int) remaining;
+        if (taken <= 0) {
+            return null;
+        }
+        ItemStack result = prototype.copy();
+        result.stackSize = taken;
+        return result;
+    }
+
     public static StorageSummary summarize(List<IInventory> inventories) {
         int inventoryCount = 0;
         long slotsUsed = 0L;

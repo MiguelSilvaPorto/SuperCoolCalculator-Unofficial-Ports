@@ -3,17 +3,26 @@ package io.github.miguelsilvaporto.sccport.storage;
 import net.minecraft.tileentity.TileEntity;
 
 /**
- * Read-only view of the blocks used by {@link StorageNetworkFinder}. Callers must check
- * {@link #isLoaded(int, int, int)} before reading anything else at a position.
+ * Read-only seam over the world used by {@link NetworkScanner}, {@link StorageAccess} and the
+ * connector logic. Tests provide an in-memory implementation; the game uses
+ * {@link WorldStorageWorld}. Callers must check {@link #isLoaded(int, int, int)} before reading
+ * anything else at a position.
  */
-interface StorageWorld {
+public interface StorageWorld {
 
     boolean isLoaded(int x, int y, int z);
-
-    boolean isHub(int x, int y, int z);
 
     TileEntity getTileEntity(int x, int y, int z);
 
     /** Returns the chest type of the block, or null when the block is not a chest. */
     Integer getChestType(int x, int y, int z);
+
+    /** True for a block of this mod that takes part in a network (cable/host or connector). */
+    boolean isNetworkNode(int x, int y, int z);
+
+    /** True for a cable block that actually carries a cable (used for the asleep list). */
+    boolean isCable(int x, int y, int z);
+
+    /** Identity of the world; two positions in different worlds never compare equal. */
+    Object worldKey();
 }

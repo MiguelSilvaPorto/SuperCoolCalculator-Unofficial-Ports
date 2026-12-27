@@ -540,6 +540,30 @@ class StorageLogicTest {
         }
     }
 
+    @Test
+    void extractManyDrainsSeveralStacksAndSupportsSimulation() {
+        Item item = stackableItem();
+        Item other = stackableItem();
+        FakeInventory inventory = new FakeInventory(3, 64);
+        inventory.put(0, stack(item, 40));
+        inventory.put(1, stack(other, 12));
+        inventory.put(2, stack(item, 30));
+        ItemStack[] before = inventory.snapshot();
+
+        ItemStack simulated = StorageLogic.extractMany(inventories(inventory), stack(item, 1), 100, true);
+        assertNotNull(simulated);
+        assertEquals(70, simulated.stackSize);
+        assertInventoryEquals(before, inventory);
+
+        ItemStack extracted = StorageLogic.extractMany(inventories(inventory), stack(item, 1), 100, false);
+        assertNotNull(extracted);
+        assertEquals(70, extracted.stackSize);
+        assertNull(inventory.getStackInSlot(0));
+        assertStackEquals(stack(other, 12), inventory.getStackInSlot(1));
+        assertNull(inventory.getStackInSlot(2));
+        assertNull(StorageLogic.extractMany(inventories(inventory), stack(item, 1), 10, false));
+    }
+
     private static Item stackableItem() {
         return new Item().setMaxStackSize(64);
     }

@@ -1,0 +1,190 @@
+package io.github.miguelsilvaporto.sccport.block;
+
+import java.util.List;
+
+import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
+
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
+
+/**
+ * Item of the Storage Connector. Placement follows the original: clicking a cable or panel puts
+ * the connector on that side (or in the adjacent block facing back if that side is taken), and
+ * clicking any other block puts a standalone connector next to it, facing it. Settings travel in
+ * the item's NBT when a connector is broken.
+ */
+public class ItemStorageConnector extends ItemBlock {
+
+    public ItemStorageConnector(Block block) {
+        super(block);
+    }
+
+    @Override
+    public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
+        if (stack == null || player == null) {
+            return false;
+        }
+        Block clicked = world.getBlock(x, y, z);
+        boolean host = clicked instanceof BlockCable || clicked instanceof BlockStorageConnector;
+        int placeX = x;
+        int placeY = y;
+        int placeZ = z;
+        int desiredFacing;
+        if (host && !player.isSneaking()) {
+            if (hostHasPartOnSide(world, x, y, z, side)) {
+                ForgeDirection direction = ForgeDirection.getOrientation(side);
+                placeX += direction.offsetX;
+                placeY += direction.offsetY;
+                placeZ += direction.offsetZ;
+                desiredFacing = direction.getOpposite()
+                    .ordinal();
+            } else {
+                desiredFacing = side;
+            }
+        } else {
+            ForgeDirection direction = ForgeDirection.getOrientation(side);
+            placeX += direction.offsetX;
+            placeY += direction.offsetY;
+            placeZ += direction.offsetZ;
+            desiredFacing = direction.getOpposite()
+                .ordinal();
+        }
+        if (!world.blockExists(placeX, placeY, placeZ)) {
+            return false;
+        }
+        boolean placed = placeConnector(world, placeX, placeY, placeZ, desiredFacing, stack);
+        if (placed) {
+            if (!world.isRemote) {
+                world.playSoundEffect(
+                    placeX + 0.5D,
+                    placeY + 0.5D,
+                    placeZ + 0.5D,
+                    SccPort.storageConnector.stepSound.getBreakSound(),
+                    1.0F,
+                    1.0F);
+                if (!player.capabilities.isCreativeMode) {
+                    stack.stackSize--;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean hostHasPartOnSide(World world, int x, int y, int z, int side) {
+        Block block = world.getBlock(x, y, z);
+        if (block instanceof BlockCable) {
+            TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
+            return cable != null && cable.getPart(side) != null;
+        }
+        if (block instanceof BlockStorageConnector) {
+            TileEntityStorageConnector connector = BlockStorageConnector.connectorAt(world, x, y, z);
+            return connector != null && connector.facing() == side;
+        }
+        return false;
+    }
+
+    private static boolean placeConnector(World world, int x, int y, int z, int facing, ItemStack stack) {
+        Block existing = world.getBlock(x, y, z);
+        if (existing instanceof BlockCable) {
+            if (world.isRemote) {
+                return true;
+            }
+            TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
+            if (cable == null || cable.getPart(facing) != null) {
+                return false;
+            }
+            cable.addPart(facing, stateFromStack(stack, facing));
+            cable.markPartChanged();
+            world.notifyBlocksOfNeighborChange(x, y, z, existing);
+            NetworkCache.invalidate(world);
+            return true;
+        }
+        if (existing instanceof BlockStorageConnector) {
+            if (world.isRemote) {
+                return true;
+            }
+            TileEntityStorageConnector connector = BlockStorageConnector.connectorAt(world, x, y, z);
+            if (connector == null || connector.facing() == facing) {
+                return false;
+            }
+            int existingFacing = connector.facing();
+            ConnectorState existingState = connector.state()
+                .copy();
+            world.setBlock(x, y, z, SccPort.cable, 0, 3);
+            TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
+            if (cable == null) {
+                cable = new TileEntityCable(false);
+                cable.setWorldObj(world);
+                cable.xCoord = x;
+                cable.yCoord = y;
+                cable.zCoord = z;
+                world.setTileEntity(x, y, z, cable);
+            }
+            cable.setHasCable(false);
+            cable.addPart(existingFacing, existingState);
+            cable.addPart(facing, stateFromStack(stack, facing));
+            cable.markPartChanged();
+            world.notifyBlocksOfNeighborChange(x, y, z, SccPort.cable);
+            NetworkCache.invalidate(world);
+            return true;
+        }
+        if (!existing.isAir(world, x, y, z) && !existing.isReplaceable(world, x, y, z)) {
+            return false;
+        }
+        if (world.isRemote) {
+            return true;
+        }
+        ConnectorState state = stateFromStack(stack, facing);
+        world.setBlock(x, y, z, SccPort.storageConnector, ConnectorState.normalizeFacing(facing), 3);
+        TileEntityStorageConnector placed = BlockStorageConnector.connectorAt(world, x, y, z);
+        if (placed == null) {
+            placed = new TileEntityStorageConnector(facing);
+            placed.setWorldObj(world);
+            placed.xCoord = x;
+            placed.yCoord = y;
+            placed.zCoord = z;
+            world.setTileEntity(x, y, z, placed);
+        }
+        placed.state()
+            .copyFrom(state);
+        placed.markChanged();
+        world.notifyBlocksOfNeighborChange(x, y, z, SccPort.storageConnector);
+        NetworkCache.invalidate(world);
+        return true;
+    }
+
+    private static ConnectorState stateFromStack(ItemStack stack, int facing) {
+        ConnectorState state = new ConnectorState();
+        if (stack != null && stack.hasTagCompound()) {
+            state.load(stack.getTagCompound());
+        }
+        state.setFacing(facing);
+        return state;
+    }
+
+    /** Creates the drop item of a connector part, carrying its settings. */
+    public static ItemStack createStack(ConnectorState state) {
+        ItemStack stack = new ItemStack(SccPort.storageConnector, 1, 0);
+        NBTTagCompound tag = new NBTTagCompound();
+        if (state != null) {
+            state.save(tag);
+        }
+        stack.setTagCompound(tag);
+        return stack;
+    }
+
+    @Override
+    public void addInformation(ItemStack stack, EntityPlayer player, List<String> tooltip, boolean advanced) {
+        tooltip.add(StatCollector.translateToLocal("scc.tip.storage_connector"));
+    }
+}
