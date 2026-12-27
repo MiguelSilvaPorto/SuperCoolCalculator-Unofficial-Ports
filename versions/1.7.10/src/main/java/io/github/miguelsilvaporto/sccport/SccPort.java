@@ -1,5 +1,7 @@
 package io.github.miguelsilvaporto.sccport;
 
+import java.io.File;
+
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -10,10 +12,16 @@ import net.minecraftforge.common.MinecraftForge;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.event.FMLServerStoppedEvent;
+import cpw.mods.fml.common.event.FMLServerStoppingEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -26,6 +34,7 @@ import io.github.miguelsilvaporto.sccport.block.ItemStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
+import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
 import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickHandler;
@@ -59,6 +68,7 @@ public class SccPort {
     public static BlockStorageTerminal storageTerminal;
     public static CreativeTabs tabStorage;
     public static SimpleNetworkWrapper network;
+    private File configDirectory;
 
     @SidedProxy(
         clientSide = "io.github.miguelsilvaporto.sccport.proxy.ClientProxy",
@@ -68,6 +78,7 @@ public class SccPort {
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         LOG.info("{} {} loaded", NAME, Tags.VERSION);
+        configDirectory = event.getModConfigurationDirectory();
         try {
             StorageConfig.load(event.getSuggestedConfigurationFile());
         } catch (Throwable error) {
@@ -146,10 +157,40 @@ public class SccPort {
         ModNetwork.init();
         MinecraftForge.EVENT_BUS.register(new NetworkEvents());
         proxy.preInit();
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
     }
 
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandNetwork());
+    }
+
+    private File recipeCacheFile() {
+        return configDirectory == null ? new File("scc_unofficial_recipes.cache")
+            : new File(configDirectory, "scc_unofficial_recipes.cache");
+    }
+
+    @Mod.EventHandler
+    public void serverStarted(FMLServerStartedEvent event) {
+        RecipePreparer.serverStarted(recipeCacheFile());
+    }
+
+    @Mod.EventHandler
+    public void serverStopping(FMLServerStoppingEvent event) {
+        RecipePreparer.serverStopping();
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        RecipePreparer.serverStopping();
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            RecipePreparer.tickServer();
+        }
     }
 }
