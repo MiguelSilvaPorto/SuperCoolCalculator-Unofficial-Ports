@@ -10,6 +10,7 @@ package io.github.miguelsilvaporto.sccport.terminal;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.MinecraftForge;
 
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
@@ -51,6 +52,7 @@ public class TerminalMod {
     public static BlockWirelessReceiver wirelessReceiver;
     public static BlockMonitor storageMonitor;
     public static BlockMonitor craftingMonitor;
+    public static BlockMonitor calculatorMonitor;
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
@@ -88,7 +90,11 @@ public class TerminalMod {
         craftingMonitor = new BlockMonitor(true);
         craftingMonitor.setCreativeTab(SccPort.tabStorage);
         GameRegistry.registerBlock(craftingMonitor, ItemMonitor.class, "crafting_monitor");
+        calculatorMonitor = new BlockMonitor(MonitorKind.CALCULATOR);
+        calculatorMonitor.setCreativeTab(SccPort.tabStorage);
+        GameRegistry.registerBlock(calculatorMonitor, ItemMonitor.class, "calculator_monitor");
         GameRegistry.registerTileEntity(TileEntityMonitor.class, MODID + ":monitor");
+        MinecraftForge.EVENT_BUS.register(new MonitorEvents());
 
         WirelessItems.register(SccPort.tabStorage);
 
@@ -198,5 +204,19 @@ public class TerminalMod {
             Items.redstone,
             'C',
             CrafterBlocks.CALCULATION.get(SccTier.BASIC));
+        // Calculator Monitor: IGI / GTI / IRI with the terminal in the centre.
+        GameRegistry.addRecipe(
+            new ItemStack(calculatorMonitor),
+            "IGI",
+            "GTI",
+            "IRI",
+            'I',
+            Items.iron_ingot,
+            'G',
+            Blocks.glass_pane,
+            'T',
+            SccPort.storageTerminal,
+            'R',
+            Items.redstone);
     }
 }

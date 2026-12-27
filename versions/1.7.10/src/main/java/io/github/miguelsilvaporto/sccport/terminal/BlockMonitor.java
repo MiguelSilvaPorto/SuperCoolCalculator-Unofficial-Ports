@@ -36,21 +36,33 @@ public class BlockMonitor extends BlockContainer {
 
     public static int renderId = 0;
 
-    private final boolean crafting;
+    private final MonitorKind kind;
 
     public BlockMonitor(boolean crafting) {
+        this(crafting ? MonitorKind.CRAFTING : MonitorKind.STORAGE);
+    }
+
+    public BlockMonitor(MonitorKind kind) {
         super(Material.iron);
-        this.crafting = crafting;
+        this.kind = kind == null ? MonitorKind.STORAGE : kind;
         setHardness(1.5F);
         setResistance(4.0F);
         setStepSound(soundTypeMetal);
         setLightOpacity(0);
-        setBlockName(crafting ? "crafting_monitor" : "storage_monitor");
-        setBlockTextureName(SccPort.MODID + ":" + (crafting ? "crafting_monitor" : "storage_monitor") + "_side");
+        setBlockName(this.kind.blockName());
+        setBlockTextureName(SccPort.MODID + ":" + this.kind.blockName() + "_side");
+    }
+
+    public MonitorKind monitorKind() {
+        return kind;
     }
 
     public boolean craftingMonitor() {
-        return crafting;
+        return kind == MonitorKind.CRAFTING;
+    }
+
+    public boolean calculatorMonitor() {
+        return kind == MonitorKind.CALCULATOR;
     }
 
     public static int facingOf(int metadata) {
@@ -59,7 +71,7 @@ public class BlockMonitor extends BlockContainer {
 
     @Override
     public TileEntity createNewTileEntity(World world, int metadata) {
-        return new TileEntityMonitor(crafting);
+        return new TileEntityMonitor(kind);
     }
 
     @Override
@@ -91,27 +103,95 @@ public class BlockMonitor extends BlockContainer {
     @Override
     public void registerBlockIcons(IIconRegister register) {
         BlockIcons.register(register);
-        blockIcon = crafting ? BlockIcons.craftingMonitorFront : BlockIcons.storageMonitorFront;
+        blockIcon = frontIcon();
+    }
+
+    @SideOnly(Side.CLIENT)
+    private IIcon frontIcon() {
+        if (kind == MonitorKind.CRAFTING) {
+            return BlockIcons.craftingMonitorFront;
+        }
+        return kind == MonitorKind.CALCULATOR ? BlockIcons.calculatorMonitorFront : BlockIcons.storageMonitorFront;
+    }
+
+    @SideOnly(Side.CLIENT)
+    private IIcon backIcon() {
+        if (kind == MonitorKind.CRAFTING) {
+            return BlockIcons.craftingMonitorBack;
+        }
+        return kind == MonitorKind.CALCULATOR ? BlockIcons.calculatorMonitorBack : BlockIcons.storageMonitorBack;
+    }
+
+    @SideOnly(Side.CLIENT)
+    private IIcon sideIcon() {
+        if (kind == MonitorKind.CRAFTING) {
+            return BlockIcons.craftingMonitorSide;
+        }
+        return kind == MonitorKind.CALCULATOR ? BlockIcons.calculatorMonitorSide : BlockIcons.storageMonitorSide;
+    }
+
+    @SideOnly(Side.CLIENT)
+    private IIcon topIcon() {
+        if (kind == MonitorKind.CRAFTING) {
+            return BlockIcons.craftingMonitorTop;
+        }
+        return kind == MonitorKind.CALCULATOR ? BlockIcons.calculatorMonitorTop : BlockIcons.storageMonitorTop;
     }
 
     @SideOnly(Side.CLIENT)
     @Override
     public IIcon getIcon(int side, int meta) {
         int facing = facingOf(meta);
-        int modelSide = BlockTerminalPanel.modelSideOf(side, facing);
-        if (modelSide == 0) {
-            return crafting ? BlockIcons.craftingMonitorBack : BlockIcons.storageMonitorBack;
-        }
-        if (modelSide == 1) {
-            return crafting ? BlockIcons.craftingMonitorTop : BlockIcons.storageMonitorTop;
+        int modelSide;
+        if (facing == 1) { // UP: model north becomes the top face.
+            switch (side) {
+                case 0:
+                    modelSide = 3;
+                    break;
+                case 1:
+                    modelSide = 2;
+                    break;
+                case 2:
+                    modelSide = 0;
+                    break;
+                case 3:
+                    modelSide = 1;
+                    break;
+                default:
+                    modelSide = side;
+                    break;
+            }
+        } else if (facing == 0) { // DOWN: model north becomes the bottom face.
+            switch (side) {
+                case 0:
+                    modelSide = 2;
+                    break;
+                case 1:
+                    modelSide = 3;
+                    break;
+                case 2:
+                    modelSide = 1;
+                    break;
+                case 3:
+                    modelSide = 0;
+                    break;
+                default:
+                    modelSide = side;
+                    break;
+            }
+        } else {
+            modelSide = BlockTerminalPanel.modelSideOf(side, facing);
         }
         if (modelSide == 2) {
-            return crafting ? BlockIcons.craftingMonitorFront : BlockIcons.storageMonitorFront;
+            return frontIcon();
         }
-        if (modelSide == 3) {
-            return crafting ? BlockIcons.craftingMonitorBack : BlockIcons.storageMonitorBack;
+        if (modelSide == 1) {
+            return topIcon();
         }
-        return crafting ? BlockIcons.craftingMonitorSide : BlockIcons.storageMonitorSide;
+        if (modelSide == 0 || modelSide == 3) {
+            return backIcon();
+        }
+        return sideIcon();
     }
 
     @SideOnly(Side.CLIENT)
@@ -133,25 +213,22 @@ public class BlockMonitor extends BlockContainer {
         if (!(tile instanceof TileEntityMonitor)) {
             return false;
         }
-        TileEntityMonitor monitor = (TileEntityMonitor) tile;
-        if (crafting) {
+        if (kind.crafting()) {
             MonitorActions.report(world, player, x, y, z);
-        } else {
-            MonitorActions.useStorage(world, player, monitor.monitorState(), x, y, z, new Runnable() {
-
-                @Override
-                public void run() {
-                    monitor.markDirty();
-                    world.markBlockForUpdate(x, y, z);
-                }
-            });
+            return true;
         }
+        if (kind.calculator()) {
+            MonitorActions.useCalculator(world, player, x, y, z, -1);
+            return true;
+        }
+        MonitorActions.useStorage(world, player, x, y, z, -1, MonitorKind.STORAGE);
         return true;
     }
 
     @Override
     public void onBlockAdded(World world, int x, int y, int z) {
         super.onBlockAdded(world, x, y, z);
+        MonitorWalls.changed();
         if (world != null && !world.isRemote) {
             NetworkCache.invalidate(world);
         }
@@ -159,6 +236,7 @@ public class BlockMonitor extends BlockContainer {
 
     @Override
     public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbour) {
+        MonitorWalls.changed();
         if (world != null && !world.isRemote) {
             NetworkCache.invalidate(world);
         }
@@ -167,6 +245,7 @@ public class BlockMonitor extends BlockContainer {
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int metadata) {
         super.breakBlock(world, x, y, z, block, metadata);
+        MonitorWalls.changed();
         if (world != null && !world.isRemote) {
             NetworkCache.invalidate(world);
         }

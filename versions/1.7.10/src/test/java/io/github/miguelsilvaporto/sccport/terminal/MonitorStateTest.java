@@ -125,7 +125,7 @@ class MonitorStateTest {
             craftingLoaded.monitorState()
                 .hasWatched());
         assertTrue(crafting.canUpdate());
-        assertFalse(new TileEntityMonitor(false).canUpdate());
+        assertTrue(new TileEntityMonitor(false).canUpdate());
     }
 
     @Test

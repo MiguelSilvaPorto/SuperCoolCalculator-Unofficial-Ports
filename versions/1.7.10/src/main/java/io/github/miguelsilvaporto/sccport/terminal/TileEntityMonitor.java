@@ -1,9 +1,9 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * Storage/Crafting Monitor tile entity adapted from Super Cool Calculator 1.7.3 (MIT,
- * XxRonaldxX), network/StorageMonitorBlockEntity.java and CraftingMonitorBlockEntity.java.
- * The crafting variant samples running crafter jobs every 20 ticks (up to 6 lines), keeps
- * them in NBT and syncs them to the client; see licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ * Storage/Crafting/Calculator Monitor tile entity adapted from Super Cool Calculator 1.7.3 (MIT,
+ * XxRonaldxX), network/StorageMonitorBlockEntity.java, CraftingMonitorBlockEntity.java and
+ * CalculatorMonitorBlockEntity.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
 package io.github.miguelsilvaporto.sccport.terminal;
 
@@ -15,7 +15,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 import net.minecraft.network.NetworkManager;
-import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
@@ -24,28 +23,44 @@ import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
-/** Standalone wall monitor tile entity; holds its kind, the watched item and the job lines. */
+/** Standalone wall monitor tile entity; holds its kind and the watched item/fluid or report. */
 public class TileEntityMonitor extends TileEntity {
 
-    public static final int SAMPLE_TICKS = 20;
-
-    private boolean crafting;
+    private MonitorKind kind = MonitorKind.STORAGE;
     private final StorageMonitorState monitor = new StorageMonitorState();
+    private final CalculatorMonitorState calculator = new CalculatorMonitorState();
+    public static final int SAMPLE_TICKS = 20;
     private final List<String> jobLines = new ArrayList<String>();
     private transient int cooldown;
 
     public TileEntityMonitor() {}
 
     public TileEntityMonitor(boolean crafting) {
-        this.crafting = crafting;
+        this(crafting ? MonitorKind.CRAFTING : MonitorKind.STORAGE);
+    }
+
+    public TileEntityMonitor(MonitorKind kind) {
+        this.kind = kind == null ? MonitorKind.STORAGE : kind;
+    }
+
+    public MonitorKind monitorKind() {
+        return kind;
     }
 
     public boolean craftingMonitor() {
-        return crafting;
+        return kind == MonitorKind.CRAFTING;
+    }
+
+    public boolean calculatorMonitor() {
+        return kind == MonitorKind.CALCULATOR;
     }
 
     public StorageMonitorState monitorState() {
         return monitor;
+    }
+
+    public CalculatorMonitorState calculatorState() {
+        return calculator;
     }
 
     public List<String> jobLines() {
@@ -78,7 +93,7 @@ public class TileEntityMonitor extends TileEntity {
 
     /** Samples the network's running crafter jobs. Server only; returns true when lines changed. */
     public boolean sampleNow(NetworkView view) {
-        if (!crafting || worldObj == null || worldObj.isRemote) {
+        if (kind != MonitorKind.CRAFTING || worldObj == null || worldObj.isRemote) {
             return false;
         }
         List<CrafterJobView> jobs = view == null ? Collections.<CrafterJobView>emptyList()
@@ -88,122 +103,154 @@ public class TileEntityMonitor extends TileEntity {
         return !before.equals(jobLines);
     }
 
-    @Override
-    public boolean canUpdate() {
-        return crafting;
-    }
-
-    @Override
-    public void updateEntity() {
-        if (!crafting || worldObj == null || worldObj.isRemote) {
-            return;
-        }
-        if (cooldown > 0) {
-            cooldown--;
-            return;
-        }
-        cooldown = SAMPLE_TICKS - 1;
-        try {
-            NetworkView view = worldObj.blockExists(xCoord, yCoord, zCoord)
-                ? NetworkCache.view(worldObj, xCoord, yCoord, zCoord)
-                : null;
-            sampleNow(view);
-        } catch (Throwable ignored) {
-            // A broken network must never crash the tick loop; keep the previous lines.
-        }
-    }
-
-    @Override
-    public void writeToNBT(NBTTagCompound tag) {
-        super.writeToNBT(tag);
-        tag.setBoolean("Crafting", crafting);
-        NBTTagCompound monitorTag = new NBTTagCompound();
-        monitor.writeToNBT(monitorTag);
-        if (!monitorTag.hasNoTags()) {
-            tag.setTag("Monitor", monitorTag);
-        }
-        if (crafting) {
+    private void writeState(NBTTagCompound tag, boolean includeWall) {
+        if (kind == MonitorKind.CRAFTING) {
             NBTTagList list = new NBTTagList();
             for (String line : jobLines) {
                 list.appendTag(new NBTTagString(line));
             }
             tag.setTag("JobLines", list);
         }
+        tag.setInteger("Kind", kind.ordinal());
+        tag.setBoolean("Crafting", kind == MonitorKind.CRAFTING);
+        if (kind == MonitorKind.STORAGE) {
+            NBTTagCompound monitorTag = new NBTTagCompound();
+            if (includeWall) {
+                monitor.writeToNBT(monitorTag);
+            } else {
+                monitor.writeDisplayToNBT(monitorTag);
+            }
+            tag.setTag("Monitor", monitorTag);
+        } else if (kind == MonitorKind.CALCULATOR) {
+            NBTTagCompound calculatorTag = new NBTTagCompound();
+            if (includeWall) {
+                calculator.writeToNBT(calculatorTag);
+            } else {
+                calculator.writeDisplayToNBT(calculatorTag);
+            }
+            tag.setTag("Calculator", calculatorTag);
+        }
+    }
+
+    private void readState(NBTTagCompound tag, boolean includeWall) {
+        jobLines.clear();
+        cooldown = 0;
+        if (tag == null) {
+            kind = MonitorKind.STORAGE;
+            monitor.readFromNBT(new NBTTagCompound());
+            calculator.readFromNBT(new NBTTagCompound());
+            return;
+        }
+        if (tag.hasKey("Kind")) {
+            kind = MonitorKind.byId(tag.getInteger("Kind"));
+        } else {
+            kind = tag.getBoolean("Crafting") ? MonitorKind.CRAFTING : MonitorKind.STORAGE;
+        }
+        if (kind == MonitorKind.STORAGE) {
+            NBTTagCompound monitorTag = tag.hasKey("Monitor", 10) ? tag.getCompoundTag("Monitor")
+                : new NBTTagCompound();
+            if (includeWall) {
+                monitor.readFromNBT(monitorTag);
+            } else {
+                monitor.readDisplayFromNBT(monitorTag);
+            }
+        } else {
+            monitor.readFromNBT(new NBTTagCompound());
+        }
+        if (kind == MonitorKind.CRAFTING) {
+            NBTTagList list = tag.getTagList("JobLines", 8);
+            for (int i = 0; i < list.tagCount() && jobLines.size() < MonitorLines.MAX_LINES; i++) {
+                jobLines.add(list.getStringTagAt(i));
+            }
+        }
+        if (kind == MonitorKind.CALCULATOR) {
+            NBTTagCompound calculatorTag = tag.hasKey("Calculator", 10) ? tag.getCompoundTag("Calculator")
+                : new NBTTagCompound();
+            if (includeWall) {
+                calculator.readFromNBT(calculatorTag);
+            } else {
+                calculator.readDisplayFromNBT(calculatorTag);
+            }
+        } else {
+            calculator.readFromNBT(new NBTTagCompound());
+        }
+    }
+
+    @Override
+    public void writeToNBT(NBTTagCompound tag) {
+        super.writeToNBT(tag);
+        writeState(tag, true);
     }
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         super.readFromNBT(tag);
-        if (tag == null) {
-            return;
-        }
-        crafting = tag.getBoolean("Crafting");
-        cooldown = 0;
-        monitor.clear();
-        jobLines.clear();
-        if (!crafting && tag.hasKey("Monitor", 10)) {
-            monitor.readFromNBT(tag.getCompoundTag("Monitor"));
-        }
-        if (crafting && tag.hasKey("JobLines", 9)) {
-            NBTTagList list = tag.getTagList("JobLines", 8);
-            for (int i = 0; i < list.tagCount() && jobLines.size() < MonitorLines.MAX_LINES; i++) {
-                String line = list.getStringTagAt(i);
-                if (line != null && !line.isEmpty()) {
-                    jobLines.add(line);
-                }
-            }
-        }
-    }
-
-    private void writeSync(NBTTagCompound tag) {
-        tag.setBoolean("Crafting", crafting);
-        NBTTagList list = new NBTTagList();
-        for (String line : jobLines) {
-            list.appendTag(new NBTTagString(line));
-        }
-        tag.setTag("JobLines", list);
-    }
-
-    private void readSync(NBTTagCompound tag) {
-        if (tag == null) {
-            return;
-        }
-        if (tag.hasKey("Crafting")) {
-            crafting = tag.getBoolean("Crafting");
-        }
-        jobLines.clear();
-        NBTTagList list = tag.getTagList("JobLines", 8);
-        for (int i = 0; i < list.tagCount() && jobLines.size() < MonitorLines.MAX_LINES; i++) {
-            String line = list.getStringTagAt(i);
-            if (line != null && !line.isEmpty()) {
-                jobLines.add(line);
-            }
-        }
+        readState(tag, true);
     }
 
     @Override
-    public Packet getDescriptionPacket() {
-        if (!crafting) {
-            return null;
-        }
+    public net.minecraft.network.Packet getDescriptionPacket() {
         NBTTagCompound tag = new NBTTagCompound();
-        writeSync(tag);
+        writeState(tag, false);
         return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, tag);
     }
 
     @Override
     public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity pkt) {
-        if (pkt != null) {
-            readSync(pkt.func_148857_g());
-            if (worldObj != null && worldObj.isRemote) {
-                worldObj.markBlockRangeForRenderUpdate(
-                    xCoord - 1,
-                    yCoord - 1,
-                    zCoord - 1,
-                    xCoord + 1,
-                    yCoord + 1,
-                    zCoord + 1);
-            }
+        if (pkt == null) {
+            return;
         }
+        readState(pkt.func_148857_g(), false);
+        if (worldObj != null && worldObj.isRemote) {
+            worldObj.markBlockRangeForRenderUpdate(xCoord, yCoord, zCoord, xCoord, yCoord, zCoord);
+        }
+    }
+
+    @Override
+    public void updateEntity() {
+        if (worldObj == null || worldObj.isRemote) {
+            return;
+        }
+        if (kind == MonitorKind.CRAFTING) {
+            if (cooldown > 0) {
+                cooldown--;
+                return;
+            }
+            cooldown = SAMPLE_TICKS - 1;
+            try {
+                sampleNow(NetworkCache.view(worldObj, xCoord, yCoord, zCoord));
+            } catch (Throwable ignored) {
+                // A broken network must never crash the tick loop; keep the previous lines.
+            }
+            return;
+        }
+        if (kind == MonitorKind.STORAGE) {
+            MonitorServer.tickStorage(worldObj, xCoord, yCoord, zCoord, -1, monitor);
+        } else if (kind == MonitorKind.CALCULATOR) {
+            MonitorServer.tickCalculator(worldObj, xCoord, yCoord, zCoord, -1, calculator);
+        }
+    }
+
+    @Override
+    public void validate() {
+        super.validate();
+        MonitorWalls.changed();
+    }
+
+    @Override
+    public void invalidate() {
+        super.invalidate();
+        MonitorWalls.changed();
+    }
+
+    @Override
+    public void onChunkUnload() {
+        super.onChunkUnload();
+        MonitorWalls.changed();
+    }
+
+    @Override
+    public boolean canUpdate() {
+        return true;
     }
 }

@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import java.util.List;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.tileentity.TileEntity;
@@ -32,7 +33,7 @@ public class MonitorTextRenderer extends TileEntitySpecialRenderer {
             return;
         }
         World world = tile.getWorldObj();
-        FontRenderer font = func_147498_b();
+        FontRenderer font = Minecraft.getMinecraft().fontRenderer;
         if (world == null || font == null || !world.blockExists(tile.xCoord, tile.yCoord, tile.zCoord)) {
             return;
         }

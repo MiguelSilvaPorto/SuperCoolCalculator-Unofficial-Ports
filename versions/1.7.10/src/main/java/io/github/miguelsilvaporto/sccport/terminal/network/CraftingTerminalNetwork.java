@@ -24,6 +24,8 @@ public final class CraftingTerminalNetwork {
         channel.registerMessage(CraftingTransferHandler.class, CraftingTransferMessage.class, 1, Side.SERVER);
         channel.registerMessage(CraftingGridSyncHandler.class, CraftingGridSyncMessage.class, 2, Side.CLIENT);
         channel.registerMessage(CraftingGridRequestHandler.class, CraftingGridRequestMessage.class, 3, Side.SERVER);
+        channel.registerMessage(MonitorSyncHandler.class, MonitorSyncMessage.class, 4, Side.CLIENT);
+        channel.registerMessage(MonitorReportRequestHandler.class, MonitorReportRequestMessage.class, 5, Side.SERVER);
     }
 
     public static void requestGridSync(int x, int y, int z) {
@@ -55,6 +57,24 @@ public final class CraftingTerminalNetwork {
         }
         if (channel != null) {
             channel.sendToServer(new CraftingTransferMessage(x, y, z, targets));
+        }
+    }
+
+    public static void requestMonitorReport(int x, int y, int z, int side) {
+        if (channel == null) {
+            init();
+        }
+        if (channel != null) {
+            channel.sendToServer(new MonitorReportRequestMessage(x, y, z, side));
+        }
+    }
+
+    public static void sendMonitorSync(EntityPlayerMP player, MonitorSyncMessage message) {
+        if (channel == null) {
+            init();
+        }
+        if (channel != null && player != null && message != null) {
+            channel.sendTo(message, player);
         }
     }
 

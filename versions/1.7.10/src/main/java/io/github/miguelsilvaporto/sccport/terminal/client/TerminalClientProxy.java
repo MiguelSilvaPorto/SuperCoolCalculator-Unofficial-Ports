@@ -7,21 +7,27 @@ package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.terminal.BlockMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
 import io.github.miguelsilvaporto.sccport.terminal.BlockTerminalPanel;
 import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessReceiver;
 import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter;
+import io.github.miguelsilvaporto.sccport.terminal.MonitorKind;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCommonProxy;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalGuiHandler;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.MonitorSyncMessage;
 
 /** Client side proxy of scc_terminals. */
 @SideOnly(Side.CLIENT)
@@ -50,7 +56,9 @@ public class TerminalClientProxy extends TerminalCommonProxy {
         int monitorId = RenderingRegistry.getNextAvailableRenderId();
         BlockMonitor.renderId = monitorId;
         RenderingRegistry.registerBlockHandler(new MonitorBlockRenderer(monitorId));
-        ClientRegistry.bindTileEntitySpecialRenderer(TileEntityMonitor.class, new MonitorTextRenderer());
+
+        ClientRegistry.bindTileEntitySpecialRenderer(TileEntityMonitor.class, new MonitorTileRenderer());
+        ClientRegistry.bindTileEntitySpecialRenderer(TileEntityCable.class, new CableMonitorRenderer());
     }
 
     @Override
@@ -66,7 +74,89 @@ public class TerminalClientProxy extends TerminalCommonProxy {
                 && id < TerminalGuiHandler.GUI_WALL_TERMINAL_BASE + 6)) {
             return new GuiTerminal(player, x, y, z);
         }
+        if (id == TerminalGuiHandler.GUI_CALCULATOR_MONITOR) {
+            return new GuiCalculatorMonitor(player, world, x, y, z, -1);
+        }
+        if (id >= TerminalGuiHandler.GUI_CALCULATOR_MONITOR_BASE
+            && id < TerminalGuiHandler.GUI_CALCULATOR_MONITOR_BASE + 6) {
+            return new GuiCalculatorMonitor(
+                player,
+                world,
+                x,
+                y,
+                z,
+                id - TerminalGuiHandler.GUI_CALCULATOR_MONITOR_BASE);
+        }
         return null;
+    }
+
+    @Override
+    public void handleMonitorSync(final MonitorSyncMessage message) {
+        if (message == null) {
+            return;
+        }
+        Runnable action = new Runnable() {
+
+            @Override
+            public void run() {
+                applyMonitorSync(message);
+            }
+        };
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) {
+            action.run();
+        } else {
+            mc.func_152344_a(action);
+        }
+    }
+
+    private static void applyMonitorSync(MonitorSyncMessage message) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null || message == null || !message.isValid()) {
+            return;
+        }
+        World world = mc.theWorld;
+        int x = message.getX();
+        int y = message.getY();
+        int z = message.getZ();
+        if (!world.blockExists(x, y, z)) {
+            return;
+        }
+        NBTTagCompound tag = message.getState();
+        MonitorKind kind = MonitorKind.byId(message.getKind());
+        if (message.getSide() < 0) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (!(tile instanceof TileEntityMonitor)) {
+                return;
+            }
+            TileEntityMonitor monitor = (TileEntityMonitor) tile;
+            if (monitor.monitorKind() != kind) {
+                return;
+            }
+            if (kind == MonitorKind.STORAGE) {
+                monitor.monitorState()
+                    .readDisplayFromNBT(tag);
+            } else if (kind == MonitorKind.CALCULATOR) {
+                monitor.calculatorState()
+                    .readDisplayFromNBT(tag);
+            }
+            return;
+        }
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (!(tile instanceof TileEntityCable)) {
+            return;
+        }
+        TerminalPanelState panel = ((TileEntityCable) tile).getPanel(message.getSide());
+        if (panel == null || panel.monitorKind() != kind) {
+            return;
+        }
+        if (kind == MonitorKind.STORAGE && panel.monitorState() != null) {
+            panel.monitorState()
+                .readDisplayFromNBT(tag);
+        } else if (kind == MonitorKind.CALCULATOR && panel.calculatorState() != null) {
+            panel.calculatorState()
+                .readDisplayFromNBT(tag);
+        }
     }
 
     @Override

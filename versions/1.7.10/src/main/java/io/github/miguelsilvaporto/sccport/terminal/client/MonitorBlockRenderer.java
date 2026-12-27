@@ -19,6 +19,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.terminal.BlockMonitor;
+import io.github.miguelsilvaporto.sccport.terminal.MonitorKind;
 
 /** ISBRH of a standalone wall monitor: full 16x16x3 plate plus its mounting neck. */
 @SideOnly(Side.CLIENT)
@@ -80,16 +81,38 @@ public final class MonitorBlockRenderer implements ISimpleBlockRenderingHandler 
 
     private static void drawMonitor(Tessellator tessellator, double x, double y, double z, int facing,
         BlockMonitor monitor, int brightness, boolean shaded) {
-        BlockModelRenderer.drawBox(tessellator, x, y, z, PLATE, PLATE_UV, icons(monitor), facing, shaded, brightness);
+        BlockModelRenderer
+            .drawBox(tessellator, x, y, z, PLATE, PLATE_UV, icons(monitor.monitorKind()), facing, shaded, brightness);
         BlockModelRenderer.drawBox(tessellator, x, y, z, NECK, NECK_UV, cableIcons(), facing, shaded, brightness);
     }
 
-    private static IIcon[] icons(BlockMonitor monitor) {
-        IIcon front = monitor.craftingMonitor() ? BlockIcons.craftingMonitorFront : BlockIcons.storageMonitorFront;
-        IIcon back = monitor.craftingMonitor() ? BlockIcons.craftingMonitorBack : BlockIcons.storageMonitorBack;
-        IIcon side = monitor.craftingMonitor() ? BlockIcons.craftingMonitorSide : BlockIcons.storageMonitorSide;
-        IIcon top = monitor.craftingMonitor() ? BlockIcons.craftingMonitorTop : BlockIcons.storageMonitorTop;
-        return new IIcon[] { back, top, front, back, side, side };
+    private static IIcon[] storageIcons;
+    private static IIcon[] craftingIcons;
+    private static IIcon[] calculatorIcons;
+
+    private static IIcon[] icons(MonitorKind kind) {
+        if (kind == MonitorKind.CRAFTING) {
+            if (craftingIcons == null || craftingIcons[2] != BlockIcons.craftingMonitorFront) {
+                craftingIcons = new IIcon[] { BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorTop,
+                    BlockIcons.craftingMonitorFront, BlockIcons.craftingMonitorBack, BlockIcons.craftingMonitorSide,
+                    BlockIcons.craftingMonitorSide };
+            }
+            return craftingIcons;
+        }
+        if (kind == MonitorKind.CALCULATOR) {
+            if (calculatorIcons == null || calculatorIcons[2] != BlockIcons.calculatorMonitorFront) {
+                calculatorIcons = new IIcon[] { BlockIcons.calculatorMonitorBack, BlockIcons.calculatorMonitorTop,
+                    BlockIcons.calculatorMonitorFront, BlockIcons.calculatorMonitorBack,
+                    BlockIcons.calculatorMonitorSide, BlockIcons.calculatorMonitorSide };
+            }
+            return calculatorIcons;
+        }
+        if (storageIcons == null || storageIcons[2] != BlockIcons.storageMonitorFront) {
+            storageIcons = new IIcon[] { BlockIcons.storageMonitorBack, BlockIcons.storageMonitorTop,
+                BlockIcons.storageMonitorFront, BlockIcons.storageMonitorBack, BlockIcons.storageMonitorSide,
+                BlockIcons.storageMonitorSide };
+        }
+        return storageIcons;
     }
 
     private static IIcon[] cableIcons() {

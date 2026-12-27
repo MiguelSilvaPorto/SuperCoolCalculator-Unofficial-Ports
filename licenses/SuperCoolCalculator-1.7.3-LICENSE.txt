@@ -791,3 +791,31 @@ Models/shapes adapted from x/assets/scc/models/block/ and recipe JSONs from x/da
      InterfacePartsTest.java, RequesterTest.java, EmitterTest.java, WrenchToolsTest.java,
      MachinePartsTest.java, PartsRecipesTest.java
      and test/java/io/github/miguelsilvaporto/sccport/iface/InterfaceFluidTemplateTest.java
+Monitor screens (Storage, Calculator and wall joining; Crafting Monitor face left to its task):
+  x/assets/scc/textures/block/calculator_monitor_{front,back,side,top}.png
+  de/scc/calculator/network/StorageMonitorBlockEntity.java, StorageMonitorBlock.java,
+    CalculatorMonitorBlockEntity.java, CalculatorMonitorBlock.java,
+    CalculatorMonitorMenu.java, MonitorWalls.java, MonitorSlots.java,
+    MonitorSlotGesture.java, Flash.java, Glide.java, SccEvents.java (left click gesture)
+  de/scc/calculator/client/StorageMonitorRenderer.java,
+    CalculatorMonitorRenderer.java, MonitorScreen.java, PanelPose.java,
+    client/screen/CalculatorMonitorScreen.java, SccButton.java, SccContainerScreen.java,
+    SccGui.java (number/color/row/scroll helpers)
+     MonitorKind.java, MonitorFlash.java, MonitorGlide.java, MonitorSyncTracker.java,
+     MonitorReach.java, MonitorNumbers.java, MonitorCell.java, MonitorWallSync.java,
+     MonitorAccess.java, MonitorWalls.java, MonitorSlots.java, MonitorSlotGesture.java,
+     MonitorLoads.java, CalculatorMonitorState.java, MonitorCalculator.java,
+     CalculatorMonitorReport.java, ContainerCalculatorMonitor.java, MonitorSync.java,
+     MonitorServer.java, MonitorClicks.java, MonitorFluidActions.java, MonitorEvents.java,
+     MonitorTerminalText.java, StorageMonitorState.java, MonitorActions.java,
+     network/MonitorSyncMessage.java, MonitorSyncHandler.java,
+     MonitorReportRequestMessage.java, MonitorReportRequestHandler.java,
+     client/MonitorDraw.java, StorageMonitorRenderer.java, CalculatorMonitorRenderer.java,
+     MonitorTileRenderer.java, CableMonitorRenderer.java, GuiCalculatorMonitor.java,
+     client/SccButton.java (wide icon + label rule), TerminalPanelState.java (calculator
+     panel kind), TileEntityMonitor.java, BlockMonitor.java, ItemMonitor.java,
+     TerminalMod.java, TerminalGuiHandler.java, TerminalCommonProxy.java,
+     TerminalClientProxy.java, network/CraftingTerminalNetwork.java
+     BlockIcons.java, BlockCable.java, TileEntityCable.java
+     (calculator monitor, fluid monitor messages and monitor tooltips; reserved counts and
+     item/fluid gestures follow this port's storage network)

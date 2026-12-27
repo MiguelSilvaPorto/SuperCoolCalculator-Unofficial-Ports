@@ -45,6 +45,10 @@ public final class BlockIcons {
     public static IIcon craftingMonitorBack;
     public static IIcon craftingMonitorSide;
     public static IIcon craftingMonitorTop;
+    public static IIcon calculatorMonitorFront;
+    public static IIcon calculatorMonitorBack;
+    public static IIcon calculatorMonitorSide;
+    public static IIcon calculatorMonitorTop;
 
     private BlockIcons() {}
 
@@ -88,5 +92,9 @@ public final class BlockIcons {
         craftingMonitorBack = register.registerIcon(SccPort.MODID + ":crafting_monitor_back");
         craftingMonitorSide = register.registerIcon(SccPort.MODID + ":crafting_monitor_side");
         craftingMonitorTop = register.registerIcon(SccPort.MODID + ":crafting_monitor_top");
+        calculatorMonitorFront = register.registerIcon(SccPort.MODID + ":calculator_monitor_front");
+        calculatorMonitorBack = register.registerIcon(SccPort.MODID + ":calculator_monitor_back");
+        calculatorMonitorSide = register.registerIcon(SccPort.MODID + ":calculator_monitor_side");
+        calculatorMonitorTop = register.registerIcon(SccPort.MODID + ":calculator_monitor_top");
     }
 }

@@ -3,7 +3,6 @@ package io.github.miguelsilvaporto.sccport.terminal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -61,7 +60,7 @@ class MonitorJobsTest {
     void craftingMonitorSavesSixLinesSamplesAndSyncsItsKind() {
         TileEntityMonitor monitor = new TileEntityMonitor(true);
         assertTrue(monitor.canUpdate());
-        assertFalse(new TileEntityMonitor(false).canUpdate());
+        assertTrue(new TileEntityMonitor(false).canUpdate());
         monitor.setJobLines(Arrays.asList("one", "two", "three", "four", "five", "six", "seven"));
         assertEquals(
             6,
@@ -78,7 +77,7 @@ class MonitorJobsTest {
         assertEquals(monitor.jobLines(), loaded.jobLines());
 
         assertNotNull(monitor.getDescriptionPacket());
-        assertNull(new TileEntityMonitor(false).getDescriptionPacket());
+        assertTrue(new TileEntityMonitor(false).getDescriptionPacket() != null);
         TileEntityMonitor synced = new TileEntityMonitor(true);
         S35PacketUpdateTileEntity packet = (S35PacketUpdateTileEntity) monitor.getDescriptionPacket();
         synced.onDataPacket(null, packet);
