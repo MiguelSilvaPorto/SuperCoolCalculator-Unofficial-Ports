@@ -16,6 +16,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
 import io.github.miguelsilvaporto.sccport.gear.GearNetwork;
+import io.github.miguelsilvaporto.sccport.gear.GearScreens;
 import io.github.miguelsilvaporto.sccport.gear.PlasmaSickleEntity;
 import io.github.miguelsilvaporto.sccport.gear.StarArrowEntity;
 import io.github.miguelsilvaporto.sccport.gear.StellarBladeItem;
@@ -40,6 +41,13 @@ public final class GearClient {
                 } catch (Throwable ignored) {
                     return false;
                 }
+            }
+        };
+        GearScreens.OPEN_TOOL = new java.util.function.IntConsumer() {
+
+            @Override
+            public void accept(int where) {
+                StellarGearScreen.open(where);
             }
         };
         FMLCommonHandler.instance()

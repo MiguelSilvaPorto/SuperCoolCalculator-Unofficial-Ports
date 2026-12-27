@@ -65,7 +65,10 @@ public class StellarBowItem extends ItemBow implements StellarGearItem {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        if (player.isSneaking()) {
+        if (GearScreens.opensSettings(player.isSneaking())) {
+            if (world.isRemote) {
+                GearScreens.openTool(GearScreens.MAIN_HAND);
+            }
             return stack;
         }
         if (!plasma(stack)) {

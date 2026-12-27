@@ -91,9 +91,9 @@ public class StellarBladeItem extends ItemSword implements StellarGearItem {
         if (player == null) {
             return stack;
         }
-        if (player.isSneaking()) {
+        if (GearScreens.opensSettings(player.isSneaking())) {
             if (world.isRemote) {
-                GearScreens.openTool(0);
+                GearScreens.openTool(GearScreens.MAIN_HAND);
             }
             return stack;
         }

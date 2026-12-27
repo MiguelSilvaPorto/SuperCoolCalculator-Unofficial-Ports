@@ -11,6 +11,7 @@ import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.IIcon;
+import net.minecraft.world.World;
 import net.minecraftforge.common.ISpecialArmor;
 
 import cpw.mods.fml.relauncher.Side;
@@ -91,6 +92,17 @@ public class StellarExoItem extends ItemArmor implements StellarGearItem, ISpeci
             + "_layer_"
             + layer
             + ".png";
+    }
+
+    @Override
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (player != null && GearScreens.opensSettings(player.isSneaking())) {
+            if (world.isRemote) {
+                GearScreens.openTool(GearScreens.MAIN_HAND);
+            }
+            return stack;
+        }
+        return super.onItemRightClick(stack, world, player);
     }
 
     @Override

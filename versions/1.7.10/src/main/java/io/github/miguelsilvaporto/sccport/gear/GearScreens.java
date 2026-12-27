@@ -28,6 +28,11 @@ public final class GearScreens {
         OPEN_TOOL.accept(where);
     }
 
+    /** Sneak + use opens the settings window on every gear tool and Exo piece. */
+    public static boolean opensSettings(boolean sneaking) {
+        return sneaking;
+    }
+
     public static boolean validWhere(int where) {
         return where == MAIN_HAND || where >= ARMOR_BASE && where <= ARMOR_BASE + 3
             || where >= INVENTORY_BASE && where < INVENTORY_BASE + 36;
