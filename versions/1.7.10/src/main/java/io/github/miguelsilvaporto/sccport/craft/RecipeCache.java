@@ -37,6 +37,7 @@ public final class RecipeCache implements RecipeSource {
     private final Map<String, Integer> unknownKinds;
     private final Throwable firstFailure;
     private final String report;
+    private volatile AvailabilityIndex availabilityIndex;
 
     private RecipeCache(Map<ItemKey, List<CraftRecipe>> index, RecipeAnalysis analysis, byte[] fingerprint,
         int recipeCount, int usableRecipeCount, int unknownCount, int refusedCount, int failedCount,
@@ -467,6 +468,29 @@ public final class RecipeCache implements RecipeSource {
         }
         return message.replace('\n', ' ')
             .replace('\r', ' ');
+    }
+
+    /**
+     * Reverse ingredient -> recipes index, built once for this immutable cache and reused by every
+     * availability pass.
+     */
+    public AvailabilityIndex getAvailabilityIndex() {
+        AvailabilityIndex built = availabilityIndex;
+        if (built == null) {
+            synchronized (this) {
+                built = availabilityIndex;
+                if (built == null) {
+                    built = AvailabilityIndex.of(this);
+                    availabilityIndex = built;
+                }
+            }
+        }
+        return built;
+    }
+
+    @Override
+    public java.util.Set<ItemKey> outputKeys() {
+        return getOutputKeys();
     }
 
     @Override

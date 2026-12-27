@@ -89,6 +89,61 @@ public final class MachineRecipeSource implements RecipeSource {
     }
 
     @Override
+    public java.util.Set<ItemKey> outputKeys() {
+        java.util.Set<ItemKey> keys = new java.util.LinkedHashSet<ItemKey>();
+        if (base != null && base.isReady()) {
+            keys.addAll(base.outputKeys());
+        }
+        keys.addAll(directIndex.outputKeys());
+        MachineRecipeIndex taught = taughtIndex;
+        if (taught == null && !machineRecipes.isEmpty()) {
+            synchronized (this) {
+                if (taughtIndex == null) {
+                    taughtIndex = MachineRecipeIndex.of(machineRecipes);
+                }
+                taught = taughtIndex;
+            }
+        }
+        if (taught != null) {
+            keys.addAll(taught.outputKeys());
+        }
+        for (String type : lazyMachineTypes) {
+            keys.addAll(
+                MachineRecipeCatalog.indexFor(type)
+                    .outputKeys());
+        }
+        return keys;
+    }
+
+    /**
+     * All machine recipes of this source in the same order {@link #recipesFor} adds them:
+     * taught/direct recipes, then each lazy machine type. Used to build the network availability
+     * index without rebuilding the crafting-table part.
+     */
+    public List<CraftRecipe> extraRecipes() {
+        List<CraftRecipe> result = new ArrayList<CraftRecipe>();
+        result.addAll(directIndex.allRecipes());
+        MachineRecipeIndex taught = taughtIndex;
+        if (taught == null && !machineRecipes.isEmpty()) {
+            synchronized (this) {
+                if (taughtIndex == null) {
+                    taughtIndex = MachineRecipeIndex.of(machineRecipes);
+                }
+                taught = taughtIndex;
+            }
+        }
+        if (taught != null) {
+            result.addAll(taught.allRecipes());
+        }
+        for (String type : lazyMachineTypes) {
+            result.addAll(
+                MachineRecipeCatalog.indexFor(type)
+                    .allRecipes());
+        }
+        return result;
+    }
+
+    @Override
     public List<CraftRecipe> recipesFor(ItemKey output) {
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
         if (base != null && base.isReady()) {
