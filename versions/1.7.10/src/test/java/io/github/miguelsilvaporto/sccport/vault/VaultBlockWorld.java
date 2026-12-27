@@ -105,6 +105,25 @@ final class VaultBlockWorld extends World {
         return create(null);
     }
 
+    /** A world of its own dimension in a shared world folder, as every WorldServer of one game has. */
+    static VaultBlockWorld create(File worldDirectory, final int dimension) {
+        VaultBlockWorld world = create(worldDirectory);
+        WorldProvider provider = new WorldProvider() {
+
+            @Override
+            public String getDimensionName() {
+                return "test " + dimension;
+            }
+        };
+        provider.setDimension(dimension);
+        try {
+            UNSAFE.putObject(world, UNSAFE.objectFieldOffset(World.class.getField("provider")), provider);
+        } catch (NoSuchFieldException e) {
+            throw new IllegalStateException(e);
+        }
+        return world;
+    }
+
     static VaultBlockWorld create(File worldDirectory) {
         try {
             VaultBlockWorld world = (VaultBlockWorld) UNSAFE.allocateInstance(VaultBlockWorld.class);
@@ -130,6 +149,33 @@ final class VaultBlockWorld extends World {
 
     private static long key(int x, int y, int z) {
         return ((long) x & 0x3FFFFFFL) << 38 | ((long) y & 0xFFFL) << 26 | (z & 0x3FFFFFFL);
+    }
+
+    /** The tile entities of one chunk by position, as the chunk holds them. */
+    Map<net.minecraft.world.ChunkPosition, TileEntity> tilesIn(int chunkX, int chunkZ) {
+        Map<net.minecraft.world.ChunkPosition, TileEntity> found = new HashMap<net.minecraft.world.ChunkPosition, TileEntity>();
+        for (TileEntity tile : tiles.values()) {
+            if (tile.xCoord >> 4 == chunkX && tile.zCoord >> 4 == chunkZ) {
+                found.put(new net.minecraft.world.ChunkPosition(tile.xCoord & 15, tile.yCoord, tile.zCoord & 15), tile);
+            }
+        }
+        return found;
+    }
+
+    /** The end of loading a chunk: only now the blocks of it can be asked for. */
+    void appear(TileEntity tile, Block block) {
+        long key = key(tile.xCoord, tile.yCoord, tile.zCoord);
+        blocks.put(Long.valueOf(key), block);
+        metadata.put(Long.valueOf(key), Integer.valueOf(0));
+        tiles.put(Long.valueOf(key), tile);
+    }
+
+    /** Takes a tile entity away with its chunk: nothing is broken. */
+    void vanish(TileEntity tile) {
+        long key = key(tile.xCoord, tile.yCoord, tile.zCoord);
+        blocks.remove(Long.valueOf(key));
+        metadata.remove(Long.valueOf(key));
+        tiles.remove(Long.valueOf(key));
     }
 
     void put(int x, int y, int z, Block block, TileEntity tile) {
@@ -208,6 +254,9 @@ final class VaultBlockWorld extends World {
     public GameRules getGameRules() {
         return rules;
     }
+
+    @Override
+    public void checkSessionLock() {}
 
     @Override
     public void markBlockForUpdate(int x, int y, int z) {}

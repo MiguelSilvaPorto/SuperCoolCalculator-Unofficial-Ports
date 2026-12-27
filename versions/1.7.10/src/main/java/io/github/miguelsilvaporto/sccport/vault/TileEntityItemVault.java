@@ -19,10 +19,14 @@ import io.github.miguelsilvaporto.sccport.tier.StorageTier;
  */
 public class TileEntityItemVault extends TileEntityVaultStorage implements BulkStorage, IInventory {
 
+    private static final String[] REFERENCE_KEYS = { "storeId", "storeVersion", "storeDamaged" };
+
     private VaultItemStore store;
     private String contentId;
     private boolean damagedReference;
     private long savedVersion = -1L;
+    /** What the chunk said about the file while there was no world to look for it; written back unchanged. */
+    private NBTTagCompound waiting;
 
     public TileEntityItemVault() {}
 
@@ -36,6 +40,17 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
     }
 
     public VaultItemStore itemStore() {
+        openStore();
+        if (waiting != null && VaultContentFiles.directory(worldObj) != null) {
+            NBTTagCompound reference = waiting;
+            waiting = null;
+            readStoreFromTag(reference);
+        }
+        return store;
+    }
+
+    /** The store itself, without looking for its file. */
+    private VaultItemStore openStore() {
         if (store == null) {
             store = new VaultItemStore(tier().items(), new Runnable() {
 
@@ -58,10 +73,11 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
         }
     }
 
+    /** The game reads a tile entity before it has a world: only here the file of the vault can be found. */
     @Override
     public void validate() {
-        super.validate();
         itemStore();
+        super.validate();
     }
 
     @Override
@@ -75,14 +91,16 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
         long total = tier().total(StorageTier.Kind.ITEM);
         fillTotal = total < 0L ? 0L : total;
         // the store is only made when it is first used; until then the size of the tier is known already
-        if (store != null) {
+        if (waiting != null) {
+            fillUsed = waiting.getLong("fillUsed");
+        } else if (store != null) {
             fillUsed = store.stored();
         }
     }
 
     @Override
     public boolean emptyStore() {
-        if (damagedReference || store != null && store.isDamaged()) {
+        if (waiting != null || damagedReference || store != null && store.isDamaged()) {
             return false;
         }
         return store == null || store.stored() == 0L && !store.hasUnreadable();
@@ -120,6 +138,17 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
     @Override
     protected void writeStoreToTag(NBTTagCompound tag) {
         VaultItemStore current = itemStore();
+        if (waiting != null) {
+            for (String key : REFERENCE_KEYS) {
+                if (waiting.hasKey(key)) {
+                    tag.setTag(
+                        key,
+                        waiting.getTag(key)
+                            .copy());
+                }
+            }
+            return;
+        }
         if (current.isDamaged() || damagedReference) {
             if (contentId != null) {
                 tag.setString("storeId", contentId);
@@ -161,10 +190,19 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
 
     @Override
     protected void readStoreFromTag(NBTTagCompound tag) {
-        VaultItemStore current = itemStore();
+        VaultItemStore current = openStore();
+        waiting = null;
         damagedReference = false;
         String id = tag != null && tag.hasKey("storeId", 8) ? tag.getString("storeId") : null;
         if (id != null && !id.isEmpty()) {
+            if (VaultContentFiles.directory(worldObj) == null) {
+                waiting = (NBTTagCompound) tag.copy();
+                contentId = null;
+                savedVersion = -1L;
+                // nobody may put anything into a store whose contents are not known yet
+                current.markDamaged();
+                return;
+            }
             contentId = id;
             File directory = VaultContentFiles.directory(worldObj);
             if (directory != null) {
@@ -254,7 +292,8 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
 
     /** Applies a dropped item that carries a file reference instead of an inline store. */
     boolean applyStoreReference(NBTTagCompound blockTag) {
-        VaultItemStore current = itemStore();
+        VaultItemStore current = openStore();
+        waiting = null;
         damagedReference = false;
         String id = blockTag != null && blockTag.hasKey("storeId", 8) ? blockTag.getString("storeId") : null;
         if (id == null || id.isEmpty()) {
