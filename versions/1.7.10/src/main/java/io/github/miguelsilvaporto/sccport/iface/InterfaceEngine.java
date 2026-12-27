@@ -28,6 +28,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
+import io.github.miguelsilvaporto.sccport.transfer.KeyedNetworkInventory;
 
 /**
  * Pure item logic of the Interface: nine template slots with target amounts, nine buffer slots
@@ -1112,14 +1113,27 @@ public final class InterfaceEngine {
                 if (sameStack(original, after)) {
                     continue;
                 }
-                attempted.add(ref);
-                ref.inventory.setInventorySlotContents(ref.slot, copyStack(after));
+                if (ref.inventory instanceof KeyedNetworkInventory) {
+                    ((KeyedNetworkInventory) ref.inventory)
+                        .applyDifference(ref.slot, copyStack(original), copyStack(after));
+                    attempted.add(ref);
+                } else {
+                    attempted.add(ref);
+                    ref.inventory.setInventorySlotContents(ref.slot, copyStack(after));
+                }
                 dirty.put(ref.inventory, Boolean.TRUE);
             }
         } catch (Throwable thrown) {
             for (int i = attempted.size() - 1; i >= 0; i--) {
                 SlotRef ref = attempted.get(i);
                 try {
+                    if (ref.inventory instanceof KeyedNetworkInventory) {
+                        ((KeyedNetworkInventory) ref.inventory).undoDifference(
+                            ref.slot,
+                            copyStack(call.originals.get(ref)),
+                            copyStack(call.planned.get(ref)));
+                        continue;
+                    }
                     ref.inventory.setInventorySlotContents(ref.slot, copyStack(call.originals.get(ref)));
                 } catch (Throwable ignored) {
                     // Best effort: an inventory that throws forever cannot be rolled back further.
