@@ -11,14 +11,21 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.fluids.Fluid;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.FakeMachine;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestFluidStore;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -32,13 +39,155 @@ class ProcessingEngineTest {
         engine.tick(Arrays.asList(machines));
     }
 
-    private static void runToEnd(ProcessingEngine engine, FakeMachine machine) {
-        for (int guard = 0; guard < 100 && !engine.isFinished(); guard++) {
-            advance(engine, machine);
-            if (engine.status() == ProcessingEngine.Status.WAITING_OUTPUT) {
-                machine.tick();
-            }
+    @Test
+    void idlePullAndDrainReadTheSettingsAndNeverTouchABusyRunningOrOwnedMachine() {
+        Item out = item("idle_out");
+        Fluid fluid = new Fluid("scc_idle_fluid");
+        FluidKey fluidKey = FluidKey.of(fluid, null);
+        TestStore store = new TestStore();
+        TestFluidStore fluids = new TestFluidStore();
+        FakeMachine machine = new FakeMachine("idle", "test:press");
+        ProcessingSettings settings = new ProcessingSettings();
+        ProcessingEngine engine = new ProcessingEngine(store);
+        engine.setFluidStore(fluids);
+        engine.applySettings(settings);
+
+        machine.putOutput(stack(out, 5));
+        machine.outputFluids.put(fluidKey, 1000);
+        machine.fluids.put(fluidKey, 500);
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(5L, store.count(key(out)), "default auto pull pulls finished output items");
+        assertTrue(
+            machine.outputContents()
+                .isEmpty());
+        assertEquals(
+            1000,
+            machine.outputFluids.get(fluidKey)
+                .intValue(),
+            "auto drain is off by default");
+        assertEquals(
+            500,
+            machine.fluids.get(fluidKey)
+                .intValue());
+
+        settings.setAutoPull(false);
+        settings.setAutoDrain(true);
+        machine.putOutput(stack(out, 2));
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(5L, store.count(key(out)), "auto pull off leaves finished output in the machine");
+        assertEquals(
+            2,
+            machine.outputContents()
+                .get(key(out))
+                .intValue());
+        assertEquals(1500L, fluids.getAmount(fluidKey), "auto drain takes output and unused input fluids");
+        assertTrue(machine.outputFluids.isEmpty());
+        assertTrue(
+            machine.inputFluids()
+                .isEmpty());
+
+        machine.busy = true;
+        machine.takeOutput(key(out), 100);
+        machine.putOutput(stack(out, 3));
+        machine.outputFluids.put(fluidKey, 200);
+        machine.fluids.put(fluidKey, 100);
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(
+            3,
+            machine.outputContents()
+                .get(key(out))
+                .intValue(),
+            "busy machine is not touched");
+        assertEquals(
+            200,
+            machine.outputFluids.get(fluidKey)
+                .intValue());
+        assertEquals(
+            100,
+            machine.fluids.get(fluidKey)
+                .intValue());
+        machine.busy = false;
+        machine.running = true;
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(
+            3,
+            machine.outputContents()
+                .get(key(out))
+                .intValue(),
+            "running machine is not touched");
+        assertEquals(
+            200,
+            machine.outputFluids.get(fluidKey)
+                .intValue());
+        assertEquals(
+            100,
+            machine.fluids.get(fluidKey)
+                .intValue());
+        machine.running = false;
+
+        CappedFluidStore capped = new CappedFluidStore(300L);
+        ProcessingEngine cappedEngine = new ProcessingEngine(new TestStore());
+        cappedEngine.setFluidStore(capped);
+        cappedEngine.applySettings(settings);
+        FakeMachine cappedMachine = new FakeMachine("capped", "test:press");
+        cappedMachine.outputFluids.put(fluidKey, 1000);
+        cappedMachine.fluids.put(fluidKey, 500);
+        cappedEngine.tick(Collections.singletonList(cappedMachine));
+        assertEquals(300L, capped.getAmount(fluidKey), "only the room in the network is drained");
+        assertEquals(
+            700,
+            cappedMachine.outputFluids.get(fluidKey)
+                .intValue());
+        assertEquals(
+            500,
+            cappedMachine.fluids.get(fluidKey)
+                .intValue());
+    }
+
+    private static final class CappedFluidStore implements FluidStore {
+
+        private final long capacity;
+        private final Map<FluidKey, Long> amounts = new LinkedHashMap<FluidKey, Long>();
+
+        CappedFluidStore(long capacity) {
+            this.capacity = capacity;
         }
+
+        @Override
+        public long getAmount(FluidKey fluid) {
+            Long value = amounts.get(fluid);
+            return value == null ? 0L : value.longValue();
+        }
+
+        @Override
+        public long drain(FluidKey fluid, long amount, boolean simulate) {
+            long have = getAmount(fluid);
+            long taken = Math.min(have, Math.max(0L, amount));
+            if (taken > 0L && !simulate) {
+                amounts.put(fluid, Long.valueOf(have - taken));
+            }
+            return taken;
+        }
+
+        @Override
+        public long fill(FluidKey fluid, long amount, boolean simulate) {
+            long room = Math.max(0L, capacity - total());
+            long accepted = Math.min(Math.max(0L, amount), room);
+            if (accepted > 0L && !simulate) {
+                amounts.put(fluid, Long.valueOf(getAmount(fluid) + accepted));
+            }
+            return accepted;
+        }
+
+        private long total() {
+            long total = 0L;
+            for (Long value : amounts.values()) {
+                total += value == null ? 0L : value.longValue();
+            }
+            return total;
+        }
+    }
+
     @Test
     void higherPriorityOffersWinAndAreOnlySkippedWhenUnavailable() {
         Item input = item("priority_in");
@@ -90,6 +239,13 @@ class ProcessingEngineTest {
         assertEquals(0, second.countIngredient(key(input)));
     }
 
+    private static void runToEnd(ProcessingEngine engine, FakeMachine machine) {
+        for (int guard = 0; guard < 100 && !engine.isFinished(); guard++) {
+            advance(engine, machine);
+            if (engine.status() == ProcessingEngine.Status.WAITING_OUTPUT) {
+                machine.tick();
+            }
+        }
     }
 
     @Test

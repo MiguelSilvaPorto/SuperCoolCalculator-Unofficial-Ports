@@ -570,6 +570,7 @@ public final class ProcessingEngine {
             Collections.sort(offers, PRIORITY_DESCENDING);
         }
         if (recipe == null || phase == Phase.IDLE) {
+            tickIdleOffers(offers);
             return;
         }
         if (machine != null) {
@@ -650,6 +651,142 @@ public final class ProcessingEngine {
         }
     }
 
+    /**
+     * Idle calculator behavior (reports 53 and 154): pull finished output items when Pull is
+     * enabled, and drain output tanks plus unused input fluids when Drain is enabled. An active
+     * task, a busy/running machine or a machine owned by another calculator is never touched.
+     */
+    private void tickIdleOffers(List<Offer> offers) {
+        if (offers == null || offers.isEmpty()) {
+            return;
+        }
+        for (Offer offer : offers) {
+            if (offer == null || offer.target == null) {
+                continue;
+            }
+            MachineTarget target = offer.target;
+            if (!safeAvailable(target) || safeBusy(target) || safeRunning(target)) {
+                continue;
+            }
+            Object owner = safeOwner(target);
+            if (owner != null && !Objects.equals(owner, ownerKey)) {
+                continue;
+            }
+            ProcessingSettings current = offer.settings == null ? settings : offer.settings;
+            if (current == null) {
+                continue;
+            }
+            boolean moved = false;
+            if (current.autoPull()) {
+                moved |= pullIdleOutputs(target);
+            }
+            if (current.autoDrain()) {
+                moved |= drainIdleFluids(target);
+            }
+            if (moved && (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty())) {
+                flushPending();
+            }
+        }
+    }
+
+    private boolean pullIdleOutputs(MachineTarget target) {
+        Map<ItemKey, Integer> outputs = safeOutputContents(target);
+        if (outputs.isEmpty()) {
+            return false;
+        }
+        boolean moved = false;
+        for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
+            ItemKey key = entry.getKey();
+            int remaining = entry.getValue() == null ? 0
+                : entry.getValue()
+                    .intValue();
+            if (key == null || remaining <= 0) {
+                continue;
+            }
+            while (remaining > 0) {
+                int chunk = Math.min(remaining, maxStack(key));
+                ItemStack offered = key.toStack(chunk);
+                ItemStack simulated = insertStorage(offered, true);
+                int accepted = chunk - stackCount(simulated);
+                if (accepted <= 0) {
+                    break;
+                }
+                int taken = safeTakeOutput(target, key, accepted);
+                if (taken <= 0) {
+                    break;
+                }
+                ItemStack leftover = insertStorage(key.toStack(taken), false);
+                int leftoverCount = stackCount(leftover);
+                if (leftoverCount > 0) {
+                    addPending(key, leftoverCount);
+                }
+                moved = true;
+                remaining -= taken;
+                if (leftoverCount > 0) {
+                    break;
+                }
+            }
+        }
+        return moved;
+    }
+
+    private boolean drainIdleFluids(MachineTarget target) {
+        boolean moved = false;
+        Map<FluidKey, Integer> outputFluids = safeOutputFluids(target);
+        for (Map.Entry<FluidKey, Integer> entry : outputFluids.entrySet()) {
+            moved |= drainIdleFluid(target, entry.getKey(), entry.getValue(), true);
+        }
+        Map<FluidKey, Integer> inputFluids = safeInputFluids(target);
+        for (Map.Entry<FluidKey, Integer> entry : inputFluids.entrySet()) {
+            moved |= drainIdleFluid(target, entry.getKey(), entry.getValue(), false);
+        }
+        return moved;
+    }
+
+    private boolean drainIdleFluid(MachineTarget target, FluidKey key, Integer amountValue, boolean output) {
+        if (key == null || amountValue == null || amountValue.intValue() <= 0) {
+            return false;
+        }
+        long amount = amountValue.intValue();
+        long simulated;
+        try {
+            simulated = fluidStore.fill(key, amount, true);
+        } catch (Throwable ignored) {
+            simulated = 0L;
+        }
+        long accepted = Math.max(0L, Math.min(amount, simulated));
+        if (accepted <= 0L) {
+            return false;
+        }
+        int want = (int) Math.min(Integer.MAX_VALUE, accepted);
+        int taken = output ? safeTakeOutputFluid(target, key, want) : safeTakeFluid(target, key, want);
+        if (taken <= 0) {
+            return false;
+        }
+        long filled;
+        try {
+            filled = fluidStore.fill(key, taken, false);
+        } catch (Throwable ignored) {
+            filled = 0L;
+        }
+        long moved = Math.max(0L, Math.min(taken, filled));
+        if (moved < taken) {
+            addPendingFluid(key, taken - moved);
+        }
+        return true;
+    }
+
+    private ItemStack insertStorage(ItemStack stack, boolean simulate) {
+        try {
+            return storage.insert(stack, simulate);
+        } catch (Throwable ignored) {
+            return stack;
+        }
+    }
+
+    private static int stackCount(ItemStack stack) {
+        return stack == null ? 0 : Math.max(0, stack.stackSize);
+    }
 
     private static final Comparator<Offer> PRIORITY_DESCENDING = new Comparator<Offer>() {
 

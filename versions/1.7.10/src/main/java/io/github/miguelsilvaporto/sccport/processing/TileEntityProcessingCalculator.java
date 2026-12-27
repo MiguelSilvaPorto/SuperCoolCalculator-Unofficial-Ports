@@ -55,6 +55,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
     private int syncRevision;
     private int engineCooldown;
     private int fuelCooldown;
+    private int idleCooldown;
     private int activeSlot = -1;
     private long lastRunsDone = -1L;
     private ProcessingEngine.Status lastStatus = ProcessingEngine.Status.IDLE;
@@ -612,6 +613,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
     public void wake() {
         engineCooldown = 0;
         fuelCooldown = 0;
+        idleCooldown = 0;
     }
 
     private void setBlockActive(boolean active) {
@@ -635,6 +637,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         }
         boolean engineActive = engine.isActive();
         if (!engineActive && !externalActive) {
+            tickIdle();
             return;
         }
         Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
@@ -699,6 +702,32 @@ public class TileEntityProcessingCalculator extends TileEntity {
                 syncRevision++;
                 markDirty();
             }
+        }
+    }
+
+    private void tickIdle() {
+        if (!settings.autoPull() && !settings.autoDrain()) {
+            return;
+        }
+        if (idleCooldown > 0) {
+            idleCooldown--;
+            return;
+        }
+        idleCooldown = 19;
+        try {
+            if (!worldObj.blockExists(targetX(), targetY(), targetZ())) {
+                return;
+            }
+            MachineTarget front = machineInFront();
+            if (front == null) {
+                return;
+            }
+            engine.applySettings(settings);
+            List<MachineTarget> machines = new ArrayList<MachineTarget>(1);
+            machines.add(front);
+            engine.tick(machines);
+        } catch (Throwable ignored) {
+            // a foreign machine must never break the idle tick
         }
     }
 
