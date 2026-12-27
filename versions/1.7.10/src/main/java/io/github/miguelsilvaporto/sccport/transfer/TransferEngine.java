@@ -1,0 +1,943 @@
+/*
+ * Logic and values ported from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX).
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt for the original files.
+ */
+package io.github.miguelsilvaporto.sccport.transfer;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.ISidedInventory;
+import net.minecraft.inventory.InventoryLargeChest;
+import net.minecraft.item.ItemStack;
+
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
+
+/**
+ * Pure item movement for the Transfer Calculator. It works on a container inventory and a list of
+ * network inventories, without any world, block, packet or screen class.
+ *
+ * <p>
+ * The engine reuses {@link StorageLogic} for inserting and extracting on bounded in-memory views,
+ * keeps changes in memory until the whole call succeeded, and writes them back with rollback on
+ * failure. A call reads the container once and at most {@link #getSlotReadBudget()} network slots;
+ * the container in front (including a double chest that contains it) is removed from the network
+ * side so the same chest can never move items into itself.
+ */
+public final class TransferEngine {
+
+    public static final int DEFAULT_SLOT_READ_BUDGET = 256;
+    private static final int MAX_INSERT_WINDOW = 64;
+
+    private final TransferSettings settings;
+    private TransferTier tier;
+    private int wormholeCap = TransferTier.DEFAULT_WORMHOLE_CAP;
+    private int slotReadBudget = DEFAULT_SLOT_READ_BUDGET;
+
+    private int networkScanCursor;
+    private int networkInsertCursor;
+    private int nextImportSlot;
+    private boolean bothExportFirst;
+
+    public TransferEngine(TransferSettings settings) {
+        this(settings, TransferTier.BASIC);
+    }
+
+    public TransferEngine(TransferSettings settings, TransferTier tier) {
+        this.settings = settings == null ? new TransferSettings() : settings;
+        this.tier = tier == null ? TransferTier.BASIC : tier;
+    }
+
+    public TransferSettings getSettings() {
+        return settings;
+    }
+
+    public TransferTier getTier() {
+        return tier;
+    }
+
+    public void setTier(TransferTier tier) {
+        this.tier = tier == null ? TransferTier.BASIC : tier;
+    }
+
+    public int getWormholeCap() {
+        return wormholeCap;
+    }
+
+    public void setWormholeCap(int wormholeCap) {
+        this.wormholeCap = wormholeCap;
+    }
+
+    public int getSlotReadBudget() {
+        return slotReadBudget;
+    }
+
+    public void setSlotReadBudget(int slotReadBudget) {
+        this.slotReadBudget = Math.max(1, slotReadBudget);
+    }
+
+    public void resetCursors() {
+        networkScanCursor = 0;
+        networkInsertCursor = 0;
+        nextImportSlot = 0;
+        bothExportFirst = false;
+    }
+
+    /**
+     * Moves at most one tier batch of items. {@code face} is the side of the container that the
+     * calculator touches (0..5 in ForgeDirection order; its facing opposite). For a manual item
+     * side configuration the face's mode decides the direction; on Automatic the main mode does.
+     */
+    public MoveResult work(List<IInventory> network, IInventory container, int face, boolean powered) {
+        if (container == null) {
+            return new MoveResult(0, TransferStatus.NO_CONTAINER);
+        }
+        if (!settings.redstone()
+            .allows(powered)) {
+            return new MoveResult(0, TransferStatus.REDSTONE);
+        }
+        int touchedFace = normalizeFace(face);
+        TransferMode effective = settings.sides()
+            .effectiveMode(settings.mode(), SideModes.ITEMS, touchedFace);
+        if (effective == null) {
+            return new MoveResult(0, TransferStatus.IDLE);
+        }
+        List<IInventory> net = prepareNetwork(network, container);
+        if (net == null) {
+            return new MoveResult(0, TransferStatus.NO_STORAGE);
+        }
+        if (net.isEmpty()) {
+            return new MoveResult(0, TransferStatus.IDLE);
+        }
+
+        ContainerAccess access;
+        ItemStack[] containerOriginal;
+        ItemStack[] containerWorking;
+        try {
+            access = new ContainerAccess(container, touchedFace);
+            int size = access.size;
+            containerOriginal = new ItemStack[size];
+            containerWorking = new ItemStack[size];
+            for (int slot = 0; slot < size; slot++) {
+                ItemStack stack = copyStack(container.getStackInSlot(slot));
+                containerOriginal[slot] = stack;
+                containerWorking[slot] = copyStack(stack);
+            }
+        } catch (Throwable thrown) {
+            return new MoveResult(0, TransferStatus.ERROR);
+        }
+
+        List<int[]> networkSizes = new ArrayList<int[]>();
+        int totalNetworkSlots;
+        try {
+            totalNetworkSlots = collectNetworkSizes(net, networkSizes);
+        } catch (Throwable thrown) {
+            return new MoveResult(0, TransferStatus.ERROR);
+        }
+        if (totalNetworkSlots <= 0) {
+            return new MoveResult(0, TransferStatus.IDLE);
+        }
+
+        Call call = new Call(
+            net,
+            networkSizes,
+            totalNetworkSlots,
+            container,
+            access,
+            containerOriginal,
+            containerWorking);
+        call.remainingReads = slotReadBudget;
+        try {
+            int budget = Math.max(1, tier.itemsPerPass(wormholeCap));
+            boolean exportUsable = settings.exportList()
+                .hasPositive();
+            boolean doImport = effective.imports();
+            boolean doExport = effective.exports() && exportUsable;
+
+            if (effective == TransferMode.BOTH && doImport && doExport) {
+                if (bothExportFirst) {
+                    budget = runExport(call, budget);
+                    budget = runImport(call, budget, true);
+                } else {
+                    budget = runImport(call, budget, true);
+                    budget = runExport(call, budget);
+                }
+                bothExportFirst = !bothExportFirst;
+            } else {
+                if (doExport) {
+                    budget = runExport(call, budget);
+                }
+                if (doImport && budget > 0) {
+                    budget = runImport(call, budget, effective == TransferMode.BOTH);
+                }
+            }
+        } catch (Throwable thrown) {
+            return new MoveResult(0, TransferStatus.ERROR);
+        }
+
+        if (call.moved <= 0) {
+            return new MoveResult(0, call.status == null ? TransferStatus.IDLE : call.status);
+        }
+
+        try {
+            commit(call);
+        } catch (Throwable thrown) {
+            rollback(call);
+            return new MoveResult(0, TransferStatus.ERROR);
+        }
+        return new MoveResult(call.moved, TransferStatus.WORKING);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Import (container -> network)
+    // ---------------------------------------------------------------------------------------------
+
+    private int runImport(Call call, int budget, boolean bothMode) throws Throwable {
+        if (budget <= 0) {
+            return budget;
+        }
+        FilterList importList = settings.importList();
+        FilterList exportList = settings.exportList();
+        int size = call.access.size;
+        if (size <= 0) {
+            return budget;
+        }
+        int start = Math.floorMod(nextImportSlot, size);
+        int scanned = 0;
+        for (int i = 0; i < size && budget > 0; i++) {
+            int slot = (start + i) % size;
+            scanned++;
+            nextImportSlot = (slot + 1) % size;
+            ItemStack current = copyStack(call.containerWorking[slot]);
+            if (current == null) {
+                continue;
+            }
+            if (bothMode && exportList.matchesAny(current)) {
+                continue;
+            }
+            if (!importList.accepts(current, settings.importBlacklist())) {
+                continue;
+            }
+            if (!canExtract(call.container, call.access, slot, current)) {
+                continue;
+            }
+            int filterSlot = importList.firstMatchingSlot(current);
+            int leave = filterSlot < 0 ? 0 : importList.getKeep(filterSlot);
+            int maxTake = Math.min(current.stackSize, budget);
+            if (leave > 0) {
+                long count = countKey(call.containerWorking, ItemKey.of(current));
+                maxTake = (int) Math.min(maxTake, Math.max(0L, count - leave));
+            }
+            if (maxTake <= 0) {
+                continue;
+            }
+            if (call.remainingReads <= 0) {
+                break;
+            }
+            int windowSize = Math.min(call.remainingReads, MAX_INSERT_WINDOW);
+            NetworkWindow window = snapshotWindow(call, networkInsertCursor, windowSize);
+            if (window.entries.isEmpty()) {
+                call.storageFull = true;
+                break;
+            }
+            networkInsertCursor = Math.floorMod(networkInsertCursor + window.scannedSlots, call.totalNetworkSlots);
+            call.remainingReads = Math.max(0, call.remainingReads - window.scannedSlots);
+
+            ItemStack request = current.copy();
+            request.stackSize = maxTake;
+            List<IInventory> memories = new ArrayList<IInventory>(window.entries.size());
+            for (MemorySlot entry : window.entries) {
+                memories.add(entry.memory);
+            }
+            ItemStack remainder = StorageLogic.insert(memories, request, false);
+            int accepted = maxTake - (remainder == null ? 0 : remainder.stackSize);
+            if (accepted <= 0) {
+                call.storageFull = true;
+                if (call.moved == 0) {
+                    call.status = TransferStatus.STORAGE_FULL;
+                }
+                break;
+            }
+            SlotAfter afterExtraction = extractFromSlot(current, accepted);
+            if (!afterExtraction.ok) {
+                // The memory window was not committed, so the call can simply ignore this attempt.
+                continue;
+            }
+            call.containerWorking[slot] = afterExtraction.stack;
+            recordWindowChanges(call, window);
+            call.moved += accepted;
+            budget -= accepted;
+            if (call.status == null) {
+                call.status = TransferStatus.WORKING;
+            }
+        }
+        if (scanned == 0) {
+            nextImportSlot = 0;
+        }
+        return budget;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Export (network -> container)
+    // ---------------------------------------------------------------------------------------------
+
+    private int runExport(Call call, int budget) throws Throwable {
+        if (budget <= 0) {
+            return budget;
+        }
+        FilterList exportList = settings.exportList();
+        if (!exportList.hasPositive()) {
+            return budget;
+        }
+        if (!hasAnyRoom(call)) {
+            call.targetFull = true;
+            if (call.moved == 0) {
+                call.status = TransferStatus.TARGET_FULL;
+            }
+            return budget;
+        }
+        ContainerInsertMemory containerInsert = new ContainerInsertMemory(
+            call.containerWorking,
+            call.container,
+            call.access);
+        int maxScan = Math.min(call.remainingReads, call.totalNetworkSlots);
+        if (maxScan <= 0) {
+            return budget;
+        }
+        int start = Math.floorMod(networkScanCursor, call.totalNetworkSlots);
+        int scanned = 0;
+        for (int i = 0; i < maxScan && budget > 0 && call.remainingReads > 0; i++) {
+            int absolute = Math.floorMod(start + i, call.totalNetworkSlots);
+            InventorySlot location = locate(call, absolute);
+            IInventory sourceInventory = call.network.get(location.inventoryIndex);
+            SlotRef ref = new SlotRef(sourceInventory, location.slot);
+            ItemStack current;
+            boolean planned = call.networkPlanned.containsKey(ref);
+            if (planned) {
+                current = copyStack(call.networkPlanned.get(ref));
+            } else {
+                current = copyStack(sourceInventory.getStackInSlot(location.slot));
+                call.remainingReads--;
+            }
+            scanned++;
+            if (current == null) {
+                continue;
+            }
+            if (!exportList.matchesAny(current)) {
+                continue;
+            }
+            int keep = exportList.maxKeepFor(current);
+            int allowed = Math.min(current.stackSize, budget);
+            if (keep > 0) {
+                long count = countKey(call.containerWorking, ItemKey.of(current));
+                allowed = (int) Math.min(allowed, Math.max(0L, keep - count));
+            }
+            if (allowed <= 0) {
+                continue;
+            }
+            if (current.getMaxStackSize() <= 0) {
+                continue;
+            }
+            ItemStack[] containerBackup = copyStacks(call.containerWorking);
+            ItemStack input = current.copy();
+            input.stackSize = allowed;
+            ItemStack remainder = StorageLogic
+                .insert(java.util.Collections.<IInventory>singletonList(containerInsert), input, false);
+            int accepted = allowed - (remainder == null ? 0 : remainder.stackSize);
+            if (accepted <= 0) {
+                call.targetFull = true;
+                if (call.moved == 0) {
+                    call.status = TransferStatus.TARGET_FULL;
+                }
+                if (!hasAnyRoom(call)) {
+                    break;
+                }
+                continue;
+            }
+            SlotAfter afterExtraction = extractFromSlot(current, accepted);
+            if (!afterExtraction.ok) {
+                restoreStacks(call.containerWorking, containerBackup);
+                call.targetFull = true;
+                break;
+            }
+            if (!call.networkOriginal.containsKey(ref)) {
+                call.networkOriginal.put(ref, copyStack(current));
+            }
+            call.networkPlanned.put(ref, afterExtraction.stack);
+            call.moved += accepted;
+            budget -= accepted;
+            if (call.status == null) {
+                call.status = TransferStatus.WORKING;
+            }
+            if (!hasAnyRoom(call)) {
+                call.targetFull = true;
+                break;
+            }
+        }
+        networkScanCursor = Math.floorMod(start + scanned, call.totalNetworkSlots);
+        return budget;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Planning, snapshots and network preparation
+    // ---------------------------------------------------------------------------------------------
+
+    private List<IInventory> prepareNetwork(List<IInventory> network, IInventory container) {
+        if (network == null) {
+            return null;
+        }
+        boolean sawAny = false;
+        List<IInventory> result = new ArrayList<IInventory>();
+        for (IInventory inventory : network) {
+            if (inventory == null) {
+                continue;
+            }
+            sawAny = true;
+            if (sameStorage(inventory, container)) {
+                continue;
+            }
+            boolean duplicate = false;
+            for (IInventory existing : result) {
+                if (sameStorage(existing, inventory)) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                result.add(inventory);
+            }
+        }
+        if (!sawAny) {
+            return null;
+        }
+        return result;
+    }
+
+    private static boolean sameStorage(IInventory first, IInventory second) {
+        if (first == second) {
+            return true;
+        }
+        if (first instanceof InventoryLargeChest && ((InventoryLargeChest) first).isPartOfLargeChest(second)) {
+            return true;
+        }
+        if (second instanceof InventoryLargeChest && ((InventoryLargeChest) second).isPartOfLargeChest(first)) {
+            return true;
+        }
+        return false;
+    }
+
+    private static int collectNetworkSizes(List<IInventory> network, List<int[]> sizes) {
+        int total = 0;
+        for (IInventory inventory : network) {
+            int size;
+            try {
+                size = Math.max(0, inventory.getSizeInventory());
+            } catch (Throwable thrown) {
+                throw new RuntimeException(thrown);
+            }
+            sizes.add(new int[] { total, size });
+            total += size;
+        }
+        return total;
+    }
+
+    private static InventorySlot locate(Call call, int absolute) {
+        for (int i = 0; i < call.network.size(); i++) {
+            int start = call.networkSizes.get(i)[0];
+            int size = call.networkSizes.get(i)[1];
+            if (absolute >= start && absolute < start + size) {
+                return new InventorySlot(i, absolute - start);
+            }
+        }
+        throw new IllegalStateException("Network slot out of range: " + absolute);
+    }
+
+    private NetworkWindow snapshotWindow(Call call, int startAbsolute, int size) throws Throwable {
+        NetworkWindow window = new NetworkWindow();
+        int total = call.totalNetworkSlots;
+        int count = Math.min(size, total);
+        for (int i = 0; i < count; i++) {
+            int absolute = Math.floorMod(startAbsolute + i, total);
+            InventorySlot location = locate(call, absolute);
+            IInventory inventory = call.network.get(location.inventoryIndex);
+            SlotRef ref = new SlotRef(inventory, location.slot);
+            ItemStack original;
+            ItemStack current;
+            if (call.networkPlanned.containsKey(ref)) {
+                original = null;
+                current = copyStack(call.networkPlanned.get(ref));
+            } else {
+                current = copyStack(inventory.getStackInSlot(location.slot));
+                original = copyStack(current);
+                if (!call.networkOriginal.containsKey(ref)) {
+                    call.networkOriginal.put(ref, original);
+                }
+            }
+            int limit = Math.max(0, inventory.getInventoryStackLimit());
+            final int realSlot = location.slot;
+            final IInventory backing = inventory;
+            SlotRule rule = new SlotRule() {
+
+                @Override
+                public boolean canInsert(int localSlot, ItemStack stack) {
+                    return backing.isItemValidForSlot(realSlot, stack);
+                }
+            };
+            MemoryInventory memory = new MemoryInventory(new ItemStack[] { current }, limit, rule);
+            MemorySlot entry = new MemorySlot(memory, inventory, location.slot, original);
+            window.entries.add(entry);
+            window.scannedSlots++;
+        }
+        return window;
+    }
+
+    private void recordWindowChanges(Call call, NetworkWindow window) {
+        for (MemorySlot entry : window.entries) {
+            ItemStack after = copyStack(entry.memory.getStackInSlot(0));
+            if (sameStack(after, entry.before)) {
+                continue;
+            }
+            SlotRef ref = new SlotRef(entry.inventory, entry.slot);
+            if (!call.networkOriginal.containsKey(ref)) {
+                call.networkOriginal.put(ref, copyStack(entry.original));
+            }
+            call.networkPlanned.put(ref, after);
+        }
+    }
+
+    private boolean hasAnyRoom(Call call) {
+        ContainerAccess access = call.access;
+        if (access.limit <= 0) {
+            return false;
+        }
+        for (int slot = 0; slot < access.size; slot++) {
+            if (!access.accessible[slot]) {
+                continue;
+            }
+            ItemStack stack = call.containerWorking[slot];
+            if (stack == null) {
+                return true;
+            }
+            int limit = Math.min(access.limit, stack.getMaxStackSize());
+            if (limit > 0 && stack.stackSize < limit) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void commit(Call call) {
+        // Network first, then container; rollback restores both snapshots if any write throws.
+        for (Map.Entry<SlotRef, ItemStack> entry : call.networkPlanned.entrySet()) {
+            SlotRef ref = entry.getKey();
+            call.networkChanged.add(ref);
+            ref.inventory.setInventorySlotContents(ref.slot, copyStack(entry.getValue()));
+        }
+        for (int slot = 0; slot < call.containerWorking.length; slot++) {
+            ItemStack after = call.containerWorking[slot];
+            if (sameStack(after, call.containerOriginal[slot])) {
+                continue;
+            }
+            call.containerChanged.add(Integer.valueOf(slot));
+            call.container.setInventorySlotContents(slot, copyStack(after));
+        }
+        markDirty(call);
+    }
+
+    private static void rollback(Call call) {
+        for (SlotRef ref : call.networkChanged) {
+            ItemStack original = call.networkOriginal.get(ref);
+            try {
+                ref.inventory.setInventorySlotContents(ref.slot, copyStack(original));
+            } catch (Throwable ignored) {
+                // Best effort: an inventory that throws forever cannot be repaired by this call.
+            }
+        }
+        for (int slot : call.containerChanged) {
+            try {
+                call.container.setInventorySlotContents(slot, copyStack(call.containerOriginal[slot]));
+            } catch (Throwable ignored) {
+                // Best effort.
+            }
+        }
+    }
+
+    private static void markDirty(Call call) {
+        IdentityHashMap<IInventory, Boolean> marked = new IdentityHashMap<IInventory, Boolean>();
+        if (!call.containerChanged.isEmpty()) {
+            marked.put(call.container, Boolean.TRUE);
+        }
+        for (SlotRef ref : call.networkChanged) {
+            marked.put(ref.inventory, Boolean.TRUE);
+        }
+        for (IInventory inventory : marked.keySet()) {
+            try {
+                inventory.markDirty();
+            } catch (Throwable ignored) {
+                // Marking dirty must not undo a successful transfer.
+            }
+        }
+    }
+
+    private static SlotAfter extractFromSlot(ItemStack source, int amount) {
+        if (source == null || amount <= 0) {
+            return SlotAfter.failure();
+        }
+        int maxStack = source.getMaxStackSize();
+        if (maxStack <= 0) {
+            return SlotAfter.failure();
+        }
+        MemoryInventory single = new MemoryInventory(
+            new ItemStack[] { source.copy() },
+            Math.max(maxStack, source.stackSize),
+            null);
+        int remaining = amount;
+        int extracted = 0;
+        while (remaining > 0) {
+            int chunk = Math.min(remaining, maxStack);
+            ItemStack prototype = source.copy();
+            prototype.stackSize = 1;
+            ItemStack part = StorageLogic
+                .extract(java.util.Collections.<IInventory>singletonList(single), prototype, chunk, false);
+            if (part == null || part.stackSize <= 0) {
+                return SlotAfter.failure();
+            }
+            extracted += part.stackSize;
+            remaining -= part.stackSize;
+        }
+        if (extracted != amount) {
+            return SlotAfter.failure();
+        }
+        return new SlotAfter(true, copyStack(single.getStackInSlot(0)));
+    }
+
+    private static boolean canExtract(IInventory container, ContainerAccess access, int slot, ItemStack stack) {
+        if (!access.accessible[slot]) {
+            return false;
+        }
+        if (container instanceof ISidedInventory) {
+            return ((ISidedInventory) container).canExtractItem(slot, stack.copy(), access.face);
+        }
+        return true;
+    }
+
+    private static long countKey(ItemStack[] slots, ItemKey key) {
+        if (key == null) {
+            return 0L;
+        }
+        long total = 0L;
+        for (ItemStack stack : slots) {
+            if (stack != null && key.matches(stack)) {
+                total += stack.stackSize;
+            }
+        }
+        return total;
+    }
+
+    private static boolean sameStack(ItemStack first, ItemStack second) {
+        boolean emptyFirst = isEmpty(first);
+        boolean emptySecond = isEmpty(second);
+        if (emptyFirst || emptySecond) {
+            return emptyFirst == emptySecond;
+        }
+        if (first.stackSize != second.stackSize) {
+            return false;
+        }
+        ItemKey a = ItemKey.of(first);
+        ItemKey b = ItemKey.of(second);
+        return a != null && a.equals(b);
+    }
+
+    private static ItemStack copyStack(ItemStack stack) {
+        if (isEmpty(stack)) {
+            return null;
+        }
+        return stack.copy();
+    }
+
+    private static ItemStack[] copyStacks(ItemStack[] stacks) {
+        ItemStack[] copy = new ItemStack[stacks.length];
+        for (int i = 0; i < stacks.length; i++) {
+            copy[i] = copyStack(stacks[i]);
+        }
+        return copy;
+    }
+
+    private static void restoreStacks(ItemStack[] target, ItemStack[] source) {
+        for (int i = 0; i < target.length; i++) {
+            target[i] = copyStack(source[i]);
+        }
+    }
+
+    private static boolean isEmpty(ItemStack stack) {
+        return stack == null || stack.stackSize <= 0 || stack.getItem() == null;
+    }
+
+    private static int normalizeFace(int face) {
+        return Math.floorMod(face, SideModes.FACES);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Helpers and small classes
+    // ---------------------------------------------------------------------------------------------
+
+    private interface SlotRule {
+
+        boolean canInsert(int slot, ItemStack stack);
+    }
+
+    private static final class SlotAfter {
+
+        final boolean ok;
+        final ItemStack stack;
+
+        SlotAfter(boolean ok, ItemStack stack) {
+            this.ok = ok;
+            this.stack = stack;
+        }
+
+        static SlotAfter failure() {
+            return new SlotAfter(false, null);
+        }
+    }
+
+    private static final class ContainerAccess {
+
+        final int size;
+        final int limit;
+        final boolean[] accessible;
+        final int face;
+
+        ContainerAccess(IInventory container, int face) {
+            this.face = face;
+            this.size = Math.max(0, container.getSizeInventory());
+            this.limit = container.getInventoryStackLimit();
+            this.accessible = new boolean[size];
+            if (container instanceof ISidedInventory) {
+                int[] slots = ((ISidedInventory) container).getAccessibleSlotsFromSide(face);
+                if (slots != null) {
+                    for (int slot : slots) {
+                        if (slot >= 0 && slot < size) {
+                            accessible[slot] = true;
+                        }
+                    }
+                }
+            } else {
+                for (int i = 0; i < size; i++) {
+                    accessible[i] = true;
+                }
+            }
+        }
+    }
+
+    private static final class Call {
+
+        final List<IInventory> network;
+        final List<int[]> networkSizes;
+        final int totalNetworkSlots;
+        final IInventory container;
+        final ContainerAccess access;
+        final ItemStack[] containerOriginal;
+        final ItemStack[] containerWorking;
+        final Map<SlotRef, ItemStack> networkOriginal = new LinkedHashMap<SlotRef, ItemStack>();
+        final Map<SlotRef, ItemStack> networkPlanned = new LinkedHashMap<SlotRef, ItemStack>();
+        final List<SlotRef> networkChanged = new ArrayList<SlotRef>();
+        final List<Integer> containerChanged = new ArrayList<Integer>();
+        int remainingReads = 0;
+        int moved;
+        boolean storageFull;
+        boolean targetFull;
+        TransferStatus status = TransferStatus.IDLE;
+
+        Call(List<IInventory> network, List<int[]> networkSizes, int totalNetworkSlots, IInventory container,
+            ContainerAccess access, ItemStack[] containerOriginal, ItemStack[] containerWorking) {
+            this.network = network;
+            this.networkSizes = networkSizes;
+            this.totalNetworkSlots = totalNetworkSlots;
+            this.container = container;
+            this.access = access;
+            this.containerOriginal = containerOriginal;
+            this.containerWorking = containerWorking;
+        }
+    }
+
+    private static final class MemorySlot {
+
+        final MemoryInventory memory;
+        final IInventory inventory;
+        final int slot;
+        final ItemStack original;
+        final ItemStack before;
+
+        MemorySlot(MemoryInventory memory, IInventory inventory, int slot, ItemStack original) {
+            this.memory = memory;
+            this.inventory = inventory;
+            this.slot = slot;
+            this.original = copyStack(original);
+            this.before = copyStack(memory.getStackInSlot(0));
+        }
+    }
+
+    private static final class NetworkWindow {
+
+        final List<MemorySlot> entries = new ArrayList<MemorySlot>();
+        int scannedSlots;
+        int realReads;
+    }
+
+    private static final class InventorySlot {
+
+        final int inventoryIndex;
+        final int slot;
+
+        InventorySlot(int inventoryIndex, int slot) {
+            this.inventoryIndex = inventoryIndex;
+            this.slot = slot;
+        }
+    }
+
+    private static final class SlotRef {
+
+        final IInventory inventory;
+        final int slot;
+
+        SlotRef(IInventory inventory, int slot) {
+            this.inventory = inventory;
+            this.slot = slot;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof SlotRef)) {
+                return false;
+            }
+            SlotRef other = (SlotRef) obj;
+            return inventory == other.inventory && slot == other.slot;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(inventory) * 31 + slot;
+        }
+    }
+
+    private static class MemoryInventory implements IInventory {
+
+        private final ItemStack[] slots;
+        private final int limit;
+        private final SlotRule rule;
+
+        MemoryInventory(ItemStack[] slots, int limit, SlotRule rule) {
+            this.slots = slots;
+            this.limit = limit;
+            this.rule = rule;
+        }
+
+        @Override
+        public int getSizeInventory() {
+            return slots.length;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return slots[slot];
+        }
+
+        @Override
+        public ItemStack decrStackSize(int slot, int count) {
+            ItemStack stack = slots[slot];
+            if (isEmpty(stack) || count <= 0) {
+                return null;
+            }
+            int taken = Math.min(count, stack.stackSize);
+            ItemStack result = stack.copy();
+            result.stackSize = taken;
+            if (taken >= stack.stackSize) {
+                slots[slot] = null;
+            } else {
+                ItemStack left = stack.copy();
+                left.stackSize = stack.stackSize - taken;
+                slots[slot] = left;
+            }
+            return result;
+        }
+
+        @Override
+        public ItemStack getStackInSlotOnClosing(int slot) {
+            return slots[slot];
+        }
+
+        @Override
+        public void setInventorySlotContents(int slot, ItemStack stack) {
+            slots[slot] = isEmpty(stack) ? null : stack.copy();
+        }
+
+        @Override
+        public String getInventoryName() {
+            return "memory";
+        }
+
+        @Override
+        public boolean hasCustomInventoryName() {
+            return false;
+        }
+
+        @Override
+        public int getInventoryStackLimit() {
+            return limit;
+        }
+
+        @Override
+        public void markDirty() {}
+
+        @Override
+        public boolean isUseableByPlayer(EntityPlayer player) {
+            return true;
+        }
+
+        @Override
+        public void openInventory() {}
+
+        @Override
+        public void closeInventory() {}
+
+        @Override
+        public boolean isItemValidForSlot(int slot, ItemStack stack) {
+            return rule == null || rule.canInsert(slot, stack);
+        }
+    }
+
+    private static final class ContainerInsertMemory extends MemoryInventory {
+
+        private final ContainerAccess access;
+        private final IInventory container;
+
+        ContainerInsertMemory(ItemStack[] slots, IInventory container, ContainerAccess access) {
+            super(slots, access.limit, null);
+            this.container = container;
+            this.access = access;
+        }
+
+        @Override
+        public boolean isItemValidForSlot(int slot, ItemStack stack) {
+            if (slot < 0 || slot >= access.size || !access.accessible[slot]) {
+                return false;
+            }
+            if (container instanceof ISidedInventory) {
+                if (!((ISidedInventory) container).canInsertItem(slot, stack.copy(), access.face)) {
+                    return false;
+                }
+            }
+            return container.isItemValidForSlot(slot, stack.copy());
+        }
+    }
+}
