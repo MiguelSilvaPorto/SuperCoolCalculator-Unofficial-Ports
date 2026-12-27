@@ -16,6 +16,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -31,11 +32,12 @@ public final class CategoryMenu {
     }
 
     private static final int ROW = 18;
-    private static final int WIDTH = 134;
+    private static final int MIN_WIDTH = 134;
     private static final RenderItem ITEM_RENDER = new RenderItem();
     private static final ItemStack[] ICONS = new ItemStack[TerminalCategory.values().length];
 
     private boolean open;
+    private int width = MIN_WIDTH;
     private int x;
     private int y;
     private TerminalCategory current = TerminalCategory.ALL;
@@ -69,23 +71,34 @@ public final class CategoryMenu {
         if (!open) {
             return;
         }
-        SccGui.panel(x, y, WIDTH, height(), SccGui.PANEL);
+        width = MIN_WIDTH;
+        for (TerminalCategory category : TerminalCategory.values()) {
+            width = Math.max(width, 25 + font.getStringWidth(I18n.format(category.labelKey())) + 8);
+        }
+        // In front of the items of the list and with depth: the glint of an enchanted icon needs it to stay on the
+        // icon.
+        GL11.glPushMatrix();
+        GL11.glTranslatef(0.0F, 0.0F, 300.0F);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(true);
+        SccGui.panel(x, y, width, height(), SccGui.PANEL);
         TerminalCategory[] categories = TerminalCategory.values();
-        RenderHelper.enableGUIStandardItemLighting();
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         for (int i = 0; i < categories.length; i++) {
             TerminalCategory category = categories[i];
             int rowY = y + 2 + i * ROW;
-            boolean hover = mouseX >= x && mouseX < x + WIDTH && mouseY >= rowY && mouseY < rowY + ROW;
+            boolean hover = mouseX >= x && mouseX < x + width && mouseY >= rowY && mouseY < rowY + ROW;
             if (category == current) {
-                SccGui.rect(x + 1, rowY, x + WIDTH - 1, rowY + ROW, SccGui.ROW_SELECTED);
+                SccGui.rect(x + 1, rowY, x + width - 1, rowY + ROW, SccGui.ROW_SELECTED);
             } else if (hover) {
-                SccGui.rect(x + 1, rowY, x + WIDTH - 1, rowY + ROW, SccGui.ROW_HOVER);
+                SccGui.rect(x + 1, rowY, x + width - 1, rowY + ROW, SccGui.ROW_HOVER);
             }
             if (category == current) {
                 SccGui.rect(x + 1, rowY + 2, x + 3, rowY + ROW - 2, SccGui.ACCENT);
             }
+            RenderHelper.enableGUIStandardItemLighting();
+            GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+            ITEM_RENDER.zLevel = 100.0F;
             ITEM_RENDER.renderItemAndEffectIntoGUI(
                 font,
                 Minecraft.getMinecraft()
@@ -93,7 +106,9 @@ public final class CategoryMenu {
                 iconFor(category),
                 x + 5,
                 rowY + 1);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            ITEM_RENDER.zLevel = 0.0F;
+            RenderHelper.disableStandardItemLighting();
+            GL11.glDisable(GL11.GL_LIGHTING);
             font.drawString(
                 I18n.format(category.labelKey()),
                 x + 25,
@@ -102,7 +117,7 @@ public final class CategoryMenu {
                 false);
         }
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderHelper.disableStandardItemLighting();
+        GL11.glPopMatrix();
     }
 
     public boolean mouseClicked(int mouseX, int mouseY, int mouseButton) {
@@ -110,7 +125,7 @@ public final class CategoryMenu {
             return false;
         }
         open = false;
-        if (mouseX >= x && mouseX < x + WIDTH && mouseY >= y + 2 && mouseY < y + height() - 2) {
+        if (mouseX >= x && mouseX < x + width && mouseY >= y + 2 && mouseY < y + height() - 2) {
             int row = (int) ((mouseY - y - 2.0) / ROW);
             TerminalCategory[] categories = TerminalCategory.values();
             if (row >= 0 && row < categories.length) {
