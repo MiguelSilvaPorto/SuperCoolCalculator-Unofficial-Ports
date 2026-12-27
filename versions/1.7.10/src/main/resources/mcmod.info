@@ -1,0 +1,21 @@
+{
+	"modListVersion": 2,
+	"modList": [{
+		"modid": "${modId}",
+		"name": "${modName}",
+		"description": "Unofficial 1.7.10 port of Super Cool Calculator, based on version 1.7.3. Not supported by the original author.",
+		"version": "${modVersion}",
+		"mcversion": "${minecraftVersion}",
+		"url": "https://github.com/MiguelSilvaPorto/SuperCoolCalculator-Unofficial-Ports",
+		"updateUrl": "",
+		"authorList": ["MiguelSilvaPorto (port)"],
+		"credits": "Original mod by XxRonaldxX: https://github.com/xXxRonaldxXx/SuperCoolCalculator",
+		"logoFile": "",
+		"screenshots": [],
+		"parent": "",
+		"requiredMods": [],
+		"dependencies": [],
+		"dependants": [],
+		"useDependencyInformation": false
+	}]
+}
