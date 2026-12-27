@@ -21,7 +21,8 @@ public final class MonitorEvents {
 
     @SubscribeEvent
     public void onLeftClick(PlayerInteractEvent event) {
-        if (event == null || event.action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK || event.world == null
+        if (event == null || event.action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK
+            || event.world == null
             || event.entityPlayer == null) {
             return;
         }
@@ -72,8 +73,7 @@ public final class MonitorEvents {
         }
         event.setCanceled(true);
         if (!world.isRemote) {
-            MonitorActions
-                .leftClickStorage(world, player, x, y, z, side);
+            MonitorActions.leftClickStorage(world, player, x, y, z, side);
         }
     }
 

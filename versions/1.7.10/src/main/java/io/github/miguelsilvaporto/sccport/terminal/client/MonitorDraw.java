@@ -94,7 +94,9 @@ public final class MonitorDraw {
         int safe = facing >= 0 && facing < 6 ? facing : 2;
         PREVIOUS_TEXTURE.addLast(Integer.valueOf(boundTexture()));
         GL11.glPushAttrib(
-            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
                 | GL11.GL_TEXTURE_BIT
                 | GL11.GL_LIGHTING_BIT
                 | GL11.GL_POLYGON_BIT);
@@ -253,8 +255,7 @@ public final class MonitorDraw {
         }
         float width = font.getStringWidth(shown) * actual;
         float drawX = centered ? x - width / 2.0F : x;
-        GL11.glPushAttrib(
-            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(drawX, y, z);
@@ -286,7 +287,9 @@ public final class MonitorDraw {
         float depth = display3d ? 1.0F : FLAT_Z / UNIT;
         float scale = sizePx / 16.0F;
         GL11.glPushAttrib(
-            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
                 | GL11.GL_LIGHTING_BIT
                 | GL11.GL_TEXTURE_BIT
                 | GL11.GL_POLYGON_BIT);
@@ -335,7 +338,9 @@ public final class MonitorDraw {
         float y = centerY - sizePx / 2.0F;
         float z = ITEM_LIFT / UNIT;
         GL11.glPushAttrib(
-            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
                 | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
         try {
@@ -387,7 +392,11 @@ public final class MonitorDraw {
                 if (safeKind == IDLE_CRAFT && col / 3 + 3 * (row / 3) == beat) {
                     color = high;
                 }
-                rect(startX + col * size, startY + row * size, startX + (col + 1) * size, startY + (row + 1) * size,
+                rect(
+                    startX + col * size,
+                    startY + row * size,
+                    startX + (col + 1) * size,
+                    startY + (row + 1) * size,
                     color);
             }
         }

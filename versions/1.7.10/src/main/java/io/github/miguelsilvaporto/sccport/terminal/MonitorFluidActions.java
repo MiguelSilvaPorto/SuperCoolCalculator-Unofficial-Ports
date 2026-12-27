@@ -87,7 +87,10 @@ public final class MonitorFluidActions {
      */
     public static MonitorClicks.Result useHeldContainer(FluidContainerAccess containers, TerminalFluids fluids,
         StorageMonitorState state, IInventory playerInventory, int heldSlot) {
-        if (containers == null || fluids == null || state == null || playerInventory == null || heldSlot < 0
+        if (containers == null || fluids == null
+            || state == null
+            || playerInventory == null
+            || heldSlot < 0
             || heldSlot >= playerInventory.getSizeInventory()) {
             return null;
         }
@@ -166,8 +169,8 @@ public final class MonitorFluidActions {
         }
     }
 
-    private static ContainerMove emptyIntoNetwork(FluidContainerAccess containers, TerminalFluids fluids, ItemStack unit,
-        TerminalFluidKey key) {
+    private static ContainerMove emptyIntoNetwork(FluidContainerAccess containers, TerminalFluids fluids,
+        ItemStack unit, TerminalFluidKey key) {
         FluidContainerAccess.DrainResult simulated = containers.drain(unit, Integer.MAX_VALUE, true);
         if (simulated == null || simulated.getMoved() <= 0L) {
             return null;
@@ -205,7 +208,9 @@ public final class MonitorFluidActions {
      */
     public static MonitorClicks.Result fillBucketFromStorage(FluidContainerAccess containers, TerminalFluids fluids,
         ItemStore storage, StorageMonitorState state, IInventory playerInventory, ItemStack emptyBucketPrototype) {
-        if (containers == null || fluids == null || state == null || emptyBucketPrototype == null
+        if (containers == null || fluids == null
+            || state == null
+            || emptyBucketPrototype == null
             || emptyBucketPrototype.getItem() == null) {
             return MonitorClicks.result(false, MonitorClicks.Sound.NONE, null);
         }

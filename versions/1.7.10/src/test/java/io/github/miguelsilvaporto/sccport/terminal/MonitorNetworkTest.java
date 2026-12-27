@@ -6,11 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.terminal.network.MonitorReportRequestMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.MonitorSyncMessage;
 import io.netty.buffer.ByteBuf;
@@ -37,10 +39,14 @@ class MonitorNetworkTest {
         assertEquals(6, in.getZ());
         assertEquals(2, in.getSide());
         assertEquals(MonitorKind.CALCULATOR.ordinal(), in.getKind());
-        assertEquals(1234L, in.getState()
-            .getLong("Count"));
-        assertEquals("water", in.getState()
-            .getString("Fluid"));
+        assertEquals(
+            1234L,
+            in.getState()
+                .getLong("Count"));
+        assertEquals(
+            "water",
+            in.getState()
+                .getString("Fluid"));
 
         MonitorSyncMessage badKind = new MonitorSyncMessage(0, 0, 0, -1, 9, state);
         assertFalse(badKind.isValid());
@@ -91,8 +97,10 @@ class MonitorNetworkTest {
                 .report(),
             loaded.calculatorState()
                 .report());
-        assertEquals(7, loaded.calculatorState()
-            .slot());
+        assertEquals(
+            7,
+            loaded.calculatorState()
+                .slot());
         assertEquals(MonitorKind.CALCULATOR, loaded.monitorKind());
     }
 
@@ -112,12 +120,18 @@ class MonitorNetworkTest {
         loaded.readFromNBT(tag);
         assertTrue(loaded.calculatorMonitor());
         assertTrue(loaded.canUpdate());
-        assertEquals("report", loaded.calculatorState()
-            .report());
-        assertEquals(3, loaded.calculatorState()
-            .slot());
-        assertFalse(loaded.monitorState()
-            .hasWatched(), "calculator kind clears the storage state");
+        assertEquals(
+            "report",
+            loaded.calculatorState()
+                .report());
+        assertEquals(
+            3,
+            loaded.calculatorState()
+                .slot());
+        assertFalse(
+            loaded.monitorState()
+                .hasWatched(),
+            "calculator kind clears the storage state");
 
         S35PacketUpdateTileEntity packet = (S35PacketUpdateTileEntity) calculator.getDescriptionPacket();
         assertNotNull(packet);
@@ -126,12 +140,17 @@ class MonitorNetworkTest {
         TileEntityMonitor client = new TileEntityMonitor(MonitorKind.STORAGE);
         client.onDataPacket(null, packet);
         assertTrue(client.calculatorMonitor());
-        assertEquals("report", client.calculatorState()
-            .report());
-        assertEquals(3, client.calculatorState()
-            .slot());
-        assertFalse(sent.getCompoundTag("Calculator")
-            .hasKey("wallStamp"));
+        assertEquals(
+            "report",
+            client.calculatorState()
+                .report());
+        assertEquals(
+            3,
+            client.calculatorState()
+                .slot());
+        assertFalse(
+            sent.getCompoundTag("Calculator")
+                .hasKey("wallStamp"));
     }
 
     @Test
@@ -139,5 +158,73 @@ class MonitorNetworkTest {
         assertTrue(new TileEntityMonitor(MonitorKind.STORAGE).canUpdate());
         assertTrue(new TileEntityMonitor(MonitorKind.CALCULATOR).canUpdate());
         assertFalse(new TileEntityMonitor(MonitorKind.CRAFTING).canUpdate());
+    }
+
+    @Test
+    void monitorStateSurvivesChunkUnloadAndRestart() {
+        TileEntityMonitor storage = new TileEntityMonitor(MonitorKind.STORAGE);
+        storage.monitorState()
+            .setWatched(new ItemStack(TerminalTestSupport.registeredItem(64), 1, 0));
+        storage.monitorState()
+            .setCount(17L);
+        storage.monitorState()
+            .setDisplay3d(true);
+        NBTTagCompound before = new NBTTagCompound();
+        storage.writeToNBT(before);
+        storage.onChunkUnload();
+        NBTTagCompound after = new NBTTagCompound();
+        storage.writeToNBT(after);
+        assertEquals(
+            17L,
+            storage.monitorState()
+                .count(),
+            "unloading a chunk must not clear the monitor");
+        assertTrue(
+            storage.monitorState()
+                .hasWatched());
+        assertTrue(before.equals(after), "the saved state is identical before and after unload");
+
+        TileEntityCable cable = new TileEntityCable(true);
+        TerminalPanelState panel = new TerminalPanelState(TerminalPanelState.KIND_CALCULATOR_MONITOR);
+        panel.calculatorState()
+            .setReport("scc_unofficial:transfer_calculator|basic|busy|50|0|0||1,2,3");
+        panel.calculatorState()
+            .setSlot(6);
+        assertNotNull(cable.addPanel(2, panel));
+        NBTTagCompound savedCable = new NBTTagCompound();
+        cable.writeState(savedCable, true);
+        cable.onChunkUnload();
+        TileEntityCable reloaded = new TileEntityCable(false);
+        reloaded.readState(savedCable, true);
+        assertNotNull(reloaded.getPanel(2));
+        assertTrue(
+            reloaded.getPanel(2)
+                .calculatorMonitor());
+        assertEquals(
+            6,
+            reloaded.getPanel(2)
+                .calculatorState()
+                .slot());
+        assertEquals(
+            panel.calculatorState()
+                .report(),
+            reloaded.getPanel(2)
+                .calculatorState()
+                .report());
+        assertTrue(reloaded.canUpdate(), "a cable with a monitor panel still ticks after reload");
+    }
+
+    @Test
+    void calculatorMonitorBlockIdentityAndPickBlockArePreserved() {
+        BlockMonitor calculator = new BlockMonitor(MonitorKind.CALCULATOR);
+        assertTrue(calculator.calculatorMonitor());
+        assertFalse(calculator.craftingMonitor());
+        assertEquals(MonitorKind.CALCULATOR, calculator.monitorKind());
+        assertEquals("tile.calculator_monitor", calculator.getUnlocalizedName());
+        assertNotNull(new ItemMonitor(calculator));
+        TileEntityMonitor tile = (TileEntityMonitor) calculator.createNewTileEntity(null, 0);
+        assertNotNull(tile);
+        assertTrue(tile.calculatorMonitor());
+        assertTrue(tile.canUpdate());
     }
 }

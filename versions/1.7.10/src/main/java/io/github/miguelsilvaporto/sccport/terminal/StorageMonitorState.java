@@ -340,7 +340,8 @@ public final class StorageMonitorState implements MonitorWalls.Shared {
         if (!name.isEmpty()) {
             boolean hasFluid = tag.hasKey("FluidTag", 10);
             fluidName = name;
-            fluidTag = hasFluid ? (NBTTagCompound) tag.getCompoundTag("FluidTag").copy() : null;
+            fluidTag = hasFluid ? (NBTTagCompound) tag.getCompoundTag("FluidTag")
+                .copy() : null;
             Fluid resolved = resolveFluid(name);
             cachedFluid = resolved == null ? null : TerminalFluidKey.of(resolved, fluidTag);
         }
@@ -404,27 +405,29 @@ public final class StorageMonitorState implements MonitorWalls.Shared {
             } catch (RuntimeException ignored) {
                 // leave the watch as it is
             }
-        } else if (!source.getString("Fluid").isEmpty()) {
-            String name = source.getString("Fluid");
-            NBTTagCompound fluidData = source.hasKey("FluidTag", 10)
-                ? (NBTTagCompound) source.getCompoundTag("FluidTag").copy()
-                : null;
-            Fluid fluid = resolveFluid(name);
-            TerminalFluidKey key = fluid == null ? null : TerminalFluidKey.of(fluid, fluidData);
-            boolean sameRaw = !hasWatched() && name.equals(fluidName)
-                && (fluidData == null ? fluidTag == null : fluidData.equals(fluidTag));
-            if (key != null) {
-                setWatchedFluid(key);
-            } else if (!sameRaw) {
-                watched = null;
-                fluidName = name;
-                fluidTag = fluidData;
-                cachedFluid = null;
-                resetWatchData();
+        } else if (!source.getString("Fluid")
+            .isEmpty()) {
+                String name = source.getString("Fluid");
+                NBTTagCompound fluidData = source.hasKey("FluidTag", 10)
+                    ? (NBTTagCompound) source.getCompoundTag("FluidTag")
+                        .copy()
+                    : null;
+                Fluid fluid = resolveFluid(name);
+                TerminalFluidKey key = fluid == null ? null : TerminalFluidKey.of(fluid, fluidData);
+                boolean sameRaw = !hasWatched() && name.equals(fluidName)
+                    && (fluidData == null ? fluidTag == null : fluidData.equals(fluidTag));
+                if (key != null) {
+                    setWatchedFluid(key);
+                } else if (!sameRaw) {
+                    watched = null;
+                    fluidName = name;
+                    fluidTag = fluidData;
+                    cachedFluid = null;
+                    resetWatchData();
+                }
+            } else if (hasWatch()) {
+                clear();
             }
-        } else if (hasWatch()) {
-            clear();
-        }
         boolean next3d = source.getBoolean("Display3d");
         if (display3d != next3d) {
             display3d = next3d;

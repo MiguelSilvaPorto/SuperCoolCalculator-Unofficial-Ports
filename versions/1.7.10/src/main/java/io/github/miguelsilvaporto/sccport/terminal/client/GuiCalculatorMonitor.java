@@ -106,9 +106,8 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
             .icon("chart")
             .tipLines(
                 Collections.singletonList(
-                    EnumChatFormatting.GRAY + MonitorTerminalText.translate(
-                        "scc.gui.monitor.report.tip",
-                        "What is attached to this network.")));
+                    EnumChatFormatting.GRAY + MonitorTerminalText
+                        .translate("scc.gui.monitor.report.tip", "What is attached to this network.")));
         addButton(reportButton);
     }
 
@@ -196,14 +195,7 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
                 drawRow(rows.get(index), i);
             }
             if (rows.size() > ROWS) {
-                SccGui.verticalScrollbar(
-                    guiLeft + xSize - 8,
-                    guiTop + LIST_Y,
-                    LIST_H,
-                    rows.size(),
-                    1,
-                    ROWS,
-                    scroll);
+                SccGui.verticalScrollbar(guiLeft + xSize - 8, guiTop + LIST_Y, LIST_H, rows.size(), 1, ROWS, scroll);
             }
         }
         SccGui.section(guiLeft + 6, guiTop + LIST_Y + LIST_H + 6 - 7, guiLeft + xSize - 10, frameRgb());
@@ -307,9 +299,8 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
         List<String> lines = new ArrayList<String>(6);
         lines.add(EnumChatFormatting.WHITE + row.name);
         lines.add(
-            EnumChatFormatting.GRAY + MonitorTerminalText.translate(
-                "scc.gui.monitor.status." + row.entry.status(),
-                row.entry.status()));
+            EnumChatFormatting.GRAY
+                + MonitorTerminalText.translate("scc.gui.monitor.status." + row.entry.status(), row.entry.status()));
         lines.add(
             EnumChatFormatting.GRAY + MonitorTerminalText.translate(
                 "scc.gui.monitor.load",
@@ -326,10 +317,8 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
         String tier = MonitorTerminalText.translate("scc.tier." + row.entry.tier(), row.entry.tier());
         lines.add(EnumChatFormatting.GRAY + MonitorTerminalText.translate("scc.gui.monitor.tier", "Tier: %s", tier));
         lines.add(
-            EnumChatFormatting.DARK_GRAY + MonitorTerminalText.translate(
-                "scc.gui.monitor.where",
-                "Location: %s",
-                row.entry.where()));
+            EnumChatFormatting.DARK_GRAY
+                + MonitorTerminalText.translate("scc.gui.monitor.where", "Location: %s", row.entry.where()));
         drawTooltip(lines, mouseX, mouseY);
     }
 
@@ -339,7 +328,8 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
         if (wheel != 0) {
             int mouseX = Mouse.getEventX() * this.width / this.mc.displayWidth;
             int mouseY = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
-            if (mouseX >= guiLeft && mouseX < guiLeft + xSize && mouseY >= guiTop + LIST_Y
+            if (mouseX >= guiLeft && mouseX < guiLeft + xSize
+                && mouseY >= guiTop + LIST_Y
                 && mouseY < guiTop + LIST_Y + LIST_H) {
                 int max = Math.max(0, rows.size() - ROWS);
                 scroll = Math.max(0, Math.min(max, scroll + (wheel > 0 ? -1 : 1)));

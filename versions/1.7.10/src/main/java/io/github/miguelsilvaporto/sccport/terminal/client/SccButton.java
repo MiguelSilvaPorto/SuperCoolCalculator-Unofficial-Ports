@@ -236,8 +236,7 @@ public final class SccButton {
             color = SccGui.BTN_SEL_TEXT;
         }
         if (SccIcons.has(icon)) {
-            SccIcons.Look look = !active ? SccIcons.Look.DISABLED
-                : dim ? SccIcons.Look.DIM : SccIcons.Look.NORMAL;
+            SccIcons.Look look = !active ? SccIcons.Look.DISABLED : dim ? SccIcons.Look.DIM : SccIcons.Look.NORMAL;
             if (font != null && !label.isEmpty() && width >= 40) {
                 drawIconWithLabel(font, look, color);
             } else {
@@ -271,10 +270,8 @@ public final class SccButton {
         float centerX = x + offset + (width - offset) / 2.0F;
         org.lwjgl.opengl.GL11.glPushMatrix();
         try {
-            org.lwjgl.opengl.GL11.glTranslatef(
-                centerX - drawn / 2.0F,
-                y + (height - 8) / 2.0F + 8.0F * (1.0F - scale) / 2.0F,
-                0.0F);
+            org.lwjgl.opengl.GL11
+                .glTranslatef(centerX - drawn / 2.0F, y + (height - 8) / 2.0F + 8.0F * (1.0F - scale) / 2.0F, 0.0F);
             org.lwjgl.opengl.GL11.glScalef(scale, scale, 1.0F);
             font.drawString(shown, 0, 0, color, true);
         } finally {

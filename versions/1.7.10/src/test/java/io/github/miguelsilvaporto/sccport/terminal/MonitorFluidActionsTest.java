@@ -1,7 +1,6 @@
 package io.github.miguelsilvaporto.sccport.terminal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,6 +17,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.Fluid;
 
 import org.junit.jupiter.api.Test;
+
 import io.github.miguelsilvaporto.sccport.storage.InventoryStore;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.FluidContainerAccess;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
@@ -37,7 +37,8 @@ class MonitorFluidActionsTest {
 
         @Override
         public long drain(TerminalFluidKey fluid, long amount, boolean simulate) {
-            long have = amounts.containsKey(fluid) ? amounts.get(fluid).longValue() : 0L;
+            long have = amounts.containsKey(fluid) ? amounts.get(fluid)
+                .longValue() : 0L;
             long moved = Math.min(have, amount);
             if (!simulate && moved > 0L) {
                 put(fluid, have - moved);
@@ -47,7 +48,8 @@ class MonitorFluidActionsTest {
 
         @Override
         public long fill(TerminalFluidKey fluid, long amount, boolean simulate) {
-            long have = amounts.containsKey(fluid) ? amounts.get(fluid).longValue() : 0L;
+            long have = amounts.containsKey(fluid) ? amounts.get(fluid)
+                .longValue() : 0L;
             long moved = Math.min(amount, Math.max(0L, capacity - have));
             if (!simulate && moved > 0L) {
                 put(fluid, have + moved);
@@ -82,12 +84,7 @@ class MonitorFluidActionsTest {
         final List<FixedContainer> fixed = new ArrayList<FixedContainer>();
 
         FakeAccess() {
-            fixed.add(
-                new FixedContainer(
-                    key,
-                    1000L,
-                    new ItemStack(waterBucket, 1),
-                    new ItemStack(emptyBucket, 1)));
+            fixed.add(new FixedContainer(key, 1000L, new ItemStack(waterBucket, 1), new ItemStack(emptyBucket, 1)));
         }
 
         @Override
@@ -205,7 +202,10 @@ class MonitorFluidActionsTest {
         assertEquals(access.key, state.watchedFluid());
         assertEquals(1000L, network.total());
         assertEquals(1000L, state.count());
-        assertEquals(access.emptyBucket, player.getStackInSlot(0).getItem());
+        assertEquals(
+            access.emptyBucket,
+            player.getStackInSlot(0)
+                .getItem());
         assertNull(result.getOverflow());
         assertEquals(1000L, fluidTotal(player));
     }
@@ -231,7 +231,10 @@ class MonitorFluidActionsTest {
         assertNotNull(result);
         assertEquals("scc.msg.fluid.notank", result.getMessageKey());
         assertEquals(0L, network.total());
-        assertEquals(access.waterBucket, player.getStackInSlot(0).getItem());
+        assertEquals(
+            access.waterBucket,
+            player.getStackInSlot(0)
+                .getItem());
         assertEquals(1000L, fluidTotal(player));
     }
 
@@ -245,7 +248,10 @@ class MonitorFluidActionsTest {
         assertNotNull(result);
         assertTrue(result.isChanged());
         assertEquals(500L, network.total());
-        assertEquals(500L, access.fluidOf(player.getStackInSlot(0)).getAmount());
+        assertEquals(
+            500L,
+            access.fluidOf(player.getStackInSlot(0))
+                .getAmount());
         assertEquals(1000L, fluidTotal(player));
     }
 
@@ -259,7 +265,10 @@ class MonitorFluidActionsTest {
         MonitorClicks.Result result = MonitorFluidActions.useHeldContainer(access, network, state, player, 0);
         assertNotNull(result);
         assertTrue(result.isChanged());
-        assertEquals(access.waterBucket, player.getStackInSlot(0).getItem());
+        assertEquals(
+            access.waterBucket,
+            player.getStackInSlot(0)
+                .getItem());
         assertEquals(500L, network.total());
         assertEquals(500L, state.count());
         assertEquals(1500L, fluidTotal(player));
@@ -275,7 +284,10 @@ class MonitorFluidActionsTest {
         MonitorClicks.Result result = MonitorFluidActions.useHeldContainer(access, network, state, player, 0);
         assertNotNull(result);
         assertEquals("scc.msg.fluid.toolittle", result.getMessageKey());
-        assertEquals(access.emptyBucket, player.getStackInSlot(0).getItem());
+        assertEquals(
+            access.emptyBucket,
+            player.getStackInSlot(0)
+                .getItem());
         assertEquals(500L, network.total());
     }
 
@@ -283,7 +295,8 @@ class MonitorFluidActionsTest {
     void bucketFromStorageTakesAnEmptyBucketAndDrainsOneBucket() {
         TestInventory storage = new TestInventory(27);
         storage.put(0, emptyBucket());
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(storage));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(storage));
         network.put(access.key, 1000L);
         TestInventory player = new TestInventory(36);
         StorageMonitorState state = new StorageMonitorState();
@@ -291,7 +304,10 @@ class MonitorFluidActionsTest {
         MonitorClicks.Result result = MonitorFluidActions
             .fillBucketFromStorage(access, network, store, state, player, emptyBucket());
         assertTrue(result.isChanged());
-        assertEquals(access.waterBucket, player.getStackInSlot(0).getItem());
+        assertEquals(
+            access.waterBucket,
+            player.getStackInSlot(0)
+                .getItem());
         assertNull(storage.getStackInSlot(0));
         assertEquals(0L, network.total());
         assertEquals(0L, state.count());
@@ -301,7 +317,8 @@ class MonitorFluidActionsTest {
     @Test
     void bucketFromStorageWithoutAnEmptyBucketOrFluidChangesNothing() {
         TestInventory storage = new TestInventory(27);
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(storage));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(storage));
         network.put(access.key, 1000L);
         TestInventory player = new TestInventory(36);
         StorageMonitorState state = new StorageMonitorState();
@@ -318,7 +335,10 @@ class MonitorFluidActionsTest {
             .fillBucketFromStorage(access, network, store, state, player, emptyBucket());
         assertEquals("scc.msg.fluid.toolittle", tooLittle.getMessageKey());
         assertEquals(999L, network.total());
-        assertEquals(access.emptyBucket, storage.getStackInSlot(0).getItem());
+        assertEquals(
+            access.emptyBucket,
+            storage.getStackInSlot(0)
+                .getItem());
         assertNull(player.getStackInSlot(0));
     }
 
@@ -326,7 +346,8 @@ class MonitorFluidActionsTest {
     void fullPlayerInventoryReturnsTheFilledBucketAsOverflowInsteadOfDeletingIt() {
         TestInventory storage = new TestInventory(27);
         storage.put(0, emptyBucket());
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(storage));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(storage));
         network.put(access.key, 1000L);
         TestInventory player = new TestInventory(1);
         player.put(0, new ItemStack(TerminalTestSupport.registeredItem(64), 64));
@@ -336,8 +357,14 @@ class MonitorFluidActionsTest {
             .fillBucketFromStorage(access, network, store, state, player, emptyBucket());
         assertTrue(result.isChanged());
         assertNotNull(result.getOverflow());
-        assertEquals(access.waterBucket, result.getOverflow().getItem());
+        assertEquals(
+            access.waterBucket,
+            result.getOverflow()
+                .getItem());
         assertEquals(0L, network.total());
-        assertEquals(1000L, fluidTotal(player) + access.fluidOf(result.getOverflow()).getAmount());
+        assertEquals(
+            1000L,
+            fluidTotal(player) + access.fluidOf(result.getOverflow())
+                .getAmount());
     }
 }

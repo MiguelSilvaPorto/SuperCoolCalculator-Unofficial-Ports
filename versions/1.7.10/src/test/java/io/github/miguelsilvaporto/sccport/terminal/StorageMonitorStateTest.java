@@ -10,6 +10,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.Fluid;
 
 import org.junit.jupiter.api.Test;
+
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 
 class StorageMonitorStateTest {
@@ -78,7 +79,10 @@ class StorageMonitorStateTest {
         StorageMonitorState loaded = new StorageMonitorState();
         loaded.readFromNBT(tag);
         assertEquals(1, loaded.watched().stackSize);
-        assertEquals(3, loaded.watched().getItemDamage());
+        assertEquals(
+            3,
+            loaded.watched()
+                .getItemDamage());
         assertEquals(42L, loaded.count());
         assertEquals(2L, loaded.reserved());
         assertEquals(-7L, loaded.rate());
@@ -87,7 +91,10 @@ class StorageMonitorStateTest {
         StorageMonitorState copy = new StorageMonitorState();
         copy.readDisplayFromNBT(tag);
         assertEquals(42L, copy.count());
-        assertEquals(3, copy.watched().getItemDamage());
+        assertEquals(
+            3,
+            copy.watched()
+                .getItemDamage());
         assertTrue(copy.display3d());
     }
 
@@ -101,7 +108,10 @@ class StorageMonitorStateTest {
         state.setWatched(new ItemStack(item, 1, 5));
         state.setCount(1L);
         state.applyWallSettings(settings);
-        assertEquals(2, state.watched().getItemDamage());
+        assertEquals(
+            2,
+            state.watched()
+                .getItemDamage());
         assertTrue(state.display3d());
         assertFalse(settings.hasKey("Count"));
     }
@@ -114,7 +124,10 @@ class StorageMonitorStateTest {
         state.setWatchedFluid(TerminalFluidKey.of(water));
         assertTrue(state.fluidMode());
         assertFalse(state.hasWatched());
-        assertEquals(water, state.watchedFluid().getFluid());
+        assertEquals(
+            water,
+            state.watchedFluid()
+                .getFluid());
         state.setWatched(new ItemStack(item, 1, 0));
         assertFalse(state.fluidMode());
         assertTrue(state.hasWatched());

@@ -79,7 +79,13 @@ public class TerminalClientProxy extends TerminalCommonProxy {
         }
         if (id >= TerminalGuiHandler.GUI_CALCULATOR_MONITOR_BASE
             && id < TerminalGuiHandler.GUI_CALCULATOR_MONITOR_BASE + 6) {
-            return new GuiCalculatorMonitor(player, world, x, y, z, id - TerminalGuiHandler.GUI_CALCULATOR_MONITOR_BASE);
+            return new GuiCalculatorMonitor(
+                player,
+                world,
+                x,
+                y,
+                z,
+                id - TerminalGuiHandler.GUI_CALCULATOR_MONITOR_BASE);
         }
         return null;
     }

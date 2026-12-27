@@ -14,8 +14,7 @@ import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.terminal.MonitorActions;
 
-public final class MonitorReportRequestHandler
-    implements IMessageHandler<MonitorReportRequestMessage, IMessage> {
+public final class MonitorReportRequestHandler implements IMessageHandler<MonitorReportRequestMessage, IMessage> {
 
     @Override
     public IMessage onMessage(MonitorReportRequestMessage message, MessageContext ctx) {

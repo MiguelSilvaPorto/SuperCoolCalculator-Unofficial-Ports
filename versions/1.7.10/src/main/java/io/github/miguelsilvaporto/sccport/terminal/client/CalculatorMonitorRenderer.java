@@ -39,10 +39,8 @@ public final class CalculatorMonitorRenderer {
                     MonitorDraw.small(font, "#" + state.slot(), 13.0F, 9.0F, MonitorDraw.MUTED, 0.4F);
                 }
                 String caption = state.slot() > 0
-                    ? MonitorTerminalText.translate(
-                        "scc.monitor.slot.empty",
-                        "Slot %s: no job",
-                        Integer.valueOf(state.slot()))
+                    ? MonitorTerminalText
+                        .translate("scc.monitor.slot.empty", "Slot %s: no job", Integer.valueOf(state.slot()))
                     : MonitorTerminalText.translate("scc.craftmon.none", "No job");
                 MonitorDraw.idle(font, MonitorDraw.IDLE_CALC, caption, time);
             } finally {

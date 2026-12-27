@@ -47,7 +47,9 @@ public class ItemMonitor extends ItemBlock {
                 if (world.isRemote) {
                     return true;
                 }
-                TerminalPanelState state = new TerminalPanelState(block.monitorKind().panelKind());
+                TerminalPanelState state = new TerminalPanelState(
+                    block.monitorKind()
+                        .panelKind());
                 cable.addPanel(side, state);
                 cable.markPartChanged();
                 world.playSoundAtEntity(player, block.stepSound.func_150496_b(), 1.0F, 1.0F);

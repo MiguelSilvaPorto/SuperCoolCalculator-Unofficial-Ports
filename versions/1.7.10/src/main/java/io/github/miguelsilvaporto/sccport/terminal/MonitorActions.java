@@ -79,12 +79,8 @@ public final class MonitorActions {
         TerminalFluids fluids = view == null ? TerminalFluids.EMPTY : new NetworkFluids(view);
         MonitorClicks.Result outcome;
         if (held != null && held.getItem() != null) {
-            MonitorClicks.Result fluid = MonitorFluidActions.useHeldContainer(
-                ForgeFluidContainerAccess.INSTANCE,
-                fluids,
-                state,
-                inventory,
-                heldSlot);
+            MonitorClicks.Result fluid = MonitorFluidActions
+                .useHeldContainer(ForgeFluidContainerAccess.INSTANCE, fluids, state, inventory, heldSlot);
             outcome = fluid != null ? fluid
                 : MonitorClicks.withItem(view, state, inventory, heldSlot, player.isSneaking());
         } else if (player.isSneaking()) {
@@ -153,15 +149,13 @@ public final class MonitorActions {
         NetworkView view = NetworkCache.view(world, master.x(), master.y(), master.z());
         IInventory inventory = new PlayerMainInventory(player.inventory);
         TerminalFluids fluids = view == null ? TerminalFluids.EMPTY : new NetworkFluids(view);
-        MonitorClicks.Result outcome = state.fluidMode()
-            ? MonitorFluidActions.fillBucketFromStorage(
-                ForgeFluidContainerAccess.INSTANCE,
-                fluids,
-                view,
-                state,
-                inventory,
-                new ItemStack(Items.bucket))
-            : MonitorClicks.leftClick(view, state, inventory);
+        MonitorClicks.Result outcome = state.fluidMode() ? MonitorFluidActions.fillBucketFromStorage(
+            ForgeFluidContainerAccess.INSTANCE,
+            fluids,
+            view,
+            state,
+            inventory,
+            new ItemStack(Items.bucket)) : MonitorClicks.leftClick(view, state, inventory);
         applyResult(world, player, outcome, state, master.x(), master.y(), master.z(), master.side(), null);
         return true;
     }

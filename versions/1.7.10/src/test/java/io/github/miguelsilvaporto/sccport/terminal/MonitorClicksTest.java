@@ -13,6 +13,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import org.junit.jupiter.api.Test;
+
 import io.github.miguelsilvaporto.sccport.storage.InventoryStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
@@ -55,7 +56,8 @@ class MonitorClicksTest {
         TestInventory network = new TestInventory(27);
         TestInventory player = new TestInventory(36);
         player.put(0, stack(a, 10));
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(network));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(network));
         StorageMonitorState state = new StorageMonitorState();
         MonitorClicks.Result result = MonitorClicks.withItem(store, state, player, 0, false);
         assertTrue(result.isChanged());
@@ -64,7 +66,9 @@ class MonitorClicksTest {
         assertNotNull(state.watchedKey());
         assertEquals(10L, store.count(ItemKey.of(stack(a, 1))));
         assertEquals(10L, state.count());
-        assertTrue(state.syncTracker().isDirty());
+        assertTrue(
+            state.syncTracker()
+                .isDirty());
         assertEquals(10L, total(store, player, result));
     }
 
@@ -76,7 +80,8 @@ class MonitorClicksTest {
         }
         TestInventory player = new TestInventory(36);
         player.put(0, stack(a, 10));
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(network));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(network));
         StorageMonitorState state = new StorageMonitorState();
         state.setWatched(stack(a, 1));
         long before = countOf(store.count(ItemKey.of(stack(a, 1))), 10L);
@@ -93,7 +98,8 @@ class MonitorClicksTest {
         network.put(0, stack(a, 62));
         TestInventory player = new TestInventory(36);
         player.put(0, stack(a, 10));
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(network));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(network));
         StorageMonitorState state = new StorageMonitorState();
         MonitorClicks.Result result = MonitorClicks.withItem(store, state, player, 0, false);
         assertTrue(result.isChanged());
@@ -109,7 +115,8 @@ class MonitorClicksTest {
         network.put(0, stack(a, 50));
         network.put(1, stack(a, 50));
         TestInventory player = new TestInventory(36);
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(network));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(network));
         StorageMonitorState state = new StorageMonitorState();
         state.setWatched(stack(a, 1));
         state.setCount(100L);
@@ -140,7 +147,8 @@ class MonitorClicksTest {
         for (int slot = 0; slot < 36; slot++) {
             player.put(slot, stack(b, 64));
         }
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(network));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(network));
         StorageMonitorState state = new StorageMonitorState();
         state.setWatched(stack(a, 1));
         long before = total(store, player, null);
@@ -148,7 +156,10 @@ class MonitorClicksTest {
         assertTrue(result.isChanged());
         assertNotNull(result.getOverflow());
         assertEquals(1, result.getOverflow().stackSize);
-        assertEquals(a, result.getOverflow().getItem());
+        assertEquals(
+            a,
+            result.getOverflow()
+                .getItem());
         assertEquals(9L, store.count(ItemKey.of(stack(a, 1))));
         assertEquals(before, total(store, player, result));
     }
@@ -161,7 +172,8 @@ class MonitorClicksTest {
         player.put(3, stack(a, 7));
         player.put(8, stack(a, 3));
         player.put(9, stack(b, 9));
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(network));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(network));
         StorageMonitorState state = new StorageMonitorState();
         state.setWatched(stack(a, 1));
         monitorSneak(store, state, player, true);
@@ -174,8 +186,8 @@ class MonitorClicksTest {
         assertEquals(24L, total(store, player, null));
     }
 
-    private static MonitorClicks.Result monitorSneak(InventoryStore store, StorageMonitorState state, TestInventory player,
-        boolean sneak) {
+    private static MonitorClicks.Result monitorSneak(InventoryStore store, StorageMonitorState state,
+        TestInventory player, boolean sneak) {
         return MonitorClicks.withItem(store, state, player, 0, sneak);
     }
 
@@ -184,7 +196,8 @@ class MonitorClicksTest {
         TestInventory network = new TestInventory(27);
         TestInventory player = new TestInventory(36);
         player.put(0, stack(b, 4));
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(network));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(network));
         StorageMonitorState state = new StorageMonitorState();
         state.setWatched(stack(a, 1));
         MonitorClicks.Result blocked = MonitorClicks.withItem(store, state, player, 0, true);
@@ -207,7 +220,8 @@ class MonitorClicksTest {
         TestInventory player = new TestInventory(36);
         player.put(0, stack(a, 3));
         player.put(4, stack(a, 6));
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(network));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(network));
         StorageMonitorState state = new StorageMonitorState();
         state.setWatchedFluid(
             io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey
@@ -231,9 +245,12 @@ class MonitorClicksTest {
         TestInventory network = new TestInventory(27);
         TestInventory player = new TestInventory(36);
         player.put(0, tagged);
-        InventoryStore store = new InventoryStore(Collections.<net.minecraft.inventory.IInventory>singletonList(network));
+        InventoryStore store = new InventoryStore(
+            Collections.<net.minecraft.inventory.IInventory>singletonList(network));
         StorageMonitorState state = new StorageMonitorState();
-        assertTrue(MonitorClicks.withItem(store, state, player, 0, false).isChanged());
+        assertTrue(
+            MonitorClicks.withItem(store, state, player, 0, false)
+                .isChanged());
         ItemKey key = ItemKey.of(tagged);
         assertEquals(4L, store.count(key));
         ItemStack simulated = store.extract(key, 1, true);

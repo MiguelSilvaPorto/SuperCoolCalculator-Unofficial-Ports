@@ -59,14 +59,22 @@ class MonitorWallsTest {
         MonitorWalls.Wall wall = walls.get(0);
         assertEquals(2, wall.width());
         assertEquals(2, wall.height());
-        assertEquals(0, wall.master()
-            .x());
-        assertEquals(1, wall.master()
-            .y());
-        assertEquals(0, wall.master()
-            .z());
-        assertEquals(4, wall.members()
-            .size());
+        assertEquals(
+            0,
+            wall.master()
+                .x());
+        assertEquals(
+            1,
+            wall.master()
+                .y());
+        assertEquals(
+            0,
+            wall.master()
+                .z());
+        assertEquals(
+            4,
+            wall.members()
+                .size());
         assertTrue(wall.isMaster(0, 1, 0, -1));
 
         MonitorCell topLeft = new MonitorCell(0, 1, 0, -1, MonitorKind.STORAGE, 2);
@@ -93,10 +101,14 @@ class MonitorWallsTest {
         MonitorWalls.Wall wall = walls.get(0);
         assertEquals(2, wall.width());
         assertEquals(2, wall.height());
-        assertEquals(0, wall.master()
-            .x());
-        assertEquals(1, wall.master()
-            .y());
+        assertEquals(
+            0,
+            wall.master()
+                .x());
+        assertEquals(
+            1,
+            wall.master()
+                .y());
     }
 
     @Test
@@ -118,10 +130,14 @@ class MonitorWallsTest {
                 .size();
         }
         assertEquals(9, total);
-        assertEquals(8, walls.get(0)
-            .width());
-        assertEquals(1, walls.get(1)
-            .width());
+        assertEquals(
+            8,
+            walls.get(0)
+                .width());
+        assertEquals(
+            1,
+            walls.get(1)
+                .width());
     }
 
     @Test
@@ -135,15 +151,22 @@ class MonitorWallsTest {
         MonitorCell start = new MonitorCell(0, 0, 0, 1, MonitorKind.STORAGE, 1);
         List<MonitorCell> component = MonitorWalls.flood(start, grid);
         assertEquals(4, component.size());
-        MonitorWalls.Wall wall = MonitorWalls.pack(start, component).get(0);
+        MonitorWalls.Wall wall = MonitorWalls.pack(start, component)
+            .get(0);
         assertEquals(2, wall.width());
         assertEquals(2, wall.height());
-        assertEquals(0, wall.master()
-            .x());
-        assertEquals(1, wall.master()
-            .z());
-        assertEquals(1, wall.master()
-            .side());
+        assertEquals(
+            0,
+            wall.master()
+                .x());
+        assertEquals(
+            1,
+            wall.master()
+                .z());
+        assertEquals(
+            1,
+            wall.master()
+                .side());
     }
 
     @Test
@@ -154,13 +177,18 @@ class MonitorWallsTest {
         MonitorCell start = new MonitorCell(0, 0, 0, -1, MonitorKind.STORAGE, 2);
         List<MonitorCell> component = MonitorWalls.flood(start, grid);
         assertEquals(2, component.size());
-        MonitorWalls.Wall wall = MonitorWalls.pack(start, component).get(0);
+        MonitorWalls.Wall wall = MonitorWalls.pack(start, component)
+            .get(0);
         assertEquals(2, wall.width());
         assertEquals(1, wall.height());
-        assertEquals(0, wall.master()
-            .x());
-        assertEquals(-1, wall.master()
-            .side());
+        assertEquals(
+            0,
+            wall.master()
+                .x());
+        assertEquals(
+            -1,
+            wall.master()
+                .side());
         List<Integer> sides = new ArrayList<Integer>();
         for (MonitorCell cell : wall.members()) {
             sides.add(Integer.valueOf(cell.side()));

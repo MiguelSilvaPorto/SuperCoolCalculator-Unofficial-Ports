@@ -46,7 +46,8 @@ final class MonitorCalculator {
             TileEntityTransferCalculator calculator = (TileEntityTransferCalculator) tile;
             String key = sx + "," + sy + "," + sz;
             boolean busy = calculator.worker()
-                .isActive() || "working".equals(
+                .isActive()
+                || "working".equals(
                     calculator.worker()
                         .status());
             MonitorLoads.Load load = state.loads()
@@ -54,24 +55,11 @@ final class MonitorCalculator {
             seen.add(key);
             String status = MonitorLoads.status(busy, load);
             Block block = world.getBlock(sx, sy, sz);
-            String blockName = block == null ? ""
-                : String.valueOf(
-                    Block.blockRegistry.getNameForObject(block));
+            String blockName = block == null ? "" : String.valueOf(Block.blockRegistry.getNameForObject(block));
             SccTier tier = calculator.tier();
             String tierId = tier == null ? "basic" : tier.id();
             lines.add(
-                blockName + "|"
-                    + tierId
-                    + "|"
-                    + status
-                    + "|"
-                    + load.percent()
-                    + "|0|0||"
-                    + sx
-                    + ","
-                    + sy
-                    + ","
-                    + sz);
+                blockName + "|" + tierId + "|" + status + "|" + load.percent() + "|0|0||" + sx + "," + sy + "," + sz);
         }
         state.loads()
             .retain(seen);

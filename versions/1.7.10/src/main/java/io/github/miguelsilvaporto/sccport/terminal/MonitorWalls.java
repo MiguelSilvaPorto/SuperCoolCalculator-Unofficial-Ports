@@ -211,15 +211,7 @@ public final class MonitorWalls {
                 continue;
             }
             walls.add(
-                new Wall(
-                    master,
-                    width,
-                    height,
-                    facing,
-                    kind,
-                    rightDir,
-                    upDir,
-                    Collections.unmodifiableList(members)));
+                new Wall(master, width, height, facing, kind, rightDir, upDir, Collections.unmodifiableList(members)));
         }
         return walls;
     }
@@ -311,12 +303,12 @@ public final class MonitorWalls {
             return;
         }
         Wall wall = of(world, cell);
-        if (wall == null || !wall.isMaster(cell) || wall.width == 1 && wall.height == 1
+        if (wall == null || !wall.isMaster(cell)
+            || wall.width == 1 && wall.height == 1
             || wall.kind == MonitorKind.CRAFTING) {
             return;
         }
-        long wallKey = (((((long) wall.master.x() * 31L + wall.width) * 31L + wall.height) * 31L
-            + wall.facing()) * 31L)
+        long wallKey = (((((long) wall.master.x() * 31L + wall.width) * 31L + wall.height) * 31L + wall.facing()) * 31L)
             + wall.master.side()
             + 2L;
         List<Object[]> members = new ArrayList<Object[]>(wall.members.size());
@@ -382,8 +374,10 @@ public final class MonitorWalls {
                 }
                 int count = entry.getValue()[0];
                 int best = counts.get(chosenTag)[0];
-                if (count > best || count == best && oldest.get(entry.getKey()).wallSync().stamp
-                    < oldest.get(chosenTag).wallSync().stamp) {
+                if (count > best || count == best && oldest.get(entry.getKey())
+                    .wallSync().stamp
+                    < oldest.get(chosenTag)
+                        .wallSync().stamp) {
                     chosenTag = entry.getKey();
                 }
             }

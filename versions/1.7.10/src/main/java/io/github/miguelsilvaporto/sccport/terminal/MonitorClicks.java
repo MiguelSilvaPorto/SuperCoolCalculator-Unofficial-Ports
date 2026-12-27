@@ -169,7 +169,9 @@ public final class MonitorClicks {
     /** Right click with an item in the hand: store the stack (or all matching stacks when sneaking). */
     public static Result withItem(ItemStore storage, StorageMonitorState state, IInventory playerInventory,
         int heldSlot, boolean sneaking) {
-        if (state == null || playerInventory == null || heldSlot < 0 || heldSlot >= playerInventory.getSizeInventory()) {
+        if (state == null || playerInventory == null
+            || heldSlot < 0
+            || heldSlot >= playerInventory.getSizeInventory()) {
             return result(false, Sound.NONE, null);
         }
         ItemStack held = normalize(playerInventory.getStackInSlot(heldSlot));
@@ -236,7 +238,11 @@ public final class MonitorClicks {
             if (watchChanged) {
                 MonitorSync.note(state);
             }
-            return result(watchChanged, Sound.NONE, watchChanged ? null : "scc.msg.monitor.full", watchChanged ? null : name);
+            return result(
+                watchChanged,
+                Sound.NONE,
+                watchChanged ? null : "scc.msg.monitor.full",
+                watchChanged ? null : name);
         }
         int before = held.stackSize;
         ItemStack remainder = storage == null ? held.copy() : storage.insert(held.copy(), false);

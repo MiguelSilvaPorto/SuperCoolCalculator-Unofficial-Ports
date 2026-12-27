@@ -8,8 +8,6 @@ package io.github.miguelsilvaporto.sccport.terminal;
 
 import java.util.Objects;
 
-import net.minecraft.world.World;
-
 /** Position, host side (-1 standalone or 0..5 cable side), kind and outward facing of one monitor. */
 public final class MonitorCell {
 
@@ -78,13 +76,22 @@ public final class MonitorCell {
             return false;
         }
         MonitorCell other = (MonitorCell) obj;
-        return x == other.x && y == other.y && z == other.z && side == other.side && facing == other.facing
+        return x == other.x && y == other.y
+            && z == other.z
+            && side == other.side
+            && facing == other.facing
             && kind == other.kind;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(Integer.valueOf(x), Integer.valueOf(y), Integer.valueOf(z), Integer.valueOf(side), kind, Integer.valueOf(facing));
+        return Objects.hash(
+            Integer.valueOf(x),
+            Integer.valueOf(y),
+            Integer.valueOf(z),
+            Integer.valueOf(side),
+            kind,
+            Integer.valueOf(facing));
     }
 
     @Override

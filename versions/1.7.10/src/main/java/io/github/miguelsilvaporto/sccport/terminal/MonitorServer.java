@@ -90,7 +90,8 @@ public final class MonitorServer {
             state.syncRetry--;
             return;
         }
-        boolean sent = MonitorSync.flush(world, x, y, z, side, MonitorKind.STORAGE, state.displayTag(), state.syncTracker());
+        boolean sent = MonitorSync
+            .flush(world, x, y, z, side, MonitorKind.STORAGE, state.displayTag(), state.syncTracker());
         state.syncRetry = sent ? 0 : SYNC_RETRY_TICKS;
     }
 

@@ -16,33 +16,53 @@ class MonitorCalculatorTest {
 
     @Test
     void reportLinesAreParsedAndSortedByLoad() {
-        String report = "scc_unofficial:transfer_calculator|basic|busy|90|0|0||1,2,3\n"
-            + "!void|chest|4|5,6,7\n"
+        String report = "scc_unofficial:transfer_calculator|basic|busy|90|0|0||1,2,3\n" + "!void|chest|4|5,6,7\n"
             + "scc_unofficial:transfer_calculator|advanced|cold|120|2|9||-4,5,-6\n"
             + "garbage\n"
             + "scc_unofficial:transfer_calculator|singularity|idle|5|0|0||7,8,9";
         List<CalculatorMonitorReport.Entry> entries = CalculatorMonitorReport.parse(report);
         assertEquals(3, entries.size());
-        assertEquals("cold", entries.get(0)
-            .status());
-        assertEquals(100, entries.get(0)
-            .load(), "loads are clamped to 0..100");
-        assertEquals("advanced", entries.get(0)
-            .tier());
-        assertEquals(2, entries.get(0)
-            .busySlots());
-        assertEquals(9, entries.get(0)
-            .capacity());
-        assertEquals("-4,5,-6", entries.get(0)
-            .where());
-        assertEquals("busy", entries.get(1)
-            .status());
-        assertEquals(90, entries.get(1)
-            .load());
-        assertEquals("1,2,3", entries.get(1)
-            .where());
-        assertEquals(5, entries.get(2)
-            .load());
+        assertEquals(
+            "cold",
+            entries.get(0)
+                .status());
+        assertEquals(
+            100,
+            entries.get(0)
+                .load(),
+            "loads are clamped to 0..100");
+        assertEquals(
+            "advanced",
+            entries.get(0)
+                .tier());
+        assertEquals(
+            2,
+            entries.get(0)
+                .busySlots());
+        assertEquals(
+            9,
+            entries.get(0)
+                .capacity());
+        assertEquals(
+            "-4,5,-6",
+            entries.get(0)
+                .where());
+        assertEquals(
+            "busy",
+            entries.get(1)
+                .status());
+        assertEquals(
+            90,
+            entries.get(1)
+                .load());
+        assertEquals(
+            "1,2,3",
+            entries.get(1)
+                .where());
+        assertEquals(
+            5,
+            entries.get(2)
+                .load());
         assertTrue(
             CalculatorMonitorReport.parse(null)
                 .isEmpty());
@@ -83,8 +103,9 @@ class MonitorCalculatorTest {
         other.readFromNBT(display);
         assertEquals(state.report(), other.report());
         assertEquals(3, other.slot());
-        assertFalse(other.syncTracker()
-            .isDirty());
+        assertFalse(
+            other.syncTracker()
+                .isDirty());
     }
 
     @Test

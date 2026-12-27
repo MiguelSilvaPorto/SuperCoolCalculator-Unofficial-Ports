@@ -81,17 +81,8 @@ public final class MonitorBlockRenderer implements ISimpleBlockRenderingHandler 
 
     private static void drawMonitor(Tessellator tessellator, double x, double y, double z, int facing,
         BlockMonitor monitor, int brightness, boolean shaded) {
-        BlockModelRenderer.drawBox(
-            tessellator,
-            x,
-            y,
-            z,
-            PLATE,
-            PLATE_UV,
-            icons(monitor.monitorKind()),
-            facing,
-            shaded,
-            brightness);
+        BlockModelRenderer
+            .drawBox(tessellator, x, y, z, PLATE, PLATE_UV, icons(monitor.monitorKind()), facing, shaded, brightness);
         BlockModelRenderer.drawBox(tessellator, x, y, z, NECK, NECK_UV, cableIcons(), facing, shaded, brightness);
     }
 

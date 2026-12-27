@@ -70,13 +70,6 @@ class MonitorSyncTest {
         assertTrue(MonitorReach.canSee(0, 0, 0, 0.5D, 0.5D, 32.0D));
         assertFalse(MonitorReach.canSee(0, 0, 0, 0.5D, 0.5D, 32.6D));
         assertFalse(MonitorReach.canSee(0, 0, 0, 100.0D, 0.5D, 0.5D));
-        assertTrue(
-            MonitorReach.canSee(
-                10,
-                20,
-                30,
-                10.5D + 30.0D,
-                20.5D,
-                30.5D));
+        assertTrue(MonitorReach.canSee(10, 20, 30, 10.5D + 30.0D, 20.5D, 30.5D));
     }
 }

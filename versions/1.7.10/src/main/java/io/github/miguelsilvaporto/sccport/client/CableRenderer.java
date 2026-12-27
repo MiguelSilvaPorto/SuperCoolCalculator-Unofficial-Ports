@@ -96,15 +96,7 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             }
             TerminalPanelState panel = panels[side];
             if (panel.monitor()) {
-                drawModel(
-                    x,
-                    y,
-                    z,
-                    MONITOR_PLATE_BOX,
-                    MONITOR_PLATE_UV,
-                    monitorIcons(panel.monitorKind()),
-                    side,
-                    true);
+                drawModel(x, y, z, MONITOR_PLATE_BOX, MONITOR_PLATE_UV, monitorIcons(panel.monitorKind()), side, true);
                 if (hasCable) {
                     drawModel(x, y, z, MONITOR_NECK_BOX, MONITOR_NECK_UV, cableIcons, side, true);
                 }

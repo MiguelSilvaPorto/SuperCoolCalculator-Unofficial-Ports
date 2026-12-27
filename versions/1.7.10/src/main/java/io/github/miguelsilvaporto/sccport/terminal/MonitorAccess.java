@@ -10,7 +10,6 @@ import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
-import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 
 /** Finds monitor cells and their state in the world without ever loading a chunk. */
@@ -102,7 +101,8 @@ public final class MonitorAccess {
     }
 
     public static StorageMonitorState storageState(World world, MonitorCell cell) {
-        if (world == null || cell == null || cell.kind() != MonitorKind.STORAGE
+        if (world == null || cell == null
+            || cell.kind() != MonitorKind.STORAGE
             || !world.blockExists(cell.x(), cell.y(), cell.z())) {
             return null;
         }
@@ -119,7 +119,8 @@ public final class MonitorAccess {
     }
 
     public static CalculatorMonitorState calculatorState(World world, MonitorCell cell) {
-        if (world == null || cell == null || cell.kind() != MonitorKind.CALCULATOR
+        if (world == null || cell == null
+            || cell.kind() != MonitorKind.CALCULATOR
             || !world.blockExists(cell.x(), cell.y(), cell.z())) {
             return null;
         }

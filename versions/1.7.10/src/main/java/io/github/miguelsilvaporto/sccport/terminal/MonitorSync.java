@@ -48,8 +48,8 @@ public final class MonitorSync {
         return result == null ? Collections.<EntityPlayerMP>emptyList() : result;
     }
 
-    public static boolean flush(World world, int x, int y, int z, int side, MonitorKind kind,
-        NBTTagCompound display, MonitorSyncTracker tracker) {
+    public static boolean flush(World world, int x, int y, int z, int side, MonitorKind kind, NBTTagCompound display,
+        MonitorSyncTracker tracker) {
         if (world == null || world.isRemote || display == null || tracker == null || kind == null) {
             return false;
         }
@@ -76,7 +76,8 @@ public final class MonitorSync {
             return false;
         }
         NBTTagCompound display = state.displayTag();
-        state.syncTracker().note(display);
+        state.syncTracker()
+            .note(display);
         return flush(world, x, y, z, side, kind, display, state.syncTracker());
     }
 
@@ -86,20 +87,23 @@ public final class MonitorSync {
             return false;
         }
         NBTTagCompound display = state.displayTag();
-        state.syncTracker().note(display);
+        state.syncTracker()
+            .note(display);
         return flush(world, x, y, z, side, kind, display, state.syncTracker());
     }
 
     /** Marks a state dirty after a click; the sender decides when it is really sent. */
     public static void note(StorageMonitorState state) {
         if (state != null) {
-            state.syncTracker().note(state.displayTag());
+            state.syncTracker()
+                .note(state.displayTag());
         }
     }
 
     public static void note(CalculatorMonitorState state) {
         if (state != null) {
-            state.syncTracker().note(state.displayTag());
+            state.syncTracker()
+                .note(state.displayTag());
         }
     }
 }

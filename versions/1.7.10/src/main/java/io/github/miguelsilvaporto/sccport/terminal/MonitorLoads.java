@@ -65,7 +65,8 @@ public final class MonitorLoads {
     }
 
     public void retain(Set<String> keys) {
-        loads.keySet().retainAll(keys);
+        loads.keySet()
+            .retainAll(keys);
     }
 
     public void clear() {
