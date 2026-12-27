@@ -66,6 +66,7 @@ public class InventoryMachineTarget implements MachineTarget {
     private ToolsCheck toolsCheck;
     protected final ForgeDirection fluidSide;
     private int fuelSlot = -1;
+    private boolean recognised = true;
     private ISidedInventory sidedInventory;
     private int[] inputFaces;
     private int[] outputFaces;
@@ -112,6 +113,17 @@ public class InventoryMachineTarget implements MachineTarget {
     public InventoryMachineTarget strictSlots(boolean value) {
         this.checkSlotValidity = value;
         return this;
+    }
+
+    /** Marks a chest or a machine this mod knows nothing about. */
+    public InventoryMachineTarget unrecognised() {
+        this.recognised = false;
+        return this;
+    }
+
+    @Override
+    public boolean recognised() {
+        return recognised;
     }
 
     public InventoryMachineTarget fuelSlot(int slot) {

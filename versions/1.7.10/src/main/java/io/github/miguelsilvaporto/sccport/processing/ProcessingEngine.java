@@ -333,6 +333,12 @@ public final class ProcessingEngine {
         }
     }
 
+    /** The machine this task works in, also after a restart when it has not been found again yet. */
+    public String reservedMachineId() {
+        String id = machineId();
+        return !isActive() ? "" : id.isEmpty() ? restoredMachineId : id;
+    }
+
     public boolean hasMachine() {
         return machine != null;
     }
@@ -423,9 +429,7 @@ public final class ProcessingEngine {
         outputFlushedUnits = 0L;
         pendingMainUnits = 0L;
         runOutputTaken = 0L;
-        pendingReturns.clear();
         placedThisRun.clear();
-        pendingFluidReturns.clear();
         placedFluidsThisRun.clear();
         ownedInputs.clear();
         ownedFluids.clear();
@@ -492,7 +496,7 @@ public final class ProcessingEngine {
         return true;
     }
 
-    /** Drops the finished state so the window shows Idle again. */
+    /** Drops the finished state so the window shows Idle again. What still has to go back to storage is kept. */
     public void reset() {
         if (phase != Phase.IDLE) {
             return;
@@ -515,9 +519,7 @@ public final class ProcessingEngine {
         outputFlushedUnits = 0L;
         pendingMainUnits = 0L;
         runOutputTaken = 0L;
-        pendingReturns.clear();
         placedThisRun.clear();
-        pendingFluidReturns.clear();
         placedFluidsThisRun.clear();
         ownedInputs.clear();
         ownedFluids.clear();
@@ -659,7 +661,7 @@ public final class ProcessingEngine {
      * task, a busy/running machine or a machine owned by another calculator is never touched.
      */
     private void tickIdleOffers(List<Offer> offers) {
-        if (offers == null || offers.isEmpty()) {
+        if (offers == null || offers.isEmpty() || !flushPending()) {
             return;
         }
         for (Offer offer : offers) {
@@ -678,11 +680,12 @@ public final class ProcessingEngine {
             if (current == null) {
                 continue;
             }
+            boolean known = safeRecognised(target);
             boolean moved = false;
-            if (current.autoPull()) {
+            if (known ? current.autoPull() : current.pullsFromAny()) {
                 moved |= pullIdleOutputs(target);
             }
-            if (current.autoDrain()) {
+            if (known ? current.autoDrain() : current.drainsFromAny()) {
                 moved |= drainIdleFluids(target);
             }
             if (moved && (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty())) {
@@ -3154,6 +3157,14 @@ public final class ProcessingEngine {
             return target.busy();
         } catch (Throwable ignored) {
             return true;
+        }
+    }
+
+    private boolean safeRecognised(MachineTarget target) {
+        try {
+            return target.recognised();
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 

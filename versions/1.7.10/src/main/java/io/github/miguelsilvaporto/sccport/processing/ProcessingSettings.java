@@ -78,6 +78,12 @@ public final class ProcessingSettings {
 
     private boolean autoPull = true;
     private boolean autoDrain = false;
+    /**
+     * Pull and Drain did nothing when idle in earlier versions, and Pull was on in every calculator. Chests and
+     * unknown machines are therefore only emptied after the player switched the button on himself.
+     */
+    private boolean pullAny = false;
+    private boolean drainAny = false;
     private int batchMultiplier = 1;
     private int priority = 0;
     private LockMode lockMode = LockMode.RESULT;
@@ -96,6 +102,12 @@ public final class ProcessingSettings {
 
     public void setAutoPull(boolean value) {
         autoPull = value;
+        pullAny = value;
+    }
+
+    /** True when an idle calculator also empties inventories that are no machine it knows. */
+    public boolean pullsFromAny() {
+        return autoPull && pullAny;
     }
 
     public boolean autoDrain() {
@@ -104,6 +116,12 @@ public final class ProcessingSettings {
 
     public void setAutoDrain(boolean value) {
         autoDrain = value;
+        drainAny = value;
+    }
+
+    /** The same as {@link #pullsFromAny()} for the tanks. */
+    public boolean drainsFromAny() {
+        return autoDrain && drainAny;
     }
 
     public int batchMultiplier() {
@@ -240,7 +258,9 @@ public final class ProcessingSettings {
 
     public void reset() {
         autoPull = true;
+        pullAny = false;
         autoDrain = false;
+        drainAny = false;
         batchMultiplier = 1;
         priority = 0;
         lockMode = LockMode.RESULT;
@@ -261,7 +281,8 @@ public final class ProcessingSettings {
     }
 
     public boolean isDefault() {
-        return autoPull && !autoDrain
+        return autoPull && !pullAny
+            && !autoDrain
             && batchMultiplier == 1
             && priority == 0
             && lockMode == LockMode.RESULT
@@ -287,6 +308,8 @@ public final class ProcessingSettings {
         }
         tag.setBoolean("autoPull", autoPull);
         tag.setBoolean("autoDrain", autoDrain);
+        tag.setBoolean("pullAny", pullsFromAny());
+        tag.setBoolean("drainAny", drainsFromAny());
         tag.setInteger("batch", batchMultiplier);
         tag.setInteger("priority", priority);
         tag.setString("lockMode", lockMode.id());
@@ -311,6 +334,8 @@ public final class ProcessingSettings {
         if (tag.hasKey("autoDrain")) {
             autoDrain = tag.getBoolean("autoDrain");
         }
+        pullAny = tag.getBoolean("pullAny");
+        drainAny = tag.getBoolean("drainAny");
         if (tag.hasKey("batch")) {
             setBatchMultiplier(tag.getInteger("batch"));
         }

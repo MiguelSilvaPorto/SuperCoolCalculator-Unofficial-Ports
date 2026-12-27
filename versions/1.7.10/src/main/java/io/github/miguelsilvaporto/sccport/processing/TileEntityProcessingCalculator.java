@@ -355,7 +355,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
                     inventory,
                     inputs,
                     new int[0],
-                    new int[] { size - 1 });
+                    new int[] { size - 1 }).unrecognised();
             } else {
                 ForgeDirection side = ForgeDirection.getOrientation(facing())
                     .getOpposite();
@@ -706,7 +706,8 @@ public class TileEntityProcessingCalculator extends TileEntity {
     }
 
     private void tickIdle() {
-        if (!settings.autoPull() && !settings.autoDrain()) {
+        boolean waiting = engine.pendingReturns();
+        if (!settings.autoPull() && !settings.autoDrain() && !waiting) {
             return;
         }
         if (idleCooldown > 0) {
@@ -715,7 +716,11 @@ public class TileEntityProcessingCalculator extends TileEntity {
         }
         idleCooldown = 19;
         try {
-            if (!worldObj.blockExists(targetX(), targetY(), targetZ())) {
+            if (waiting && engine.flushPending()) {
+                markDirty();
+            }
+            if (!worldObj.blockExists(targetX(), targetY(), targetZ())
+                || heldByAnother(targetX(), targetY(), targetZ())) {
                 return;
             }
             MachineTarget front = machineInFront();
@@ -731,6 +736,37 @@ public class TileEntityProcessingCalculator extends TileEntity {
         }
     }
 
+    /**
+     * True while a task or an order still has its work in the machine in front. Claims only live in memory, so
+     * after a restart this looks at the saved tasks themselves. A neighbour that is not loaded may have one.
+     */
+    private boolean heldByAnother(int tx, int ty, int tz) {
+        for (ForgeDirection direction : ForgeDirection.VALID_DIRECTIONS) {
+            int x = tx + direction.offsetX;
+            int y = ty + direction.offsetY;
+            int z = tz + direction.offsetZ;
+            if (x == xCoord && y == yCoord && z == zCoord || y < 0 || y > 255) {
+                continue;
+            }
+            if (!worldObj.blockExists(x, y, z)) {
+                return true;
+            }
+            TileEntity tile = worldObj.getTileEntity(x, y, z);
+            if (tile instanceof TileEntityProcessingCalculator) {
+                TileEntityProcessingCalculator other = (TileEntityProcessingCalculator) tile;
+                if (!other.engine.reservedMachineId()
+                    .isEmpty() && other.faces(tx, ty, tz)) {
+                    return true;
+                }
+            }
+        }
+        return ProcessingOrders.holdsMachine(worldObj, tx, ty, tz);
+    }
+
+    boolean faces(int x, int y, int z) {
+        return targetX() == x && targetY() == y && targetZ() == z;
+    }
+
     private void syncActiveState() {
         if (worldObj != null && !worldObj.isRemote) {
             Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
@@ -743,7 +779,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
 
     /** Called by the block before it is removed: cancel and return what can be returned now. */
     public void onBroken() {
-        if (!engine.isActive()) {
+        if (!engine.isActive() && !engine.pendingReturns()) {
             return;
         }
         engine.cancel();
@@ -830,6 +866,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         }
         tag.setInteger("activeSlot", activeSlot);
         if (engine.isActive() || engine.recipe() != null
+            || engine.pendingReturns()
             || engine.foreignReport() != null && !engine.foreignReport()
                 .isEmpty()) {
             tag.setTag("engine", engine.writeToNBT());

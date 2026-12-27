@@ -105,18 +105,20 @@ public final class MachineTargets {
             if (size >= 2) {
                 String type = typeFor(blockName, meta);
                 if (inventory instanceof ISidedInventory) {
-                    return SidedMachineTarget.wrap(tile, id, type, (ISidedInventory) inventory, size, side);
+                    return SidedMachineTarget.wrap(tile, id, type, (ISidedInventory) inventory, size, side)
+                        .unrecognised();
                 }
                 int[] inputs = new int[size - 1];
                 for (int i = 0; i < inputs.length; i++) {
                     inputs[i] = i;
                 }
                 int[] outputs = new int[] { size - 1 };
-                return new InventoryMachineTarget(tile, id, type, inventory, inputs, new int[0], outputs, side);
+                return new InventoryMachineTarget(tile, id, type, inventory, inputs, new int[0], outputs, side)
+                    .unrecognised();
             }
         }
         if (tile instanceof IFluidHandler) {
-            return new FluidOnlyMachineTarget(tile, id, typeFor(blockName, meta), side);
+            return new FluidOnlyMachineTarget(tile, id, typeFor(blockName, meta), side).unrecognised();
         }
         return null;
     }

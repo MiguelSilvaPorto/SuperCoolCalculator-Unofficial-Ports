@@ -269,6 +269,14 @@ public interface MachineTarget {
     void release(Object owner);
 
     /**
+     * True for a machine this mod knows, whose finished results may be collected without being asked. False
+     * for a chest or an unknown machine, where the same slot may hold what the player put there.
+     */
+    default boolean recognised() {
+        return true;
+    }
+
+    /**
      * Whether items still visible on an unavailable target may be taken back. Real tile
      * entities that were removed already dropped their contents, so taking them again would
      * duplicate items; invented/world-free targets admit salvage (report 182 / rule 4).

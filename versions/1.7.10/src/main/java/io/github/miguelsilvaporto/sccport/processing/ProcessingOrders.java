@@ -15,6 +15,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
@@ -246,6 +247,44 @@ public final class ProcessingOrders {
             data.markDirty();
         }
         return changed;
+    }
+
+    /**
+     * True when an order has its work in the machine at this place, also when it has not been there again
+     * since the restart. Loads no chunk: a calculator that is not loaded counts as still facing the machine.
+     */
+    public static boolean holdsMachine(World world, int x, int y, int z) {
+        for (ProcessingOrderJob job : jobs(world)) {
+            int[] at = calculatorOf(
+                job.engine()
+                    .reservedMachineId());
+            if (at == null || Math.abs(at[0] - x) + Math.abs(at[1] - y) + Math.abs(at[2] - z) != 1) {
+                continue;
+            }
+            if (!world.blockExists(at[0], at[1], at[2])) {
+                return true;
+            }
+            TileEntity tile = world.getTileEntity(at[0], at[1], at[2]);
+            if (tile instanceof TileEntityProcessingCalculator
+                && ((TileEntityProcessingCalculator) tile).faces(x, y, z)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Reads the place out of "calculator:x,y,z:block", the id a calculator gives to the machine it faces. */
+    private static int[] calculatorOf(String machineId) {
+        String[] parts = machineId.split(":", 3);
+        String[] place = parts.length < 2 || !"calculator".equals(parts[0]) ? new String[0] : parts[1].split(",");
+        if (place.length != 3) {
+            return null;
+        }
+        try {
+            return new int[] { Integer.parseInt(place[0]), Integer.parseInt(place[1]), Integer.parseInt(place[2]) };
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     public static List<ProcessingOrderJob> jobs(World world) {

@@ -1154,13 +1154,17 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         autoPullButton.selected(shown.autoPull());
         autoPullButton.describe(
             tr("scc_processing.gui.auto_pull"),
-            tr(shown.autoPull() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+            tr(
+                shown.pullsFromAny() ? "scc_processing.gui.on"
+                    : shown.autoPull() ? "scc_processing.gui.on.known" : "scc_processing.gui.off"),
             tr("scc_processing.gui.auto_pull.tip"));
         autoDrainButton.active(hasSettings);
         autoDrainButton.selected(shown.autoDrain());
         autoDrainButton.describe(
             tr("scc_processing.gui.auto_drain"),
-            tr(shown.autoDrain() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
+            tr(
+                shown.drainsFromAny() ? "scc_processing.gui.on"
+                    : shown.autoDrain() ? "scc_processing.gui.on.known" : "scc_processing.gui.off"),
             tr("scc_processing.gui.auto_drain.tip"));
         lockButton.icon(lockIcon(shown.lockMode()));
         lockButton.active(hasSettings);
