@@ -70,11 +70,21 @@ Code adapted (header in each file):
 - client/screen/WindowFade.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/WindowFade.java
 - client/screen/SccContainerScreen.java (window chrome, rail, grip, fade, tooltip, title shrink,
-  header dragging, pin glyph and button rules)
+  header dragging, pin glyph, GUI-scale grip and button rules)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccContainerScreen.java
-- client/screen/SccWindows.java (window position offsets, pinning and reset)
+- client/screen/SccWindows.java (window position offsets, pinning, GUI scale and reset)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccContainerScreen.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+- client/screen/SccGuiScale.java (fitting scale, wanted scale, save/restore of GUI scale)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGuiScale.java
+- client/SccClientEvents.java (tickWindowScale applying and restoring the window scale)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccWindowEvents.java
+- client/screen/NetworkTerminalScreen.java (window-scale rail entry and Ctrl + grip sizing)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
+- client/screen/SccGui.java (scale glyph)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java
+- network/TerminalMenu.java (rows and columns in PlayerPersisted)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPlayerData.java
 - client/PinStore.java, client/screen/PinRow.java (pinned item order, limits, view and row rules;
   job/order/autocrafting pins left out)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPins.java
@@ -142,5 +152,8 @@ versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang and pt_
 The terminal recipe follows data/scc/recipe/terminal.json (iron, glass pane, redstone, diamond).
 - number format helpers of client/screen/SccGui.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalNumbers.java
-- client/screen/SccGui.java (pin_big glyph)
+- client/screen/SccGui.java (pin_big and scale glyphs)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java
+- assets/scc/lang/en_us.json and pt_br.json (window size, window scale and terminal scale texts)
+  -> versions/1.7.10/src/main/resources/assets/scc_window/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_window/lang/pt_BR.lang

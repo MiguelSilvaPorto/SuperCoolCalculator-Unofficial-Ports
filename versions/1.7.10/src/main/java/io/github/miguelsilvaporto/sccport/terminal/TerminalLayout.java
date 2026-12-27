@@ -106,6 +106,62 @@ public final class TerminalLayout {
         return clampColumns(DEFAULT_COLUMNS + extra);
     }
 
+    /** Rows after dragging the grip: one row per 18 px, clamped to the rows that fit the screen. */
+    public static int resizedRows(int fromRows, int deltaRows, int screenHeight) {
+        return Math.max(MIN_ROWS, Math.min(maxRowsForScreen(screenHeight), fromRows + deltaRows));
+    }
+
+    /** Columns after dragging the grip: one column per 18 px, clamped to the columns that fit the screen. */
+    public static int resizedColumns(int fromColumns, int deltaColumns, int screenWidth) {
+        return Math.max(MIN_COLUMNS, Math.min(maxColumnsForScreen(screenWidth), fromColumns + deltaColumns));
+    }
+
+    /** Width of NEI's right item panel for a screen and a GUI window, as NEI 2.x lays it out. */
+    public static int neiPanelWidth(int screenWidth, int windowWidth) {
+        int maxWidth = (screenWidth - 176) / 2 - 4;
+        int freeSpace = (screenWidth - windowWidth) / 2 - 4;
+        int width = Math.max(0, Math.min(freeSpace, maxWidth));
+        return Math.max(18, width / 18 * 18);
+    }
+
+    /** Width of NEI's left bookmark panel ([G] slice), as NEI 2.x lays it out. */
+    public static int neiBookmarkWidth(int screenWidth, int windowWidth) {
+        int maxWidth = (screenWidth - 176) / 2 - 4;
+        int freeSpace = (screenWidth - windowWidth) / 2 - 4;
+        int inner = Math.min(freeSpace, maxWidth) - 7;
+        return Math.max(18, Math.max(0, inner) / 18 * 18) + 7;
+    }
+
+    /** True when a window overlaps the right NEI item panel. */
+    public static boolean overlapsNeiRightPanel(int guiLeft, int guiTop, int windowWidth, int windowHeight,
+        int screenWidth, int screenHeight) {
+        int panel = neiPanelWidth(screenWidth, windowWidth);
+        return overlaps(
+            guiLeft,
+            guiTop,
+            windowWidth,
+            windowHeight,
+            screenWidth - panel - 2,
+            2,
+            panel,
+            Math.max(1, screenHeight - 4));
+    }
+
+    /** True when a window overlaps the left NEI bookmark panel. */
+    public static boolean overlapsNeiLeftPanel(int guiLeft, int guiTop, int windowWidth, int windowHeight,
+        int screenWidth, int screenHeight) {
+        int panel = neiBookmarkWidth(screenWidth, windowWidth);
+        return overlaps(guiLeft, guiTop, windowWidth, windowHeight, 2, 2, panel, Math.max(1, screenHeight - 4));
+    }
+
+    /** Axis-aligned rectangle overlap; touching edges do not overlap. */
+    public static boolean overlaps(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh) {
+        if (aw <= 0 || ah <= 0 || bw <= 0 || bh <= 0) {
+            return false;
+        }
+        return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    }
+
     /** Centred window position of the original layout. */
     public static int windowCenterX(int windowWidth, int screenWidth) {
         return (screenWidth - windowWidth) / 2;

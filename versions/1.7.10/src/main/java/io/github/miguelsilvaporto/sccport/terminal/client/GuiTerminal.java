@@ -103,6 +103,7 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private boolean lastSearchDirty;
     private boolean openSound;
     private boolean closeSound;
+    private boolean initialized;
 
     private boolean resizing;
     private int resizeFromRows;
@@ -156,7 +157,10 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     @Override
     public void initGui() {
         super.initGui();
-        searchField.blur();
+        if (!initialized) {
+            initialized = true;
+            searchField.blur();
+        }
         if (!openSound) {
             openSound = true;
             SccSounds.terminalOpen();
@@ -172,6 +176,16 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     @Override
     protected int leftGutter() {
         return -RAIL_X;
+    }
+
+    @Override
+    protected boolean ownGrip() {
+        return true;
+    }
+
+    @Override
+    protected boolean modalOpen() {
+        return categoryMenu.isOpen() || filterWindow.isOpen() || bar.isOpen();
     }
 
     @Override
@@ -584,6 +598,20 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             .selected(preferences.isSounds())
             .help(I18n.format("scc.gui.terminal.sound.tip"))
             .keepOpen());
+        final int storedScale = preferences.getWindowGuiScale(windowKey());
+        entries.add(TerminalBar.entry("scale", "scale", I18n.format("scc.gui.terminal.bar.scale"), new Runnable() {
+
+            @Override
+            public void run() {
+                int next = SccGuiScale.nextStoredScale(preferences.getWindowGuiScale(windowKey()), SccGuiScale.max());
+                preferences.setWindowGuiScale(windowKey(), next);
+                TerminalClientConfig.save();
+            }
+        })
+            .state(storedScale <= 0 ? I18n.format("scc.gui.terminal.bar.scale.auto") : "x" + storedScale)
+            .selected(storedScale > 0)
+            .help(I18n.format("scc.gui.terminal.bar.scale.tip"))
+            .keepOpen());
         entries.add(TerminalBar.reserved("jobs"));
         bar.layout(
             entries,
@@ -697,12 +725,12 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     private int fitRows() {
         int fit = TerminalLayout.maxRowsForScreen(this.height);
-        return Math.max(minRows(), Math.min(maxRows(), Math.max(rows(), fit)));
+        return Math.max(minRows(), Math.min(maxRows(), fit));
     }
 
     private int fitCols() {
         int fit = TerminalLayout.maxColumnsForScreen(this.width);
-        return Math.max(minCols(), Math.min(maxCols(), Math.max(cols(), fit)));
+        return Math.max(minCols(), Math.min(maxCols(), fit));
     }
 
     private void beginResize(int mouseX, int mouseY) {
@@ -718,8 +746,8 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private void updateResize(int mouseX, int mouseY) {
         int deltaRows = (int) Math.round((mouseY - resizeY) / 18.0D);
         int deltaCols = (int) Math.round((mouseX - resizeX) / 18.0D);
-        resizeWantRows = Math.max(minRows(), Math.min(fitRows(), resizeFromRows + deltaRows));
-        resizeWantCols = Math.max(minCols(), Math.min(fitCols(), resizeFromCols + deltaCols));
+        resizeWantRows = Math.min(fitRows(), TerminalLayout.resizedRows(resizeFromRows, deltaRows, this.height));
+        resizeWantCols = Math.min(fitCols(), TerminalLayout.resizedColumns(resizeFromCols, deltaCols, this.width));
     }
 
     private void finishResize() {
@@ -767,8 +795,12 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         if (handleWindowChromeClick(mouseX, mouseY, mouseButton)) {
             return;
         }
-        if (mouseButton == 0 && overGrip(mouseX, mouseY)) {
-            beginResize(mouseX, mouseY);
+        if (mouseButton == 0 && slotUnderMouse(mouseX, mouseY) == null && overGrip(mouseX, mouseY)) {
+            if (GuiScreen.isCtrlKeyDown()) {
+                beginSizing(mouseX, mouseY);
+            } else {
+                beginResize(mouseX, mouseY);
+            }
             return;
         }
         if (overSearch) {
@@ -830,17 +862,28 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         boolean outside = mouseX < guiLeft || mouseY < guiTop || mouseX >= guiLeft + xSize || mouseY >= guiTop + ySize;
         if (outside && mc.thePlayer.inventory.getItemStack() != null) {
             super.mouseClicked(mouseX, mouseY, mouseButton);
+            return;
+        }
+        if (outside) {
+            NeiWindowGap.mouseClicked(this, mouseX, mouseY, mouseButton);
         }
     }
 
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
         if (resizing) {
-            updateResize(mouseX, mouseY);
+            if (clickedMouseButton == 0) {
+                updateResize(mouseX, mouseY);
+            }
             return;
         }
         if (draggingScrollbar) {
-            scrollToMouse(mouseY);
+            if (clickedMouseButton == 0) {
+                scrollToMouse(mouseY);
+            }
+            return;
+        }
+        if (dragSizing(mouseX, mouseY, clickedMouseButton)) {
             return;
         }
         if (dragWindow(mouseX, mouseY, clickedMouseButton)) {
@@ -852,15 +895,18 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     @Override
     protected void mouseMovedOrUp(int mouseX, int mouseY, int state) {
         if (resizing) {
-            if (state != -1) {
+            if (state == 0) {
                 finishResize();
             }
             return;
         }
         if (draggingScrollbar) {
-            if (state != -1) {
+            if (state == 0) {
                 draggingScrollbar = false;
             }
+            return;
+        }
+        if (releaseSizing(state)) {
             return;
         }
         if (releaseWindowDrag(mouseX, mouseY, state)) {
@@ -1019,8 +1065,17 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     private void drawGrip(int mouseX, int mouseY) {
-        renderGripDots(resizing || overGrip(mouseX, mouseY));
-        if (resizing) {
+        boolean scaleSizing = isSizing();
+        renderGripDots(resizing || scaleSizing || !modalOpen() && overGrip(mouseX, mouseY));
+        if (scaleSizing) {
+            float factor = (float) sizeWant() / Math.max(1, SccGuiScale.current());
+            renderSizePreview(
+                guiLeft,
+                guiTop,
+                Math.round(xSize * factor),
+                Math.round(ySize * factor),
+                "x" + sizeWant());
+        } else if (resizing) {
             renderSizePreview(
                 guiLeft,
                 guiTop,
@@ -1068,14 +1123,22 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             }
             return;
         }
-        if (resizing) {
-            return;
-        }
-        if (drawWindowChromeTooltip(mouseX, mouseY)) {
+        if (resizing || isSizing()) {
             return;
         }
         if (overGrip(mouseX, mouseY)) {
-            drawTooltip(Collections.singletonList(I18n.format("scc.gui.terminal.resize.tip")), mouseX, mouseY);
+            if (GuiScreen.isCtrlKeyDown()) {
+                drawTooltip(
+                    Collections.singletonList(
+                        I18n.format(
+                            "scc.gui.window.size",
+                            Integer.valueOf(SccGuiScale.current()),
+                            Integer.valueOf(SccGuiScale.max()))),
+                    mouseX,
+                    mouseY);
+            } else {
+                drawTooltip(Collections.singletonList(I18n.format("scc.gui.terminal.resize.tip")), mouseX, mouseY);
+            }
             return;
         }
         List<String> barTip = bar.tooltipLines(mouseX, mouseY);

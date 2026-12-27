@@ -35,6 +35,7 @@ public final class TerminalPreferences {
     private static final String KEY_PINNED_ITEMS = "pinnedItems";
     private static final String KEY_WINDOW_POS = "windowPos";
     private static final String KEY_WINDOW_PINNED = "windowPinned";
+    private static final String KEY_WINDOW_GUI = "windowGui";
 
     private TerminalSearch.SortMode sortMode = TerminalSearch.SortMode.COUNT;
     private TerminalCategory category = TerminalCategory.ALL;
@@ -49,6 +50,7 @@ public final class TerminalPreferences {
     private List<String> pinnedItems = new ArrayList<String>();
     private Map<String, String> windowPos = new LinkedHashMap<String, String>();
     private List<String> windowPinned = new ArrayList<String>();
+    private Map<String, Integer> windowGui = new LinkedHashMap<String, Integer>();
 
     /** Default bar of the original 1.7.3 terminal. */
     public static List<String> defaultPinnedBar() {
@@ -194,6 +196,27 @@ public final class TerminalPreferences {
         }
         windowPos.remove(windowKey);
         windowPinned.remove(windowKey);
+        windowGui.remove(windowKey);
+    }
+
+    /** Saved GUI scale for this window key; 0 means as set by the player. */
+    public int getWindowGuiScale(String windowKey) {
+        if (windowKey == null || windowKey.isEmpty()) {
+            return 0;
+        }
+        Integer scale = windowGui.get(windowKey);
+        return scale == null ? 0 : Math.max(0, scale.intValue());
+    }
+
+    public void setWindowGuiScale(String windowKey, int scale) {
+        if (windowKey == null || windowKey.isEmpty()) {
+            return;
+        }
+        if (scale <= 0) {
+            windowGui.remove(windowKey);
+        } else {
+            windowGui.put(windowKey, Integer.valueOf(scale));
+        }
     }
 
     /** Pinned button ids in their resolved order; the default is used until it is changed. */
@@ -247,6 +270,7 @@ public final class TerminalPreferences {
         pinnedItems = normalizeEncodedList(splitComma(properties.getProperty(KEY_PINNED_ITEMS)), TerminalPins.MAX);
         windowPos = decodeWindowPos(properties.getProperty(KEY_WINDOW_POS));
         windowPinned = normalizeTextList(splitComma(properties.getProperty(KEY_WINDOW_PINNED)), Integer.MAX_VALUE);
+        windowGui = decodeWindowGui(properties.getProperty(KEY_WINDOW_GUI));
         String pinned = properties.getProperty(KEY_PINNED_BAR);
         if (pinned == null) {
             pinnedBar = null;
@@ -280,6 +304,7 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_PINNED_ITEMS, joinList(pinnedItems));
         properties.setProperty(KEY_WINDOW_POS, encodeWindowPos());
         properties.setProperty(KEY_WINDOW_PINNED, joinList(windowPinned));
+        properties.setProperty(KEY_WINDOW_GUI, encodeWindowGui());
         if (pinnedBar != null) {
             StringBuilder builder = new StringBuilder();
             for (String id : pinnedBar) {
@@ -334,6 +359,7 @@ public final class TerminalPreferences {
         pinnedItems = new ArrayList<String>();
         windowPos = new LinkedHashMap<String, String>();
         windowPinned = new ArrayList<String>();
+        windowGui = new LinkedHashMap<String, Integer>();
     }
 
     private String encodeSearchHistory() {
@@ -391,6 +417,58 @@ public final class TerminalPreferences {
                 .append(entry.getValue());
         }
         return builder.toString();
+    }
+
+    private String encodeWindowGui() {
+        StringBuilder builder = new StringBuilder();
+        for (Map.Entry<String, Integer> entry : windowGui.entrySet()) {
+            if (entry.getKey() == null || entry.getKey()
+                .isEmpty()
+                || entry.getValue() == null
+                || entry.getValue()
+                    .intValue() <= 0) {
+                continue;
+            }
+            if (builder.length() > 0) {
+                builder.append(';');
+            }
+            builder.append(entry.getKey())
+                .append(':')
+                .append(
+                    entry.getValue()
+                        .intValue());
+        }
+        return builder.toString();
+    }
+
+    private static Map<String, Integer> decodeWindowGui(String raw) {
+        Map<String, Integer> result = new LinkedHashMap<String, Integer>();
+        if (raw == null) {
+            return result;
+        }
+        for (String token : raw.split(";", -1)) {
+            String trimmed = token.trim();
+            int colon = trimmed.indexOf(':');
+            if (colon <= 0 || colon == trimmed.length() - 1) {
+                continue;
+            }
+            String key = trimmed.substring(0, colon)
+                .trim();
+            String value = trimmed.substring(colon + 1)
+                .trim();
+            if (key.isEmpty()) {
+                continue;
+            }
+            try {
+                int scale = Integer.parseInt(value);
+                if (scale > 0) {
+                    result.put(key, Integer.valueOf(scale));
+                }
+            } catch (NumberFormatException ignored) {
+                // A broken scale entry is skipped instead of failing the whole file.
+            }
+        }
+        return result;
     }
 
     private static Map<String, String> decodeWindowPos(String raw) {

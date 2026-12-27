@@ -37,8 +37,6 @@ public final class ContainerTerminal extends Container {
     public static final int PLAYER_HOTBAR_Y = TerminalLayout.playerHotbarY(GRID_ROWS);
     public static final int SLOT_X = TerminalLayout.GRID_X;
     public static final int SLOT_STEP = TerminalLayout.CELL;
-    private static final String KEY_COLUMNS = "scc_unofficial_terminal_cols";
-    private static final String KEY_ROWS = "scc_unofficial_terminal_rows";
 
     /** At most two network checks per second while the screen is open. */
     public static final long POLL_INTERVAL_TICKS = 10L;
@@ -79,9 +77,9 @@ public final class ContainerTerminal extends Container {
         this.serverSide = serverSide;
         this.playerMain = new PlayerMainInventory(player.inventory);
         if (serverSide) {
-            this.columns = TerminalLayout
-                .clampColumns(readPersisted(player, KEY_COLUMNS, TerminalLayout.DEFAULT_COLUMNS));
-            this.rows = TerminalLayout.clampRows(readPersisted(player, KEY_ROWS, TerminalLayout.DEFAULT_ROWS));
+            int[] saved = TerminalPlayerData.readLayout(playerData(player));
+            this.columns = TerminalLayout.clampColumns(saved[0]);
+            this.rows = TerminalLayout.clampRows(saved[1]);
         }
         addPlayerSlots(player.inventory);
     }
@@ -160,16 +158,7 @@ public final class ContainerTerminal extends Container {
     public void applyLayoutFromClient(int requestedColumns, int requestedRows) {
         applyLayout(requestedColumns, requestedRows);
         if (serverSide && player != null) {
-            NBTTagCompound data = null;
-            try {
-                data = player.getEntityData();
-            } catch (Throwable ignored) {
-                // A fake player without persistent data still gets the layout for this session.
-            }
-            if (data != null) {
-                data.setInteger(KEY_COLUMNS, columns);
-                data.setInteger(KEY_ROWS, rows);
-            }
+            TerminalPlayerData.writeLayout(playerData(player), columns, rows);
             sendLayoutSync();
         }
     }
@@ -182,15 +171,15 @@ public final class ContainerTerminal extends Container {
         SccPort.network.sendTo(new TerminalLayoutSyncMessage(x, y, z, columns, rows), (EntityPlayerMP) player);
     }
 
-    private static int readPersisted(EntityPlayer player, String key, int fallback) {
+    private static NBTTagCompound playerData(EntityPlayer player) {
         if (player == null) {
-            return fallback;
+            return null;
         }
         try {
-            NBTTagCompound data = player.getEntityData();
-            return data != null && data.hasKey(key) ? data.getInteger(key) : fallback;
+            return player.getEntityData();
         } catch (Throwable ignored) {
-            return fallback;
+            // A fake player without persistent data still gets the layout for this session.
+            return null;
         }
     }
 
@@ -250,7 +239,7 @@ public final class ContainerTerminal extends Container {
         if (!serverSide || world == null || world.isRemote) {
             return;
         }
-        if (!layoutSent) {
+        if (!layoutSent || world.getTotalWorldTime() % 100L == 0L) {
             sendLayoutSync();
         }
         long now = world.getTotalWorldTime();

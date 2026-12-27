@@ -120,6 +120,7 @@ class TerminalPreferencesTest {
         preferences.setPinnedItems(pins);
         preferences.setWindowOffset("GuiTerminal", -12, 34);
         preferences.setWindowPinned("GuiTerminal", true);
+        preferences.setWindowGuiScale("GuiTerminal", 2);
         preferences.setWindowOffset("StorageConnector", 5, -6);
         preferences.setWindowPinned("StorageConnector", true);
 
@@ -139,6 +140,8 @@ class TerminalPreferencesTest {
         assertTrue(loaded.isWindowPinned("GuiTerminal"));
         assertEquals(-12, loaded.getWindowOffset("GuiTerminal")[0]);
         assertEquals(34, loaded.getWindowOffset("GuiTerminal")[1]);
+        assertEquals(2, loaded.getWindowGuiScale("GuiTerminal"));
+        assertEquals(0, loaded.getWindowGuiScale("Other"));
         assertTrue(loaded.isWindowPinned("StorageConnector"));
         assertEquals(5, loaded.getWindowOffset("StorageConnector")[0]);
         assertEquals(-6, loaded.getWindowOffset("StorageConnector")[1]);
@@ -147,12 +150,24 @@ class TerminalPreferencesTest {
         assertFalse(loaded.isWindowPinned("GuiTerminal"));
         assertEquals(0, loaded.getWindowOffset("GuiTerminal")[0]);
         assertEquals(0, loaded.getWindowOffset("GuiTerminal")[1]);
+        assertEquals(0, loaded.getWindowGuiScale("GuiTerminal"));
         assertTrue(loaded.isWindowPinned("StorageConnector"), "reset is per window");
         assertTrue(loaded.save(file));
         TerminalPreferences afterReset = new TerminalPreferences();
         assertTrue(afterReset.load(file));
         assertFalse(afterReset.isWindowPinned("GuiTerminal"));
+        assertEquals(0, afterReset.getWindowGuiScale("GuiTerminal"));
         assertTrue(afterReset.isWindowPinned("StorageConnector"));
+        assertEquals(0, preferences.getWindowGuiScale(null));
+        assertEquals(0, preferences.getWindowGuiScale(""));
+        preferences.setWindowGuiScale("GuiTerminal", 0);
+        assertEquals(0, preferences.getWindowGuiScale("GuiTerminal"));
+        preferences.setWindowGuiScale("GuiTerminal", -4);
+        assertEquals(0, preferences.getWindowGuiScale("GuiTerminal"));
+        preferences.setWindowGuiScale("GuiTerminal", 3);
+        preferences.setWindowGuiScale("Other", 4);
+        assertEquals(3, preferences.getWindowGuiScale("GuiTerminal"));
+        assertEquals(4, preferences.getWindowGuiScale("Other"));
     }
 
     @Test
@@ -162,9 +177,14 @@ class TerminalPreferencesTest {
             file,
             ("searchHistory=@@not-base64@@,aGVsbG8\n" + "pinnedItems=one,,two,one\n"
                 + "windowPos=GuiTerminal:notx,1;Other:4,5;Broken\n"
-                + "windowPinned=GuiTerminal,GuiTerminal\n").getBytes(StandardCharsets.UTF_8));
+                + "windowPinned=GuiTerminal,GuiTerminal\n"
+                + "windowGui=GuiTerminal:2;Other:many;Zero:0;Broken:;:-1\n").getBytes(StandardCharsets.UTF_8));
         TerminalPreferences preferences = new TerminalPreferences();
         assertTrue(preferences.load(file));
+        assertEquals(2, preferences.getWindowGuiScale("GuiTerminal"));
+        assertEquals(0, preferences.getWindowGuiScale("Other"));
+        assertEquals(0, preferences.getWindowGuiScale("Zero"));
+        assertEquals(0, preferences.getWindowGuiScale("Broken"));
         assertEquals(Arrays.asList("hello"), preferences.getSearchHistory());
         assertEquals(Arrays.asList("one", "two"), preferences.getPinnedItems());
         assertEquals(0, preferences.getWindowOffset("GuiTerminal")[0]);
@@ -173,6 +193,8 @@ class TerminalPreferencesTest {
         assertEquals(5, preferences.getWindowOffset("Other")[1]);
         assertTrue(preferences.isWindowPinned("GuiTerminal"));
         preferences.setWindowOffset("Other", 0, 0);
+        assertEquals(2, preferences.getWindowGuiScale("GuiTerminal"));
+        assertEquals(0, preferences.getWindowGuiScale("Other"));
         assertEquals(0, preferences.getWindowOffset("Other")[0]);
         assertEquals(0, preferences.getWindowOffset("Other")[1]);
         preferences.setSearchHistory(null);
