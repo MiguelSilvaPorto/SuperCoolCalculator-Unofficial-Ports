@@ -201,6 +201,28 @@ public class BlockVaultStorage extends BlockContainer implements Upgradable {
         return new ItemStack(this, 1, 0);
     }
 
+    /**
+     * Takes the drops while the tile entity still exists. Forge 1.7.10 removes the block and its
+     * tile entity before calling harvestBlock/getDrops, so waiting until then would drop an empty
+     * block and lose everything stored inside.
+     */
+    @Override
+    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
+        if (world != null && !world.isRemote) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            boolean creative = player != null && player.capabilities != null && player.capabilities.isCreativeMode;
+            if (!creative || tile instanceof TileEntityVaultStorage && !((TileEntityVaultStorage) tile).emptyStore()) {
+                dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
+            }
+        }
+        return super.removedByPlayer(world, player, x, y, z, willHarvest);
+    }
+
+    @Override
+    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
+        // removedByPlayer already dropped everything while the block entity was present.
+    }
+
     @Override
     public void onBlockAdded(World world, int x, int y, int z) {
         super.onBlockAdded(world, x, y, z);
