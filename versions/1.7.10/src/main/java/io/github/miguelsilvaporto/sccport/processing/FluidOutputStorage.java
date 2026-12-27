@@ -10,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
-import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
@@ -20,43 +19,54 @@ public final class FluidOutputStorage {
 
     private FluidOutputStorage() {}
 
-    /** Total fluid output per fluid key over all machine steps of {@code plan}. */
+    /**
+     * Room each fluid needs beyond what is stored now: the most there is at one time when the steps run one
+     * after the other. What a step uses is taken before its outputs come, so it frees room.
+     */
     public static Map<FluidKey, Long> requiredFluidStorage(CraftPlan plan) {
-        Map<FluidKey, Long> totals = new LinkedHashMap<FluidKey, Long>();
+        Map<FluidKey, Long> stored = new LinkedHashMap<FluidKey, Long>();
+        Map<FluidKey, Long> most = new LinkedHashMap<FluidKey, Long>();
         if (plan == null) {
-            return Collections.unmodifiableMap(totals);
+            return Collections.unmodifiableMap(most);
         }
         for (CraftStep step : plan.getSteps()) {
-            if (step == null || step.getRecipe() == null
-                || !step.getRecipe()
-                    .isMachineRecipe()) {
+            if (step == null || step.getRecipe() == null) {
                 continue;
             }
-            CraftRecipe recipe = step.getRecipe();
-            Map<FluidKey, Long> outputs = recipe.getFluidOutputs();
-            long times = Math.max(0L, step.getTimes());
-            if (outputs == null || outputs.isEmpty() || times <= 0L) {
+            for (Map.Entry<FluidKey, Long> used : step.getFluidUsed()
+                .entrySet()) {
+                change(stored, used.getKey(), -used.getValue());
+            }
+            if (!step.getRecipe()
+                .isMachineRecipe()) {
                 continue;
             }
-            for (Map.Entry<FluidKey, Long> entry : outputs.entrySet()) {
-                FluidKey fluid = entry.getKey();
-                Long perRun = entry.getValue();
-                if (fluid == null || perRun == null || perRun.longValue() <= 0L) {
-                    continue;
+            for (Map.Entry<FluidKey, Long> output : step.getRecipe()
+                .getFluidOutputs()
+                .entrySet()) {
+                long now = change(stored, output.getKey(), times(output.getValue(), step.getTimes()));
+                Long before = most.get(output.getKey());
+                if (now > 0L && (before == null || before < now)) {
+                    most.put(output.getKey(), now);
                 }
-                long total;
-                try {
-                    total = Math.multiplyExact(perRun.longValue(), times);
-                } catch (ArithmeticException overflow) {
-                    total = Long.MAX_VALUE;
-                }
-                Long current = totals.get(fluid);
-                long base = current == null ? 0L : current.longValue();
-                long sum = base > Long.MAX_VALUE - total ? Long.MAX_VALUE : base + total;
-                totals.put(fluid, Long.valueOf(sum));
             }
         }
-        return Collections.unmodifiableMap(totals);
+        return Collections.unmodifiableMap(most);
+    }
+
+    private static long change(Map<FluidKey, Long> stored, FluidKey fluid, long amount) {
+        Long before = stored.get(fluid);
+        long now = before == null ? amount : amount > 0L && before > Long.MAX_VALUE - amount ? Long.MAX_VALUE
+            : before + amount;
+        stored.put(fluid, now);
+        return now;
+    }
+
+    private static long times(long amount, long times) {
+        if (amount <= 0L || times <= 0L) {
+            return 0L;
+        }
+        return amount > Long.MAX_VALUE / times ? Long.MAX_VALUE : amount * times;
     }
 
     /** First fluid the storage cannot accept completely, or null when every output fits. */
