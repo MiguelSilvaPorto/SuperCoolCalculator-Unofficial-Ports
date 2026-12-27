@@ -57,6 +57,8 @@ public class ContainerTerminal extends Container {
 
     private long nextFullListTime;
     private boolean fullListWanted;
+    private boolean listCheckWanted;
+    private final RequestLimit requests = new RequestLimit();
 
     protected final EntityPlayer player;
     private final World world;
@@ -314,7 +316,7 @@ public class ContainerTerminal extends Container {
             syncFrom(NetworkCache.view(world, x, y, z), true);
         } else if (fullListWanted && now >= nextFullListTime) {
             sendFullList();
-        } else if (now - lastPollWorldTime >= POLL_INTERVAL_TICKS) {
+        } else if (listCheckWanted || now - lastPollWorldTime >= POLL_INTERVAL_TICKS) {
             lastPollWorldTime = now;
             syncFrom(NetworkCache.view(world, x, y, z), false);
         }
@@ -328,6 +330,19 @@ public class ContainerTerminal extends Container {
         initialized = true;
         lastPollWorldTime = world.getTotalWorldTime();
         syncFrom(network, false);
+    }
+
+    /** A click changed the network; the list goes out with the next tick, once for all clicks. */
+    public void networkTouched() {
+        listCheckWanted = true;
+    }
+
+    /**
+     * Counts a request of this player's window. Beyond the limit the request is dropped: a held key,
+     * an automatic clicker or a changed client can neither fill the tick nor a queue.
+     */
+    public boolean allowRequest() {
+        return world != null && requests.allow(world.getTotalWorldTime());
     }
 
     /** Forces a compressed full list, e.g. because the client noticed a gap. */
@@ -418,6 +433,7 @@ public class ContainerTerminal extends Container {
     }
 
     private void syncFrom(NetworkView network, boolean forceFull) {
+        listCheckWanted = false;
         if (!(player instanceof EntityPlayerMP)) {
             return;
         }

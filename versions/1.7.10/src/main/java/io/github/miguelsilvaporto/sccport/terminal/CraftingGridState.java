@@ -174,7 +174,7 @@ public final class CraftingGridState {
     /**
      * Replaces the nine grid stacks in one change notification: the revision only rises when at
      * least one slot really changed. Used by the batch and budgeted crafting loops so a tick of
-     * work produces one client sync instead of one per slot.
+     * work produces one client sync instead of one per slot. The stacks are taken over, not copied.
      */
     public boolean replaceGrid(ItemStack[] stacks) {
         boolean changed = false;
@@ -183,7 +183,7 @@ public final class CraftingGridState {
             ItemStack current = normalize(grid[i]);
             if (!sameContent(current, next)) {
                 changed = true;
-                grid[i] = next == null ? null : next.copy();
+                grid[i] = next;
             }
         }
         if (changed) {

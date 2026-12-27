@@ -11,6 +11,7 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingDrops;
 
 /** Server side handler for a NEI recipe transfer into the shared crafting grid. */
 public final class CraftingTransferHandler implements IMessageHandler<CraftingTransferMessage, IMessage> {
@@ -29,18 +30,12 @@ public final class CraftingTransferHandler implements IMessageHandler<CraftingTr
             if (!container.isServerSide() || !container.matches(message.getX(), message.getY(), message.getZ())) {
                 return null;
             }
-            if (!container.canInteractWith(player)) {
+            if (!container.allowRequest() || !container.canInteractWith(player)) {
                 return null;
             }
             List<ItemStack> dropped = container.handleRecipeTransfer(message.getTargets());
-            if (dropped != null) {
-                for (ItemStack stack : dropped) {
-                    if (stack != null && stack.getItem() != null && stack.stackSize > 0) {
-                        if (!player.inventory.addItemStackToInventory(stack.copy())) {
-                            player.dropPlayerItemWithRandomChoice(stack.copy(), false);
-                        }
-                    }
-                }
+            for (ItemStack stack : dropped) {
+                CraftingDrops.giveOrDrop(player, stack);
             }
             player.updateHeldItem();
         } catch (RuntimeException e) {

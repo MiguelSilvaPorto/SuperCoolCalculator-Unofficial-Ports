@@ -1400,8 +1400,7 @@ public final class OrderServer {
         if (player.openContainer instanceof ContainerTerminal) {
             ContainerTerminal open = (ContainerTerminal) player.openContainer;
             if (open.isServerSide() && open.getX() == x && open.getY() == y && open.getZ() == z) {
-                open.onNetworkChanged(network);
-                open.detectAndSendChanges();
+                open.networkTouched();
             }
         }
     }

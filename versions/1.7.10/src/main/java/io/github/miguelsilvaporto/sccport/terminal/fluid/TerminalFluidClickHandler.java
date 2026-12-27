@@ -40,7 +40,7 @@ public final class TerminalFluidClickHandler implements IMessageHandler<Terminal
                 || container.getZ() != message.getZ()) {
                 return null;
             }
-            if (!container.canInteractWith(player)) {
+            if (!container.allowRequest() || !container.canInteractWith(player)) {
                 return null;
             }
             if (!message.isWellFormed(TerminalFluidCodec.REGISTRY)) {
@@ -98,9 +98,8 @@ public final class TerminalFluidClickHandler implements IMessageHandler<Terminal
                 TerminalSounds.itemTaken(player);
             }
             if (outcome.isChanged()) {
-                container.onNetworkChanged(network);
+                container.networkTouched();
             }
-            container.detectAndSendChanges();
             player.updateHeldItem();
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Ignoring invalid terminal fluid click", e);

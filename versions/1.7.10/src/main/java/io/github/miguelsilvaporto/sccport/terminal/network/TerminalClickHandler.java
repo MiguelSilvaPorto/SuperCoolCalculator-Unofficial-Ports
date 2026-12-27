@@ -42,7 +42,7 @@ public final class TerminalClickHandler implements IMessageHandler<TerminalClick
                 || container.getZ() != message.getZ()) {
                 return null;
             }
-            if (!container.canInteractWith(player)) {
+            if (!container.allowRequest() || !container.canInteractWith(player)) {
                 return null;
             }
             int area = message.getArea();
@@ -83,8 +83,7 @@ public final class TerminalClickHandler implements IMessageHandler<TerminalClick
             } else if (outcome.getSound() == TerminalClicks.Sound.TAKEN) {
                 TerminalSounds.itemTaken(player);
             }
-            container.onNetworkChanged(network);
-            container.detectAndSendChanges();
+            container.networkTouched();
             player.updateHeldItem();
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Ignoring invalid terminal click", e);
