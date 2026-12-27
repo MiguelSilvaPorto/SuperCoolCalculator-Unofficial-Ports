@@ -36,6 +36,12 @@ public class TerminalClientProxy extends TerminalCommonProxy {
     @Override
     public void preInit() {
         super.preInit();
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient.register(
+            io.github.miguelsilvaporto.sccport.wireless.WirelessItems.WIRELESS_TERMINAL,
+            "item/wireless_terminal");
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient.register(
+            io.github.miguelsilvaporto.sccport.wireless.WirelessItems.WIRELESS_CRAFTING_TERMINAL,
+            "item/wireless_crafting_terminal");
         int panelId = RenderingRegistry.getNextAvailableRenderId();
         BlockTerminalPanel.renderId = panelId;
         RenderingRegistry.registerBlockHandler(new TerminalPanelRenderer(panelId));
