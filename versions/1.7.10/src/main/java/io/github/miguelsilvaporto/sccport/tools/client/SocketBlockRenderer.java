@@ -38,6 +38,11 @@ public final class SocketBlockRenderer implements ISimpleBlockRenderingHandler {
     private static final double[][] RIM_UV_W = BlockModelRenderer.defaultUvs(RIM_W);
     private static final double[][] RIM_UV_E = BlockModelRenderer.defaultUvs(RIM_E);
 
+    private static final double[][] PILLAR_UV_1 = BlockModelRenderer.defaultUvs(PILLAR_1);
+    private static final double[][] PILLAR_UV_2 = BlockModelRenderer.defaultUvs(PILLAR_2);
+    private static final double[][] PILLAR_UV_3 = BlockModelRenderer.defaultUvs(PILLAR_3);
+    private static final double[][] PILLAR_UV_4 = BlockModelRenderer.defaultUvs(PILLAR_4);
+
     private final int renderId;
 
     public SocketBlockRenderer(int renderId) {
@@ -90,10 +95,10 @@ public final class SocketBlockRenderer implements ISimpleBlockRenderingHandler {
         IIcon[] baseIcons = { bottom, floor, side, side, side, side };
         BlockModelRenderer.drawBox(tessellator, ox, oy, oz, BASE, BASE_UV, baseIcons, 0, shaded, brightness);
         IIcon[] pillarIcons = { null, null, pillar, pillar, pillar, pillar };
-        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, PILLAR_1, BASE_UV, pillarIcons, 0, shaded, brightness);
-        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, PILLAR_2, BASE_UV, pillarIcons, 0, shaded, brightness);
-        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, PILLAR_3, BASE_UV, pillarIcons, 0, shaded, brightness);
-        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, PILLAR_4, BASE_UV, pillarIcons, 0, shaded, brightness);
+        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, PILLAR_1, PILLAR_UV_1, pillarIcons, 0, shaded, brightness);
+        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, PILLAR_2, PILLAR_UV_2, pillarIcons, 0, shaded, brightness);
+        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, PILLAR_3, PILLAR_UV_3, pillarIcons, 0, shaded, brightness);
+        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, PILLAR_4, PILLAR_UV_4, pillarIcons, 0, shaded, brightness);
         IIcon[] rimIcons = { side, top, side, side, side, side };
         BlockModelRenderer.drawBox(tessellator, ox, oy, oz, RIM_N, RIM_UV_N, rimIcons, 0, shaded, brightness);
         BlockModelRenderer.drawBox(tessellator, ox, oy, oz, RIM_S, RIM_UV_S, rimIcons, 0, shaded, brightness);

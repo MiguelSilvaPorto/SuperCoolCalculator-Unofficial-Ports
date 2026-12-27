@@ -365,12 +365,7 @@ public final class NeiRecipePages {
                     "anvil:stellar_pocket:slots_" + toSize,
                     "stellar_pocket",
                     Arrays.asList(
-                        new NeiPage.Slot(
-                            "scc:stellar_pocket",
-                            pocket,
-                            null,
-                            Collections.singletonList(fromPocket),
-                            1),
+                        new NeiPage.Slot("scc:stellar_pocket", pocket, null, Collections.singletonList(fromPocket), 1),
                         stackSlot("scc:star_shard", shard),
                         stackSlot("scc:stellar_steel_ingot", ingot)),
                     toPocket,

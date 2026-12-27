@@ -34,6 +34,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSearch;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSearchField;
+import io.github.miguelsilvaporto.sccport.terminal.client.NeiLookup;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
@@ -42,7 +43,6 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidAmount;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidCodec;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidNames;
-import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidSearch;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidDrawer;
 import io.github.miguelsilvaporto.sccport.tools.ScannerRefreshMessage;
 import io.github.miguelsilvaporto.sccport.tools.ScannerViewMessage;
@@ -206,7 +206,10 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
                 TerminalFluidKey key = fluid.getKey();
                 String name = TerminalFluidNames.nameOf(key);
                 String mod = TerminalFluidNames.modIdOf(key);
-                String registry = key.getFluid() == null ? "" : String.valueOf(key.getFluid().getName());
+                String registry = key.getFluid() == null ? ""
+                    : String.valueOf(
+                        key.getFluid()
+                            .getName());
                 all.add(new Entry(key, fluid.getAmount(), name, mod, registry));
             }
         } catch (RuntimeException ignored) {
@@ -222,9 +225,13 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
             if (entry.fluid()) {
                 String combined = entry.name + " " + entry.registry;
                 matches = TerminalSearch.matches(combined, entry.modId, query);
-                if (!matches && query != null && !query.trim().isEmpty()) {
+                if (!matches && query != null
+                    && !query.trim()
+                        .isEmpty()) {
                     matches = combined.toLowerCase(Locale.ROOT)
-                        .contains(query.trim().toLowerCase(Locale.ROOT));
+                        .contains(
+                            query.trim()
+                                .toLowerCase(Locale.ROOT));
                 }
             } else {
                 matches = TerminalSearch.matches(entry.item, query);
@@ -240,7 +247,7 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
                 return compareEntries(first, second, sort);
             }
         });
-        scroll = Math.max(0, Math.min(scroll, maxScroll()));
+        scroll = Math.max(0, Math.min(scroll, scrollMax()));
     }
 
     public static int compareEntries(Entry first, Entry second, TerminalSearch.SortMode mode) {
@@ -281,13 +288,6 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
             return byCount;
         }
         return first.name.compareToIgnoreCase(second.name);
-    }
-
-    public static int sortIndexForMouse(double mouseX, double mouseY, float cx, float cy, float wedge, int first,
-        int count) {
-        double dx = mouseX - cx;
-        double dy = mouseY - cy;
-        return GuiPocketWheel.slotAt(dx, dy, wedge, first, count);
     }
 
     private int maxScrollFor(int size) {
@@ -440,7 +440,9 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
         int searchTextW = SEARCH_W - 8;
         if (search.showsHint()) {
             fontRendererObj.drawString(
-                fontRendererObj.trimStringToWidth(StatCollector.translateToLocal("scc.gui.scanner.search"), searchTextW),
+                fontRendererObj.trimStringToWidth(
+                    StatCollector.translateToLocal("gui.scc_unofficial.terminal.search"),
+                    searchTextW),
                 searchTextX,
                 searchTextY,
                 SccGui.HINT_TEXT);
@@ -459,10 +461,8 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
             }
         }
 
-        String summary = StatCollector.translateToLocalFormatted(
-            "scc.gui.scanner.summary",
-            SccGui.num(kinds),
-            SccGui.num(totalItems));
+        String summary = StatCollector
+            .translateToLocalFormatted("scc.gui.scanner.summary", SccGui.num(kinds), SccGui.num(totalItems));
         SccGui.clippedText(fontRendererObj, summary, PAD, 36, PANEL_W - PAD * 2, SccGui.MUTED);
 
         int visibleStart = scroll * COLS;
@@ -478,8 +478,7 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
             int y = HEADER + row * CELL;
             Entry entry = shown.get(index);
             if (entry.fluid()) {
-                TerminalFluidDrawer.INSTANCE
-                    .drawSlot(fontRendererObj, entry.fluid, entry.count, x + 1, y + 1);
+                TerminalFluidDrawer.INSTANCE.drawSlot(fontRendererObj, entry.fluid, entry.count, x + 1, y + 1);
             } else {
                 drawItem(entry.item, x + 1, y + 1);
                 if (entry.count > 1L) {
@@ -536,9 +535,13 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
         }
         if (overSearch(mouseX, mouseY)) {
             List<String> help = new ArrayList<String>();
-            help.add(EnumChatFormatting.WHITE + StatCollector.translateToLocal("scc.gui.terminal.search.tip"));
-            for (int i = 1; i <= 8; i++) {
-                help.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.gui.terminal.search.tip" + i));
+            help.add(
+                EnumChatFormatting.WHITE + StatCollector.translateToLocal("gui.scc_unofficial.terminal.search.tip"));
+            // What the search of this port understands, the same lines as in the terminal.
+            for (String line : new String[] { "tip1", "tip2", "tip7", "tip8" }) {
+                help.add(
+                    EnumChatFormatting.GRAY
+                        + StatCollector.translateToLocal("gui.scc_unofficial.terminal.search." + line));
             }
             SccGui.tooltip(fontRendererObj, help, mouseX, mouseY, width, height);
             return;
@@ -551,7 +554,9 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
         if (entry.fluid()) {
             lines.add(EnumChatFormatting.WHITE + entry.name);
             lines.add(
-                EnumChatFormatting.GRAY + SccGui.num(entry.count) + " mB  (" + SccGui.num(entry.count / 1000L)
+                EnumChatFormatting.GRAY + SccGui.num(entry.count)
+                    + " mB  ("
+                    + SccGui.num(entry.count / 1000L)
                     + " x bucket)");
         } else {
             ItemStack stack = entry.item;
@@ -614,9 +619,7 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
     }
 
     private void closeWindow() {
-        if (mc != null) {
-            mc.displayGuiScreen(null);
-        }
+        mc.thePlayer.closeScreen();
     }
 
     @Override
@@ -626,9 +629,16 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
                 closeWindow();
                 return;
             }
-            if (mc != null && mc.gameSettings != null
-                && keyCode == mc.gameSettings.keyBindInventory.getKeyCode()) {
+            if (mc != null && mc.gameSettings != null && keyCode == mc.gameSettings.keyBindInventory.getKeyCode()) {
                 closeWindow();
+                return;
+            }
+        }
+        if (!search.isFocused() && !GuiScreen.isCtrlKeyDown()) {
+            int mouseX = Mouse.getX() * width / Math.max(1, mc.displayWidth);
+            int mouseY = height - Mouse.getY() * height / Math.max(1, mc.displayHeight) - 1;
+            Entry entry = hoveredEntry(mouseX, mouseY);
+            if (entry != null && !entry.fluid() && NeiLookup.open(entry.item)) {
                 return;
             }
         }
@@ -657,8 +667,7 @@ public final class GuiScanner extends SccContainerScreen<ToolsMenu> {
         }
         ticks++;
         if (ticks % REFRESH_TICKS == 0) {
-            ToolsNetwork
-                .sendToServer(new ScannerRefreshMessage(posX, posY, posZ, side, face));
+            ToolsNetwork.sendToServer(new ScannerRefreshMessage(posX, posY, posZ, side, face));
         }
     }
 

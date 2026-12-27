@@ -21,9 +21,7 @@ final class SocketCoFh {
     }
 
     static void registerTileEntities() {
-        GameRegistry.registerTileEntity(
-            TileEntityEnergizingSocketCoFh.class,
-            ToolsMod.MODID + ":energizing_socket_rf");
+        GameRegistry.registerTileEntity(TileEntityEnergizingSocketCoFh.class, ToolsMod.MODID + ":energizing_socket_rf");
     }
 
     static SocketEnergyTarget targetAbove(World world, int x, int y, int z) {

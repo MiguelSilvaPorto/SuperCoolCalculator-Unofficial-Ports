@@ -86,11 +86,8 @@ public final class ToolsClientProxy extends ToolsCommonProxy {
             return null;
         }
         if (id == ToolsGuiHandler.GUI_POCKET) {
-            ItemStack pocket = StellarPocket.pocketForContainer(player, x);
-            if (pocket == null) {
-                return null;
-            }
-            return new GuiPocket(new ContainerPocket(player.inventory, pocket, x));
+            // The size comes from the server: a window of another size would show items in wrong slots.
+            return new GuiPocket(new ContainerPocket(player.inventory, y, x), StellarPocket.pocketAt(player, x));
         }
         if (id == ToolsGuiHandler.GUI_SOCKET) {
             TileEntity tile = world.getTileEntity(x, y, z);
@@ -98,13 +95,7 @@ public final class ToolsClientProxy extends ToolsCommonProxy {
                 return null;
             }
             return new GuiEnergizingSocket(
-                new ContainerEnergizingSocket(
-                    player.inventory,
-                    (TileEntityEnergizingSocket) tile,
-                    world,
-                    x,
-                    y,
-                    z));
+                new ContainerEnergizingSocket(player.inventory, (TileEntityEnergizingSocket) tile, world, x, y, z));
         }
         return null;
     }

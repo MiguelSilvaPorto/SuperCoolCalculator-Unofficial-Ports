@@ -18,17 +18,19 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.tools.ContainerPocket;
-import io.github.miguelsilvaporto.sccport.tools.StellarPocket;
 
 /** 178-pixel wide pocket window; title is the pocket's hover name, locked slot and slot hint. */
 @SideOnly(Side.CLIENT)
 public final class GuiPocket extends SccContainerScreen<ContainerPocket> {
 
     private final ContainerPocket pocketContainer;
+    private final String title;
 
-    public GuiPocket(ContainerPocket container) {
+    public GuiPocket(ContainerPocket container, ItemStack pocket) {
         super(container);
         this.pocketContainer = container;
+        this.title = pocket == null ? StatCollector.translateToLocal("item.stellar_pocket.name")
+            : pocket.getDisplayName();
         this.xSize = ContainerPocket.WIDTH;
         this.ySize = ContainerPocket.height(container.size());
         this.titleLabelX = ContainerPocket.PAD;
@@ -37,15 +39,7 @@ public final class GuiPocket extends SccContainerScreen<ContainerPocket> {
 
     @Override
     protected String windowTitle() {
-        ItemStack pocket = pocketContainer.pocket();
-        if (pocket == null) {
-            return StatCollector.translateToLocal("item.stellar_pocket.name");
-        }
-        try {
-            return pocket.getDisplayName();
-        } catch (Throwable ignored) {
-            return StatCollector.translateToLocal("item.stellar_pocket.name");
-        }
+        return title;
     }
 
     @Override
@@ -68,11 +62,9 @@ public final class GuiPocket extends SccContainerScreen<ContainerPocket> {
             return;
         }
         Slot slot = slotUnderMouse(mouseX, mouseY);
-        if (slot != null && !slot.getHasStack() && slot.slotNumber >= 0
-            && slot.slotNumber < pocketContainer.size()) {
+        if (slot != null && !slot.getHasStack() && slot.slotNumber >= 0 && slot.slotNumber < pocketContainer.size()) {
             drawTooltip(
-                Collections.singletonList(
-                    EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.pocket.slot")),
+                Collections.singletonList(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.pocket.slot")),
                 mouseX,
                 mouseY);
         }

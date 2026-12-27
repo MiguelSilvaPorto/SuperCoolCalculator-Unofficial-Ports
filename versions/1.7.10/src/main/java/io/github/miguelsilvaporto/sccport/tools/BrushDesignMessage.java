@@ -4,8 +4,8 @@
  */
 package io.github.miguelsilvaporto.sccport.tools;
 
-import io.netty.buffer.ByteBuf;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import io.netty.buffer.ByteBuf;
 
 /** Selects the design stored on the held brush. */
 public final class BrushDesignMessage implements IMessage {

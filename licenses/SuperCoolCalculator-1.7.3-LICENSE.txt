@@ -1189,6 +1189,7 @@ Stellar Pocket, Portable Scanner, Design Brush and Energizing Socket (pocket-sca
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ItemStellarPocket.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/PocketInventory.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ContainerPocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/EntityStellarPocket.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/GuiPocket.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/GuiPocketWheel.java
 - de/scc/calculator/network/PortableScannerItem.java, ScannerContents.java,
@@ -1222,7 +1223,7 @@ Stellar Pocket, Portable Scanner, Design Brush and Energizing Socket (pocket-sca
 Assets copied (renamed to the port namespaces):
 - x/assets/scc/textures/item/design_brush.png    -> assets/scc_unofficial/textures/items/design_brush.png and assets/scc_tools/textures/items/design_brush.png
 - x/assets/scc/textures/item/portable_scanner.png -> assets/scc_unofficial/textures/items/portable_scanner.png and assets/scc_tools/textures/items/portable_scanner.png
-- x/assets/scc/textures/item/stellar_pocket.png  -> assets/scc_unofficial/textures/items/stellar_pocket.png and assets/scc_tools/textures/items/stellar_pocket.png
+- x/assets/scc/textures/item/stellar_pocket.png  -> assets/scc_tools/textures/items/stellar_pocket.png
 - x/assets/scc/textures/block/energizing_socket_{side,top,bottom,pillar,floor}.png
   -> versions/1.7.10/src/main/resources/assets/scc_tools/textures/blocks/
 - x/assets/scc/models/item/design_brush.json, portable_scanner.json

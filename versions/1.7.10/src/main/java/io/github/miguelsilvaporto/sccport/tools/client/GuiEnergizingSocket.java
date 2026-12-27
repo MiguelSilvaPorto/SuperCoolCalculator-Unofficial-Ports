@@ -14,6 +14,7 @@ import net.minecraft.util.StatCollector;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
@@ -89,23 +90,25 @@ public final class GuiEnergizingSocket extends SccContainerScreen<ContainerEnerg
         for (int i = 0; i < 60; i++) {
             double angle = spin + i * Math.PI * 2.0 / 60.0;
             if (!(Math.sin(angle) >= 0.0D)) {
-                StarFx.px(cx + (int) Math.round(Math.cos(angle) * 14.0D), cy + (int) Math.round(Math.sin(angle) * 4.0D), ringColor);
+                StarFx.px(
+                    cx + (int) Math.round(Math.cos(angle) * 14.0D),
+                    cy + (int) Math.round(Math.sin(angle) * 4.0D),
+                    ringColor);
             }
         }
         int back = StarFx.blend(-14017016, 0xFF000000 | ORB_RGB, 0.25F * level);
         int front = StarFx.blend(-9810408, -3392, level);
         for (int r = 9; r >= 1; r--) {
-            StarFx.disc(
-                cx - (9 - r) / 3,
-                cy - (9 - r) / 3,
-                r,
-                StarFx.blend(back, front, 1.0F - r / 9.0F));
+            StarFx.disc(cx - (9 - r) / 3, cy - (9 - r) / 3, r, StarFx.blend(back, front, 1.0F - r / 9.0F));
         }
         StarFx.disc(cx - 3, cy - 3, 1, StarFx.argb(16777215, 0.5F + 0.4F * level));
         for (int i = 0; i < 60; i++) {
             double angle = spin + i * Math.PI * 2.0 / 60.0;
             if (!(Math.sin(angle) < 0.0D)) {
-                StarFx.px(cx + (int) Math.round(Math.cos(angle) * 14.0D), cy + (int) Math.round(Math.sin(angle) * 4.0D), ringColor);
+                StarFx.px(
+                    cx + (int) Math.round(Math.cos(angle) * 14.0D),
+                    cy + (int) Math.round(Math.sin(angle) * 4.0D),
+                    ringColor);
             }
         }
         if (tile != null && (charging || warm)) {
@@ -123,15 +126,7 @@ public final class GuiEnergizingSocket extends SccContainerScreen<ContainerEnerg
                 int fromX = left ? rodX + 17 : rodX - 1;
                 int toX = cx + (left ? -9 : 9);
                 int toY = cy + (rodY < cy ? -2 : 2);
-                drawBolt(
-                    fromX,
-                    rodY,
-                    toX,
-                    toY,
-                    ORB_RGB,
-                    charging ? 0.95F : 0.6F,
-                    tick * 17L + i,
-                    3);
+                drawBolt(fromX, rodY, toX, toY, ORB_RGB, charging ? 0.95F : 0.6F, tick * 17L + i, 3);
             }
         }
     }
@@ -181,7 +176,7 @@ public final class GuiEnergizingSocket extends SccContainerScreen<ContainerEnerg
             Integer.valueOf(ContainerEnergizingSocket.MACHINE_SLOTS));
         fontRendererObj.drawString(rods, left, y, SccGui.TEXT, false);
         int rodsWidth = fontRendererObj.getStringWidth(rods);
-        String rate = StatCollector.translateToLocalFormatted("scc.gui.socket.rate", fe(tile.rate()));
+        String rate = StatCollector.translateToLocalFormatted("scc.gui.socket.rate", StellarGear.fe(tile.rate()));
         int rateX = left + rodsWidth + 6;
         int right = guiLeft + xSize - 8;
         int available = right - rateX;
@@ -218,18 +213,17 @@ public final class GuiEnergizingSocket extends SccContainerScreen<ContainerEnerg
         if (mouseX >= left && mouseX < left + BAR_WIDTH && mouseY >= y + 10 && mouseY < y + 17) {
             drawTooltip(
                 Collections.singletonList(
-                    StatCollector
-                        .translateToLocalFormatted("scc.gui.socket.buffer", fe(tile.energy()), fe(capacity))),
+                    StatCollector.translateToLocalFormatted("scc.gui.socket.buffer", fe(tile.energy()), fe(capacity))),
                 mouseX,
                 mouseY);
-        } else if (tile.rate() >= 1000L && mouseX >= left && mouseX < left + BAR_WIDTH
-            && mouseY >= y && mouseY < y + 9) {
-            drawTooltip(
-                Collections.singletonList(
-                    StatCollector.translateToLocalFormatted("scc.gui.socket.rate", fe(tile.rate()))),
-                mouseX,
-                mouseY);
-        }
+        } else
+            if (tile.rate() >= 1000L && mouseX >= left && mouseX < left + BAR_WIDTH && mouseY >= y && mouseY < y + 9) {
+                drawTooltip(
+                    Collections
+                        .singletonList(StatCollector.translateToLocalFormatted("scc.gui.socket.rate", fe(tile.rate()))),
+                    mouseX,
+                    mouseY);
+            }
     }
 
     private static String fe(long value) {

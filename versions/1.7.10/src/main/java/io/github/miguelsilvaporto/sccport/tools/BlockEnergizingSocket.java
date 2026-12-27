@@ -12,13 +12,13 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
@@ -47,8 +47,7 @@ public class BlockEnergizingSocket extends BlockContainer {
     public BlockEnergizingSocket() {
         super(Material.iron);
         setHardness(2.0F);
-        // 1.7.10 keeps resistance * 3 and divides by 5: 6.0F -> 3.6 blast resistance.
-        setResistance(6.0F);
+        setResistance(10.0F); // 1.7.10 explosion resistance 6.0
         setStepSound(soundTypeMetal);
         setLightOpacity(0);
         setLightLevel(4.0F / 15.0F);
@@ -109,18 +108,11 @@ public class BlockEnergizingSocket extends BlockContainer {
                         player.inventory.mainInventory[player.inventory.currentItem] = null;
                     }
                     player.inventory.markDirty();
-                    ToolsSync.syncHand(player);
                 }
-                world.playSoundEffect(
-                    x + 0.5D,
-                    y + 0.5D,
-                    z + 0.5D,
-                    stepSound.func_150496_b(),
-                    0.7F,
-                    1.4F);
+                world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, stepSound.func_150496_b(), 0.7F, 1.4F);
                 return true;
             }
-            StellarPocket.message(player, "scc.socket.full");
+            StellarPocket.message(player, EnumChatFormatting.GRAY, "scc.socket.full");
             return true;
         }
         if (held != null && (held.getItem() instanceof ItemBlock || NetworkBlocks.placesPart(player))) {

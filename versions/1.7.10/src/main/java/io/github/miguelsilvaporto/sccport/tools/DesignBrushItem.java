@@ -10,12 +10,12 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
@@ -93,93 +93,30 @@ public final class DesignBrushItem extends Item {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        if (world == null || player == null) {
-            return stack;
-        }
-        if (world.isRemote) {
-            // On the client the offhand gear is painted on the server; otherwise open the design window.
-            if (!player.isSneaking()) {
-                ItemStack off = OffhandCompat.getOffhand(player);
-                if (off != null && GearDesign.paintable(off)) {
-                    return stack;
-                }
+        ItemStack off = player.isSneaking() ? null : OffhandCompat.getOffhand(player);
+        if (GearDesign.paintable(off)) {
+            if (!world.isRemote) {
+                paint(player, stack, off);
             }
+        } else if (world.isRemote) {
             ToolsClientHooks.openBrush();
-            return stack;
-        }
-        if (!player.isSneaking()) {
-            ItemStack off = OffhandCompat.getOffhand(player);
-            if (off != null && GearDesign.paintable(off)) {
-                String selected = design(stack);
-                if (GearDesign.apply(off, selected)) {
-                    player.addChatMessage(
-                        new ChatComponentTranslation(
-                            "scc.brush.painted_gear",
-                            safeName(off),
-                            StatCollector.translateToLocal(nameKey(selected))));
-                    if (player.worldObj != null) {
-                        ServerSounds.playAt(
-                            world,
-                            player.posX,
-                            player.posY + player.getEyeHeight(),
-                            player.posZ,
-                            "dig.cloth",
-                            0.8F,
-                            1.4F);
-                    }
-                } else {
-                    player.addChatMessage(
-                        new ChatComponentTranslation(
-                            "scc.brush.gear_same",
-                            StatCollector.translateToLocal(nameKey(selected))));
-                }
-                if (player instanceof EntityPlayerMP) {
-                    BrushPaintHandler.syncSlot(
-                        (EntityPlayerMP) player,
-                        BrushPaintHandler.slotOf(player, off),
-                        off);
-                }
-                return stack;
-            }
         }
         return stack;
     }
 
-    /** Server-side helper used by tests and optional Backhand painting. */
-    public static boolean paintOffhand(EntityPlayer player, ItemStack brush) {
-        if (player == null || brush == null || !(brush.getItem() instanceof DesignBrushItem)) {
+    /** Gives the gear the design of the brush and tells the player; false when nothing changed. */
+    static boolean paint(EntityPlayer player, ItemStack brush, ItemStack gear) {
+        String design = design(brush);
+        IChatComponent name = new ChatComponentTranslation(nameKey(design));
+        if (!GearDesign.apply(gear, design)) {
+            StellarPocket.message(player, EnumChatFormatting.WHITE, "scc.brush.gear_same", name);
             return false;
         }
-        ItemStack off = OffhandCompat.getOffhand(player);
-        if (off == null || !GearDesign.paintable(off)) {
-            return false;
-        }
-        String selected = design(brush);
-        if (GearDesign.apply(off, selected)) {
-            player.addChatMessage(
-                new ChatComponentTranslation(
-                    "scc.brush.painted_gear",
-                    safeName(off),
-                    StatCollector.translateToLocal(nameKey(selected))));
-            if (player.worldObj != null) {
-                ServerSounds.playAt(
-                    player.worldObj,
-                    player.posX,
-                    player.posY + player.getEyeHeight(),
-                    player.posZ,
-                    "dig.cloth",
-                    0.8F,
-                    1.4F);
-            }
-        } else {
-            player.addChatMessage(
-                new ChatComponentTranslation(
-                    "scc.brush.gear_same",
-                    StatCollector.translateToLocal(nameKey(selected))));
-        }
-        if (player instanceof EntityPlayerMP) {
-            BrushPaintHandler.syncSlot((EntityPlayerMP) player, BrushPaintHandler.slotOf(player, off), off);
-        }
+        player.inventory.markDirty();
+        StellarPocket
+            .message(player, EnumChatFormatting.WHITE, "scc.brush.painted_gear", StellarPocket.nameOf(gear), name);
+        // The brush sound came with archaeology; wool is the nearest one 1.7.10 has.
+        ServerSounds.playAt(player.worldObj, player.posX, player.posY, player.posZ, "dig.cloth", 0.8F, 1.4F);
         return true;
     }
 
@@ -189,20 +126,9 @@ public final class DesignBrushItem extends Item {
             return;
         }
         String selected = design(stack);
-        String display = (selected == null ? EnumChatFormatting.GOLD : EnumChatFormatting.GOLD)
-            + StatCollector.translateToLocal(nameKey(selected));
-        tooltip.add(
-            EnumChatFormatting.GRAY
-                + StatCollector.translateToLocalFormatted("scc.brush.tip.design", display));
+        String display = EnumChatFormatting.GOLD + StatCollector.translateToLocal(nameKey(selected));
+        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted("scc.brush.tip.design", display));
         tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.brush.tip.gear"));
         tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.brush.tip.choose"));
-    }
-
-    private static String safeName(ItemStack stack) {
-        try {
-            return stack.getDisplayName();
-        } catch (Throwable ignored) {
-            return "?";
-        }
     }
 }

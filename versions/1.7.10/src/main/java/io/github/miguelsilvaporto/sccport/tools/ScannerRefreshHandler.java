@@ -5,7 +5,6 @@
 package io.github.miguelsilvaporto.sccport.tools;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -22,25 +21,12 @@ public final class ScannerRefreshHandler implements IMessageHandler<ScannerRefre
         }
         try {
             EntityPlayer player = ctx.getServerHandler().playerEntity;
-            if (player instanceof EntityPlayerMP) {
-                ScannerServer.refresh(
-                    (EntityPlayerMP) player,
-                    message.x(),
-                    message.y(),
-                    message.z(),
-                    message.side(),
-                    message.face());
+            if (player != null) {
+                ScannerServer.refresh(player, message.x(), message.y(), message.z(), message.side(), message.face());
             }
         } catch (RuntimeException ignored) {
             // A bad scanner request never disconnects the player.
         }
         return null;
-    }
-
-    public static boolean handle(EntityPlayerMP player, int x, int y, int z, int side, int face) {
-        if (player == null || !ScannerRefreshMessage.validSide(side) || !ScannerRefreshMessage.validSide(face)) {
-            return false;
-        }
-        return ScannerServer.refresh(player, x, y, z, side, face);
     }
 }

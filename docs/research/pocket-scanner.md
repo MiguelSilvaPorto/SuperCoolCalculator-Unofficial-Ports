@@ -103,8 +103,10 @@ access behind guarded helpers.
     - 9 → 18: template `scc:star_shard`, base pocket with slots 9, addition
       `scc:stellar_steel_ingot`, result pocket slots 18.
     - 18 → 27: same with base slots 18 → result slots 27.
-  - Smithing templates are not consumed; the base pocket is transformed (NBT/contents preserved)
-    and one Stellar Steel Ingot is consumed.
+  - A smithing table uses up template and addition: every step costs one Star Shard and one Stellar
+    Steel Ingot. The pocket keeps its contents.
+- Dropped pockets do not burn (`fireResistant`); one that is destroyed otherwise spills its contents
+  (`onDestroyed`).
 - Original texts (`en_us.json`): `item.scc.stellar_pocket`, `key.scc.pocket`,
   `scc.pocket.best/empty/full/hint.click/hint.hold/invfull/nobetter/nofit/none/open/putaway/slot`,
   `scc.pocket.tip.key/more/slots/upgrade`, `scc.jei.stellar_pocket`. Portuguese texts are in
@@ -112,28 +114,36 @@ access behind guarded helpers.
 
 ### 1.7.10 / GTNH adaptation
 
-- NBT: slot count at `PocketSlots` (byte/int, clamped 1..27), contents in `PocketItems`
-  (list of `Slot` + standard item NBT). Reads/writes always go straight to the pocket ItemStack;
-  there is no detached inventory cache, so two simultaneous windows, logout and death cannot
-  duplicate or lose stacks.
+- NBT: slot count at `PocketSlots` (clamped 1..27), contents in `PocketItems` (list of `Slot` +
+  standard item NBT).
+- The open window holds real stacks (`PocketInventory`) and writes them back on every change, like
+  `PocketMenu`. Slots that return fresh copies from the NBT would lose items: `Container.slotClick`
+  raises the stack it got from the slot.
+- The window knows its pocket by the slot. After each right click 1.7.10 puts a **copy** of the held
+  item in its place (`NetHandlerPlayServer.processPlayerBlockPlacement`), so object identity, which the
+  original uses, would close the window at once. An equal pocket in the same slot counts as the same
+  one and is written to from then on; anything else, death included, blocks every click and closes the
+  window at the next tick.
+- `EntityStellarPocket` replaces the dropped item for fire resistance and spilling.
 - No Curios in GTNH 2.9.3 and no native offhand API: the port uses optional **Backhand 1.8.18**
   (`xonin.backhand.api.core.BackhandUtils`) only when present for offhand search/stillHas/painting;
-  all access is reflective/guarded so the mod works without Backhand. Otherwise the pocket is found
+  all access is reflective/guarded so the mod works without Backhand. Backhand keeps the off hand in
+  slot 36 of the main inventory; free slots are searched in 0..35 only. Otherwise the pocket is found
   in main inventory in the original order (other slots before selected slot).
 - No item tags in 1.7.10: allowed/denied lists are empty-equivalent; `fits` rejects pockets and
   stacks whose NBT contains a non-empty inventory/container list (`Items`/`Inventory`), plus empty
   and denied policy set. Normal blocks/armour/food fit exactly like the 1.7.3 code.
 - No Smithing Table in 1.7.10: the existing **Star Anvil** is the smithing substitute. Slot 0 takes
   the pocket, slot 1 takes **Star Shard** or **Stellar Steel Ingot**. The other material must be in
-  the player's main inventory (creative skips its requirement) — one Stellar Steel Ingot is consumed
-  and the Star Shard is retained as the reusable template; the pocket keeps its contents and gets
-  18 then 27 slots. Star Anvil NEI pages show all three ingredients.
+  the player's main inventory. One of each is consumed, in creative mode too, as at the smithing
+  table. Star Anvil NEI pages show all three ingredients.
 - Sounds: `ARMOR_EQUIP_LEATHER` does not exist in 1.7.10; the port plays the vanilla horse leather
   sound at the player, same volume and pitches (0.6 / 1.3 take, 0.6 / 0.9 put away).
 - Best tool: ray trace range **5**; uses `World.rayTraceBlocks` from eye height for both client
   wheel target and server action. Harvest bonus uses `ForgeHooks.canToolHarvestBlock` /
   `Block.getHarvestTool` / `ItemStack.canHarvestBlock`; Fortune and Silk Touch are read from vanilla
-  enchantment IDs 33..35; ore check uses `BlockOre` plus the port's existing ore helper; efficiency
+  enchantment IDs 33..35; the harvest bonus needs a drop, as in the original; ore check uses `BlockOre` or an ore dictionary
+  name `ore` + capital letter; efficiency
   `level*level+1`; tie tolerance `1e-6`; speed `ItemStack.getItem().getDigSpeed` with block/meta.
   `toolScore` is pure and tested.
 - Messages: 1.7.10 has no action-bar API (`S02PacketChat` boolean is ignored by vanilla 1.7.10
@@ -147,7 +157,7 @@ access behind guarded helpers.
   `SccGui`, `SccButton`, `ForgeContainerTransfer`, `ForgeMaterials`, `ServerSounds`, `NetworkBlocks`,
   `NeiRecipePages`/`NeiRecipeAdapter`, `SccTab`.
 - Deliberate differences: no Curios; no offhand in base 1.7.10; paper-doll menu closes on death as
-  well as pocket removal; no fire-resistant flag (1.7.10 has no such item flag); Star Anvil instead
+  well as pocket removal; Star Anvil instead
   of Smithing Table; chat instead of action bar.
 
 ## 2. Portable Scanner
@@ -156,8 +166,9 @@ access behind guarded helpers.
 
 - Item: `portable_scanner`, stack size 1. Tooltip `scc.tip.portable_scanner`.
 - Right-click a block: reads the block/block entity at the clicked position and side:
-  - if it is an SCC storage connector/network block, collects the network view's items and all
-    connector fluids; found = true;
+  - if it is a storage connector (block or part), collects what this connector reads: the items of the
+    storage in front of it (its filter may hide some) and all tanks there; found = true. The rest of
+    the network is not shown;
   - else reads block item capability (side first, then unsided); found = true if handler present;
   - else reads block fluid capability (side first, then unsided); found = true if handler present;
   - item counts summed per stack key; fluids summed per fluid key; items sorted by count descending;
@@ -202,11 +213,10 @@ access behind guarded helpers.
 
 ### 1.7.10 / GTNH adaptation
 
-- `ScannerContents.read(World, x, y, z, side)`:
+- `ScannerContents.read(World, x, y, z, part, face)`:
   - checks `world.blockExists` first (never loads a chunk);
-  - SCC network: a `TileEntityStorageConnector` or a `TileEntityCable` carrying a connector part on
-    the clicked side → `NetworkCache.view(world, x, y, z)`; items via `view.list()`; fluids via
-    `new NetworkFluids(view).list()`; found = true;
+  - `TileEntityStorageConnector`, or the connector part of a `TileEntityCable` that was clicked
+    (`BlockCable.hitPartLocal`) -> its `ConnectorRef`;
   - otherwise items via `StorageAccess.at(new WorldStorageWorld(world), x, y, z, side)` (handles
     double chests/sided inventories and the port's adapters); if null and the tile is
     `IInventory`, falls back to `StorageLogic.list(Collections.singletonList(tile))`;
@@ -214,19 +224,13 @@ access behind guarded helpers.
     `ForgeDirection.UNKNOWN`; sums per `TerminalFluidKey`;
   - title = block `getLocalizedName()` (or `?`), found false when neither network, items nor fluids
     found; items sorted count descending and capped at 2000; result carries the maps and found flag.
-- 1.7.10 custom payloads cap at 32 KiB; item codec uses the existing compressed
-  `TerminalItemCodec` (`MAX_CHUNK_BYTES = 28000`) and `TerminalFluidCodec`; the scanner trims the
-  lowest-count entries (items first, then fluids) until the combined payload fits 28000 bytes and
-  documents that the grid may show fewer than 2000 kinds on very large networks. Summary counts
-  reflect shown entries. This is a 1.7.10 packet limit difference.
+- Forge 1.7.10 allows 2 MB in a packet to the client, so a whole view of 2000 kinds goes over in one
+  message with the terminal codecs. Above 1 MB the smaller half of the entries is left out.
 - `ScannerRefreshMessage` validation (server): player exists, not remote, block loaded, distance
   ≤ 16 blocks (`distanceSq <= 256`), `world.canMineBlock(player, x, y, z)` permission, side/face
   -1..5; then `ScannerContents.read`; if found sends `ScannerViewMessage`.
-- `PortableScannerItem.onItemRightClick` on server: use the block ray trace (`world.rayTraceBlocks`
-  from eye position, reach 5) or clicked block? 1.7.10 `onItemRightClick` has no clicked block/side;
-  use `world.rayTraceBlocks` with the item's reach; if hit block, use hit block coords and
-  `sideHit`; validate `player.canPlayerEdit`; scan; if not found message `scc.msg.scanner.nothing`;
-  else send view `open=true`. Client side just returns stack. Sneaking? Not in original.
+- `PortableScannerItem.onItemUse` gets block, face and hit point from the game. As in the original a
+  block with a window of its own opens that window first: sneak to scan a chest.
 - No capabilities API in 1.7.10, so handlers are `IInventory`/`ISidedInventory` (via existing
   `StorageAccess`) and `IFluidHandler`.
 - `GuiScanner` extends `SccContainerScreen<ToolsMenu>` with an empty dummy container (no slots;
@@ -238,9 +242,7 @@ access behind guarded helpers.
   `NetworkCache`, `NetworkView`, `WorldStorageWorld`.
 - Refresh interval 20 ticks; server sends updates while open; client closes when `open` is false
   only if initial; matching pos/side updates in place.
-- Deliberate differences: 1.7.10 ray trace right-click instead of `useOn` hit data; 28000-byte
-  combined payload trim; no recipe viewer shortcut keys (R/U) because 1.7.10 NEI integration is
-  optional and not wired for scanner; item tooltip is plain chat/line.
+- Deliberate differences: the search knows words and `@mod` only, like the terminal of this port; the recipe keys of NEI work on the item under the mouse; item tooltip is plain chat/line.
 
 ## 3. Design Brush
 
@@ -358,7 +360,7 @@ access behind guarded helpers.
     (creative does not shrink); when all 8 slots are full, action-bar `scc.socket.full` (gray);
     sound `AMETHYST_BLOCK_PLACE` volume **0.7**, pitch **1.4**; holding any BlockItem passes the
     click through (so the block in hand can be placed), otherwise empty/other hand opens the UI;
-  - breaking drops all rods and returns the socket buffer to the SCC power grid;
+  - breaking drops all rods; the port also returns the socket buffer to the SCC power grid;
   - the block belongs to the SCC network (consumer); it syncs description data.
 - Tile entity:
   - 8 rod slots, slot limit **1**, only rods valid; automation capability is insert-only;
@@ -429,8 +431,7 @@ access behind guarded helpers.
     batteries) up to `min(room, rate)`, and on break returns its buffer with
     `GearNetworkEnergy.giveBack`; any part the network cannot accept is lost (documented
     remainder, same as original dropping with no grid).
-  - Block: Material.iron, hardness 2.0, resistance 6.0 (1.7.10 `setResistance(6.0F)` gives 3.6
-    blast resistance because 1.7.10 stores `resistance*3/5`; documented), metal step sound,
+  - Block: Material.iron, hardness 2.0, `setResistance(10)` = explosion resistance 6.0, metal step sound,
     light opacity 0, light level 4/15, non-opaque, custom renderer; full-block collision;
     right-click rod inserts one (sound block place `block.stepSound.func_150496_b()` volume 0.7,
     pitch 1.4), full shows `scc.socket.full`, ItemBlock/network part in hand passes through,
@@ -478,8 +479,7 @@ access behind guarded helpers.
     adapted to CoFH RF rods/receiver above rather than Powah Orb/Rods; PT complete.
   - Deliberate differences: no Powah, no Powah Energizing Orb/Rods, no Powah config tier table;
     rate = rod capacity/1000 per rod; target = any CoFH `IEnergyReceiver` above; energy network
-    return remainder may be lost when no grid storage can accept it; 1.7.10 `setResistance` blast
-    scaling; no amethyst place sound; client description sync carries rods.
+    return remainder may be lost when no grid storage can accept it; no amethyst place sound; client description sync carries rods.
 
 ## 5. Shared port parts reused
 
@@ -496,33 +496,12 @@ access behind guarded helpers.
 | Tab/NEI | `SccTab.ORDER` (new names inserted in original order), `ToolsRecipes.recipeIds()` | creative order and NEI/tab coverage test |
 | Lang | `ToolsLang` loading `assets/scc_tools/lang/{en_US,pt_BR}.lang` | item/block/window texts |
 
-## 6. Tests and random conservation tests
+## 6. Tests
 
-New tests live under `versions/1.7.10/src/test/java/io/github/miguelsilvaporto/sccport/tools/`:
-
-- `PocketTest`: size clamp/default/upgrade via Star Anvil, NBT roundtrip, fits/nesting/container
-  rejection, take/putAway swap/full/invfull/no-fit, locked slot, stillHas identity, two-window
-  direct NBT sharing, logout/death no duplication, tool scores/harvest/fortune/silk/efficiency/ties,
-  messages/keys, recipes.
-- `PocketRandomTest`: random sequence of put/take/upgrade/container transfers conserving every
-  stack (no loss, no duplication).
-- `ScannerTest`: single inventory, double chest, SCC connector/cable network items+fluids, cap
-  2000, sorted counts, side fluids, empty/not-found, refresh validation (distance/loaded/permission),
-  codec trimming/payload roundtrip, item tooltip/recipe.
-- `BrushTest`: validId, get/set, swatch table, all 27 designs on all gear/armour preserving other
-  NBT, unknown/standard/same handling, gear picker slot mapping, brush payload validation, Backhand
-  guarded loading absent, recipe/model/texture presence.
-- `SocketTest`: rod stats/rate/capacity saturation, slot limits/rod-only/automation insert-only,
-  pure state machine 0..5/warmup 20/beam hold 10, partial acceptance and no loss/dup, external input
-  caps, NBT roundtrip incl. rods/state, block break drops once/returns grid, no direct CoFH imports
-  in common block/tile, recipe, layout constants.
-- `SocketRandomTest`: random rod/energy/target sequences conserving energy (network + external +
-  target + socket) and rods.
-- `ToolsContentTest`: recipes shapes/ingredients/counts/toggles, creative order coverage,
-  language keys, model/texture existence, license list entries, no client imports on server.
-
-Each rule test is verified to be able to fail by deliberately breaking the rule, observing the
-targeted test fail, then restoring.
+`PocketTest`, `ScannerTest`, `BrushTest` and `SocketTest` in
+`versions/1.7.10/src/test/java/io/github/miguelsilvaporto/sccport/tools/`. The clicks go through
+Minecraft's own `Container.slotClick` and `TileEntityHopper`; random sequences compare everything the
+player owns before and after each step.
 
 ## 7. Reviewer step-by-step real-game checklist
 
@@ -535,7 +514,8 @@ a server without Backhand/CoFH if possible:
 2. **Pocket item**: craft with 7 leather + Stellar Steel Ingot + Star Shard; tooltip shows
    `0 / 9 tools`, key G, upgrade hint. Right-click opens 9-slot 178-wide window; try putting a
    block, a tool, another pocket (nested must be refused), and an item with non-empty NBT contents
-   (refused). Move pocket between slots/offhand; window closes when pocket removed. Log out while
+   (refused). Right-click with the pocket in the hand: the window has to stay open. Throw a filled pocket
+   into lava (it floats, unharmed) and onto a cactus (the content falls out). Move pocket between slots/offhand; window closes when pocket removed. Log out while
    open, rejoin: contents remain, count unchanged. Die with items: no duplicates.
 3. **Pocket wheel**: with a pickaxe in hand press G; release quickly over a tool → swaps; hold G
    until sticky then click tool/1-9; put away a fitting hand; point at stone and tap G → best
@@ -544,9 +524,9 @@ a server without Backhand/CoFH if possible:
    the window. Test with 20+ tools and with full inventory. If Backhand installed, test offhand.
 4. **Pocket upgrade**: in the Star Anvil place pocket in tool slot and Star Shard in addon slot,
    hold Stellar Steel Ingot in inventory → Upgrade button active; upgrade 9→18→27; contents
-   preserved; Star Shard remains, one ingot consumed; test reversed slot assignment (ingot in slot,
-   shard in inventory); max pocket refuses further upgrade; creative behavior; reload world.
-5. **Portable Scanner**: craft; right-click a chest, double chest, furnace, GT tank/hatch with
+   preserved; one Star Shard and one ingot are used; test reversed slot assignment (ingot in slot,
+   shard in inventory); max pocket refuses further upgrade; reload world.
+5. **Portable Scanner**: craft; sneak + right-click a chest, double chest, furnace, GT tank/hatch with
    fluid, SCC cable with storage connector, and a block with no storage → message. Verify panel
    184×168, search/hint, summary counts, 9×6 grid, sort/pin tabs, scroll, item counts and stack
    breakdown tooltips, fluid `mB (buckets)` tooltips, empty message. Break/change block while open
@@ -580,6 +560,5 @@ a server without Backhand/CoFH if possible:
 - Powah/Curios/Smithing Table are absent in GTNH 2.9.3; their substitutes are documented above.
 - 1.7.10 action bar, offhand without Backhand, and block design painting do not exist; messages
   use chat and gear painting uses Backhand or the brush window gear picker.
-- Large scanner networks above 28000 encoded bytes are trimmed and not shown in full (documented).
 - No real CoFH cable/receiver was launched; external RF is tested with the CoFH test dependency and
   fake receiver, and the no-CoFH guard is tested structurally/with isolation checks.

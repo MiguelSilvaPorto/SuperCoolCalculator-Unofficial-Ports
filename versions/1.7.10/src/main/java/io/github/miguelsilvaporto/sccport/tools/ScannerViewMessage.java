@@ -4,14 +4,14 @@
  */
 package io.github.miguelsilvaporto.sccport.tools;
 
-import io.netty.buffer.ByteBuf;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import io.netty.buffer.ByteBuf;
 
 /** One scanner snapshot; item and fluid entries use the terminal codecs. */
 public final class ScannerViewMessage implements IMessage {
 
-    public static final int MAX_PAYLOAD = 28000;
+    public static final int MAX_PAYLOAD = ScannerServer.DATA_LIMIT;
     public static final int MAX_TITLE = 256;
 
     private int x;
@@ -106,8 +106,11 @@ public final class ScannerViewMessage implements IMessage {
         }
         int itemLength = buf.readInt();
         int fluidLength = buf.readInt();
-        if (itemLength < 0 || fluidLength < 0 || itemLength > MAX_PAYLOAD || fluidLength > MAX_PAYLOAD
-            || itemLength + fluidLength > MAX_PAYLOAD || buf.readableBytes() < itemLength + fluidLength) {
+        if (itemLength < 0 || fluidLength < 0
+            || itemLength > MAX_PAYLOAD
+            || fluidLength > MAX_PAYLOAD
+            || itemLength + fluidLength > MAX_PAYLOAD
+            || buf.readableBytes() < itemLength + fluidLength) {
             valid = false;
             return;
         }

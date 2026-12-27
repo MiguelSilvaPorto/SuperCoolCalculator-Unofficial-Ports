@@ -4,8 +4,8 @@
  */
 package io.github.miguelsilvaporto.sccport.tools;
 
-import io.netty.buffer.ByteBuf;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import io.netty.buffer.ByteBuf;
 
 /** Scanner refresh request (block position, scanned side and clicked face). */
 public final class ScannerRefreshMessage implements IMessage {

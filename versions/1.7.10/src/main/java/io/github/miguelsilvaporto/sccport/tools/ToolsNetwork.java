@@ -35,7 +35,8 @@ public final class ToolsNetwork {
         }
     }
 
-    public static void sendTo(cpw.mods.fml.common.network.simpleimpl.IMessage message, net.minecraft.entity.player.EntityPlayerMP player) {
+    public static void sendTo(cpw.mods.fml.common.network.simpleimpl.IMessage message,
+        net.minecraft.entity.player.EntityPlayerMP player) {
         if (NETWORK != null && message != null && player != null) {
             NETWORK.sendTo(message, player);
         }

@@ -6,9 +6,6 @@
  */
 package io.github.miguelsilvaporto.sccport.tools;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockOre;
 import net.minecraft.enchantment.Enchantment;
@@ -19,8 +16,10 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
@@ -63,66 +62,14 @@ public final class StellarPocket {
             return false;
         }
         int clamped = Math.max(1, Math.min(MAX_SLOTS, slots));
-        int old = size(pocket);
-        if (clamped <= old) {
-            // Never silently drop items when shrinking; tests only upgrade, but guard the data.
-            for (int i = clamped; i < old; i++) {
-                ItemStack stack = getSlot(pocket, i);
-                if (stack != null && stack.stackSize > 0) {
-                    return false;
-                }
+        ItemStack[] contents = contents(pocket);
+        for (int i = clamped; i < contents.length; i++) {
+            if (contents[i] != null) {
+                return false;
             }
         }
         NBTTagCompound tag = tag(pocket, true);
         tag.setInteger(TAG_SLOTS, clamped);
-        return true;
-    }
-
-    /** Returns the stored stack in a slot (a fresh copy), or null for an empty/invalid slot. */
-    public static ItemStack getSlot(ItemStack pocket, int slot) {
-        int size = size(pocket);
-        if (slot < 0 || slot >= size) {
-            return null;
-        }
-        NBTTagCompound tag = tag(pocket, false);
-        if (tag == null) {
-            return null;
-        }
-        NBTTagList list = tag.getTagList(TAG_ITEMS, 10);
-        for (int i = 0; i < list.tagCount(); i++) {
-            NBTTagCompound entry = list.getCompoundTagAt(i);
-            if ((entry.getByte("Slot") & 255) == slot) {
-                ItemStack stack = ItemStack.loadItemStackFromNBT(entry);
-                return stack == null || stack.stackSize <= 0 ? null : stack;
-            }
-        }
-        return null;
-    }
-
-    public static boolean setSlot(ItemStack pocket, int slot, ItemStack stack) {
-        int size = size(pocket);
-        if (!isPocket(pocket) || slot < 0 || slot >= size) {
-            return false;
-        }
-        if (stack != null && stack.stackSize > 0 && !fits(stack)) {
-            return false;
-        }
-        NBTTagList old = tag(pocket, false) == null ? new NBTTagList()
-            : tag(pocket, false).getTagList(TAG_ITEMS, 10);
-        NBTTagList next = new NBTTagList();
-        for (int i = 0; i < old.tagCount(); i++) {
-            NBTTagCompound entry = old.getCompoundTagAt(i);
-            if ((entry.getByte("Slot") & 255) != slot) {
-                next.appendTag(entry.copy());
-            }
-        }
-        if (stack != null && stack.stackSize > 0) {
-            NBTTagCompound entry = new NBTTagCompound();
-            entry.setByte("Slot", (byte) slot);
-            stack.writeToNBT(entry);
-            next.appendTag(entry);
-        }
-        tag(pocket, true).setTag(TAG_ITEMS, next);
         return true;
     }
 
@@ -147,19 +94,13 @@ public final class StellarPocket {
         return result;
     }
 
-    /** Writes all contents, refusing the whole write when any stack cannot fit. */
-    public static boolean setContents(ItemStack pocket, ItemStack[] contents) {
-        if (!isPocket(pocket) || contents == null) {
-            return false;
-        }
-        int size = size(pocket);
-        for (int i = 0; i < contents.length && i < size; i++) {
-            if (contents[i] != null && contents[i].stackSize > 0 && !fits(contents[i])) {
-                return false;
-            }
-        }
+    /**
+     * Writes the content as it is. What may enter a pocket is asked before with {@link #fits}; refusing here would
+     * lose or double a stack that already moved.
+     */
+    public static void setContents(ItemStack pocket, ItemStack[] contents) {
         NBTTagList list = new NBTTagList();
-        for (int i = 0; i < contents.length && i < size; i++) {
+        for (int i = 0; i < contents.length; i++) {
             ItemStack stack = contents[i];
             if (stack == null || stack.stackSize <= 0) {
                 continue;
@@ -170,7 +111,6 @@ public final class StellarPocket {
             list.appendTag(entry);
         }
         tag(pocket, true).setTag(TAG_ITEMS, list);
-        return true;
     }
 
     public static int used(ItemStack pocket) {
@@ -181,17 +121,6 @@ public final class StellarPocket {
             }
         }
         return count;
-    }
-
-    /** First empty slot, or -1. */
-    public static int firstEmpty(ItemStack pocket) {
-        ItemStack[] array = contents(pocket);
-        for (int i = 0; i < array.length; i++) {
-            if (array[i] == null || array[i].stackSize <= 0) {
-                return i;
-            }
-        }
-        return -1;
     }
 
     public static boolean fits(ItemStack stack) {
@@ -232,82 +161,53 @@ public final class StellarPocket {
 
     // ------------------------------------------------------------------ item discovery
 
+    /** Slots of the main inventory without the off hand slot that Backhand puts behind them. */
+    private static int ownSlots(InventoryPlayer inventory) {
+        return Math.min(36, inventory.mainInventory.length);
+    }
+
+    /** Off hand first, then the inventory, the held item last. */
     public static ItemStack find(EntityPlayer player) {
-        if (player == null || player.inventory == null) {
-            return null;
-        }
         ItemStack offhand = OffhandCompat.getOffhand(player);
         if (isPocket(offhand)) {
             return offhand;
         }
         InventoryPlayer inventory = player.inventory;
-        for (int i = 0; i < inventory.mainInventory.length; i++) {
-            if (i == inventory.currentItem) {
-                continue;
-            }
-            ItemStack stack = inventory.mainInventory[i];
-            if (isPocket(stack)) {
-                return stack;
+        for (int i = 0; i < ownSlots(inventory); i++) {
+            if (i != inventory.currentItem && isPocket(inventory.mainInventory[i])) {
+                return inventory.mainInventory[i];
             }
         }
         ItemStack held = player.getCurrentEquippedItem();
         return isPocket(held) ? held : null;
     }
 
-    /** Exact identity search used by the open pocket container. */
-    public static boolean stillHas(EntityPlayer player, ItemStack pocket) {
-        if (player == null || player.inventory == null || pocket == null) {
-            return false;
-        }
-        for (ItemStack stack : player.inventory.mainInventory) {
-            if (stack == pocket) {
-                return true;
-            }
-        }
-        ItemStack offhand = OffhandCompat.getOffhand(player);
-        return offhand == pocket;
-    }
-
-    /** Stack for the container opened with the slot encoded in the GUI x argument (-1 = offhand). */
-    public static ItemStack pocketForContainer(EntityPlayer player, int slot) {
-        if (player == null || player.inventory == null) {
-            return null;
-        }
-        if (slot == -1) {
-            ItemStack offhand = OffhandCompat.getOffhand(player);
-            return isPocket(offhand) ? offhand : null;
-        }
-        if (slot < 0 || slot >= player.inventory.mainInventory.length) {
-            return null;
-        }
-        ItemStack stack = player.inventory.mainInventory[slot];
-        return isPocket(stack) ? stack : null;
-    }
-
+    /** Slot of the main inventory (the off hand of Backhand is its last one) that holds this pocket, or -1. */
     public static int slotOf(EntityPlayer player, ItemStack pocket) {
-        if (player == null || player.inventory == null || pocket == null) {
-            return -1;
-        }
-        for (int i = 0; i < player.inventory.mainInventory.length; i++) {
-            if (player.inventory.mainInventory[i] == pocket) {
+        ItemStack[] main = player.inventory.mainInventory;
+        for (int i = 0; i < main.length; i++) {
+            if (main[i] == pocket && pocket != null) {
                 return i;
             }
         }
-        return OffhandCompat.getOffhand(player) == pocket ? -1 : -2;
+        return -1;
+    }
+
+    /** The pocket in a slot of the main inventory, or null. */
+    public static ItemStack pocketAt(EntityPlayer player, int slot) {
+        ItemStack[] main = player.inventory.mainInventory;
+        return slot >= 0 && slot < main.length && isPocket(main[slot]) ? main[slot] : null;
     }
 
     // ------------------------------------------------------------------ server actions
 
     public static void handle(EntityPlayer player, int action, int slot) {
-        if (player == null || player.isDead || player.inventory == null) {
-            return;
-        }
-        if (player.openContainer instanceof ContainerPocket) {
+        if (!player.isEntityAlive() || player.openContainer instanceof ContainerPocket) {
             return;
         }
         ItemStack pocket = find(player);
         if (pocket == null) {
-            message(player, "scc.pocket.none");
+            message(player, EnumChatFormatting.GRAY, "scc.pocket.none");
             return;
         }
         switch (action) {
@@ -329,104 +229,74 @@ public final class StellarPocket {
     }
 
     public static void open(EntityPlayer player, ItemStack pocket) {
-        if (player == null || player.worldObj == null || ToolsMod.instance == null || !isPocket(pocket)) {
-            return;
-        }
         int slot = slotOf(player, pocket);
-        if (slot == -2) {
-            return;
+        if (slot >= 0) {
+            player.openGui(ToolsMod.instance, ToolsGuiHandler.GUI_POCKET, player.worldObj, slot, size(pocket), 0);
         }
-        player.openGui(ToolsMod.instance, ToolsGuiHandler.GUI_POCKET, player.worldObj, slot, 0, 0);
     }
 
+    /** Puts a tool of the pocket in the hand; what was held goes into its place or into the inventory. */
     public static boolean take(EntityPlayer player, ItemStack pocket, int slot) {
-        if (player == null || player.inventory == null || !isPocket(pocket)) {
-            return false;
-        }
-        ItemStack[] array = contents(pocket);
-        if (slot < 0 || slot >= array.length) {
-            return false;
-        }
-        ItemStack picked = array[slot];
-        if (picked == null || picked.stackSize <= 0) {
-            return false;
-        }
+        ItemStack[] contents = contents(pocket);
         InventoryPlayer inventory = player.inventory;
         int selected = inventory.currentItem;
-        ItemStack hand = player.getCurrentEquippedItem();
+        if (slot < 0 || slot >= contents.length || contents[slot] == null || selected < 0 || selected >= 9) {
+            return false;
+        }
+        ItemStack picked = contents[slot];
+        ItemStack hand = inventory.mainInventory[selected];
         if (hand == null || hand.stackSize <= 0) {
-            array[slot] = null;
+            contents[slot] = null;
         } else if (hand != pocket && fits(hand)) {
-            array[slot] = hand;
+            contents[slot] = hand;
         } else {
             int free = freeSlot(inventory);
             if (free < 0) {
-                message(player, "scc.pocket.invfull");
+                message(player, EnumChatFormatting.RED, "scc.pocket.invfull");
                 return false;
             }
             inventory.mainInventory[free] = hand;
+            contents[slot] = null;
         }
-        if (!setContents(pocket, array)) {
-            return false;
-        }
+        setContents(pocket, contents);
         inventory.mainInventory[selected] = picked;
         inventory.markDirty();
         playSound(player, 1.3F);
-        ToolsSync.syncHand(player);
-        int pocketSlot = slotOf(player, pocket);
-        if (pocketSlot >= 0) {
-            ToolsSync.syncMain(player, pocketSlot);
-        }
         return true;
     }
 
+    /** Puts the held item into the first free slot of the pocket. */
     public static boolean putAway(EntityPlayer player, ItemStack pocket) {
-        if (player == null || player.inventory == null || !isPocket(pocket)) {
-            return false;
-        }
-        ItemStack hand = player.getCurrentEquippedItem();
+        InventoryPlayer inventory = player.inventory;
+        int selected = inventory.currentItem;
+        ItemStack hand = selected < 0 || selected >= 9 ? null : inventory.mainInventory[selected];
         if (hand == null || hand.stackSize <= 0 || hand == pocket) {
             return false;
         }
         if (!fits(hand)) {
-            message(player, "scc.pocket.nofit", hoverName(hand));
+            message(player, EnumChatFormatting.GRAY, "scc.pocket.nofit", nameOf(hand));
             return false;
         }
-        ItemStack[] array = contents(pocket);
-        int empty = -1;
-        for (int i = 0; i < array.length; i++) {
-            if (array[i] == null || array[i].stackSize <= 0) {
-                empty = i;
-                break;
-            }
+        ItemStack[] contents = contents(pocket);
+        int empty = 0;
+        while (empty < contents.length && contents[empty] != null) {
+            empty++;
         }
-        if (empty < 0) {
-            message(player, "scc.pocket.full");
+        if (empty >= contents.length) {
+            message(player, EnumChatFormatting.RED, "scc.pocket.full");
             return false;
         }
-        array[empty] = hand;
-        if (!setContents(pocket, array)) {
-            return false;
-        }
-        InventoryPlayer inventory = player.inventory;
-        inventory.mainInventory[inventory.currentItem] = null;
+        contents[empty] = hand;
+        setContents(pocket, contents);
+        inventory.mainInventory[selected] = null;
         inventory.markDirty();
         playSound(player, 0.9F);
-        ToolsSync.syncHand(player);
-        int pocketSlot = slotOf(player, pocket);
-        if (pocketSlot >= 0) {
-            ToolsSync.syncMain(player, pocketSlot);
-        }
         return true;
     }
 
     private static int freeSlot(InventoryPlayer inventory) {
-        for (int i = 0; i < inventory.mainInventory.length; i++) {
-            if (i == inventory.currentItem) {
-                continue;
-            }
-            ItemStack stack = inventory.mainInventory[i];
-            if (stack == null || stack.stackSize <= 0) {
+        for (int i = 0; i < ownSlots(inventory); i++) {
+            if (i != inventory.currentItem && inventory.mainInventory[i] == null) {
                 return i;
             }
         }
@@ -435,9 +305,6 @@ public final class StellarPocket {
 
     /** Picks and takes the best tool for the block in the player's crosshair. Returns chosen pocket slot or -1. */
     public static int bestTool(EntityPlayer player, ItemStack pocket) {
-        if (player == null || player.worldObj == null || !isPocket(pocket)) {
-            return -1;
-        }
         World world = player.worldObj;
         Vec3 eye = Vec3.createVectorHelper(player.posX, player.posY + player.getEyeHeight(), player.posZ);
         Vec3 look = player.getLookVec();
@@ -447,80 +314,81 @@ public final class StellarPocket {
             tapFallback(player, pocket, null);
             return -1;
         }
-        int x = hit.blockX;
-        int y = hit.blockY;
-        int z = hit.blockZ;
+        return bestToolFor(player, pocket, hit.blockX, hit.blockY, hit.blockZ);
+    }
+
+    static int bestToolFor(EntityPlayer player, ItemStack pocket, int x, int y, int z) {
+        World world = player.worldObj;
         Block block = world.getBlock(x, y, z);
-        if (block == null || block.getMaterial() == null || block.getMaterial().isLiquid()
-            || world.getBlockMetadata(x, y, z) < 0 || block.getBlockHardness(world, x, y, z) < 0.0F) {
+        if (block.isAir(world, x, y, z) || block.getBlockHardness(world, x, y, z) < 0.0F) {
             tapFallback(player, pocket, null);
             return -1;
         }
         int meta = world.getBlockMetadata(x, y, z);
-        if (block.isAir(world, x, y, z)) {
-            tapFallback(player, pocket, null);
-            return -1;
-        }
-        String blockName = blockName(block);
-        ItemStack[] array = contents(pocket);
+        IChatComponent name = blockNameAt(world, x, y, z);
+        ItemStack[] contents = contents(pocket);
         ItemStack hand = player.getCurrentEquippedItem();
-        ItemStack handTool = hand == pocket ? null : hand;
-        double handScore = score(player, world, x, y, z, block, meta, handTool);
+        double best = score(player, world, x, y, z, block, meta, hand == pocket ? null : hand);
         int chosen = -1;
-        double best = handScore;
-        for (int i = 0; i < array.length; i++) {
-            ItemStack stack = array[i];
-            if (stack == null || stack.stackSize <= 0) {
+        for (int i = 0; i < contents.length; i++) {
+            if (contents[i] == null) {
                 continue;
             }
-            double value = score(player, world, x, y, z, block, meta, stack);
+            double value = score(player, world, x, y, z, block, meta, contents[i]);
             if (value > best + 1.0E-6D) {
                 chosen = i;
                 best = value;
             }
         }
         if (chosen < 0) {
-            tapFallback(player, pocket, blockName);
+            tapFallback(player, pocket, name);
             return -1;
         }
-        ItemStack chosenStack = array[chosen];
-        take(player, pocket, chosen);
-        ItemStack now = player.getCurrentEquippedItem();
-        if (now == chosenStack || sameStack(now, chosenStack)) {
-            message(player, "scc.pocket.best", blockName, hoverName(chosenStack));
-            return chosen;
+        IChatComponent tool = nameOf(contents[chosen]);
+        if (!take(player, pocket, chosen)) {
+            return -1;
         }
-        return -1;
+        message(player, EnumChatFormatting.GOLD, "scc.pocket.best", name, tool);
+        return chosen;
     }
 
-    private static void tapFallback(EntityPlayer player, ItemStack pocket, String blockName) {
+    private static void tapFallback(EntityPlayer player, ItemStack pocket, IChatComponent block) {
         ItemStack hand = player.getCurrentEquippedItem();
-        if (hand != null && hand.stackSize > 0 && hand != pocket && fits(hand)) {
+        if (hand != pocket && fits(hand)) {
             putAway(player, pocket);
-        } else if (blockName != null) {
-            message(player, "scc.pocket.nobetter", blockName);
+        } else if (block != null) {
+            message(player, EnumChatFormatting.GRAY, "scc.pocket.nobetter", block);
         }
     }
 
-    public static String blockName(Block block) {
-        if (block == null) {
-            return "?";
-        }
+    /** Name of a block in the world; blocks that keep their kind in a tile entity are asked through their item. */
+    public static IChatComponent blockNameAt(World world, int x, int y, int z) {
+        Block block = world.getBlock(x, y, z);
         try {
-            String name = block.getLocalizedName();
-            if (name != null && !name.isEmpty()) {
-                return name;
+            Item item = Item.getItemFromBlock(block);
+            if (item != null) {
+                IChatComponent name = nameOf(new ItemStack(item, 1, block.getDamageValue(world, x, y, z)));
+                if (!name.getUnformattedText()
+                    .isEmpty()) {
+                    return name;
+                }
             }
-        } catch (Throwable ignored) {
-            // Fall through.
+        } catch (RuntimeException ignored) {
+            // A foreign block without a usable item falls back to its own name.
         }
-        String unlocalized = block.getUnlocalizedName();
-        if (unlocalized == null || unlocalized.isEmpty()) {
-            return "?";
+        return new ChatComponentTranslation(block.getUnlocalizedName() + ".name");
+    }
+
+    /** Name of a stack, translated by the reader's game where the name is a plain language key. */
+    public static IChatComponent nameOf(ItemStack stack) {
+        String shown = stack.getDisplayName();
+        String key = stack.getUnlocalizedName() + ".name";
+        if (!stack.hasDisplayName() && StatCollector.canTranslate(key)
+            && StatCollector.translateToLocal(key)
+                .equals(shown)) {
+            return new ChatComponentTranslation(key);
         }
-        String translated = StatCollector.translateToLocal(unlocalized + ".name");
-        return translated == null || translated.isEmpty() || translated.equals(unlocalized + ".name") ? unlocalized
-            : translated;
+        return new ChatComponentText(shown);
     }
 
     // ------------------------------------------------------------------ tool scoring
@@ -530,7 +398,6 @@ public final class StellarPocket {
         if (block == null) {
             return 0.0D;
         }
-        boolean harvestable = canHarvest(tool, block, meta);
         boolean ore = isOre(block, meta);
         int fortune = 0;
         boolean silk = false;
@@ -547,8 +414,22 @@ public final class StellarPocket {
                 efficiency = 0;
             }
         }
+        boolean harvestable = canHarvest(tool, block, meta)
+            && dropsSomething(player, world, x, y, z, block, meta, fortune, silk);
         float speed = hasTool ? digSpeed(tool, block, meta) : 1.0F;
         return score(hasTool, harvestable, ore, fortune, silk, speed, efficiency);
+    }
+
+    /** A tool that breaks the block without a drop is worth no more than the bare hand. */
+    private static boolean dropsSomething(EntityPlayer player, World world, int x, int y, int z, Block block, int meta,
+        int fortune, boolean silk) {
+        try {
+            return silk && block.canSilkHarvest(world, player, x, y, z, meta)
+                || !block.getDrops(world, x, y, z, meta, fortune)
+                    .isEmpty();
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     /** Pure score formula matching the original toolScore, without any game object. */
@@ -586,7 +467,8 @@ public final class StellarPocket {
             return false;
         }
         try {
-            if (block.getMaterial().isToolNotRequired()) {
+            if (block.getMaterial()
+                .isToolNotRequired()) {
                 return true;
             }
             if (tool == null || tool.getItem() == null || tool.stackSize <= 0) {
@@ -607,6 +489,11 @@ public final class StellarPocket {
         }
     }
 
+    /** "oreIron", "oreNetherIron", but not "coreX" or "oreganoLeaf". */
+    static boolean isOreName(String name) {
+        return name.length() > 3 && name.startsWith("ore") && Character.isUpperCase(name.charAt(3));
+    }
+
     public static boolean isOre(Block block, int meta) {
         if (block == null) {
             return false;
@@ -625,7 +512,8 @@ public final class StellarPocket {
             }
             for (int id : ids) {
                 String name = OreDictionary.getOreName(id);
-                if (name != null && name.toLowerCase(java.util.Locale.ROOT).contains("ore")) {
+                if (name != null && name.toLowerCase(java.util.Locale.ROOT)
+                    .contains("ore")) {
                     return true;
                 }
             }
@@ -633,17 +521,6 @@ public final class StellarPocket {
             // Headless tests without a bootstrapped ore dictionary.
         }
         return false;
-    }
-
-    public static boolean sameStack(ItemStack first, ItemStack second) {
-        if (first == second) {
-            return true;
-        }
-        if (first == null || second == null) {
-            return false;
-        }
-        return first.getItem() == second.getItem() && first.getItemDamage() == second.getItemDamage()
-            && ItemStack.areItemStackTagsEqual(first, second);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -658,26 +535,18 @@ public final class StellarPocket {
         return pocket.stackTagCompound;
     }
 
-    private static String hoverName(ItemStack stack) {
-        if (stack == null) {
-            return "?";
-        }
-        try {
-            return stack.getDisplayName();
-        } catch (Throwable ignored) {
-            return "?";
-        }
-    }
-
-    public static void message(EntityPlayer player, String key, Object... args) {
-        if (player != null) {
-            player.addChatMessage(new ChatComponentTranslation(key, args));
-        }
+    /** The original shows these above the hotbar, which 1.7.10 cannot do for a server. */
+    public static void message(EntityPlayer player, EnumChatFormatting color, String key, Object... args) {
+        ChatComponentTranslation line = new ChatComponentTranslation(key, args);
+        line.getChatStyle()
+            .setColor(color);
+        player.addChatMessage(line);
     }
 
     private static void playSound(EntityPlayer player, float pitch) {
         if (player != null && player.worldObj != null) {
-            ServerSounds.playAt(player.worldObj, player.posX, player.posY, player.posZ, "mob.horse.leather", 0.6F, pitch);
+            ServerSounds
+                .playAt(player.worldObj, player.posX, player.posY, player.posZ, "mob.horse.leather", 0.6F, pitch);
         }
     }
 }

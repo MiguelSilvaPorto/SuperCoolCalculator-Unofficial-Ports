@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
@@ -191,14 +190,8 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         return anvil.playerInventory() == null ? null : anvil.playerInventory().mainInventory;
     }
 
-    private boolean creativePlayer() {
-        Minecraft minecraft = Minecraft.getMinecraft();
-        return minecraft != null && minecraft.thePlayer != null && minecraft.thePlayer.capabilities != null
-            && minecraft.thePlayer.capabilities.isCreativeMode;
-    }
-
     private boolean canUpgrade(ItemStack tool, ItemStack addon) {
-        return AnvilLogic.canUpgrade(tool, addon, mainInventory(), creativePlayer());
+        return AnvilLogic.canUpgrade(tool, addon, mainInventory());
     }
 
     private static io.github.miguelsilvaporto.sccport.gear.GearEffect.Kind kindOf(ItemStack tool) {
@@ -254,9 +247,8 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
                 SccGui.MUTED);
             y += 14;
             text().text(
-                ForgeText.tr(
-                    "scc.pocket.anvil.need_template",
-                    "Put Star Shard or Stellar Steel Ingot in the lower slot."),
+                ForgeText
+                    .tr("scc.pocket.anvil.need_template", "Put Star Shard or Stellar Steel Ingot in the lower slot."),
                 left,
                 y,
                 right - left,
@@ -412,9 +404,8 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
                 return ForgeText.tr("scc.pocket.anvil.max", "Highest pocket size reached");
             }
             if (!AnvilLogic.isPocketAddon(tool, addon)) {
-                return ForgeText.tr(
-                    "scc.pocket.anvil.need_template",
-                    "Put Star Shard or Stellar Steel Ingot in the lower slot.");
+                return ForgeText
+                    .tr("scc.pocket.anvil.need_template", "Put Star Shard or Stellar Steel Ingot in the lower slot.");
             }
             if (canUpgrade(tool, addon)) {
                 return ForgeText.trf(

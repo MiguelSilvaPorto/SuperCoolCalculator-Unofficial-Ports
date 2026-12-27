@@ -8,6 +8,7 @@ package io.github.miguelsilvaporto.sccport.tools;
 
 import java.util.List;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumRarity;
 import net.minecraft.item.Item;
@@ -31,6 +32,16 @@ public final class ItemStellarPocket extends Item {
     }
 
     @Override
+    public boolean hasCustomEntity(ItemStack stack) {
+        return true;
+    }
+
+    @Override
+    public Entity createEntity(World world, Entity location, ItemStack stack) {
+        return new EntityStellarPocket(world, location, stack);
+    }
+
+    @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
         if (player != null && world != null && !world.isRemote && StellarPocket.isPocket(stack)) {
             StellarPocket.open(player, stack);
@@ -51,8 +62,10 @@ public final class ItemStellarPocket extends Item {
             }
         }
         tooltip.add(
-            EnumChatFormatting.GRAY
-                + StatCollector.translateToLocalFormatted("scc.pocket.tip.slots", Integer.valueOf(used), Integer.valueOf(contents.length)));
+            EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
+                "scc.pocket.tip.slots",
+                Integer.valueOf(used),
+                Integer.valueOf(contents.length)));
         int shown = 0;
         for (ItemStack entry : contents) {
             if (entry == null || entry.stackSize <= 0) {
@@ -60,9 +73,8 @@ public final class ItemStellarPocket extends Item {
             }
             if (shown >= 6) {
                 tooltip.add(
-                    EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocalFormatted(
-                        "scc.pocket.tip.more",
-                        Integer.valueOf(used - 6)));
+                    EnumChatFormatting.DARK_GRAY
+                        + StatCollector.translateToLocalFormatted("scc.pocket.tip.more", Integer.valueOf(used - 6)));
                 break;
             }
             tooltip.add(EnumChatFormatting.DARK_GRAY + " - " + safeName(entry));

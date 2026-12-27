@@ -56,7 +56,7 @@ public final class ToolsRecipes {
                 case LEATHER:
                     return Items.leather;
                 case GLASS_PANE:
-                    return Items.glass_pane;
+                    return Blocks.glass_pane;
                 case IRON_INGOT:
                     return Items.iron_ingot;
                 case COMPARATOR:
@@ -246,13 +246,17 @@ public final class ToolsRecipes {
     private ToolsRecipes() {}
 
     public static List<String> recipeIds() {
-        return Collections.unmodifiableList(
-            Arrays.asList("stellar_pocket", "portable_scanner", "design_brush", "energizing_socket"));
+        return Collections
+            .unmodifiableList(Arrays.asList("stellar_pocket", "portable_scanner", "design_brush", "energizing_socket"));
     }
 
     public static List<Definition> definitions(GameItems items) {
-        if (items == null || items.pocket == null || items.scanner == null || items.brush == null
-            || items.socket == null || items.steel == null || items.shard == null) {
+        if (items == null || items.pocket == null
+            || items.scanner == null
+            || items.brush == null
+            || items.socket == null
+            || items.steel == null
+            || items.shard == null) {
             throw new IllegalArgumentException("recipe items are required");
         }
         List<Definition> list = new ArrayList<Definition>();
@@ -282,7 +286,7 @@ public final class ToolsRecipes {
                 Arrays.asList(" G ", "ICI", "IRI"),
                 scannerKey));
 
-        // design_brush.json: "  W" / " N " / "S  " (any wool, iron nugget with fallback, stick).
+        // design_brush.json: " W" / " N " / "S " (any wool, iron nugget with fallback, stick).
         Map<Character, Ingredient> brushKey = new LinkedHashMap<Character, Ingredient>();
         brushKey.put('W', Ingredient.vanilla(Vanilla.WOOL));
         brushKey.put('N', Ingredient.ironNugget());
@@ -315,8 +319,12 @@ public final class ToolsRecipes {
 
     public static int register(Configuration config) {
         GameItems items = GameItems.current();
-        if (items.pocket == null || items.scanner == null || items.brush == null || items.socket == null
-            || items.steel == null || items.shard == null || items.cable == null) {
+        if (items.pocket == null || items.scanner == null
+            || items.brush == null
+            || items.socket == null
+            || items.steel == null
+            || items.shard == null
+            || items.cable == null) {
             return 0;
         }
         int registered = 0;

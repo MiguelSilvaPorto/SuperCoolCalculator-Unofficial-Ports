@@ -19,7 +19,10 @@ import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.gear.GearNetworkEnergy;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -35,11 +38,6 @@ public class TileEntityEnergizingSocket extends TileEntity implements IInventory
     private transient boolean rodsChanged = true;
     private transient int timer;
     private transient long lastSyncedEnergy = -1L;
-    private transient int lastSyncedState = -1;
-    private transient boolean lastSyncedBeam;
-    private transient long lastSyncedCapacity = -1L;
-    private transient long lastSyncedRate = -1L;
-    private transient int lastSyncedRods = -1;
 
     private final SocketGrid grid = new SocketGrid() {
 
@@ -202,18 +200,27 @@ public class TileEntityEnergizingSocket extends TileEntity implements IInventory
         long beforeEnergy = state.energy();
         int beforeState = state.state();
         boolean beforeBeam = state.beaming();
-        long accepted = state.tick(target, grid);
+        state.tick(target, grid);
         if (state.energy() != beforeEnergy) {
             markDirty();
         }
-        boolean changed = state.state() != beforeState || state.beaming() != beforeBeam
-            || accepted > 0L
-            || state.energy() != beforeEnergy;
-        if (changed && (state.state() != beforeState || state.beaming() != beforeBeam
-            || accepted > 0L
-            || timer % 20 == 0)) {
+        // The energy alone is worth one packet a second, not one a tick.
+        if (state.state() != beforeState || state.beaming() != beforeBeam
+            || timer % 20 == 0 && state.energy() != lastSyncedEnergy) {
             syncNow();
         }
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public AxisAlignedBB getRenderBoundingBox() {
+        return AxisAlignedBB.getBoundingBox(xCoord, yCoord, zCoord, xCoord + 1, yCoord + 2, zCoord + 1);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public double getMaxRenderDistanceSquared() {
+        return 48.0D * 48.0D;
     }
 
     @Override
@@ -301,7 +308,13 @@ public class TileEntityEnergizingSocket extends TileEntity implements IInventory
         if (packet != null) {
             readState(packet.func_148857_g());
             if (worldObj != null && worldObj.isRemote) {
-                worldObj.markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
+                worldObj.markBlockRangeForRenderUpdate(
+                    xCoord - 1,
+                    yCoord - 1,
+                    zCoord - 1,
+                    xCoord + 1,
+                    yCoord + 1,
+                    zCoord + 1);
             }
         }
     }
@@ -312,11 +325,6 @@ public class TileEntityEnergizingSocket extends TileEntity implements IInventory
         }
         recomputeIfNeeded();
         lastSyncedEnergy = state.energy();
-        lastSyncedState = state.state();
-        lastSyncedBeam = state.beaming();
-        lastSyncedCapacity = state.capacity();
-        lastSyncedRate = state.rate();
-        lastSyncedRods = state.rodCount();
         markDirty();
         worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
     }
@@ -383,12 +391,8 @@ public class TileEntityEnergizingSocket extends TileEntity implements IInventory
             }
             return;
         }
-        if (!SocketRods.isRod(stack) || stack.stackSize != 1) {
-            return;
-        }
-        ItemStack copy = stack.copy();
-        copy.stackSize = 1;
-        rods[index] = copy;
+        // Whoever calls this has already given the stack away: refusing it here would destroy it.
+        rods[index] = stack;
         markChanged();
     }
 

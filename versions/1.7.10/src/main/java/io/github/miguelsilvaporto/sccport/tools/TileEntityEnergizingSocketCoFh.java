@@ -29,26 +29,6 @@ public class TileEntityEnergizingSocketCoFh extends TileEntityEnergizingSocket i
     }
 
     @Override
-    public int receiveEnergy(int maxReceive, boolean simulate) {
-        return receiveExternal(maxReceive, simulate);
-    }
-
-    @Override
-    public int getEnergyStored() {
-        return getEnergyStoredValue();
-    }
-
-    @Override
-    public int getMaxEnergyStored() {
-        return getMaxEnergyStoredValue();
-    }
-
-    @Override
-    public int extractEnergy(ForgeDirection from, int maxExtract, boolean simulate) {
-        return 0;
-    }
-
-    @Override
     public boolean canConnectEnergy(ForgeDirection from) {
         return true;
     }

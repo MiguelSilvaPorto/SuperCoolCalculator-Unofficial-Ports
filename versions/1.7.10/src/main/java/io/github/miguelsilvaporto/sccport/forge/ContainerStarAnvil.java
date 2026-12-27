@@ -132,14 +132,14 @@ public class ContainerStarAnvil extends Container {
         boolean moved;
         if (index < 2) {
             moved = ForgeContainerTransfer.move(slotList(), stack, 2, SLOT_COUNT, true);
-        } else if (StellarGear.isGear(stack) || io.github.miguelsilvaporto.sccport.tools.StellarPocket.isPocket(stack)) {
-            moved = ForgeContainerTransfer.move(slotList(), stack, 0, 1, false);
-        } else if (AnvilLogic.isAddon(stack)
-            || AnvilLogic.isPocketAddon(tile.getStackInSlot(0), stack)) {
-            moved = ForgeContainerTransfer.move(slotList(), stack, 1, 2, false);
-        } else {
-            return null;
-        }
+        } else
+            if (StellarGear.isGear(stack) || io.github.miguelsilvaporto.sccport.tools.StellarPocket.isPocket(stack)) {
+                moved = ForgeContainerTransfer.move(slotList(), stack, 0, 1, false);
+            } else if (AnvilLogic.isAddon(stack) || AnvilLogic.isPocketAddon(tile.getStackInSlot(0), stack)) {
+                moved = ForgeContainerTransfer.move(slotList(), stack, 1, 2, false);
+            } else {
+                return null;
+            }
         if (!moved) {
             return null;
         }
@@ -164,8 +164,7 @@ public class ContainerStarAnvil extends Container {
         if (action == BUTTON_UPGRADE) {
             ItemStack[] main = player != null && player.inventory != null ? player.inventory.mainInventory
                 : playerInventory.mainInventory;
-            boolean creative = player != null && player.capabilities != null && player.capabilities.isCreativeMode;
-            AnvilLogic.UpgradeKind kind = AnvilLogic.applyUpgrade(tool, addon, main, creative);
+            AnvilLogic.UpgradeKind kind = AnvilLogic.applyUpgrade(tool, addon, main);
             if (kind != AnvilLogic.UpgradeKind.NONE) {
                 if (addon != null && addon.stackSize <= 0) {
                     tile.setInventorySlotContents(1, null);

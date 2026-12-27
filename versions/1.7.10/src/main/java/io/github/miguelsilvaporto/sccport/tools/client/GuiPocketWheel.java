@@ -6,8 +6,6 @@
  */
 package io.github.miguelsilvaporto.sccport.tools.client;
 
-import java.util.List;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -43,6 +41,8 @@ public final class GuiPocketWheel extends GuiScreen {
     public static final float ITEM_RADIUS = 51.0F;
     public static final int SLOTS_PER_PAGE = 9;
 
+    /** ChatFormatting.GRAY of the original. */
+    private static final int GRAY = 0xAAAAAA;
     private static final RenderItem ITEM_RENDER = new RenderItem();
 
     private final ItemStack pocket;
@@ -72,8 +72,8 @@ public final class GuiPocketWheel extends GuiScreen {
         ItemStack pocket = StellarPocket.find(player);
         if (pocket == null) {
             player.addChatMessage(
-                new net.minecraft.util.ChatComponentTranslation("scc.pocket.none").setChatStyle(
-                    new net.minecraft.util.ChatStyle().setColor(EnumChatFormatting.GRAY)));
+                new net.minecraft.util.ChatComponentTranslation("scc.pocket.none")
+                    .setChatStyle(new net.minecraft.util.ChatStyle().setColor(EnumChatFormatting.GRAY)));
             return;
         }
         mc.displayGuiScreen(new GuiPocketWheel(pocket));
@@ -134,7 +134,8 @@ public final class GuiPocketWheel extends GuiScreen {
 
     private boolean aimsAtBlock() {
         Minecraft mc = mc();
-        return mc != null && mc.theWorld != null && mc.objectMouseOver != null
+        return mc != null && mc.theWorld != null
+            && mc.objectMouseOver != null
             && mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK;
     }
 
@@ -292,8 +293,7 @@ public final class GuiPocketWheel extends GuiScreen {
         String text = StatCollector.translateToLocal("scc.pocket.open");
         int width = fontRendererObj.getStringWidth(text) + 10;
         int y = buttonY();
-        return mouseX >= this.width / 2.0D - width / 2.0D
-            && mouseX <= this.width / 2.0D + width / 2.0D
+        return mouseX >= this.width / 2.0D - width / 2.0D && mouseX <= this.width / 2.0D + width / 2.0D
             && mouseY >= y - 2
             && mouseY <= y + 10;
     }
@@ -352,8 +352,10 @@ public final class GuiPocketWheel extends GuiScreen {
                 26.0F,
                 0.0F,
                 360.0F,
-                centre && handFits() ? (SccGui.ACCENT & 0xFFFFFF) | 0xC0000000
-                    : (SccGui.BG & 0xFFFFFF) | 0xC8000000);
+                centre && handFits() ? (SccGui.ACCENT & 0xFFFFFF) | 0xC0000000 : (SccGui.BG & 0xFFFFFF) | 0xC8000000);
+            // Only the wedges are plain colour; items and letters need their texture.
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
             // Items on the ring, then the main-hand item in the middle, with item light.
@@ -367,8 +369,10 @@ public final class GuiPocketWheel extends GuiScreen {
                 int y = Math.round(cy - (float) Math.cos(angle) * ITEM_RADIUS) - 8;
                 if (!empty(absolute)) {
                     GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-                    ITEM_RENDER.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), items[absolute], x, y);
-                    ITEM_RENDER.renderItemOverlayIntoGUI(fontRendererObj, mc.getTextureManager(), items[absolute], x, y);
+                    ITEM_RENDER
+                        .renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), items[absolute], x, y);
+                    ITEM_RENDER
+                        .renderItemOverlayIntoGUI(fontRendererObj, mc.getTextureManager(), items[absolute], x, y);
                 }
             }
             Minecraft minecraft = mc();
@@ -388,7 +392,7 @@ public final class GuiPocketWheel extends GuiScreen {
             RenderHelper.disableStandardItemLighting();
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
@@ -398,7 +402,7 @@ public final class GuiPocketWheel extends GuiScreen {
                 int x = Math.round(cx + (float) Math.sin(angle) * ITEM_RADIUS) - 8;
                 int y = Math.round(cy - (float) Math.cos(angle) * ITEM_RADIUS) - 8;
                 if (empty(absolute)) {
-                    drawCenteredString(fontRendererObj, String.valueOf(i + 1), x + 8, y + 4, 0x61000000);
+                    drawCenteredString(fontRendererObj, String.valueOf(i + 1), x + 8, y + 4, 0x60FFFFFF);
                 } else if (i < 9) {
                     fontRendererObj.drawStringWithShadow(String.valueOf(i + 1), x + 13, y - 4, SccGui.MUTED);
                 }
@@ -414,10 +418,10 @@ public final class GuiPocketWheel extends GuiScreen {
                 descColor = 0xFFFF55;
             } else if (StellarPocket.used(pocket) == 0) {
                 desc = StatCollector.translateToLocal("scc.pocket.empty");
-                descColor = SccGui.MUTED;
+                descColor = GRAY;
             } else {
                 desc = StatCollector.translateToLocal(sticky ? "scc.pocket.hint.click" : "scc.pocket.hint.hold");
-                descColor = SccGui.MUTED;
+                descColor = GRAY;
             }
             int descY = (int) (cy - OUTER - 20.0F);
             int descWidth = fontRendererObj.getStringWidth(desc);
@@ -431,12 +435,7 @@ public final class GuiPocketWheel extends GuiScreen {
 
             int openY = buttonY();
             if (pages() > 1) {
-                drawCenteredString(
-                    fontRendererObj,
-                    (page + 1) + " / " + pages(),
-                    (int) cx,
-                    openY - 12,
-                    SccGui.MUTED);
+                drawCenteredString(fontRendererObj, (page + 1) + " / " + pages(), (int) cx, openY - 12, SccGui.MUTED);
             }
             String openText = StatCollector.translateToLocal("scc.pocket.open");
             int openWidth = fontRendererObj.getStringWidth(openText) + 10;

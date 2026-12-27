@@ -58,8 +58,7 @@ public final class AnvilLogic {
         if (addon == null || addon.stackSize <= 0) {
             return false;
         }
-        return addon.getItem() == ForgeMaterials.STAR_SHARD
-            || addon.getItem() == ForgeMaterials.STELLAR_STEEL_INGOT;
+        return addon.getItem() == ForgeMaterials.STAR_SHARD || addon.getItem() == ForgeMaterials.STELLAR_STEEL_INGOT;
     }
 
     /** 9 -> 18 -> 27, or -1 for a pocket that cannot be upgraded. */
@@ -72,25 +71,20 @@ public final class AnvilLogic {
     }
 
     /**
-     * Pocket upgrade checks: one of Star Shard / Stellar Steel Ingot in the addon slot and the
-     * other in the main inventory (creative mode does not require the inventory material).
+     * One of the two materials lies in the addon slot, the other one has to be in the main inventory. A smithing table
+     * uses up its template too, so both are paid.
      */
-    public static boolean canPocketUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory,
-        boolean creative) {
-        if (!isPocketAddon(tool, addon)) {
-            return false;
-        }
-        if (addon.getItem() == ForgeMaterials.STAR_SHARD) {
-            return creative || count(mainInventory, ForgeMaterials.STELLAR_STEEL_INGOT) >= 1;
-        }
-        return creative || count(mainInventory, ForgeMaterials.STAR_SHARD) >= 1;
+    public static boolean canPocketUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory) {
+        return isPocketAddon(tool, addon) && count(mainInventory, otherPocketMaterial(addon)) >= 1;
     }
 
-    public static boolean canUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory, boolean creative) {
-        if (StellarPocket.isPocket(tool)) {
-            return canPocketUpgrade(tool, addon, mainInventory, creative);
-        }
-        return canUpgrade(tool, addon);
+    private static Item otherPocketMaterial(ItemStack addon) {
+        return addon.getItem() == ForgeMaterials.STAR_SHARD ? ForgeMaterials.STELLAR_STEEL_INGOT
+            : ForgeMaterials.STAR_SHARD;
+    }
+
+    public static boolean canUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory) {
+        return StellarPocket.isPocket(tool) ? canPocketUpgrade(tool, addon, mainInventory) : canUpgrade(tool, addon);
     }
 
     public static boolean canInstallWings(ItemStack tool, ItemStack addon) {
@@ -167,31 +161,17 @@ public final class AnvilLogic {
         return UpgradeKind.NONE;
     }
 
-    /** Overload adding the pocket upgrade; gear upgrades keep their existing 2-argument rules. */
-    public static UpgradeKind applyUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory,
-        boolean creative) {
-        if (StellarPocket.isPocket(tool)) {
-            if (!canPocketUpgrade(tool, addon, mainInventory, creative)) {
-                return UpgradeKind.NONE;
-            }
-            int next = nextPocketSize(tool);
-            boolean slotShard = addon.getItem() == ForgeMaterials.STAR_SHARD;
-            if (!slotShard && !creative && count(mainInventory, ForgeMaterials.STAR_SHARD) < 1) {
-                return UpgradeKind.NONE;
-            }
-            if (!StellarPocket.setSlots(tool, next)) {
-                return UpgradeKind.NONE;
-            }
-            if (slotShard) {
-                if (!creative && !consumeOne(mainInventory, ForgeMaterials.STELLAR_STEEL_INGOT)) {
-                    return UpgradeKind.NONE;
-                }
-            } else {
-                addon.stackSize--;
-            }
-            return UpgradeKind.POCKET;
+    /** As {@link #applyUpgrade(ItemStack, ItemStack)}, and larger pockets for a Star Shard and an ingot. */
+    public static UpgradeKind applyUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory) {
+        if (!StellarPocket.isPocket(tool)) {
+            return applyUpgrade(tool, addon);
         }
-        return applyUpgrade(tool, addon);
+        if (!canPocketUpgrade(tool, addon, mainInventory) || !consumeOne(mainInventory, otherPocketMaterial(addon))) {
+            return UpgradeKind.NONE;
+        }
+        addon.stackSize--;
+        StellarPocket.setSlots(tool, nextPocketSize(tool));
+        return UpgradeKind.POCKET;
     }
 
     private static boolean consumeOne(ItemStack[] mainInventory, Item item) {

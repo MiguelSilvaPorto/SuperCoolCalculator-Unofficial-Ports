@@ -328,7 +328,8 @@ public final class NeiRecipeAdapter {
                 return slot == 1 ? 5 : 70;
             }
             if (kind == NeiPage.Kind.STAR_ANVIL) {
-                if (page != null && page.slots().size() >= 3) {
+                if (page != null && page.slots()
+                    .size() >= 3) {
                     return slot == 0 ? 5 : slot == 1 ? 27 : slot == 2 ? 49 : 100;
                 }
                 return slot == 0 ? 5 : slot == 1 ? 33 : 100;
@@ -459,17 +460,30 @@ public final class NeiRecipeAdapter {
                         0xFF000000 | page.tier()
                             .color());
                 } else if (kind == NeiPage.Kind.STAR_ANVIL) {
-                    if (page.slots().size() >= 3) {
+                    if (page.slots()
+                        .size() >= 3) {
                         drawSlot(5, 12);
                         drawSlot(27, 12);
                         drawSlot(49, 12);
                         drawSlot(100, 12);
-                        drawArrow(69, 15, 91, 26, 0xFF000000 | page.tier().color());
+                        drawArrow(
+                            69,
+                            15,
+                            91,
+                            26,
+                            0xFF000000 | page.tier()
+                                .color());
                     } else {
                         drawSlot(5, 12);
                         drawSlot(33, 12);
                         drawSlot(100, 12);
-                        drawArrow(57, 15, 91, 26, 0xFF000000 | page.tier().color());
+                        drawArrow(
+                            57,
+                            15,
+                            91,
+                            26,
+                            0xFF000000 | page.tier()
+                                .color());
                     }
                 } else {
                     drawSlot(5, 12);
@@ -516,7 +530,8 @@ public final class NeiRecipeAdapter {
                         drawCentered(font, event, 46, 41, 0xC07020);
                     }
                 } else if (kind == NeiPage.Kind.STAR_ANVIL) {
-                    if (page.slots().size() >= 3) {
+                    if (page.slots()
+                        .size() >= 3) {
                         drawText(font, "+", 23, 15, 0x808080);
                         drawText(font, "+", 45, 15, 0x808080);
                     } else {
@@ -655,7 +670,8 @@ public final class NeiRecipeAdapter {
                 return new int[] { 28, 12, 39, 20 };
             }
             if (kind == NeiPage.Kind.STAR_ANVIL) {
-                if (page != null && page.slots().size() >= 3) {
+                if (page != null && page.slots()
+                    .size() >= 3) {
                     return new int[] { 68, 10, 30, 22 };
                 }
                 return new int[] { 54, 10, 44, 22 };

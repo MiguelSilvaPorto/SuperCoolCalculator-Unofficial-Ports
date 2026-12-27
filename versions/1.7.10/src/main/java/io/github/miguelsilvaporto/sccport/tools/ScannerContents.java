@@ -24,11 +24,9 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.fluid.FluidKey;
 import io.github.miguelsilvaporto.sccport.fluid.ForgeFluidSide;
-import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.fluid.TankState;
+import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
-import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
-import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageAccess;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
@@ -75,92 +73,82 @@ public final class ScannerContents {
 
     private ScannerContents() {}
 
-    public static Result read(World world, int x, int y, int z, int side) {
-        if (world == null || !world.blockExists(x, y, z)) {
-            return new Result("?", null, null, false);
-        }
-        net.minecraft.block.Block block;
-        TileEntity tile;
-        try {
-            block = world.getBlock(x, y, z);
-            tile = world.getTileEntity(x, y, z);
-        } catch (RuntimeException e) {
-            return new Result("?", null, null, false);
-        } catch (LinkageError e) {
-            return new Result("?", null, null, false);
-        }
-        String title = StellarPocket.blockName(block);
+    /**
+     * @param part side of the connector part on a cable that was clicked, -1 for a whole block
+     * @param face clicked face of the block, -1 when it does not matter
+     */
+    public static Result read(World world, int x, int y, int z, int part, int face) {
         Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();
         Map<TerminalFluidKey, Long> fluids = new LinkedHashMap<TerminalFluidKey, Long>();
-        boolean found = false;
-
-        boolean network = tile instanceof TileEntityStorageConnector;
-        if (tile instanceof TileEntityCable && side >= 0 && side <= 5
-            && ((TileEntityCable) tile).getPart(side) != null) {
-            network = true;
+        if (!world.blockExists(x, y, z)) {
+            return new Result("?", items, fluids, false);
         }
-        if (network) {
+        String title = StellarPocket.blockNameAt(world, x, y, z)
+            .getUnformattedText();
+        TileEntity tile = world.getTileEntity(x, y, z);
+        boolean found;
+        ConnectorRef connector = connectorAt(world, tile, x, y, z, part);
+        if (connector != null) {
+            // A connector shows what it reads: the block in front of it, not the network behind it.
             found = true;
-            try {
-                NetworkView view = NetworkCache.view(world, x, y, z);
-                if (view != null) {
-                    Map<ItemKey, Long> listed = view.list();
-                    if (listed != null) {
-                        items.putAll(listed);
-                    }
-                    Map<TerminalFluidKey, Long> fluidList = new NetworkFluids(view).list();
-                    if (fluidList != null) {
-                        fluids.putAll(fluidList);
-                    }
-                }
-            } catch (RuntimeException ignored) {
-                // A broken connector shows an empty scan, not a crash.
-            } catch (LinkageError ignored) {
-                // A missing optional mod adapter is treated as empty.
-            }
+            readConnector(connector, items, fluids);
         } else {
-            StorageAccess.Storage storage = null;
-            if (side >= 0 && side <= 5) {
-                try {
-                    storage = StorageAccess.at(new WorldStorageWorld(world), x, y, z, side);
-                } catch (RuntimeException ignored) {
-                    storage = null;
-                } catch (LinkageError ignored) {
-                    storage = null;
-                }
+            found = readItems(world, tile, x, y, z, face, items);
+            if (tile instanceof IFluidHandler) {
+                found = true;
+                readFluids((IFluidHandler) tile, face, fluids);
             }
-            if (storage != null) {
-                found = true;
-                Map<ItemKey, Long> listed = storage.list();
-                if (listed != null) {
-                    items.putAll(listed);
-                }
-            } else if (tile instanceof IInventory) {
-                found = true;
-                try {
-                    items.putAll(StorageLogic.list(Collections.singletonList((IInventory) tile)));
-                } catch (RuntimeException ignored) {
-                    // Broken inventories scan as empty.
-                } catch (LinkageError ignored) {
-                    // Missing optional mod adapter.
+        }
+        return new Result(title, sortItems(items), sortFluids(fluids), found);
+    }
+
+    private static ConnectorRef connectorAt(World world, TileEntity tile, int x, int y, int z, int part) {
+        if (tile instanceof TileEntityStorageConnector) {
+            return ((TileEntityStorageConnector) tile).connectorRef(new WorldStorageWorld(world), x, y, z);
+        }
+        if (tile instanceof TileEntityCable && part >= 0
+            && part < 6
+            && ((TileEntityCable) tile).getPart(part) != null) {
+            return ((TileEntityCable) tile).connectorRef(new WorldStorageWorld(world), x, y, z, part);
+        }
+        return null;
+    }
+
+    private static void readConnector(ConnectorRef connector, Map<ItemKey, Long> items,
+        Map<TerminalFluidKey, Long> fluids) {
+        StorageAccess.Storage storage = connector.reads() ? connector.storage() : null;
+        if (storage != null) {
+            for (Map.Entry<ItemKey, Long> entry : storage.list()
+                .entrySet()) {
+                if (!connector.hidden(entry.getKey())) {
+                    items.put(entry.getKey(), entry.getValue());
                 }
             }
         }
-
-        if (tile instanceof IFluidHandler) {
-            found = true;
-            try {
-                readFluids((IFluidHandler) tile, side, fluids);
-            } catch (RuntimeException ignored) {
-                // Broken fluid handlers scan as empty.
-            } catch (LinkageError ignored) {
-                // Missing optional mod adapter.
+        if (connector.world()
+            .isLoaded(connector.targetX(), connector.targetY(), connector.targetZ())) {
+            TileEntity target = connector.world()
+                .getTileEntity(connector.targetX(), connector.targetY(), connector.targetZ());
+            if (target instanceof IFluidHandler) {
+                readFluids((IFluidHandler) target, connector.targetSide(), fluids);
             }
         }
+    }
 
-        Map<ItemKey, Long> sorted = sortItems(items);
-        Map<TerminalFluidKey, Long> sortedFluids = sortFluids(fluids);
-        return new Result(title, sorted, sortedFluids, found);
+    private static boolean readItems(World world, TileEntity tile, int x, int y, int z, int face,
+        Map<ItemKey, Long> items) {
+        StorageAccess.Storage storage = face >= 0 && face < 6
+            ? StorageAccess.at(new WorldStorageWorld(world), x, y, z, face)
+            : null;
+        if (storage != null) {
+            items.putAll(storage.list());
+            return true;
+        }
+        if (tile instanceof IInventory) {
+            items.putAll(StorageLogic.list(Collections.singletonList((IInventory) tile)));
+            return true;
+        }
+        return false;
     }
 
     private static void readFluids(IFluidHandler handler, int side, Map<TerminalFluidKey, Long> fluids) {
@@ -189,13 +177,17 @@ public final class ScannerContents {
         }
     }
 
-    private static Map<ItemKey, Long> sortItems(Map<ItemKey, Long> items) {
+    static Map<ItemKey, Long> sortItems(Map<ItemKey, Long> items) {
         List<Map.Entry<ItemKey, Long>> entries = new ArrayList<Map.Entry<ItemKey, Long>>(items.entrySet());
         Collections.sort(entries, new Comparator<Map.Entry<ItemKey, Long>>() {
 
             @Override
             public int compare(Map.Entry<ItemKey, Long> first, Map.Entry<ItemKey, Long> second) {
-                int byCount = Long.compare(second.getValue().longValue(), first.getValue().longValue());
+                int byCount = Long.compare(
+                    second.getValue()
+                        .longValue(),
+                    first.getValue()
+                        .longValue());
                 if (byCount != 0) {
                     return byCount;
                 }
@@ -207,7 +199,9 @@ public final class ScannerContents {
             if (result.size() >= MAX_ENTRIES) {
                 break;
             }
-            if (entry.getKey() == null || entry.getValue() == null || entry.getValue().longValue() <= 0L) {
+            if (entry.getKey() == null || entry.getValue() == null
+                || entry.getValue()
+                    .longValue() <= 0L) {
                 continue;
             }
             result.put(entry.getKey(), entry.getValue());
@@ -231,17 +225,28 @@ public final class ScannerContents {
 
             @Override
             public int compare(Map.Entry<TerminalFluidKey, Long> first, Map.Entry<TerminalFluidKey, Long> second) {
-                int byAmount = Long.compare(second.getValue().longValue(), first.getValue().longValue());
+                int byAmount = Long.compare(
+                    second.getValue()
+                        .longValue(),
+                    first.getValue()
+                        .longValue());
                 if (byAmount != 0) {
                     return byAmount;
                 }
-                return String.valueOf(first.getKey().sortKey())
-                    .compareTo(String.valueOf(second.getKey().sortKey()));
+                return String.valueOf(
+                    first.getKey()
+                        .sortKey())
+                    .compareTo(
+                        String.valueOf(
+                            second.getKey()
+                                .sortKey()));
             }
         });
         Map<TerminalFluidKey, Long> result = new LinkedHashMap<TerminalFluidKey, Long>();
         for (Map.Entry<TerminalFluidKey, Long> entry : entries) {
-            if (entry.getKey() != null && entry.getValue() != null && entry.getValue().longValue() > 0L) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
                 result.put(entry.getKey(), entry.getValue());
             }
         }

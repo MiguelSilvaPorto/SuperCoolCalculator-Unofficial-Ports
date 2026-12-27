@@ -58,11 +58,7 @@ public final class ItemModelCatalog {
     public static final Entry DRILL = new Entry("stellar_drill", "item/stellar_drill", true, Kind.DRILL);
     public static final Entry BLADE = new Entry("stellar_blade", "item/stellar_blade", true, Kind.BLADE);
     public static final Entry BOW = new Entry("stellar_bow", "item/stellar_bow", true, Kind.BOW);
-    public static final Entry DESIGN_BRUSH = new Entry(
-        "design_brush",
-        "item/design_brush",
-        false,
-        Kind.DESIGN_BRUSH);
+    public static final Entry DESIGN_BRUSH = new Entry("design_brush", "item/design_brush", false, Kind.DESIGN_BRUSH);
     public static final Entry PORTABLE_SCANNER = new Entry(
         "portable_scanner",
         "item/portable_scanner",

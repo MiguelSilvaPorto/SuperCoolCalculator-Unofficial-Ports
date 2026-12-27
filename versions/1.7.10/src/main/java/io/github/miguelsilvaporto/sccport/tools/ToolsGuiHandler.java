@@ -5,7 +5,6 @@
 package io.github.miguelsilvaporto.sccport.tools;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -24,10 +23,7 @@ public class ToolsGuiHandler implements IGuiHandler {
             return null;
         }
         if (id == GUI_POCKET) {
-            if (!(player.inventory instanceof InventoryPlayer)) {
-                return null;
-            }
-            ItemStack pocket = StellarPocket.pocketForContainer(player, x);
+            ItemStack pocket = StellarPocket.pocketAt(player, x);
             if (pocket == null) {
                 return null;
             }
@@ -38,13 +34,7 @@ public class ToolsGuiHandler implements IGuiHandler {
             if (!(tile instanceof TileEntityEnergizingSocket)) {
                 return null;
             }
-            return new ContainerEnergizingSocket(
-                player.inventory,
-                (TileEntityEnergizingSocket) tile,
-                world,
-                x,
-                y,
-                z);
+            return new ContainerEnergizingSocket(player.inventory, (TileEntityEnergizingSocket) tile, world, x, y, z);
         }
         return null;
     }

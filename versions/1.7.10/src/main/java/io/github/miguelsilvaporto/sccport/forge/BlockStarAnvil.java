@@ -181,7 +181,6 @@ public class BlockStarAnvil extends BlockContainer {
         }
         playSoundAt(world, x, y, z, SoundCues.ANVIL_UPGRADE_TABLE);
         if (kind == AnvilLogic.UpgradeKind.POCKET) {
-            playSoundAt(world, x, y, z, SoundCues.ANVIL_UPGRADE_TABLE);
             Sparks.burst(world, SparkKind.END_ROD, x + 0.5D, y + 1.1D, z + 0.5D, 24, 0.35D, 0.2D, 0.35D, 0.05D);
         } else if (kind == AnvilLogic.UpgradeKind.WINGS) {
             playSoundAt(world, x, y, z, SoundCues.ANVIL_WINGS_ELYTRA);

@@ -5,8 +5,8 @@
  */
 package io.github.miguelsilvaporto.sccport.tools;
 
-import io.netty.buffer.ByteBuf;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import io.netty.buffer.ByteBuf;
 
 /** Paints one carried gear stack selected in the brush window. */
 public final class BrushPaintMessage implements IMessage {

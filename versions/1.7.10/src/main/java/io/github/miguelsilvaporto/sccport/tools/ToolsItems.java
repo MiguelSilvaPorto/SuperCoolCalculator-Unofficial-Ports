@@ -8,6 +8,7 @@ import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
 
+import cpw.mods.fml.common.registry.EntityRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.SccPort;
 
@@ -36,6 +37,8 @@ public final class ToolsItems {
         DESIGN_BRUSH.setCreativeTab(tab);
         GameRegistry.registerItem(DESIGN_BRUSH, "design_brush");
 
+        EntityRegistry
+            .registerModEntity(EntityStellarPocket.class, "stellar_pocket", 0, ToolsMod.instance, 64, 20, true);
         ENERGIZING_SOCKET = new BlockEnergizingSocket();
         ENERGIZING_SOCKET.setCreativeTab(tab);
         GameRegistry.registerBlock(ENERGIZING_SOCKET, ItemEnergizingSocket.class, "energizing_socket");

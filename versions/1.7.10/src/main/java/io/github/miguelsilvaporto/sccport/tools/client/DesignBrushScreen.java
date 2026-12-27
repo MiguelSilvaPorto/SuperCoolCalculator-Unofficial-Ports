@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.gear.GearDesign;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
@@ -89,11 +90,12 @@ public final class DesignBrushScreen extends GuiScreen {
         closeButton.bounds(left + panelW - 66, top + panelH - 20, 60, 15);
         int selected = indexOf(picked);
         scroll = Math.max(0, Math.min(maxScroll(), selected - 3));
-        gears.clear();
         collectGears();
     }
 
+    /** Asked every frame: a painted or moved piece is a new stack once the server has answered. */
     private void collectGears() {
+        gears.clear();
         if (mc == null || mc.thePlayer == null || mc.thePlayer.inventory == null) {
             return;
         }
@@ -156,7 +158,7 @@ public final class DesignBrushScreen extends GuiScreen {
     }
 
     private int gearY() {
-        return previewBoxY() + 126;
+        return previewBoxY() + 128;
     }
 
     private String hoveredEntry(int mouseX, int mouseY) {
@@ -193,6 +195,8 @@ public final class DesignBrushScreen extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        collectGears();
+        gearScroll = Math.max(0, Math.min(gearScroll, gears.size() - GEAR_CELLS));
         drawGradientRect(0, 0, width, height, SccGui.SCREEN_BG, SccGui.SCREEN_BG);
         SccGui.panel(left, top, panelW, panelH, SccGui.BG);
         SccGui.header(left + 1, top + 1, panelW - 2, 14);
@@ -229,42 +233,28 @@ public final class DesignBrushScreen extends GuiScreen {
         String designId = shown == null || shown.isEmpty() ? null : shown;
         int px = previewX();
         int pw = previewW();
-        SccGui.clippedText(
-            fontRendererObj,
-            DesignBrushItem.name(shown),
-            px,
-            listY(),
-            pw,
-            SccGui.ACCENT);
+        SccGui.clippedText(fontRendererObj, DesignBrushItem.name(shown), px, listY(), pw, SccGui.ACCENT);
 
         int boxY = previewBoxY();
         SccGui.inset(px, boxY, pw, 80);
-        int[] swatch = BrushDesigns.swatch(designId);
-        int swatchSize = 36;
-        int swatchX = px + (pw - swatchSize) / 2;
-        int swatchY = boxY + 8;
-        SccGui.rect(swatchX, swatchY, swatchX + swatchSize, swatchY + swatchSize, 0xFF000000 | swatch[1]);
-        SccGui.rect(swatchX + 4, swatchY + 4, swatchX + swatchSize - 4, swatchY + swatchSize - 4, 0xFF000000 | swatch[0]);
-        SccGui.rect(swatchX, swatchY, swatchX + swatchSize, swatchY + 1, 0x40000000);
-        SccGui.rect(swatchX, swatchY + swatchSize - 1, swatchX + swatchSize, swatchY + swatchSize, 0x40FFFFFF);
-        if (!gears.isEmpty()) {
-            ItemStack sample = gears.get(0).stack;
-            drawItem(sample, px + pw / 2 - 8, boxY + 44);
-        }
-
-        String desc = StatCollector.translateToLocal(
-            designId == null ? "scc.brush.gui.standard" : "scc.brush.gui.design");
+        ItemStack sample = gears.isEmpty() ? new ItemStack(Gear.DRILL) : gears.get(0).stack.copy();
+        GearDesign.apply(sample, designId);
+        GL11.glPushMatrix();
+        GL11.glTranslatef(px + pw / 2 - 32, boxY + 8, 0.0F);
+        GL11.glScalef(4.0F, 4.0F, 1.0F);
+        drawItem(sample, 0, 0);
+        GL11.glPopMatrix();
+        String desc = StatCollector
+            .translateToLocal(designId == null ? "scc.brush.gui.standard" : "scc.brush.gui.design");
         int textY = boxY + 86;
         textY += drawWrapped(desc, px, textY, pw, 2, SccGui.MUTED);
-        drawWrapped(StatCollector.translateToLocal("scc.brush.gui.hint"), px, textY + 4, pw, 2, SccGui.MUTED);
-
         int gy = gearY();
-        SccGui.clippedText(
-            fontRendererObj,
-            StatCollector.translateToLocal(gears.isEmpty() ? "scc.brush.gui.no_gear" : "scc.brush.gui.gear"),
+        drawWrapped(
+            StatCollector.translateToLocal(gears.isEmpty() ? "scc.brush.gui.no_gear" : "scc.brush.gui.hint"),
             px,
-            gy - 11,
+            Math.max(textY + 1, gy - 21),
             pw,
+            2,
             gears.isEmpty() ? SccGui.WARN : SccGui.MUTED);
         if (!gears.isEmpty()) {
             int visibleGears = Math.min(GEAR_CELLS, gears.size());
@@ -373,7 +363,7 @@ public final class DesignBrushScreen extends GuiScreen {
         int mouseY = height - Mouse.getEventY() * height / Math.max(1, mc.displayHeight) - 1;
         if (mouseY >= gearY() - 11 && mouseY <= gearY() + 19) {
             int maxGear = Math.max(0, gears.size() - GEAR_CELLS);
-            gearScroll = Math.max(0, Math.min(maxGear, gearScroll - (wheel > 0 ? -1 : 1)));
+            gearScroll = Math.max(0, Math.min(maxGear, gearScroll - (wheel > 0 ? 1 : -1)));
         } else {
             scroll = Math.max(0, Math.min(maxScroll(), scroll - (wheel > 0 ? -2 : 2)));
         }

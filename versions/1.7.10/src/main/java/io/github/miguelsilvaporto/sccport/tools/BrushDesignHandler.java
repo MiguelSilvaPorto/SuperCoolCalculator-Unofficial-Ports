@@ -39,7 +39,6 @@ public final class BrushDesignHandler implements IMessageHandler<BrushDesignMess
         DesignBrushItem.setDesign(brush, design);
         if (player.inventory != null) {
             player.inventory.markDirty();
-            ToolsSync.syncHand(player);
         }
         return true;
     }

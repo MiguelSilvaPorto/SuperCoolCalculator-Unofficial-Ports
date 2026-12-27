@@ -11,16 +11,16 @@ import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
-import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 
 /** Right-click block scanner; read-only, opens the scanner window on found storage. */
 public final class PortableScannerItem extends Item {
-
-    public static final double REACH = 5.0D;
 
     public PortableScannerItem() {
         setMaxStackSize(1);
@@ -29,44 +29,20 @@ public final class PortableScannerItem extends Item {
     }
 
     @Override
-    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        if (world == null || player == null || world.isRemote) {
-            return stack;
+    public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
+        if (!world.isRemote && world.canMineBlock(player, x, y, z)) {
+            int part = -1;
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (tile instanceof TileEntityCable) {
+                part = BlockCable
+                    .hitPartLocal((TileEntityCable) tile, ((TileEntityCable) tile).hasCable(), side, hitX, hitY, hitZ);
+            }
+            if (!ScannerServer.send(player, world, x, y, z, part, side, true)) {
+                StellarPocket.message(player, EnumChatFormatting.WHITE, "scc.msg.scanner.nothing");
+            }
         }
-        MovingObjectPosition hit = rayTrace(player, world);
-        if (hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
-            return stack;
-        }
-        int x = hit.blockX;
-        int y = hit.blockY;
-        int z = hit.blockZ;
-        int side = hit.sideHit;
-        if (!world.blockExists(x, y, z)) {
-            return stack;
-        }
-        if (!player.canPlayerEdit(x, y, z, side, stack)) {
-            return stack;
-        }
-        if (!world.canMineBlock(player, x, y, z)) {
-            return stack;
-        }
-        ScannerContents.Result result = ScannerContents.read(world, x, y, z, side);
-        if (!result.found()) {
-            StellarPocket.message(player, "scc.msg.scanner.nothing");
-            return stack;
-        }
-        ScannerServer.sendView(player, x, y, z, side, side, true, result);
-        return stack;
-    }
-
-    public static MovingObjectPosition rayTrace(EntityPlayer player, World world) {
-        if (player == null || world == null) {
-            return null;
-        }
-        Vec3 eye = Vec3.createVectorHelper(player.posX, player.posY + player.getEyeHeight(), player.posZ);
-        Vec3 look = player.getLookVec();
-        Vec3 end = eye.addVector(look.xCoord * REACH, look.yCoord * REACH, look.zCoord * REACH);
-        return world.rayTraceBlocks(eye, end, false);
+        return true;
     }
 
     @Override

@@ -1,6 +1,7 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * IInventory view that reads and writes the pocket stack's NBT directly, with no cache.
+ * Slot box of the Stellar Pocket window, adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
+ * gear/PocketMenu.java. See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
 package io.github.miguelsilvaporto.sccport.tools;
 
@@ -8,78 +9,76 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 
-/** Inventory slots of one Stellar Pocket item, always backed by its ItemStack NBT. */
+/**
+ * The stacks of an open pocket window. A window click changes the stack a slot returns and only then says that the
+ * slot changed, so the slots have to hold real stacks; {@code onChange} writes them back into the pocket item.
+ */
 public final class PocketInventory implements IInventory {
 
-    private final ItemStack pocket;
+    private final ItemStack[] stacks;
+    private final Runnable onChange;
 
-    public PocketInventory(ItemStack pocket) {
-        this.pocket = pocket;
+    public PocketInventory(int size, Runnable onChange) {
+        this.stacks = new ItemStack[size];
+        this.onChange = onChange;
     }
 
-    public ItemStack pocket() {
-        return pocket;
+    /** Fills the box without writing back. */
+    void load(ItemStack[] contents) {
+        for (int i = 0; i < stacks.length; i++) {
+            stacks[i] = contents != null && i < contents.length ? contents[i] : null;
+        }
+    }
+
+    ItemStack[] stacks() {
+        return stacks;
     }
 
     @Override
     public int getSizeInventory() {
-        return StellarPocket.size(pocket);
+        return stacks.length;
     }
 
     @Override
     public ItemStack getStackInSlot(int index) {
-        return StellarPocket.getSlot(pocket, index);
+        return index >= 0 && index < stacks.length ? stacks[index] : null;
     }
 
     @Override
     public ItemStack decrStackSize(int index, int amount) {
-        int size = getSizeInventory();
-        if (index < 0 || index >= size || amount <= 0) {
+        ItemStack stack = getStackInSlot(index);
+        if (stack == null || amount <= 0) {
             return null;
         }
-        ItemStack stack = StellarPocket.getSlot(pocket, index);
-        if (stack == null || stack.stackSize <= 0) {
-            return null;
-        }
-        int take = Math.min(amount, stack.stackSize);
-        ItemStack result = stack.copy();
-        result.stackSize = take;
-        int remaining = stack.stackSize - take;
-        if (remaining <= 0) {
-            StellarPocket.setSlot(pocket, index, null);
+        ItemStack taken;
+        if (stack.stackSize <= amount) {
+            taken = stack;
+            stacks[index] = null;
         } else {
-            ItemStack rest = stack.copy();
-            rest.stackSize = remaining;
-            StellarPocket.setSlot(pocket, index, rest);
+            taken = stack.splitStack(amount);
         }
-        return result;
+        markDirty();
+        return taken;
     }
 
     @Override
     public ItemStack getStackInSlotOnClosing(int index) {
-        // Closing the window must never remove items from the pocket.
+        // The content belongs to the pocket; closing the window takes nothing out.
         return null;
     }
 
     @Override
     public void setInventorySlotContents(int index, ItemStack stack) {
-        if (index < 0 || index >= getSizeInventory()) {
+        if (index < 0 || index >= stacks.length) {
             return;
         }
-        if (stack == null || stack.stackSize <= 0) {
-            StellarPocket.setSlot(pocket, index, null);
-            return;
-        }
-        ItemStack copy = stack.copy();
-        if (StellarPocket.setSlot(pocket, index, copy)) {
-            return;
-        }
-        // Keep the caller's stack untouched when the pocket refuses it.
+        stacks[index] = stack == null || stack.stackSize <= 0 ? null : stack;
+        markDirty();
     }
 
     @Override
     public String getInventoryName() {
-        return "container.stellar_pocket";
+        return "item.stellar_pocket.name";
     }
 
     @Override
@@ -93,11 +92,15 @@ public final class PocketInventory implements IInventory {
     }
 
     @Override
-    public void markDirty() {}
+    public void markDirty() {
+        if (onChange != null) {
+            onChange.run();
+        }
+    }
 
     @Override
     public boolean isUseableByPlayer(EntityPlayer player) {
-        return StellarPocket.isPocket(pocket);
+        return true;
     }
 
     @Override
@@ -108,6 +111,6 @@ public final class PocketInventory implements IInventory {
 
     @Override
     public boolean isItemValidForSlot(int index, ItemStack stack) {
-        return index >= 0 && index < getSizeInventory() && StellarPocket.fits(stack);
+        return StellarPocket.fits(stack);
     }
 }

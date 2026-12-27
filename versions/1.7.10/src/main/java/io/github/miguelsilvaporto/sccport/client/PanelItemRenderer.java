@@ -113,8 +113,7 @@ public final class PanelItemRenderer implements IItemRenderer {
             || block instanceof BlockWirelessReceiver) {
             return block(25.0F, 0);
         }
-        if (block instanceof BlockCable || block instanceof BlockStarAnvil
-            || block instanceof BlockEnergizingSocket) {
+        if (block instanceof BlockCable || block instanceof BlockStarAnvil || block instanceof BlockEnergizingSocket) {
             return block(0.0F, 0);
         }
         return null;

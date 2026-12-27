@@ -61,8 +61,7 @@ public final class ContainerEnergizingSocket extends Container {
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlotToContainer(
-                    new Slot(this.playerInventory, 9 + row * 9 + col, 8 + col * 18, INV_Y + row * 18));
+                addSlotToContainer(new Slot(this.playerInventory, 9 + row * 9 + col, 8 + col * 18, INV_Y + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {

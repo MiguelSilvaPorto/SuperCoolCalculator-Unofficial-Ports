@@ -4,7 +4,6 @@
  */
 package io.github.miguelsilvaporto.sccport.tools;
 
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 /** Optional CoFH bridge dispatcher; direct CoFH classes live in SocketCoFh only. */
@@ -17,14 +16,8 @@ public final class SocketCompat {
     public static synchronized boolean available() {
         if (available == null) {
             try {
-                Class.forName(
-                    "cofh.api.energy.IEnergyReceiver",
-                    false,
-                    SocketCompat.class.getClassLoader());
-                Class.forName(
-                    "cofh.api.energy.IEnergyContainerItem",
-                    false,
-                    SocketCompat.class.getClassLoader());
+                Class.forName("cofh.api.energy.IEnergyReceiver", false, SocketCompat.class.getClassLoader());
+                Class.forName("cofh.api.energy.IEnergyContainerItem", false, SocketCompat.class.getClassLoader());
                 available = Boolean.TRUE;
             } catch (Throwable ignored) {
                 available = Boolean.FALSE;
