@@ -22,6 +22,7 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -40,6 +41,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
+import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import mods.railcraft.api.crafting.RailcraftCraftingManager;
 import mods.railcraft.common.blocks.machine.alpha.TileBlastFurnace;
@@ -280,6 +282,40 @@ class OtherModMachineRecipeTest {
         assertNull(
             MachineTargets.wrap(new TestEnderIoMachineTile(), "other-1", "EnderIO:other"),
             "unsupported EnderIO machine must not fall back to the generic inventory target");
+    }
+
+    @Test
+    void starForgeUsesOnlyAutomationSlotsAndNeverItsUpgradeSlots() {
+        Item work = item("forge_work");
+        Item matter = item("forge_matter");
+        Item output = item("forge_output");
+        Item overclock = item("forge_overclock");
+        TileEntityStarForge forge = new TileEntityStarForge();
+        forge.setInventorySlotContents(0, stack(work, 2));
+        forge.setInventorySlotContents(1, stack(matter, 3));
+        forge.setInventorySlotContents(2, stack(output, 4));
+        forge.setInventorySlotContents(3, stack(overclock, 1));
+        forge.setInventorySlotContents(4, stack(overclock, 1));
+        MachineTarget target = MachineTargets.wrap(forge, "forge-1", "scc:star_forge", ForgeDirection.NORTH);
+        assertNotNull(target);
+        assertEquals("scc:star_forge@0", target.machineType());
+        assertEquals(2, target.countIngredient(key(work)));
+        assertEquals(3, target.countIngredient(key(matter)));
+        assertEquals(0, target.countIngredient(key(overclock)), "installed upgrades are not ingredients");
+        assertFalse(
+            target.inputContents()
+                .containsKey(key(overclock)));
+        assertEquals(
+            Integer.valueOf(4),
+            target.outputContents()
+                .get(key(output)));
+        assertFalse(
+            target.outputContents()
+                .containsKey(key(overclock)));
+        assertEquals(4, target.takeOutput(key(output), 4));
+        assertNull(forge.getStackInSlot(2));
+        assertNotNull(forge.getStackInSlot(3), "upgrade slot stays untouched");
+        assertNotNull(forge.getStackInSlot(4), "upgrade slot stays untouched");
     }
 
     @Test
