@@ -22,6 +22,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
+import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
@@ -118,6 +119,9 @@ public final class ControllerJoin {
         }
         if (block instanceof BlockProcessingCalculator) {
             return UpgradeGroup.PROCESSING;
+        }
+        if (block instanceof BlockBreakingCalculator) {
+            return UpgradeGroup.BREAKING;
         }
         if (block instanceof BlockCalculationCrafter) {
             return UpgradeGroup.CRAFTER;
@@ -219,6 +223,9 @@ public final class ControllerJoin {
             }
             if (block instanceof BlockProcessingCalculator) {
                 return ((BlockProcessingCalculator) block).rawPowerCostHundredths();
+            }
+            if (block instanceof BlockBreakingCalculator) {
+                return ((BlockBreakingCalculator) block).rawPowerCostHundredths();
             }
             if (block instanceof BlockCalculationCrafter) {
                 return CrafterProxy.rawCost((BlockCalculationCrafter) block, null);

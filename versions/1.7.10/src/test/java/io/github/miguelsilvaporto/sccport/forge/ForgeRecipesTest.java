@@ -36,7 +36,7 @@ class ForgeRecipesTest {
     @Test
     void forgingTableHasEveryImplementedReaction() {
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(93, recipes.size());
+        assertEquals(98, recipes.size());
         Set<String> ids = new HashSet<String>();
         for (ForgeRecipe recipe : recipes) {
             assertTrue(ids.add(recipe.id()), "duplicate id " + recipe.id());
@@ -773,8 +773,8 @@ class ForgeRecipesTest {
 
     @Test
     void machineAndStorageTierForgingRowsAreRegisteredWithTheOriginalCosts() {
-        String[] families = { "processing_calculator", "transfer_calculator", "item_storage", "fluid_storage",
-            "energy_storage" };
+        String[] families = { "breaking_calculator", "processing_calculator", "transfer_calculator", "item_storage",
+            "fluid_storage", "energy_storage" };
         SccTier[] tiers = { SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT, SccTier.NEUTRON_STAR,
             SccTier.SINGULARITY };
         Item[] matters = { ForgeMaterials.RED_DWARF_EMBER, ForgeMaterials.SUN_CORE, ForgeMaterials.BLUE_PLASMA,

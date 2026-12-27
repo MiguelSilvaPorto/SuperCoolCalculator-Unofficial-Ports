@@ -46,6 +46,7 @@ public final class SccRecipes {
         REDSTONE("redstone"),
         GLASS("glass"),
         IRON_INGOT("iron_ingot"),
+        IRON_PICKAXE("iron_pickaxe"),
         CHEST("chest"),
         HOPPER("hopper"),
         BUCKET("bucket"),
@@ -73,6 +74,8 @@ public final class SccRecipes {
                     return Blocks.glass;
                 case IRON_INGOT:
                     return Items.iron_ingot;
+                case IRON_PICKAXE:
+                    return Items.iron_pickaxe;
                 case CHEST:
                     return Blocks.chest;
                 case HOPPER:
@@ -293,6 +296,22 @@ public final class SccRecipes {
     public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
         Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage,
         Item processingCalculatorItem) {
+        return definitions(
+            cableItem,
+            connectorItem,
+            terminalItem,
+            transferCalculatorItem,
+            itemStorage,
+            fluidStorage,
+            energyStorage,
+            processingCalculatorItem,
+            null);
+    }
+
+    /** All blocks including the Breaking Calculator; a block that is null gets no recipe. */
+    public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage,
+        Item processingCalculatorItem, Item breakingCalculatorItem) {
         if (cableItem == null || connectorItem == null) {
             throw new IllegalArgumentException("cable and connector items are required");
         }
@@ -440,6 +459,21 @@ public final class SccRecipes {
                     processingKey));
         }
 
+        // breaking_calculator.json: IPI / RTR / III -> Breaking Calculator (Basic).
+        if (breakingCalculatorItem != null && terminalItem != null) {
+            Map<Character, Ingredient> breakingKey = new LinkedHashMap<Character, Ingredient>();
+            breakingKey.put('I', Ingredient.vanilla(Vanilla.IRON_INGOT));
+            breakingKey.put('P', Ingredient.vanilla(Vanilla.IRON_PICKAXE));
+            breakingKey.put('R', Ingredient.vanilla(Vanilla.REDSTONE));
+            breakingKey.put('T', Ingredient.item(terminalItem));
+            list.add(
+                shaped(
+                    "breaking_calculator",
+                    new ItemStack(breakingCalculatorItem, 1),
+                    Arrays.asList("IPI", "RTR", "III"),
+                    breakingKey));
+        }
+
         return Collections.unmodifiableList(list);
     }
 
@@ -515,6 +549,23 @@ public final class SccRecipes {
     public static void register(Configuration config, Item cableItem, Item connectorItem, Item terminalItem,
         Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage,
         Item processingCalculatorItem) {
+        register(
+            config,
+            cableItem,
+            connectorItem,
+            terminalItem,
+            transferCalculatorItem,
+            itemStorage,
+            fluidStorage,
+            energyStorage,
+            processingCalculatorItem,
+            null);
+    }
+
+    /** All blocks including the Breaking Calculator; a block that is null gets no recipe. */
+    public static void register(Configuration config, Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage,
+        Item processingCalculatorItem, Item breakingCalculatorItem) {
         List<Definition> all = definitions(
             cableItem,
             connectorItem,
@@ -523,7 +574,8 @@ public final class SccRecipes {
             itemStorage,
             fluidStorage,
             energyStorage,
-            processingCalculatorItem);
+            processingCalculatorItem,
+            breakingCalculatorItem);
         for (Definition definition : enabled(config, all)) {
             registerDefinition(definition);
         }

@@ -2,6 +2,8 @@ package io.github.miguelsilvaporto.sccport.controller;
 
 import java.util.Properties;
 
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
+
 /**
  * Server settings of the controller and network energy, same names and defaults as SCC 1.7.3
  * {@code SccServerConfig}: power on by default, 4,000,000 FE buffer, 100,000 FE/t input,
@@ -26,6 +28,25 @@ public final class ControllerConfig {
     public static final int MIN_ORDER_TIMEOUT = -1;
     public static final int MAX_ORDER_TIMEOUT = 604800;
 
+    public static final boolean DEFAULT_OVERDRIVE = true;
+    public static final int DEFAULT_OVERDRIVE_MAX = 128;
+    public static final int DEFAULT_OVERDRIVE_RAMP_SECONDS = 15;
+    public static final int MIN_OVERDRIVE_MAX = 1;
+    public static final int MAX_OVERDRIVE_MAX = 100000;
+    public static final int MIN_OVERDRIVE_RAMP_SECONDS = 0;
+    public static final int MAX_OVERDRIVE_RAMP_SECONDS = 3600;
+    public static final int MIN_OVERDRIVE_COST = 0;
+    public static final int MAX_OVERDRIVE_COST = 10000;
+    public static final int MIN_BREAK_BLOCKS = 1;
+    public static final int MAX_BREAK_BLOCKS = 1024;
+    public static final int MIN_BREAK_TICKS = 1;
+    public static final int MAX_BREAK_TICKS = 1200;
+    public static final int[] DEFAULT_BREAK_BLOCKS = { 1, 1, 1, 4, 8, 16 };
+    public static final int[] DEFAULT_BREAK_TICKS = { 40, 20, 10, 10, 10, 10 };
+    public static final int[] DEFAULT_OVERDRIVE_COSTS = { 1, 2, 4, 8 };
+    public static final String[] BREAKING_TIERS = { "Basic", "RedDwarf", "YellowStar", "BlueGiant", "NeutronStar",
+        "Singularity" };
+
     private static ControllerConfig global = new ControllerConfig();
 
     private boolean power = DEFAULT_POWER;
@@ -35,6 +56,12 @@ public final class ControllerConfig {
     private int powerFactor = DEFAULT_POWER_FACTOR;
     private int orderTimeout = DEFAULT_ORDER_TIMEOUT;
     private int orderTimeoutMax = DEFAULT_ORDER_TIMEOUT_MAX;
+    private int[] breakBlocks = DEFAULT_BREAK_BLOCKS.clone();
+    private int[] breakTicks = DEFAULT_BREAK_TICKS.clone();
+    private boolean overdrive = DEFAULT_OVERDRIVE;
+    private int overdriveMax = DEFAULT_OVERDRIVE_MAX;
+    private int overdriveRampSeconds = DEFAULT_OVERDRIVE_RAMP_SECONDS;
+    private int[] overdriveCosts = DEFAULT_OVERDRIVE_COSTS.clone();
 
     public static ControllerConfig get() {
         return global;
@@ -53,6 +80,12 @@ public final class ControllerConfig {
         copy.powerFactor = powerFactor;
         copy.orderTimeout = orderTimeout;
         copy.orderTimeoutMax = orderTimeoutMax;
+        copy.breakBlocks = breakBlocks.clone();
+        copy.breakTicks = breakTicks.clone();
+        copy.overdrive = overdrive;
+        copy.overdriveMax = overdriveMax;
+        copy.overdriveRampSeconds = overdriveRampSeconds;
+        copy.overdriveCosts = overdriveCosts.clone();
         return copy;
     }
 
@@ -112,6 +145,69 @@ public final class ControllerConfig {
         orderTimeoutMax = Math.max(0, Math.min(MAX_ORDER_TIMEOUT, value));
     }
 
+    public int breakBlocks(int tier) {
+        return breakBlocks[clampTier(tier)];
+    }
+
+    public int breakBlocks(SccTier tier) {
+        return breakBlocks(tier == null ? 0 : tier.ordinal());
+    }
+
+    public void setBreakBlocks(int tier, int value) {
+        breakBlocks[clampTier(tier)] = Math.max(MIN_BREAK_BLOCKS, Math.min(MAX_BREAK_BLOCKS, value));
+    }
+
+    public int breakTicks(int tier) {
+        return breakTicks[clampTier(tier)];
+    }
+
+    public int breakTicks(SccTier tier) {
+        return breakTicks(tier == null ? 0 : tier.ordinal());
+    }
+
+    public void setBreakTicks(int tier, int value) {
+        breakTicks[clampTier(tier)] = Math.max(MIN_BREAK_TICKS, Math.min(MAX_BREAK_TICKS, value));
+    }
+
+    public boolean overdrive() {
+        return overdrive;
+    }
+
+    public void setOverdrive(boolean value) {
+        overdrive = value;
+    }
+
+    public int overdriveMax() {
+        return overdriveMax;
+    }
+
+    public void setOverdriveMax(int value) {
+        overdriveMax = Math.max(MIN_OVERDRIVE_MAX, Math.min(MAX_OVERDRIVE_MAX, value));
+    }
+
+    public int overdriveRampSeconds() {
+        return overdriveRampSeconds;
+    }
+
+    public void setOverdriveRampSeconds(int value) {
+        overdriveRampSeconds = Math.max(MIN_OVERDRIVE_RAMP_SECONDS, Math.min(MAX_OVERDRIVE_RAMP_SECONDS, value));
+    }
+
+    /** Chronon per second for step 1..4. */
+    public int overdriveCost(int step) {
+        int index = Math.max(0, Math.min(overdriveCosts.length - 1, step - 1));
+        return overdriveCosts[index];
+    }
+
+    public void setOverdriveCost(int step, int value) {
+        int index = Math.max(0, Math.min(overdriveCosts.length - 1, step - 1));
+        overdriveCosts[index] = Math.max(MIN_OVERDRIVE_COST, Math.min(MAX_OVERDRIVE_COST, value));
+    }
+
+    private static int clampTier(int tier) {
+        return Math.max(0, Math.min(DEFAULT_BREAK_BLOCKS.length - 1, tier));
+    }
+
     /** Reads a named setting from its text value; false when the name or value is not valid. */
     public boolean apply(String name, String value) {
         if (name == null || value == null) {
@@ -133,6 +229,41 @@ public final class ControllerConfig {
                 return false;
             }
             requireController = bool.booleanValue();
+            return true;
+        }
+        if ("overdrive".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            overdrive = bool.booleanValue();
+            return true;
+        }
+        int tier = breakingTierOf(key, "breakBlocks");
+        if (tier >= 0) {
+            int number = parseInt(text);
+            if (number < MIN_BREAK_BLOCKS || number > MAX_BREAK_BLOCKS) {
+                return false;
+            }
+            setBreakBlocks(tier, number);
+            return true;
+        }
+        tier = breakingTierOf(key, "breakTicks");
+        if (tier >= 0) {
+            int number = parseInt(text);
+            if (number < MIN_BREAK_TICKS || number > MAX_BREAK_TICKS) {
+                return false;
+            }
+            setBreakTicks(tier, number);
+            return true;
+        }
+        int step = overdriveCostStep(key);
+        if (step > 0) {
+            int number = parseInt(text);
+            if (number < MIN_OVERDRIVE_COST || number > MAX_OVERDRIVE_COST) {
+                return false;
+            }
+            setOverdriveCost(step, number);
             return true;
         }
         int number;
@@ -176,7 +307,59 @@ public final class ControllerConfig {
             orderTimeoutMax = number;
             return true;
         }
+        if ("overdriveMax".equalsIgnoreCase(key)) {
+            if (number < MIN_OVERDRIVE_MAX || number > MAX_OVERDRIVE_MAX) {
+                return false;
+            }
+            overdriveMax = number;
+            return true;
+        }
+        if ("overdriveRampSeconds".equalsIgnoreCase(key)) {
+            if (number < MIN_OVERDRIVE_RAMP_SECONDS || number > MAX_OVERDRIVE_RAMP_SECONDS) {
+                return false;
+            }
+            overdriveRampSeconds = number;
+            return true;
+        }
         return false;
+    }
+
+    private static int parseInt(String text) {
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException exception) {
+            return Integer.MIN_VALUE;
+        }
+    }
+
+    private static int breakingTierOf(String key, String prefix) {
+        if (!startsWithIgnoreCase(key, prefix)) {
+            return -1;
+        }
+        String suffix = key.substring(prefix.length());
+        for (int i = 0; i < BREAKING_TIERS.length; i++) {
+            if (BREAKING_TIERS[i].equalsIgnoreCase(suffix)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int overdriveCostStep(String key) {
+        if (!startsWithIgnoreCase(key, "overdriveCost") || key.length() != "overdriveCost".length() + 1) {
+            return -1;
+        }
+        char digit = key.charAt(key.length() - 1);
+        if (digit < '1' || digit > '4') {
+            return -1;
+        }
+        return digit - '0';
+    }
+
+    private static boolean startsWithIgnoreCase(String text, String prefix) {
+        return text != null && prefix != null
+            && text.length() >= prefix.length()
+            && text.regionMatches(true, 0, prefix, 0, prefix.length());
     }
 
     public String show(String name) {
@@ -200,6 +383,27 @@ public final class ControllerConfig {
         }
         if ("orderTimeoutMax".equalsIgnoreCase(name)) {
             return "orderTimeoutMax = " + orderTimeoutMax;
+        }
+        if ("overdrive".equalsIgnoreCase(name)) {
+            return "overdrive = " + (overdrive ? "on" : "off");
+        }
+        int tier = breakingTierOf(name, "breakBlocks");
+        if (tier >= 0) {
+            return "breakBlocks" + BREAKING_TIERS[tier] + " = " + breakBlocks[tier];
+        }
+        tier = breakingTierOf(name, "breakTicks");
+        if (tier >= 0) {
+            return "breakTicks" + BREAKING_TIERS[tier] + " = " + breakTicks[tier];
+        }
+        int step = overdriveCostStep(name);
+        if (step > 0) {
+            return "overdriveCost" + step + " = " + overdriveCost(step);
+        }
+        if ("overdriveMax".equalsIgnoreCase(name)) {
+            return "overdriveMax = " + overdriveMax;
+        }
+        if ("overdriveRampSeconds".equalsIgnoreCase(name)) {
+            return "overdriveRampSeconds = " + overdriveRampSeconds;
         }
         return null;
     }
@@ -225,6 +429,16 @@ public final class ControllerConfig {
         properties.setProperty("powerFactor", Integer.toString(powerFactor));
         properties.setProperty("orderTimeout", Integer.toString(orderTimeout));
         properties.setProperty("orderTimeoutMax", Integer.toString(orderTimeoutMax));
+        properties.setProperty("overdrive", Boolean.toString(overdrive));
+        properties.setProperty("overdriveMax", Integer.toString(overdriveMax));
+        properties.setProperty("overdriveRampSeconds", Integer.toString(overdriveRampSeconds));
+        for (int step = 1; step <= 4; step++) {
+            properties.setProperty("overdriveCost" + step, Integer.toString(overdriveCost(step)));
+        }
+        for (int tier = 0; tier < BREAKING_TIERS.length; tier++) {
+            properties.setProperty("breakBlocks" + BREAKING_TIERS[tier], Integer.toString(breakBlocks[tier]));
+            properties.setProperty("breakTicks" + BREAKING_TIERS[tier], Integer.toString(breakTicks[tier]));
+        }
     }
 
     public static ControllerConfig load(Properties properties) {
@@ -240,11 +454,22 @@ public final class ControllerConfig {
             properties.setProperty("controllerTransfer", Integer.toString(DEFAULT_CONTROLLER_TRANSFER));
         }
         String[] names = { "power", "requireController", "controllerCapacity", "controllerTransfer", "powerFactor",
-            "orderTimeout", "orderTimeoutMax" };
+            "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax", "overdriveRampSeconds", "overdriveCost1",
+            "overdriveCost2", "overdriveCost3", "overdriveCost4" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {
                 config.apply(name, value);
+            }
+        }
+        for (String tier : BREAKING_TIERS) {
+            String blocks = properties.getProperty("breakBlocks" + tier);
+            if (blocks != null) {
+                config.apply("breakBlocks" + tier, blocks);
+            }
+            String ticks = properties.getProperty("breakTicks" + tier);
+            if (ticks != null) {
+                config.apply("breakTicks" + tier, ticks);
             }
         }
         return config;

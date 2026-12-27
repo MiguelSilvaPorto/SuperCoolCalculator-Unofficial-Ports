@@ -13,6 +13,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
+import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterProxy;
 import io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor;
@@ -184,6 +185,9 @@ public final class ControllerHooks {
         }
         if (block instanceof BlockStellarDistributor) {
             return DistributorConfig.baseCost();
+        }
+        if (block instanceof BlockBreakingCalculator) {
+            return ((BlockBreakingCalculator) block).rawPowerCostHundredths();
         }
         return 0;
     }
