@@ -158,17 +158,7 @@ public final class NetworkCache {
     }
 
     private static boolean touchesChunk(NetworkView view, int chunkX, int chunkZ) {
-        for (NetworkView.Site site : view.sites()) {
-            if ((site.x() >> 4) == chunkX && (site.z() >> 4) == chunkZ) {
-                return true;
-            }
-        }
-        for (NetworkView.Asleep asleep : view.asleep()) {
-            if ((asleep.x() >> 4) == chunkX && (asleep.z() >> 4) == chunkZ) {
-                return true;
-            }
-        }
-        return false;
+        return view.touchesChunk(chunkX, chunkZ);
     }
 
     public static void clear() {

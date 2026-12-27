@@ -152,13 +152,27 @@ public final class NetworkView implements ItemStore {
     }
 
     public void addAsleep(int x, int y, int z, String kind) {
-        if (asleep.size() >= 64) {
+        long chunk = chunkKey(x >> 4, z >> 4);
+        if (!asleepChunks.add(Long.valueOf(chunk))) {
             return;
         }
-        long chunk = ((long) (x >> 4) << 32) ^ (z >> 4 & 0xffffffffL);
-        if (asleepChunks.add(Long.valueOf(chunk))) {
+        if (asleep.size() < 64) {
             asleep.add(new Asleep(x, y, z, kind));
         }
+    }
+
+    /** True when this view has a site or an unloaded neighbour in the chunk. */
+    boolean touchesChunk(int chunkX, int chunkZ) {
+        for (Site site : sites) {
+            if ((site.x() >> 4) == chunkX && (site.z() >> 4) == chunkZ) {
+                return true;
+            }
+        }
+        return asleepChunks.contains(Long.valueOf(chunkKey(chunkX, chunkZ)));
+    }
+
+    private static long chunkKey(int chunkX, int chunkZ) {
+        return ((long) chunkX << 32) ^ (chunkZ & 0xffffffffL);
     }
 
     void addConnector(ConnectorRef connector) {

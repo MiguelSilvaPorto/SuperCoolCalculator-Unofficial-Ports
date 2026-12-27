@@ -116,6 +116,21 @@ class NetworkCacheChunkTest {
     }
 
     @Test
+    void chunksBeyondTheDisplayedAsleepListStillInvalidateTheView() {
+        FakeStorageWorld world = new FakeStorageWorld();
+        int chunks = 70;
+        for (int x = 0; x < chunks * 16; x++) {
+            world.cable(x, 0, 0);
+        }
+        NetworkView view = NetworkCache.view(world, 0, 0, 0);
+        assertEquals(chunks * 16, view.nodeCount());
+        assertEquals(64, view.asleep().size());
+
+        NetworkCache.invalidateChunk(world, 60, -1);
+        assertNull(NetworkCache.peek(world, 0, 0, 0), "chunk 60,-1 is adjacent to the cable line");
+    }
+
+    @Test
     void unloadedNeighbourChunkOfAConnectorDropsTheViewWhenItLoads() {
         FakeStorageWorld world = new FakeStorageWorld();
         world.putConnector(15, 0, 0, 5);
