@@ -29,6 +29,12 @@ public class PartsClientProxy extends PartsCommonProxy {
         int emitterId = RenderingRegistry.getNextAvailableRenderId();
         PartsRendererIds.emitter = emitterId;
         RenderingRegistry.registerBlockHandler(new PartsBlockRenderer(emitterId));
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
+            .register(PartsMod.itemWrench, "item/wrench");
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
+            .register(PartsMod.itemNetworkTool, "item/network_tool");
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
+            .register(PartsMod.itemSettingsCard, "item/settings_card");
     }
 
     @Override

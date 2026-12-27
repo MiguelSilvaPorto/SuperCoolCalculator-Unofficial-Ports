@@ -1,0 +1,265 @@
+# Item models (SCC 1.7.3 -> 1.7.10 Forge)
+
+Study and implementation notes for the 3D item models of Super Cool Calculator **1.7.3**
+(MIT, XxRonaldxX). Only 1.7.3 models and textures were copied
+(`x/assets/scc/models/item/**`, `x/assets/scc/textures/item/**`); the code that chooses
+variants and animates them follows the 1.7.3 client classes listed at the end.
+
+## 1. What is copied
+
+| Roots (port item) | Original models | Notes |
+|---|---|---|
+| `wireless_terminal`, `wireless_crafting_terminal` | `wireless_terminal*.json`, `wireless_crafting_terminal*.json` | 3D in GUI, hand and ground; open frames `open1..4` |
+| `wrench` | `wrench.json`, `wrench_spin1..3.json` | 3D everywhere; spin frames while used |
+| `network_tool`, `settings_card` | `network_tool.json`, `settings_card.json` | 3D everywhere |
+| `stellar_drill`, `stellar_blade`, `stellar_bow` | `stellar_*.json` and `gear3d/*.json` | flat 16x16 icon in GUI; 3D in hand and ground |
+
+The 395 model JSONs are stored under
+`versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/` and the 60 new
+textures (plus their 30 `.mcmeta` files) under `textures/items/gear3d/`. The 150 existing
+item/design textures already in the port are reused by icon name. Model JSONs are copied
+verbatim: a texture `scc:item/<path>` resolves to the item atlas icon
+`scc_unofficial:<path>` (1.7.10 looks for `textures/items/<path>.png`).
+
+`licenses/SuperCoolCalculator-1.7.3-LICENSE.txt` lists every copied model and texture file.
+
+## 2. Model format
+
+`ModelLibrary` is common code (no client classes) and `ResourceModelResolver` reads the
+JSON through `IResourceManager` on each item texture stitch (`TextureStitchEvent.Pre`,
+item map only). The parsed and baked models are cached; drawing uses only `float[]` batches
+and cached matrices, no per-frame allocation.
+
+Supported, in the order they appear in the original files:
+
+- **Parent chains**: `parent` is merged into the child. Textures merge parent first and
+  child last; `#name` variables are resolved after merging (with cycle detection).
+  Elements, display, `gui_light` and overrides are inherited when the child has none.
+  `minecraft:item/generated` (the GUI perspective of gear) becomes a flat 16x16 quad per
+  `layerN` texture, with layer N as its tint index.
+- **Elements**: `from`/`to` in 0..16 pixels; `faces` with `uv` (pixel coordinates 0..16)
+  and `texture` (`#variable`). The six faces use Minecraft's `FaceInfo` corner order, so
+  UV, winding and rotation match the original exactly. Two-sided drawing avoids culling
+  problems with the negative GUI Y scale.
+- **Element rotation**: `origin`, `axis` (x/y/z), `angle` (degrees) and `rescale`. The point
+  is rotated right-handed around the origin; with `rescale` the two axes perpendicular to
+  the rotation axis are multiplied by `1/cos(22.5deg)` or `1/cos(45deg)` (vanilla
+  `FaceBakery` rescale constants); normals use the inverse transpose. UV face `rotation`
+  (0/90/180/270) is mapped with `BlockFaceUV`'s shifted indices.
+- **`shade`**: `false` disables the directional face factor (up 1.0, down 0.5,
+  north/south 0.8, east/west 0.6). Faces are grouped into batches with the same texture,
+  tint index, emissive/translucent flags, `shade` and factor, so the factor is a single
+  color per batch.
+- **`neoforge:composite`**: every child in `children` is baked; `item_render_order` sets
+  the order when present (`solid` before `glow`). A child's `render_type` controls alpha:
+  `minecraft:cutout` uses alpha test, `minecraft:translucent` uses alpha blending and no
+  depth write. The composite inherits `display` from its parent (`gear3d/*_display.json`).
+- **`neoforge:separate_transforms`**: `base` is used for hand/ground/item-frame; the
+  `perspectives.gui` model is used for the GUI context. For drill/blade/bow the GUI model
+  is the generated flat icon; the port keeps the existing flat icon path (the IItemRenderer
+  declines `INVENTORY` for these items), while the loader still bakes the perspective.
+- **`display`**: `rotation` (degrees), `translation` (model pixels, i.e. 1/16 block) and
+  `scale`. `gui`, `ground`, `firstperson_righthand`, `thirdperson_righthand` and `fixed`
+  are used; right-hand is the only hand in 1.7.10.
+- **Overrides**: each entry has predicates and a target model. Vanilla evaluates all
+  predicates with `value >= threshold` and the **last** matching entry wins. The port's
+  property values are the original ones:
+  - `scc:tier`: `tier / 10.0F` (0.1, 0.2, 0.3, 0.4, 0.5 match the 0.09.. thresholds)
+  - `scc:designed`: `1` when the stack has a `GearDesign` paint, else `0`
+  - `scc:spin`: wrench `0.25/0.5/0.75` for 3-tick phases after use; drill
+    `frame / 8.0F` where `frame = 0` idle, `1..4` spinning, `5..8` hot (`heat > 0.6`)
+  - `scc:ignite`: blade `1.0` for 90 ms and `0.5` until 180 ms after drawing it
+  - `scc:pulling` (1 while a player uses that stack) and `scc:pull`
+    (`(useDuration - remaining) / drawTicks`)
+  - `scc:open`: wireless terminal open animation (see below)
+
+## 3. Display transforms in 1.7.10 (derivation)
+
+Model vertices are normalized to `0..1` (`v_norm = v_json / 16`). A display entry gives
+
+```
+D_norm = T(tx/16, ty/16, tz/16) * Rz(rz) * Ry(ry) * Rx(rx) * S(sx, sy, sz)
+```
+
+Minecraft 1.21 `ItemTransform.apply` uses JOML `Quaternionf.rotationXYZ(rx, ry, rz)`.
+Working out that quaternion (`Qz * Qy * Qx`) proves the order is **X first, then Y, then Z**:
+`D = T * Rz * Ry * Rx * S` (not `Rx * Ry * Rz`). Translation is stored in JSON pixels and
+divided by 16 (clamped to 5 blocks, scale to 4). Modern `ItemRenderer.render` applies
+`D_norm` and then `T(-0.5, -0.5, -0.5)`, so its model matrix is `M_disp = D_norm * C` with
+`C = T(-0.5)`.
+
+1.7.10 already has a matrix `B_7` active when `IItemRenderer.renderItem` is called. To get
+the same final geometry as 1.21, the renderer multiplies by
+
+```
+C_local = B_7^-1 * B_modern * M_disp
+```
+
+The matrices below are cached per model node and context.
+
+### GUI (`ItemRenderType.INVENTORY`)
+
+The port sets `INVENTORY_BLOCK=false`, so `ForgeHooksClient.renderInventoryItem` gives
+`B_7 = T(x, y, -3 + zLevel)` with GUI pixel coordinates (Y down). 1.21 `GuiGraphics` gives
+`B_modern = T(x + 8, y + 8, 150) * S(16, -16, 16)`. The common translation and pixel z cancel:
+
+```
+C_gui = T(8, 8, 0) * S(16, -16, 16) * D_gui * C
+```
+
+A model unit is then 1 GUI pixel. Some original variants (wrench spin frames, the last
+wireless open frame) exceed the 16x16 slot by a fraction of a pixel. At bake time the port
+computes the model's pixel bounding box with `C_gui`; if it is outside `0..16`, it scales
+(only as much as needed) and shifts the result into the slot. No vertex leaves `0..16`
+(the test checks this for every GUI model), and the cached matrix keeps the adjustment
+free per frame.
+
+The GUI is `16x16`; for drill/blade/bow the IItemRenderer declines `INVENTORY` and vanilla
+draws the existing flat `IIcon` (normal or design) exactly as before.
+
+### Ground / dropped item (`ItemRenderType.ENTITY`)
+
+`RenderItem.doRender` translates to the entity plus the bob (`f2`). For a custom renderer
+with `ENTITY_ROTATION=true`, `ENTITY_BOBBING=true`, `BLOCK_3D=true` (outside an item
+frame), `ForgeHooksClient.renderEntityItem` then applies `Ry(spin) * S(0.5)`.
+1.21 `ItemEntityRenderer` applies `T(0, bob + 0.25 * groundScaleY, 0) * Ry(spin)` and no
+base scale (the ground display transform carries its own scale, e.g. 0.5/0.4). The Y
+translation commutes with `Ry(spin)`, so:
+
+```
+C_ground = S(2) * T(0, 0.25 * D_ground.scaleY, 0) * D_ground * C
+```
+
+### Third person hand (`ItemRenderType.EQUIPPED`)
+
+1.7.10 `RenderPlayer` / `RenderBiped`, with `BLOCK_3D=true`, after the arm bone applies
+
+```
+B_arm_old = T(-1/16, 7/16, 1/16) * T(0, 3/16, -5/16) * Rx(20) * Ry(45)
+            * S(-0.375, -0.375, 0.375)
+```
+
+and Forge `EQUIPPED_BLOCK=true` adds `T(-0.5)`. Combined:
+`B_old = T(-1/16, 10/16, -4/16) * Rx(20) * Ry(45) * S(-0.375, -0.375, 0.375) * T(-0.5)`.
+1.21 `ItemInHandLayer` after the arm bone applies `Rx(-90) * Ry(180)` and
+`T(1/16, 2/16, -10/16)`, and then `M_disp`. Therefore
+
+```
+C_equipped = inverse(B_old) * Rx(-90) * Ry(180) * T(1/16, 2/16, -10/16)
+             * D_thirdperson_righthand * C
+```
+
+The arm bone animation itself stays outside and works in both versions.
+
+### First person hand (`ItemRenderType.EQUIPPED_FIRST_PERSON`)
+
+1.7.10 `ItemRenderer.renderItemInFirstPerson` (at rest, without bow use) applies
+
+```
+B_old = T(0.56, -0.52 - 0.6 * (1 - equipped), -0.72) * Ry(45) * R_swing * S(0.4) * T(-0.5)
+```
+
+where `R_swing = Ry(-20 sin(f^2 pi)) * Rz(-20 sin(sqrt(f) pi)) * Rx(-80 sin(sqrt(f) pi))`
+for swing progress `f`. 1.21 `ItemInHandRenderer` applies the same translation/swing
+(`Ry(45) * R_swing * Ry(-45)`) and `M_disp`, i.e. `Ry(45) * R_swing` cancels between them:
+
+```
+C_first = T(0.5) * S(2.5) * Ry(-45) * D_firstperson_righthand * C
+```
+
+After `C_first` the old swing rotations are conjugated by `Ry(-45)` and equal the 1.21
+swing exactly; the equip progress and swing translations also stay the same. The old
+first-person bow-use pose is still applied by vanilla around `C_first`, so the pulled bow
+is held and switches its `pulling`/`pull` model frames, but its exact bow pose differs
+slightly from 1.21.
+
+### Item frame (`ItemRenderType.ENTITY` with `RenderItem.renderInFrame`)
+
+The renderer returns `BLOCK_3D=false` and `ENTITY_BOBBING=false` for frames, so Forge
+cancels `RenderItem`'s 0.1 bob and applies only `S(0.5)`. 1.21 `ItemFrameRenderer` also
+scales 0.5 and then applies the `fixed` display transform:
+
+```
+C_frame = D_fixed * C
+```
+
+1.7.10 item frames have four rotation steps instead of 1.21's eight, so the frame
+orientation is the 1.7.10 one; the model itself uses the original `fixed` transform.
+
+## 4. Textures, light, tint, glint
+
+- **Item atlas**: all model textures are registered with `TextureMap.registerIcon` during
+  `TextureStitchEvent.Pre` (item map) and looked up in `Pre`/`Post` on each reload. Each
+  batch binds `TextureMap.locationItemsTexture` and uses
+  `IIcon.getInterpolatedU/V` with local `uv / 16`. This also handles **animated texture
+  strips**: `drill_*.png` (64x1024), `blade_*_core/plasma.png` (16x256) and their `.mcmeta`
+  files are split and animated by 1.7.10's `TextureMap.updateAnimations`; the icon always
+  spans the current frame. High resolution sprites (64x64, 128x128) and the 16x16 icons
+  are stitched together in the same atlas.
+- **Emissive parts**: elements with `neoforge_data` light 15 and `shade:false` are drawn
+  with `Tessellator.setBrightness(0xF000F0)` (full bright). Other elements in world/hand
+  use the current lightmap coordinate (set by the entity/player renderer) and in the GUI
+  the full-bright 0xF000F0 used by vanilla items.
+- **Tint**: faces with `tintindex: 1` are multiplied by `GearDesign.color(stack)`.
+  Flat icons keep the existing `GearIcons.pick` behaviour.
+- **Blending**: `minecraft:translucent` children (`blade_*` plasma glow) blend with
+  `SRC_ALPHA / ONE_MINUS_SRC_ALPHA` and depth write off; cutout children use alpha test
+  `GREATER 0.1`. Culling is disabled so the negative Y GUI matrix and open boxes work.
+- **Glint**: if `stack.hasEffect()`, the same cached vertices are drawn again with
+  `textures/misc/enchanted_item_glint.png`, additive blending, depth func `EQUAL` and the
+  vanilla two-pass scrolling/rotating UV transform (computed on the CPU, no texture matrix
+  state). Forge's `renderInventoryItem` route does not add glint itself, so this covers
+  GUI/NEI; the flat-icon items keep vanilla glint because they do not use the custom GUI
+  renderer.
+- **GL state**: every draw pushes `GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT |
+  GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT | GL_TEXTURE_BIT | GL_LIGHTING_BIT |
+  GL_TRANSFORM_BIT | GL_POLYGON_BIT | GL_LINE_BIT | GL_POINT_BIT` and the modelview matrix,
+  and restores both at the end (`glPopMatrix`, `glPopAttrib`, color reset to white,
+  depth mask true). Lighting is disabled during the draw (face shading is in the cached
+  batch color), the caller's lights, blend, alpha test, depth func, cull, bindings and
+  color are restored.
+- **NEI / shaders**: NEI and recipe viewers use `RenderItem.renderItemAndEffectIntoGUI` ->
+  `ForgeHooksClient.renderInventoryItem` -> the same `INVENTORY` path. The renderer uses
+  only standard 1.7.10 client state (item atlas, `Tessellator`, normals, brightness), so it
+  works with the Angelica shader mod's item passes and with items in item frames. No
+  per-frame objects are created; matrix upload reuses one direct `FloatBuffer`.
+
+## 5. Animation values (1.7.3 rules)
+
+- **Wireless terminals**: `SccClientEvents.tickFlip`: every client tick
+  `flip = clamp(flip +/- 0.25, 0, 1)` (`+` while `GuiCraftingTerminal`, plain `GuiTerminal`
+  respectively). `scc:open` returns `flip` for the local player / no entity (so the icon
+  in the inventory animates too) and `0` for other players; the model thresholds 0.2,
+  0.45, 0.7, 0.95 pick `open1..open4`. Other players' pose packets are not ported.
+- **Wrench**: `ItemWrench.onItemUse` records `world.getTotalWorldTime()` on the client;
+  `scc:spin` returns `0.25/0.5/0.75/0` for `elapsed/3` ticks (0..11) and the thresholds
+  0.2/0.45/0.7 pick `wrench_spin1..3`.
+- **Drill**: `GearLook.spinFrame` constants: active acceleration `1e-4/ms`, idle decay
+  `4.1666666e-5/ms`, max speed `0.025`, phase wrap 4, heat up `1/1500` per ms, down
+  `1/2000` per ms, dt cap 100 ms. Active = local player mining (left mouse on a block) or
+  another living entity swinging. Frame 0 idle, 1..4 spinning, 5..8 hot (`heat > 0.6`)
+  selects the `s*` / `h*` models and `spin = frame / 8.0`.
+- **Blade**: `GearLook.tick` marks `IGNITE` when a player's held blade slot/tier changes;
+  `igniteStage` is `1.0` for 90 ms, `0.5` until 180 ms. Tier 0 blades do not ignite.
+- **Bow**: `pulling` = 1 while a player uses the stack; `pull` = used ticks / `drawTicks`
+  (`StellarBowItem.drawTicks`). Thresholds 0.65 and 0.9 pick `p1`/`p2`; unused is base.
+
+## 6. Differences / limits
+
+- 1.7.10 has no off hand; only `firstperson_righthand` / `thirdperson_righthand`.
+- Other players' wireless terminal open pose is not synced; local and inventory animation
+  matches the original.
+- Bow/blade first-person use pose keeps the 1.7.10 hand animation; model frames and
+  transforms match the original at rest and while swinging.
+- Item frame rotation has 4 steps (1.7.10 limit), not 8.
+- The drill/blade/bow GUI uses the existing flat icon, as required; the 3D model is for
+  hand and ground.
+
+## 7. Original files read/adapted
+
+Code: `client/SccClientSetup.java`, `client/SccClientEvents.java` (tickFlip/ease),
+`client/gear/GearClient.java` (model properties), `client/gear/GearLook.java` (spinFrame,
+igniteStage, held keys), `client/cosmos/CosmosClient.java` (designed property),
+`network/WrenchItem.java` (spinTick), `network/WirelessTerminalItem.java` (flip fields).
+Java ports: `itemmodel/*`, `client/itemmodel/*`, `ItemWrench.java` (spinTick), small
+registration calls in `GearClient`, `PartsClientProxy`, `TerminalClientProxy`.
