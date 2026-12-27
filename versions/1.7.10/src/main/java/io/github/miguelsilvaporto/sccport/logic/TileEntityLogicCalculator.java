@@ -445,7 +445,7 @@ public class TileEntityLogicCalculator extends TileEntity {
             return;
         }
         if (plan.nodes.isEmpty()) {
-            if (activeActions != 0 || !errors.isEmpty()) {
+            if (activeActions != 0 || !errors.isEmpty() || hasSignal()) {
                 clearValues();
                 errors.clear();
                 activeActions = 0;
@@ -591,6 +591,15 @@ public class TileEntityLogicCalculator extends TileEntity {
         } catch (RuntimeException error) {
             LOG.debug("Could not notify neighbours of logic calculator", error);
         }
+    }
+
+    private boolean hasSignal() {
+        for (int value : signal) {
+            if (value != 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void clearSignal() {

@@ -1039,6 +1039,16 @@ class LogicTileTest {
         assertEquals(0, tile.valueOf(1));
         assertEquals(0, tile.activeActions());
         assertEquals(0, tile.signal(ForgeDirection.NORTH.ordinal()));
+        // An empty plan loaded with a stale output signal clears it on the next tick.
+        NBTTagCompound stale = new NBTTagCompound();
+        stale.setString("plan", LogicPlan.HEADER + "\n");
+        stale.setIntArray("signal", new int[] { 15, 0, 0, 0, 0, 0 });
+        TileEntityLogicCalculator loaded = new TileEntityLogicCalculator();
+        loaded.setWorldObj(world);
+        loaded.readFromNBT(stale);
+        assertEquals(15, loaded.signal(0));
+        loaded.updateEntity();
+        assertEquals(0, loaded.signal(0));
     }
 
     @Test
