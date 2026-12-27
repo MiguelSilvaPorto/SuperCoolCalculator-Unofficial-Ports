@@ -1059,12 +1059,18 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
             return BreakResult.FAILED;
         }
         BulkStorage bulk = output.bulk();
+        if (givesOnlyItself(key, drops) && isInNetwork(view, bulk)) {
+            // Silk Touch into a chest of the same network: the block would go round for ever and only wear the tool.
+            clearRefusal();
+            setStatus("nodrops");
+            return BreakResult.FAILED;
+        }
         // When the output itself holds the source block (for example the only stone stack in an
         // otherwise full chest above the calculator), extracting that block is what frees the
         // slot the drops need. Break that one item out of the output before the cumulative fit
         // check; if the drops still do not fit, restore the source exactly.
         boolean outputHasSource = false;
-        if (bulk != null) {
+        if (bulk != null && !BreakingTrialStorage.fits(bulk, drops)) {
             try {
                 outputHasSource = StorageLogic.extractBulk(Collections.singletonList(bulk), key.toStack(1), 1L, true)
                     > 0L;
@@ -1153,6 +1159,32 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
         }
         clearRefusal();
         return new BreakResult(true, block, key.getDamage(), sim);
+    }
+
+    private static boolean givesOnlyItself(ItemKey key, List<ItemStack> drops) {
+        return drops.size() == 1 && drops.get(0) != null
+            && drops.get(0).stackSize == 1
+            && key.equals(ItemKey.of(drops.get(0)));
+    }
+
+    private static boolean isInNetwork(NetworkView view, BulkStorage bulk) {
+        if (bulk == null) {
+            return false;
+        }
+        Object identity = bulk.getStorageIdentity();
+        for (io.github.miguelsilvaporto.sccport.storage.ConnectorRef ref : view.storages()) {
+            try {
+                StorageAccess.Storage storage = ref.storage();
+                if (storage != null && storage.bulk() != null
+                    && storage.bulk()
+                        .getStorageIdentity() == identity) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // A broken storage of another mod is not the output.
+            }
+        }
+        return false;
     }
 
     private void restoreOutputSource(NetworkView view, BulkStorage bulk, ItemStack source) {

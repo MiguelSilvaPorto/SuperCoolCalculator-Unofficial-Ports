@@ -316,6 +316,24 @@ class BreakingToolWearTest {
         assertTrue(eStats.getLong("Damage") >= 0L);
     }
 
+    /** Seen in the real pack: a plain steel pickaxe of GregTech waited for power for ever. */
+    @Test
+    void aPlainGregTechToolNeedsNoPower() {
+        ItemStack steel = new ItemStack(new TestIc2Tool(), 1, 0);
+        steel.setTagCompound(new NBTTagCompound());
+        NBTTagCompound stats = new NBTTagCompound();
+        stats.setLong("MaxDamage", 51200L);
+        steel.getTagCompound()
+            .setTag("GT.ToolStats", stats);
+        BreakingTestWorld world = BreakingTestWorld.create();
+        assertTrue(BreakingToolWear.charge(steel, world, emptyNetwork(), 1, BreakingGrade.BASIC));
+        assertFalse(BreakingToolWear.isEnergyTool(steel));
+        stats.setBoolean("Electric", true);
+        setCharge(steel, 0.0D);
+        assertTrue(BreakingToolWear.isEnergyTool(steel));
+        assertFalse(BreakingToolWear.charge(steel, world, emptyNetwork(), 1, BreakingGrade.BASIC));
+    }
+
     private static void setCharge(ItemStack stack, double value) {
         NBTTagCompound tag = stack.getTagCompound();
         if (tag == null) {
