@@ -537,6 +537,7 @@ public final class OrderDialogModel {
             int nonce = ++nonceCounter;
             awaitingMaxNonce = nonce;
             maxErrorKey = null;
+            confirmWhenReady = false;
             revision++;
             actions.sendMax(item, nonce);
             return;

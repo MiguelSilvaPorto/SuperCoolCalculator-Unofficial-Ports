@@ -296,6 +296,26 @@ class OrderDialogModelTest {
     }
 
     @Test
+    void clickingMaxCancelsAPendingConfirmInsteadOfOrderingTheNewAmount() {
+        Recorder actions = new Recorder();
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 0L, 1000L, 427, 240);
+        assertFalse(model.confirm(), "confirm waits for the plan");
+        assertTrue(model.isConfirmWhenReady());
+        model.pressButton("max");
+        assertFalse(model.isConfirmWhenReady(), "asking for the maximum is not a confirmation");
+        int maxNonce = actions.lastNonce;
+        model.onPlan(OrderPlanData.maxAnswer(maxNonce, key, 42, null));
+        assertEquals("42", model.getAmountText());
+        model.tick(1000L);
+        int planNonce = actions.lastNonce;
+        model.onPlan(possible(key, 42, planNonce));
+        assertEquals(0, actions.calls.stream().filter("order"::equals).count());
+        assertTrue(model.isOpen(), "the user still has to confirm the new amount");
+        assertTrue(model.canConfirm());
+    }
+
+    @Test
     void layoutGrowsForTheCostGridWithin427x240AndCostGridScrolls() {
         List<Item> bases = new ArrayList<Item>();
         List<Ingredient> ingredients = new ArrayList<Ingredient>();
