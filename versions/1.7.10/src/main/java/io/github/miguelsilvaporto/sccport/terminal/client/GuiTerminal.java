@@ -517,6 +517,27 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         return index < 0 ? null : cells().get(index);
     }
 
+    private ItemStack stackAtMouse() {
+        int mouseX = Mouse.getX() * width / mc.displayWidth;
+        int mouseY = height - Mouse.getY() * height / mc.displayHeight - 1;
+        int localX = mouseX - guiLeft;
+        int localY = mouseY - guiTop;
+        int pin = pinRow.indexAt(mouseX, mouseY, guiLeft + TerminalLayout.GRID_X, guiTop + pinRowY());
+        if (pin >= 0) {
+            ItemKey pinned = pinRow.keyAt(pin);
+            return pinned == null ? null : pinned.toStack(1);
+        }
+        if (isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
+            TerminalCell cell = cellAt((localY - listY()) / CELL, (localX - TerminalLayout.GRID_X) / CELL);
+            TerminalEntry entry = cell == null ? null : cell.item();
+            return entry == null ? null
+                : entry.getKey()
+                    .toStack(1);
+        }
+        Slot slot = findPlayerSlot(mouseX, mouseY);
+        return slot == null ? null : slot.getStack();
+    }
+
     private Slot findPlayerSlot(int mouseX, int mouseY) {
         for (int i = 0; i < inventorySlots.inventorySlots.size(); i++) {
             Slot slot = (Slot) inventorySlots.inventorySlots.get(i);
@@ -1199,6 +1220,14 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 bar.close();
                 return;
             }
+        }
+        // As in the original: without focus in the search field the recipe keys come before typing.
+        if (!searchField.isFocused() && !GuiScreen.isCtrlKeyDown()
+            && !categoryMenu.isOpen()
+            && !filterWindow.isOpen()
+            && !bar.isOpen()
+            && NeiLookup.open(stackAtMouse())) {
+            return;
         }
         TerminalSearchField.Result result = searchField
             .pressKey(keyCode, typedChar, GuiScreen.isCtrlKeyDown(), GuiScreen.getClipboardString());
