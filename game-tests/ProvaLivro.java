@@ -166,7 +166,7 @@ public class ProvaCliente {
     static void montar() {
         c(40, () -> {});
         for (String q : new String[] { "", "first", "stellar_gear", "forge", "processing", "gt", "tiers" }) capitulo(q.isEmpty() ? "inicio" : q, q);
-        c(20, () -> { String s = "forja"; for (char ch : s.toCharArray()) try { Method m = net.minecraft.client.gui.GuiScreen.class.getDeclaredMethod("keyTyped", char.class, int.class); m.setAccessible(true); m.invoke(mc().currentScreen, ch, 0); } catch (Exception e) { throw new RuntimeException(e); } });
+        c(20, () -> { String s = "forja"; for (char ch : s.toCharArray()) try { Method m = net.minecraft.client.gui.GuiScreen.class.getDeclaredMethod("keyTyped", char.class, int.class); m.setAccessible(true); if (mc().currentScreen != null) m.invoke(mc().currentScreen, ch, 0); } catch (Exception e) { throw new RuntimeException(e); } });
         c(5, () -> foto("li-busca"));
         s(() -> { ItemStack l = new ItemStack((Item) Item.itemRegistry.getObject("scc_guide:guide")); ok("o livro existe", true, l.getItem() != null); sp().inventory.setInventorySlotContents(sp().inventory.currentItem, l); });
         c(20, () -> mc().thePlayer.closeScreen()); c(40, () -> mc().playerController.sendUseItem(mc().thePlayer, mc().theWorld, mc().thePlayer.getCurrentEquippedItem())); c(5, () -> { ok("clique direito abre", true, mc().currentScreen != null); foto("li-item"); });
