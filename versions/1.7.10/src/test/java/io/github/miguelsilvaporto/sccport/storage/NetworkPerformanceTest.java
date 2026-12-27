@@ -41,7 +41,10 @@ class NetworkPerformanceTest {
         NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
         long scanNanos = System.nanoTime() - scanStart;
         assertEquals(chestCount, view.nodeCount());
-        assertEquals(chestCount, view.storages().size());
+        assertEquals(
+            chestCount,
+            view.storages()
+                .size());
         assertEquals(chestCount * 27L, view.slotUsage()[1]);
         assertEquals(Long.valueOf(chestCount * 10L), view.count(ItemKey.of(stack)));
         Map<ItemKey, Long> initial = view.list();
@@ -88,7 +91,10 @@ class NetworkPerformanceTest {
         NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
         long nanos = System.nanoTime() - start;
         assertEquals(side * side, view.nodeCount());
-        assertEquals(side * side * 6, view.storages().size());
+        assertEquals(
+            side * side * 6,
+            view.storages()
+                .size());
         System.out.println("dense 4096 cables x6 parts: scan=" + (nanos / 1_000_000.0D) + "ms");
         assertTrue(nanos < 2_000_000_000L, "dense scan took " + (nanos / 1_000_000.0D) + "ms");
     }

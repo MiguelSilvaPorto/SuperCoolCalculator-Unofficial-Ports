@@ -95,7 +95,8 @@ final class SingleItemBulkStorage extends BulkInventory implements GuardedStorag
 
     @Override
     public boolean canInsert(int slot, ItemStack stack) {
-        if (slot != 0 || hidden || failures.hasFailure()
+        if (slot != 0 || hidden
+            || failures.hasFailure()
             || stack == null
             || stack.getItem() == null
             || stack.stackSize <= 0) {

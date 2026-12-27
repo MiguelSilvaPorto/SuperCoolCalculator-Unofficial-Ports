@@ -124,7 +124,10 @@ class NetworkCacheChunkTest {
         }
         NetworkView view = NetworkCache.view(world, 0, 0, 0);
         assertEquals(chunks * 16, view.nodeCount());
-        assertEquals(64, view.asleep().size());
+        assertEquals(
+            64,
+            view.asleep()
+                .size());
 
         NetworkCache.invalidateChunk(world, 60, -1);
         assertNull(NetworkCache.peek(world, 0, 0, 0), "chunk 60,-1 is adjacent to the cable line");

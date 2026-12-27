@@ -106,8 +106,7 @@ public final class CraftExecutor {
 
     /** Returns what went wrong, or null. The maps say what really happened up to then. */
     private static String apply(CraftPlan plan, ItemStore items, FluidStore tank, Map<ItemKey, Long> taken,
-        Map<ItemKey, Long> added, Map<ItemKey, List<NetworkView.InsertPart>> addedParts,
-        Map<FluidKey, Long> drained) {
+        Map<ItemKey, Long> added, Map<ItemKey, List<NetworkView.InsertPart>> addedParts, Map<FluidKey, Long> drained) {
         for (Map.Entry<ItemKey, Long> entry : plan.getItemsTaken()
             .entrySet()) {
             long got = take(items, entry.getKey(), entry.getValue());

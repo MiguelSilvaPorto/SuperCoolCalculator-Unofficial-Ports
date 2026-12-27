@@ -163,8 +163,8 @@ public final class StorageAccess {
         return new Target(null, TargetStatus.FOREIGN_ERROR);
     }
 
-    private static Target resolve(StorageWorld world, int x, int y, int z, int side, TileEntity tile,
-        Set<Object> seen, ItemVisibility visibility) {
+    private static Target resolve(StorageWorld world, int x, int y, int z, int side, TileEntity tile, Set<Object> seen,
+        ItemVisibility visibility) {
         BulkStorage bulk;
         int keySide = NO_SIDE;
         IInventory known = tile instanceof TileEntityChest ? null

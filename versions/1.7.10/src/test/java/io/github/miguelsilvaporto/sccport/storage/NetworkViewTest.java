@@ -89,12 +89,15 @@ class NetworkViewTest {
 
         assertEquals(Long.valueOf(10L), view.count(ItemKey.of(TestItems.stack(itemA, 1))));
         assertEquals(Long.valueOf(20L), view.count(ItemKey.of(TestItems.stack(itemB, 1))));
-        assertEquals(Long.valueOf(10L), view.list().get(ItemKey.of(TestItems.stack(itemA, 1))));
-        assertEquals(Long.valueOf(20L), view.list().get(ItemKey.of(TestItems.stack(itemB, 1))));
         assertEquals(
-            2L,
-            view.slotUsage()[0],
-            "both occupied slots are visible once through the two connectors");
+            Long.valueOf(10L),
+            view.list()
+                .get(ItemKey.of(TestItems.stack(itemA, 1))));
+        assertEquals(
+            Long.valueOf(20L),
+            view.list()
+                .get(ItemKey.of(TestItems.stack(itemB, 1))));
+        assertEquals(2L, view.slotUsage()[0], "both occupied slots are visible once through the two connectors");
         assertEquals(27L, view.slotUsage()[1], "the chest's 27 slots are counted once through both connectors");
     }
 
@@ -108,7 +111,8 @@ class NetworkViewTest {
         chest.setInventorySlotContents(0, TestItems.stack(itemA, 5, 0));
         chest.setInventorySlotContents(1, TestItems.stack(itemA, 7, 1));
         chest.setInventorySlotContents(2, TestItems.tagged(itemA, 3, 0, "kind", "other"));
-        FakeStorageWorld world = new FakeStorageWorld().chest(0, 0, 0, 0, chest).cable(-1, 0, 0);
+        FakeStorageWorld world = new FakeStorageWorld().chest(0, 0, 0, 0, chest)
+            .cable(-1, 0, 0);
         world.getCable(-1, 0, 0)
             .addPart(ForgeDirection.EAST.ordinal(), state);
 
@@ -117,8 +121,14 @@ class NetworkViewTest {
         ItemKey plain = ItemKey.of(TestItems.stack(itemA, 1, 0));
         ItemKey damaged = ItemKey.of(TestItems.stack(itemA, 1, 1));
         ItemKey tagged = ItemKey.of(TestItems.tagged(itemA, 1, 0, "kind", "other"));
-        assertEquals(1, view.list().size());
-        assertEquals(Long.valueOf(5L), view.list().get(plain));
+        assertEquals(
+            1,
+            view.list()
+                .size());
+        assertEquals(
+            Long.valueOf(5L),
+            view.list()
+                .get(plain));
         assertEquals(5L, view.count(plain));
         assertEquals(0L, view.count(damaged));
         assertEquals(0L, view.count(tagged));
@@ -132,7 +142,8 @@ class NetworkViewTest {
         chest.setInventorySlotContents(0, TestItems.stack(itemA, 5));
         chest.setInventorySlotContents(1, TestItems.stack(itemA, 10));
         chest.setInventorySlotContents(2, TestItems.stack(itemB, 7));
-        FakeStorageWorld world = new FakeStorageWorld().chest(0, 0, 0, 0, chest).cable(-1, 0, 0);
+        FakeStorageWorld world = new FakeStorageWorld().chest(0, 0, 0, 0, chest)
+            .cable(-1, 0, 0);
         ItemFilter filter = new ItemFilter(27, TestItems.lookup(), TestItems.oreLookup());
         filter.set(0, "i:" + TestItems.id(itemA));
         ConnectorState state = new ConnectorState(filter);

@@ -118,7 +118,8 @@ class CraftOnNetworkTest {
 
             @Override
             public List<CraftRecipe> recipesFor(ItemKey output) {
-                return output.equals(plankKey) ? Collections.singletonList(recipe) : Collections.<CraftRecipe>emptyList();
+                return output.equals(plankKey) ? Collections.singletonList(recipe)
+                    : Collections.<CraftRecipe>emptyList();
             }
         };
         CraftPlan plan = CraftPlanner

@@ -16,8 +16,8 @@ listed as fixed; unproven worries are under "Suspicions".
 | Medium | `StorageAccess.Storage.capacity()` ignored the stack limit of an item already in a plain inventory slot, reporting 64 for unstackable tools and 16-stack items. | Capacity now reads the slot's prototype. `StorageAccessForeignTest.capacityOfPlainInventoryUsesTheStackLimitOfItemsAlreadyInSlots`. |
 | Medium | `ItemFilter` cached ore-dictionary (`t:`) decisions per `Item`, ignoring damage-dependent ore names. | Ore rules are evaluated per stack; the cache is only used for item-only rules. `ItemFilterTest.oreRulesCheckEachStackInsteadOfCachingOneDecisionPerItem`. |
 | Medium | `FluidStoreAdapter` was not connected to `craft.FluidStore`, leaving fluids out of the joined autocrafting path. | The adapter implements `craft.FluidStore` and converts `craft.FluidKey` to the fluid key. `FluidNetworkTest.adapterAlsoImplementsTheCraftFluidStoreWithNbtKeys`. |
-| Medium (speed) | `NetworkCache.invalidateChunk` rescanned all sites of a view once per site entry in the view: O(sites^2) per chunk event. 30 unrelated chunk invalidations on a 3000-node view took ~5.6 s in the test (method time), ~170 ms each. | One `touchesChunk` check per unique view; the same test now takes ~65 ms total (about 80x faster). `NetworkCacheChunkTest.invalidatingAnUnrelatedChunkOnALargeNetworkStaysLinear`. |
-| Medium (speed) | `NetworkView.addConnector` insertion sort was O(connectors^2); a dense 4096-cable x 6-part network (24576 connectors) scanned in 5687 ms. | Connectors are appended and sorted once with a stable priority sort; the same scan takes 44.8 ms (~127x faster). `NetworkPerformanceTest.denseNetworkWithSixConnectorPartsPerCableScansWithoutQuadraticInsertion`. |
+| Medium (speed) | `NetworkCache.invalidateChunk` rescanned all sites of a view once per site entry in the view: O(sites^2) per chunk event. 30 unrelated chunk invalidations on a 3000-node view took ~5.6 s in the test (method time), ~170 ms each. | One `touchesChunk` check per unique view; the same test now runs in 0.013–0.065 s (test method ~5.58 s before). `NetworkCacheChunkTest.invalidatingAnUnrelatedChunkOnALargeNetworkStaysLinear`. |
+| Medium (speed) | `NetworkView.addConnector` insertion sort was O(connectors^2); a dense 4096-cable x 6-part network (24576 connectors) scanned in 5687 ms. | Connectors are appended and sorted once with a stable priority sort; the same scan takes 23–45 ms (~125–240x faster). `NetworkPerformanceTest.denseNetworkWithSixConnectorPartsPerCableScansWithoutQuadraticInsertion`. |
 
 ## Measurements
 
@@ -25,13 +25,16 @@ listed as fixed; unproven worries are under "Suspicions".
 connectors) and measures the work one open terminal repeats on its 10-tick poll:
 `NetworkFluids` construction/list + `NetworkView.list()` + `TerminalDeltaTracker.matches`:
 
-- 300 chests (8100 slots): scan = 22.4 ms; poll = 4.52 ms; amortised per tick (poll every
-  10 ticks, `ContainerTerminal.POLL_INTERVAL_TICKS`) = 0.45 ms/tick. This is on the
-  shared development machine and includes JVM warm-up in the first polls.
+- 300 chests (8100 slots): isolated cold-JIT run scan = 22.4 ms, poll = 4.52 ms
+  (0.45 ms/tick amortised); full-suite warmed run scan = 0.92 ms, poll = 5.72 ms
+  (0.57 ms/tick). The poll interval is 10 server ticks
+  (`ContainerTerminal.POLL_INTERVAL_TICKS`), and the poll work measured is
+  `NetworkFluids` construction/list + `NetworkView.list()` +
+  `TerminalDeltaTracker.matches`.
 - Dense 4096 cable nodes x 6 connectors (24576 connectors): scan 5687.6 ms before,
-  44.8 ms after the one-sort fix.
+  44.8 ms in the isolated run and 23.4 ms in the full-suite run after the one-sort fix.
 - 3000-node view, 30 unrelated chunk invalidations: 5.58 s method time before,
-  0.065 s total test time after.
+  ~0.065 s isolated / ~0.013 s full-suite test time after.
 
 ## Attacked without a finding
 
