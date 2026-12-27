@@ -73,4 +73,32 @@ class NetworkPerformanceTest {
         assertTrue(scanNanos < 5_000_000_000L);
         assertTrue(pollNanos < 5_000_000_000L);
     }
+
+    @Test
+    void denseNetworkWithSixConnectorPartsPerCableScansWithoutQuadraticInsertion() {
+        FakeStorageWorld world = new FakeStorageWorld();
+        int side = 64;
+        for (int x = 0; x < side; x++) {
+            for (int z = 0; z < side; z++) {
+                world.cable(x, 0, z);
+                TileEntityCableHolder.addParts(world.getCable(x, 0, z));
+            }
+        }
+        long start = System.nanoTime();
+        NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
+        long nanos = System.nanoTime() - start;
+        assertEquals(side * side, view.nodeCount());
+        assertEquals(side * side * 6, view.storages().size());
+        System.out.println("dense 4096 cables x6 parts: scan=" + (nanos / 1_000_000.0D) + "ms");
+        assertTrue(nanos < 2_000_000_000L, "dense scan took " + (nanos / 1_000_000.0D) + "ms");
+    }
+
+    private static final class TileEntityCableHolder {
+
+        static void addParts(io.github.miguelsilvaporto.sccport.block.TileEntityCable cable) {
+            for (int part = 0; part < 6; part++) {
+                cable.addPart(part, new ConnectorState());
+            }
+        }
+    }
 }

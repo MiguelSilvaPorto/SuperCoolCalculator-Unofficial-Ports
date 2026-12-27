@@ -75,6 +75,7 @@ public final class NetworkScanner {
                 }
             }
         }
+        view.sortConnectors();
         return view;
     }
 

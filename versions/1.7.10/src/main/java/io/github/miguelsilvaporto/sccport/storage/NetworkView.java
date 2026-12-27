@@ -176,18 +176,12 @@ public final class NetworkView implements ItemStore {
     }
 
     void addConnector(ConnectorRef connector) {
-        int priority = connector.state()
-            .priority();
-        int index = storages.size();
-        for (int i = 0; i < storages.size(); i++) {
-            if (storages.get(i)
-                .state()
-                .priority() < priority) {
-                index = i;
-                break;
-            }
-        }
-        storages.add(index, connector);
+        storages.add(connector);
+    }
+
+    /** Stable sort by store priority, highest first; one sort instead of insertion per connector. */
+    void sortConnectors() {
+        storages.sort((a, b) -> Integer.compare(b.state().priority(), a.state().priority()));
     }
 
     /** All connectors on this network, highest store priority first (equal priorities keep scan order). */
