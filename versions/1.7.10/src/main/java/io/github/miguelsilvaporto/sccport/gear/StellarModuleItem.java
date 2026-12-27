@@ -79,27 +79,45 @@ public class StellarModuleItem extends Item {
                     new ChatComponentTranslation("scc.module." + module.id)));
             return;
         }
+        boolean creative = player.capabilities != null && player.capabilities.isCreativeMode;
+        int paySlot = -1;
+        if (!creative) {
+            paySlot = GearInventory.find(player.inventory.mainInventory, this);
+            if (paySlot < 0 && moduleStack.stackSize <= 0) {
+                return;
+            }
+        }
         if (GearModules.install(target, module)) {
+            if (!creative) {
+                if (paySlot >= 0) {
+                    ItemStack paid = player.inventory.mainInventory[paySlot];
+                    paid.stackSize--;
+                    if (paid.stackSize <= 0) {
+                        player.inventory.mainInventory[paySlot] = null;
+                    }
+                } else {
+                    moduleStack.stackSize--;
+                }
+                sync(player);
+            }
             player.addChatMessage(
                 new ChatComponentTranslation(
                     "scc.module.msg.installed",
                     new ChatComponentTranslation("scc.module." + module.id),
                     new ChatComponentTranslation(target.getUnlocalizedName() + ".name")));
-            if (!player.capabilities.isCreativeMode) {
-                moduleStack.stackSize--;
-            }
         }
     }
 
     private void remove(ItemStack moduleStack, EntityPlayer player) {
         for (ItemStack candidate : gearStacks(player)) {
             if (GearModules.count(candidate, module) > 0 && GearModules.remove(candidate, module)) {
-                if (!player.capabilities.isCreativeMode) {
-                    if (moduleStack.stackSize < moduleStack.getMaxStackSize()) {
+                if (player.capabilities == null || !player.capabilities.isCreativeMode) {
+                    if (moduleStack != null && moduleStack.stackSize < moduleStack.getMaxStackSize()) {
                         moduleStack.stackSize++;
-                    } else if (!player.inventory.addItemStackToInventory(new ItemStack(this, 1, 0))) {
-                        player.entityDropItem(new ItemStack(this, 1, 0), 0.0F);
+                    } else {
+                        GearInventory.giveOrDrop(player, new ItemStack(this, 1, 0));
                     }
+                    sync(player);
                 }
                 player.addChatMessage(
                     new ChatComponentTranslation(
@@ -112,6 +130,15 @@ public class StellarModuleItem extends Item {
             new ChatComponentTranslation(
                 "scc.module.msg.none",
                 new ChatComponentTranslation("scc.module." + module.id)));
+    }
+
+    private static void sync(EntityPlayer player) {
+        if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
+            net.minecraft.entity.player.EntityPlayerMP server = (net.minecraft.entity.player.EntityPlayerMP) player;
+            if (server.inventoryContainer != null) {
+                server.inventoryContainer.detectAndSendChanges();
+            }
+        }
     }
 
     private static java.util.List<ItemStack> gearStacks(EntityPlayer player) {
