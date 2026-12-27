@@ -20,12 +20,21 @@ public interface ProcessingOrderHost {
         public final int y;
         public final int z;
         public final MachineTarget target;
+        public final ProcessingSettings settings;
+        public final boolean redstonePowered;
 
         public MachineSlot(int x, int y, int z, MachineTarget target) {
+            this(x, y, z, target, new ProcessingSettings(), false);
+        }
+
+        public MachineSlot(int x, int y, int z, MachineTarget target, ProcessingSettings settings,
+            boolean redstonePowered) {
             this.x = x;
             this.y = y;
             this.z = z;
             this.target = target;
+            this.settings = settings == null ? new ProcessingSettings() : settings;
+            this.redstonePowered = redstonePowered;
         }
     }
 

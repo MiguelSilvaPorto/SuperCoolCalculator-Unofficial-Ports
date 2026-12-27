@@ -125,9 +125,17 @@ public final class NetworkMachines {
                 if (!(tile instanceof TileEntityProcessingCalculator)) {
                     continue;
                 }
-                MachineTarget target = ((TileEntityProcessingCalculator) tile).machineInFront();
+                TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;
+                MachineTarget target = calculator.machineInFront();
                 if (target != null) {
-                    slots.add(new ProcessingOrderHost.MachineSlot(site.x(), site.y(), site.z(), target));
+                    slots.add(
+                        new ProcessingOrderHost.MachineSlot(
+                            site.x(),
+                            site.y(),
+                            site.z(),
+                            target,
+                            calculator.settings(),
+                            calculator.redstonePowered()));
                 }
             } catch (Throwable ignored) {
                 // foreign tile

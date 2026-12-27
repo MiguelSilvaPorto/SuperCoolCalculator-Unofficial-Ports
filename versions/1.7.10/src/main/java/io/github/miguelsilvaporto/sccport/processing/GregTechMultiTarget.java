@@ -178,14 +178,99 @@ public class GregTechMultiTarget implements MachineTarget {
         return GregTechRecipes.boolField(meta, "mMachine");
     }
 
-    private int progress() {
+    @Override
+    public int progress() {
         int value = GregTechRecipes.intField(meta, "mProgresstime", Integer.MIN_VALUE);
-        return value != Integer.MIN_VALUE ? value : invokeInt(meta, "getProgresstime", 0);
+        return value != Integer.MIN_VALUE ? Math.max(0, value) : Math.max(0, invokeInt(meta, "getProgresstime", 0));
     }
 
-    private int maxProgress() {
+    @Override
+    public int maxProgress() {
         int value = GregTechRecipes.intField(meta, "mMaxProgresstime", Integer.MIN_VALUE);
-        return value != Integer.MIN_VALUE ? value : invokeInt(meta, "maxProgresstime", 0);
+        return value != Integer.MIN_VALUE ? Math.max(0, value) : Math.max(0, invokeInt(meta, "maxProgresstime", 0));
+    }
+
+    @Override
+    public String stallReason(TaughtRecipe recipe) {
+        if (!controllerPresent()) {
+            return "GregTech multiblock controller is missing";
+        }
+        if (!formed()) {
+            return "GregTech multiblock is not formed";
+        }
+        if (!allowedToWork()) {
+            return "GregTech multiblock is disabled";
+        }
+        if (maintenanceIncomplete()) {
+            return "GregTech multiblock maintenance is incomplete";
+        }
+        if (energyHatches().isEmpty()) {
+            return "GregTech multiblock has no energy hatch";
+        }
+        if (recipe != null) {
+            if (recipe.gtEut() > 0) {
+                long max = maxPower();
+                if (max > 0 && recipe.gtEut() > max) {
+                    return "Recipe needs more voltage than this GregTech multiblock";
+                }
+            }
+            if (!hasRoomForOutput(recipe.output(), recipe.outputCount())) {
+                return "GregTech multiblock output bus is full";
+            }
+            if (!hasRoomForOutputFluids(recipe)) {
+                return "GregTech multiblock output hatch is full";
+            }
+        }
+        long stored = storedEnergy();
+        if (stored == 0 && (progress() > 0 || maxProgress() > 0)) {
+            return "GregTech multiblock has no power";
+        }
+        return null;
+    }
+
+    private long storedEnergy() {
+        Object stored = GregTechRecipes.field(meta, "storedEu");
+        if (stored instanceof Number) {
+            return ((Number) stored).longValue();
+        }
+        long total = -1L;
+        for (Object hatch : energyHatches()) {
+            long value = methodLong(hatch, "getStoredEU");
+            if (value < 0) {
+                value = methodLong(hatch, "getEUVar");
+            }
+            if (value < 0) {
+                value = methodLong(hatch, "getEnergyStored");
+            }
+            Object base = GregTechRecipes.invoke(hatch, "getBaseMetaTileEntity");
+            if (value < 0 && base != null) {
+                value = methodLong(base, "getStoredEU");
+                if (value < 0) {
+                    value = methodLong(base, "getEUVar");
+                }
+                if (value < 0) {
+                    value = methodLong(base, "getEnergyStored");
+                }
+            }
+            if (value < 0) {
+                Object field = GregTechRecipes.field(hatch, "storedEu");
+                if (!(field instanceof Number)) {
+                    field = GregTechRecipes.field(hatch, "mEUStore");
+                }
+                if (field instanceof Number) {
+                    value = ((Number) field).longValue();
+                }
+            }
+            if (value >= 0) {
+                total = total < 0 ? value : total + value;
+            }
+        }
+        return total;
+    }
+
+    @Override
+    public Map<ItemKey, Integer> storedItemContents() {
+        return inputContents();
     }
 
     // ---------------------------------------------------------------------------------------------

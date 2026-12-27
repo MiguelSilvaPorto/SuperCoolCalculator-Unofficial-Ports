@@ -363,4 +363,33 @@ class GregTechProcessingTest {
         // Circuit slot 4 is a selectable ghost slot and stays empty for a recipe without a circuit.
         assertNull(tile.meta.slots[4]);
     }
+
+    @Test
+    void singleBlockReportsOutputFullAndPowerStallReasons() {
+        Item ingot = item("stall_single_ingot");
+        Item plate = item("stall_single_plate");
+        GtTile tile = new GtTile();
+        GregTechMachineTarget target = GregTechMachineTarget.wrap(tile, "gt@stall");
+        assertNotNull(target);
+        TaughtRecipe recipe = new TaughtRecipe(
+            "stall_single",
+            target.machineType(),
+            key(plate),
+            1,
+            Arrays.asList(RecipeIngredient.of(stack(ingot, 1), 1)));
+        tile.meta.mOutputBlocked = 1;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("output is full"));
+        tile.meta.mOutputBlocked = 0;
+        tile.meta.mMaxProgresstime = 20;
+        tile.meta.mProgresstime = 0;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("power"));
+        tile.meta.mProgresstime = 5;
+        assertNull(target.stallReason(recipe));
+    }
 }

@@ -173,7 +173,7 @@ class ProcessingEngineTest {
     }
 
     @Test
-    void extraPressAlreadyInTheMachineIsReducedToOneAndNotDuplicated() {
+    void extraPressAlreadyInTheMachineIsReportedAndLeftAlone() {
         Item press = tool("press");
         Item iron = item("iron");
         Item plate = item("plate");
@@ -190,12 +190,26 @@ class ProcessingEngineTest {
         ProcessingEngine engine = new ProcessingEngine(store);
         assertTrue(engine.start(recipe, 1));
         advance(engine, machine);
-        assertEquals(1, machine.countTool(pressKey), "never more than one tool in the machine");
-        assertEquals(1L, store.count(pressKey), "the surplus press was taken back to storage");
+        assertEquals(ProcessingEngine.Status.WAITING_FOREIGN, engine.status());
+        assertTrue(
+            engine.message()
+                .contains("Foreign"),
+            engine.message());
+        assertEquals(2, machine.countTool(pressKey), "hand-put presses are never taken");
+        assertEquals(0L, store.count(pressKey), "nothing of the foreign press goes to storage");
+        assertEquals(1L, store.count(key(iron)), "no ingredient is taken while foreign items block");
+        assertTrue(machine.inputs.isEmpty());
+        assertEquals(0L, engine.delivered());
+
+        // Removing the extra press lets the order use one borrowed press without taking it.
+        assertEquals(1, machine.takeTool(pressKey, 1));
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
         machine.tick();
         advance(engine, machine);
         assertEquals(ProcessingEngine.Status.DONE, engine.status());
-        assertEquals(1, machine.countTool(pressKey));
+        assertEquals(1, machine.countTool(pressKey), "the borrowed press stays in the machine");
+        assertEquals(0L, store.count(pressKey), "the borrowed press is not taken as ours");
         assertEquals(1L, store.count(key(plate)));
     }
 
@@ -556,7 +570,7 @@ class ProcessingEngineTest {
     }
 
     @Test
-    void wrongOutputIsStoredButNotCredited() {
+    void foreignItemInOutputIsNeverTakenOrCreditedAndIsReported() {
         Item iron = item("iron");
         Item gear = item("gear");
         Item dirt = item("dirt");
@@ -565,18 +579,33 @@ class ProcessingEngineTest {
         FakeMachine machine = new FakeMachine("m", "test:press").attach(recipe, 1);
         machine.extraOutputKey = key(dirt);
         machine.extraOutputCount = 1;
-        // Make the machine produce only the wrong item by replacing its output expectations.
         machine.putOutput(stack(dirt, 1));
         ProcessingEngine engine = new ProcessingEngine(store);
         assertTrue(engine.start(recipe, 1));
         advance(engine, machine);
-        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.WAITING_FOREIGN, engine.status());
+        assertTrue(
+            engine.message()
+                .contains("dirt")
+                || engine.message()
+                    .contains("scc_test_dirt"),
+            engine.message());
         assertEquals(0L, engine.delivered());
-        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
         assertEquals(0L, store.count(key(gear)));
-        // The wrong item in the output slot was moved to storage, never counted as the result.
-        assertEquals(1L, store.count(key(dirt)));
-        assertTrue(machine.outputs.isEmpty() || !machine.outputs.containsKey(key(dirt)));
+        assertEquals(0L, store.count(key(dirt)), "a hand-put item is never stored as ours");
+        assertEquals(1, machine.outputs.get(key(dirt)), "the foreign output stays untouched");
+        assertEquals(1L, store.count(key(iron)), "nothing is inserted while foreign items block");
+
+        // Taking the foreign item out by hand lets the real run happen.
+        assertEquals(1, machine.takeOutput(key(dirt), 1));
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
+        machine.tick();
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1L, store.count(key(gear)));
+        assertEquals(1L, engine.delivered());
+        assertEquals(0L, store.count(key(dirt)));
     }
 
     @Test

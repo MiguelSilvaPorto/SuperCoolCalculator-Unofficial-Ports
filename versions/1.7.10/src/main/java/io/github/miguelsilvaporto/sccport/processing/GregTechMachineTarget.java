@@ -365,6 +365,69 @@ public final class GregTechMachineTarget extends InventoryMachineTarget {
     }
 
     @Override
+    public Map<ItemKey, Integer> storedItemContents() {
+        // For GT single blocks inputSlots and toolSlots are the same input range; inputContents
+        // already walks it once, so do not add heldTools a second time.
+        return inputContents();
+    }
+
+    @Override
+    public int progress() {
+        return Math.max(0, read(progressTime));
+    }
+
+    @Override
+    public int maxProgress() {
+        return Math.max(0, read(maxProgressTime));
+    }
+
+    @Override
+    public String stallReason(TaughtRecipe recipe) {
+        if (read(outputBlocked) > 0) {
+            return "GregTech machine output is full";
+        }
+        if (recipe != null && recipe.gtEut() > 0) {
+            long max = maxPower();
+            if (max > 0 && recipe.gtEut() > max) {
+                return "Recipe needs more voltage than this GregTech machine";
+            }
+        }
+        int max = read(maxProgressTime);
+        if (max > 0 && read(progressTime) <= 0) {
+            return storedEnergy() == 0 ? "GregTech machine has no power"
+                : "GregTech machine is waiting for power";
+        }
+        if (max > 0 && storedEnergy() == 0) {
+            return "GregTech machine has no power";
+        }
+        return null;
+    }
+
+    private long storedEnergy() {
+        Object base = GregTechRecipes.invoke(metaObject, "getBaseMetaTileEntity");
+        long value = methodLong(base, "getStoredEU");
+        if (value < 0) {
+            value = methodLong(base, "getEUVar");
+        }
+        if (value < 0) {
+            value = methodLong(base, "getEnergyStored");
+        }
+        if (value < 0) {
+            value = methodLong(metaObject, "getStoredEU");
+        }
+        if (value < 0) {
+            Object stored = GregTechRecipes.field(metaObject, "storedEu");
+            if (!(stored instanceof Number)) {
+                stored = GregTechRecipes.field(metaObject, "mEUStore");
+            }
+            if (stored instanceof Number) {
+                value = ((Number) stored).longValue();
+            }
+        }
+        return value;
+    }
+
+    @Override
     public String refusal(TaughtRecipe recipe) {
         if (recipe == null) {
             return "No recipe";

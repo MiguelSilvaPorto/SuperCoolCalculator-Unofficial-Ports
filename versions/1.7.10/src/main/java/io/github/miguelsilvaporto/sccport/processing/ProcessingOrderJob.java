@@ -716,12 +716,12 @@ public final class ProcessingOrderJob {
             return;
         }
         Map<String, ProcessingOrderHost.MachineSlot> byId = new LinkedHashMap<String, ProcessingOrderHost.MachineSlot>();
-        List<MachineTarget> targets = new ArrayList<MachineTarget>();
+        List<ProcessingEngine.Offer> targets = new ArrayList<ProcessingEngine.Offer>();
         for (ProcessingOrderHost.MachineSlot slot : slots) {
             if (slot == null || slot.target == null) {
                 continue;
             }
-            targets.add(slot.target);
+            targets.add(new ProcessingEngine.Offer(slot.target, slot.settings, slot.redstonePowered));
             try {
                 String id = slot.target.id();
                 if (id != null) {
@@ -744,14 +744,14 @@ public final class ProcessingOrderJob {
                     break;
                 }
             }
-            if (!stillThere && !cancelRequested) {
+            if (!stillThere && !cancelRequested && !slots.isEmpty()) {
                 cancelRequested = true;
                 engine.cancel();
                 message = "Machine is gone";
             }
         }
         try {
-            engine.tick(targets);
+            engine.tickOffers(targets);
         } catch (Throwable ignored) {
             // foreign machine failures must never stop the server tick
         }

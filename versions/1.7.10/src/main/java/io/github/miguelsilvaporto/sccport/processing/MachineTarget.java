@@ -8,6 +8,7 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,6 +36,30 @@ public interface MachineTarget {
 
     /** True while the machine is working on a recipe (progress/wait state). */
     boolean running();
+
+    /** Current recipe progress, or -1 when the target does not expose it. */
+    default int progress() {
+        return -1;
+    }
+
+    /** Current recipe duration/progress maximum, or -1 when unknown. */
+    default int maxProgress() {
+        return -1;
+    }
+
+    /**
+     * Player-facing reason the machine is stopped or blocked right now, or null when it can
+     * work. Unlike {@link #refusal(TaughtRecipe)}, a non-null answer while a run is already
+     * loaded must not fail the order: the order waits with the reason and resumes by itself
+     * when the machine is repaired.
+     */
+    default String stallReason(TaughtRecipe recipe) {
+        try {
+            return refusal(recipe);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
 
     /** Item keys in the machine's tool slots and any tools the machine itself reports. */
     List<ItemKey> heldTools();
@@ -113,6 +138,46 @@ public interface MachineTarget {
     /** Items sitting in ordinary input slots, including stale leftovers. */
     default Map<ItemKey, Integer> inputContents() {
         return Collections.emptyMap();
+    }
+
+    /**
+     * Aggregated items in input and tool slots, counted once per slot. Used by the engine's
+     * ownership ledger to tell what it put there from foreign hand/pipe items. Targets with
+     * overlapping input/tool slot views should override this so slots are not counted twice.
+     */
+    default Map<ItemKey, Integer> storedItemContents() {
+        Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
+        Map<ItemKey, Integer> inputs = inputContents();
+        if (inputs != null) {
+            for (Map.Entry<ItemKey, Integer> entry : inputs.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
+                    .intValue() > 0) {
+                    addContent(result, entry.getKey(), entry.getValue()
+                        .intValue());
+                }
+            }
+        }
+        List<ItemKey> tools = heldTools();
+        if (tools != null) {
+            for (ItemKey key : tools) {
+                if (key == null) {
+                    continue;
+                }
+                int count = countTool(key);
+                if (count > 0) {
+                    addContent(result, key, count);
+                }
+            }
+        }
+        return result;
+    }
+
+    static void addContent(Map<ItemKey, Integer> map, ItemKey key, int amount) {
+        if (key == null || amount <= 0) {
+            return;
+        }
+        Integer current = map.get(key);
+        map.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + amount));
     }
 
     /** True when the target can clear arbitrary leftovers from its input slots/fluids. */

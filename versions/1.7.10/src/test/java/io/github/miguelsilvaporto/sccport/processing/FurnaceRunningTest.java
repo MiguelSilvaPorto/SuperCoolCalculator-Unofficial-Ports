@@ -4,7 +4,9 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.item;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.item.Item;
@@ -30,5 +32,19 @@ class FurnaceRunningTest {
         furnace.furnaceBurnTime = 0;
         furnace.furnaceCookTime = 50;
         assertTrue(target.running());
+    }
+
+    @Test
+    void aFurnaceWaitingWithoutFuelReportsAClearReason() {
+        TileEntityFurnace furnace = new TileEntityFurnace();
+        FurnaceMachineTarget target = new FurnaceMachineTarget(furnace, "furnace");
+        assertNull(target.stallReason(null));
+        furnace.setInventorySlotContents(0, new ItemStack(item("furnace_stall_input"), 1));
+        assertTrue(
+            target.stallReason(null)
+                .toLowerCase()
+                .contains("no fuel"));
+        furnace.furnaceBurnTime = 100;
+        assertNull(target.stallReason(null), "with fuel the furnace can work");
     }
 }

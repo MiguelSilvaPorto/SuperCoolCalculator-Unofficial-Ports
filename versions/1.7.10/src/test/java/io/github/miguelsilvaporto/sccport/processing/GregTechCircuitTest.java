@@ -474,14 +474,29 @@ class GregTechCircuitTest {
         ProcessingEngine engine = engine(store);
         assertTrue(engine.start(recipe, 1));
         engine.tick(Collections.singletonList(target));
+        assertEquals(ProcessingEngine.Status.WAITING_FOREIGN, engine.status());
+        assertEquals(key(oldMould), ItemKey.of(tile.meta.getStackInSlot(3)), "foreign special item stays untouched");
+        assertEquals(key(cobble), ItemKey.of(tile.meta.getStackInSlot(5)), "foreign input stays untouched");
+        assertEquals(key(circuit, 7), ItemKey.of(tile.meta.getStackInSlot(4)), "ghost slot is not touched while foreign blocks");
+        assertEquals(0L, store.count(key(oldMould)), "foreign special item is not taken as ours");
+        assertEquals(0L, store.count(key(cobble)), "foreign input is not taken as ours");
+        assertEquals(1L, store.count(key(lens)));
+        assertEquals(1L, store.count(key(ingot)));
+        assertTrue(
+            engine.message()
+                .toLowerCase()
+                .contains("foreign"),
+            engine.message());
+
+        // The player removes the two foreign stacks; the order resumes by itself.
+        tile.meta.setInventorySlotContents(3, null);
+        tile.meta.setInventorySlotContents(5, null);
+        engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
         assertEquals(key(lens), ItemKey.of(tile.meta.getStackInSlot(3)), "special item goes to slot 3");
         assertNull(tile.meta.getStackInSlot(4), "no-circuit recipe clears the ghost slot while running");
         assertEquals(key(ingot), ItemKey.of(tile.meta.getStackInSlot(5)));
         assertNull(tile.meta.getStackInSlot(6));
-
-        assertEquals(1L, store.count(key(oldMould)), "stale special item came back to storage");
-        assertEquals(2L, store.count(key(cobble)), "stale input came back to storage");
         assertEquals(0L, store.count(key(lens)));
         assertEquals(0L, store.count(key(ingot)));
 
@@ -599,13 +614,31 @@ class GregTechCircuitTest {
         ProcessingEngine engine = engine(store, fluids);
         assertTrue(engine.start(recipe, 1));
         engine.tick(Collections.singletonList(target));
+        assertEquals(ProcessingEngine.Status.WAITING_FOREIGN, engine.status());
+        assertNotNull(tile.meta.fillable);
+        assertEquals(300, tile.meta.fillable.amount, "foreign input fluid stays untouched");
+        assertEquals(lava, tile.meta.fillable.getFluid());
+        assertEquals(0L, fluids.getAmount(lavaKey), "foreign input fluid is never taken as ours");
+        assertEquals(500L, fluids.getAmount(waterKey), "recipe fluid is not inserted while foreign blocks");
+        assertEquals(0L, store.count(key(cobble)));
+        assertEquals(1L, store.count(key(ingot)));
+        assertTrue(
+            engine.message()
+                .toLowerCase()
+                .contains("foreign"),
+            engine.message());
+
+        // The player clears the foreign cobble and lava; the order resumes by itself.
+        tile.meta.fillable = null;
+        tile.meta.setInventorySlotContents(5, null);
+        engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
         assertNotNull(tile.meta.fillable);
         assertEquals(500, tile.meta.fillable.amount);
         assertEquals(water, tile.meta.fillable.getFluid());
-        assertEquals(300L, fluids.getAmount(lavaKey), "foreign input fluid returned to fluid storage");
+        assertEquals(0L, fluids.getAmount(lavaKey));
         assertEquals(0L, fluids.getAmount(waterKey));
-        assertEquals(1L, store.count(key(cobble)));
+        assertEquals(0L, store.count(key(cobble)));
         assertEquals(0L, store.count(key(ingot)));
         assertEquals(key(ingot), ItemKey.of(tile.meta.getStackInSlot(5)));
 
@@ -615,7 +648,7 @@ class GregTechCircuitTest {
         engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.DONE, engine.status());
         assertEquals(1L, store.count(key(plate)));
-        assertEquals(300L, fluids.getAmount(lavaKey));
+        assertEquals(0L, fluids.getAmount(lavaKey));
         assertEquals(0L, fluids.getAmount(waterKey), "the recipe consumed the 500 mB of water");
         assertTrue(
             engine.pendingItems()

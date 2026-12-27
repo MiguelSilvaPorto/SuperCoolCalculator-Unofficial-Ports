@@ -183,6 +183,87 @@ class GregTechMultiProcessingTest {
     }
 
     @Test
+    void stallReasonsExplainStoppedMultiblockAndEarlyOrderWaits() {
+        FakeMultiTile tile = readyTile();
+        MachineTarget target = TestMultiTarget.wrap(tile, "stall-multi");
+        assertNotNull(target);
+        Item out = item("stall_multi_out");
+        Item in = item("stall_multi_in");
+        TaughtRecipe recipe = itemRecipe(out, in);
+        assertNull(target.stallReason(recipe));
+
+        tile.meta.mMachine = false;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("formed"));
+        tile.meta.mMachine = true;
+        tile.meta.allowedToWork = false;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("disabled"));
+        tile.meta.allowedToWork = true;
+        tile.meta.hasMaintenanceChecks = true;
+        tile.meta.repairStatus = 5;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("maintenance"));
+        tile.meta.repairStatus = 6;
+        tile.meta.storedEu = 0L;
+        tile.meta.mProgresstime = 5;
+        tile.meta.mMaxProgresstime = 20;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("power"));
+        tile.meta.storedEu = 12345L;
+        tile.meta.mProgresstime = 0;
+        tile.meta.mMaxProgresstime = 0;
+        FakeBus outputBus = (FakeBus) tile.meta.mOutputBusses.get(0);
+        for (int slot = 0; slot < outputBus.getSizeInventory(); slot++) {
+            outputBus.setInventorySlotContents(slot, stack(item("stall_filler"), 64));
+        }
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("output bus is full"));
+
+        // Mid-run maintenance stops the engine without losing the order; repairing resumes.
+        FakeMultiTile runTile = readyTile();
+        FakeBus inputBus = (FakeBus) runTile.meta.mInputBusses.get(0);
+        FakeBus outBus = (FakeBus) runTile.meta.mOutputBusses.get(0);
+        MachineTarget runTarget = TestMultiTarget.wrap(runTile, "stall-run");
+        ProcessingTestSupport.TestStore store = new ProcessingTestSupport.TestStore();
+        store.put(in, 2);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        engine.tick(Collections.singletonList(runTarget));
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
+        assertEquals(1, countItem(inputBus, in));
+        runTile.meta.hasMaintenanceChecks = true;
+        runTile.meta.repairStatus = 5;
+        engine.tick(Collections.singletonList(runTarget));
+        assertEquals(ProcessingEngine.Status.WAITING_MAINTENANCE, engine.status());
+        assertTrue(
+            engine.message()
+                .toLowerCase()
+                .contains("maintenance"));
+        assertTrue(engine.isActive(), "the order is kept while maintenance is incomplete");
+        assertEquals(1, countItem(inputBus, in), "the loaded run stays in the machine");
+        assertEquals(1L, store.count(key(in)), "nothing new is taken while stopped");
+        runTile.meta.repairStatus = 6;
+        inputBus.setInventorySlotContents(0, null);
+        outBus.setInventorySlotContents(0, stack(out, 1));
+        engine.tick(Collections.singletonList(runTarget));
+        assertEquals(ProcessingEngine.Status.DONE, engine.status(), engine.message());
+        assertEquals(1L, store.count(key(out)));
+        assertEquals(1L, store.count(key(in)));
+        assertNull(inputBus.getStackInSlot(0));
+    }
+
+    @Test
     void windowSnapshotCarriesTheImpossibleReason() {
         TileEntityProcessingCalculator tile = new TileEntityProcessingCalculator(SccTier.BASIC);
         tile.engine()
