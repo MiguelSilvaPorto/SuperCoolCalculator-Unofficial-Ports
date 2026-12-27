@@ -1,7 +1,7 @@
 Super Cool Calculator 1.7.3 — MIT License
 ==========================================
 
-The port's Transfer Calculator logic, values, filter rules and settings are based on
+The port's Transfer Calculator and Interface logic, values, filter rules and settings are based on
 Super Cool Calculator 1.7.3 by XxRonaldxX (https://github.com/xXxRonaldxXx/SuperCoolCalculator).
 The original 1.7.3 sources used for this port are:
 
@@ -23,6 +23,19 @@ The original 1.7.3 sources used for this port are:
 - de/scc/calculator/client/screen/TransferCalculatorScreen.java and
   de/scc/calculator/client/screen/SccContainerScreen.java / SccGui.java
   (study and screen plan; screen code is not copied by this task)
+- de/scc/calculator/network/InterfaceBlock.java
+  (placement, facing, menu opening, security check and drop on remove)
+- de/scc/calculator/network/InterfaceBlockEntity.java
+  (template slots, amounts, balance/refill/give-back rules, fluid/chemical/soul
+  handlers, protection use, NBT and legacy migration)
+- de/scc/calculator/network/InterfaceMenu.java and
+  de/scc/calculator/client/screen/InterfaceScreen.java
+  (template/amount controls, slot layout, colours, animations and interactions;
+  screen code is not copied by this task)
+- de/scc/calculator/network/BigSlots.java, SubnetPort.java, WholeNetworkItems.java
+  and SccSecurity.java
+  (large slot stack limits, subnet/whole-network views, cycle guard and
+  permission rules)
 
 Only files from Super Cool Calculator 1.7.3 or older are used; nothing comes from
 2.0.0 or a newer version. The port remains unofficial.
