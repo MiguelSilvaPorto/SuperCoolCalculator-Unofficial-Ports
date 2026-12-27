@@ -1,6 +1,6 @@
 tile.cable.name=Network Cable
 tile.storage_connector.name=Storage Connector
-itemGroup.scc_unofficial_storage=Storage
+itemGroup.scc_unofficial=SCC - Super Cool Calculator
 scc.tip.cable=Links every device into one network.
 scc.tip.storage_connector=Puts the chest or tank in front into the network.
 scc.gui.connector.title=Storage Connector
@@ -262,3 +262,39 @@ scc.gui.upgrade.confirm.partcraft=%s stored, %s craftable, %s missing
 scc.gui.upgrade.confirm.missing=%s in storage, %s missing
 scc.gui.upgrade.confirm.craft=%s in storage, %s will be crafted
 scc.gui.upgrade.confirm.stored=All %s in storage
+scc.hud.analysis.running=SCC: scanning recipes
+scc.hud.analysis.done=SCC: recipe scan finished
+scc.hud.analysis.failed=SCC: recipe scan failed
+scc.hud.analysis.count=%s of %s recipes
+tile.starlight.name=Starlight
+scc.help.title=SCC commands - click a command to put it in the chat line, [?] for details:
+scc.help.details=[?]
+scc.help.example=Example: %s
+scc.help.footer=Details: /scc help <command>
+scc.help.footer.op=Details: /scc help <command> - all server settings: /scc help settings
+scc.help.head=Help: /scc %s
+scc.help.perm.all=everyone
+scc.help.perm.op=operators only (permission level 2, like /gamerule)
+scc.help.suggest.tip=Click to put it in the chat line
+scc.help.syntax=Syntax: %s
+scc.help.unknown=There is no help for "%s". /scc help lists every command you may use.
+scc.help.who=Who may use it: %s
+scc.help.settings.onoff=on/off
+scc.help.settings.title=SCC server settings (page %s of %s) - change one with /scc <setting> <value>:
+scc.help.settings.values=now %s, default %s, allowed %s
+scc.help.settings.file=Saved in config/scc_unofficial_controller.cfg.
+scc.help.cmd.power=Turns the power requirement of all networks on or off.
+scc.help.cmd.power.more=Without on/off it shows the current value. Off: networks, machines and the Calculator Controller work without FE. Default: on.
+scc.help.cmd.settings=Shows or changes a server setting.
+scc.help.cmd.settings.more=/scc <setting> shows the current value, /scc <setting> <value> changes it at once for everyone and saves it in config/scc_unofficial_controller.cfg. On/off settings take on or off, all others a number in their allowed range. /scc help settings lists every setting with its default and meaning.
+scc.help.cmd.list=Shows all server settings with their values.
+scc.help.cmd.list.more=Writes every setting and its value into the chat.
+scc.help.cmd.network=Shows blocks and connectors of a network.
+scc.help.cmd.network.more=Without a position it looks at the block you stand in. It names the number of blocks and connectors and the neighbours in chunks that are not loaded.
+scc.help.setting.power=Does the network need power (FE)?
+scc.help.setting.requireController=Does every network need a Calculator Controller?
+scc.help.setting.controllerCapacity=How much FE the controller holds.
+scc.help.setting.controllerTransfer=How much FE may flow in per tick.
+scc.help.setting.powerFactor=All power costs in percent (100 = normal, 0 = free).
+scc.help.setting.orderTimeout=Autocrafting: seconds a waiting order may stand still before it gives up, when neither the Calculator Controller nor the player (F7) chose a time (0 = built-in: 1 min, 6 min while a machine still works).
+scc.help.setting.orderTimeoutMax=Autocrafting: the longest wait Calculator Controllers, players (F7) and Processing Calculators may choose, in seconds (0 = no limit, Never allowed).

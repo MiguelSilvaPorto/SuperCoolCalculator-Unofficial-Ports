@@ -19,6 +19,8 @@ import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
+import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
+import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorRenderer;
 import io.github.miguelsilvaporto.sccport.client.gear.GearClient;
 import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
@@ -138,6 +140,17 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerBlockHandler(forgeId, new ForgeRenderer(forgeId));
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
         SccWindowEvents.register();
+        MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());
+    }
+
+    @Override
+    public void postInit() {
+        PanelItemRenderer.registerAll();
+    }
+
+    @Override
+    public void handleRecipeProgress(io.github.miguelsilvaporto.sccport.craft.RecipeProgress progress) {
+        RecipeProgressHud.STATE.accept(progress);
     }
 
     @Override
@@ -272,6 +285,7 @@ public class ClientProxy extends CommonProxy {
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         CraftableClient.clear();
         OrderRecentClient.clear();
+        RecipeProgressHud.STATE.clear();
     }
 
     @SubscribeEvent

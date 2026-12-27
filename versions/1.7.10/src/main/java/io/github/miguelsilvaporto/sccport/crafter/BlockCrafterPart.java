@@ -20,7 +20,7 @@ public abstract class BlockCrafterPart extends Block {
         this.textureName = texture;
         setBlockName(name);
         setBlockTextureName("scc_unofficial:" + texture);
-        setCreativeTab(net.minecraft.creativetab.CreativeTabs.tabRedstone);
+        setCreativeTab(io.github.miguelsilvaporto.sccport.SccPort.tabStorage);
         setHardness(3.0F);
         setResistance(3.0F);
         setStepSound(soundTypeMetal);

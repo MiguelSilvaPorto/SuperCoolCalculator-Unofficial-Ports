@@ -21,7 +21,7 @@ import io.github.miguelsilvaporto.sccport.Tags;
     modid = CrafterMod.MODID,
     version = Tags.VERSION,
     dependencies = "after:scc_unofficial",
-    name = "Super Cool Calculator Crafters (Unofficial Port)")
+    name = "SCC - Super Cool Calculator (Unofficial Port)")
 public class CrafterMod {
 
     public static final String MODID = "scc_crafters";

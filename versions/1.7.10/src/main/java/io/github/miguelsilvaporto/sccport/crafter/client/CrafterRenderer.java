@@ -23,9 +23,6 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 @SideOnly(Side.CLIENT)
 public class CrafterRenderer implements ISimpleBlockRenderingHandler {
 
-    private static final double[][] FULL_UV = { { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 },
-        { 0, 0, 16, 16 }, { 0, 0, 16, 16 } };
-
     private final int renderId;
 
     public CrafterRenderer(int renderId) {
@@ -117,14 +114,123 @@ public class CrafterRenderer implements ISimpleBlockRenderingHandler {
         IIcon side = CrafterIcons.side(tier, active);
         IIcon top = CrafterIcons.top(tier, active);
         IIcon base = CrafterIcons.side(tier, false);
-        // top slab, bottom slab, four corner posts and core
-        box(tessellator, ox, oy, oz, 0, 13, 0, 16, 16, 16, side, top, base, shaded);
-        box(tessellator, ox, oy, oz, 0, 0, 0, 16, 3, 16, side, side, base, shaded);
-        box(tessellator, ox, oy, oz, 0, 3, 0, 3, 13, 3, side, side, base, shaded);
-        box(tessellator, ox, oy, oz, 13, 3, 0, 16, 13, 3, side, side, base, shaded);
-        box(tessellator, ox, oy, oz, 0, 3, 13, 3, 13, 16, side, side, base, shaded);
-        box(tessellator, ox, oy, oz, 13, 3, 13, 16, 13, 16, side, side, base, shaded);
-        box(tessellator, ox, oy, oz, 3, 3, 3, 13, 13, 13, side, side, base, shaded);
+        // Inner faces show one flat pixel of the side texture, as in the model of the original.
+        double[] left = { 0, 10, 1, 11 };
+        double[] right = { 15, 10, 16, 11 };
+        part(
+            tessellator,
+            ox,
+            oy,
+            oz,
+            b(0, 13, 0, 16, 16, 16),
+            side,
+            top,
+            side,
+            shaded,
+            new double[] { 2, 0, 3, 1 },
+            null,
+            null,
+            null,
+            null,
+            null);
+        part(
+            tessellator,
+            ox,
+            oy,
+            oz,
+            b(0, 0, 0, 16, 3, 16),
+            side,
+            side,
+            base,
+            shaded,
+            null,
+            new double[] { 2, 15, 3, 16 },
+            null,
+            null,
+            null,
+            null);
+        part(
+            tessellator,
+            ox,
+            oy,
+            oz,
+            b(0, 3, 0, 3, 13, 3),
+            side,
+            null,
+            null,
+            shaded,
+            null,
+            null,
+            null,
+            left,
+            null,
+            right);
+        part(
+            tessellator,
+            ox,
+            oy,
+            oz,
+            b(13, 3, 0, 16, 13, 3),
+            side,
+            null,
+            null,
+            shaded,
+            null,
+            null,
+            null,
+            right,
+            left,
+            null);
+        part(
+            tessellator,
+            ox,
+            oy,
+            oz,
+            b(0, 3, 13, 3, 13, 16),
+            side,
+            null,
+            null,
+            shaded,
+            null,
+            null,
+            right,
+            null,
+            null,
+            left);
+        part(
+            tessellator,
+            ox,
+            oy,
+            oz,
+            b(13, 3, 13, 16, 13, 16),
+            side,
+            null,
+            null,
+            shaded,
+            null,
+            null,
+            left,
+            null,
+            right,
+            null);
+        box(tessellator, ox, oy, oz, 3, 3, 3, 13, 13, 13, side, top, base, shaded);
+    }
+
+    private static double[] b(double x1, double y1, double z1, double x2, double y2, double z2) {
+        return BlockModelRenderer.box(x1, y1, z1, x2, y2, z2);
+    }
+
+    /** A box with own UV for some faces, order down, up, north, south, west, east. */
+    private static void part(Tessellator tessellator, double ox, double oy, double oz, double[] box, IIcon side,
+        IIcon top, IIcon bottom, boolean shaded, double[]... own) {
+        double[][] uv = BlockModelRenderer.defaultUvs(box);
+        for (int i = 0; i < 6; i++) {
+            if (own[i] != null) {
+                uv[i] = own[i];
+            }
+        }
+        IIcon[] icons = { bottom, top, side, side, side, side };
+        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, box, uv, icons, 2, shaded);
     }
 
     private static void drawGreat(Tessellator tessellator, double ox, double oy, double oz, SccTier tier,
@@ -136,18 +242,18 @@ public class CrafterRenderer implements ISimpleBlockRenderingHandler {
         IIcon steel = CrafterIcons.STEEL;
         IIcon tread = CrafterIcons.TREAD;
         if (!formed) {
-            box(tessellator, ox, oy, oz, 0, 0, 0, 16, 4, 16, plate, plate, steel, shaded);
-            box(tessellator, ox, oy, oz, 2, 4, 2, 14, 14, 14, side, top, steel, shaded);
+            box(tessellator, ox, oy, oz, 0, 0, 0, 16, 4, 16, plate, plate, plate, shaded);
+            box(tessellator, ox, oy, oz, 2, 4, 2, 14, 14, 14, side, top, null, shaded);
             box(tessellator, ox, oy, oz, 1, 7, 1, 15, 10, 15, trim, trim, trim, shaded);
-            box(tessellator, ox, oy, oz, 0, 4, 0, 3, 16, 3, steel, trim, trim, shaded);
-            box(tessellator, ox, oy, oz, 13, 4, 0, 16, 16, 3, steel, trim, trim, shaded);
-            box(tessellator, ox, oy, oz, 0, 4, 13, 3, 16, 16, steel, trim, trim, shaded);
-            box(tessellator, ox, oy, oz, 13, 4, 13, 16, 16, 16, steel, trim, trim, shaded);
+            box(tessellator, ox, oy, oz, 0, 4, 0, 3, 16, 3, steel, steel, null, shaded);
+            box(tessellator, ox, oy, oz, 13, 4, 0, 16, 16, 3, steel, steel, null, shaded);
+            box(tessellator, ox, oy, oz, 0, 4, 13, 3, 16, 16, steel, steel, null, shaded);
+            box(tessellator, ox, oy, oz, 13, 4, 13, 16, 16, 16, steel, steel, null, shaded);
             box(tessellator, ox, oy, oz, 3, 14, 3, 13, 16, 13, trim, top, trim, shaded);
         } else {
-            box(tessellator, ox, oy, oz, 0, 0, 0, 16, 4, 16, plate, plate, steel, shaded);
-            box(tessellator, ox, oy, oz, 0, 4, 0, 16, 6, 16, plate, tread, plate, shaded);
-            box(tessellator, ox, oy, oz, 3, 6, 3, 13, 10, 13, side, top, steel, shaded);
+            box(tessellator, ox, oy, oz, 0, 0, 0, 16, 4, 16, plate, plate, plate, shaded);
+            box(tessellator, ox, oy, oz, 0, 4, 0, 16, 6, 16, trim, tread, null, shaded);
+            box(tessellator, ox, oy, oz, 3, 6, 3, 13, 10, 13, side, top, plate, shaded);
             box(tessellator, ox, oy, oz, 2, 10, 2, 14, 12, 14, trim, top, trim, shaded);
         }
     }
@@ -163,8 +269,8 @@ public class CrafterRenderer implements ISimpleBlockRenderingHandler {
         if (formed) {
             box(tessellator, ox, oy, oz, 0, 4, 0, 16, 6, 16, trim, tread, plate, shaded);
         } else {
-            box(tessellator, ox, oy, oz, 1, 4, 1, 15, 12, 15, vent, vent, vent, shaded);
-            box(tessellator, ox, oy, oz, 0, 12, 0, 16, 16, 16, trim, grid, trim, shaded);
+            box(tessellator, ox, oy, oz, 1, 4, 1, 15, 12, 15, vent, plate, plate, shaded);
+            box(tessellator, ox, oy, oz, 0, 12, 0, 16, 16, 16, trim, grid, plate, shaded);
         }
     }
 
@@ -186,16 +292,8 @@ public class CrafterRenderer implements ISimpleBlockRenderingHandler {
 
     private static void box(Tessellator tessellator, double ox, double oy, double oz, double x1, double y1, double z1,
         double x2, double y2, double z2, IIcon side, IIcon top, IIcon bottom, boolean shaded) {
+        double[] box = BlockModelRenderer.box(x1, y1, z1, x2, y2, z2);
         IIcon[] icons = { bottom, top, side, side, side, side };
-        BlockModelRenderer.drawBox(
-            tessellator,
-            ox,
-            oy,
-            oz,
-            BlockModelRenderer.box(x1, y1, z1, x2, y2, z2),
-            FULL_UV,
-            icons,
-            0,
-            shaded);
+        BlockModelRenderer.drawBox(tessellator, ox, oy, oz, box, BlockModelRenderer.defaultUvs(box), icons, 2, shaded);
     }
 }

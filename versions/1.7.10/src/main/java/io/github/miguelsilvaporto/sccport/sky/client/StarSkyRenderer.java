@@ -57,8 +57,6 @@ public final class StarSkyRenderer extends IRenderHandler {
     private static int starList;
     private static boolean listsBuilt;
     private static boolean failed;
-    private static Vec3 look = Vec3.createVectorHelper(0.0D, 0.0D, 1.0D);
-    private static double halfDiag = Math.PI;
 
     static {
         for (SkyObject object : SkyObject.values()) {
@@ -371,10 +369,6 @@ public final class StarSkyRenderer extends IRenderHandler {
         float night = Math.min(1.0F, world.getStarBrightness(partialTicks) * 2.0F) * (1.0F - rain);
         double time = (world.getTotalWorldTime() % 240000L) + partialTicks;
         double turn = SkyObject.turn(world.getWorldTime(), partialTicks);
-        look = view.getLook(partialTicks);
-        halfDiag = Math.atan(
-            Math.sqrt(2.0D)
-                * Math.tan(Math.toRadians(Math.max(30.0F, Math.min(110.0F, mc.gameSettings.fovSetting))) / 2.0D));
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glDepthMask(false);
         GL11.glDisable(GL11.GL_CULL_FACE);
@@ -519,9 +513,7 @@ public final class StarSkyRenderer extends IRenderHandler {
     }
 
     private static void drawSingularity(SkyLayer layer) {
-        if (!layer.inView(15.0F)) {
-            return;
-        }
+        // Always drawn: a guess of what the screen shows hid it near the edge of wide screens.
         normal();
         int frame = (int) ((long) (layer.time / 5.0D) % SKY_HOLE_FRAMES);
         layer.frame(SKY_HOLE, 15.0F, 9.375F, 0.0F, frame, SKY_HOLE_FRAMES, layer.alpha);
@@ -692,13 +684,6 @@ public final class StarSkyRenderer extends IRenderHandler {
                 (float) (frame + 1) / frames,
                 alpha,
                 tint(0xFFFFFF));
-        }
-
-        boolean inView(float radius) {
-            Vec3 normalized = center.normalize();
-            double dot = Math.max(-1.0D, Math.min(1.0D, normalized.dotProduct(look)));
-            double angle = Math.acos(dot);
-            return angle < halfDiag + Math.atan(radius * 1.3D / 100.0D);
         }
 
         void at(ResourceLocation texture, Vec3 offset, float halfSize, float rotation, float alpha, int color) {

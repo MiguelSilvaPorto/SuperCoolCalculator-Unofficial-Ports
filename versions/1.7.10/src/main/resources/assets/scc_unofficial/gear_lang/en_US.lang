@@ -222,7 +222,6 @@ scc.module.speed=Speed Boost
 scc.design.sandstone=Sandstone
 scc.module.looting.effect=Looting %s
 scc.module.light.desc=In the dark the drill places an invisible starlight (light level 13) at your feet. 200 FE per light.
-itemGroup.scc_unofficial_gear=Stellar Gear
 scc.module.ui.state.on=Active
 scc.gear.effect.star_mirror.desc=Blocked projectiles fly back where you look - arrows, fireballs, tridents, snowballs. 250 FE each.
 scc.module.looting.desc=Looting at the module level (up to the Apothic Enchanting maximum, otherwise III). The tier bonus (+1) stacks on top.

@@ -222,7 +222,6 @@ scc.module.speed=Velocidade
 scc.design.sandstone=Arenito
 scc.module.looting.effect=Saque %s
 scc.module.light.desc=No escuro, a broca coloca uma luz estelar invisível (nível de luz 13) aos seus pés. 200 FE por luz.
-itemGroup.scc_unofficial_gear=Equipamento Estelar
 scc.module.ui.state.on=Ativo
 scc.gear.effect.star_mirror.desc=Projéteis bloqueados voltam para onde você olha - flechas, bolas de fogo, tridentes, bolas de neve. 250 FE cada.
 scc.module.looting.desc=Pilhagem no nível do módulo (até o máximo do Apothic Enchanting, senão III). O bônus do nível da peça (+1) soma por cima.

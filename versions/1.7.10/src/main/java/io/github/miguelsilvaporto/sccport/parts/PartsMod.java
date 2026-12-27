@@ -24,7 +24,11 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.Tags;
 
-@Mod(modid = PartsMod.MODID, version = Tags.VERSION, dependencies = "after:scc_unofficial")
+@Mod(
+    modid = PartsMod.MODID,
+    name = "SCC - Super Cool Calculator (Unofficial Port)",
+    version = Tags.VERSION,
+    dependencies = "after:scc_unofficial")
 public class PartsMod {
 
     public static final String MODID = "scc_parts";

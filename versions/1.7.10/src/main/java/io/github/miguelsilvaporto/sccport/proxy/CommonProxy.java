@@ -43,6 +43,11 @@ public class CommonProxy {
 
     public void openStarChart() {}
 
+    public void handleRecipeProgress(io.github.miguelsilvaporto.sccport.craft.RecipeProgress progress) {}
+
+    /** All blocks and items of the mod exist now. */
+    public void postInit() {}
+
     public void preInit() {
         Gear.init();
         Forge.init();

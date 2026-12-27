@@ -44,7 +44,7 @@ public class BlockRequester extends BlockContainer {
         setHardness(2.0F);
         setResistance(6.0F);
         setStepSound(soundTypeMetal);
-        setBlockName("requester");
+        setBlockName("scc_requester");
         setBlockTextureName(SccPort.MODID + ":requester_side");
         setLightOpacity(0);
     }

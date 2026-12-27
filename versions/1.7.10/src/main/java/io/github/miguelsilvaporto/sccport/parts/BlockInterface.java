@@ -46,7 +46,7 @@ public class BlockInterface extends BlockContainer {
         setHardness(2.0F);
         setResistance(6.0F);
         setStepSound(soundTypeMetal);
-        setBlockName("interface");
+        setBlockName("scc_interface");
         setBlockTextureName(SccPort.MODID + ":interface_side");
         setLightOpacity(0);
     }

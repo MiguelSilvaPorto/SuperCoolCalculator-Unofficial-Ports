@@ -16,7 +16,7 @@ public final class Sky {
 
     public static final int GUI_SKY_HARVESTER = 12;
     public static final int GUI_STAR_QUARRY = 13;
-    public static SkyCreativeTab TAB;
+    public static net.minecraft.creativetab.CreativeTabs TAB;
     public static StarChartItem STAR_CHART;
     public static final LensItem[] LENSES = new LensItem[SccTier.values().length];
     public static BlockSkyHarvester SKY_HARVESTER;
@@ -41,7 +41,7 @@ public final class Sky {
             return;
         }
         prepared = true;
-        TAB = new SkyCreativeTab();
+        TAB = io.github.miguelsilvaporto.sccport.SccPort.tabStorage;
         STAR_CHART = new StarChartItem();
         STAR_CHART.setCreativeTab(TAB);
         for (SccTier tier : SccTier.values()) {

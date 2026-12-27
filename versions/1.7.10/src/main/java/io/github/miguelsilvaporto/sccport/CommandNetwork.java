@@ -8,6 +8,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
@@ -26,7 +27,16 @@ public class CommandNetwork extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/scc network [x y z]";
+        return "/scc help [command] | network [x y z] | list | power [on|off] | <setting> [value]";
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override
+    public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
+        boolean operator = sender.canCommandSenderUseCommand(2, "scc");
+        String[] words = args.length == 2 && "help".equalsIgnoreCase(args[0]) ? SccHelp.suggestions(operator)
+            : ControllerCommandLogic.suggestions(args, operator);
+        return getListOfStringsMatchingLastWord(args, words);
     }
 
     @Override
@@ -36,8 +46,14 @@ public class CommandNetwork extends CommandBase {
 
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
-        ControllerCommandLogic.Result handled = ControllerCommandLogic
-            .handle(ControllerConfig.get(), args, sender.canCommandSenderUseCommand(2, "scc"));
+        boolean operator = sender.canCommandSenderUseCommand(2, "scc");
+        if (args.length == 0 || "help".equalsIgnoreCase(args[0])) {
+            for (IChatComponent line : SccHelp.lines(args.length > 1 ? args[1] : null, operator)) {
+                sender.addChatMessage(line);
+            }
+            return;
+        }
+        ControllerCommandLogic.Result handled = ControllerCommandLogic.handle(ControllerConfig.get(), args, operator);
         if (handled.handled()) {
             SccPort.saveControllerConfig();
             sender.addChatMessage(new ChatComponentText(handled.message()));

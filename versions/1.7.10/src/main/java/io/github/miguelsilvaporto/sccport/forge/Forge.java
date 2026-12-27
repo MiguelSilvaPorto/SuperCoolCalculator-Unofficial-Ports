@@ -6,7 +6,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 /** Registration entry point of the Star Forge package. */
 public final class Forge {
 
-    public static ForgeCreativeTab TAB;
+    public static net.minecraft.creativetab.CreativeTabs TAB;
 
     private static boolean initialized;
 
@@ -18,7 +18,7 @@ public final class Forge {
         }
         initialized = true;
         ForgeLang.register();
-        TAB = new ForgeCreativeTab();
+        TAB = io.github.miguelsilvaporto.sccport.SccPort.tabStorage;
         ForgeMaterials.register(TAB);
         ForgeBlocks.init();
         GameRegistry.registerTileEntity(TileEntityStarAnvil.class, SccPort.MODID + ":star_anvil");

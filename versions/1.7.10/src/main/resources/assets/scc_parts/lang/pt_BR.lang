@@ -1,4 +1,4 @@
-tile.interface.name=Interface
+tile.scc_interface.name=Interface
 item.interface.name=Interface
 scc.gui.interface.title=Interface
 scc.gui.interface.templates=Modelos prontos aqui
@@ -14,7 +14,7 @@ scc.gui.interface.template.fluid=Modelo de fluido: canos podem drenar %s da rede
 scc.gui.interface.template.fluid.tip=Arraste um fluido para um modelo para entregá-lo. Fluidos canalizados para a Interface vão direto para o armazenamento.
 scc.tip.interface=A rede como um baú comum, para tudo que o SCC não conhece. Canos, funis e máquinas veem nove slots: um slot sem modelo engole o que for colocado nele e armazena, e um slot com modelo é mantido cheio a partir do armazenamento, para que qualquer um possa se servir.
 scc.tip.interface.whole=Ao lado de um bloco que vê a rede inteira: mostra todo o armazenamento.
-tile.requester.name=Requisitador
+tile.scc_requester.name=Requisitador
 item.requester.name=Requisitador
 scc.tip.requester=Mantém em estoque os itens definidos e faz novos pedidos sozinho.
 scc.gui.requester.title=Requisitador

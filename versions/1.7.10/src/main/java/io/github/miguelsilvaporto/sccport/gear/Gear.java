@@ -14,7 +14,7 @@ public final class Gear {
 
     private Gear() {}
 
-    public static GearCreativeTab TAB;
+    public static net.minecraft.creativetab.CreativeTabs TAB;
     public static Item DRILL;
     public static Item BLADE;
     public static Item BOW;
@@ -33,7 +33,7 @@ public final class Gear {
         }
         initialized = true;
         GearLang.register();
-        TAB = new GearCreativeTab();
+        TAB = io.github.miguelsilvaporto.sccport.SccPort.tabStorage;
         STARLIGHT = new BlockStarlight();
         GameRegistry.registerBlock(STARLIGHT, "starlight");
         DRILL = register(new StellarDrillItem(), "stellar_drill");

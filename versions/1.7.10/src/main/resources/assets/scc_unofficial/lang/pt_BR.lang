@@ -1,6 +1,6 @@
 tile.cable.name=Cabo de Rede
 tile.storage_connector.name=Conector de Armazenamento
-itemGroup.scc_unofficial_storage=Armazenamento
+itemGroup.scc_unofficial=SCC - Super Cool Calculator
 scc.tip.cable=Liga todos os dispositivos em uma única rede.
 scc.tip.storage_connector=Coloca o baú ou tanque à frente na rede.
 scc.gui.connector.title=Conector de Armazenamento
@@ -262,3 +262,39 @@ scc.gui.upgrade.confirm.partcraft=%s guardadas, %s fabricáveis, faltam %s
 scc.gui.upgrade.confirm.missing=%s no armazenamento, faltam %s
 scc.gui.upgrade.confirm.craft=%s no armazenamento, %s serão fabricadas
 scc.gui.upgrade.confirm.stored=Todas as %s no armazenamento
+scc.hud.analysis.running=SCC: analisando receitas
+scc.hud.analysis.done=SCC: análise de receitas concluída
+scc.hud.analysis.failed=SCC: a análise de receitas falhou
+scc.hud.analysis.count=%s de %s receitas
+tile.starlight.name=Luz Estelar
+scc.help.title=Comandos do SCC - clique num comando para colocá-lo na linha do chat, [?] para detalhes:
+scc.help.details=[?]
+scc.help.example=Exemplo: %s
+scc.help.footer=Detalhes: /scc help <comando>
+scc.help.footer.op=Detalhes: /scc help <comando> - todas as configurações do servidor: /scc help settings
+scc.help.head=Ajuda: /scc %s
+scc.help.perm.all=todos
+scc.help.perm.op=somente operadores (nível de permissão 2, como /gamerule)
+scc.help.suggest.tip=Clique para colocar na linha do chat
+scc.help.syntax=Sintaxe: %s
+scc.help.unknown=Não há ajuda para "%s". /scc help lista todos os comandos que você pode usar.
+scc.help.who=Quem pode usar: %s
+scc.help.settings.onoff=on/off
+scc.help.settings.title=Configurações do servidor SCC (página %s de %s) - altere com /scc <configuração> <valor>:
+scc.help.settings.values=agora %s, padrão %s, permitido %s
+scc.help.settings.file=Salvo em config/scc_unofficial_controller.cfg.
+scc.help.cmd.power=Liga ou desliga a necessidade de energia de todas as redes.
+scc.help.cmd.power.more=Sem on/off mostra o valor atual. Desligado: redes, máquinas e o Controlador de Rede funcionam sem FE. Padrão: on.
+scc.help.cmd.settings=Mostra ou altera uma configuração do servidor.
+scc.help.cmd.settings.more=/scc <configuração> mostra o valor atual, /scc <configuração> <valor> altera na hora para todos e salva em config/scc_unofficial_controller.cfg. Configurações liga/desliga aceitam on ou off, as outras um número dentro do intervalo permitido. /scc help settings lista todas com padrão e significado.
+scc.help.cmd.list=Mostra todas as configurações do servidor com seus valores.
+scc.help.cmd.list.more=Escreve cada configuração e seu valor no chat.
+scc.help.cmd.network=Mostra os blocos e conectores de uma rede.
+scc.help.cmd.network.more=Sem posição, olha o bloco onde você está. Informa a quantidade de blocos e conectores e os vizinhos em chunks que não estão carregados.
+scc.help.setting.power=A rede precisa de energia (FE)?
+scc.help.setting.requireController=Toda rede precisa de um Controlador de Rede?
+scc.help.setting.controllerCapacity=Quanto FE o controlador armazena.
+scc.help.setting.controllerTransfer=Quanto FE pode entrar por tick.
+scc.help.setting.powerFactor=Todos os custos de energia em porcentagem (100 = normal, 0 = grátis).
+scc.help.setting.orderTimeout=Autofabricação: segundos que um pedido em espera pode ficar parado antes de desistir, quando nem o Controlador de Rede nem o jogador (F7) escolheram um tempo (0 = embutido: 1 min, 6 min enquanto uma máquina ainda trabalha).
+scc.help.setting.orderTimeoutMax=Autofabricação: a espera mais longa que Controladores de Rede, jogadores (F7) e Calculadoras de Processamento podem escolher, em segundos (0 = sem limite, Nunca permitido).

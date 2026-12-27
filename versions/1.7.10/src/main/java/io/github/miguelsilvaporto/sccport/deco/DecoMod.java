@@ -20,7 +20,7 @@ import io.github.miguelsilvaporto.sccport.Tags;
     modid = DecoMod.MODID,
     version = Tags.VERSION,
     dependencies = "after:scc_unofficial",
-    name = "Super Cool Calculator Starlight Decoration (Unofficial Port)")
+    name = "SCC - Super Cool Calculator (Unofficial Port)")
 public class DecoMod {
 
     public static final String MODID = "scc_deco";

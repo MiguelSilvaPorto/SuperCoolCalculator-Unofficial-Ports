@@ -31,6 +31,8 @@ public class BlockToggleBus extends BlockCable {
     private IIcon iconClosed;
     @SideOnly(Side.CLIENT)
     private IIcon iconOpen;
+    @SideOnly(Side.CLIENT)
+    private IIcon[] ends;
 
     public BlockToggleBus() {
         super();
@@ -70,6 +72,9 @@ public class BlockToggleBus extends BlockCable {
         String prefix = SccPort.MODID + ":";
         iconClosed = register.registerIcon(prefix + "toggle_bus");
         iconOpen = register.registerIcon(prefix + "toggle_bus_open");
+        ends = new IIcon[] { register.registerIcon(prefix + "toggle_bus_bottom"),
+            register.registerIcon(prefix + "toggle_bus_top"), register.registerIcon(prefix + "toggle_bus_open_bottom"),
+            register.registerIcon(prefix + "toggle_bus_open_top"), register.registerIcon(prefix + "cable_port") };
         blockIcon = iconClosed;
     }
 
@@ -79,7 +84,10 @@ public class BlockToggleBus extends BlockCable {
         if (icon == null) {
             icon = blockIcon;
         }
-        return new IIcon[] { icon, icon, icon, icon, icon, icon };
+        int first = isPoweredMeta(metadata) ? 2 : 0;
+        IIcon bottom = ends == null ? icon : ends[first];
+        IIcon top = ends == null ? icon : ends[first + 1];
+        return new IIcon[] { bottom, top, icon, icon, icon, icon, ends == null ? icon : ends[4] };
     }
 
     @SideOnly(Side.CLIENT)

@@ -706,6 +706,49 @@ public final class RecipePreparer implements RecipeSource {
         }
     }
 
+    /** Server thread only, like {@link #tick()}. */
+    public RecipeProgress progress() {
+        RecipeCache ready = cache;
+        if (state == State.READY && ready != null) {
+            int usable = ready.getUsableRecipeCount();
+            return new RecipeProgress(RecipeProgress.DONE, 1000, usable, usable);
+        }
+        if (state == State.FAILED) {
+            return new RecipeProgress(RecipeProgress.FAILED, 0, 0, 0);
+        }
+        if (state != State.PREPARING) {
+            return new RecipeProgress(RecipeProgress.NONE, 0, 0, 0);
+        }
+        int permille = 0;
+        int done = 0;
+        int total = 0;
+        switch (phase) {
+            case CAPTURE_ORES:
+                permille = RecipeProgress
+                    .between(0, 50, captureOreIndex, captureOreNames == null ? 0 : captureOreNames.length);
+                break;
+            case CAPTURE_RECIPES:
+                total = captureList == null ? 0 : captureList.size();
+                done = captureRecipeIndex;
+                permille = RecipeProgress.between(50, 400, done, total);
+                break;
+            case WAITING_HASH:
+                permille = 400;
+                break;
+            case CONVERTING:
+                total = pending == null ? 0 : pending.size();
+                done = pendingIndex;
+                permille = RecipeProgress.between(450, 950, done, total);
+                break;
+            case WAITING_FINAL:
+                permille = 950;
+                break;
+            default:
+                break;
+        }
+        return new RecipeProgress(RecipeProgress.RUNNING, permille, done, total);
+    }
+
     private static long signature(List<IRecipe> list) {
         if (list == null) {
             return 0L;

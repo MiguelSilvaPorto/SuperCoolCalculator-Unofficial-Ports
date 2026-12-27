@@ -134,10 +134,12 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
     private void drawMain(TileEntityCalculatorController te, int mouseX, int mouseY) {
         SccGui.panel(left, top, W, H, SccGui.BG);
         SccGui.header(left + 1, top + 1, W - 2, 14);
-        fontRendererObj.drawString(
+        SccGui.fitted(
+            fontRendererObj,
             ControllerText.tr("scc.gui.controller.title", "Calculator Controller"),
             left + 8,
             top + 4,
+            W - 16,
             SccGui.ACCENT);
         int right = left + W;
 
@@ -288,10 +290,12 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                     "scc.gui.controller.tab.recipes.empty",
                     "Recipe and material rules are not part of this first controller window.");
             }
-            fontRendererObj.drawString(
+            SccGui.fitted(
+                fontRendererObj,
                 ControllerText.tr("scc.gui.controller.empty", "Nothing connected yet."),
                 left + 8,
                 contentY + 4,
+                W - 16,
                 SccGui.MUTED);
             SccGui.clipped(fontRendererObj, message, left + 8, contentY + 18, W - 16, SccGui.TEXT);
         }
@@ -336,10 +340,12 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 .drawString(costText, left + W - 12 - fontRendererObj.getStringWidth(costText), rowY, SccGui.MUTED);
         }
         if (rows.isEmpty()) {
-            fontRendererObj.drawString(
+            SccGui.fitted(
+                fontRendererObj,
                 ControllerText.tr("scc.gui.controller.empty", "Nothing connected yet."),
                 left + 8,
                 contentY,
+                W - 16,
                 SccGui.MUTED);
         }
         if (rows.size() > visible) {
@@ -426,19 +432,24 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 batteryMax,
                 SccGui.GOOD);
         } else {
-            fontRendererObj.drawString(
-                ControllerText.tr(
-                    "scc.gui.controller.energy.nostorage",
-                    "No Energy Storage in the network - add one to store more power"),
-                x0,
-                y,
-                SccGui.MUTED);
-            y += 12;
+            String hint = ControllerText.tr(
+                "scc.gui.controller.energy.nostorage",
+                "No Energy Storage in the network - add one to store more power");
+            for (Object line : fontRendererObj.listFormattedStringToWidth(hint, w)) {
+                fontRendererObj.drawString((String) line, x0, y, SccGui.MUTED);
+                y += 10;
+            }
+            y += 2;
         }
 
         y += 2;
-        fontRendererObj
-            .drawString(ControllerText.tr("scc.gui.power.use.title", "Consumption by group"), x0, y, SccGui.ACCENT);
+        SccGui.fitted(
+            fontRendererObj,
+            ControllerText.tr("scc.gui.power.use.title", "Consumption by group"),
+            x0,
+            y,
+            w,
+            SccGui.ACCENT);
         y += 12;
         List<String[]> groups = breakdownRowsFrom(te == null ? "" : te.groupBreakdown());
         long total = 0L;
@@ -461,10 +472,12 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             y += 12;
         }
         if (groups.isEmpty()) {
-            fontRendererObj.drawString(
+            SccGui.fitted(
+                fontRendererObj,
                 ControllerText.tr("scc.gui.controller.empty", "Nothing connected yet."),
                 x0,
                 y,
+                W - 16,
                 SccGui.MUTED);
         }
     }

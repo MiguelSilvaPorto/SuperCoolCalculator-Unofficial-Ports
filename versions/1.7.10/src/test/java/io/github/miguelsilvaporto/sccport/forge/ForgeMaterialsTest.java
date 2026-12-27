@@ -212,12 +212,12 @@ class ForgeMaterialsTest {
             "scc.tip.protostar_shell", "scc.tip.red_dwarf_seed", "scc.tip.yellow_star_seed", "scc.tip.blue_giant_seed",
             "scc.tip.solar_prism", "scc.tip.plasma_prism", "scc.tip.pulsar_prism", "scc.tip.horizon_prism",
             "scc.tip.forge_overclock", "scc.tip.forge_regulator", "scc.tip.star_forge", "scc.tip.star_forge_frame",
-            "scc.tip.focus_pylon", "itemGroup.scc_unofficial_forge", "scc.gear.core.tip", "scc.gear.core.blade",
-            "scc.gear.core.drill", "scc.gear.core.helmet", "scc.gear.core.chestplate", "scc.gear.core.leggings",
-            "scc.gear.core.boots", "scc.gear.core.bow", "scc.gear.core.shield", "scc.gear.anvil.upgrade",
-            "scc.gear.anvil.resonance.button", "scc.gear.anvil.resonance.need", "scc.gear.anvil.wrongcore",
-            "scc.gear.anvil.module.title", "scc.gui.forge.title", "scc.gui.forge.state.idle",
-            "scc.gui.forge.state.charging", "scc.gui.forge.slot.work", "subtitles.scc.forge_laser" };
+            "scc.tip.focus_pylon", "scc.gear.core.tip", "scc.gear.core.blade", "scc.gear.core.drill",
+            "scc.gear.core.helmet", "scc.gear.core.chestplate", "scc.gear.core.leggings", "scc.gear.core.boots",
+            "scc.gear.core.bow", "scc.gear.core.shield", "scc.gear.anvil.upgrade", "scc.gear.anvil.resonance.button",
+            "scc.gear.anvil.resonance.need", "scc.gear.anvil.wrongcore", "scc.gear.anvil.module.title",
+            "scc.gui.forge.title", "scc.gui.forge.state.idle", "scc.gui.forge.state.charging",
+            "scc.gui.forge.slot.work", "subtitles.scc.forge_laser" };
         for (String key : required) {
             assertHas(en, pt, key);
         }

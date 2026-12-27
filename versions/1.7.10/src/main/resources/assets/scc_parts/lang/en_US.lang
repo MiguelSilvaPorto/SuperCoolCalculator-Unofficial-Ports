@@ -1,4 +1,4 @@
-tile.interface.name=Interface
+tile.scc_interface.name=Interface
 item.interface.name=Interface
 scc.gui.interface.title=Interface
 scc.gui.interface.templates=Templates - kept ready here
@@ -14,7 +14,7 @@ scc.gui.interface.template.fluid=Fluid template: pipes can drain %s from the net
 scc.gui.interface.template.fluid.tip=Drag a fluid onto a template to hand it out. Fluids piped into the Interface go straight into storage.
 scc.tip.interface=The network as an ordinary chest, for everything SCC does not know. Pipes, hoppers and machines see nine slots: a slot without a template swallows whatever is put in and stores it, a slot with one is kept filled from storage so anything can help itself.
 scc.tip.interface.whole=Next to a block that sees the whole network: it shows all of storage.
-tile.requester.name=Requester
+tile.scc_requester.name=Requester
 item.requester.name=Requester
 scc.tip.requester=Keeps the items you set in stock and re-orders them on its own.
 scc.gui.requester.title=Requester

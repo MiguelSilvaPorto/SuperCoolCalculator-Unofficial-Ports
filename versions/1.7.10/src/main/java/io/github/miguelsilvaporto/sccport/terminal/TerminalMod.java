@@ -23,7 +23,11 @@ import io.github.miguelsilvaporto.sccport.terminal.network.CraftingTerminalNetwo
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessItems;
 
-@Mod(modid = TerminalMod.MODID, version = Tags.VERSION, dependencies = "after:scc_unofficial;after:scc_crafters")
+@Mod(
+    modid = TerminalMod.MODID,
+    name = "SCC - Super Cool Calculator (Unofficial Port)",
+    version = Tags.VERSION,
+    dependencies = "after:scc_unofficial;after:scc_crafters")
 public class TerminalMod {
 
     public static final String MODID = "scc_terminals";

@@ -1,5 +1,9 @@
 package io.github.miguelsilvaporto.sccport.controller;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Operator command handling for the controller settings, pure so it can be tested without the
  * Minecraft command classes. The command layer calls {@link #handle(ControllerConfig, String[],
@@ -8,6 +12,8 @@ package io.github.miguelsilvaporto.sccport.controller;
  * {@code handled = false} so the existing command keeps working.
  */
 public final class ControllerCommandLogic {
+
+    private static final String[] NOTHING = {};
 
     public static final class Result {
 
@@ -55,6 +61,10 @@ public final class ControllerCommandLogic {
         if (config == null || args == null || args.length == 0) {
             return Result.ignored();
         }
+        if ("list".equalsIgnoreCase(args[0])) {
+            return operator ? Result.success(list(config))
+                : Result.failure("You do not have permission to change controller settings.");
+        }
         String name = match(args[0]);
         if (name == null) {
             return Result.ignored();
@@ -73,6 +83,79 @@ public final class ControllerCommandLogic {
             return Result.failure("Invalid value for " + name + ": " + value);
         }
         return Result.success(config.show(name));
+    }
+
+    /** Words that may stand where the cursor is; the command layer keeps those that match what was typed. */
+    public static String[] suggestions(String[] args, boolean operator) {
+        if (args == null || args.length == 0) {
+            return NOTHING;
+        }
+        if (args.length == 1) {
+            List<String> words = new ArrayList<String>();
+            words.add("help");
+            words.add("network");
+            if (operator) {
+                words.add("list");
+                Collections.addAll(words, NAMES);
+            }
+            return words.toArray(new String[0]);
+        }
+        String name = match(args[0]);
+        if (!operator || name == null || args.length > 2) {
+            return NOTHING;
+        }
+        return isBool(name) ? new String[] { "on", "off", "status" } : new String[] { "status" };
+    }
+
+    private static String list(ControllerConfig config) {
+        StringBuilder text = new StringBuilder();
+        for (String name : NAMES) {
+            text.append(text.length() == 0 ? "" : "\n")
+                .append(config.show(name));
+        }
+        return text.toString();
+    }
+
+    public static String[] names() {
+        return NAMES.clone();
+    }
+
+    public static String value(ControllerConfig config, String name) {
+        switch (name) {
+            case "power":
+                return config.power() ? "on" : "off";
+            case "requireController":
+                return config.requireController() ? "on" : "off";
+            case "controllerCapacity":
+                return String.valueOf(config.controllerCapacity());
+            case "controllerTransfer":
+                return String.valueOf(config.controllerTransfer());
+            case "powerFactor":
+                return String.valueOf(config.powerFactor());
+            case "orderTimeout":
+                return String.valueOf(config.orderTimeout());
+            case "orderTimeoutMax":
+                return String.valueOf(config.orderTimeoutMax());
+            default:
+                return "?";
+        }
+    }
+
+    /** Allowed numbers, or null for a switch. */
+    public static String range(String name) {
+        switch (name) {
+            case "controllerCapacity":
+                return ControllerConfig.MIN_CONTROLLER_CAPACITY + "-" + ControllerConfig.MAX_CONTROLLER_CAPACITY;
+            case "controllerTransfer":
+                return ControllerConfig.MIN_CONTROLLER_TRANSFER + "-" + ControllerConfig.MAX_CONTROLLER_TRANSFER;
+            case "powerFactor":
+                return ControllerConfig.MIN_POWER_FACTOR + "-" + ControllerConfig.MAX_POWER_FACTOR;
+            case "orderTimeout":
+            case "orderTimeoutMax":
+                return ControllerConfig.MIN_ORDER_TIMEOUT + "-" + ControllerConfig.MAX_ORDER_TIMEOUT;
+            default:
+                return null;
+        }
     }
 
     public static boolean isSetting(String word) {

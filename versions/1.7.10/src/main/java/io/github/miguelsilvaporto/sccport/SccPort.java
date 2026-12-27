@@ -46,6 +46,8 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerJoin;
 import io.github.miguelsilvaporto.sccport.controller.ControllerNetwork;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeProgressMessage;
+import io.github.miguelsilvaporto.sccport.craft.RecipeProgressSender;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRecipes;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
@@ -81,7 +83,7 @@ import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 public class SccPort {
 
     public static final String MODID = "scc_unofficial";
-    public static final String NAME = "Super Cool Calculator (Unofficial Port)";
+    public static final String NAME = "SCC - Super Cool Calculator (Unofficial Port)";
     public static final Logger LOG = LogManager.getLogger(MODID);
 
     /** Ids 0 to 6 belong to the connector, see {@link GuiHandler}. */
@@ -107,6 +109,7 @@ public class SccPort {
     public static SimpleNetworkWrapper network;
     private File configDirectory;
     private static File controllerFile;
+    private final RecipeProgressSender recipeProgress = new RecipeProgressSender();
 
     @SidedProxy(
         clientSide = "io.github.miguelsilvaporto.sccport.proxy.ClientProxy",
@@ -132,13 +135,16 @@ public class SccPort {
         network.registerMessage(TerminalLayoutHandler.class, TerminalLayoutMessage.class, 4, Side.SERVER);
         network.registerMessage(TerminalLayoutSyncHandler.class, TerminalLayoutSyncMessage.class, 5, Side.CLIENT);
 
-        tabStorage = new CreativeTabs("scc_unofficial_storage") {
+        network.registerMessage(
+            RecipeProgressMessage.Handler.class,
+            RecipeProgressMessage.class,
+            RecipeProgressSender.MESSAGE_ID,
+            Side.CLIENT);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(recipeProgress);
 
-            @Override
-            public Item getTabIconItem() {
-                return Item.getItemFromBlock(cable);
-            }
-        };
+        tabStorage = new SccTab();
 
         cable = new BlockCable();
         storageConnector = new BlockStorageConnector();
@@ -233,6 +239,7 @@ public class SccPort {
     /** Recipes come last: only now the ore dictionary knows what the other mods bring along. */
     @Mod.EventHandler
     public void postInit(FMLPostInitializationEvent event) {
+        proxy.postInit();
         Configuration config = new Configuration(new File(configDirectory, MODID + ".cfg"));
         config.load();
         config.setCategoryComment(SccRecipes.CATEGORY, "Every crafting table recipe of this mod can be switched off.");
@@ -291,6 +298,7 @@ public class SccPort {
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
             RecipePreparer.tickServer();
+            recipeProgress.tick();
             OrderServer.tickServer();
             ProcessingOrders.tickServer();
         }

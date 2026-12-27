@@ -16,7 +16,7 @@ import io.github.miguelsilvaporto.sccport.Tags;
 @Mod(
     modid = ProcessingMod.MODID,
     version = Tags.VERSION,
-    name = "SCC Processing",
+    name = "SCC - Super Cool Calculator (Unofficial Port)",
     dependencies = "after:scc_unofficial")
 public final class ProcessingMod {
 

@@ -4,7 +4,6 @@ import java.util.List;
 
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
-import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -35,7 +34,7 @@ public class BlockCalculationCrafter extends BlockContainer implements Upgradabl
         this.textureName = textureName;
         setBlockName(name);
         setBlockTextureName("scc_unofficial:" + textureName);
-        setCreativeTab(CreativeTabs.tabRedstone);
+        setCreativeTab(io.github.miguelsilvaporto.sccport.SccPort.tabStorage);
         setHardness(3.5F);
         setResistance(3.0F);
         setStepSound(soundTypeMetal);

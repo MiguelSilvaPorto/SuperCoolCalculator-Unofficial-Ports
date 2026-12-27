@@ -26,6 +26,31 @@ public final class BlockModelRenderer {
         return new double[] { x1, y1, z1, x2, y2, z2 };
     }
 
+    /** UV of a box whose faces have none of their own: the part of the texture the face covers. */
+    public static double[][] defaultUvs(double[] box) {
+        double x1 = box[0];
+        double y1 = box[1];
+        double z1 = box[2];
+        double x2 = box[3];
+        double y2 = box[4];
+        double z2 = box[5];
+        double[][] result = { { x1, 16.0D - z2, x2, 16.0D - z1 }, { x1, z1, x2, z2 },
+            { 16.0D - x2, 16.0D - y2, 16.0D - x1, 16.0D - y1 }, { x1, 16.0D - y2, x2, 16.0D - y1 },
+            { z1, 16.0D - y2, z2, 16.0D - y1 }, { 16.0D - z2, 16.0D - y2, 16.0D - z1, 16.0D - y1 } };
+        for (double[] face : result) {
+            keepInside(face, 0);
+            keepInside(face, 1);
+        }
+        return result;
+    }
+
+    /** Boxes may leave the block, their texture must not run into the neighbour on the atlas. */
+    private static void keepInside(double[] face, int from) {
+        double shift = face[from + 2] > 16.0D ? 16.0D - face[from + 2] : face[from] < 0.0D ? -face[from] : 0.0D;
+        face[from] += shift;
+        face[from + 2] += shift;
+    }
+
     /** UV pairs in model pixels: {u1,v1,u2,v2} per face, null for no face. */
     public static double[][] uvs(double[]... faces) {
         return faces;
