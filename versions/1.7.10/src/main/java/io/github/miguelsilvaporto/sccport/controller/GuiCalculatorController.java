@@ -74,6 +74,12 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         return tile instanceof TileEntityCalculatorController ? (TileEntityCalculatorController) tile : null;
     }
 
+    /** The network must go on working while the player watches it, also in single player. */
+    @Override
+    public boolean doesGuiPauseGame() {
+        return false;
+    }
+
     @Override
     public int wantedGuiScale() {
         return SccGuiScale.wanted(0, W + 8, H + 8);
