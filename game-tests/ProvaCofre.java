@@ -69,11 +69,21 @@ public class ProvaCofre {
         limpa(); w.setBlock(x + 1, y, z, VaultStorage.block(VaultKind.ENERGY, StorageTier.BASIC), 0, 3); TileEntity t = w.getTileEntity(x + 1, y, z); ok("outros mods reconhecem a energia RF", "true true", tem(t, "cofh.api.energy.IEnergyReceiver") + " " + tem(t, "cofh.api.energy.IEnergyProvider")); int foi = 0; for (int i = 0; i < 50; i++) foi += rf(t, "receiveEnergy", ForgeDirection.UP, 1000, false); reinicia(); t = w.getTileEntity(x + 1, y, z); ok("energia depois de salvar", foi, rf(t, "getEnergyStored", ForgeDirection.UP)); int sai = rf(t, "extractEnergy", ForgeDirection.UP, 700, false); diz("energia entrou " + foi + " saiu " + sai + " de 700 pedidos"); w.func_147480_a(x + 1, y, z, true); ItemStack b = solta(); ok("energia fica no bloco quebrado", foi - sai, b == null ? -1 : VaultStorage.storedInItem(b));
     }
 
+    /** Leaves one of every block with something in it; the next start of the server must find it all. */
+    static void religar() throws Exception {
+        int bx = x + 32, by = 190, n = 0, achou = 0; StringBuilder b = new StringBuilder(); List<Block> l = new ArrayList<Block>(); for (Object k : Block.blockRegistry.getKeys()) if (String.valueOf(k).startsWith("scc_unofficial:")) l.add(Block.getBlockFromName(String.valueOf(k)));
+        for (Block k : l) { int px = bx + (n % 8) * 3, pz = z + (n / 8) * 3; n++; TileEntity t = w.getTileEntity(px, by, pz); if (w.getBlock(px, by, pz) == k) { achou++; b.append(resumo(k, t)).append(" "); } }
+        if (achou > 0) { ok("depois de religar: blocos no lugar", n, achou); diz("conteudo depois de religar: " + b); }
+        else diz("primeira vez: nada para conferir, deixo " + n + " blocos");
+        n = 0; b = new StringBuilder(); for (Block k : l) { int px = bx + (n % 8) * 3, pz = z + (n / 8) * 3; n++; w.setBlock(px, by, pz, k, k == SccPort.cable ? 1 : 0, 3); TileEntity t = w.getTileEntity(px, by, pz); if (t instanceof TileEntityItemVault) ((TileEntityItemVault) t).insertKey(ItemKey.of(new ItemStack(Items.diamond)), 1000 + n, false); if (t instanceof TileEntityFluidVault) ((IFluidHandler) t).fill(ForgeDirection.UP, new FluidStack(FluidRegistry.WATER, 1000 + n), true); b.append(resumo(k, t)).append(" "); } diz("conteudo deixado: " + b);
+    }
+    static String resumo(Block k, TileEntity t) { String r = k.getUnlocalizedName().replace("tile.", ""); if (t instanceof TileEntityVaultStorage) r += "=" + ((TileEntityVaultStorage) t).fillUsed() + "/" + ((TileEntityVaultStorage) t).fillTotal(); if (t instanceof TileEntityTransferCalculator) r += "=" + ((TileEntityTransferCalculator) t).tier(); return r; }
     interface Parte { void roda() throws Throwable; }
     static void parte(String n, Parte p) { long t = System.nanoTime(); try { p.roda(); } catch (Throwable e) { falhas++; diz("EXCECAO " + n + ": " + e + " em " + e.getStackTrace()[0]); e.printStackTrace(); } diz("parte " + n + " " + (System.nanoTime() - t) / 1000000 + " ms"); }
     @SubscribeEvent public void tique(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || ++tick != 60) return; w = MinecraftServer.getServer().worldServerForDimension(0); x = (w.getSpawnPoint().posX & ~15) + 5; z = (w.getSpawnPoint().posZ & ~15) + 7; w.setBlock(x, y, z, SccPort.cable, 1, 3);
         for (final StorageTier t : StorageTier.values()) parte("itens " + t, new Parte() { public void roda() throws Throwable { itens(t); } }); parte("cheio", new Parte() { public void roda() throws Throwable { cheio(); } }); parte("liquido", new Parte() { public void roda() throws Throwable { liquido(); } }); parte("energia", new Parte() { public void roda() throws Throwable { energia(); } });
+        parte("religar", new Parte() { public void roda() throws Throwable { religar(); } });
         diz("FIM falhas=" + falhas); MinecraftServer.getServer().initiateShutdown();
     }
 }
