@@ -39,6 +39,7 @@ class GearLanguageAndTextureTest {
         itemKeys.add("item.stellar_exo_chestplate.name");
         itemKeys.add("item.stellar_exo_leggings.name");
         itemKeys.add("item.stellar_exo_boots.name");
+        itemKeys.add("item.star_shield.name");
         for (StellarModule module : StellarModule.values()) {
             itemKeys.add("item.stellar_module_" + module.id + ".name");
         }
@@ -96,7 +97,16 @@ class GearLanguageAndTextureTest {
             "scc.module.tip.how", "scc.module.tip.max", "scc.module.tip.load", "scc.module.tip.stack",
             "scc.module.tip.upkeep", "scc.module.why.fits", "scc.module.why.slots", "scc.module.why.max",
             "scc.module.why.tier", "scc.module.msg.installed", "scc.module.msg.removed", "scc.module.msg.none",
-            "itemGroup.scc_unofficial_gear" };
+            "itemGroup.scc_unofficial_gear", "scc.gear.ui.title", "scc.gear.ui.on", "scc.gear.ui.off",
+            "scc.gear.ui.toggle.tip", "scc.gear.ui.size", "scc.gear.ui.size.tip", "scc.gear.ui.depth",
+            "scc.gear.ui.depth.tip", "scc.gear.ui.depth.title", "scc.gear.ui.drops.tip", "scc.gear.ui.unlink",
+            "scc.gear.ui.unlink.tip", "scc.gear.ui.linked", "scc.gear.ui.linked.tip", "scc.gear.ui.from",
+            "scc.gear.ui.locked", "scc.gear.ui.click.next", "scc.gear.ui.bow.flight", "scc.gear.ui.bow.flight.tip",
+            "scc.gear.ui.bow.straight", "scc.gear.ui.bow.arc", "scc.gear.ui.bow.targets", "scc.gear.ui.bow.targets.0",
+            "scc.gear.ui.bow.targets.1", "scc.gear.ui.bow.targets.2", "scc.gear.ui.bow.targets.3",
+            "scc.gear.ui.bow.targets.tip", "scc.gear.ui.silk", "scc.gear.ui.fortune", "scc.gear.msg.cooldown",
+            "scc.gear.msg.linked", "scc.gear.msg.nochronon", "scc.gear.msg.nopower", "scc.gear.msg.timestop",
+            "scc.gear.msg.toggled", "scc.gear.tip.linked" };
         for (String key : fixed) {
             keys.add(key);
         }
@@ -156,6 +166,7 @@ class GearLanguageAndTextureTest {
         for (StellarModule module : StellarModule.values()) {
             paths.add("assets/scc_unofficial/textures/items/stellar_module_" + module.id + ".png");
         }
+        paths.add("assets/scc_unofficial/textures/items/star_shield.png");
         for (String tier : StellarGear.TIER_IDS) {
             paths.add("assets/scc_unofficial/textures/models/armor/stellar_exo_" + tier + "_layer_1.png");
             paths.add("assets/scc_unofficial/textures/models/armor/stellar_exo_" + tier + "_layer_2.png");
@@ -163,7 +174,7 @@ class GearLanguageAndTextureTest {
             paths.add("assets/scc_unofficial/textures/models/armor/stellar_exo_" + tier + "_design_layer_2.png");
             paths.add("assets/scc_unofficial/textures/entity/star_arrow_" + tier + ".png");
         }
-        assertEquals(170, paths.size());
+        assertEquals(171, paths.size());
         for (String path : paths) {
             int[] dimensions = readPngDimensions(path);
             if (path.contains("/models/armor/")) {

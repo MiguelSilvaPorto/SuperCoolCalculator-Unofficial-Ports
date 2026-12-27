@@ -8,6 +8,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemSword;
@@ -72,12 +73,18 @@ public class StellarBladeItem extends ItemSword implements StellarGearItem {
     public boolean hitEntity(ItemStack stack, EntityLivingBase target, EntityLivingBase attacker) {
         if (attacker != null && !attacker.worldObj.isRemote) {
             EntityPlayer player = attacker instanceof EntityPlayer ? (EntityPlayer) attacker : null;
-            if (StellarGear.energy(stack) > 0 && !StellarGear.use(stack, StellarGear.FE_HIT, player)) {
-                StellarGear.setEnergy(stack, 0);
-            }
-            if (player != null && StellarGear.active(stack, GearEffect.RED_HARVEST) && StellarGear.energy(stack) > 0) {
-                // Looting +1 is part of the drops; the healing half-heart is handled on the kill event.
-            }
+            spendHit(stack, player);
+        }
+        return true;
+    }
+
+    /** One blade hit costs 100 FE; a failed payment leaves the blade empty. */
+    static boolean spendHit(ItemStack stack, EntityPlayer player) {
+        if (StellarGear.energy(stack) <= 0) {
+            return false;
+        }
+        if (!StellarGear.use(stack, StellarGear.FE_HIT, player)) {
+            StellarGear.setEnergy(stack, 0);
         }
         return true;
     }
@@ -89,11 +96,74 @@ public class StellarBladeItem extends ItemSword implements StellarGearItem {
     }
 
     @Override
+    public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
+        if (player == null || world == null || player.isSneaking()) {
+            return false;
+        }
+        return GearLink.tryLink(stack, world, x, y, z, player);
+    }
+
+    @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        if (!world.isRemote && player != null && !player.isSneaking()) {
-            GearEvents.trySunFlash(player, stack);
+        if (player == null) {
+            return stack;
+        }
+        if (GearScreens.opensSettings(player.isSneaking())) {
+            if (world.isRemote) {
+                GearScreens.openTool(GearScreens.MAIN_HAND);
+            }
+            return stack;
+        }
+        if (StellarGear.active(stack, GearEffect.TIME_STOP)) {
+            player.setItemInUse(stack, getMaxItemUseDuration(stack));
+            return stack;
+        }
+        if (StellarGear.active(stack, GearEffect.SUN_FLASH) && !world.isRemote) {
+            BladeAbilities.flash(player, stack);
         }
         return stack;
+    }
+
+    @Override
+    public int getMaxItemUseDuration(ItemStack stack) {
+        return 72000;
+    }
+
+    @Override
+    public EnumAction getItemUseAction(ItemStack stack) {
+        return EnumAction.bow;
+    }
+
+    @Override
+    public void onUsingTick(ItemStack stack, EntityPlayer player, int count) {
+        if (player == null || player.worldObj == null || !player.worldObj.isRemote) {
+            return;
+        }
+        int held = getMaxItemUseDuration(stack) - count;
+        if (BladeAbilities.chargeChime(held)) {
+            player.worldObj.playSoundAtEntity(player, "random.orb", 1.0F, 0.6F);
+        }
+    }
+
+    @Override
+    public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int timeLeft) {
+        if (player == null || world == null) {
+            return;
+        }
+        int held = getMaxItemUseDuration(stack) - timeLeft;
+        int action = BladeAbilities.releaseAction(held);
+        if (world.isRemote) {
+            if (action == BladeAbilities.RELEASE_FLASH && BladeAbilities.flashReady(player, stack)) {
+                BladeAbilities.predictFlash(player);
+            }
+            return;
+        }
+        if (action == BladeAbilities.RELEASE_TIMESTOP) {
+            BladeAbilities.timeStop(player, stack);
+        } else if (StellarGear.active(stack, GearEffect.SUN_FLASH)) {
+            BladeAbilities.flash(player, stack);
+        }
     }
 
     @Override

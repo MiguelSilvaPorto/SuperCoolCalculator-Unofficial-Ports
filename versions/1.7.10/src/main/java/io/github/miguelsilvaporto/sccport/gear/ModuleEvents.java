@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.gear;
 
 import java.util.UUID;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -14,6 +15,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.World;
 import net.minecraftforge.event.entity.living.LivingEvent.LivingJumpEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -47,7 +49,15 @@ public class ModuleEvents {
 
     public static int wornLevel(EntityPlayer player, StellarModule module) {
         ItemStack stack = worn(player, module);
-        return stack == null ? 0 : GearModules.level(stack, module);
+        return stack == null ? 0 : GearModules.level(stack, module, player);
+    }
+
+    @SubscribeEvent
+    public void onPlayerTickStart(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START || event.player == null || event.player.worldObj == null) {
+            return;
+        }
+        waterWalk(event.player);
     }
 
     @SubscribeEvent
@@ -64,6 +74,7 @@ public class ModuleEvents {
         if (ticks % 10 == 0) {
             attributes(player);
             cleanse(player);
+            light(player);
         }
         if (ticks % 20 == 0) {
             upkeep(player);
@@ -105,7 +116,7 @@ public class ModuleEvents {
         pay(player, StellarModule.SPEED, 10);
         pay(player, StellarModule.STAR_SIGHT, 20);
         ItemStack step = worn(player, StellarModule.STEP_ASSIST);
-        if (step != null && GearModules.level(step, StellarModule.STEP_ASSIST) > 0
+        if (step != null && GearModules.level(step, StellarModule.STEP_ASSIST, player) > 0
             && !StellarGear.use(step, ModuleInfo.cost(StellarModule.STEP_ASSIST, 1), player)) {
             StellarGear.setEnergy(step, 0);
         }
@@ -114,7 +125,7 @@ public class ModuleEvents {
     private static void pay(EntityPlayer player, StellarModule module, int perLevel) {
         ItemStack stack = worn(player, module);
         if (stack != null) {
-            int level = GearModules.level(stack, module);
+            int level = GearModules.level(stack, module, player);
             if (level > 0 && !StellarGear.use(stack, perLevel * level, player)) {
                 StellarGear.setEnergy(stack, 0);
             }
@@ -123,14 +134,14 @@ public class ModuleEvents {
 
     private static void cleanse(EntityPlayer player) {
         ItemStack helmet = worn(player, StellarModule.CLARITY);
-        if (helmet != null && GearModules.level(helmet, StellarModule.CLARITY) > 0
+        if (helmet != null && GearModules.level(helmet, StellarModule.CLARITY, player) > 0
             && player.isPotionActive(Potion.blindness)) {
             if (StellarGear.use(helmet, ModuleInfo.cost(StellarModule.CLARITY, 1), player)) {
                 player.removePotionEffect(Potion.blindness.id);
             }
         }
         helmet = worn(player, StellarModule.DETOX);
-        if (helmet != null && GearModules.level(helmet, StellarModule.DETOX) > 0) {
+        if (helmet != null && GearModules.level(helmet, StellarModule.DETOX, player) > 0) {
             int[] bad = { Potion.poison.id, Potion.wither.id, Potion.weakness.id };
             for (int id : bad) {
                 if (player.isPotionActive(id)
@@ -151,7 +162,7 @@ public class ModuleEvents {
             return;
         }
         ItemStack helmet = worn(player, StellarModule.WATER_BREATHING);
-        if (helmet == null || GearModules.level(helmet, StellarModule.WATER_BREATHING) <= 0) {
+        if (helmet == null || GearModules.level(helmet, StellarModule.WATER_BREATHING, player) <= 0) {
             return;
         }
         if (ticks % 20 == 0 && !StellarGear.use(helmet, ModuleInfo.cost(StellarModule.WATER_BREATHING, 1), player)) {
@@ -166,7 +177,7 @@ public class ModuleEvents {
             return;
         }
         ItemStack chest = worn(player, StellarModule.REGENERATION);
-        int level = chest == null ? 0 : Math.min(4, GearModules.level(chest, StellarModule.REGENERATION));
+        int level = chest == null ? 0 : Math.min(4, GearModules.level(chest, StellarModule.REGENERATION, player));
         if (level > 0 && player.getHealth() < player.getMaxHealth() && !StellarGear.use(chest, 60 * level, player)) {
             level = 0;
         }
@@ -194,7 +205,7 @@ public class ModuleEvents {
         }
         ItemStack legs = worn(player, StellarModule.JUMP);
         if (legs != null) {
-            int level = GearModules.level(legs, StellarModule.JUMP);
+            int level = GearModules.level(legs, StellarModule.JUMP, player);
             if (level > 0) {
                 if (StellarGear.use(legs, ModuleInfo.cost(StellarModule.JUMP, level), player)) {
                     player.motionY += 0.1D * level;
@@ -246,11 +257,11 @@ public class ModuleEvents {
             return;
         }
         EntityPlayer player = (EntityPlayer) event.source.getEntity();
-        int sharpness = GearModules.level(blade, StellarModule.SHARPNESS);
+        int sharpness = GearModules.level(blade, StellarModule.SHARPNESS, player);
         if (sharpness > 0 && StellarGear.use(blade, ModuleInfo.cost(StellarModule.SHARPNESS, sharpness), player)) {
             event.ammount += sharpness * 2.5F;
         }
-        int breaker = GearModules.level(blade, StellarModule.ARMOR_BREAKER);
+        int breaker = GearModules.level(blade, StellarModule.ARMOR_BREAKER, player);
         if (breaker > 0 && StellarGear.use(blade, ModuleInfo.cost(StellarModule.ARMOR_BREAKER, breaker), player)) {
             int armor = event.entityLiving.getTotalArmorValue();
             if (armor > 0 && armor < 25) {
@@ -259,7 +270,7 @@ public class ModuleEvents {
                 event.ammount *= (float) Math.max(0.0D, ratio);
             }
         }
-        int critical = GearModules.level(blade, StellarModule.CRITICAL);
+        int critical = GearModules.level(blade, StellarModule.CRITICAL, player);
         if (critical > 0 && !isVanillaCrit(player)
             && player.worldObj.rand.nextFloat() < Math.min(1.0F, critical * 0.15F)
             && StellarGear.use(blade, ModuleInfo.cost(StellarModule.CRITICAL, critical), player)) {
@@ -276,6 +287,96 @@ public class ModuleEvents {
                         0.0D);
                 }
             }
+        }
+    }
+
+    static void waterWalk(EntityPlayer player) {
+        if (player == null || player.worldObj == null) {
+            return;
+        }
+        ItemStack boots = worn(player, StellarModule.WATER_WALK);
+        boolean active = boots != null && GearModules.level(boots, StellarModule.WATER_WALK, player) > 0;
+        int x = MathHelper.floor_double(player.posX);
+        int belowY = MathHelper.floor_double(player.posY - 0.05D);
+        int aboveY = MathHelper.floor_double(player.posY + 0.05D);
+        int z = MathHelper.floor_double(player.posZ);
+        World world = player.worldObj;
+        Block below = world.getBlock(x, belowY, z);
+        boolean belowWater = below.getMaterial() == Material.water
+            && below.getCollisionBoundingBoxFromPool(world, x, belowY, z) == null;
+        boolean aboveWater = world.getBlock(x, aboveY, z)
+            .getMaterial() == Material.water;
+        int eyeY = MathHelper.floor_double(player.posY + player.getEyeHeight());
+        boolean eyeInWater = world.getBlock(x, eyeY, z)
+            .getMaterial() == Material.water;
+        double surfaceTop = (double) belowY + 1.0D;
+        WaterWalk.Step step = WaterWalk.step(
+            active,
+            player.isSneaking(),
+            player.capabilities.isFlying,
+            player.ridingEntity != null,
+            eyeInWater,
+            belowWater,
+            aboveWater,
+            player.motionY,
+            player.posY,
+            surfaceTop);
+        if (!active) {
+            return;
+        }
+        player.motionY = step.motionY;
+        if (step.snap) {
+            player.setPosition(player.posX, step.snapY, player.posZ);
+        }
+        if (step.onGround) {
+            player.onGround = true;
+        }
+        if (step.clearFall) {
+            player.fallDistance = 0.0F;
+        }
+        if (WaterWalk.payTick(step.standing, world.isRemote, player.ticksExisted)) {
+            if (!StellarGear.use(boots, ModuleInfo.cost(StellarModule.WATER_WALK, 1), player)) {
+                StellarGear.setEnergy(boots, 0);
+            }
+        }
+    }
+
+    static void light(EntityPlayer player) {
+        if (player == null || player.worldObj == null || player.worldObj.isRemote) {
+            return;
+        }
+        ItemStack drill = player.getCurrentEquippedItem();
+        if (drill == null || !(drill.getItem() instanceof StellarDrillItem)) {
+            return;
+        }
+        if (GearModules.level(drill, StellarModule.LIGHT, player) <= 0) {
+            return;
+        }
+        final World world = player.worldObj;
+        final int x = MathHelper.floor_double(player.posX);
+        final int y = MathHelper.floor_double(player.posY);
+        final int z = MathHelper.floor_double(player.posZ);
+        GearLight.Spot spot = GearLight.find(new GearLight.WorldView() {
+
+            @Override
+            public boolean isAir(int bx, int by, int bz) {
+                return world.isAirBlock(bx, by, bz);
+            }
+
+            @Override
+            public int light(int bx, int by, int bz) {
+                return world.getBlockLightValue(bx, by, bz);
+            }
+        }, x, y, z);
+        if (spot == null) {
+            return;
+        }
+        if (!player.canPlayerEdit(spot.x, spot.y, spot.z, 1, drill)) {
+            return;
+        }
+        if (StellarGear.use(drill, ModuleInfo.cost(StellarModule.LIGHT, 1), player)) {
+            world.setBlock(spot.x, spot.y, spot.z, Gear.STARLIGHT, 0, 3);
+            world.spawnParticle("portal", spot.x + 0.5D, spot.y + 0.5D, spot.z + 0.5D, 0.0D, 0.0D, 0.0D);
         }
     }
 

@@ -105,6 +105,23 @@ public class StellarDrillItem extends ItemTool implements StellarGearItem {
     }
 
     @Override
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (player != null && GearScreens.opensSettings(player.isSneaking()) && world != null && world.isRemote) {
+            GearScreens.openTool(GearScreens.MAIN_HAND);
+        }
+        return stack;
+    }
+
+    @Override
+    public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
+        if (player == null || world == null || player.isSneaking()) {
+            return false;
+        }
+        return GearLink.tryLink(stack, world, x, y, z, player);
+    }
+
+    @Override
     public boolean onBlockDestroyed(ItemStack stack, World world, Block block, int x, int y, int z,
         EntityLivingBase entity) {
         if (!world.isRemote && block != null && block.getBlockHardness(world, x, y, z) != 0.0F) {

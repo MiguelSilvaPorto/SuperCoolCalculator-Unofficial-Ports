@@ -1,5 +1,6 @@
 package io.github.miguelsilvaporto.sccport.gear;
 
+import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -21,6 +22,8 @@ public final class Gear {
     public static Item EXO_CHEST;
     public static Item EXO_LEGS;
     public static Item EXO_BOOTS;
+    public static Item SHIELD;
+    public static Block STARLIGHT;
 
     private static boolean initialized;
 
@@ -31,6 +34,8 @@ public final class Gear {
         initialized = true;
         GearLang.register();
         TAB = new GearCreativeTab();
+        STARLIGHT = new BlockStarlight();
+        GameRegistry.registerBlock(STARLIGHT, "starlight");
         DRILL = register(new StellarDrillItem(), "stellar_drill");
         BLADE = register(new StellarBladeItem(), "stellar_blade");
         BOW = register(new StellarBowItem(), "stellar_bow");
@@ -38,6 +43,7 @@ public final class Gear {
         EXO_CHEST = register(new StellarExoItem(GearEffect.Kind.EXO_CHEST), "stellar_exo_chestplate");
         EXO_LEGS = register(new StellarExoItem(GearEffect.Kind.EXO_LEGS), "stellar_exo_leggings");
         EXO_BOOTS = register(new StellarExoItem(GearEffect.Kind.EXO_BOOTS), "stellar_exo_boots");
+        SHIELD = register(new StarShieldItem(), "star_shield");
         for (StellarModule module : StellarModule.values()) {
             Item item = register(new StellarModuleItem(module), "stellar_module_" + module.id);
             GearModules.ITEMS.put(module, item);
@@ -45,17 +51,31 @@ public final class Gear {
         GearEvents events = new GearEvents();
         ExoEvents exo = new ExoEvents();
         ModuleEvents modules = new ModuleEvents();
+        TimeStop timeStop = new TimeStop();
+        ShieldEvents shield = new ShieldEvents();
+        GearWirelessEvents wireless = new GearWirelessEvents();
         MinecraftForge.EVENT_BUS.register(events);
         MinecraftForge.EVENT_BUS.register(exo);
         MinecraftForge.EVENT_BUS.register(modules);
+        MinecraftForge.EVENT_BUS.register(timeStop);
+        MinecraftForge.EVENT_BUS.register(shield);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(shield);
         FMLCommonHandler.instance()
             .bus()
             .register(exo);
         FMLCommonHandler.instance()
             .bus()
             .register(modules);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(wireless);
+        GearNetwork.init();
         if (SccPort.instance != null) {
             EntityRegistry.registerModEntity(StarArrowEntity.class, "star_arrow", 0, SccPort.instance, 64, 1, true);
+            EntityRegistry
+                .registerModEntity(PlasmaSickleEntity.class, "plasma_sickle", 1, SccPort.instance, 64, 1, true);
         }
     }
 

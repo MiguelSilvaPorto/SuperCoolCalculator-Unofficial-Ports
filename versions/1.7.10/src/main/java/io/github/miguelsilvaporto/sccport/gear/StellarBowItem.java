@@ -57,6 +57,21 @@ public class StellarBowItem extends ItemBow implements StellarGearItem {
         return Math.max(5, StellarGear.BOW_DRAW[StellarGear.tier(stack)] - level * 3);
     }
 
+    public static boolean isDrawChime(ItemStack stack, int elapsedTicks) {
+        return plasma(stack) && elapsedTicks == drawTicks(stack);
+    }
+
+    @Override
+    public void onUsingTick(ItemStack stack, EntityPlayer player, int count) {
+        if (player == null || player.worldObj == null || !player.worldObj.isRemote) {
+            return;
+        }
+        int elapsed = getMaxItemUseDuration(stack) - count;
+        if (isDrawChime(stack, elapsed)) {
+            player.worldObj.playSoundAtEntity(player, "random.orb", 0.5F, 1.6F);
+        }
+    }
+
     public static float power(ItemStack stack, int useTicks) {
         float f = (float) useTicks / (float) drawTicks(stack);
         f = (f * f + f * 2.0F) / 3.0F;
@@ -65,7 +80,10 @@ public class StellarBowItem extends ItemBow implements StellarGearItem {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        if (player.isSneaking()) {
+        if (GearScreens.opensSettings(player.isSneaking())) {
+            if (world.isRemote) {
+                GearScreens.openTool(GearScreens.MAIN_HAND);
+            }
             return stack;
         }
         if (!plasma(stack)) {

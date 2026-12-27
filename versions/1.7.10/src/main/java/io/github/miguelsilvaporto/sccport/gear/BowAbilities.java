@@ -9,6 +9,7 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.monster.EntityGolem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
@@ -89,7 +90,7 @@ public final class BowAbilities {
     private static void shoot(World world, EntityPlayer player, ItemStack bow, int tier, int mode, float yawOffset,
         float speed, float inaccuracy, boolean full, boolean ember, double damageScale) {
         StarArrowEntity arrow = new StarArrowEntity(world, player, tier, mode, ember);
-        int powerLevel = GearModules.level(bow, StellarModule.POWER);
+        int powerLevel = GearModules.level(bow, StellarModule.POWER, player);
         if (powerLevel > 0 && StellarGear.use(bow, 20 * powerLevel, player)) {
             damageScale *= 1.0D + powerLevel * 0.2D;
         }
@@ -129,14 +130,15 @@ public final class BowAbilities {
     }
 
     static boolean isPassive(EntityPlayer player, Entity entity) {
-        return entity instanceof EntityLivingBase && entity != player
-            && ((EntityLivingBase) entity).isEntityAlive()
-            && !(entity instanceof EntityPlayer)
-            && !GearEvents.isFoe(player, entity);
+        if (entity == null || entity == player || entity instanceof EntityPlayer) {
+            return false;
+        }
+        return !GearEvents.isFoe(player, entity) && BladeAbilities.isSickleTarget(player, entity)
+            && !(entity instanceof EntityGolem);
     }
 
     public static boolean isSickleTarget(EntityPlayer player, Entity entity) {
-        return isPassive(player, entity);
+        return BladeAbilities.isSickleTarget(player, entity);
     }
 
     public static void gravityPulse(World world, EntityPlayer player, double x, double y, double z) {

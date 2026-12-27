@@ -6,6 +6,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -164,11 +165,20 @@ public final class GearModules {
     }
 
     public static int level(ItemStack stack, StellarModule module) {
-        if (fits(stack, module) && StellarGear.energy(stack) > 0) {
+        return level(stack, module, false);
+    }
+
+    public static int level(ItemStack stack, StellarModule module, boolean creative) {
+        if (fits(stack, module) && (creative || StellarGear.energy(stack) > 0)) {
             Entry entry = entry(stack, module);
             return entry != null && entry.on ? chosen(stack, entry) : 0;
         }
         return 0;
+    }
+
+    public static int level(ItemStack stack, StellarModule module, EntityPlayer player) {
+        return player != null && player.capabilities.isCreativeMode ? level(stack, module, true)
+            : level(stack, module, false);
     }
 
     public static String installProblem(ItemStack stack, StellarModule module) {
