@@ -253,6 +253,32 @@ class GearMiningHammerPreviewTest {
         assertPreviewMatchesServer(grid, enchantedPreview, enchantedServer, false, false);
     }
 
+    /** At 350 FE a price of 100 and one of 120 give the same number of blocks; at 560 they do not. */
+    @Test
+    void efficiencyRaisesThePriceAtEveryCharge() {
+        Grid grid = Grid.stone();
+        for (int energy = 0; energy <= 1100; energy += 10) {
+            for (int unbreaking = 0; unbreaking <= 3; unbreaking += 3) {
+                ItemStack preview = drill(4, energy);
+                ItemStack server = drill(4, energy);
+                for (ItemStack stack : new ItemStack[] { preview, server }) {
+                    if (unbreaking > 0) {
+                        addUnbreaking(stack, unbreaking);
+                    }
+                    assertTrue(GearModules.install(stack, StellarModule.EFFICIENCY));
+                    assertTrue(GearModules.install(stack, StellarModule.EFFICIENCY));
+                }
+                if (energy == 560 && unbreaking == 0) {
+                    assertEquals(
+                        4,
+                        GearMining.hammerTargets(grid, ORIGIN, FACE, preview, false, false)
+                            .size());
+                }
+                assertPreviewMatchesServer(grid, preview, server, false, false);
+            }
+        }
+    }
+
     @Test
     void freeHardnessZeroBlocksStillRequireBaseEnergyAndDoNotCharge() {
         Grid grid = Grid.stone()

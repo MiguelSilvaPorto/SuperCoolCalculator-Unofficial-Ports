@@ -374,10 +374,8 @@ counts):
 | `StarShieldTransformTest` | all normal and blocking display transforms, normalized matrix translation/scale, context matrices, shield box geometry, copied 64x64 RGBA texture |
 | `ExoClientTest` | diamond colours/rows/centres at every GUI scale, right-height formula |
 
-Existing tests around changed files are run by the final `./gradlew build` (gear model,
-gear look, module, preferences, sound and server-side tests included). Fault injection:
-during verification, each core rule was broken in isolation (see final report table) and
-the expected test failed before restoring.
+`GearEffectPlacesTest`, `StarFxShapesTest`, `FlameFXTest`, `FirstPersonUseTest` cover section 2.11,
+rings and beams, the flames and the hand while blocking or drawing.
 
 ## 5. In-game reviewer checklist
 
