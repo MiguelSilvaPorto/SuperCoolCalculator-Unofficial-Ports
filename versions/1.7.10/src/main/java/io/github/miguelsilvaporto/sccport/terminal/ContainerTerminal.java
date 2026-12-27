@@ -40,6 +40,12 @@ public final class ContainerTerminal extends Container {
     /** At most two network checks per second while the screen is open. */
     public static final long POLL_INTERVAL_TICKS = 10L;
 
+    /** Shortest time between two full lists a client asks for. */
+    public static final long FULL_LIST_INTERVAL_TICKS = 20L;
+
+    private long nextFullListTime;
+    private boolean fullListWanted;
+
     private final EntityPlayer player;
     private final World world;
     private final int x;
@@ -146,6 +152,8 @@ public final class ContainerTerminal extends Container {
             initialized = true;
             lastPollWorldTime = now;
             syncFromResult(StorageNetworkFinder.findWithStatus(world, x, y, z), true);
+        } else if (fullListWanted && now >= nextFullListTime) {
+            sendFullList();
         } else if (now - lastPollWorldTime >= POLL_INTERVAL_TICKS) {
             lastPollWorldTime = now;
             syncFromResult(StorageNetworkFinder.findWithStatus(world, x, y, z), false);
@@ -167,8 +175,16 @@ public final class ContainerTerminal extends Container {
         if (!serverSide || world == null || world.isRemote) {
             return;
         }
+        long now = world.getTotalWorldTime();
+        if (now < nextFullListTime) {
+            // A client may ask as often as it likes; the full list goes out at most once a second.
+            fullListWanted = true;
+            return;
+        }
+        nextFullListTime = now + FULL_LIST_INTERVAL_TICKS;
+        fullListWanted = false;
         initialized = true;
-        lastPollWorldTime = world.getTotalWorldTime();
+        lastPollWorldTime = now;
         syncFromResult(StorageNetworkFinder.findWithStatus(world, x, y, z), true);
     }
 

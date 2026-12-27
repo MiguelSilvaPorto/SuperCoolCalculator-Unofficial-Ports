@@ -82,10 +82,8 @@ public final class TerminalBlockRenderer implements ISimpleBlockRenderingHandler
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId,
         RenderBlocks renderer) {
         int metadata = world.getBlockMetadata(x, y, z);
-        Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
-        renderModel(tessellator, world, x, y, z, metadata, block, renderer, !renderer.renderAllFaces, false);
-        tessellator.draw();
+        // The chunk renderer already started the tessellator and draws it at the end.
+        renderModel(Tessellator.instance, world, x, y, z, metadata, block, renderer, !renderer.renderAllFaces, false);
         return true;
     }
 
