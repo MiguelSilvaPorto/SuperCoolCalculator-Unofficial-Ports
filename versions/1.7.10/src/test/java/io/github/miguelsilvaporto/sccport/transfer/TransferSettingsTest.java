@@ -491,4 +491,54 @@ class TransferSettingsTest {
         new SideModes().writeToNBT(tag, "sides");
         assertFalse(tag.hasKey("sides"));
     }
+
+    /** An entry once meant every damage of its item; a saved one has to keep that meaning. */
+    @Test
+    void oldFilterEntriesKeepMatchingEveryDamage() {
+        Item kinds = stackable();
+        kinds.setHasSubtypes(true);
+        Item other = stackable();
+        TransferSettings settings = new TransferSettings();
+        settings.importList()
+            .setFilter(0, stack(kinds, 1, 2));
+        settings.exportList()
+            .setFilter(0, stack(other, 1));
+        settings.exportList()
+            .setFilter(1, stack(kinds, 1, 2));
+        settings.exportList()
+            .setDeny(1, true);
+
+        // The released version wrote neither a version nor anything about the damage.
+        NBTTagCompound old = settings.writeToNBT();
+        old.removeTag("filterVersion");
+        TransferSettings loaded = TransferSettings.fromNBT(old);
+        for (int restart = 0; restart < 3; restart++) {
+            assertTrue(
+                loaded.importList()
+                    .accepts(stack(kinds, 1, 7), false),
+                "restart " + restart);
+            assertTrue(
+                loaded.exportList()
+                    .vetoed(stack(kinds, 1, 7)),
+                "a denied item stays denied in every kind, restart " + restart);
+            loaded = TransferSettings.fromNBT(loaded.writeToNBT());
+        }
+
+        // Set again it means the one kind, like every new entry.
+        loaded.importList()
+            .setFilter(0, null);
+        loaded.importList()
+            .setFilter(0, stack(kinds, 1, 2));
+        loaded = TransferSettings.fromNBT(loaded.writeToNBT());
+        assertFalse(
+            loaded.importList()
+                .accepts(stack(kinds, 1, 7), false));
+        assertTrue(
+            loaded.importList()
+                .accepts(stack(kinds, 1, 2), false));
+        assertFalse(
+            TransferSettings.fromNBT(settings.writeToNBT())
+                .exportList()
+                .vetoed(stack(kinds, 1, 7)));
+    }
 }

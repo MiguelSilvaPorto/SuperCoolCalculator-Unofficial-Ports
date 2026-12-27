@@ -973,6 +973,13 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
         if (fluid != null) {
             lines.add("\u00a78" + tr("scc.gui.transfer.filter.switch"));
         }
+        if (list.matchesAnyDamage(slot) && !list.isExact(slot)
+            && tag == null
+            && !list.isFluid(slot)
+            && stack.getItem()
+                .getHasSubtypes()) {
+            lines.add("\u00a77" + tr("scc.gui.transfer.filter.anydamage"));
+        }
         if (list.isExact(slot)) {
             lines.add("\u00a76" + tr("scc.gui.transfer.filter.exact"));
         } else if (tag == null && fluid == null) {

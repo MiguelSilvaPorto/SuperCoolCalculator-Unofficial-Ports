@@ -20,6 +20,9 @@ public final class TransferSettings {
     private TransferMode mode = TransferMode.IMPORT;
     private RedstoneMode redstone = RedstoneMode.IGNORE;
     private boolean importBlacklist;
+    /** Version 1: an entry means every damage of its item. Version 2: only its own, unless it says otherwise. */
+    private static final int FILTER_VERSION = 2;
+
     private final FilterList importList = new FilterList();
     private final FilterList exportList = new FilterList();
     private final SideModes sides = new SideModes();
@@ -165,6 +168,7 @@ public final class TransferSettings {
         writeFilters(list, 0, importList);
         writeFilters(list, 1, exportList);
         tag.setTag("filters", list);
+        tag.setInteger("filterVersion", FILTER_VERSION);
     }
 
     public void readFromNBT(NBTTagCompound tag) {
@@ -200,6 +204,7 @@ public final class TransferSettings {
         if (!tag.hasKey("filters", 9)) {
             return;
         }
+        boolean old = tag.getInteger("filterVersion") < FILTER_VERSION;
         NBTTagList entries = tag.getTagList("filters", 10);
         for (int i = 0; i < entries.tagCount(); i++) {
             NBTTagCompound entry = entries.getCompoundTagAt(i);
@@ -222,6 +227,7 @@ public final class TransferSettings {
             int keep = isNumeric(entry, "keep") ? entry.getInteger("keep") : 0;
             FilterList target = listId == 0 ? importList : exportList;
             target.loadEntry(slot, stack, filterTag, isExact, isDeny, keep, isFluid);
+            target.setAnyDamage(slot, old || entry.getBoolean("anyDamage"));
         }
         importList.recountDeny();
         exportList.recountDeny();
@@ -262,6 +268,9 @@ public final class TransferSettings {
             }
             if (list.isFluid(slot)) {
                 entry.setBoolean("fluid", true);
+            }
+            if (list.matchesAnyDamage(slot)) {
+                entry.setBoolean("anyDamage", true);
             }
             if (list.isExact(slot)) {
                 entry.setBoolean("exact", true);

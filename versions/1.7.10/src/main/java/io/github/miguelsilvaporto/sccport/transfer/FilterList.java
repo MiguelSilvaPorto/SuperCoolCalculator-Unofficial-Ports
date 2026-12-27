@@ -31,6 +31,8 @@ public final class FilterList {
     private final boolean[] exact = new boolean[SLOTS];
     private final boolean[] fluid = new boolean[SLOTS];
     private final boolean[] deny = new boolean[SLOTS];
+    /** Entries saved before filters looked at the damage; they keep meaning every damage of their item. */
+    private final boolean[] anyDamage = new boolean[SLOTS];
     private final int[] keep = new int[SLOTS];
     private int denyCount;
     private OreLookup oreLookup = DEFAULT_ORE_LOOKUP;
@@ -81,6 +83,17 @@ public final class FilterList {
         return validSlot(slot) && fluid[slot];
     }
 
+    /** True for an old entry that means every damage of its item. */
+    public boolean matchesAnyDamage(int slot) {
+        return validSlot(slot) && anyDamage[slot];
+    }
+
+    void setAnyDamage(int slot, boolean value) {
+        if (validSlot(slot) && filters[slot] != null) {
+            anyDamage[slot] = value;
+        }
+    }
+
     public boolean isDenied(int slot) {
         return validSlot(slot) && deny[slot];
     }
@@ -99,6 +112,7 @@ public final class FilterList {
             return false;
         }
         if (!isNonEmpty(stack)) {
+            anyDamage[slot] = false;
             filters[slot] = null;
             tags[slot] = null;
             exact[slot] = false;
@@ -116,6 +130,7 @@ public final class FilterList {
             return false;
         }
         filters[slot] = one;
+        anyDamage[slot] = false;
         tags[slot] = null;
         exact[slot] = false;
         fluid[slot] = false;
@@ -213,6 +228,7 @@ public final class FilterList {
     public void clear() {
         for (int i = 0; i < SLOTS; i++) {
             filters[i] = null;
+            anyDamage[i] = false;
             tags[i] = null;
             exact[i] = false;
             fluid[i] = false;
@@ -256,7 +272,7 @@ public final class FilterList {
         if (filters[slot].getItem() != stack.getItem()) {
             return false;
         }
-        return !filters[slot].getItem()
+        return anyDamage[slot] || !filters[slot].getItem()
             .getHasSubtypes() || filters[slot].getItemDamage() == stack.getItemDamage();
     }
 
@@ -349,6 +365,7 @@ public final class FilterList {
         for (int i = 0; i < SLOTS; i++) {
             ItemStack stack = other.filters[i];
             filters[i] = stack == null ? null : stack.copy();
+            anyDamage[i] = other.anyDamage[i];
             tags[i] = other.tags[i];
             exact[i] = other.exact[i];
             fluid[i] = other.fluid[i];
@@ -375,6 +392,7 @@ public final class FilterList {
         ItemStack one = stack.copy();
         one.stackSize = 1;
         filters[slot] = one;
+        anyDamage[slot] = false;
         tags[slot] = tag == null || tag.trim()
             .isEmpty() ? null : tag;
         exact[slot] = isExact && !isFluid;

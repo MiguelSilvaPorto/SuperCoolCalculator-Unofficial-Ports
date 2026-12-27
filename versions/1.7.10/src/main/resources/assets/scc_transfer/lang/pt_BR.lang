@@ -59,6 +59,7 @@ scc.gui.transfer.energy.title=Mover energia (FE)
 scc.gui.transfer.filter.chemical=Filtra o químico dentro: %s
 scc.gui.transfer.filter.empty=Clique: escolher um item, fluido ou gás de uma lista
 scc.gui.transfer.filter.exact=Exatamente este item, com todos os componentes
+scc.gui.transfer.filter.anydamage=Entrada antiga: vale para todas as variantes. Defina de novo para só esta
 scc.gui.transfer.filter.exact.tip=Shift + clique direito: exatamente este item, ou qualquer um do mesmo tipo
 scc.gui.transfer.filter.fluid=Filtra o fluido dentro
 scc.gui.transfer.filter.item=Filtra o próprio recipiente
