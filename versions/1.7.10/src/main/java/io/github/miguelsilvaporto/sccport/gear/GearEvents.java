@@ -158,17 +158,8 @@ public class GearEvents {
                 }
             }
             boolean virtual = StellarGear.active(stack, GearEffect.SILK_FORTUNE);
-            if (virtual && StellarGear.fortuneMode(stack)) {
-                int level = Math.max(
-                    Math.max(3, GearModules.moduleFortune(stack)),
-                    GearModules.level(stack, StellarModule.FORTUNE));
-                if (level > event.fortuneLevel || event.isSilkTouching) {
-                    ArrayList<ItemStack> recomputed = event.block
-                        .getDrops(event.world, event.x, event.y, event.z, event.blockMetadata, level);
-                    event.drops.clear();
-                    event.drops.addAll(recomputed);
-                }
-            } else if (virtual) {
+            boolean virtualSilk = virtual && !StellarGear.fortuneMode(stack);
+            if (virtualSilk) {
                 ArrayList<ItemStack> silk = new ArrayList<ItemStack>();
                 if (event.block.canSilkHarvest(event.world, player, event.x, event.y, event.z, event.blockMetadata)) {
                     Item item = Item.getItemFromBlock(event.block);
@@ -181,6 +172,20 @@ public class GearEvents {
                 }
                 event.drops.clear();
                 event.drops.addAll(silk);
+            } else {
+                int moduleLevel = GearModules.moduleFortune(stack);
+                int level = Math.max(event.fortuneLevel, moduleLevel);
+                if (virtual) {
+                    level = Math.max(level, 3);
+                }
+                if (!event.isSilkTouching || virtual) {
+                    if (level > event.fortuneLevel || virtual && event.isSilkTouching) {
+                        ArrayList<ItemStack> recomputed = event.block
+                            .getDrops(event.world, event.x, event.y, event.z, event.blockMetadata, level);
+                        event.drops.clear();
+                        event.drops.addAll(recomputed);
+                    }
+                }
             }
             if (StellarGear.active(stack, GearEffect.EMBER) && StellarGear.hasEnergy(stack, StellarGear.FE_SMELT)) {
                 float xp = 0.0F;
