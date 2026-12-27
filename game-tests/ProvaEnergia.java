@@ -7,6 +7,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.item.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.*;
 import net.minecraftforge.common.util.*;
 import net.minecraftforge.oredict.OreDictionary;
