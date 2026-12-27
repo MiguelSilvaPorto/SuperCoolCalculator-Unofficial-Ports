@@ -164,6 +164,19 @@ public final class InterfaceEngine {
         return true;
     }
 
+    public boolean setTemplateFluid(int slot, String fluidName) {
+        if (!validSlot(slot)) {
+            return false;
+        }
+        InterfaceTemplate template = InterfaceTemplate.fluid(fluidName);
+        if (template == null) {
+            return false;
+        }
+        templates[slot] = template;
+        scanCursors[slot] = 0;
+        return true;
+    }
+
     public void clearTemplate(int slot) {
         if (validSlot(slot)) {
             templates[slot] = null;
@@ -184,6 +197,72 @@ public final class InterfaceEngine {
             return null;
         }
         return templates[slot].orePattern();
+    }
+
+    public String templateFluidName(int slot) {
+        if (!validSlot(slot) || templates[slot] == null) {
+            return null;
+        }
+        return templates[slot].fluidName();
+    }
+
+    /** Applies a template line as the Interface window and legacy NBT use it: i:, x:, t: or f:. */
+    public boolean setFilterEntry(int slot, String entry) {
+        if (!validSlot(slot)) {
+            return false;
+        }
+        if (entry == null || entry.trim()
+            .isEmpty()) {
+            clearTemplate(slot);
+            return true;
+        }
+        String body = entry.startsWith("!") ? entry.substring(1) : entry;
+        if (body.startsWith("i:")) {
+            Item item = itemByName(body.substring(2));
+            return item != null && setTemplateItem(slot, new ItemStack(item, 1, 0));
+        }
+        if (body.startsWith("x:")) {
+            String rest = body.substring(2);
+            int bar = rest.indexOf('|');
+            String name = bar < 0 ? rest : rest.substring(0, bar);
+            int damage = 0;
+            if (bar >= 0) {
+                int next = rest.indexOf('|', bar + 1);
+                String damageText = next < 0 ? rest.substring(bar + 1) : rest.substring(bar + 1, next);
+                try {
+                    damage = Math.max(0, Integer.parseInt(damageText));
+                } catch (NumberFormatException ignored) {
+                    return false;
+                }
+            }
+            Item item = itemByName(name);
+            return item != null && setTemplateExact(slot, new ItemStack(item, 1, damage));
+        }
+        if (body.startsWith("t:")) {
+            String rest = body.substring(2);
+            int at = rest.indexOf('@');
+            String pattern = at < 0 ? rest : rest.substring(0, at);
+            ItemStack icon = null;
+            if (at >= 0) {
+                Item item = itemByName(rest.substring(at + 1));
+                if (item != null) {
+                    icon = new ItemStack(item, 1, 0);
+                }
+            }
+            return setTemplateOre(slot, pattern, icon);
+        }
+        if (body.startsWith("f:")) {
+            return setTemplateFluid(slot, body.substring(2));
+        }
+        return false;
+    }
+
+    /** Encoded template line of one slot, or null when the slot is empty. */
+    public String filterEntry(int slot) {
+        if (!validSlot(slot) || templates[slot] == null) {
+            return null;
+        }
+        return templates[slot].encode();
     }
 
     public boolean templateMatches(int slot, ItemStack stack) {
@@ -387,7 +466,7 @@ public final class InterfaceEngine {
                     returned += giveBack(call, slot, held, localGiveBack);
                     continue;
                 }
-                if (template == null) {
+                if (template == null || template.kind() == TemplateKind.FLUID) {
                     continue;
                 }
                 int target = targetAmount(slot);
@@ -542,6 +621,39 @@ public final class InterfaceEngine {
             bufferPrototypes[i] = prototypes[i] == null ? null : prototypes[i].copy();
             bufferCounts[i] = counts[i];
         }
+    }
+
+    /**
+     * Puts an outside stack into a buffer slot directly, keeping the item identity and the
+     * 99999 cap. Returns how many items were really added. Used only by the block when a pipe
+     * writes through the void {@code setInventorySlotContents} setter and the network is full,
+     * so the remainder is kept instead of lost; the next balance pass decides about it.
+     */
+    public int addToBufferDirect(int slot, ItemStack stack) {
+        if (!validSlot(slot) || stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
+            return 0;
+        }
+        ItemStack one = stack.copy();
+        one.stackSize = 1;
+        ItemKey key = ItemKey.of(one);
+        if (key == null) {
+            return 0;
+        }
+        if (bufferCounts[slot] > 0 && bufferPrototypes[slot] != null) {
+            ItemKey held = ItemKey.of(bufferPrototypes[slot]);
+            if (held == null || !held.equals(key)) {
+                return 0;
+            }
+        } else {
+            bufferPrototypes[slot] = one;
+            bufferCounts[slot] = 0;
+        }
+        int add = Math.min(stack.stackSize, MAX_AMOUNT - bufferCounts[slot]);
+        if (add <= 0) {
+            return 0;
+        }
+        bufferCounts[slot] += add;
+        return add;
     }
 
     /** Takes all buffers out in normal-stack chunks; used when the block is broken. */
@@ -824,6 +936,9 @@ public final class InterfaceEngine {
                 }
             }
             return InterfaceTemplate.exact(new ItemStack(item, 1, damage));
+        }
+        if (entry.startsWith("f:")) {
+            return InterfaceTemplate.fluid(entry.substring(2));
         }
         if (entry.startsWith("t:")) {
             String body = entry.substring(2);

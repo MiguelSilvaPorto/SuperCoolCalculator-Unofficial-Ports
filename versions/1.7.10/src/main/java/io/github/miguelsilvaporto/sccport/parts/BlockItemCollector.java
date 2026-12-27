@@ -1,0 +1,208 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Item Collector block, adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
+ * network/ItemCollectorBlock.java and models/block/item_collector.json.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.parts;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.block.BlockContainer;
+import net.minecraft.block.material.Material;
+import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.IIcon;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.World;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
+
+/** Item Collector: cable-like node that vacuums dropped items into the network. */
+public class BlockItemCollector extends BlockContainer {
+
+    @SideOnly(Side.CLIENT)
+    private IIcon iconSide;
+    @SideOnly(Side.CLIENT)
+    private IIcon iconTop;
+    @SideOnly(Side.CLIENT)
+    private IIcon iconBottom;
+
+    public BlockItemCollector() {
+        super(Material.iron);
+        setHardness(2.0F);
+        setResistance(6.0F);
+        setStepSound(soundTypeMetal);
+        setBlockName("item_collector");
+        setBlockTextureName(SccPort.MODID + ":item_collector");
+        setLightOpacity(0);
+    }
+
+    @SideOnly(Side.CLIENT)
+    @Override
+    public void registerBlockIcons(IIconRegister register) {
+        String prefix = SccPort.MODID + ":item_collector";
+        iconSide = register.registerIcon(prefix);
+        iconTop = register.registerIcon(prefix + "_top");
+        iconBottom = register.registerIcon(prefix + "_bottom");
+        blockIcon = iconSide;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public IIcon[] rendererIcons(int metadata) {
+        return new IIcon[] { iconBottom, iconTop, iconSide, iconSide, iconSide, iconSide };
+    }
+
+    @SideOnly(Side.CLIENT)
+    @Override
+    public IIcon getIcon(int side, int metadata) {
+        if (side == 0) {
+            return iconBottom;
+        }
+        if (side == 1) {
+            return iconTop;
+        }
+        return iconSide;
+    }
+
+    @SideOnly(Side.CLIENT)
+    @Override
+    public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) {
+        return getIcon(side, world.getBlockMetadata(x, y, z));
+    }
+
+    @Override
+    public TileEntity createNewTileEntity(World world, int metadata) {
+        return new TileEntityItemCollector();
+    }
+
+    @Override
+    public boolean isOpaqueCube() {
+        return false;
+    }
+
+    @Override
+    public boolean renderAsNormalBlock() {
+        return false;
+    }
+
+    @Override
+    public int getRenderType() {
+        return PartsRendererIds.emitter;
+    }
+
+    @Override
+    public int getRenderBlockPass() {
+        return 0;
+    }
+
+    @Override
+    public int getLightOpacity() {
+        return 0;
+    }
+
+    @Override
+    public void onBlockAdded(World world, int x, int y, int z) {
+        super.onBlockAdded(world, x, y, z);
+        if (world != null && !world.isRemote) {
+            NetworkCache.invalidate(world);
+        }
+    }
+
+    @Override
+    public void onNeighborBlockChange(World world, int x, int y, int z, net.minecraft.block.Block neighbour) {
+        if (world != null && !world.isRemote) {
+            NetworkCache.invalidate(world);
+        }
+    }
+
+    @Override
+    public void breakBlock(World world, int x, int y, int z, net.minecraft.block.Block block, int metadata) {
+        super.breakBlock(world, x, y, z, block, metadata);
+        if (world != null && !world.isRemote) {
+            NetworkCache.invalidate(world);
+        }
+    }
+
+    @Override
+    public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
+        float hitY, float hitZ) {
+        if (player == null || world == null
+            || player.isSneaking()
+            || NetworkBlocks.placesPart(player)
+            || player.getCurrentEquippedItem() != null) {
+            return false;
+        }
+        if (world.isRemote) {
+            return true;
+        }
+        if (!(world.getTileEntity(x, y, z) instanceof TileEntityItemCollector)) {
+            return false;
+        }
+        player.openGui(PartsMod.instance, PartsMod.GUI_COLLECTOR, world, x, y, z);
+        return true;
+    }
+
+    @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
+        drops.add(new ItemStack(this, 1, 0));
+        return drops;
+    }
+
+    @Override
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
+        return new ItemStack(this, 1, 0);
+    }
+
+    @Override
+    public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
+        setBlockBounds(3.0F / 16.0F, 3.0F / 16.0F, 3.0F / 16.0F, 13.0F / 16.0F, 13.0F / 16.0F, 13.0F / 16.0F);
+    }
+
+    @Override
+    public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, List list,
+        Entity collider) {
+        if (list == null) {
+            return;
+        }
+        for (double[] box : BlockRedstoneEmitter.MODEL_BOXES) {
+            AxisAlignedBB worldBox = AxisAlignedBB.getBoundingBox(
+                x + box[0] / 16.0D,
+                y + box[1] / 16.0D,
+                z + box[2] / 16.0D,
+                x + box[3] / 16.0D,
+                y + box[4] / 16.0D,
+                z + box[5] / 16.0D);
+            if (mask == null || mask.intersectsWith(worldBox)) {
+                list.add(worldBox);
+            }
+        }
+    }
+
+    @Override
+    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
+        return null;
+    }
+
+    @Override
+    public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+        return AxisAlignedBB.getBoundingBox(
+            x + 3.0D / 16.0D,
+            y + 3.0D / 16.0D,
+            z + 3.0D / 16.0D,
+            x + 13.0D / 16.0D,
+            y + 13.0D / 16.0D,
+            z + 13.0D / 16.0D);
+    }
+}

@@ -726,3 +726,68 @@ Java, models and data adapted (MIT, XxRonaldxX):
      order/OrderServer.java, order/NetworkFluidStore.java, craft/CraftPlan.java (job deltas);
      block/NetworkBlocks.java, storage/WorldStorageWorld.java, BlockAccessStorageWorld.java
      (formed lattice/spire network membership); forge/ForgeRecipes.java (17 crafter Star Forge rows)
+     crafting monitor recipe uses the port's Crafting Terminal because the 1.7.3
+     calculation crafter is not part of this port)
+Network parts task (versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/,
+client screens in parts/client/, lang in assets/scc_parts/lang/en_US.lang and pt_BR.lang):
+Textures copied from x/assets/scc/textures/:
+  block/interface_{front,back,side,top}.png
+  block/requester_{front,back,side,top}.png
+  block/redstone_emitter.png, redstone_emitter_lit.png and redstone_emitter_lit.png.mcmeta
+  block/wall_redstone_emitter_front.png, wall_redstone_emitter_front_lit.png and
+    wall_redstone_emitter_front_lit.png.mcmeta
+  block/toggle_bus.png, toggle_bus.png.mcmeta, toggle_bus_open.png, toggle_bus_top.png,
+    toggle_bus_top.png.mcmeta, toggle_bus_bottom.png
+  block/item_collector.png, item_collector.png.mcmeta, item_collector_top.png,
+    item_collector_top.png.mcmeta, item_collector_bottom.png
+  block/constructor.png, constructor_front.png, constructor_top.png, constructor_bottom.png
+  block/destructor.png, destructor_front.png, destructor_top.png, destructor_bottom.png
+  item/wrench.png, wrench.png.mcmeta, network_tool.png, settings_card.png
+Models/shapes adapted from x/assets/scc/models/block/ and recipe JSONs from x/data/scc/recipe/:
+  interface.json, requester.json, redstone_emitter.json, redstone_emitter_lit.json,
+  wall_redstone_emitter.json, wall_redstone_emitter_lit.json, item_collector.json,
+  constructor.json, destructor.json; recipes interface.json, requester.json,
+  redstone_emitter.json, wall_redstone_emitter.json, toggle_bus.json, wrench.json,
+  network_tool.json, settings_card.json, item_collector.json, constructor.json, destructor.json
+  de/scc/calculator/network/InterfaceBlock.java, InterfaceBlockEntity.java, InterfaceMenu.java,
+    RequesterBlock.java, RequesterBlockEntity.java, RequesterMenu.java,
+    RedstoneEmitterBlock.java, RedstoneEmitterBlockEntity.java, RedstoneEmitterMenu.java,
+    WallRedstoneEmitterBlock.java, ToggleBusBlock.java, ToggleBusBlockEntity.java,
+    WrenchItem.java, NetworkToolItem.java, NetworkToolPayload.java, SettingsCardItem.java,
+    ItemCollectorBlock.java, ItemCollectorBlockEntity.java, ItemCollectorMenu.java,
+    ConstructorBlock.java, ConstructorBlockEntity.java, ConstructorMenu.java,
+    DestructorBlock.java, DestructorBlockEntity.java, DestructorMenu.java, DestructorCatch.java,
+    ItemFilter.java, ItemThrower.java, FrontTurn.java, SubnetPort.java, WholeNetworkItems.java
+  de/scc/calculator/client/screen/InterfaceScreen.java, RequesterScreen.java,
+    RedstoneEmitterScreen.java, NetworkToolScreen.java, ItemCollectorScreen.java,
+    ConstructorScreen.java, DestructorScreen.java, AmountMath.java; client/SccGui.java
+  de/scc/calculator/client/CollectorOverlay.java (in-world range box is not reproduced)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/
+     BlockInterface.java, TileEntityInterface.java, InterfaceBufferInventory.java, InterfaceMenu.java,
+     InterfaceNetwork.java, SubnetBulkStorage.java, ItemInterfaceBlock.java, ItemPartsBlock.java,
+     BlockRequester.java, TileEntityRequester.java, RequesterRow.java, RequesterOrders.java,
+     RequesterMenu.java, BlockRedstoneEmitter.java, BlockWallRedstoneEmitter.java,
+     TileEntityRedstoneEmitter.java, RedstoneEmitterLogic.java, EmitterMenu.java,
+     BlockToggleBus.java, TileEntityToggleBus.java, ItemWrench.java, PartWrenchLogic.java,
+     ItemNetworkTool.java, NetworkReport.java, PartReportMessage.java, NetworkToolMenu.java,
+     ItemSettingsCard.java, SettingsCardHost.java, PartBlockData.java, PartProtection.java,
+     BlockItemCollector.java, TileEntityItemCollector.java, ItemCollectorMenu.java,
+     BlockPartMachine.java, BlockConstructor.java, TileEntityConstructor.java, ConstructorMenu.java,
+     BlockDestructor.java, TileEntityDestructor.java, DestructorMenu.java, ItemFilter.java,
+     PartMachineLogic.java, PartFrontTurn.java, PartActionMessage.java, PartsActions.java,
+     PartsNetwork.java, PartsGuiHandler.java, PartsCommonProxy.java, PartsMod.java, PartsRecipes.java,
+     PartsRendererIds.java, Item*Block.java item classes,
+     client/GuiInterface.java, GuiRequester.java, GuiRedstoneEmitter.java, GuiNetworkTool.java,
+     GuiItemCollector.java, GuiConstructor.java, GuiDestructor.java, PartsBlockRenderer.java,
+     FilterGridUi.java, AmountInput.java, PartsClientProxy.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/iface/
+     TemplateKind.java, InterfaceTemplate.java, InterfaceEngine.java (fluid template extension)
+     SubnetStorage.java, ConductiveNode.java, StorageAccess.java, NetworkScanner.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/NetworkBlocks.java
+  -> versions/1.7.10/src/main/resources/assets/scc_parts/lang/en_US.lang and pt_BR.lang
+     (network-parts names, tooltips, window labels and messages from en_us.json and pt_br.json;
+     additional port wording for the implemented windows)
+  -> versions/1.7.10/src/test/java/io/github/miguelsilvaporto/sccport/parts/
+     InterfacePartsTest.java, RequesterTest.java, EmitterTest.java, WrenchToolsTest.java,
+     MachinePartsTest.java, PartsRecipesTest.java
+     and test/java/io/github/miguelsilvaporto/sccport/iface/InterfaceFluidTemplateTest.java

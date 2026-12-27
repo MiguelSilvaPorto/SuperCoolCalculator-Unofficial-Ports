@@ -1,0 +1,280 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Requester asynchronous order planning/execution, adapted from Super Cool Calculator 1.7.3
+ * (MIT, XxRonaldxX), network/RequesterBlockEntity.java and network/CraftOrders.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.parts;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
+import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
+import io.github.miguelsilvaporto.sccport.craft.FluidOption;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
+import io.github.miguelsilvaporto.sccport.order.OrderWorker;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.transfer.TransferFluidStore;
+
+/** Shared Requester order service: plans on a worker, executes on the server thread. */
+public final class RequesterOrders {
+
+    public static final int MAX_ORDER = 100000;
+    public static final int MAX_BACKOFF_SECONDS = 600;
+
+    private static OrderWorker worker;
+    private static int active;
+
+    private RequesterOrders() {}
+
+    public static boolean hasPending() {
+        return worker != null && (active > 0 || worker.pendingCompletions() > 0);
+    }
+
+    /** Drains finished jobs; call once per server tick. Cheap when no order is active. */
+    public static void tickServer() {
+        if (!hasPending()) {
+            return;
+        }
+        OrderWorker current = worker;
+        if (current != null) {
+            current.drain();
+        }
+    }
+
+    public static synchronized void shutdown() {
+        if (worker != null) {
+            try {
+                worker.close();
+            } catch (Throwable ignored) {
+                // Best effort.
+            }
+            worker = null;
+        }
+        active = 0;
+    }
+
+    private static synchronized OrderWorker worker() {
+        if (worker == null) {
+            worker = new OrderWorker("scc-requester", 1);
+        }
+        return worker;
+    }
+
+    /**
+     * Asks for one order of {@code row.item} up to {@code wanted}. Returns true when a planning
+     * job was submitted. Validation and snapshots happen on the server thread.
+     */
+    public static boolean request(final TileEntityRequester tile, final int rowIndex, final RequesterRow row,
+        long wanted, final boolean quiet) {
+        if (tile == null || row == null || row.item == null || row.inFlight || wanted <= 0L) {
+            return false;
+        }
+        World world = tile.getWorldObj();
+        if (world == null || world.isRemote) {
+            return false;
+        }
+        NetworkView view = tile.orderView();
+        if (view == null || !tile.hasTerminal(view)) {
+            row.state = "noterminal";
+            row.nextAt = world.getTotalWorldTime() + 100L;
+            tile.markSync();
+            return false;
+        }
+        RecipeSource source = RecipePreparer.current();
+        if (source == null || !source.isReady()) {
+            row.state = "norecipe";
+            row.nextAt = world.getTotalWorldTime() + 200L;
+            tile.markSync();
+            return false;
+        }
+        final Map<ItemKey, Long> stock;
+        final FluidStore fluids;
+        try {
+            stock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(view.list()));
+            fluids = new TransferFluidStore(new NetworkFluids(view)).snapshot();
+        } catch (Throwable ignored) {
+            row.state = "norecipe";
+            row.nextAt = world.getTotalWorldTime() + 200L;
+            tile.markSync();
+            return false;
+        }
+        final int amount = (int) Math.min(wanted, MAX_ORDER);
+        final ItemKey key = row.item;
+        final int token = ++row.requestId;
+        row.inFlight = true;
+        row.waiting = 600;
+        row.state = "order";
+        synchronized (RequesterOrders.class) {
+            active++;
+        }
+        tile.markSync();
+        worker().submit(new OrderWorker.Job<CraftPlan>() {
+
+            @Override
+            public CraftPlan run() {
+                return OrderPlanning.planCraft(key.toStack(1), amount, stock, source, fluids, FluidOption.AUTO);
+            }
+        }, new OrderWorker.Done<CraftPlan>() {
+
+            @Override
+            public void done(CraftPlan plan, Throwable error) {
+                complete(tile, rowIndex, key, amount, quiet, token, plan, error);
+            }
+        });
+        return true;
+    }
+
+    private static synchronized void finished() {
+        active = Math.max(0, active - 1);
+    }
+
+    private static void complete(TileEntityRequester tile, int rowIndex, ItemKey key, int amount, boolean quiet,
+        int token, CraftPlan plan, Throwable error) {
+        try {
+            if (tile == null || tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote) {
+                return;
+            }
+            RequesterRow row = tile.row(rowIndex);
+            if (row.requestId != token) {
+                return;
+            }
+            row.inFlight = false;
+            row.waiting = 0;
+            World world = tile.getWorldObj();
+            long now = world.getTotalWorldTime();
+            if (!world.blockExists(tile.xCoord, tile.yCoord, tile.zCoord)) {
+                return;
+            }
+            if (row.item == null || !row.item.equals(key) || !row.enabled) {
+                tile.markSync();
+                return;
+            }
+            if (error != null || plan == null || !plan.isPossible()) {
+                boolean missing = plan != null && plan.hasMissing();
+                row.jobFails = Math.min(row.jobFails + 1, 30);
+                row.fails = Math.min(row.fails + 1, 30);
+                row.state = missing ? "missing" : "norecipe";
+                row.nextAt = now + backoffSeconds(row, false) * 20L;
+                row.period = backoffSeconds(row, false) * 20;
+                row.lastFail = missing ? "missing ingredients" : "no crafting path";
+                tile.markSync();
+                return;
+            }
+            NetworkView live = tile.orderView();
+            if (live == null) {
+                row.jobFails++;
+                row.state = "jobfailed";
+                row.lastFail = "network closed";
+                row.nextAt = now + backoffSeconds(row, true) * 20L;
+                tile.markSync();
+                return;
+            }
+            ExecutionResult result = null;
+            try {
+                result = CraftExecutor.execute(plan, live, new TransferFluidStore(new NetworkFluids(live)));
+            } catch (Throwable ignored) {
+                result = null;
+            }
+            if (result != null && result.isSuccess()) {
+                row.clearJobFails();
+                row.clearGap();
+                row.have = live.count(key);
+                row.state = row.have >= row.amount ? "ok" : "low";
+                row.nextAt = now + Math.max(1, row.intervalSeconds()) * 20L;
+                row.period = Math.max(1, row.intervalSeconds()) * 20;
+                tile.markSync();
+                if (!quiet) {
+                    notifyOwner(tile, row, key, amount, true);
+                }
+                return;
+            }
+            if (result != null && result.getHomeless() != null
+                && !result.getHomeless()
+                    .isEmpty()) {
+                dropHomeless(tile, result.getHomeless());
+            }
+            row.jobFails = Math.min(row.jobFails + 1, 30);
+            row.state = "jobfailed";
+            row.lastFail = result == null || result.getReason() == null ? "execution failed" : result.getReason();
+            row.nextAt = now + backoffSeconds(row, true) * 20L;
+            row.period = backoffSeconds(row, true) * 20;
+            tile.markSync();
+            if (!quiet) {
+                notifyOwner(tile, row, key, amount, false);
+            }
+        } finally {
+            finished();
+        }
+    }
+
+    private static int backoffSeconds(RequesterRow row, boolean job) {
+        int base = job ? 30 : 15;
+        int count = job ? row.jobFails : row.fails;
+        int exp = Math.max(0, Math.min(count - 1, 6));
+        int backoff = Math.min(MAX_BACKOFF_SECONDS, base << exp);
+        return Math.max(Math.max(1, row.intervalSeconds()), backoff);
+    }
+
+    private static void dropHomeless(TileEntityRequester tile, Map<ItemKey, Long> items) {
+        World world = tile.getWorldObj();
+        if (world == null || items == null || items.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<ItemKey, Long> entry : items.entrySet()) {
+            ItemKey key = entry.getKey();
+            Long amountValue = entry.getValue();
+            if (key == null || amountValue == null || amountValue.longValue() <= 0L) {
+                continue;
+            }
+            long remaining = amountValue.longValue();
+            while (remaining > 0L) {
+                int chunk = (int) Math.min(64L, remaining);
+                net.minecraft.entity.item.EntityItem entity = new net.minecraft.entity.item.EntityItem(
+                    world,
+                    tile.xCoord + 0.5D,
+                    tile.yCoord + 0.5D,
+                    tile.zCoord + 0.5D,
+                    key.toStack(chunk));
+                entity.delayBeforeCanPickup = 0;
+                world.spawnEntityInWorld(entity);
+                remaining -= chunk;
+            }
+        }
+    }
+
+    private static void notifyOwner(TileEntityRequester tile, RequesterRow row, ItemKey key, int amount,
+        boolean success) {
+        if (tile == null || tile.getWorldObj() == null || key == null) {
+            return;
+        }
+        World world = tile.getWorldObj();
+        net.minecraft.entity.player.EntityPlayer owner = tile.ownerPlayer();
+        if (owner == null) {
+            return;
+        }
+        String name = key.toStack(1)
+            .getDisplayName();
+        String messageKey = success ? "scc.msg.requester.ordered" : "scc.msg.requester.failed";
+        if (success) {
+            owner.addChatMessage(new ChatComponentTranslation(messageKey, Integer.valueOf(amount), name));
+        } else {
+            owner.addChatMessage(
+                new ChatComponentTranslation(
+                    messageKey,
+                    name,
+                    row.lastFail == null || row.lastFail.isEmpty() ? "?" : row.lastFail));
+        }
+    }
+}
