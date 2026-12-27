@@ -170,7 +170,7 @@ public class BlockCable extends BlockContainer {
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
         float hitY, float hitZ) {
         TileEntityCable cable = cableAt(world, x, y, z);
-        if (cable == null) {
+        if (cable == null || NetworkBlocks.placesPart(player)) {
             return false;
         }
         int part = hitPartLocal(cable, hasCable(world.getBlockMetadata(x, y, z)), side, hitX, hitY, hitZ);
