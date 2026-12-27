@@ -2,7 +2,9 @@ package io.github.miguelsilvaporto.sccport.storage;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Queue;
 import java.util.Set;
@@ -12,6 +14,7 @@ import net.minecraft.block.BlockChest;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.inventory.InventoryLargeChest;
+import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.world.World;
@@ -48,6 +51,7 @@ public final class StorageNetworkFinder {
         Position start = new Position(x, y, z);
         visited.add(start);
         queue.add(start);
+        FinderState state = new FinderState(inventories);
 
         while (!queue.isEmpty()) {
             Position current = queue.poll();
@@ -89,7 +93,7 @@ public final class StorageNetworkFinder {
                             }
                             visited.add(next);
                             visited.add(adjacentPosition);
-                            inventories.add(new InventoryLargeChest("container.chestDouble", chest, adjacent.chest));
+                            state.add(new InventoryLargeChest("container.chestDouble", chest, adjacent.chest));
                             queue.add(next);
                             queue.add(adjacentPosition);
                             continue;
@@ -99,23 +103,100 @@ public final class StorageNetworkFinder {
                         return inventories;
                     }
                     visited.add(next);
-                    inventories.add(chest);
+                    state.add(chest);
                     queue.add(next);
                 } else {
                     if (visited.size() + 1 > MAX_NETWORK_BLOCKS) {
                         return inventories;
                     }
                     visited.add(next);
-                    inventories.add((IInventory) tileEntity);
                     queue.add(next);
+                    addStorages(tileEntity, state);
                 }
             }
         }
         return inventories;
     }
 
+    private static void addStorages(TileEntity tileEntity, FinderState state) {
+        IInventory wrapped = StorageAdapters.wrapKnownStorage(tileEntity, state.seenDrawers);
+        if (wrapped != null) {
+            state.add(wrapped);
+            return;
+        }
+        if (StorageAdapters.isKnownStorage(tileEntity)) {
+            return;
+        }
+        if (!(tileEntity instanceof IInventory)) {
+            return;
+        }
+        IInventory inventory = (IInventory) tileEntity;
+        IInventory shared = StorageAdapters.sharedStorage(inventory);
+        state.add(shared == null ? inventory : shared);
+    }
+
     static boolean isStorageInventory(TileEntity tileEntity) {
-        return tileEntity instanceof IInventory && !(tileEntity instanceof ISidedInventory);
+        if (tileEntity == null) {
+            return false;
+        }
+        if (tileEntity instanceof IInventory && !(tileEntity instanceof ISidedInventory)) {
+            return true;
+        }
+        return StorageAdapters.isKnownStorage(tileEntity);
+    }
+
+    private static final class FinderState {
+
+        private final List<IInventory> result;
+        private final IdentityHashMap<IInventory, Boolean> inventories = new IdentityHashMap<IInventory, Boolean>();
+        private final IdentityHashMap<Object, Boolean> storageIdentities = new IdentityHashMap<Object, Boolean>();
+        private final IdentityHashMap<ItemStack, Boolean> stackReferences = new IdentityHashMap<ItemStack, Boolean>();
+        private final Set<Object> seenDrawers = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+
+        private FinderState(List<IInventory> result) {
+            this.result = result;
+        }
+
+        private void add(IInventory inventory) {
+            if (inventory == null) {
+                return;
+            }
+            if (inventory instanceof BulkStorage) {
+                if (inventories.containsKey(inventory)) {
+                    return;
+                }
+                Object identity = ((BulkStorage) inventory).getStorageIdentity();
+                if (identity != null && storageIdentities.containsKey(identity)) {
+                    return;
+                }
+                inventories.put(inventory, Boolean.TRUE);
+                if (identity != null) {
+                    storageIdentities.put(identity, Boolean.TRUE);
+                }
+                result.add(inventory);
+                return;
+            }
+            if (inventories.containsKey(inventory)) {
+                return;
+            }
+            int size = inventory.getSizeInventory();
+            ArrayList<ItemStack> references = new ArrayList<ItemStack>(size);
+            for (int slot = 0; slot < size; slot++) {
+                ItemStack stack = inventory.getStackInSlot(slot);
+                if (stack == null) {
+                    continue;
+                }
+                if (stackReferences.containsKey(stack)) {
+                    return;
+                }
+                references.add(stack);
+            }
+            inventories.put(inventory, Boolean.TRUE);
+            for (ItemStack stack : references) {
+                stackReferences.put(stack, Boolean.TRUE);
+            }
+            result.add(inventory);
+        }
     }
 
     private static AdjacentChest findAdjacentChest(StorageWorld world, int chestType, int x, int y, int z,
