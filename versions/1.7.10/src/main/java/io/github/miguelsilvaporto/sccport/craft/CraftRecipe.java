@@ -21,6 +21,10 @@ public final class CraftRecipe {
     private final List<ItemStack> leftovers;
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients) {
+        this(output, ingredients, null);
+    }
+
+    private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers) {
         if (!ToolLogic.isValid(output)) {
             throw new IllegalArgumentException("recipe output must be a non-empty item stack");
         }
@@ -36,7 +40,23 @@ public final class CraftRecipe {
         }
         this.output = output.copy();
         this.ingredients = Collections.unmodifiableList(ingredientCopies);
-        this.leftovers = Collections.unmodifiableList(findLeftovers(ingredientCopies));
+        if (storedLeftovers == null) {
+            this.leftovers = Collections.unmodifiableList(findLeftovers(ingredientCopies));
+        } else {
+            List<ItemStack> copies = new ArrayList<ItemStack>(storedLeftovers.size());
+            for (ItemStack stack : storedLeftovers) {
+                if (!ToolLogic.isValid(stack)) {
+                    throw new IllegalArgumentException("leftover must be a non-empty item stack");
+                }
+                copies.add(stack.copy());
+            }
+            this.leftovers = Collections.unmodifiableList(copies);
+        }
+    }
+
+    /** Rebuilds a cached recipe without recomputing its leftovers again. */
+    static CraftRecipe restore(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers) {
+        return new CraftRecipe(output, ingredients, leftovers == null ? Collections.<ItemStack>emptyList() : leftovers);
     }
 
     public static CraftRecipe of(ItemStack output, Ingredient... ingredients) {

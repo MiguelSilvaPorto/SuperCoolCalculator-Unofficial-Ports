@@ -173,46 +173,25 @@ public final class CraftExecutor {
     }
 
     private static boolean extractAll(List<IInventory> inventories, ItemKey key, long amount) {
-        long remaining = amount;
-        while (remaining > 0L) {
-            ItemStack prototype = key.toStack(1);
-            int maxStack = prototype.getMaxStackSize();
-            if (maxStack <= 0) {
-                return false;
-            }
-            int wanted = (int) Math.min(remaining, (long) maxStack);
-            prototype.stackSize = wanted;
-            ItemStack extracted = StorageLogic.extract(inventories, prototype, wanted, false);
-            long taken = extracted == null ? 0L : extracted.stackSize;
-            if (taken <= 0L) {
-                return false;
-            }
-            remaining -= taken;
-            if (taken < wanted) {
-                return false;
-            }
+        if (amount <= 0L) {
+            return true;
         }
-        return true;
+        ItemStack prototype = key.toStack(1);
+        if (prototype.getMaxStackSize() <= 0) {
+            return false;
+        }
+        return StorageLogic.extractBulk(inventories, prototype, amount, false) == amount;
     }
 
     private static boolean insertAll(List<IInventory> inventories, ItemKey key, long amount) {
-        long remaining = amount;
-        while (remaining > 0L) {
-            ItemStack prototype = key.toStack(1);
-            int maxStack = prototype.getMaxStackSize();
-            if (maxStack <= 0) {
-                return false;
-            }
-            int chunk = (int) Math.min(remaining, 1000000L);
-            prototype.stackSize = chunk;
-            ItemStack leftover = StorageLogic.insert(inventories, prototype, false);
-            long inserted = chunk - (leftover == null ? 0L : leftover.stackSize);
-            if (inserted <= 0L || inserted < chunk) {
-                return false;
-            }
-            remaining -= inserted;
+        if (amount <= 0L) {
+            return true;
         }
-        return true;
+        ItemStack prototype = key.toStack(1);
+        if (prototype.getMaxStackSize() <= 0) {
+            return false;
+        }
+        return StorageLogic.insertBulk(inventories, prototype, amount, false) == amount;
     }
 
     private static String describe(ItemKey key) {

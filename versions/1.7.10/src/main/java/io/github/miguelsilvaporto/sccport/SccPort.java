@@ -1,5 +1,7 @@
 package io.github.miguelsilvaporto.sccport;
 
+import java.io.File;
+
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
@@ -9,10 +11,12 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageHub;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageHub;
+import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 
 /** Unofficial 1.7.10 port of Super Cool Calculator by XxRonaldxX, based on version 1.7.3. */
 @Mod(modid = SccPort.MODID, version = Tags.VERSION, name = SccPort.NAME, acceptedMinecraftVersions = "[1.7.10]")
@@ -24,9 +28,11 @@ public class SccPort {
 
     public static BlockStorageHub storageHub;
     public static CreativeTabs tabStorage;
+    private File configDirectory;
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        configDirectory = event.getModConfigurationDirectory();
         LOG.info("{} {} loaded", NAME, Tags.VERSION);
 
         storageHub = new BlockStorageHub();
@@ -43,5 +49,12 @@ public class SccPort {
 
         GameRegistry
             .addRecipe(new ItemStack(storageHub), "###", "#C#", "###", '#', Blocks.cobblestone, 'C', Blocks.chest);
+    }
+
+    @Mod.EventHandler
+    public void postInit(FMLPostInitializationEvent event) {
+        File cache = configDirectory == null ? new File("scc_unofficial_recipes.cache")
+            : new File(configDirectory, "scc_unofficial_recipes.cache");
+        RecipePreparer.startOnce(cache);
     }
 }

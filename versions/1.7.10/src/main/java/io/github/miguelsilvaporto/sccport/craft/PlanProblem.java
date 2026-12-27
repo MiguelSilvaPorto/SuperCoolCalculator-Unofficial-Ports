@@ -8,5 +8,7 @@ public enum PlanProblem {
     STEP_LIMIT,
     VISITED_LIMIT,
     ARITHMETIC_OVERFLOW,
-    RECIPE_LOOP
+    RECIPE_LOOP,
+    /** Recipes are still being prepared; the order can be retried once ready. */
+    RECIPES_NOT_READY
 }

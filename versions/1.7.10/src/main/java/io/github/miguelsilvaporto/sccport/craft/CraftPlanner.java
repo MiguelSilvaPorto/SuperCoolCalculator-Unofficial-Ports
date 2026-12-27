@@ -66,6 +66,14 @@ public final class CraftPlanner {
         if (targetKey == null) {
             throw new IllegalArgumentException("target has no item key");
         }
+        if (!source.isReady()) {
+            return impossible(
+                targetKey,
+                amount,
+                PlanProblem.RECIPES_NOT_READY,
+                Collections.<ItemKey, Long>emptyMap(),
+                Collections.<FluidKey, Long>emptyMap());
+        }
         List<ItemKey> preferred = new ArrayList<ItemKey>();
         if (preferredItems != null) {
             for (ItemKey key : preferredItems) {
