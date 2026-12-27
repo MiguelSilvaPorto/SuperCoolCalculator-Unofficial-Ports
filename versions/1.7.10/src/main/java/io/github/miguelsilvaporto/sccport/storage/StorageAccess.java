@@ -288,7 +288,7 @@ public final class StorageAccess {
             this.key = key;
         }
 
-        BulkStorage bulk() {
+        public BulkStorage bulk() {
             return bulk;
         }
 

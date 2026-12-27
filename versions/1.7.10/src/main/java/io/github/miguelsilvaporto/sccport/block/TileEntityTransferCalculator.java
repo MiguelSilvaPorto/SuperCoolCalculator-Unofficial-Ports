@@ -1,0 +1,509 @@
+/*
+ * Tile entity of the Transfer Calculator, adapted from Super Cool Calculator 1.7.3 (MIT,
+ * XxRonaldxX), de/scc/calculator/network/TransferCalculatorBlockEntity.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt for the original files.
+ */
+package io.github.miguelsilvaporto.sccport.block;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockChest;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.InventoryLargeChest;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
+import net.minecraftforge.common.util.ForgeDirection;
+
+import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.storage.StorageAccess;
+import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
+import io.github.miguelsilvaporto.sccport.transfer.TransferMode;
+import io.github.miguelsilvaporto.sccport.transfer.TransferSettings;
+import io.github.miguelsilvaporto.sccport.transfer.TransferTier;
+import io.github.miguelsilvaporto.sccport.transfer.TransferWorker;
+
+/**
+ * Tile entity of one Transfer Calculator. Settings live in NBT under the original's keys
+ * (mode, sides, redstone, blacklist, craftExports, orderLoud, energy, filters, state); all item
+ * movement runs on the server through {@link TransferWorker} and the pure {@code TransferEngine},
+ * and never loads a chunk.
+ */
+public class TileEntityTransferCalculator extends TileEntity implements TransferWorker.Host {
+
+    private static final int[][] HORIZONTAL = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+
+    private final TransferSettings settings = new TransferSettings();
+    private final TransferWorker worker = new TransferWorker(settings, TransferTier.BASIC);
+    private SccTier tier = SccTier.BASIC;
+    private int syncRevision;
+    private NetworkView cachedView;
+    private List<IInventory> cachedNetwork;
+    private TransferMode cachedMode;
+
+    public TileEntityTransferCalculator() {
+        this(SccTier.BASIC);
+    }
+
+    public TileEntityTransferCalculator(SccTier tier) {
+        setTier(tier);
+    }
+
+    public static TransferTier transferTier(SccTier tier) {
+        TransferTier mapped = tier == null ? null : TransferTier.byId(tier.id());
+        return mapped == null ? TransferTier.BASIC : mapped;
+    }
+
+    public TransferSettings settings() {
+        return settings;
+    }
+
+    public TransferWorker worker() {
+        return worker;
+    }
+
+    public SccTier tier() {
+        return tier;
+    }
+
+    public void setTier(SccTier value) {
+        if (value == null) {
+            return;
+        }
+        tier = value;
+        worker.setTier(transferTier(value));
+    }
+
+    public int syncRevision() {
+        return syncRevision;
+    }
+
+    public String status() {
+        return worker.status();
+    }
+
+    public int batch() {
+        return worker.batch();
+    }
+
+    public int facing() {
+        if (worldObj == null) {
+            return ForgeDirection.NORTH.ordinal();
+        }
+        return BlockTransferCalculator.facingOf(worldObj.getBlockMetadata(xCoord, yCoord, zCoord));
+    }
+
+    public int targetX() {
+        ForgeDirection direction = ForgeDirection.getOrientation(facing());
+        return xCoord + direction.offsetX;
+    }
+
+    public int targetY() {
+        ForgeDirection direction = ForgeDirection.getOrientation(facing());
+        return yCoord + direction.offsetY;
+    }
+
+    public int targetZ() {
+        ForgeDirection direction = ForgeDirection.getOrientation(facing());
+        return zCoord + direction.offsetZ;
+    }
+
+    public boolean sideUsesList(int list) {
+        for (int kind = 0; kind < 3; kind++) {
+            if (settings.sides()
+                .manual(kind)) {
+                for (int face = 0; face < 6; face++) {
+                    boolean used = list == 1 ? settings.sides()
+                        .input(kind, face)
+                        : settings.sides()
+                            .output(kind, face);
+                    if (used) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean listUsed(TransferSettings settings, int list) {
+        if (settings == null) {
+            return false;
+        }
+        for (int kind = 0; kind < 3; kind++) {
+            if (settings.sides()
+                .manual(kind)) {
+                for (int face = 0; face < 6; face++) {
+                    boolean used = list == 1 ? settings.sides()
+                        .input(kind, face)
+                        : settings.sides()
+                            .output(kind, face);
+                    if (used) {
+                        return true;
+                    }
+                }
+            }
+        }
+        int mode = settings.mode()
+            .id();
+        return mode == 2 || (list == 1) == (mode == 1);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Tick and the worker's host interface
+    // ---------------------------------------------------------------------------------------------
+
+    @Override
+    public void updateEntity() {
+        if (worldObj == null || worldObj.isRemote) {
+            return;
+        }
+        try {
+            Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
+            if (!(block instanceof BlockTransferCalculator)) {
+                return;
+            }
+            worker.tick(this);
+        } catch (Throwable ignored) {
+            // A foreign container must never stop the server tick.
+        }
+    }
+
+    @Override
+    public int touchedFace() {
+        return ForgeDirection.getOrientation(facing())
+            .getOpposite()
+            .ordinal();
+    }
+
+    @Override
+    public boolean powered() {
+        return worldObj != null && worldObj.isBlockIndirectlyGettingPowered(xCoord, yCoord, zCoord);
+    }
+
+    @Override
+    public IInventory containerInFront() {
+        if (worldObj == null) {
+            return null;
+        }
+        int tx = targetX();
+        int ty = targetY();
+        int tz = targetZ();
+        if (!worldObj.blockExists(xCoord, yCoord, zCoord) || !worldObj.blockExists(tx, ty, tz)) {
+            return null;
+        }
+        try {
+            Block block = worldObj.getBlock(tx, ty, tz);
+            if (block == null) {
+                return null;
+            }
+            TileEntity tile = worldObj.getTileEntity(tx, ty, tz);
+            if (tile == null) {
+                return null;
+            }
+            if (tile instanceof TileEntityChest && block instanceof BlockChest) {
+                return chestContainer(tx, ty, tz, (TileEntityChest) tile, (BlockChest) block);
+            }
+            if (tile instanceof IInventory) {
+                return (IInventory) tile;
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    private IInventory chestContainer(int tx, int ty, int tz, TileEntityChest chest, BlockChest block) {
+        int type = block.field_149956_a;
+        for (int[] offset : HORIZONTAL) {
+            int nx = tx + offset[0];
+            int nz = tz + offset[1];
+            if (!worldObj.blockExists(nx, ty, nz)) {
+                continue;
+            }
+            Block neighbour = worldObj.getBlock(nx, ty, nz);
+            if (!(neighbour instanceof BlockChest) || ((BlockChest) neighbour).field_149956_a != type) {
+                continue;
+            }
+            TileEntity otherTile = worldObj.getTileEntity(nx, ty, nz);
+            if (!(otherTile instanceof TileEntityChest) || otherTile == chest) {
+                continue;
+            }
+            TileEntityChest other = (TileEntityChest) otherTile;
+            boolean otherFirst = offset[0] + offset[1] < 0;
+            TileEntityChest first = otherFirst ? other : chest;
+            TileEntityChest second = otherFirst ? chest : other;
+            return new InventoryLargeChest("container.chestDouble", first, second);
+        }
+        return chest;
+    }
+
+    @Override
+    public List<IInventory> networkInventories() {
+        if (worldObj == null) {
+            return null;
+        }
+        NetworkView view;
+        try {
+            view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
+        } catch (Throwable ignored) {
+            return null;
+        }
+        if (view == null) {
+            return null;
+        }
+        if (view == cachedView && cachedNetwork != null && cachedMode == settings.mode()) {
+            return cachedNetwork;
+        }
+        cachedView = view;
+        cachedMode = settings.mode();
+        cachedNetwork = buildNetwork(view);
+        return cachedNetwork;
+    }
+
+    private List<IInventory> buildNetwork(NetworkView view) {
+        if (view.storages()
+            .isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<ConnectorRef> ordered = settings.mode() == TransferMode.EXPORT ? view.takeOrder() : view.storages();
+        Set<StorageAccess.StorageKey> seen = new HashSet<StorageAccess.StorageKey>();
+        Object containerIdentity = containerStorageIdentity();
+        List<IInventory> result = new ArrayList<IInventory>();
+        int tx = targetX();
+        int ty = targetY();
+        int tz = targetZ();
+        for (ConnectorRef connector : ordered) {
+            if (connector == null || !connector.alive()) {
+                continue;
+            }
+            if (connector.targetX() == tx && connector.targetY() == ty && connector.targetZ() == tz) {
+                continue;
+            }
+            StorageAccess.Storage storage;
+            try {
+                storage = connector.storage();
+            } catch (Throwable ignored) {
+                storage = null;
+            }
+            if (storage == null) {
+                continue;
+            }
+            StorageAccess.StorageKey key = storage.key();
+            if (key != null && !seen.add(key)) {
+                continue;
+            }
+            if (containerIdentity != null && storage.bulk() != null
+                && storage.bulk()
+                    .getStorageIdentity() == containerIdentity) {
+                continue;
+            }
+            result.add(new ConnectorInventory(connector));
+        }
+        return result;
+    }
+
+    private Object containerStorageIdentity() {
+        if (worldObj == null || !worldObj.blockExists(targetX(), targetY(), targetZ())) {
+            return null;
+        }
+        try {
+            StorageAccess.Storage storage = StorageAccess
+                .at(new WorldStorageWorld(worldObj), targetX(), targetY(), targetZ(), touchedFace());
+            if (storage == null || storage.bulk() == null) {
+                return null;
+            }
+            return storage.bulk()
+                .getStorageIdentity();
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    @Override
+    public void statusChanged(String status) {
+        syncRevision++;
+        markDirty();
+    }
+
+    @Override
+    public void activeChanged(boolean active) {
+        if (worldObj != null && !worldObj.isRemote) {
+            BlockTransferCalculator.setActive(worldObj, xCoord, yCoord, zCoord, active);
+        }
+    }
+
+    public void wake() {
+        worker.wake();
+    }
+
+    /** Called after any setting changed from the window so the next tick runs and the window syncs. */
+    public void markSettingsChanged() {
+        worker.wake();
+        worker.clearStatus();
+        cachedNetwork = null;
+        cachedView = null;
+        syncRevision++;
+        markDirty();
+    }
+
+    public boolean addFilter(int page, ItemStack stack) {
+        if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
+            return false;
+        }
+        io.github.miguelsilvaporto.sccport.transfer.FilterList list = page == 1 ? settings.exportList()
+            : settings.importList();
+        for (int slot = 0; slot < 27; slot++) {
+            if (list.getFilter(slot) == null) {
+                if (list.setFilter(slot, stack)) {
+                    markSettingsChanged();
+                    return true;
+                }
+                return false;
+            }
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // NBT, syncing and block lifecycle
+    // ---------------------------------------------------------------------------------------------
+
+    public void readSettingsFromStack(ItemStack stack) {
+        ItemTransferCalculator.readSettings(stack, settings);
+        worker.engine()
+            .resetCursors();
+        worker.clearStatus();
+        cachedNetwork = null;
+        cachedView = null;
+        syncRevision++;
+        markDirty();
+    }
+
+    public void writeState(NBTTagCompound tag) {
+        if (tag == null) {
+            return;
+        }
+        worker.writeState(tag);
+    }
+
+    public void readState(NBTTagCompound tag) {
+        worker.readState(tag);
+        cachedNetwork = null;
+        cachedView = null;
+        syncRevision++;
+    }
+
+    /** Tag sent to the open window: all settings, state, tier, facing and the block in front. */
+    public NBTTagCompound syncTag() {
+        NBTTagCompound tag = new NBTTagCompound();
+        worker.writeState(tag);
+        tag.setString("tier", tier.id());
+        tag.setInteger("facing", facing());
+        tag.setString("targetBlock", targetBlockName());
+        tag.setInteger("revision", syncRevision);
+        return tag;
+    }
+
+    public String targetBlockName() {
+        if (worldObj == null) {
+            return "";
+        }
+        int tx = targetX();
+        int ty = targetY();
+        int tz = targetZ();
+        try {
+            if (!worldObj.blockExists(tx, ty, tz)) {
+                return "";
+            }
+            Block block = worldObj.getBlock(tx, ty, tz);
+            if (block == null || block.getMaterial() == net.minecraft.block.material.Material.air) {
+                return "";
+            }
+            String name = Block.blockRegistry.getNameForObject(block);
+            return name == null ? "" : name;
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    @Override
+    public void readFromNBT(NBTTagCompound tag) {
+        super.readFromNBT(tag);
+        readState(tag);
+    }
+
+    @Override
+    public void writeToNBT(NBTTagCompound tag) {
+        super.writeToNBT(tag);
+        writeState(tag);
+    }
+
+    @Override
+    public net.minecraft.network.Packet getDescriptionPacket() {
+        NBTTagCompound tag = new NBTTagCompound();
+        writeState(tag);
+        tag.setString("tier", tier.id());
+        tag.setInteger("facing", facing());
+        tag.setString("targetBlock", targetBlockName());
+        return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, tag);
+    }
+
+    @Override
+    public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity pkt) {
+        if (pkt == null) {
+            return;
+        }
+        readState(pkt.func_148857_g());
+        if (worldObj != null && worldObj.isRemote) {
+            worldObj
+                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
+        }
+    }
+
+    @Override
+    public void validate() {
+        super.validate();
+        if (worldObj == null) {
+            return;
+        }
+        Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
+        if (block instanceof BlockTransferCalculator) {
+            setTier(((BlockTransferCalculator) block).tier());
+            if (worldObj.blockExists(xCoord, yCoord, zCoord)) {
+                worker.syncActive(BlockTransferCalculator.isActive(worldObj.getBlockMetadata(xCoord, yCoord, zCoord)));
+            }
+            if (!worldObj.isRemote) {
+                worker.staggerAt(xCoord, yCoord, zCoord);
+                NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
+            }
+        }
+    }
+
+    @Override
+    public void invalidate() {
+        super.invalidate();
+        if (worldObj != null && !worldObj.isRemote) {
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
+        }
+    }
+
+    @Override
+    public void onChunkUnload() {
+        super.onChunkUnload();
+        if (worldObj != null && !worldObj.isRemote) {
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
+        }
+    }
+}
