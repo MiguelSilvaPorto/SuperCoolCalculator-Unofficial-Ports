@@ -163,17 +163,6 @@ final class RecipeSnapshot {
     }
 
     private static RawRecipe captureRecipe(IRecipe recipe, String className, ItemNames names, CapturedOres ores) {
-        if (OptionalRecipeKinds.isKnownUnsafe(className)) {
-            return new RawRecipe(
-                recipe,
-                RawRecipe.Kind.UNSUPPORTED,
-                -1,
-                -1,
-                Collections.<RawInput>emptyList(),
-                null,
-                className,
-                Collections.<String>emptyList());
-        }
         StackData output = StackData.capture(recipe.getRecipeOutput(), names);
         if (OptionalRecipeKinds.isOptional(className)) {
             RawRecipe optional = OptionalRecipeKinds.capture(recipe, className, output, names, ores);

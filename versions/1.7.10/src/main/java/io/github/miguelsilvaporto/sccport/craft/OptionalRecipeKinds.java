@@ -24,7 +24,6 @@ final class OptionalRecipeKinds {
     static final String AE_SHAPELESS = "appeng.recipes.game.ShapelessRecipe";
     static final String SHAPELESS_UNIVERSAL = "com.dreammaster.recipes.ShapelessUniversalRecipe";
     static final String SHULKER_NBT = "com.dreammaster.scripts.ScriptEFR$ShulkerNBTRecipe";
-    static final String SHAPED_UNIVERSAL = "com.dreammaster.recipes.ShapedUniversalRecipe";
 
     private OptionalRecipeKinds() {}
 
@@ -32,10 +31,6 @@ final class OptionalRecipeKinds {
         return AE_SHAPED.equals(className) || AE_SHAPELESS.equals(className)
             || SHAPELESS_UNIVERSAL.equals(className)
             || SHULKER_NBT.equals(className);
-    }
-
-    static boolean isKnownUnsafe(String className) {
-        return SHAPED_UNIVERSAL.equals(className);
     }
 
     /**

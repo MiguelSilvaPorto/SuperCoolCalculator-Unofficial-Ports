@@ -22,7 +22,7 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 public final class RecipeCache implements RecipeSource {
 
     /** Format version is part of both the content fingerprint and the cache file header. */
-    static final int FORMAT_VERSION = 1;
+    static final int FORMAT_VERSION = 2;
 
     private static final Logger DEFAULT_LOGGER = LogManager.getLogger("scc_unofficial");
 

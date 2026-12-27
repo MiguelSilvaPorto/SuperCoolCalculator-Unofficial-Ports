@@ -17,6 +17,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import org.junit.jupiter.api.Test;
 
 import com.dreammaster.recipes.CustomItem;
+import com.dreammaster.recipes.ShapedUniversalRecipe;
 import com.dreammaster.recipes.ShapelessUniversalRecipe;
 import com.dreammaster.scripts.ScriptEFR;
 
@@ -44,6 +45,38 @@ class OptionalRecipeKindsTest {
         public ItemStack[] getItemStackSet() {
             throw new IllegalStateException("ingredient not baked");
         }
+    }
+
+    /** 4,509 recipes of GTNH 2.9.3 are of this kind; a version that left them all out passed every other test. */
+    @Test
+    void readsTheShapedUniversalRecipesOfGtnhWithTheirRealInputs() {
+        RecipeCacheTestSupport.Names names = new RecipeCacheTestSupport.Names();
+        Item plate = names.item("test:plate");
+        Item wire = names.item("test:wire");
+        Item placeholder = names.item("test:placeholder");
+        Item machine = names.item("test:machine");
+        List<IRecipe> recipes = new ArrayList<IRecipe>();
+        recipes.add(
+            new ShapedUniversalRecipe(
+                stack(machine, 1),
+                placeholder,
+                stack(plate, 1),
+                stack(wire, 1),
+                stack(plate, 1)));
+        RecipeCache cache = RecipeCache
+            .prepareInMemory(RecipeSnapshot.read(recipes, names, new RecipeCacheTestSupport.FakeOres()), names);
+        assertEquals(1, cache.getUsableRecipeCount());
+        List<CraftRecipe> found = cache.recipesFor(ItemKey.of(stack(machine, 1)));
+        assertEquals(1, found.size());
+        List<Item> used = new ArrayList<Item>();
+        for (Ingredient ingredient : found.get(0)
+            .getIngredients()) {
+            used.add(
+                ingredient.getAccepted()
+                    .get(0)
+                    .getItem());
+        }
+        assertEquals(java.util.Arrays.asList(plate, wire, plate), used);
     }
 
     @Test
