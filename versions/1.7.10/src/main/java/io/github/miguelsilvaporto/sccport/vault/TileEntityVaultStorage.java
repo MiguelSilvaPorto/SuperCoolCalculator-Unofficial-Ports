@@ -134,7 +134,9 @@ public abstract class TileEntityVaultStorage extends TileEntity {
 
     /** Recomputes the fill level metadata (0..4) if the block is placed and it changed. */
     protected void updateFillMetadata() {
-        if (worldObj == null || worldObj.isRemote) {
+        // While its chunk is still being loaded the block may not be asked for: that would load the chunk again,
+        // without end.
+        if (worldObj == null || worldObj.isRemote || !worldObj.blockExists(xCoord, yCoord, zCoord)) {
             return;
         }
         if (!(worldObj.getBlock(xCoord, yCoord, zCoord) instanceof BlockVaultStorage)) {
@@ -219,6 +221,8 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     }
 
     protected void writeState(NBTTagCompound tag, boolean includeStore) {
+        // the block cannot be asked while the chunk loads
+        tag.setString("tier", tier().id());
         NBTTagCompound stateTag = new NBTTagCompound();
         state.save(stateTag);
         tag.setTag("Connector", stateTag);
@@ -231,6 +235,12 @@ public abstract class TileEntityVaultStorage extends TileEntity {
 
     protected void readState(NBTTagCompound tag) {
         state.load(tag.getCompoundTag("Connector"));
+        for (StorageTier saved : StorageTier.values()) {
+            if (saved.id()
+                .equals(tag.getString("tier"))) {
+                tierHint = saved;
+            }
+        }
         if (tag.hasKey("fillUsed")) {
             fillUsed = tag.getLong("fillUsed");
         }

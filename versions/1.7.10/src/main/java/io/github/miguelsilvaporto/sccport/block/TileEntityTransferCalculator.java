@@ -47,6 +47,7 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
     private final TransferSettings settings = new TransferSettings();
     private final TransferWorker worker = new TransferWorker(settings, TransferTier.BASIC);
     private SccTier tier = SccTier.BASIC;
+    private boolean joined;
     private int syncRevision;
     private NetworkView cachedView;
     private List<IInventory> cachedNetwork;
@@ -166,6 +167,9 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
 
     @Override
     public void updateEntity() {
+        if (worldObj != null && !joined) {
+            join();
+        }
         if (worldObj == null || worldObj.isRemote) {
             return;
         }
@@ -475,19 +479,29 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
     @Override
     public void validate() {
         super.validate();
+        joined = false;
         if (worldObj == null) {
             return;
         }
+        if (!worldObj.isRemote) {
+            worker.staggerAt(xCoord, yCoord, zCoord);
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
+        }
+        join();
+    }
+
+    /**
+     * Learns from the block; put off while its chunk is still loading, asking then would load the chunk without end.
+     */
+    private void join() {
+        if (!worldObj.blockExists(xCoord, yCoord, zCoord)) {
+            return;
+        }
+        joined = true;
         Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
         if (block instanceof BlockTransferCalculator) {
             setTier(((BlockTransferCalculator) block).tier());
-            if (worldObj.blockExists(xCoord, yCoord, zCoord)) {
-                worker.syncActive(BlockTransferCalculator.isActive(worldObj.getBlockMetadata(xCoord, yCoord, zCoord)));
-            }
-            if (!worldObj.isRemote) {
-                worker.staggerAt(xCoord, yCoord, zCoord);
-                NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
-            }
+            worker.syncActive(BlockTransferCalculator.isActive(worldObj.getBlockMetadata(xCoord, yCoord, zCoord)));
         }
     }
 
