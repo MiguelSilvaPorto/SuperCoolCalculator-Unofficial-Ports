@@ -34,6 +34,16 @@ Crafter shows nothing on the crafter. The original checks both hands in 1.20.1
 (`InteractionHand.MAIN_HAND` and `OFF_HAND`); 1.7.10 has no off hand, so the port
 checks the one held stack (`EntityPlayer.getCurrentEquippedItem()`).
 
+The original guide screen names the same rule in two texts: `scc.guide.forge.preview`
+("Hold a frame or a pylon near the core: ghost blocks show where parts are still
+missing.") and `scc.guide.autocraft.multicrafter` ("Building a multiblock: hold a
+Crafter Lattice, a Crafter Spire or the core near the core block and the missing parts
+show as ghosts. Cables connect to any lattice of a finished crafter. The window lists
+the running jobs and says what is missing."). The port has no guide screen; its
+crosshair hint reuses the original in-game texts that do fit (`scc.gui.greatcrafter.build`
+and the Star Forge / Sky Harvester incomplete state keys) plus the port's
+`scc.hud.structure.missing` line for the counts.
+
 ### 1.2 Which item is held, which distance, which parts
 
 All distance checks use the squared Euclidean distance from the player's feet
