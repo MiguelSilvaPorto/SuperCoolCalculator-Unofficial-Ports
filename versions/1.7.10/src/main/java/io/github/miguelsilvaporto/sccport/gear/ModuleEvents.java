@@ -1,10 +1,14 @@
 package io.github.miguelsilvaporto.sccport.gear;
 
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttribute;
@@ -16,12 +20,19 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingEvent.LivingJumpEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerChangedDimensionEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
@@ -33,6 +44,8 @@ public class ModuleEvents {
 
     private static final UUID VITALITY_ID = UUID.fromString("0e4e8e2a-1c3f-4f1e-8d5a-000000000001");
     private static final UUID SPEED_ID = UUID.fromString("0e4e8e2a-1c3f-4f1e-8d5a-000000000002");
+    private static final Map<UUID, Float> STEP_BASE = new HashMap<UUID, Float>();
+    private static final Map<EntityLivingBase, GearLooting.Boost> LOOTING_BOOSTS = new IdentityHashMap<EntityLivingBase, GearLooting.Boost>();
 
     public static ItemStack worn(EntityPlayer player, StellarModule module) {
         if (player == null || module == null) {
@@ -58,6 +71,7 @@ public class ModuleEvents {
             return;
         }
         waterWalk(event.player);
+        stepAssist(event.player);
     }
 
     @SubscribeEvent
@@ -66,13 +80,20 @@ public class ModuleEvents {
             return;
         }
         EntityPlayer player = event.player;
-        if (player.worldObj.isRemote || !player.isEntityAlive()) {
+        if (player.worldObj == null || player.worldObj.isRemote) {
+            return;
+        }
+        flushLooting();
+        if (!player.isEntityAlive()) {
+            clearAttributes(player);
             return;
         }
         int ticks = player.ticksExisted;
         breath(player, ticks);
+        // Attributes are cheap to check every tick; this removes them at once when the piece is
+        // taken off or runs out of energy instead of waiting for the next 10-tick pass.
+        attributes(player);
         if (ticks % 10 == 0) {
-            attributes(player);
             cleanse(player);
             light(player);
         }
@@ -83,6 +104,9 @@ public class ModuleEvents {
     }
 
     static void attributes(EntityPlayer player) {
+        if (player == null) {
+            return;
+        }
         int vitality = wornLevel(player, StellarModule.VITALITY);
         setAttribute(player, SharedMonsterAttributes.maxHealth, VITALITY_ID, "scc_vitality", vitality * 4.0D, 0);
         if (player.getHealth() > player.getMaxHealth()) {
@@ -90,6 +114,48 @@ public class ModuleEvents {
         }
         int speed = wornLevel(player, StellarModule.SPEED);
         setAttribute(player, SharedMonsterAttributes.movementSpeed, SPEED_ID, "scc_speed", speed * 0.15D, 1);
+    }
+
+    /** Removes every attribute and step-height change this class can apply. */
+    static void clearAttributes(EntityPlayer player) {
+        if (player == null) {
+            return;
+        }
+        setAttribute(player, SharedMonsterAttributes.maxHealth, VITALITY_ID, "scc_vitality", 0.0D, 0);
+        setAttribute(player, SharedMonsterAttributes.movementSpeed, SPEED_ID, "scc_speed", 0.0D, 1);
+        setStepHeight(player, false);
+        if (player.getHealth() > player.getMaxHealth()) {
+            player.setHealth(player.getMaxHealth());
+        }
+    }
+
+    static void stepAssist(EntityPlayer player) {
+        if (player == null || player.worldObj == null) {
+            return;
+        }
+        boolean active = wornLevel(player, StellarModule.STEP_ASSIST) > 0 && !player.isSneaking();
+        setStepHeight(player, active);
+    }
+
+    private static void setStepHeight(EntityPlayer player, boolean active) {
+        UUID id = player.getUniqueID();
+        if (active) {
+            if (id != null && !STEP_BASE.containsKey(id)) {
+                STEP_BASE.put(id, Float.valueOf(player.stepHeight));
+            }
+            if (player.stepHeight < 1.0F) {
+                player.stepHeight = 1.0F;
+            }
+        } else if (id != null) {
+            Float base = STEP_BASE.remove(id);
+            if (base != null) {
+                player.stepHeight = base.floatValue();
+            } else if (player.stepHeight == 1.0F) {
+                player.stepHeight = player instanceof EntityPlayerMP ? 0.0F : 0.5F;
+            }
+        } else if (player.stepHeight == 1.0F) {
+            player.stepHeight = player instanceof EntityPlayerMP ? 0.0F : 0.5F;
+        }
     }
 
     private static void setAttribute(EntityPlayer player, IAttribute attribute, UUID id, String name, double amount,
@@ -172,7 +238,7 @@ public class ModuleEvents {
         }
     }
 
-    private static void regeneration(EntityPlayer player, int ticks) {
+    static void regeneration(EntityPlayer player, int ticks) {
         if (ticks % 20 != 0) {
             return;
         }
@@ -380,6 +446,117 @@ public class ModuleEvents {
             world.setBlock(spot.x, spot.y, spot.z, Gear.STARLIGHT, 0, 3);
             world.spawnParticle("portal", spot.x + 0.5D, spot.y + 0.5D, spot.z + 0.5D, 0.0D, 0.0D, 0.0D);
         }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedIn(PlayerLoggedInEvent event) {
+        if (event.player instanceof EntityPlayerMP) {
+            clearAttributes(event.player);
+            attributes(event.player);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedOut(PlayerLoggedOutEvent event) {
+        if (event.player != null) {
+            clearAttributes(event.player);
+        }
+        flushLooting();
+    }
+
+    @SubscribeEvent
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        if (event.player instanceof EntityPlayerMP) {
+            clearAttributes(event.player);
+            attributes(event.player);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerChangedDimension(PlayerChangedDimensionEvent event) {
+        if (event.player instanceof EntityPlayerMP) {
+            clearAttributes(event.player);
+            attributes(event.player);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerClone(PlayerEvent.Clone event) {
+        if (event.original != null) {
+            clearAttributes(event.original);
+        }
+        if (event.entityPlayer != null) {
+            clearAttributes(event.entityPlayer);
+            if (event.entityPlayer instanceof EntityPlayerMP) {
+                attributes(event.entityPlayer);
+            }
+        }
+    }
+
+    /**
+     * Raises vanilla Looting on the killer's held blade or bow before EntityLivingBase.onDeath
+     * rolls the drops, exactly where the original item hook would have been asked.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onLivingDeath(LivingDeathEvent event) {
+        if (event == null || event.source == null || event.entityLiving == null) {
+            return;
+        }
+        if (event.entityLiving instanceof EntityPlayer) {
+            clearAttributes((EntityPlayer) event.entityLiving);
+            return;
+        }
+        Entity entity = event.source.getEntity();
+        if (!(entity instanceof EntityPlayer)) {
+            return;
+        }
+        EntityPlayer player = (EntityPlayer) entity;
+        if (player.worldObj == null || player.worldObj.isRemote) {
+            return;
+        }
+        ItemStack stack = player.getCurrentEquippedItem();
+        if (stack == null) {
+            return;
+        }
+        GearEffect bonus;
+        if (stack.getItem() instanceof StellarBladeItem) {
+            bonus = GearEffect.RED_HARVEST;
+        } else if (stack.getItem() instanceof StellarBowItem) {
+            bonus = GearEffect.EMBER_SHOT;
+        } else {
+            return;
+        }
+        int desired = GearLooting.desired(stack, bonus);
+        GearLooting.Boost old = LOOTING_BOOSTS.remove(event.entityLiving);
+        if (old != null) {
+            GearLooting.restore(old);
+        }
+        GearLooting.Boost boost = GearLooting.raise(stack, desired);
+        if (boost != null) {
+            LOOTING_BOOSTS.put(event.entityLiving, boost);
+        }
+    }
+
+    /** Restores the held item's original NBT as soon as the vanilla drop roll is done. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
+    public void onLivingDrops(LivingDropsEvent event) {
+        if (event == null) {
+            return;
+        }
+        GearLooting.Boost boost = LOOTING_BOOSTS.remove(event.entityLiving);
+        if (boost != null) {
+            GearLooting.restore(boost);
+        }
+    }
+
+    static void flushLooting() {
+        if (LOOTING_BOOSTS.isEmpty()) {
+            return;
+        }
+        for (GearLooting.Boost boost : LOOTING_BOOSTS.values()) {
+            GearLooting.restore(boost);
+        }
+        LOOTING_BOOSTS.clear();
     }
 
     private static boolean isVanillaCrit(EntityPlayer player) {

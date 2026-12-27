@@ -418,6 +418,25 @@ Textures (copied from x/assets/scc/textures, 1.7.10 resource paths):
 Data and language texts adapted from 1.7.3:
   x/data/scc/recipe/stellar_*.json, forging/stellar_module_*.json, forging/stellar_steel_ingot.json
   x/assets/scc/lang/en_us.json, pt_br.json (gear effect, module, design and item names)
+Stellar Modules added by the stellar-modules task (1.7.3 -> 1.7.10):
+  de/scc/calculator/client/gear/ModuleScreen.java (window layout, available/installed lists,
+  sockets, load bar, actions and tooltips)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/StellarModuleScreen.java
+  de/scc/calculator/gear/ModuleActionPayload.java, network/ModuleSlots.java (install/remove
+  actions, stacking limits and inventory/drop safety)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/ModuleActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/GearInventory.java
+  de/scc/calculator/gear/StellarBladeItem.java, StellarBowItem.java, GearModules.java (Looting
+  and Fortune module hooks) -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/GearLooting.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/GearEvents.java
+  de/scc/calculator/gear/ModuleEvents.java (attributes, Step Assist, Looting/Fortune values)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/ModuleEvents.java
+  de/scc/calculator/gear/StellarModuleItem.java (tooltip and Shift hint)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/StellarModuleItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/StellarGear.java
+  de/scc/calculator/client/gear/StellarGearScreen.java (Modules button in the settings header)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/StellarGearScreen.java
+  docs/research/stellar-modules.md (module values, window, recipes and differences)
 Ordering, order dialog, craftable set and recent orders (1.7.10 port):
 - de/scc/calculator/client/screen/OrderDialog.java, OrderPreview.java, client/screen/AmountMath.java
   and client/OrderClient.java (order window layout, presets, calculation, plan preview and

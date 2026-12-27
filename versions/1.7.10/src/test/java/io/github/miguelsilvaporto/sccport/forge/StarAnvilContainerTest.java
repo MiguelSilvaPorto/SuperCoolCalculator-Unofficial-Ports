@@ -352,6 +352,32 @@ class StarAnvilContainerTest {
     }
 
     @Test
+    void shiftClickMovesModuleStacksWithTheirSixteenItemLimit() {
+        TileEntityStarAnvil tile = new TileEntityStarAnvil();
+        ContainerStarAnvil container = new ContainerStarAnvil(new InventoryPlayer(null), tile, null, 0, 0, 0);
+        Item module = new StellarModuleItem(StellarModule.EFFICIENCY);
+        container.getSlot(1)
+            .putStack(stack(module, 10));
+        container.getSlot(2)
+            .putStack(stack(module, 10));
+        assertNotNull(container.transferStackInSlot(null, 2));
+        assertEquals(
+            16,
+            container.getSlot(1)
+                .getStack().stackSize);
+        assertEquals(
+            4,
+            container.getSlot(2)
+                .getStack().stackSize);
+        assertEquals(20, countItem(container, module));
+        assertNull(container.transferStackInSlot(null, 2), "no room for the remaining four");
+        assertEquals(
+            4,
+            container.getSlot(2)
+                .getStack().stackSize);
+    }
+
+    @Test
     void transferHelperHonoursSlotLimitsAndValidity() {
         // Covered through the container above; this also checks direct calls with a raw slot list.
         TileEntityStarAnvil tile = new TileEntityStarAnvil();

@@ -20,6 +20,7 @@ public final class GearNetwork {
         channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_unofficial_gear");
         channel.registerMessage(GearActionMessage.Handler.class, GearActionMessage.class, 0, Side.SERVER);
         channel.registerMessage(GearSwingMessage.Handler.class, GearSwingMessage.class, 1, Side.SERVER);
+        channel.registerMessage(ModuleActionMessage.Handler.class, ModuleActionMessage.class, 2, Side.SERVER);
     }
 
     public static void sendAction(int where, int action) {
@@ -37,6 +38,15 @@ public final class GearNetwork {
         }
         if (channel != null) {
             channel.sendToServer(new GearSwingMessage());
+        }
+    }
+
+    public static void sendModuleAction(int where, int action, int module, int value) {
+        if (!initialized) {
+            init();
+        }
+        if (channel != null) {
+            channel.sendToServer(new ModuleActionMessage(where, action, module, value));
         }
     }
 }

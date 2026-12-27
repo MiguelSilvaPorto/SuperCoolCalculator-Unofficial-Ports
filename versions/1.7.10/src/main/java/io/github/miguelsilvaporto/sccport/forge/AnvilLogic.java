@@ -4,6 +4,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
+import io.github.miguelsilvaporto.sccport.gear.GearInventory;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
 import io.github.miguelsilvaporto.sccport.gear.StellarBladeItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarDrillItem;
@@ -212,36 +213,6 @@ public final class AnvilLogic {
      * Returns the part that did not fit, or null when everything fit.
      */
     public static ItemStack giveToMain(ItemStack[] mainInventory, ItemStack stack) {
-        if (stack == null || stack.stackSize <= 0 || mainInventory == null) {
-            return stack;
-        }
-        int max = Math.min(stack.getMaxStackSize(), 64);
-        for (int i = 0; i < mainInventory.length && stack.stackSize > 0; i++) {
-            ItemStack existing = mainInventory[i];
-            if (existing != null && canStack(existing, stack) && existing.stackSize < max) {
-                int add = Math.min(stack.stackSize, max - existing.stackSize);
-                existing.stackSize += add;
-                stack.stackSize -= add;
-            }
-        }
-        for (int i = 0; i < mainInventory.length && stack.stackSize > 0; i++) {
-            if (mainInventory[i] == null) {
-                int add = Math.min(stack.stackSize, max);
-                ItemStack copy = stack.copy();
-                copy.stackSize = add;
-                mainInventory[i] = copy;
-                stack.stackSize -= add;
-            }
-        }
-        if (stack.stackSize <= 0) {
-            return null;
-        }
-        ItemStack leftover = stack.copy();
-        return leftover.stackSize > 0 ? leftover : null;
-    }
-
-    private static boolean canStack(ItemStack a, ItemStack b) {
-        return a.getItem() == b.getItem() && a.getItemDamage() == b.getItemDamage()
-            && ItemStack.areItemStackTagsEqual(a, b);
+        return GearInventory.giveToMain(mainInventory, stack);
     }
 }

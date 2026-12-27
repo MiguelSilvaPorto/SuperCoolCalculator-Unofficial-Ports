@@ -46,7 +46,9 @@ public final class GearScreens {
             return player.getCurrentEquippedItem();
         }
         if (where < INVENTORY_BASE) {
-            int slot = where - ARMOR_BASE;
+            // Slot ids follow the original order: 2 helmet, 3 chestplate, 4 leggings, 5 boots.
+            // 1.7.10 armorInventory is the reverse: 0 boots, 1 leggings, 2 chestplate, 3 helmet.
+            int slot = 3 - (where - ARMOR_BASE);
             return slot >= 0 && slot < player.inventory.armorInventory.length ? player.inventory.armorInventory[slot]
                 : null;
         }

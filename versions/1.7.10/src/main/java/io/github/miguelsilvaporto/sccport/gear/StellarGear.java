@@ -518,12 +518,13 @@ public final class StellarGear {
                 boolean on = GearModules.on(stack, module);
                 int setting = GearModules.setting(stack, module);
                 lines.add(
-                    (on ? EnumChatFormatting.GOLD : EnumChatFormatting.GRAY) + (on ? "  \u25a3 " : "  \u25a2 ")
+                    tierFormat(module.forgeTier) + (on ? "  \u25a3 " : "  \u25a2 ")
                         + module.title()
                         + " "
                         + StellarModule.roman(setting)
                         + EnumChatFormatting.DARK_GRAY
                         + " \u00b7 "
+                        + (on ? EnumChatFormatting.GRAY : EnumChatFormatting.DARK_GRAY)
                         + ModuleInfo.effect(module, setting, stack));
             }
             int upkeep = ModuleInfo.upkeep(stack);
