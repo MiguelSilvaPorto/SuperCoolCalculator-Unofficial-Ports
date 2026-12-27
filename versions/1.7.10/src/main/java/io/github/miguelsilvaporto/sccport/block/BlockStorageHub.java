@@ -45,7 +45,8 @@ public class BlockStorageHub extends BlockContainer {
         }
         List<IInventory> inventories = StorageNetworkFinder.find(world, x, y, z);
         StorageSummary summary = StorageLogic.summarize(inventories);
-        player.addChatMessage(
+        // Not addChatMessage: that one crashes for the fake players other mods use to click blocks.
+        player.addChatComponentMessage(
             new ChatComponentTranslation(
                 "chat.scc_unofficial.storage_hub.summary",
                 summary.getInventoryCount(),
