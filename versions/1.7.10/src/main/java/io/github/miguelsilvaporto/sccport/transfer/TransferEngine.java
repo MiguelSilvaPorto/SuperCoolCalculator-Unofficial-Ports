@@ -43,7 +43,6 @@ public final class TransferEngine {
     private int networkScanCursor;
     private int networkInsertCursor;
     private int nextImportSlot;
-    private boolean bothExportFirst;
 
     public TransferEngine(TransferSettings settings) {
         this(settings, TransferTier.BASIC);
@@ -86,7 +85,6 @@ public final class TransferEngine {
         networkScanCursor = 0;
         networkInsertCursor = 0;
         nextImportSlot = 0;
-        bothExportFirst = false;
     }
 
     /**
@@ -161,14 +159,7 @@ public final class TransferEngine {
             boolean doExport = effective.exports() && exportUsable;
 
             if (effective == TransferMode.BOTH && doImport && doExport) {
-                if (bothExportFirst) {
-                    budget = runExport(call, budget);
-                    budget = runImport(call, budget, true);
-                } else {
-                    budget = runImport(call, budget, true);
-                    budget = runExport(call, budget);
-                }
-                bothExportFirst = !bothExportFirst;
+                budget = runBoth(call, budget);
             } else {
                 if (doExport) {
                     budget = runExport(call, budget);
@@ -192,6 +183,25 @@ public final class TransferEngine {
             return new MoveResult(0, TransferStatus.ERROR);
         }
         return new MoveResult(call.moved, TransferStatus.WORKING);
+    }
+
+    /**
+     * Both mode shares one batch between import and export. In the original the import runs first
+     * and may consume the whole batch, so a container that is refilled all the time can starve the
+     * export. Here half of the batch is held back for the export; whatever either direction does
+     * not use goes to the other one, so when only one direction has work the result is exactly the
+     * original's.
+     */
+    private int runBoth(Call call, int budget) throws Throwable {
+        int total = budget;
+        int reserve = Math.max(1, total / 2);
+        int importFirst = Math.max(0, total - reserve);
+        int leftAfterImport = runImport(call, importFirst, true);
+        int leftAfterExport = runExport(call, reserve + leftAfterImport);
+        if (leftAfterExport > 0) {
+            leftAfterExport = runImport(call, leftAfterExport, true);
+        }
+        return leftAfterExport;
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -240,14 +250,26 @@ public final class TransferEngine {
             if (call.remainingReads <= 0) {
                 break;
             }
-            int windowSize = Math.min(call.remainingReads, MAX_INSERT_WINDOW);
-            NetworkWindow window = snapshotWindow(call, networkInsertCursor, windowSize);
-            if (window.entries.isEmpty()) {
+            int maxScan = Math.min(call.remainingReads, call.totalNetworkSlots);
+            if (maxScan <= 0) {
                 call.storageFull = true;
+                if (call.moved == 0) {
+                    call.status = TransferStatus.STORAGE_FULL;
+                }
                 break;
             }
-            networkInsertCursor = Math.floorMod(networkInsertCursor + window.scannedSlots, call.totalNetworkSlots);
-            call.remainingReads = Math.max(0, call.remainingReads - window.scannedSlots);
+            NetworkWindow window = snapshotWindow(call, networkInsertCursor, MAX_INSERT_WINDOW, maxScan);
+            if (window.scannedSlots > 0) {
+                networkInsertCursor = Math.floorMod(networkInsertCursor + window.scannedSlots, call.totalNetworkSlots);
+                call.remainingReads = Math.max(0, call.remainingReads - window.scannedSlots);
+            }
+            if (window.entries.isEmpty()) {
+                call.storageFull = true;
+                if (call.moved == 0) {
+                    call.status = TransferStatus.STORAGE_FULL;
+                }
+                break;
+            }
 
             ItemStack request = current.copy();
             request.stackSize = maxTake;
@@ -316,6 +338,10 @@ public final class TransferEngine {
             int absolute = Math.floorMod(start + i, call.totalNetworkSlots);
             InventorySlot location = locate(call, absolute);
             IInventory sourceInventory = call.network.get(location.inventoryIndex);
+            if (!canExportFrom(sourceInventory)) {
+                scanned++;
+                continue;
+            }
             SlotRef ref = new SlotRef(sourceInventory, location.slot);
             ItemStack current;
             boolean planned = call.networkPlanned.containsKey(ref);
@@ -458,14 +484,18 @@ public final class TransferEngine {
         throw new IllegalStateException("Network slot out of range: " + absolute);
     }
 
-    private NetworkWindow snapshotWindow(Call call, int startAbsolute, int size) throws Throwable {
+    private NetworkWindow snapshotWindow(Call call, int startAbsolute, int maxEntries, int maxScan) throws Throwable {
         NetworkWindow window = new NetworkWindow();
         int total = call.totalNetworkSlots;
-        int count = Math.min(size, total);
-        for (int i = 0; i < count; i++) {
+        int count = Math.min(maxScan, total);
+        for (int i = 0; i < count && window.entries.size() < maxEntries; i++) {
             int absolute = Math.floorMod(startAbsolute + i, total);
             InventorySlot location = locate(call, absolute);
             IInventory inventory = call.network.get(location.inventoryIndex);
+            window.scannedSlots++;
+            if (!canImportInto(inventory)) {
+                continue;
+            }
             SlotRef ref = new SlotRef(inventory, location.slot);
             ItemStack original;
             ItemStack current;
@@ -492,9 +522,18 @@ public final class TransferEngine {
             MemoryInventory memory = new MemoryInventory(new ItemStack[] { current }, limit, rule);
             MemorySlot entry = new MemorySlot(memory, inventory, location.slot, original);
             window.entries.add(entry);
-            window.scannedSlots++;
         }
         return window;
+    }
+
+    private static boolean canImportInto(IInventory inventory) {
+        return !(inventory instanceof TransferNetworkInventory)
+            || ((TransferNetworkInventory) inventory).canImportInto();
+    }
+
+    private static boolean canExportFrom(IInventory inventory) {
+        return !(inventory instanceof TransferNetworkInventory)
+            || ((TransferNetworkInventory) inventory).canExportFrom();
     }
 
     private void recordWindowChanges(Call call, NetworkWindow window) {
