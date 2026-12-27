@@ -183,6 +183,15 @@ public class ProvaCliente {
         s(() -> ok("sem balde vazio nada acontece", "agua 3000 lava 999 vazios 0 mao vazio", estado()));
         s(() -> ((IInventory) sw().getTileEntity(X + 1, Y, Z + 1)).setInventorySlotContents(20, new ItemStack(Items.bucket, 1)));
         c(4, () -> { for (char ch : "agua".toCharArray()) tecla(ch, 30); }); c(6, () -> { diz("busca agua: " + fluidos() + " celulas " + celulas().size()); foto("fl3-busca"); for (int i = 0; i < 4; i++) tecla('\b', 14); });
+        c(14, () -> { clicaVazio(0); mc().thePlayer.closeScreen(); });
+        s(() -> { usa(new ItemStack(SccPort.calculatorController, 1), X, Y, Z + 1, 3); ok("controlador posto no cabo", true, sw().getBlock(X, Y, Z + 2) == SccPort.calculatorController); usa(null, X, Y + 5, Z, 1); });
+        s(() -> { ok("controlador entra na rede", "3 3", rede().nodeCount() + " " + rede().storages().size()); sp().playerNetServerHandler.setPlayerLocation(X + 0.5, Y, Z + 4.6, 180F, 25F); });
+        c(30, () -> {}); c(5, () -> foto("ct1-bloco"));
+        c(20, () -> { net.minecraft.block.Block b = mc().theWorld.getBlock(X, Y, Z + 2); b.onBlockActivated(mc().theWorld, X, Y, Z + 2, mc().thePlayer, 3, 0.5F, 0.5F, 0.5F); });
+        c(5, () -> { ok("janela do controlador", "GuiCalculatorController", mc().currentScreen == null ? "nada" : mc().currentScreen.getClass().getSimpleName()); foto("ct2-janela"); mc().thePlayer.closeScreen(); });
+        s(() -> { net.minecraft.tileentity.TileEntity t = sw().getTileEntity(X, Y, Z + 2); try { Object v = t.getClass().getMethod("receiveEnergy", int.class, boolean.class).invoke(t, 5000, false); diz("energia aceita " + v + " guardada " + t.getClass().getMethod("getEnergyStored").invoke(t)); } catch (Exception e) { throw new RuntimeException(e); } });
+        c(60, () -> {}); c(20, () -> { net.minecraft.block.Block b = mc().theWorld.getBlock(X, Y, Z + 2); b.onBlockActivated(mc().theWorld, X, Y, Z + 2, mc().thePlayer, 3, 0.5F, 0.5F, 0.5F); }); c(5, () -> { foto("ct3-com-energia"); mc().thePlayer.closeScreen(); });
+        s(() -> sp().playerNetServerHandler.setPlayerLocation(X + 0.5, Y, Z - 1.6, 0F, 25F)); c(20, () -> noServidor.add(() -> SccPort.storageTerminal.onBlockActivated(sw(), X, Y, Z, sp(), 2, 0, 0, 0))); c(30, () -> {});
         s(() -> sw().setBlockToAir(X - 1, Y, Z + 1)); c(20, () -> {}); c(5, () -> ok("quebrar o tanque tira a agua da lista", "lava 999;", fluidos()));
     }
 }
