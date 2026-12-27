@@ -27,11 +27,20 @@ Every version follows the same steps. A step is done when it works in single pla
 4. **Autocrafting:** crafting table recipes, using the items in the network.
 5. **Calculator:** shows the base materials an item costs.
 
-Later, and only if the five steps above work well: fluids, wireless terminals, machine recipes.
+The goal is to play like the original mod 1.7.3, also in its look and values. Where an old Minecraft version makes that
+impossible, the difference is written down.
 
-**Not planned:** Star Forge and star tiers, Sky Harvester, armor and tools, and the integrations with mods that
-only exist in newer versions.
+6. **Energy:** networks and machines need energy as in the original, with a server setting and a command to switch it off or
+   change the cost. On 1.7.10 this is RF, one to one with the FE of the original. Known bugs of the original are not copied.
+7. **Sky and stars:** the five sky objects, then harvesting them, the Star Forge and what follows. See `docs/research`.
+8. **Commands:** the ones for finding problems first (doctor, list, reloadconfig, profile), then the others.
 
+Later: fluids from real tanks, wireless terminals, machine recipes.
+
+**Not planned:** integrations with mods that only exist in newer Minecraft versions.
+
+Versions newer than 1.7.3 are not followed: the original author asked ports to stay at 1.7.3 or older. This changes only if
+the author agrees.
 ## Fixed rules
 
 - MIT license, keeping the original notice.
