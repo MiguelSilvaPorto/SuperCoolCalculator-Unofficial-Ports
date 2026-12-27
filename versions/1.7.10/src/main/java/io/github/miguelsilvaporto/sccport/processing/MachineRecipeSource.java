@@ -119,6 +119,37 @@ public final class MachineRecipeSource implements RecipeSource {
         return result;
     }
 
+    @Override
+    public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+        List<CraftRecipe> result = new ArrayList<CraftRecipe>();
+        if (pattern == null || pattern.getItem() == null) {
+            return result;
+        }
+        if (base != null && base.isReady()) {
+            addAll(result, base.recipesMatchingOutput(pattern));
+        }
+        addAll(result, directIndex.recipesMatchingOutput(pattern));
+        MachineRecipeIndex taught = taughtIndex;
+        if (taught == null && !machineRecipes.isEmpty()) {
+            synchronized (this) {
+                if (taughtIndex == null) {
+                    taughtIndex = MachineRecipeIndex.of(machineRecipes);
+                }
+                taught = taughtIndex;
+            }
+        }
+        if (taught != null) {
+            addAll(result, taught.recipesMatchingOutput(pattern));
+        }
+        for (String type : lazyMachineTypes) {
+            addAll(
+                result,
+                MachineRecipeCatalog.indexFor(type)
+                    .recipesMatchingOutput(pattern));
+        }
+        return result;
+    }
+
     private static void addAll(List<CraftRecipe> target, List<CraftRecipe> source) {
         if (source == null || source.isEmpty()) {
             return;
