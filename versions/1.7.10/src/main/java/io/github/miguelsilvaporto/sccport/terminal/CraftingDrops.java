@@ -1,0 +1,34 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Grid drop behavior follows Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
+ * network/CraftingTerminalBlockEntity.java:37-49.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.terminal;
+
+import java.util.List;
+
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
+
+/** Drops crafting grid stacks into the world once, never in two places. */
+public final class CraftingDrops {
+
+    private CraftingDrops() {}
+
+    public static void drop(World world, int x, int y, int z, List<ItemStack> stacks) {
+        if (world == null || world.isRemote || stacks == null) {
+            return;
+        }
+        for (ItemStack stack : stacks) {
+            ItemStack clean = CraftingGridState.normalize(stack);
+            if (clean == null) {
+                continue;
+            }
+            EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, clean.copy());
+            entity.delayBeforeCanPickup = 10;
+            world.spawnEntityInWorld(entity);
+        }
+    }
+}

@@ -6,13 +6,23 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
+import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.terminal.BlockCraftingTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.BlockMonitor;
+import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
+import io.github.miguelsilvaporto.sccport.terminal.BlockTerminalPanel;
+import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessReceiver;
+import io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter;
+import io.github.miguelsilvaporto.sccport.terminal.TileEntityNetworkAntenna;
+import io.github.miguelsilvaporto.sccport.terminal.TileEntityWirelessTransmitter;
 
 /**
  * Join points between the controller core and the rest of the port (tier blocks, upgrade
@@ -151,7 +161,37 @@ public final class ControllerHooks {
         if (block instanceof BlockStorageConnector) {
             return 50;
         }
+        if (block instanceof BlockCraftingTerminal) {
+            return 150;
+        }
+        if (block instanceof BlockTerminalPanel) {
+            return ((BlockTerminalPanel) block).crafting() ? 150 : 100;
+        }
+        if (block instanceof BlockMonitor) {
+            return 50;
+        }
+        if (block instanceof BlockNetworkAntenna || block instanceof BlockWirelessTransmitter
+            || block instanceof BlockWirelessReceiver) {
+            return 200;
+        }
+        if (block instanceof BlockStorageTerminal) {
+            return 100;
+        }
         return 0;
+    }
+
+    /**
+     * Raw cost with the tile entity-aware upgrades of the wireless parts; the Network Antenna
+     * and Wireless Transmitter add their reach cost, matching SccPower.rawCost.
+     */
+    public static int rawCost(Block block, TileEntity tile) {
+        if (block instanceof BlockNetworkAntenna && tile instanceof TileEntityNetworkAntenna) {
+            return ((TileEntityNetworkAntenna) tile).powerCostHundredths();
+        }
+        if (block instanceof BlockWirelessTransmitter && tile instanceof TileEntityWirelessTransmitter) {
+            return ((TileEntityWirelessTransmitter) tile).powerCostHundredths();
+        }
+        return rawCost(block);
     }
 
     public static ItemKey stoneFor(ControllerTier stepTier) {

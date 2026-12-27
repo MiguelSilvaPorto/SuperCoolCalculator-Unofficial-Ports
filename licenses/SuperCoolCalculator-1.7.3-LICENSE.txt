@@ -567,3 +567,65 @@ Transfer Calculator export orders, fluids, energy and wall panel (1.7.10 port):
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/TransferCalculatorRenderer.java (wall model)
   -> versions/1.7.10/src/main/resources/assets/scc_transfer/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_transfer/lang/pt_BR.lang
+Terminal additions (crafting terminal, wall panels, antenna/wireless parts and monitors):
+Textures copied (to assets/scc_unofficial/textures/blocks/ and textures/items/):
+  x/assets/scc/textures/block/crafting_terminal_{front,back,side_l,side_r,top,bottom}.png
+  x/assets/scc/textures/block/network_antenna.png, network_antenna.png.mcmeta,
+    network_antenna_{parts.png,parts.png.mcmeta,bottom.png,top.png}
+  x/assets/scc/textures/block/wireless_transmitter.png, wireless_transmitter_active.png,
+    wireless_transmitter_active.png.mcmeta, wireless_transmitter_bottom.png, wireless_transmitter_top.png
+  x/assets/scc/textures/block/wireless_receiver.png, wireless_receiver_active.png,
+    wireless_receiver_active.png.mcmeta, wireless_receiver_bottom.png, wireless_receiver_top.png
+  x/assets/scc/textures/block/storage_monitor_{front,back,side,top}.png
+  x/assets/scc/textures/block/crafting_monitor_{front,back,side,top}.png
+  x/assets/scc/textures/item/wireless_terminal.png, wireless_crafting_terminal.png
+Models and shapes adapted from x/assets/scc/models/block/:
+  crafting_terminal.json, wall_terminal.json, wall_crafting_terminal.json,
+  network_antenna.json, wireless_transmitter.json, wireless_transmitter_active.json,
+  wireless_receiver.json, wireless_receiver_active.json,
+  storage_monitor.json, crafting_monitor.json
+Java adapted (MIT, XxRonaldxX):
+  de/scc/calculator/network/CraftingTerminalBlock.java, CraftingTerminalBlockEntity.java,
+    CraftingTerminalMenu.java, TerminalMenu.java, TerminalBlockEntity.java
+  de/scc/calculator/network/WallTerminalBlock.java, WallCraftingTerminalBlock.java,
+    WallPanel.java, PanelPlacement.java, PanelProps.java, CableLinks.java, SccParts.java
+  de/scc/calculator/network/NetworkAntennaBlock.java, NetworkAntennaBlockEntity.java,
+    WirelessTransmitterBlock.java, WirelessTransmitterBlockEntity.java,
+    WirelessReceiverBlock.java, WirelessReceiverBlockEntity.java,
+    WirelessTerminalItem.java, WirelessAccess.java, WirelessLink.java, SccPower.java
+  de/scc/calculator/network/StorageMonitorBlock.java, StorageMonitorBlockEntity.java,
+    CraftingMonitorBlock.java, CraftingMonitorBlockEntity.java, MonitorWalls.java
+  de/scc/calculator/client/screen/CraftingTerminalScreen.java,
+    client/StorageMonitorRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/
+     CraftingGridState.java, CraftingGridLogic.java, CraftingTerminalLayout.java,
+     VanillaCraftingRecipes.java, CraftingGridAccess.java, CraftingGridAccesses.java,
+     CraftingDrops.java, TileEntityCraftingTerminal.java, BlockCraftingTerminal.java,
+     TerminalPanelState.java, TileEntityTerminalPanel.java, BlockTerminalPanel.java,
+     ItemTerminalPanel.java, ContainerCraftingTerminal.java, ContainerWallTerminal.java,
+     ContainerWirelessTerminal.java, WirelessRange.java, WirelessLink.java (wireless
+     package), WirelessAccess.java, WirelessCraftingGridAccess.java, WirelessTerminalItem.java,
+     WirelessItems.java, BlockNetworkAntenna.java, TileEntityNetworkAntenna.java,
+     BlockWirelessTransmitter.java, TileEntityWirelessTransmitter.java,
+     BlockWirelessReceiver.java, TileEntityWirelessReceiver.java, WirelessBoxes.java,
+     WirelessUpgradeUse.java, StorageMonitorState.java, MonitorActions.java,
+     TileEntityMonitor.java, BlockMonitor.java, ItemMonitor.java, TerminalMod.java,
+     TerminalGuiHandler.java, TerminalCommonProxy.java, TerminalClientProxy.java,
+     network/CraftingActionMessage.java, CraftingTransferMessage.java,
+     CraftingGridSyncMessage.java, CraftingGridRequestMessage.java,
+     CraftingActionHandler.java, CraftingTransferHandler.java, CraftingGridSyncHandler.java,
+     CraftingGridRequestHandler.java, CraftingTerminalNetwork.java,
+     client/GuiCraftingTerminal.java, client/NeiCraftingTransfer.java,
+     client/TerminalPanelRenderer.java, client/BlockModelRenderer.java,
+     client/WirelessBlockRenderer.java, client/MonitorBlockRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/
+     BlockIcons.java, BlockCable.java, CableBoxes.java, NetworkBlocks.java,
+     ItemStorageConnector.java, TileEntityCable.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/storage/
+     NetworkScanner.java, NetworkView.java, NetworkCache.java, WorldStorageWorld.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/CableRenderer.java
+  -> versions/1.7.10/src/main/resources/assets/scc_terminals/lang/en_US.lang and pt_BR.lang
+     (terminal/monitor/antenna/wireless names, tooltips and messages from en_us.json and pt_br.json;
+     monitor interaction texts adjusted to the port's implemented drawer behavior; the
+     crafting monitor recipe uses the port's Crafting Terminal because the 1.7.3
+     calculation crafter is not part of this port)

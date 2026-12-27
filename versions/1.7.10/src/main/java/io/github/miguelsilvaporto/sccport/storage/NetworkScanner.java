@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.storage;
 
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import net.minecraft.tileentity.TileEntity;
@@ -10,7 +11,10 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
+import io.github.miguelsilvaporto.sccport.terminal.TileEntityWirelessReceiver;
+import io.github.miguelsilvaporto.sccport.terminal.TileEntityWirelessTransmitter;
 import io.github.miguelsilvaporto.sccport.vault.TileEntityVaultStorage;
+import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
 
 /**
  * Breadth-first walk of a network, ported from Super Cool Calculator 1.7.3
@@ -57,6 +61,7 @@ public final class NetworkScanner {
             }
             view.addSite(current);
             addConnectors(world, view, cx, cy, cz);
+            addWirelessLinks(world, view, queue, visited, worldKey, cx, cy, cz);
 
             boolean cable = world.isCable(cx, cy, cz);
             for (ForgeDirection direction : ForgeDirection.VALID_DIRECTIONS) {
@@ -101,6 +106,76 @@ public final class NetworkScanner {
             // Own storage blocks sit directly on the network and are their own connector.
             TileEntityVaultStorage vault = (TileEntityVaultStorage) tile;
             view.addConnector(vault.connectorRef(world, x, y, z));
+        }
+    }
+
+    /**
+     * Wireless bridge: a loaded receiver reaches its loaded, in-range transmitter and a loaded
+     * transmitter reaches its loaded, in-range receivers that still point back. Both ends are
+     * enqueued into the same visit set, so their cable networks become one view. Every lookup
+     * checks the loaded flag first and never loads a chunk or another dimension.
+     */
+    private static void addWirelessLinks(StorageWorld world, NetworkView view, ArrayDeque<NetworkView.Site> queue,
+        Set<NetworkView.Site> visited, Object worldKey, int x, int y, int z) {
+        TileEntity tile;
+        try {
+            tile = world.getTileEntity(x, y, z);
+        } catch (Throwable ignored) {
+            return;
+        }
+        int dimension = world.dimension();
+        if (tile instanceof TileEntityWirelessReceiver) {
+            WirelessLink link = ((TileEntityWirelessReceiver) tile).link();
+            if (link == null) {
+                return;
+            }
+            TileEntityWirelessTransmitter transmitter = TileEntityWirelessReceiver
+                .resolveTransmitter(world, dimension, x, y, z, link);
+            if (transmitter != null) {
+                enqueue(worldKey, visited, queue, transmitter.xCoord, transmitter.yCoord, transmitter.zCoord);
+            }
+            return;
+        }
+        if (tile instanceof TileEntityWirelessTransmitter) {
+            TileEntityWirelessTransmitter transmitter = (TileEntityWirelessTransmitter) tile;
+            List<WirelessLink> known = transmitter.knownReceivers();
+            for (int i = 0; i < known.size(); i++) {
+                WirelessLink link = known.get(i);
+                if (link == null || link.dimension() != dimension) {
+                    continue;
+                }
+                if (!world.isLoaded(link.x(), link.y(), link.z())) {
+                    continue;
+                }
+                TileEntity remote;
+                try {
+                    remote = world.getTileEntity(link.x(), link.y(), link.z());
+                } catch (Throwable ignored) {
+                    continue;
+                }
+                if (!(remote instanceof TileEntityWirelessReceiver)) {
+                    continue;
+                }
+                WirelessLink back = ((TileEntityWirelessReceiver) remote).link();
+                if (back == null || back.dimension() != dimension
+                    || back.x() != transmitter.xCoord
+                    || back.y() != transmitter.yCoord
+                    || back.z() != transmitter.zCoord) {
+                    continue;
+                }
+                if (!transmitter.reaches(dimension, link.x() + 0.5D, link.y() + 0.5D, link.z() + 0.5D)) {
+                    continue;
+                }
+                enqueue(worldKey, visited, queue, link.x(), link.y(), link.z());
+            }
+        }
+    }
+
+    private static void enqueue(Object worldKey, Set<NetworkView.Site> visited, ArrayDeque<NetworkView.Site> queue,
+        int x, int y, int z) {
+        NetworkView.Site site = new NetworkView.Site(worldKey, x, y, z);
+        if (visited.add(site)) {
+            queue.add(site);
         }
     }
 }

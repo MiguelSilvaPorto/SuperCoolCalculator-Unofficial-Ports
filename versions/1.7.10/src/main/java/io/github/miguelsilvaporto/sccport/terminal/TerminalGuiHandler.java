@@ -1,35 +1,119 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * GUI ids of the terminal additions (FML scopes ids per mod id, so these do not collide with
+ * SccPort's own ids in scc_unofficial).
+ */
 package io.github.miguelsilvaporto.sccport.terminal;
 
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.world.World;
-
 import cpw.mods.fml.common.network.IGuiHandler;
-import io.github.miguelsilvaporto.sccport.SccPort;
-import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
+import cpw.mods.fml.common.network.NetworkRegistry;
+import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 
-/** Common GUI handler; the client screen is created through the sided proxy. */
+/** Server side container validation for all terminal addition GUI ids. */
 public final class TerminalGuiHandler implements IGuiHandler {
 
-    @Override
-    public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
-        if (id != SccPort.GUI_TERMINAL || !(player instanceof EntityPlayerMP)) {
-            return null;
+    public static final int GUI_CRAFTING_TERMINAL = 0;
+    public static final int GUI_WALL_TERMINAL_BASE = 1;
+    public static final int GUI_WALL_CRAFTING_TERMINAL_BASE = 7;
+    public static final int GUI_WALL_TERMINAL = 13;
+    public static final int GUI_WALL_CRAFTING_TERMINAL = 14;
+    public static final int GUI_WIRELESS_TERMINAL = 15;
+    public static final int GUI_WIRELESS_CRAFTING_TERMINAL = 16;
+
+    private static boolean registered;
+
+    public static void register() {
+        if (registered) {
+            return;
         }
-        if (world == null || world.isRemote) {
-            return null;
-        }
-        if (!(world.getTileEntity(x, y, z) instanceof TileEntityStorageTerminal)) {
-            return null;
-        }
-        return new ContainerTerminal(player, world, x, y, z, true);
+        registered = true;
+        NetworkRegistry.INSTANCE.registerGuiHandler(TerminalMod.instance, new TerminalGuiHandler());
     }
 
     @Override
-    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
-        if (id != SccPort.GUI_TERMINAL) {
+    public Object getServerGuiElement(int id, net.minecraft.entity.player.EntityPlayer player,
+        net.minecraft.world.World world, int x, int y, int z) {
+        if (player == null || world == null
+            || world.isRemote
+            || !(player instanceof net.minecraft.entity.player.EntityPlayerMP)) {
             return null;
         }
-        return SccPort.proxy.getClientGuiElement(id, player, world, x, y, z);
+        if (id == GUI_CRAFTING_TERMINAL) {
+            if (!validBlock(world, x, y, z) || !(world.getBlock(x, y, z) instanceof BlockCraftingTerminal)) {
+                return null;
+            }
+            if (!(world.getTileEntity(x, y, z) instanceof TileEntityCraftingTerminal)) {
+                return null;
+            }
+            if (player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
+                return null;
+            }
+            return ContainerCraftingTerminal.forBlock(player, world, x, y, z, true);
+        }
+        if (id == GUI_WALL_TERMINAL || id == GUI_WALL_CRAFTING_TERMINAL) {
+            boolean crafting = id == GUI_WALL_CRAFTING_TERMINAL;
+            if (!validBlock(world, x, y, z)) {
+                return null;
+            }
+            if (!(world.getBlock(x, y, z) instanceof BlockTerminalPanel)
+                || ((BlockTerminalPanel) world.getBlock(x, y, z)).crafting() != crafting) {
+                return null;
+            }
+            if (!(world.getTileEntity(x, y, z) instanceof TileEntityTerminalPanel)) {
+                return null;
+            }
+            if (player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
+                return null;
+            }
+            return crafting ? ContainerCraftingTerminal.forPanel(player, world, x, y, z, -1, true)
+                : new ContainerWallTerminal(player, world, x, y, z, -1, true);
+        }
+        int cableSide = id >= GUI_WALL_TERMINAL_BASE && id < GUI_WALL_TERMINAL_BASE + 6 ? id - GUI_WALL_TERMINAL_BASE
+            : id >= GUI_WALL_CRAFTING_TERMINAL_BASE && id < GUI_WALL_CRAFTING_TERMINAL_BASE + 6
+                ? id - GUI_WALL_CRAFTING_TERMINAL_BASE
+                : -1;
+        if (cableSide >= 0) {
+            boolean crafting = id >= GUI_WALL_CRAFTING_TERMINAL_BASE;
+            if (!validBlock(world, x, y, z) || !(world.getBlock(x, y, z) instanceof BlockCable)) {
+                return null;
+            }
+            if (player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
+                return null;
+            }
+            TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
+            if (cable == null) {
+                return null;
+            }
+            TerminalPanelState panel = cable.getPanel(cableSide);
+            if (panel == null || panel.crafting() != crafting) {
+                return null;
+            }
+            if (crafting && panel.gridState() == null) {
+                return null;
+            }
+            return crafting ? ContainerCraftingTerminal.forPanel(player, world, x, y, z, cableSide, true)
+                : new ContainerWallTerminal(player, world, x, y, z, cableSide, true);
+        }
+        if (id == GUI_WIRELESS_TERMINAL || id == GUI_WIRELESS_CRAFTING_TERMINAL) {
+            boolean crafting = id == GUI_WIRELESS_CRAFTING_TERMINAL;
+            if (io.github.miguelsilvaporto.sccport.wireless.WirelessAccess
+                .findValidTerminalStack(player, x, y, z, crafting) == null) {
+                return null;
+            }
+            return crafting ? ContainerCraftingTerminal.forWireless(player, world, x, y, z, true)
+                : ContainerWirelessTerminal.forWireless(player, world, x, y, z, false, true);
+        }
+        return null;
+    }
+
+    @Override
+    public Object getClientGuiElement(int id, net.minecraft.entity.player.EntityPlayer player,
+        net.minecraft.world.World world, int x, int y, int z) {
+        return TerminalMod.proxy.getClientGuiElement(id, player, world, x, y, z);
+    }
+
+    private static boolean validBlock(net.minecraft.world.World world, int x, int y, int z) {
+        return world.blockExists(x, y, z);
     }
 }

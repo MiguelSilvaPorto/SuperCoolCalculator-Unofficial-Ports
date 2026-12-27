@@ -358,10 +358,47 @@ public class TileEntityCalculatorController extends TileEntity {
                             rate += partCost;
                         }
                     }
+                    io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState[] panels = cable.panels();
+                    for (int side = 0; side < 6; side++) {
+                        io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState panel = panels == null ? null
+                            : panels[side];
+                        if (panel == null) {
+                            continue;
+                        }
+                        String panelName;
+                        int rawPanel;
+                        switch (panel.kind()) {
+                            case io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState.KIND_CRAFTING:
+                                rawPanel = 150;
+                                panelName = "tile.wall_crafting_terminal.name";
+                                break;
+                            case io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState.KIND_TERMINAL:
+                                rawPanel = 100;
+                                panelName = "tile.wall_terminal.name";
+                                break;
+                            case io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState.KIND_STORAGE_MONITOR:
+                                rawPanel = 50;
+                                panelName = "tile.storage_monitor.name";
+                                break;
+                            default:
+                                rawPanel = 50;
+                                panelName = "tile.crafting_monitor.name";
+                                break;
+                        }
+                        long panelCost = ControllerEnergy.costOf(rawPanel, config.powerFactor());
+                        addCost(byName, byGroup, panelName, "machines", panelCost);
+                        rate += panelCost;
+                    }
                 }
                 continue;
             }
-            long raw = ControllerHooks.rawCost(block);
+            long raw;
+            if (block instanceof io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna
+                || block instanceof io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter) {
+                raw = ControllerHooks.rawCost(block, worldObj.getTileEntity(site.x(), site.y(), site.z()));
+            } else {
+                raw = ControllerHooks.rawCost(block);
+            }
             long cost = ControllerEnergy.costOf((int) Math.min(Integer.MAX_VALUE, raw), config.powerFactor());
             if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockStorageConnector) {
                 addCost(byName, byGroup, block.getUnlocalizedName() + ".name", "storage", cost);

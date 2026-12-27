@@ -1,0 +1,21 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Server side proxy of the terminal additions; never loads client-only classes.
+ */
+package io.github.miguelsilvaporto.sccport.terminal;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessage;
+
+public class TerminalCommonProxy {
+
+    public void preInit() {}
+
+    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        return null;
+    }
+
+    public void handleCraftingGridSync(CraftingGridSyncMessage message) {}
+}

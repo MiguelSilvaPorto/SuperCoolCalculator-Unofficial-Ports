@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.util.AxisAlignedBB;
 
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 
 /**
  * Boxes of the cable and connector shapes in 1/16 block units, taken from the original's models
@@ -94,6 +95,127 @@ public final class CableBoxes {
                 if (hasCable) {
                     boxes.add(collisionNeck ? NECK_COLLISION[side].clone() : NECK_MODEL[side].clone());
                 }
+            }
+        }
+        return boxes;
+    }
+
+    private static final double[][] PANEL_PLATES = { box(2, 0, 2, 14, 2, 14), // down
+        box(2, 14, 2, 14, 16, 14), // up
+        box(2, 2, 0, 14, 14, 2), // north
+        box(2, 2, 14, 14, 14, 16), // south
+        box(0, 2, 2, 2, 14, 14), // west
+        box(14, 2, 2, 16, 14, 14) // east
+    };
+
+    private static final double[][] PANEL_NECKS = { box(6, 2, 6, 10, 6, 10), // down
+        box(6, 10, 6, 10, 14, 10), // up
+        box(6, 6, 2, 10, 10, 6), // north
+        box(6, 6, 10, 10, 10, 14), // south
+        box(2, 6, 6, 6, 10, 10), // west
+        box(10, 6, 6, 14, 10, 10) // east
+    };
+
+    public static double[] panelPlate(int side) {
+        return PANEL_PLATES[side].clone();
+    }
+
+    public static double[] panelNeck(int side) {
+        return PANEL_NECKS[side].clone();
+    }
+
+    private static final double[][] MONITOR_PLATES = { box(0, 0, 0, 16, 3, 16), // down
+        box(0, 13, 0, 16, 16, 16), // up
+        box(0, 0, 0, 16, 16, 3), // north
+        box(0, 0, 13, 16, 16, 16), // south
+        box(0, 0, 0, 3, 16, 16), // west
+        box(13, 0, 0, 16, 16, 16) // east
+    };
+
+    private static final double[][] MONITOR_NECKS = { box(5, 3, 5, 11, 11, 11), // down
+        box(5, 5, 5, 11, 13, 11), // up
+        box(5, 5, 3, 11, 11, 11), // north
+        box(5, 5, 5, 11, 11, 13), // south
+        box(3, 5, 5, 11, 11, 11), // west
+        box(5, 5, 5, 13, 11, 11) // east
+    };
+
+    public static double[] monitorPlate(int side) {
+        return MONITOR_PLATES[normalizeSide(side)].clone();
+    }
+
+    public static double[] monitorNeck(int side) {
+        return MONITOR_NECKS[normalizeSide(side)].clone();
+    }
+
+    private static int normalizeSide(int side) {
+        return side < 0 || side > 5 ? 2 : side;
+    }
+
+    /** Collision/shape boxes of a monitor hosted on a cable side. */
+    public static List<double[]> monitorPartBoxes(int side, boolean hasCable) {
+        int safeSide = normalizeSide(side);
+        List<double[]> boxes = new ArrayList<double[]>(2);
+        boxes.add(MONITOR_PLATES[safeSide].clone());
+        if (hasCable) {
+            boxes.add(MONITOR_NECKS[safeSide].clone());
+        }
+        return boxes;
+    }
+
+    /** Standalone monitor block shape: full plate plus its mounting neck. */
+    public static List<double[]> monitorStandaloneBoxes(int facing) {
+        int safeFacing = normalizeSide(facing);
+        List<double[]> boxes = new ArrayList<double[]>(2);
+        boxes.add(MONITOR_PLATES[safeFacing].clone());
+        boxes.add(MONITOR_NECKS[safeFacing].clone());
+        return boxes;
+    }
+
+    /** Collision boxes of one panel; monitors use the full 16x16x3 plate and neck. */
+    public static List<double[]> panelPartBoxes(int side, boolean hasCable, boolean collisionNeck, boolean monitor) {
+        if (monitor) {
+            return monitorPartBoxes(side, hasCable);
+        }
+        return panelPartBoxes(side, hasCable, collisionNeck);
+    }
+
+    /** Collision boxes of one terminal panel part on the given cable side. */
+    public static List<double[]> panelPartBoxes(int side, boolean hasCable, boolean collisionNeck) {
+        List<double[]> boxes = new ArrayList<double[]>(2);
+        boxes.add(PANEL_PLATES[side].clone());
+        if (hasCable) {
+            boxes.add((collisionNeck ? PANEL_NECKS : NECK_MODEL)[side].clone());
+        }
+        return boxes;
+    }
+
+    /** Shape boxes of a standalone wall terminal panel block facing the given direction. */
+    public static List<double[]> panelBlockBoxes(int facing, boolean hasCable, boolean collisionNeck) {
+        int side = facing < 0 || facing > 5 ? 2 : facing;
+        return panelPartBoxes(side, hasCable, collisionNeck);
+    }
+
+    /** Adds the panel boxes for the sides of a cable block whose panel is not null. */
+    public static List<double[]> withPanelBoxes(List<double[]> boxes, boolean hasCable, TerminalPanelState[] panels,
+        boolean collisionNeck) {
+        if (boxes == null || panels == null) {
+            return boxes;
+        }
+        for (int side = 0; side < 6; side++) {
+            if (panels[side] == null) {
+                continue;
+            }
+            if (panels[side].monitor()) {
+                boxes.add(MONITOR_PLATES[side].clone());
+                if (hasCable) {
+                    boxes.add(MONITOR_NECKS[side].clone());
+                }
+                continue;
+            }
+            boxes.add(PANEL_PLATES[side].clone());
+            if (hasCable) {
+                boxes.add((collisionNeck ? PANEL_NECKS : NECK_MODEL)[side].clone());
             }
         }
         return boxes;

@@ -1,0 +1,105 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Panel state adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
+ * network/WallTerminalBlock.java, WallCraftingTerminalBlock.java, StorageMonitorBlock.java and
+ * CraftingMonitorBlock.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.terminal;
+
+import net.minecraft.nbt.NBTTagCompound;
+
+/** State of one panel hosted on a cable side: terminal, crafting terminal or one of the monitors. */
+public final class TerminalPanelState {
+
+    public static final int KIND_TERMINAL = 0;
+    public static final int KIND_CRAFTING = 1;
+    public static final int KIND_STORAGE_MONITOR = 2;
+    public static final int KIND_CRAFTING_MONITOR = 3;
+
+    private final int kind;
+    private final CraftingGridState grid;
+    private final StorageMonitorState monitor;
+
+    public TerminalPanelState(boolean crafting) {
+        this(crafting ? KIND_CRAFTING : KIND_TERMINAL);
+    }
+
+    public TerminalPanelState(int kind) {
+        this.kind = normalizeKind(kind);
+        this.grid = this.kind == KIND_CRAFTING ? new CraftingGridState() : null;
+        this.monitor = this.kind == KIND_STORAGE_MONITOR ? new StorageMonitorState() : null;
+    }
+
+    private static int normalizeKind(int kind) {
+        return kind >= KIND_TERMINAL && kind <= KIND_CRAFTING_MONITOR ? kind : KIND_TERMINAL;
+    }
+
+    public int kind() {
+        return kind;
+    }
+
+    public boolean crafting() {
+        return kind == KIND_CRAFTING;
+    }
+
+    public boolean monitor() {
+        return kind == KIND_STORAGE_MONITOR || kind == KIND_CRAFTING_MONITOR;
+    }
+
+    public boolean storageMonitor() {
+        return kind == KIND_STORAGE_MONITOR;
+    }
+
+    public boolean craftingMonitor() {
+        return kind == KIND_CRAFTING_MONITOR;
+    }
+
+    /** Null for non-crafting panels; the shared grid for a Crafting Terminal panel. */
+    public CraftingGridState gridState() {
+        return grid;
+    }
+
+    /** Non-null only for a Storage Monitor panel. */
+    public StorageMonitorState monitorState() {
+        return monitor;
+    }
+
+    public void writeToNBT(NBTTagCompound tag, boolean includeGrid) {
+        if (tag == null) {
+            return;
+        }
+        tag.setInteger("Kind", kind);
+        tag.setBoolean("Crafting", kind == KIND_CRAFTING);
+        if (includeGrid && grid != null) {
+            NBTTagCompound gridTag = new NBTTagCompound();
+            grid.writeToNBT(gridTag);
+            tag.setTag("GridState", gridTag);
+        }
+        if (monitor != null) {
+            NBTTagCompound monitorTag = new NBTTagCompound();
+            monitor.writeToNBT(monitorTag);
+            tag.setTag("Monitor", monitorTag);
+        }
+    }
+
+    public static TerminalPanelState readFromNBT(NBTTagCompound tag, boolean includeGrid) {
+        if (tag == null) {
+            return null;
+        }
+        int kind;
+        if (tag.hasKey("Kind")) {
+            kind = tag.getInteger("Kind");
+        } else {
+            kind = tag.getBoolean("Crafting") ? KIND_CRAFTING : KIND_TERMINAL;
+        }
+        TerminalPanelState state = new TerminalPanelState(kind);
+        if (includeGrid && state.crafting() && state.grid != null && tag.hasKey("GridState", 10)) {
+            state.grid.readFromNBT(tag.getCompoundTag("GridState"));
+        }
+        if (state.monitor != null && tag.hasKey("Monitor", 10)) {
+            state.monitor.readFromNBT(tag.getCompoundTag("Monitor"));
+        }
+        return state;
+    }
+}

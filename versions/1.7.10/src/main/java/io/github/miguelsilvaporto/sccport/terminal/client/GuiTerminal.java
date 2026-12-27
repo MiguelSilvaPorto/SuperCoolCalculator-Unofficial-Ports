@@ -71,7 +71,7 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage
 
 /** Client-only screen of the storage terminal, styled like the original 1.7.3 terminal. */
 @SideOnly(Side.CLIENT)
-public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
+public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     private static final int SEARCH_X = TerminalLayout.SEARCH_X;
     private static final int SEARCH_Y = TerminalLayout.SEARCH_Y;
@@ -86,10 +86,10 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     private static final long NEI_SYNC_DELAY_MS = 250L;
 
-    private final ContainerTerminal container;
-    private final int terminalX;
-    private final int terminalY;
-    private final int terminalZ;
+    protected final ContainerTerminal container;
+    protected final int terminalX;
+    protected final int terminalY;
+    protected final int terminalZ;
     private final TerminalListAssembler assembler = new TerminalListAssembler();
     private final TerminalListState listState = new TerminalListState();
     private final TerminalRecency recency = new TerminalRecency();
@@ -138,14 +138,18 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private double resizeY;
 
     public GuiTerminal(EntityPlayer player, int x, int y, int z) {
-        super(new ContainerTerminal(player, x, y, z));
+        this(new ContainerTerminal(player, x, y, z), x, y, z);
+    }
+
+    protected GuiTerminal(ContainerTerminal container, int x, int y, int z) {
+        super(container);
         this.container = (ContainerTerminal) this.inventorySlots;
         this.terminalX = x;
         this.terminalY = y;
         this.terminalZ = z;
         this.orderDialog = new OrderDialog(terminalX, terminalY, terminalZ);
         this.xSize = TerminalLayout.windowWidth(container.getColumns());
-        this.ySize = TerminalLayout.windowHeight(container.getRows());
+        this.ySize = windowHeightFor(container.getRows());
         this.sortMode = preferences.getSortMode();
         this.category = preferences.getCategory();
         this.filterMod = preferences.getFilterMod();
@@ -250,9 +254,13 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         updateWindowState();
     }
 
+    protected int windowHeightFor(int rowCount) {
+        return TerminalLayout.windowHeight(rowCount);
+    }
+
     private void updateWindowState() {
         this.xSize = TerminalLayout.windowWidth(cols());
-        this.ySize = TerminalLayout.windowHeight(rows());
+        this.ySize = windowHeightFor(rows());
         applySavedWindowPosition();
         updateFilterButton();
         rebuildView();
@@ -389,11 +397,11 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         return cells;
     }
 
-    private int cols() {
+    protected int cols() {
         return container.getColumns();
     }
 
-    private int rows() {
+    protected int rows() {
         return container.getRows();
     }
 
@@ -1275,7 +1283,7 @@ public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 guiLeft,
                 guiTop,
                 TerminalLayout.windowWidth(resizeWantCols),
-                TerminalLayout.windowHeight(resizeWantRows),
+                windowHeightFor(resizeWantRows),
                 resizeWantCols + " x " + resizeWantRows);
         }
     }
