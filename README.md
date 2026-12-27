@@ -9,3 +9,11 @@ This branch has no common history with `main` and is never merged. It keeps what
 - `data/`: the crafting recipes of GT New Horizons 2.9.3 that our autocrafting did not understand yet.
 
 Not included: files, code and pictures of the original mod, the modpack, server data and keys. Paths of the home folder were replaced by `USER`.
+
+## Safety copies of unfinished work
+
+They are on GitHub but not in the list of branches. To get all of them on another computer:
+
+```text
+git fetch origin "refs/backup/*:refs/heads/*"
+```
