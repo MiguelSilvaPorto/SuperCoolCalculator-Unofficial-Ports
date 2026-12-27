@@ -16,4 +16,9 @@ interface StorageWorld {
 
     /** Returns the chest type of the block, or null when the block is not a chest. */
     Integer getChestType(int x, int y, int z);
+
+    /** Registry name of the block, or null when unknown. */
+    default String getBlockName(int x, int y, int z) {
+        return null;
+    }
 }

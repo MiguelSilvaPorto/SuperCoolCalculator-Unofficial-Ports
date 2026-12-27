@@ -9,17 +9,12 @@ import java.util.List;
 import java.util.Queue;
 import java.util.Set;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockChest;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.ISidedInventory;
-import net.minecraft.inventory.InventoryLargeChest;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.world.World;
-
-import io.github.miguelsilvaporto.sccport.block.BlockStorageHub;
 
 /** Finds the storage inventories connected to a Storage Hub by flood filling loaded blocks. */
 public final class StorageNetworkFinder {
@@ -29,7 +24,6 @@ public final class StorageNetworkFinder {
 
     private static final int[][] NEIGHBOUR_OFFSETS = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 },
         { 0, 0, 1 }, { 0, 0, -1 } };
-    private static final int[][] HORIZONTAL_OFFSETS = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
 
     private StorageNetworkFinder() {}
 
@@ -42,7 +36,18 @@ public final class StorageNetworkFinder {
 
     static List<IInventory> find(StorageWorld world, int x, int y, int z) {
         List<IInventory> inventories = new ArrayList<IInventory>();
-        if (world == null || !world.isLoaded(x, y, z)) {
+        if (world == null) {
+            return inventories;
+        }
+        boolean startLoaded;
+        try {
+            startLoaded = world.isLoaded(x, y, z);
+        } catch (RuntimeException e) {
+            return inventories;
+        } catch (LinkageError e) {
+            return inventories;
+        }
+        if (!startLoaded) {
             return inventories;
         }
 
@@ -75,25 +80,56 @@ public final class StorageNetworkFinder {
                     continue;
                 }
 
-                TileEntity tileEntity = world.getTileEntity(nx, ny, nz);
+                TileEntity tileEntity;
+                try {
+                    tileEntity = world.getTileEntity(nx, ny, nz);
+                } catch (RuntimeException e) {
+                    StorageFailures.logOnce("world", e);
+                    continue;
+                } catch (LinkageError e) {
+                    StorageFailures.logOnce("world", e);
+                    continue;
+                }
                 if (!isStorageInventory(tileEntity)) {
                     continue;
+                }
+                // A refused block (for example Botania's open crate) is not storage and the flood
+                // does not cross it.
+                if (StorageAccess.isRefused(world, nx, ny, nz, tileEntity)) {
+                    continue;
+                }
+
+                StorageAccess.ResolvedStorage resolved;
+                try {
+                    resolved = StorageAccess.resolve(world, nx, ny, nz, 0, state.seenDrawers);
+                } catch (RuntimeException e) {
+                    StorageFailures.logOnce(
+                        tileEntity.getClass()
+                            .getName(),
+                        e);
+                    resolved = null;
+                } catch (LinkageError e) {
+                    StorageFailures.logOnce(
+                        tileEntity.getClass()
+                            .getName(),
+                        e);
+                    resolved = null;
                 }
 
                 if (tileEntity instanceof TileEntityChest) {
                     TileEntityChest chest = (TileEntityChest) tileEntity;
-                    Integer chestType = world.getChestType(nx, ny, nz);
-                    AdjacentChest adjacent = chestType == null ? null
-                        : findAdjacentChest(world, chestType.intValue(), nx, ny, nz, chest);
-                    if (adjacent != null) {
-                        Position adjacentPosition = adjacent.position;
+                    if (resolved != null && resolved.hasChestNeighbor) {
+                        Position adjacentPosition = new Position(
+                            resolved.chestNeighborX,
+                            resolved.chestNeighborY,
+                            resolved.chestNeighborZ);
                         if (!visited.contains(adjacentPosition)) {
                             if (visited.size() + 2 > MAX_NETWORK_BLOCKS) {
                                 return inventories;
                             }
                             visited.add(next);
                             visited.add(adjacentPosition);
-                            state.add(new InventoryLargeChest("container.chestDouble", chest, adjacent.chest));
+                            state.add(resolved.inventory);
                             queue.add(next);
                             queue.add(adjacentPosition);
                             continue;
@@ -111,28 +147,13 @@ public final class StorageNetworkFinder {
                     }
                     visited.add(next);
                     queue.add(next);
-                    addStorages(tileEntity, state);
+                    if (resolved != null) {
+                        state.add(resolved.inventory);
+                    }
                 }
             }
         }
         return inventories;
-    }
-
-    private static void addStorages(TileEntity tileEntity, FinderState state) {
-        IInventory wrapped = StorageAdapters.wrapKnownStorage(tileEntity, state.seenDrawers);
-        if (wrapped != null) {
-            state.add(wrapped);
-            return;
-        }
-        if (StorageAdapters.isKnownStorage(tileEntity)) {
-            return;
-        }
-        if (!(tileEntity instanceof IInventory)) {
-            return;
-        }
-        IInventory inventory = (IInventory) tileEntity;
-        IInventory shared = StorageAdapters.sharedStorage(inventory);
-        state.add(shared == null ? inventory : shared);
     }
 
     static boolean isStorageInventory(TileEntity tileEntity) {
@@ -151,7 +172,7 @@ public final class StorageNetworkFinder {
         private final IdentityHashMap<IInventory, Boolean> inventories = new IdentityHashMap<IInventory, Boolean>();
         private final IdentityHashMap<Object, Boolean> storageIdentities = new IdentityHashMap<Object, Boolean>();
         private final IdentityHashMap<ItemStack, Boolean> stackReferences = new IdentityHashMap<ItemStack, Boolean>();
-        private final Set<Object> seenDrawers = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+        final Set<Object> seenDrawers = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 
         private FinderState(List<IInventory> result) {
             this.result = result;
@@ -165,7 +186,16 @@ public final class StorageNetworkFinder {
                 if (inventories.containsKey(inventory)) {
                     return;
                 }
-                Object identity = ((BulkStorage) inventory).getStorageIdentity();
+                Object identity;
+                try {
+                    identity = ((BulkStorage) inventory).getStorageIdentity();
+                } catch (RuntimeException e) {
+                    StorageFailures.logOnce(StorageFailures.typeName(inventory), e);
+                    return;
+                } catch (LinkageError e) {
+                    StorageFailures.logOnce(StorageFailures.typeName(inventory), e);
+                    return;
+                }
                 if (identity != null && storageIdentities.containsKey(identity)) {
                     return;
                 }
@@ -179,87 +209,38 @@ public final class StorageNetworkFinder {
             if (inventories.containsKey(inventory)) {
                 return;
             }
-            int size = inventory.getSizeInventory();
-            ArrayList<ItemStack> references = new ArrayList<ItemStack>(size);
-            for (int slot = 0; slot < size; slot++) {
-                ItemStack stack = inventory.getStackInSlot(slot);
-                if (stack == null) {
-                    continue;
+            ArrayList<ItemStack> references;
+            try {
+                int size = inventory.getSizeInventory();
+                references = new ArrayList<ItemStack>(Math.max(0, size));
+                for (int slot = 0; slot < size; slot++) {
+                    ItemStack stack = inventory.getStackInSlot(slot);
+                    if (stack == null) {
+                        continue;
+                    }
+                    if (stackReferences.containsKey(stack)) {
+                        return;
+                    }
+                    references.add(stack);
                 }
-                if (stackReferences.containsKey(stack)) {
-                    return;
-                }
-                references.add(stack);
+            } catch (RuntimeException e) {
+                StorageFailures.logOnce(
+                    inventory.getClass()
+                        .getName(),
+                    e);
+                return;
+            } catch (LinkageError e) {
+                StorageFailures.logOnce(
+                    inventory.getClass()
+                        .getName(),
+                    e);
+                return;
             }
             inventories.put(inventory, Boolean.TRUE);
             for (ItemStack stack : references) {
                 stackReferences.put(stack, Boolean.TRUE);
             }
             result.add(inventory);
-        }
-    }
-
-    private static AdjacentChest findAdjacentChest(StorageWorld world, int chestType, int x, int y, int z,
-        TileEntityChest chest) {
-        for (int[] offset : HORIZONTAL_OFFSETS) {
-            int nx = x + offset[0];
-            int nz = z + offset[1];
-            if (!world.isLoaded(nx, y, nz)) {
-                continue;
-            }
-            Integer neighbourType = world.getChestType(nx, y, nz);
-            if (neighbourType == null || neighbourType.intValue() != chestType) {
-                continue;
-            }
-            TileEntity neighbour = world.getTileEntity(nx, y, nz);
-            if (neighbour instanceof TileEntityChest && neighbour != chest) {
-                return new AdjacentChest(new Position(nx, y, nz), (TileEntityChest) neighbour);
-            }
-        }
-        return null;
-    }
-
-    private static final class WorldStorageWorld implements StorageWorld {
-
-        private final World world;
-
-        private WorldStorageWorld(World world) {
-            this.world = world;
-        }
-
-        @Override
-        public boolean isLoaded(int x, int y, int z) {
-            return world.blockExists(x, y, z);
-        }
-
-        @Override
-        public boolean isHub(int x, int y, int z) {
-            return world.getBlock(x, y, z) instanceof BlockStorageHub;
-        }
-
-        @Override
-        public TileEntity getTileEntity(int x, int y, int z) {
-            return world.getTileEntity(x, y, z);
-        }
-
-        @Override
-        public Integer getChestType(int x, int y, int z) {
-            Block block = world.getBlock(x, y, z);
-            if (!(block instanceof BlockChest)) {
-                return null;
-            }
-            return Integer.valueOf(((BlockChest) block).field_149956_a);
-        }
-    }
-
-    private static final class AdjacentChest {
-
-        private final Position position;
-        private final TileEntityChest chest;
-
-        private AdjacentChest(Position position, TileEntityChest chest) {
-            this.position = position;
-            this.chest = chest;
         }
     }
 

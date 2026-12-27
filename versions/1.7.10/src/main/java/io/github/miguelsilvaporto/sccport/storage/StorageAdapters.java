@@ -38,8 +38,17 @@ final class StorageAdapters {
             if (HAS_GREGTECH && GregTechCompat.isGTChest(tileEntity)) {
                 return true;
             }
-        } catch (LinkageError ignored) {
+        } catch (RuntimeException e) {
+            StorageFailures.logOnce(
+                tileEntity.getClass()
+                    .getName(),
+                e);
+        } catch (LinkageError e) {
             // An optional mod is half present; treat it as absent instead of breaking the network.
+            StorageFailures.logOnce(
+                tileEntity.getClass()
+                    .getName(),
+                e);
         }
         return false;
     }
@@ -55,8 +64,17 @@ final class StorageAdapters {
             if (HAS_GREGTECH && GregTechCompat.isGTChest(tileEntity)) {
                 return GregTechCompat.wrap(tileEntity);
             }
-        } catch (LinkageError ignored) {
+        } catch (RuntimeException e) {
+            StorageFailures.logOnce(
+                tileEntity.getClass()
+                    .getName(),
+                e);
+        } catch (LinkageError e) {
             // See isKnownStorage.
+            StorageFailures.logOnce(
+                tileEntity.getClass()
+                    .getName(),
+                e);
         }
         return null;
     }

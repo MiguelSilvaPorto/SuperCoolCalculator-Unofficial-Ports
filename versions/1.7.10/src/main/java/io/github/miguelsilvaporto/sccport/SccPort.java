@@ -13,6 +13,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageHub;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageHub;
+import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
 
 /** Unofficial 1.7.10 port of Super Cool Calculator by XxRonaldxX, based on version 1.7.3. */
 @Mod(modid = SccPort.MODID, version = Tags.VERSION, name = SccPort.NAME, acceptedMinecraftVersions = "[1.7.10]")
@@ -28,6 +29,12 @@ public class SccPort {
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         LOG.info("{} {} loaded", NAME, Tags.VERSION);
+        try {
+            StorageConfig.load(event.getSuggestedConfigurationFile());
+        } catch (Throwable error) {
+            LOG.warn("Could not load storage config, using defaults: {}", error.toString());
+            StorageConfig.load(null);
+        }
 
         storageHub = new BlockStorageHub();
         GameRegistry.registerBlock(storageHub, "storage_hub");

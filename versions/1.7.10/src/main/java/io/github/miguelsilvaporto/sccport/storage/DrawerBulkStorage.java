@@ -1,5 +1,7 @@
 package io.github.miguelsilvaporto.sccport.storage;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -16,11 +18,12 @@ import com.jaquadro.minecraft.storagedrawers.api.storage.ISmartGroup;
 import com.jaquadro.minecraft.storagedrawers.api.storage.attribute.IVoidable;
 
 /** Bulk view over drawers, a controller or a slave. */
-final class DrawerBulkStorage extends BulkInventory {
+final class DrawerBulkStorage extends BulkInventory implements GuardedStorage {
 
     private static final ItemStack PROBE = new ItemStack(new Item(), 1);
 
     private final IDrawerGroup group;
+    private final FailureTracker failures;
     private final IDrawer[] drawers;
     private final int[] originalSlots;
     private final int[] localByOriginal;
@@ -29,6 +32,10 @@ final class DrawerBulkStorage extends BulkInventory {
     private DrawerBulkStorage(IDrawerGroup group, List<IDrawer> drawerList, List<Integer> slotList,
         List<Boolean> creativeList, int groupCount) {
         this.group = group;
+        this.failures = new FailureTracker(
+            group == null ? "drawer"
+                : group.getClass()
+                    .getName());
         this.drawers = drawerList.toArray(new IDrawer[drawerList.size()]);
         this.originalSlots = new int[slotList.size()];
         this.localByOriginal = new int[groupCount];
@@ -102,7 +109,15 @@ final class DrawerBulkStorage extends BulkInventory {
         if (slot < 0 || slot >= drawers.length || drawers[slot] == null) {
             return false;
         }
-        return group.isDrawerEnabled(originalSlots[slot]);
+        try {
+            return group.isDrawerEnabled(originalSlots[slot]);
+        } catch (RuntimeException e) {
+            failures.fail(e);
+            return false;
+        } catch (LinkageError e) {
+            failures.fail(e);
+            return false;
+        }
     }
 
     @Override
@@ -112,55 +127,98 @@ final class DrawerBulkStorage extends BulkInventory {
 
     @Override
     public ItemStack getPrototype(int slot) {
-        if (!isEnabled(slot) || creative[slot]) {
+        if (!isEnabled(slot) || creative[slot] || failures.hasFailure()) {
             return null;
         }
-        IDrawer drawer = drawers[slot];
-        ItemStack prototype = drawer.getStoredItemPrototype();
-        if (prototype == null || prototype.getItem() == null) {
+        try {
+            IDrawer drawer = drawers[slot];
+            ItemStack prototype = drawer.getStoredItemPrototype();
+            if (prototype == null || prototype.getItem() == null) {
+                return null;
+            }
+            ItemStack copy = prototype.copy();
+            if (copy.stackSize <= 0) {
+                copy.stackSize = 1;
+            }
+            return copy;
+        } catch (RuntimeException e) {
+            failures.fail(e);
+            return null;
+        } catch (LinkageError e) {
+            failures.fail(e);
             return null;
         }
-        ItemStack copy = prototype.copy();
-        if (copy.stackSize <= 0) {
-            copy.stackSize = 1;
-        }
-        return copy;
     }
 
     @Override
     public long getCount(int slot) {
-        if (!isEnabled(slot) || creative[slot]) {
+        if (!isEnabled(slot) || creative[slot] || failures.hasFailure()) {
             return 0L;
         }
-        IDrawer drawer = drawers[slot];
-        if (drawer.getStoredItemPrototype() == null) {
+        try {
+            IDrawer drawer = drawers[slot];
+            if (drawer.getStoredItemPrototype() == null) {
+                return 0L;
+            }
+            if (drawer instanceof IFractionalDrawer) {
+                return Math.max(0, ((IFractionalDrawer) drawer).getStoredItemRemainder());
+            }
+            return Math.max(0, drawer.getStoredItemCount());
+        } catch (RuntimeException e) {
+            failures.fail(e);
+            return 0L;
+        } catch (LinkageError e) {
+            failures.fail(e);
             return 0L;
         }
-        if (drawer instanceof IFractionalDrawer) {
-            return Math.max(0, ((IFractionalDrawer) drawer).getStoredItemRemainder());
-        }
-        return Math.max(0, drawer.getStoredItemCount());
     }
 
     @Override
     public boolean isOccupied(int slot) {
-        return isEnabled(slot) && !creative[slot] && drawers[slot].getStoredItemPrototype() != null;
+        if (!isEnabled(slot) || creative[slot] || failures.hasFailure()) {
+            return false;
+        }
+        try {
+            return drawers[slot].getStoredItemPrototype() != null;
+        } catch (RuntimeException e) {
+            failures.fail(e);
+            return false;
+        } catch (LinkageError e) {
+            failures.fail(e);
+            return false;
+        }
     }
 
     @Override
     public boolean canInsert(int slot, ItemStack stack) {
-        if (!isEnabled(slot) || creative[slot] || stack == null || stack.getItem() == null) {
+        if (!isEnabled(slot) || creative[slot] || failures.hasFailure() || stack == null || stack.getItem() == null) {
             return false;
         }
-        return drawers[slot].canItemBeStored(stack);
+        try {
+            return drawers[slot].canItemBeStored(stack);
+        } catch (RuntimeException e) {
+            failures.fail(e);
+            return false;
+        } catch (LinkageError e) {
+            failures.fail(e);
+            return false;
+        }
     }
 
     @Override
     public long getCapacity(int slot, ItemStack stack) {
-        if (!isEnabled(slot) || creative[slot] || stack == null || stack.getItem() == null) {
+        if (!isEnabled(slot) || creative[slot] || failures.hasFailure() || stack == null || stack.getItem() == null) {
             return 0L;
         }
-        return Math.max(0, drawers[slot].getMaxCapacity(stack));
+        try {
+            return Math.max(0, drawers[slot].getMaxCapacity(stack));
+        } catch (RuntimeException e) {
+            failures.fail(e);
+            return 0L;
+        } catch (LinkageError e) {
+            failures.fail(e);
+            return 0L;
+        }
     }
 
     @Override
@@ -173,8 +231,19 @@ final class DrawerBulkStorage extends BulkInventory {
         if (capacity <= 0L) {
             return 0L;
         }
-        boolean hasPrototype = drawer.getStoredItemPrototype() != null;
-        long current = hasPrototype ? Math.max(0L, drawer.getStoredItemCount()) : 0L;
+        ItemStack beforePrototype;
+        long current;
+        try {
+            beforePrototype = drawer.getStoredItemPrototype();
+            current = beforePrototype != null ? Math.max(0L, drawer.getStoredItemCount()) : 0L;
+        } catch (RuntimeException e) {
+            failures.fail(e);
+            return 0L;
+        } catch (LinkageError e) {
+            failures.fail(e);
+            return 0L;
+        }
+        boolean hasPrototype = beforePrototype != null;
         long room = capacity - current;
         if (room <= 0L) {
             return 0L;
@@ -188,7 +257,15 @@ final class DrawerBulkStorage extends BulkInventory {
         if (accepted <= 0L) {
             return 0L;
         }
-        if (!simulate) {
+        if (simulate) {
+            return accepted;
+        }
+        ItemKey key = ItemKey.of(stack);
+        long beforeTotal = hasPrototype && key != null && beforePrototype != null && key.matches(beforePrototype)
+            ? current
+            : 0L;
+        Throwable caught = null;
+        try {
             if (!hasPrototype) {
                 ItemStack stored = stack.copy();
                 stored.stackSize = 1;
@@ -196,8 +273,41 @@ final class DrawerBulkStorage extends BulkInventory {
             } else {
                 drawer.setStoredItemCount((int) Math.min(Integer.MAX_VALUE, current + accepted));
             }
+        } catch (RuntimeException e) {
+            caught = e;
+            failures.fail(e);
+        } catch (LinkageError e) {
+            caught = e;
+            failures.fail(e);
         }
-        return accepted;
+        long afterTotal;
+        try {
+            ItemStack storedPrototype = drawer.getStoredItemPrototype();
+            afterTotal = storedPrototype != null && key != null && key.matches(storedPrototype)
+                ? Math.max(0L, drawer.getStoredItemCount())
+                : 0L;
+        } catch (RuntimeException e) {
+            if (caught == null) {
+                failures.fail(e);
+            }
+            return 0L;
+        } catch (LinkageError e) {
+            if (caught == null) {
+                failures.fail(e);
+            }
+            return 0L;
+        }
+        if (caught == null && !failures.hasFailure() && afterTotal == beforeTotal + accepted) {
+            return accepted;
+        }
+        long delta = afterTotal - beforeTotal;
+        if (delta < 0L || delta > accepted) {
+            if (caught == null) {
+                failures.fail(new IllegalStateException("drawer insert changed " + delta + " items"));
+            }
+            return delta < 0L ? 0L : Math.min(delta, accepted);
+        }
+        return delta;
     }
 
     @Override
@@ -205,28 +315,77 @@ final class DrawerBulkStorage extends BulkInventory {
         if (amount <= 0L || prototype == null || prototype.getItem() == null) {
             return 0L;
         }
-        if (!isEnabled(slot) || creative[slot]) {
+        if (!isEnabled(slot) || creative[slot] || failures.hasFailure()) {
             return 0L;
         }
         IDrawer drawer = drawer(slot);
-        if (drawer.getStoredItemPrototype() == null || !drawer.canItemBeExtracted(prototype)) {
+        long available;
+        try {
+            if (drawer.getStoredItemPrototype() == null || !drawer.canItemBeExtracted(prototype)) {
+                return 0L;
+            }
+            available = Math.max(0L, drawer.getStoredItemCount());
+        } catch (RuntimeException e) {
+            failures.fail(e);
+            return 0L;
+        } catch (LinkageError e) {
+            failures.fail(e);
             return 0L;
         }
-        long available = Math.max(0L, drawer.getStoredItemCount());
         long taken = Math.min(amount, available);
         if (taken <= 0L) {
             return 0L;
         }
-        if (!simulate) {
-            drawer.setStoredItemCount((int) Math.min(Integer.MAX_VALUE, available - taken));
+        if (simulate) {
+            return taken;
         }
-        return taken;
+        Throwable caught = null;
+        try {
+            drawer.setStoredItemCount((int) Math.min(Integer.MAX_VALUE, available - taken));
+        } catch (RuntimeException e) {
+            caught = e;
+            failures.fail(e);
+        } catch (LinkageError e) {
+            caught = e;
+            failures.fail(e);
+        }
+        long after;
+        try {
+            after = Math.max(0L, drawer.getStoredItemCount());
+        } catch (RuntimeException e) {
+            if (caught == null) {
+                failures.fail(e);
+            }
+            return 0L;
+        } catch (LinkageError e) {
+            if (caught == null) {
+                failures.fail(e);
+            }
+            return 0L;
+        }
+        long removed = available - after;
+        if (caught == null && !failures.hasFailure() && removed == taken) {
+            return taken;
+        }
+        if (removed < 0L || removed > taken) {
+            if (caught == null) {
+                failures.fail(new IllegalStateException("drawer extract changed " + removed + " items"));
+            }
+            return removed < 0L ? 0L : Math.min(removed, taken);
+        }
+        return removed;
     }
 
     @Override
     public Iterable<Integer> slotsForInsert(ItemStack stack) {
         if (group instanceof ISmartGroup) {
-            return mapped(((ISmartGroup) group).enumerateDrawersForInsertion(stack, false));
+            try {
+                return mapped(((ISmartGroup) group).enumerateDrawersForInsertion(stack, false));
+            } catch (RuntimeException e) {
+                failures.fail(e);
+            } catch (LinkageError e) {
+                failures.fail(e);
+            }
         }
         return super.slotsForInsert(stack);
     }
@@ -234,7 +393,13 @@ final class DrawerBulkStorage extends BulkInventory {
     @Override
     public Iterable<Integer> slotsForExtract(ItemStack prototype) {
         if (group instanceof ISmartGroup) {
-            return mapped(((ISmartGroup) group).enumerateDrawersForExtraction(prototype, false));
+            try {
+                return mapped(((ISmartGroup) group).enumerateDrawersForExtraction(prototype, false));
+            } catch (RuntimeException e) {
+                failures.fail(e);
+            } catch (LinkageError e) {
+                failures.fail(e);
+            }
         }
         return super.slotsForExtract(prototype);
     }
@@ -298,11 +463,19 @@ final class DrawerBulkStorage extends BulkInventory {
 
     @Override
     public boolean isVoid(int slot) {
-        if (slot < 0 || slot >= drawers.length) {
+        if (slot < 0 || slot >= drawers.length || failures.hasFailure()) {
             return false;
         }
-        IDrawer drawer = drawers[slot];
-        return drawer instanceof IVoidable && ((IVoidable) drawer).isVoid();
+        try {
+            IDrawer drawer = drawers[slot];
+            return drawer instanceof IVoidable && ((IVoidable) drawer).isVoid();
+        } catch (RuntimeException e) {
+            failures.fail(e);
+            return false;
+        } catch (LinkageError e) {
+            failures.fail(e);
+            return false;
+        }
     }
 
     @Override
@@ -312,11 +485,54 @@ final class DrawerBulkStorage extends BulkInventory {
 
     @Override
     public void markDirty() {
-        group.markDirtyIfNeeded();
+        try {
+            group.markDirtyIfNeeded();
+        } catch (RuntimeException e) {
+            failures.fail(e);
+        } catch (LinkageError e) {
+            failures.fail(e);
+        }
     }
 
     @Override
     public Object getStorageIdentity() {
-        return group;
+        Object identity = group;
+        try {
+            Method method = group.getClass()
+                .getMethod("getController");
+            if (method.getParameterTypes().length == 0) {
+                if (!Modifier.isPublic(
+                    method.getDeclaringClass()
+                        .getModifiers())) {
+                    try {
+                        method.setAccessible(true);
+                    } catch (RuntimeException ignored) {
+                        // Invocation below decides.
+                    }
+                }
+                Object controller = method.invoke(group);
+                if (controller != null) {
+                    identity = controller;
+                }
+            }
+        } catch (Throwable ignored) {
+            // A normal drawer group has no controller.
+        }
+        return identity;
+    }
+
+    @Override
+    public void beginOperation() {
+        failures.clear();
+    }
+
+    @Override
+    public Throwable takeFailure() {
+        return failures.take();
+    }
+
+    @Override
+    public String getStorageTypeName() {
+        return failures.typeName();
     }
 }

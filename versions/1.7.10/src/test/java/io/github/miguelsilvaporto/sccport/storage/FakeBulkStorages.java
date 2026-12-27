@@ -270,6 +270,20 @@ public final class FakeBulkStorages {
         }
     }
 
+    static class FakeSlaveDrawerTile extends FakeDrawerTile {
+
+        private final FakeDrawerTile controller;
+
+        FakeSlaveDrawerTile(FakeDrawer[] drawers, FakeDrawerTile controller) {
+            super(drawers);
+            this.controller = controller;
+        }
+
+        public FakeDrawerTile getController() {
+            return controller;
+        }
+    }
+
     static class FakeSidedDrawerTile extends FakeDrawerTile implements ISidedInventory {
 
         FakeSidedDrawerTile(int drawerCount, int capacity) {

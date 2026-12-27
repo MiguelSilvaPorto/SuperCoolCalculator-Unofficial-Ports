@@ -37,9 +37,14 @@ final class FakeStorageWorld implements StorageWorld {
     }
 
     FakeStorageWorld tile(int x, int y, int z, TileEntity tileEntity) {
+        return tile(x, y, z, tileEntity, null);
+    }
+
+    FakeStorageWorld tile(int x, int y, int z, TileEntity tileEntity, String blockName) {
         Position position = new Position(x, y, z);
         Cell cell = new Cell();
         cell.tileEntity = tileEntity;
+        cell.blockName = blockName;
         loaded.add(position);
         cells.put(position, cell);
         return this;
@@ -65,6 +70,11 @@ final class FakeStorageWorld implements StorageWorld {
         return cellAt(x, y, z).chestType;
     }
 
+    @Override
+    public String getBlockName(int x, int y, int z) {
+        return cellAt(x, y, z).blockName;
+    }
+
     private Cell cellAt(int x, int y, int z) {
         Position position = new Position(x, y, z);
         if (!loaded.contains(position)) {
@@ -78,6 +88,7 @@ final class FakeStorageWorld implements StorageWorld {
         private boolean hub;
         private TileEntity tileEntity;
         private Integer chestType;
+        private String blockName;
     }
 
     private static final class Position {
