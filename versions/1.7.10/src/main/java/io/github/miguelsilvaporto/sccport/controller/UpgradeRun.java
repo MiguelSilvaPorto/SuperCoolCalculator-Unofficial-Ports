@@ -63,6 +63,7 @@ public final class UpgradeRun {
     private ItemKey waitingStone;
     private ItemKey resultStone;
     private boolean giveBackFailed;
+    private final Map<ItemKey, Long> giveBacks = new LinkedHashMap<ItemKey, Long>();
     private final Map<ItemKey, Integer> tries = new LinkedHashMap<ItemKey, Integer>();
     private final Set<ItemKey> noCraft = new LinkedHashSet<ItemKey>();
     private final Set<String> skipKeys = new LinkedHashSet<String>();
@@ -119,6 +120,7 @@ public final class UpgradeRun {
      * original; tests may call it per simulated tick. Work is bounded per call.
      */
     public void tick() {
+        retryGiveBacks();
         if (status != Status.RUNNING) {
             return;
         }
@@ -198,6 +200,7 @@ public final class UpgradeRun {
             // Not changed: the stone is given back and this block is left out for this run.
             if (!storage.give(stone, 1L)) {
                 giveBackFailed = true;
+                giveBacks.merge(stone, Long.valueOf(1L), Long::sum);
             }
             skipped++;
             skipKeys.add(site.key());
@@ -444,6 +447,41 @@ public final class UpgradeRun {
         return giveBackFailed;
     }
 
+    /** True while a stone taken for a refused block could not yet be put back into storage. */
+    public boolean hasPendingGiveBacks() {
+        return !giveBacks.isEmpty();
+    }
+
+    /** Retries returning stones that storage refused earlier; keeps them until a give succeeds. */
+    public boolean retryGiveBacks() {
+        if (giveBacks.isEmpty()) {
+            return false;
+        }
+        boolean changed = false;
+        java.util.Iterator<Map.Entry<ItemKey, Long>> iterator = giveBacks.entrySet()
+            .iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<ItemKey, Long> entry = iterator.next();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            if (amount <= 0L) {
+                iterator.remove();
+                changed = true;
+                continue;
+            }
+            try {
+                if (storage.give(entry.getKey(), amount)) {
+                    iterator.remove();
+                    changed = true;
+                }
+            } catch (RuntimeException ignored) {
+                giveBackFailed = true;
+            }
+        }
+        return changed;
+    }
+
     public List<UpgradeSite> pendingSites() {
         List<UpgradeSite> result = new ArrayList<UpgradeSite>(pending.size());
         for (Entry entry : pending) {
@@ -537,6 +575,18 @@ public final class UpgradeRun {
         }
         tag.setTag("SkipKeys", skipList);
 
+        NBTTagList giveBackList = new NBTTagList();
+        for (Map.Entry<ItemKey, Long> entry : giveBacks.entrySet()) {
+            NBTTagCompound item = new NBTTagCompound();
+            item.setString("Item", codec.encode(entry.getKey()));
+            item.setLong(
+                "Count",
+                entry.getValue()
+                    .longValue());
+            giveBackList.appendTag(item);
+        }
+        tag.setTag("GiveBacks", giveBackList);
+
         NBTTagList missingList = new NBTTagList();
         for (Map.Entry<ItemKey, Long> entry : missingItems.entrySet()) {
             NBTTagCompound item = new NBTTagCompound();
@@ -613,6 +663,15 @@ public final class UpgradeRun {
             run.skipKeys.add(
                 skipList.getCompoundTagAt(i)
                     .getString("Key"));
+        }
+        NBTTagList giveBackList = tag.getTagList("GiveBacks", 10);
+        for (int i = 0; i < giveBackList.tagCount(); i++) {
+            NBTTagCompound item = giveBackList.getCompoundTagAt(i);
+            ItemKey key = codec.decode(item.getString("Item"));
+            long count = item.getLong("Count");
+            if (key != null && count > 0L) {
+                run.giveBacks.merge(key, Long.valueOf(count), Long::sum);
+            }
         }
         NBTTagList missingList = tag.getTagList("Missing", 10);
         for (int i = 0; i < missingList.tagCount(); i++) {

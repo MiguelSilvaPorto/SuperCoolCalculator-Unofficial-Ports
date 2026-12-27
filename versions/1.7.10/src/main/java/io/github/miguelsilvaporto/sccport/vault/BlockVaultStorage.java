@@ -198,7 +198,36 @@ public class BlockVaultStorage extends BlockContainer implements Upgradable {
 
     @Override
     public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
+        TileEntity tile = world == null ? null : world.getTileEntity(x, y, z);
+        if (tile instanceof TileEntityVaultStorage && !((TileEntityVaultStorage) tile).emptyStore()) {
+            java.util.List<ItemStack> drops = VaultStorage.dropStacks(this, (TileEntityVaultStorage) tile);
+            if (!drops.isEmpty() && drops.get(0) != null) {
+                return drops.get(0);
+            }
+        }
         return new ItemStack(this, 1, 0);
+    }
+
+    /**
+     * Takes the drops while the tile entity still exists. Forge 1.7.10 removes the block and its
+     * tile entity before calling harvestBlock/getDrops, so waiting until then would drop an empty
+     * block and lose everything stored inside.
+     */
+    @Override
+    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
+        if (world != null && !world.isRemote) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            boolean creative = player != null && player.capabilities != null && player.capabilities.isCreativeMode;
+            if (!creative || tile instanceof TileEntityVaultStorage && !((TileEntityVaultStorage) tile).emptyStore()) {
+                dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
+            }
+        }
+        return super.removedByPlayer(world, player, x, y, z, willHarvest);
+    }
+
+    @Override
+    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
+        // removedByPlayer already dropped everything while the block entity was present.
     }
 
     @Override

@@ -255,6 +255,40 @@ class OrderDialogModelTest {
     }
 
     @Test
+    void failedMaxDisablesConfirmEvenWhenTheOldPlanStillFits() {
+        Recorder actions = new Recorder();
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 0L, 1000L, 427, 240);
+        model.tick(1250L);
+        model.onPlan(possible(key, 1, actions.lastNonce));
+        assertTrue(model.canConfirm());
+
+        model.pressButton("max");
+        int maxNonce = actions.lastNonce;
+        model.onPlan(OrderPlanData.maxAnswer(maxNonce, key, 0, OrderKeys.REASON_MISSING));
+        assertFalse(model.canConfirm(), "a failed max request keeps Confirm disabled");
+        actions.calls.clear();
+        assertFalse(model.confirm());
+        assertTrue(actions.calls.isEmpty(), "disabled Confirm must not order the previous amount");
+
+        Recorder freshActions = new Recorder();
+        OrderDialogModel fresh = new OrderDialogModel(freshActions);
+        fresh.open(key, 0L, 1000L, 427, 240);
+        fresh.pressButton("max");
+        fresh.onPlan(OrderPlanData.maxAnswer(freshActions.lastNonce, key, 0, OrderKeys.REASON_NO_RECIPE));
+        assertFalse(fresh.canConfirm());
+        freshActions.calls.clear();
+        assertFalse(fresh.confirm());
+        assertFalse(fresh.isConfirmWhenReady(), "disabled Confirm must not arm an automatic order");
+        fresh.tick(5000L);
+        if (freshActions.calls.contains("plan")) {
+            fresh.onPlan(possible(key, 1, freshActions.lastNonce));
+        }
+        assertTrue(fresh.isOpen());
+        assertFalse(freshActions.calls.contains("order"), "disabled Confirm must not auto-order when a plan arrives");
+    }
+
+    @Test
     void confirmWaitsForThePlanAndOrdersOnlyWhenPossible() {
         Recorder actions = new Recorder();
         OrderDialogModel model = new OrderDialogModel(actions);
@@ -293,6 +327,30 @@ class OrderDialogModelTest {
         assertTrue(ready.confirm());
         assertEquals("order", immediate.calls.get(immediate.calls.size() - 1));
         assertFalse(ready.isOpen());
+    }
+
+    @Test
+    void clickingMaxCancelsAPendingConfirmInsteadOfOrderingTheNewAmount() {
+        Recorder actions = new Recorder();
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 0L, 1000L, 427, 240);
+        assertFalse(model.confirm(), "confirm waits for the plan");
+        assertTrue(model.isConfirmWhenReady());
+        model.pressButton("max");
+        assertFalse(model.isConfirmWhenReady(), "asking for the maximum is not a confirmation");
+        int maxNonce = actions.lastNonce;
+        model.onPlan(OrderPlanData.maxAnswer(maxNonce, key, 42, null));
+        assertEquals("42", model.getAmountText());
+        model.tick(1000L);
+        int planNonce = actions.lastNonce;
+        model.onPlan(possible(key, 42, planNonce));
+        assertEquals(
+            0,
+            actions.calls.stream()
+                .filter("order"::equals)
+                .count());
+        assertTrue(model.isOpen(), "the user still has to confirm the new amount");
+        assertTrue(model.canConfirm());
     }
 
     @Test

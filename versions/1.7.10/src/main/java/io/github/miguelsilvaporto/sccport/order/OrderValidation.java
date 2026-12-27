@@ -30,7 +30,8 @@ public final class OrderValidation {
      * resolves and checks the storage terminal block and interaction distance.
      */
     public static ContainerTerminal openTerminal(EntityPlayerMP player, int x, int y, int z) {
-        if (player == null || !(player.openContainer instanceof ContainerTerminal)) {
+        if (player == null || player.playerNetServerHandler == null
+            || !(player.openContainer instanceof ContainerTerminal)) {
             return null;
         }
         ContainerTerminal container = (ContainerTerminal) player.openContainer;

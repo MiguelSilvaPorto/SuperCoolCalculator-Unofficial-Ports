@@ -102,7 +102,8 @@ public class ContainerStarAnvil extends Container {
         if (player == null || world == null) {
             return false;
         }
-        if (world.getBlock(posX, posY, posZ) != ForgeBlocks.STAR_ANVIL) {
+        if (world.getBlock(posX, posY, posZ) != ForgeBlocks.STAR_ANVIL
+            || world.getTileEntity(posX, posY, posZ) != tile) {
             return false;
         }
         return player.getDistanceSq(posX + 0.5D, posY + 0.5D, posZ + 0.5D) <= 64.0D;

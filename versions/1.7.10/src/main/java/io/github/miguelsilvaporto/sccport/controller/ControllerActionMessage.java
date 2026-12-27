@@ -8,15 +8,19 @@ import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import cpw.mods.fml.relauncher.Side;
 import io.netty.buffer.ByteBuf;
 
 /** Client to server controller window action: preview/start/stop/cancel. */
 public final class ControllerActionMessage implements IMessage {
 
+    public static final int MAX_ACTION_CHARS = 512;
+
     private int x;
     private int y;
     private int z;
     private String action = "";
+    private boolean valid = true;
 
     public ControllerActionMessage() {}
 
@@ -29,10 +33,25 @@ public final class ControllerActionMessage implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        x = buf.readInt();
-        y = buf.readInt();
-        z = buf.readInt();
-        action = ByteBufUtils.readUTF8String(buf);
+        try {
+            if (buf.readableBytes() < 14 || buf.readableBytes() > 12 + 2 + MAX_ACTION_CHARS * 4) {
+                valid = false;
+                return;
+            }
+            x = buf.readInt();
+            y = buf.readInt();
+            z = buf.readInt();
+            action = ByteBufUtils.readUTF8String(buf);
+            if (action.length() > MAX_ACTION_CHARS || buf.readableBytes() != 0) {
+                valid = false;
+            }
+        } catch (RuntimeException e) {
+            valid = false;
+        }
+    }
+
+    public boolean isValid() {
+        return valid;
     }
 
     @Override
@@ -48,16 +67,23 @@ public final class ControllerActionMessage implements IMessage {
         @Override
         public IMessage onMessage(ControllerActionMessage message, MessageContext ctx) {
             try {
+                if (message == null || !message.valid || ctx == null || ctx.side != Side.SERVER) {
+                    return null;
+                }
                 EntityPlayerMP player = ctx.getServerHandler().playerEntity;
-                if (player == null || message == null) {
+                if (player == null || message.action == null || message.action.length() > MAX_ACTION_CHARS) {
                     return null;
                 }
                 World world = player.worldObj;
                 if (world == null) {
                     return null;
                 }
+                if (!world.blockExists(message.x, message.y, message.z)
+                    || player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D) > 64.0D) {
+                    return null;
+                }
                 TileEntity tile = world.getTileEntity(message.x, message.y, message.z);
-                if (tile instanceof TileEntityCalculatorController && message.action.length() <= 512) {
+                if (tile instanceof TileEntityCalculatorController) {
                     ((TileEntityCalculatorController) tile).handleAction(player, message.action);
                 }
             } catch (Throwable ignored) {
