@@ -1,3 +1,9 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Sort modes adapted from Super Cool Calculator 1.7.3 by XxRonaldxX (MIT),
+ * file client/screen/SortMode.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
 package io.github.miguelsilvaporto.sccport.terminal;
 
 import java.util.ArrayList;
@@ -16,8 +22,32 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 public final class TerminalSearch {
 
     public enum SortMode {
-        COUNT,
-        NAME
+
+        COUNT("amount", "123"),
+        NAME("name", "A-Z"),
+        MOD("mod", "Mod"),
+        ID("id", "ID");
+
+        private final String key;
+        private final String shortLabel;
+
+        SortMode(String key, String shortLabel) {
+            this.key = key;
+            this.shortLabel = shortLabel;
+        }
+
+        public String key() {
+            return key;
+        }
+
+        public String shortLabel() {
+            return shortLabel;
+        }
+
+        public SortMode next() {
+            SortMode[] values = values();
+            return values[(ordinal() + 1) % values.length];
+        }
     }
 
     private TerminalSearch() {}
@@ -117,6 +147,38 @@ public final class TerminalSearch {
                     if (byName != 0) {
                         return byName;
                     }
+                } else if (selected == SortMode.MOD) {
+                    int byMod = compareModIds(a, b);
+                    if (byMod != 0) {
+                        return byMod;
+                    }
+                    int byName = compareNames(a, b);
+                    if (byName != 0) {
+                        return byName;
+                    }
+                    int byCount = Long.compare(b.getCount(), a.getCount());
+                    if (byCount != 0) {
+                        return byCount;
+                    }
+                } else if (selected == SortMode.ID) {
+                    int byItem = Integer.compare(
+                        Item.getIdFromItem(
+                            a.getKey()
+                                .getItem()),
+                        Item.getIdFromItem(
+                            b.getKey()
+                                .getItem()));
+                    if (byItem != 0) {
+                        return byItem;
+                    }
+                    int byName = compareNames(a, b);
+                    if (byName != 0) {
+                        return byName;
+                    }
+                    int byCount = Long.compare(b.getCount(), a.getCount());
+                    if (byCount != 0) {
+                        return byCount;
+                    }
                 } else {
                     int byName = compareNames(a, b);
                     if (byName != 0) {
@@ -145,6 +207,16 @@ public final class TerminalSearch {
             }
         });
         return result;
+    }
+
+    private static int compareModIds(TerminalEntry a, TerminalEntry b) {
+        String modA = a.getModId() == null ? "" : a.getModId();
+        String modB = b.getModId() == null ? "" : b.getModId();
+        int ignoredCase = modA.compareToIgnoreCase(modB);
+        if (ignoredCase != 0) {
+            return ignoredCase;
+        }
+        return modA.compareTo(modB);
     }
 
     private static int compareNames(TerminalEntry a, TerminalEntry b) {

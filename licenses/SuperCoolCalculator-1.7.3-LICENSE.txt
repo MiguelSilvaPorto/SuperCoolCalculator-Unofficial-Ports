@@ -1,0 +1,48 @@
+MIT License
+
+Copyright (c) 2026 XxRonaldxX
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Files of Super Cool Calculator 1.7.3 used by the 1.7.10 port
+============================================================
+
+Code adapted (header in each file):
+- client/screen/SccGui.java  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java
+- client/screen/StarFx.java  -> frame and section helpers in the same SccGui.java
+- client/screen/NetworkTerminalScreen.java, TerminalScreen.java, SearchBox.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
+- client/screen/SortMode.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalSearch.java
+- assets/scc/models/block/terminal.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/TerminalBlockRenderer.java
+
+Assets copied (renamed to the port namespace scc_unofficial):
+- assets/scc/textures/block/terminal_front.png    -> assets/scc_unofficial/textures/blocks/terminal_front.png
+- assets/scc/textures/block/terminal_back.png     -> assets/scc_unofficial/textures/blocks/terminal_back.png
+- assets/scc/textures/block/terminal_side_l.png   -> assets/scc_unofficial/textures/blocks/terminal_side_l.png
+- assets/scc/textures/block/terminal_side_r.png   -> assets/scc_unofficial/textures/blocks/terminal_side_r.png
+- assets/scc/textures/block/terminal_top.png      -> assets/scc_unofficial/textures/blocks/terminal_top.png
+- assets/scc/textures/block/terminal_bottom.png   -> assets/scc_unofficial/textures/blocks/terminal_bottom.png
+
+Texts adapted from assets/scc/lang/en_us.json and pt_br.json into
+versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang and pt_BR.lang.
+The terminal recipe follows data/scc/recipe/terminal.json (iron, glass pane, redstone, diamond).
+- number format helpers of client/screen/SccGui.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalNumbers.java

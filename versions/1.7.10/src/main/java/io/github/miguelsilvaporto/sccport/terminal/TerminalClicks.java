@@ -90,16 +90,15 @@ public final class TerminalClicks {
             return StorageLogic.extract(storage, prototype, maxTake, false);
         }
 
-        long available = countAvailable(storage, target);
-        if (available <= 0L) {
-            return null;
-        }
         ItemStack prototype = target.toStack(1);
         int maxStack = prototype.getMaxStackSize();
         if (maxStack <= 0) {
             return null;
         }
-        long upToStack = Math.min(available, (long) maxStack);
+        long upToStack = countUpTo(storage, target, maxStack);
+        if (upToStack <= 0L) {
+            return null;
+        }
         int amount = (int) ((upToStack + 1L) / 2L);
         if (amount <= 0) {
             return null;
@@ -107,28 +106,41 @@ public final class TerminalClicks {
         return StorageLogic.extract(storage, prototype, amount, false);
     }
 
-    private static long countAvailable(List<IInventory> storage, ItemKey target) {
-        Long total = StorageLogic.list(storage)
-            .get(target);
-        return total == null ? 0L : total.longValue();
+    /**
+     * Counts matching storage items only up to {@code cap}. The 1.7.3 right click never needs
+     * more than one stack, so the rest of the network does not have to be read or listed.
+     */
+    private static long countUpTo(List<IInventory> storage, ItemKey target, int cap) {
+        long total = 0L;
+        for (IInventory inventory : storage) {
+            if (inventory == null) {
+                continue;
+            }
+            int size = inventory.getSizeInventory();
+            for (int slot = 0; slot < size && total < cap; slot++) {
+                ItemStack existing = inventory.getStackInSlot(slot);
+                if (existing != null && existing.stackSize > 0 && target.matches(existing)) {
+                    total += existing.stackSize;
+                }
+            }
+            if (total >= cap) {
+                return cap;
+            }
+        }
+        return total;
     }
 
     private static void moveStorageToPlayer(List<IInventory> storage, IInventory playerMain, ItemKey target) {
-        long available = countAvailable(storage, target);
-        if (available <= 0L) {
-            return;
-        }
         ItemStack prototype = target.toStack(1);
         int maxStack = prototype.getMaxStackSize();
         if (maxStack <= 0) {
             return;
         }
-        int want = (int) Math.min(available, (long) maxStack);
-        ItemStack toInsert = prototype.copy();
-        toInsert.stackSize = want;
+        ItemStack wanted = prototype.copy();
+        wanted.stackSize = maxStack;
         List<IInventory> playerInventories = Collections.singletonList(playerMain);
-        ItemStack simulated = StorageLogic.insert(playerInventories, toInsert, true);
-        int fits = want - (simulated == null ? 0 : simulated.stackSize);
+        ItemStack simulated = StorageLogic.insert(playerInventories, wanted, true);
+        int fits = maxStack - (simulated == null ? 0 : simulated.stackSize);
         if (fits <= 0) {
             return;
         }

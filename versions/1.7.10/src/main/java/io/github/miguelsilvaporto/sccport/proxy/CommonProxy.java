@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.proxy;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 
 /** Server side proxy; never loads client-only classes. */
@@ -13,4 +14,8 @@ public class CommonProxy {
     }
 
     public void handleTerminalList(TerminalListMessage message) {}
+
+    public void handleTerminalDelta(TerminalDeltaMessage message) {}
+
+    public void registerRenderers() {}
 }

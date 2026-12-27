@@ -1,8 +1,9 @@
 package io.github.miguelsilvaporto.sccport.terminal;
 
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -10,6 +11,7 @@ import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
@@ -18,16 +20,20 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 import io.github.miguelsilvaporto.sccport.storage.StorageNetworkFinder;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 
 /** Container of the storage terminal; owns the server side list snapshot and polling. */
 public final class ContainerTerminal extends Container {
 
     public static final int GRID_COLUMNS = 9;
-    public static final int GRID_ROWS = 5;
+    public static final int GRID_ROWS = 6;
     public static final int VISIBLE_SLOTS = GRID_COLUMNS * GRID_ROWS;
-    public static final int PLAYER_MAIN_Y = 134;
-    public static final int PLAYER_HOTBAR_Y = 190;
+    public static final int WINDOW_WIDTH = 194;
+    public static final int WINDOW_HEIGHT = 228;
+    public static final int GRID_Y = 32;
+    public static final int PLAYER_MAIN_Y = 146;
+    public static final int PLAYER_HOTBAR_Y = 204;
     public static final int SLOT_X = 8;
     public static final int SLOT_STEP = 18;
 
@@ -41,13 +47,13 @@ public final class ContainerTerminal extends Container {
     private final int z;
     private final boolean serverSide;
     private final PlayerMainInventory playerMain;
+    private final TerminalDeltaTracker tracker = new TerminalDeltaTracker();
+    private final Set<ItemKey> unencodable = new HashSet<ItemKey>();
 
-    private Map<ItemKey, Long> lastSentItems = new LinkedHashMap<ItemKey, Long>();
     private boolean lastHasNetwork;
     private boolean lastLimitReached;
     private boolean initialized;
     private long lastPollWorldTime;
-    private int sequence;
 
     public ContainerTerminal(EntityPlayer player, World world, int x, int y, int z, boolean serverSide) {
         if (player == null) {
@@ -151,39 +157,125 @@ public final class ContainerTerminal extends Container {
         if (!serverSide || world == null) {
             return;
         }
+        initialized = true;
         lastPollWorldTime = world.getTotalWorldTime();
         syncFromResult(result, false);
     }
 
-    private void syncFromResult(StorageNetworkFinder.Result result, boolean force) {
+    /** Forces a compressed full list, e.g. because the client noticed a gap. */
+    public void sendFullList() {
+        if (!serverSide || world == null || world.isRemote) {
+            return;
+        }
+        initialized = true;
+        lastPollWorldTime = world.getTotalWorldTime();
+        syncFromResult(StorageNetworkFinder.findWithStatus(world, x, y, z), true);
+    }
+
+    private void syncFromResult(StorageNetworkFinder.Result result, boolean forceFull) {
         if (!(player instanceof EntityPlayerMP)) {
             return;
         }
         List<IInventory> inventories = result.getInventories();
-        Map<ItemKey, Long> items = StorageLogic.list(inventories);
+        Map<ItemKey, Long> current = StorageLogic.list(inventories);
+        for (ItemKey key : unencodable) {
+            current.remove(key);
+        }
         boolean hasNetwork = !inventories.isEmpty();
         boolean limitReached = result.isLimitReached();
-        if (!force && items.equals(lastSentItems) && hasNetwork == lastHasNetwork && limitReached == lastLimitReached) {
+        boolean flagsChanged = hasNetwork != lastHasNetwork || limitReached != lastLimitReached;
+        if (tracker.isStarted() && !forceFull && !flagsChanged && tracker.matches(current)) {
             return;
         }
-        byte[] encoded;
-        try {
-            encoded = TerminalItemCodec.encode(items);
-        } catch (RuntimeException e) {
-            SccPort.LOG.warn("Could not encode terminal item list", e);
+        TerminalDeltaTracker.Update update = tracker.next(current, forceFull || flagsChanged);
+        if (update.getKind() == TerminalDeltaTracker.Kind.NONE) {
+            lastHasNetwork = hasNetwork;
+            lastLimitReached = limitReached;
             return;
         }
-        List<byte[]> chunks = TerminalItemCodec.split(encoded, TerminalItemCodec.MAX_CHUNK_BYTES);
-        lastSentItems = items;
+        if (update.getKind() == TerminalDeltaTracker.Kind.FULL) {
+            Map<ItemKey, Long> full = update.getEntries();
+            sendFull(update.getVersion(), full, hasNetwork, limitReached);
+            return;
+        }
+        Map<ItemKey, Long> changes = update.getEntries();
+        if (changes.size() > Math.max(
+            64,
+            tracker.snapshot()
+                .size() / 2)) {
+            sendFull(update.getVersion(), tracker.snapshot(), hasNetwork, limitReached);
+            return;
+        }
+        TerminalItemCodec.EncodeResult encoded = TerminalItemCodec
+            .encodeResult(changes, TerminalItemCodec.REGISTRY, true, unencodable);
+        logEncodingFailures(encoded);
+        excludeFailed(encoded);
         lastHasNetwork = hasNetwork;
         lastLimitReached = limitReached;
-        int seq = ++sequence;
+        if (encoded.getData().length > TerminalDeltaMessage.MAX_DATA_BYTES) {
+            sendFull(update.getVersion(), tracker.snapshot(), hasNetwork, limitReached);
+            return;
+        }
+        SccPort.network.sendTo(
+            new TerminalDeltaMessage(
+                x,
+                y,
+                z,
+                update.getBaseVersion(),
+                update.getVersion(),
+                hasNetwork,
+                limitReached,
+                encoded.getData()),
+            (EntityPlayerMP) player);
+    }
+
+    private void sendFull(int version, Map<ItemKey, Long> items, boolean hasNetwork, boolean limitReached) {
+        TerminalItemCodec.EncodeResult encoded = TerminalItemCodec
+            .encodeResult(items, TerminalItemCodec.REGISTRY, false, unencodable);
+        logEncodingFailures(encoded);
+        excludeFailed(encoded);
+        lastHasNetwork = hasNetwork;
+        lastLimitReached = limitReached;
+        byte[] compressed;
+        try {
+            compressed = TerminalItemCodec.compress(encoded.getData());
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not compress terminal item list", e);
+            return;
+        }
+        List<byte[]> chunks = TerminalItemCodec.split(compressed, TerminalItemCodec.MAX_CHUNK_BYTES);
         EntityPlayerMP playerMP = (EntityPlayerMP) player;
         for (int i = 0; i < chunks.size(); i++) {
             SccPort.network.sendTo(
-                new TerminalListMessage(x, y, z, seq, i, chunks.size(), hasNetwork, limitReached, chunks.get(i)),
+                new TerminalListMessage(x, y, z, version, i, chunks.size(), hasNetwork, limitReached, chunks.get(i)),
                 playerMP);
         }
+    }
+
+    private void logEncodingFailures(TerminalItemCodec.EncodeResult encoded) {
+        for (TerminalItemCodec.FailedEntry failure : encoded.getFailures()) {
+            ItemKey key = failure.getKey();
+            String name = key.getItem() == null ? "?"
+                : String.valueOf(Item.itemRegistry.getNameForObject(key.getItem()));
+            SccPort.LOG.warn(
+                "Leaving out terminal item that cannot be encoded: {} meta {} ({})",
+                name,
+                Integer.valueOf(key.getDamage()),
+                failure.getError()
+                    .toString());
+        }
+    }
+
+    private void excludeFailed(TerminalItemCodec.EncodeResult encoded) {
+        if (encoded.getFailures()
+            .isEmpty()) {
+            return;
+        }
+        Set<ItemKey> failed = new HashSet<ItemKey>();
+        for (TerminalItemCodec.FailedEntry failure : encoded.getFailures()) {
+            failed.add(failure.getKey());
+        }
+        tracker.exclude(failed);
     }
 
     public boolean isServerSide() {

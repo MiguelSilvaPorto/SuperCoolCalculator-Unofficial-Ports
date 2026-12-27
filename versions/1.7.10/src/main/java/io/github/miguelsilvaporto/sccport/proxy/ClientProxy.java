@@ -4,13 +4,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.client.TerminalBlockRenderer;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 
-/** Client side GUI factory and list message bridge. */
+/** Client side GUI factory, block renderer and terminal message bridge. */
 @SideOnly(Side.CLIENT)
 public class ClientProxy extends CommonProxy {
 
@@ -23,18 +27,34 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void registerRenderers() {
+        int renderId = RenderingRegistry.getNextAvailableRenderId();
+        BlockStorageTerminal.renderId = renderId;
+        RenderingRegistry.registerBlockHandler(new TerminalBlockRenderer(renderId));
+    }
+
+    @Override
     public void handleTerminalList(TerminalListMessage message) {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (mc == null || mc.thePlayer == null) {
-            return;
+        GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
+        if (gui != null) {
+            gui.handleListMessage(message);
         }
-        if (!(mc.currentScreen instanceof GuiTerminal)) {
-            return;
+    }
+
+    @Override
+    public void handleTerminalDelta(TerminalDeltaMessage message) {
+        GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
+        if (gui != null) {
+            gui.handleDeltaMessage(message);
+        }
+    }
+
+    private static GuiTerminal activeTerminal(int x, int y, int z) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.thePlayer == null || !(mc.currentScreen instanceof GuiTerminal)) {
+            return null;
         }
         GuiTerminal gui = (GuiTerminal) mc.currentScreen;
-        if (!gui.matchesTerminal(message.getX(), message.getY(), message.getZ())) {
-            return;
-        }
-        gui.handleListMessage(message);
+        return gui.matchesTerminal(x, y, z) ? gui : null;
     }
 }

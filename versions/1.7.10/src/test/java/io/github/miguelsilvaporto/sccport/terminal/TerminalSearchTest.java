@@ -170,6 +170,45 @@ class TerminalSearchTest {
         assertFalse(TerminalSearch.matches(tagged, "shovel"));
     }
 
+    @Test
+    void sortsByModAndById() {
+        Item item = new Item().setMaxStackSize(64);
+        List<TerminalEntry> entries = Arrays.asList(
+            entry(item, 5, 1, "Zeta", "zeta"),
+            entry(item, 9, 2, "Alpha", "alpha"),
+            entry(item, 1, 3, "Beta", "beta"),
+            entry(item, 7, 4, "Alpha", "alpha"));
+
+        List<TerminalEntry> byMod = TerminalSearch.sort(entries, TerminalSearch.SortMode.MOD);
+        assertEquals(Arrays.asList("Alpha", "Alpha", "Beta", "Zeta"), names(byMod));
+        assertEquals(
+            "alpha",
+            byMod.get(0)
+                .getModId());
+        assertEquals(
+            "alpha",
+            byMod.get(1)
+                .getModId());
+        assertEquals(
+            9L,
+            byMod.get(0)
+                .getCount());
+
+        List<TerminalEntry> byId = TerminalSearch.sort(entries, TerminalSearch.SortMode.ID);
+        int previous = Integer.MIN_VALUE;
+        for (TerminalEntry entry : byId) {
+            int id = Item.getIdFromItem(
+                entry.getKey()
+                    .getItem());
+            assertTrue(id >= previous);
+            previous = id;
+        }
+        assertEquals(TerminalSearch.SortMode.NAME, TerminalSearch.SortMode.COUNT.next());
+        assertEquals(TerminalSearch.SortMode.MOD, TerminalSearch.SortMode.NAME.next());
+        assertEquals(TerminalSearch.SortMode.ID, TerminalSearch.SortMode.MOD.next());
+        assertEquals(TerminalSearch.SortMode.COUNT, TerminalSearch.SortMode.ID.next());
+    }
+
     private static TerminalEntry entry(Item item, long count, int damage, String name, String modId) {
         return new TerminalEntry(ItemKey.of(new ItemStack(item, 1, damage)), count, name, modId);
     }

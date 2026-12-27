@@ -1,3 +1,10 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Screen layout, 1.7.3 colours, number placement, tooltips and texts adapted from
+ * Super Cool Calculator 1.7.3 by XxRonaldxX (MIT):
+ * client/screen/NetworkTerminalScreen.java, TerminalScreen.java, SccGui.java, SearchBox.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import java.util.ArrayList;
@@ -26,39 +33,47 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
-import io.github.miguelsilvaporto.sccport.terminal.ItemCountText;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClick;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalEntry;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalListAssembler;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalListState;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSearch;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
 
-/** Client-only screen of the storage terminal. */
+/** Client-only screen of the storage terminal, styled like the original 1.7.3 terminal. */
 @SideOnly(Side.CLIENT)
 public final class GuiTerminal extends GuiContainer {
 
-    private static final int GRID_X = 7;
-    private static final int GRID_Y = 25;
-    private static final int CELL = 18;
-    private static final int ITEM_GRID_X = GRID_X + 1;
-    private static final int ITEM_GRID_Y = GRID_Y + 1;
+    private static final int TITLE_X = 8;
+    private static final int TITLE_Y = 4;
 
     private static final int SEARCH_X = 8;
-    private static final int SEARCH_Y = 6;
-    private static final int SEARCH_W = 106;
-    private static final int SEARCH_H = 16;
+    private static final int SEARCH_Y = 16;
+    private static final int SEARCH_W = 148;
+    private static final int SEARCH_H = 15;
 
-    private static final int SORT_X = 118;
-    private static final int SORT_Y = 6;
-    private static final int SORT_W = 50;
-    private static final int SORT_H = 16;
+    private static final int SORT_X = 158;
+    private static final int SORT_Y = 16;
+    private static final int SORT_W = 28;
+    private static final int SORT_H = 15;
 
-    private static final int SCROLL_X = 170;
+    private static final int GRID_X = 8;
+    private static final int GRID_Y = ContainerTerminal.GRID_Y;
+    private static final int CELL = 18;
+    private static final int GRID_W = ContainerTerminal.GRID_COLUMNS * CELL;
+    private static final int GRID_H = ContainerTerminal.GRID_ROWS * CELL;
+
+    private static final int SCROLL_X = GRID_X + GRID_W + 2;
     private static final int SCROLL_Y = GRID_Y;
-    private static final int SCROLL_W = 5;
-    private static final int SCROLL_H = ContainerTerminal.GRID_ROWS * CELL;
+    private static final int SCROLL_H = GRID_H;
+
+    private static final int INVENTORY_Y = ContainerTerminal.PLAYER_MAIN_Y;
+    private static final int HOTBAR_Y = ContainerTerminal.PLAYER_HOTBAR_Y;
 
     private static final int MAX_QUERY_LENGTH = 64;
 
@@ -66,12 +81,14 @@ public final class GuiTerminal extends GuiContainer {
     private final int terminalY;
     private final int terminalZ;
     private final TerminalListAssembler assembler = new TerminalListAssembler();
+    private final TerminalListState listState = new TerminalListState();
 
     private List<TerminalEntry> allEntries = Collections.emptyList();
     private List<TerminalEntry> view = Collections.emptyList();
     private boolean hasNetwork;
     private boolean limitReached;
     private boolean synced;
+    private boolean awaitingFull;
     private String query = "";
     private TerminalSearch.SortMode sortMode = TerminalSearch.SortMode.COUNT;
     private int scrollRow;
@@ -82,8 +99,8 @@ public final class GuiTerminal extends GuiContainer {
         this.terminalX = x;
         this.terminalY = y;
         this.terminalZ = z;
-        this.xSize = 176;
-        this.ySize = 212;
+        this.xSize = ContainerTerminal.WINDOW_WIDTH;
+        this.ySize = ContainerTerminal.WINDOW_HEIGHT;
     }
 
     public boolean matchesTerminal(int x, int y, int z) {
@@ -105,15 +122,51 @@ public final class GuiTerminal extends GuiContainer {
             return;
         }
         try {
-            Map<ItemKey, Long> decoded = TerminalItemCodec.decode(complete.getData());
-            allEntries = TerminalSearch.entries(decoded);
+            byte[] raw = TerminalItemCodec.decompress(complete.getData());
+            Map<ItemKey, Long> decoded = TerminalItemCodec.decode(raw);
+            listState.applyFull(complete.getSequence(), decoded);
             hasNetwork = complete.hasNetwork();
             limitReached = complete.isLimitReached();
             synced = true;
-            recomputeView();
+            awaitingFull = false;
+            rebuildFromState();
         } catch (IllegalArgumentException e) {
             SccPort.LOG.warn("Ignoring invalid terminal item list", e);
         }
+    }
+
+    public void handleDeltaMessage(TerminalDeltaMessage message) {
+        if (message == null || !message.isValid() || !synced || awaitingFull) {
+            return;
+        }
+        try {
+            Map<ItemKey, Long> changes = TerminalItemCodec.decodeDelta(message.getData());
+            TerminalListState.ApplyResult result = listState
+                .applyDelta(message.getBaseVersion(), message.getVersion(), changes);
+            if (result == TerminalListState.ApplyResult.GAP) {
+                requestResync();
+                return;
+            }
+            hasNetwork = message.hasNetwork();
+            limitReached = message.isLimitReached();
+            rebuildFromState();
+        } catch (IllegalArgumentException e) {
+            SccPort.LOG.warn("Ignoring invalid terminal delta", e);
+            requestResync();
+        }
+    }
+
+    private void requestResync() {
+        if (awaitingFull) {
+            return;
+        }
+        awaitingFull = true;
+        SccPort.network.sendToServer(new TerminalResyncMessage(terminalX, terminalY, terminalZ));
+    }
+
+    private void rebuildFromState() {
+        allEntries = TerminalSearch.entries(listState.snapshot());
+        recomputeView();
     }
 
     private void recomputeView() {
@@ -143,10 +196,10 @@ public final class GuiTerminal extends GuiContainer {
     private TerminalEntry getHoveredEntry(int mouseX, int mouseY) {
         int localX = mouseX - guiLeft;
         int localY = mouseY - guiTop;
-        if (localX < GRID_X || localX >= GRID_X + ContainerTerminal.GRID_COLUMNS * CELL) {
+        if (localX < GRID_X || localX >= GRID_X + GRID_W) {
             return null;
         }
-        if (localY < GRID_Y || localY >= GRID_Y + ContainerTerminal.GRID_ROWS * CELL) {
+        if (localY < GRID_Y || localY >= GRID_Y + GRID_H) {
             return null;
         }
         int col = (localX - GRID_X) / CELL;
@@ -191,12 +244,16 @@ public final class GuiTerminal extends GuiContainer {
         int localX = mouseX - guiLeft;
         int localY = mouseY - guiTop;
         if (isInside(localX, localY, SEARCH_X, SEARCH_Y, SEARCH_W, SEARCH_H)) {
+            if (mouseButton == 1 && !query.isEmpty()) {
+                query = "";
+                scrollRow = 0;
+                recomputeView();
+            }
             return;
         }
         if (isInside(localX, localY, SORT_X, SORT_Y, SORT_W, SORT_H)) {
             if (mouseButton == 0) {
-                sortMode = sortMode == TerminalSearch.SortMode.COUNT ? TerminalSearch.SortMode.NAME
-                    : TerminalSearch.SortMode.COUNT;
+                sortMode = sortMode.next();
                 scrollRow = 0;
                 recomputeView();
                 mc.getSoundHandler()
@@ -204,18 +261,12 @@ public final class GuiTerminal extends GuiContainer {
             }
             return;
         }
-        if (isInside(localX, localY, SCROLL_X, SCROLL_Y, SCROLL_W, SCROLL_H)) {
+        if (mouseButton == 0 && SccGui.onScrollbar(localX, localY, SCROLL_X, SCROLL_Y, SCROLL_H)) {
             draggingScrollbar = true;
             scrollToMouse(mouseY);
             return;
         }
-        if (isInside(
-            localX,
-            localY,
-            GRID_X,
-            GRID_Y,
-            ContainerTerminal.GRID_COLUMNS * CELL,
-            ContainerTerminal.GRID_ROWS * CELL)) {
+        if (isInside(localX, localY, GRID_X, GRID_Y, GRID_W, GRID_H)) {
             int col = (localX - GRID_X) / CELL;
             int row = (localY - GRID_Y) / CELL;
             TerminalEntry entry = entryAt(row, col);
@@ -291,49 +342,20 @@ public final class GuiTerminal extends GuiContainer {
     }
 
     private void scrollToMouse(int mouseY) {
+        scrollRow = SccGui.scrollFromMouse(
+            mouseY,
+            guiTop + SCROLL_Y,
+            SCROLL_H,
+            view.size(),
+            ContainerTerminal.GRID_COLUMNS,
+            ContainerTerminal.GRID_ROWS);
         int max = maxScrollRow();
-        if (max <= 0) {
-            scrollRow = 0;
-            return;
-        }
-        int thumbHeight = thumbHeight();
-        int range = SCROLL_H - thumbHeight;
-        if (range <= 0) {
-            scrollRow = 0;
-            return;
-        }
-        int localY = mouseY - guiTop - SCROLL_Y;
-        int position = localY - thumbHeight / 2;
-        if (position < 0) {
-            position = 0;
-        }
-        if (position > range) {
-            position = range;
-        }
-        scrollRow = (int) Math.round((double) position * max / range);
-        if (scrollRow < 0) {
-            scrollRow = 0;
-        }
         if (scrollRow > max) {
             scrollRow = max;
         }
-    }
-
-    private int thumbHeight() {
-        int rows = (view.size() + ContainerTerminal.GRID_COLUMNS - 1) / ContainerTerminal.GRID_COLUMNS;
-        if (rows <= ContainerTerminal.GRID_ROWS) {
-            return SCROLL_H;
+        if (scrollRow < 0) {
+            scrollRow = 0;
         }
-        int height = SCROLL_H * ContainerTerminal.GRID_ROWS / rows;
-        return Math.max(16, height);
-    }
-
-    private int thumbOffset() {
-        int max = maxScrollRow();
-        if (max <= 0) {
-            return 0;
-        }
-        return (int) Math.round((double) (SCROLL_H - thumbHeight()) * scrollRow / max);
     }
 
     @Override
@@ -367,20 +389,54 @@ public final class GuiTerminal extends GuiContainer {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         super.drawScreen(mouseX, mouseY, partialTicks);
-        if (!synced || !hasNetwork) {
+        TerminalEntry hovered = synced && hasNetwork ? getHoveredEntry(mouseX, mouseY) : null;
+        if (hovered != null) {
+            drawHoveringText(itemTooltip(hovered), mouseX, mouseY, fontRendererObj);
             return;
         }
-        TerminalEntry hovered = getHoveredEntry(mouseX, mouseY);
-        if (hovered == null) {
+        int localX = mouseX - guiLeft;
+        int localY = mouseY - guiTop;
+        if (isInside(localX, localY, SEARCH_X, SEARCH_Y, SEARCH_W, SEARCH_H)) {
+            List<String> lines = new ArrayList<String>();
+            lines.add(EnumChatFormatting.AQUA + I18n.format("gui.scc_unofficial.terminal.search.tip"));
+            lines.add(EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.search.tip1"));
+            lines.add(EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.search.tip2"));
+            lines.add(EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.search.tip7"));
+            drawHoveringText(lines, mouseX, mouseY, fontRendererObj);
             return;
         }
-        ItemStack stack = hovered.getIcon();
+        if (isInside(localX, localY, SORT_X, SORT_Y, SORT_W, SORT_H)) {
+            List<String> lines = new ArrayList<String>();
+            lines.add(EnumChatFormatting.WHITE + I18n.format("gui.scc_unofficial.terminal.sort.label"));
+            lines.add(EnumChatFormatting.AQUA + I18n.format(sortLabelKey()));
+            lines.add(EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.sort.tip"));
+            drawHoveringText(lines, mouseX, mouseY, fontRendererObj);
+        }
+    }
+
+    private String sortLabelKey() {
+        return "gui.scc_unofficial.terminal.sort." + sortMode.key();
+    }
+
+    private List<String> itemTooltip(TerminalEntry entry) {
+        ItemStack stack = entry.getIcon();
         List<String> lines = new ArrayList<String>();
-        lines.add(stack.getRarity().rarityColor + stack.getDisplayName());
-        lines.add(
-            EnumChatFormatting.GRAY
-                + I18n.format("gui.scc_unofficial.terminal.tooltip.count", Long.toString(hovered.getCount())));
-        drawHoveringText(lines, mouseX, mouseY, fontRendererObj);
+        try {
+            lines.addAll(stack.getTooltip(mc.thePlayer, mc.gameSettings.advancedItemTooltips));
+        } catch (RuntimeException e) {
+            lines.add(stack.getDisplayName());
+        }
+        if (lines.isEmpty()) {
+            lines.add(stack.getDisplayName());
+        } else {
+            lines.set(0, stack.getRarity().rarityColor + lines.get(0));
+        }
+        String stacks = TerminalNumbers.stacks(entry.getCount(), stack.getMaxStackSize());
+        String count = TerminalNumbers.grouped(entry.getCount()) + (stacks.isEmpty() ? "" : "  (" + stacks + ")");
+        lines.add(1, EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.stock.total", count));
+        lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint"));
+        lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint2"));
+        return lines;
     }
 
     @Override
@@ -388,122 +444,120 @@ public final class GuiTerminal extends GuiContainer {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         int left = guiLeft;
         int top = guiTop;
-        drawRect(left, top, left + xSize, top + ySize, 0xFFC6C6C6);
-        drawRect(left, top, left + xSize, top + 1, 0xFFFFFFFF);
-        drawRect(left, top, left + 1, top + ySize, 0xFFFFFFFF);
-        drawRect(left, top + ySize - 1, left + xSize, top + ySize, 0xFF555555);
-        drawRect(left + xSize - 1, top, left + xSize, top + ySize, 0xFF555555);
-        drawRect(left + 1, top + 1, left + xSize - 1, top + 2, 0xFFFFFFFF);
-        drawRect(left + xSize - 2, top + 1, left + xSize - 1, top + ySize - 1, 0xFF8B8B8B);
-        drawRect(left + 1, top + ySize - 2, left + xSize - 1, top + ySize - 1, 0xFF8B8B8B);
+        SccGui.panel(left, top, xSize, ySize, SccGui.BG);
+        SccGui.header(left + 1, top + 1, xSize - 2, 14);
+        SccGui.frame(left, top, xSize, ySize, SccGui.ACCENT & 0xFFFFFF);
+
+        SccGui.well(left + GRID_X, top + GRID_Y, ContainerTerminal.GRID_COLUMNS, ContainerTerminal.GRID_ROWS);
+        SccGui.slotGridLight(left + GRID_X, top + GRID_Y, ContainerTerminal.GRID_COLUMNS, ContainerTerminal.GRID_ROWS);
+
+        int inventoryLeft = left + GRID_X;
+        int inventoryTop = top + INVENTORY_Y;
+        SccGui.well(inventoryLeft - 1, inventoryTop - 1, 9, 3);
+        SccGui.slotsAround(inventoryLeft, inventoryTop, 9, 3);
+        SccGui.well(inventoryLeft - 1, top + HOTBAR_Y - 1, 9, 1);
+        SccGui.slotsAround(inventoryLeft, top + HOTBAR_Y, 9, 1);
+        SccGui.section(left + 7, top + INVENTORY_Y - 9, left + xSize - 7, SccGui.ACCENT & 0xFFFFFF);
 
         int searchX = left + SEARCH_X;
         int searchY = top + SEARCH_Y;
-        drawRect(searchX - 1, searchY - 1, searchX + SEARCH_W + 1, searchY + SEARCH_H + 1, 0xFF373737);
-        drawRect(searchX, searchY, searchX + SEARCH_W, searchY + SEARCH_H, 0xFF1E1E1E);
-        drawRect(searchX + 1, searchY + 1, searchX + SEARCH_W - 1, searchY + 2, 0xFF000000);
+        SccGui.lightInset(searchX, searchY, SEARCH_W, SEARCH_H);
+        SccGui.outline(searchX, searchY, SEARCH_W, SEARCH_H, SccGui.ACCENT);
 
         int sortX = left + SORT_X;
         int sortY = top + SORT_Y;
-        drawRect(sortX - 1, sortY - 1, sortX + SORT_W + 1, sortY + SORT_H + 1, 0xFF373737);
-        drawRect(sortX, sortY, sortX + SORT_W, sortY + SORT_H, 0xFFB8B8B8);
-        drawRect(sortX + 1, sortY + 1, sortX + SORT_W - 1, sortY + 2, 0xFFFFFFFF);
-        drawRect(sortX + 1, sortY + 1, sortX + 2, sortY + SORT_H - 1, 0xFFFFFFFF);
-        drawRect(sortX + 1, sortY + SORT_H - 2, sortX + SORT_W - 1, sortY + SORT_H - 1, 0xFF555555);
-        drawRect(sortX + SORT_W - 2, sortY + 1, sortX + SORT_W - 1, sortY + SORT_H - 1, 0xFF555555);
+        boolean sortHover = isInside(mouseX - left, mouseY - top, SORT_X, SORT_Y, SORT_W, SORT_H);
+        SccGui.raised(
+            sortX,
+            sortY,
+            SORT_W,
+            SORT_H,
+            sortHover ? SccGui.BTN_HOVER_TOP : SccGui.BTN_TOP,
+            sortHover ? SccGui.BTN_HOVER_BOT : SccGui.BTN_BOT,
+            sortHover ? SccGui.ACCENT : SccGui.BORDER);
 
-        for (int row = 0; row < ContainerTerminal.GRID_ROWS; row++) {
-            for (int col = 0; col < ContainerTerminal.GRID_COLUMNS; col++) {
-                drawSlotBackground(left + GRID_X + col * CELL, top + GRID_Y + row * CELL);
+        TerminalEntry hovered = synced && hasNetwork ? getHoveredEntry(mouseX, mouseY) : null;
+        if (hovered != null) {
+            int hoveredIndex = view.indexOf(hovered);
+            if (hoveredIndex >= 0) {
+                int col = hoveredIndex % ContainerTerminal.GRID_COLUMNS;
+                int row = hoveredIndex / ContainerTerminal.GRID_COLUMNS - scrollRow;
+                int slotX = left + GRID_X + col * CELL;
+                int slotY = top + GRID_Y + row * CELL;
+                SccGui.rect(slotX + 1, slotY + 1, slotX + 17, slotY + 17, SccGui.GRID_HOVER);
             }
         }
-        for (int i = 0; i < inventorySlots.inventorySlots.size(); i++) {
-            Slot slot = (Slot) inventorySlots.inventorySlots.get(i);
-            drawSlotBackground(left + slot.xDisplayPosition - 1, top + slot.yDisplayPosition - 1);
+    }
+
+    private void drawPlateText(String text, int centerX, int centerY, int color) {
+        if (text == null || text.isEmpty()) {
+            return;
         }
-
-        int scrollX = left + SCROLL_X;
-        int scrollY = top + SCROLL_Y;
-        drawRect(scrollX, scrollY, scrollX + SCROLL_W, scrollY + SCROLL_H, 0xFF373737);
-        drawRect(scrollX + 1, scrollY + 1, scrollX + SCROLL_W - 1, scrollY + SCROLL_H - 1, 0xFF777777);
-        int thumbY = scrollY + thumbOffset();
-        int thumbH = thumbHeight();
-        drawRect(scrollX + 1, thumbY, scrollX + SCROLL_W - 1, thumbY + thumbH, 0xFFDDDDDD);
-        drawRect(scrollX + 1, thumbY, scrollX + SCROLL_W - 1, thumbY + 1, 0xFFFFFFFF);
-        drawRect(scrollX + 1, thumbY + thumbH - 1, scrollX + SCROLL_W - 1, thumbY + thumbH, 0xFF555555);
-    }
-
-    private void drawSlotBackground(int x, int y) {
-        drawRect(x, y, x + 18, y + 18, 0xFF373737);
-        drawRect(x + 1, y + 1, x + 17, y + 17, 0xFF8B8B8B);
-        drawRect(x + 1, y + 1, x + 17, y + 2, 0xFF373737);
-        drawRect(x + 1, y + 1, x + 2, y + 17, 0xFF373737);
-        drawRect(x + 1, y + 16, x + 17, y + 17, 0xFFFFFFFF);
-        drawRect(x + 16, y + 1, x + 17, y + 17, 0xFFFFFFFF);
-        drawRect(x + 2, y + 2, x + 16, y + 16, 0xFF8B8B8B);
-    }
-
-    private void drawCenteredLocal(String text, int centerX, int y, int color) {
-        fontRendererObj.drawString(text, centerX - fontRendererObj.getStringWidth(text) / 2, y, color);
-    }
-
-    private void drawScaledCenteredLocal(String text, int centerX, int y, float scale, int color) {
         int width = fontRendererObj.getStringWidth(text);
-        GL11.glPushMatrix();
-        GL11.glTranslatef((float) centerX, (float) y, 0.0F);
-        GL11.glScalef(scale, scale, 1.0F);
-        fontRendererObj.drawString(text, -width / 2, 0, color);
-        GL11.glPopMatrix();
+        SccGui.rect(centerX - width / 2 - 4, centerY - 4, centerX + width / 2 + 4, centerY + 10, SccGui.PLATE_BG);
+        SccGui.outline(centerX - width / 2 - 4, centerY - 4, width + 8, 14, SccGui.BORDER);
+        fontRendererObj.drawString(text, centerX - width / 2, centerY, color);
     }
 
     @Override
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
+        SccGui.clippedText(
+            fontRendererObj,
+            I18n.format("gui.scc_unofficial.terminal.title"),
+            TITLE_X,
+            TITLE_Y,
+            xSize - TITLE_X * 2,
+            SccGui.ACCENT);
+
+        int searchTextX = SEARCH_X + 4;
+        int searchTextY = SEARCH_Y + (SEARCH_H - 8) / 2;
+        int searchTextW = SEARCH_W - 8;
         String visibleQuery = query;
-        while (visibleQuery.length() > 0 && fontRendererObj.getStringWidth(visibleQuery) > SEARCH_W - 8) {
+        while (visibleQuery.length() > 0 && fontRendererObj.getStringWidth(visibleQuery) > searchTextW) {
             visibleQuery = visibleQuery.substring(1);
         }
-        int searchTextX = SEARCH_X + 4;
-        int searchTextY = SEARCH_Y + 4;
         if (query.isEmpty()) {
-            fontRendererObj
-                .drawString(I18n.format("gui.scc_unofficial.terminal.search"), searchTextX, searchTextY, 0x808080);
+            fontRendererObj.drawString(
+                fontRendererObj.trimStringToWidth(I18n.format("gui.scc_unofficial.terminal.search"), searchTextW),
+                searchTextX,
+                searchTextY,
+                SccGui.HINT_TEXT);
         } else {
-            fontRendererObj.drawString(visibleQuery, searchTextX, searchTextY, 0xE6E6E6);
+            fontRendererObj.drawString(visibleQuery, searchTextX, searchTextY, SccGui.LIGHT_TEXT);
         }
         if ((System.currentTimeMillis() / 500L) % 2L == 0L) {
             int caretX = searchTextX + (query.isEmpty() ? 0 : fontRendererObj.getStringWidth(visibleQuery));
-            drawRect(caretX, searchTextY - 1, caretX + 1, searchTextY + fontRendererObj.FONT_HEIGHT, 0xFFFFFFFF);
+            SccGui.rect(caretX, searchTextY - 1, caretX + 1, searchTextY + 9, SccGui.LIGHT_TEXT);
         }
 
-        String sortLabel = I18n.format(
-            sortMode == TerminalSearch.SortMode.COUNT ? "gui.scc_unofficial.terminal.sort.count"
-                : "gui.scc_unofficial.terminal.sort.name");
-        fontRendererObj.drawString(
-            sortLabel,
-            SORT_X + (SORT_W - fontRendererObj.getStringWidth(sortLabel)) / 2,
-            SORT_Y + 4,
-            0x404040);
+        String sortLabel = sortMode.shortLabel();
+        int sortTextX = SORT_X + (SORT_W - fontRendererObj.getStringWidth(sortLabel)) / 2;
+        int sortTextY = SORT_Y + (SORT_H - 8) / 2;
+        fontRendererObj.drawStringWithShadow(sortLabel, sortTextX, sortTextY, SccGui.TEXT);
 
-        int gridCenter = GRID_X + (ContainerTerminal.GRID_COLUMNS * CELL) / 2;
+        int gridCenter = GRID_X + GRID_W / 2;
         if (synced && !hasNetwork) {
-            drawCenteredLocal(I18n.format("gui.scc_unofficial.terminal.no_network"), gridCenter, 56, 0x404040);
-            drawCenteredLocal(I18n.format("gui.scc_unofficial.terminal.no_network.hint"), gridCenter, 68, 0x606060);
+            drawPlateText(
+                I18n.format("gui.scc_unofficial.terminal.nonetwork"),
+                gridCenter,
+                GRID_Y + GRID_H / 2 - 5,
+                SccGui.MUTED);
         } else if (synced && hasNetwork && view.isEmpty()) {
-            drawCenteredLocal(I18n.format("gui.scc_unofficial.terminal.empty"), gridCenter, 64, 0x606060);
+            String message = query.trim()
+                .isEmpty() ? I18n.format("gui.scc_unofficial.terminal.empty.storage")
+                    : I18n.format("gui.scc_unofficial.terminal.empty.search");
+            drawPlateText(message, gridCenter, GRID_Y + GRID_H / 2 - 5, SccGui.MUTED);
         }
         if (synced && limitReached) {
-            drawScaledCenteredLocal(
-                I18n.format("gui.scc_unofficial.terminal.limit.line1"),
-                gridCenter,
-                117,
-                0.75F,
-                0xAA3300);
-            drawScaledCenteredLocal(
-                I18n.format("gui.scc_unofficial.terminal.limit.line2"),
-                gridCenter,
-                125,
-                0.75F,
-                0xAA3300);
+            String line1 = I18n.format("gui.scc_unofficial.terminal.limit.line1");
+            String line2 = I18n.format("gui.scc_unofficial.terminal.limit.line2");
+            int width = Math.max(fontRendererObj.getStringWidth(line1), fontRendererObj.getStringWidth(line2));
+            int top = GRID_Y + GRID_H - 26;
+            SccGui.rect(gridCenter - width / 2 - 4, top - 4, gridCenter + width / 2 + 4, top + 16, SccGui.PLATE_BG);
+            SccGui.outline(gridCenter - width / 2 - 4, top - 4, width + 8, 20, SccGui.BORDER);
+            fontRendererObj.drawString(line1, gridCenter - fontRendererObj.getStringWidth(line1) / 2, top, SccGui.WARN);
+            fontRendererObj
+                .drawString(line2, gridCenter - fontRendererObj.getStringWidth(line2) / 2, top + 10, SccGui.WARN);
         }
 
         if (synced && hasNetwork && !view.isEmpty()) {
@@ -518,25 +572,38 @@ public final class GuiTerminal extends GuiContainer {
                 TerminalEntry entry = view.get(index);
                 int col = i % ContainerTerminal.GRID_COLUMNS;
                 int row = i / ContainerTerminal.GRID_COLUMNS;
-                int x = ITEM_GRID_X + col * CELL;
-                int y = ITEM_GRID_Y + row * CELL;
-                ItemStack stack = entry.getIcon();
+                int x = GRID_X + col * CELL + 1;
+                int y = GRID_Y + row * CELL + 1;
                 this.zLevel = 200.0F;
                 itemRender.zLevel = 200.0F;
-                itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, x, y);
-                String countText = ItemCountText.format(entry.getCount());
-                int width = fontRendererObj.getStringWidth(countText);
-                float scale = width > 0 ? Math.min(0.5F, 16.0F / (float) width) : 0.5F;
-                GL11.glPushMatrix();
-                GL11.glTranslatef(x + 17.0F, y + 17.0F, 300.0F);
-                GL11.glScalef(scale, scale, 1.0F);
-                fontRendererObj.drawStringWithShadow(countText, -width, -8, 0xFFFFFF);
-                GL11.glPopMatrix();
+                itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), entry.getIcon(), x, y);
                 this.zLevel = 0.0F;
                 itemRender.zLevel = 0.0F;
             }
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             RenderHelper.disableStandardItemLighting();
+            for (int i = 0; i < ContainerTerminal.VISIBLE_SLOTS; i++) {
+                int index = scrollRow * ContainerTerminal.GRID_COLUMNS + i;
+                if (index >= view.size()) {
+                    break;
+                }
+                TerminalEntry entry = view.get(index);
+                int col = i % ContainerTerminal.GRID_COLUMNS;
+                int row = i / ContainerTerminal.GRID_COLUMNS;
+                int x = GRID_X + col * CELL;
+                int y = GRID_Y + row * CELL;
+                if (entry.getCount() > 1L) {
+                    SccGui.count(fontRendererObj, x, y, TerminalNumbers.shortNumber(entry.getCount()), true);
+                }
+            }
         }
+        SccGui.verticalScrollbar(
+            SCROLL_X,
+            SCROLL_Y,
+            SCROLL_H,
+            view.size(),
+            ContainerTerminal.GRID_COLUMNS,
+            ContainerTerminal.GRID_ROWS,
+            scrollRow);
     }
 }

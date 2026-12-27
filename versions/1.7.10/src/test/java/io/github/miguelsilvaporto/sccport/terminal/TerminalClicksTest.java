@@ -652,6 +652,34 @@ class TerminalClicksTest {
         assertTrue(cursorActions > 0);
     }
 
+    @Test
+    void storageClicksReadOnlyWhatTheyNeedInsteadOfListingTheWholeNetwork() {
+        Item item = item();
+        TestInventory rightClick = new TestInventory(300);
+        rightClick.put(0, stack(item, 64));
+        rightClick.slotReads = 0;
+        ItemStack half = TerminalClicks.apply(
+            storage(rightClick),
+            new TestInventory(36),
+            null,
+            TerminalClick.storage(TerminalClick.BUTTON_RIGHT, false, key(item, 0)));
+        assertStackEquals(stack(item, 32), half);
+        assertTrue(rightClick.slotReads <= 4, "right click read " + rightClick.slotReads + " slots");
+
+        TestInventory shiftClick = new TestInventory(300);
+        shiftClick.put(0, stack(item, 64));
+        shiftClick.slotReads = 0;
+        TestInventory player = new TestInventory(36);
+        ItemStack moved = TerminalClicks.apply(
+            storage(shiftClick),
+            player,
+            null,
+            TerminalClick.storage(TerminalClick.BUTTON_LEFT, true, key(item, 0)));
+        assertNull(moved);
+        assertStackEquals(stack(item, 64), player.getStackInSlot(0));
+        assertTrue(shiftClick.slotReads <= 4, "shift click read " + shiftClick.slotReads + " slots");
+    }
+
     private static TerminalClick randomClick(Random random, List<IInventory> storage, ItemStack cursor) {
         List<ItemKey> keys = new ArrayList<ItemKey>(
             StorageLogic.list(storage)

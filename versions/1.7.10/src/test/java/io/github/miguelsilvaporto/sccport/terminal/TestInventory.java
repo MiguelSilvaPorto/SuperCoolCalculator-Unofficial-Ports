@@ -14,6 +14,7 @@ final class TestInventory implements IInventory {
     private final Set<Integer> refusedSlots = new HashSet<Integer>();
     private final int stackLimit;
     int markDirtyCalls;
+    int slotReads;
 
     TestInventory(int size) {
         this(size, 64);
@@ -48,6 +49,7 @@ final class TestInventory implements IInventory {
 
     @Override
     public ItemStack getStackInSlot(int slot) {
+        slotReads++;
         return slots[slot];
     }
 
