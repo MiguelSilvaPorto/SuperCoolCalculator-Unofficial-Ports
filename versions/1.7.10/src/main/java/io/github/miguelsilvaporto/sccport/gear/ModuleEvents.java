@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.gear;
 import java.util.UUID;
 
 import net.minecraft.block.material.Material;
+import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
@@ -12,6 +13,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
+import net.minecraft.world.World;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.event.entity.living.LivingEvent.LivingJumpEvent;
@@ -48,6 +50,14 @@ public class ModuleEvents {
     public static int wornLevel(EntityPlayer player, StellarModule module) {
         ItemStack stack = worn(player, module);
         return stack == null ? 0 : GearModules.level(stack, module);
+    }
+
+    @SubscribeEvent
+    public void onPlayerTickStart(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START || event.player == null || event.player.worldObj == null) {
+            return;
+        }
+        waterWalk(event.player);
     }
 
     @SubscribeEvent
@@ -280,6 +290,57 @@ public class ModuleEvents {
         }
     }
 
+    static void waterWalk(EntityPlayer player) {
+        if (player == null || player.worldObj == null) {
+            return;
+        }
+        ItemStack boots = worn(player, StellarModule.WATER_WALK);
+        boolean active = boots != null && GearModules.level(boots, StellarModule.WATER_WALK) > 0;
+        int x = MathHelper.floor_double(player.posX);
+        int belowY = MathHelper.floor_double(player.posY - 0.05D);
+        int aboveY = MathHelper.floor_double(player.posY + 0.05D);
+        int z = MathHelper.floor_double(player.posZ);
+        World world = player.worldObj;
+        Block below = world.getBlock(x, belowY, z);
+        boolean belowWater = below.getMaterial() == Material.water
+            && below.getCollisionBoundingBoxFromPool(world, x, belowY, z) == null;
+        boolean aboveWater = world.getBlock(x, aboveY, z)
+            .getMaterial() == Material.water;
+        int eyeY = MathHelper.floor_double(player.posY + player.getEyeHeight());
+        boolean eyeInWater = world.getBlock(x, eyeY, z)
+            .getMaterial() == Material.water;
+        double surfaceTop = (double) belowY + 1.0D;
+        WaterWalk.Step step = WaterWalk.step(
+            active,
+            player.isSneaking(),
+            player.capabilities.isFlying,
+            player.ridingEntity != null,
+            eyeInWater,
+            belowWater,
+            aboveWater,
+            player.motionY,
+            player.posY,
+            surfaceTop);
+        if (!active) {
+            return;
+        }
+        player.motionY = step.motionY;
+        if (step.snap) {
+            player.setPosition(player.posX, step.snapY, player.posZ);
+        }
+        if (step.onGround) {
+            player.onGround = true;
+        }
+        if (step.clearFall) {
+            player.fallDistance = 0.0F;
+        }
+        if (WaterWalk.payTick(step.standing, world.isRemote, player.ticksExisted)) {
+            if (!StellarGear.use(boots, ModuleInfo.cost(StellarModule.WATER_WALK, 1), player)) {
+                StellarGear.setEnergy(boots, 0);
+            }
+        }
+    }
+
     static void light(EntityPlayer player) {
         if (player == null || player.worldObj == null || player.worldObj.isRemote) {
             return;
@@ -291,7 +352,7 @@ public class ModuleEvents {
         if (GearModules.level(drill, StellarModule.LIGHT) <= 0) {
             return;
         }
-        final net.minecraft.world.World world = player.worldObj;
+        final World world = player.worldObj;
         final int x = MathHelper.floor_double(player.posX);
         final int y = MathHelper.floor_double(player.posY);
         final int z = MathHelper.floor_double(player.posZ);
