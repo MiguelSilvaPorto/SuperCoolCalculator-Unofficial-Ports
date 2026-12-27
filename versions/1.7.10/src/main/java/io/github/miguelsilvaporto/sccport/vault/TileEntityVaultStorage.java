@@ -202,6 +202,8 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         super.readFromNBT(tag);
+        // first of all: a store that is filled with the size of a smaller tier would cut off what does not fit
+        readTier(tag);
         state.load(tag.getCompoundTag("Connector"));
         if (tag.hasKey("store")) {
             loadStoreFrom(tag.getCompoundTag("store"));
@@ -233,14 +235,22 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         }
     }
 
-    protected void readState(NBTTagCompound tag) {
-        state.load(tag.getCompoundTag("Connector"));
+    /** Only for a tile made by loading the world; one made by its block, as when upgrading, knows its tier already. */
+    private void readTier(NBTTagCompound tag) {
+        if (tierHint != null) {
+            return;
+        }
         for (StorageTier saved : StorageTier.values()) {
             if (saved.id()
                 .equals(tag.getString("tier"))) {
                 tierHint = saved;
             }
         }
+    }
+
+    protected void readState(NBTTagCompound tag) {
+        state.load(tag.getCompoundTag("Connector"));
+        readTier(tag);
         if (tag.hasKey("fillUsed")) {
             fillUsed = tag.getLong("fillUsed");
         }
