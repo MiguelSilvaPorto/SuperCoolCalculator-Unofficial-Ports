@@ -525,7 +525,7 @@ public final class BreakingCalculatorScreen extends SccContainerScreen<BreakingC
         if ("working".equals(status)) {
             return SccGui.GOOD;
         }
-        if ("full".equals(status) || "notool".equals(status) || "nooutput".equals(status)) {
+        if ("full".equals(status) || "notool".equals(status) || "nooutput".equals(status) || "broken".equals(status)) {
             return SccGui.BAD;
         }
         if ("noenergy".equals(status) || "redstone".equals(status) || "spent".equals(status) || "shed".equals(status)) {

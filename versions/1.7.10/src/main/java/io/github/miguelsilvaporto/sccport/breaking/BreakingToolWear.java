@@ -71,6 +71,9 @@ final class BreakingToolWear {
         if (tool.getItem() instanceof StellarDrillItem) {
             return -1L;
         }
+        if (BreakingTinkersTools.isTool(tool)) {
+            return BreakingTinkersTools.remaining(tool);
+        }
         if (BreakingIc2Tools.isElectricTool(tool)) {
             return -1L;
         }
@@ -88,6 +91,9 @@ final class BreakingToolWear {
     }
 
     static boolean spent(ItemStack tool, boolean keepTool, BreakingGrade grade) {
+        if (BreakingTinkersTools.isTool(tool) && BreakingTinkersTools.broken(tool)) {
+            return true;
+        }
         if (!keepTool || !toolWears(grade) || tool == null || tool.getItem() == null || tool.stackSize <= 0) {
             return false;
         }
@@ -109,6 +115,12 @@ final class BreakingToolWear {
         if (tool.getItem() instanceof StellarDrillItem) {
             chargeStellar(tool, world, view, blocks);
             return StellarGear.energy(tool) > 0;
+        }
+        if (BreakingTinkersTools.isTool(tool)) {
+            if (cofhAvailable() && BreakingTinkersTools.takesEnergy(tool) && BreakingCoFhTools.isContainer(tool)) {
+                BreakingCoFhTools.charge(tool, world, view);
+            }
+            return true;
         }
         if (BreakingIc2Tools.isElectricTool(tool)) {
             return BreakingIc2Tools.hasEnergy(tool);
@@ -157,6 +169,9 @@ final class BreakingToolWear {
         if (tool.getItem() instanceof StellarDrillItem) {
             return StellarGear.energy(tool) > 0;
         }
+        if (BreakingTinkersTools.isTool(tool)) {
+            return true;
+        }
         if (BreakingIc2Tools.isElectricTool(tool)) {
             return BreakingIc2Tools.hasEnergy(tool);
         }
@@ -202,6 +217,14 @@ final class BreakingToolWear {
             }
             return tool.stackSize > 0;
         }
+        if (BreakingTinkersTools.isTool(tool)) {
+            BreakingTinkersTools.wear(
+                tool,
+                BreakingDropSimulator.currentWorld(),
+                block,
+                simulation == null ? null : simulation.player());
+            return true;
+        }
         if (BreakingIc2Tools.isElectricTool(tool)) {
             BreakingIc2Tools.wear(
                 tool,
@@ -233,6 +256,9 @@ final class BreakingToolWear {
         }
         if (tool.getItem() instanceof StellarDrillItem) {
             return true;
+        }
+        if (BreakingTinkersTools.isTool(tool)) {
+            return BreakingTinkersTools.takesEnergy(tool);
         }
         if (BreakingIc2Tools.isElectricTool(tool)) {
             return true;

@@ -856,6 +856,10 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
             setStatus("notool");
             return;
         }
+        if (BreakingTinkersTools.isTool(tool) && BreakingTinkersTools.broken(tool)) {
+            setStatus("broken");
+            return;
+        }
         if (BreakingToolWear.spent(tool, keepTool, grade)) {
             setStatus("spent");
             return;

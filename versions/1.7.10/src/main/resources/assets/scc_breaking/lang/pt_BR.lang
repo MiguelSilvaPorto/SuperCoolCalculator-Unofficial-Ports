@@ -44,6 +44,7 @@ scc.gui.breaking.state.notool=Nenhuma ferramenta inserida
 scc.gui.breaking.state.redstone=Parado por redstone
 scc.gui.breaking.state.shed=Pausado: falta de energia
 scc.gui.breaking.state.spent=Parado: ferramenta com 1 de durabilidade
+scc.gui.breaking.state.broken=Parado: a ferramenta está quebrada, conserte-a
 scc.gui.breaking.state.working=Quebrando
 scc.guide.special.breaking=Quebra blocos do armazenamento e entrega os drops reais. Ela pega um bloco filtrado por vez, coloca-o numa cópia segura do mundo com um único bloco e pergunta o que minerá-lo produziria - então valem as regras do próprio jogo: Fortuna multiplica minério, Toque Suave devolve o próprio bloco, e um mod com código de drops próprio rende os seus drops. Blocos que precisam do mundo real ao redor (blocos com conteúdo em tile entity, itens de bloco com NBT, consultas a vizinhos ou luz) são recusados em vez de adivinhados.
 scc.guide.special.breaking2=Coloque uma ferramenta nela. Cada nível adiciona um nível de Fortuna em cima dessa ferramenta - mas só se a ferramenta já tiver Fortuna. Uma picareta comum continua sendo uma picareta comum. A ferramenta se desgasta como na sua mão: um ponto por bloco em ferramentas de durabilidade (Inquebrável ajuda), energia nas Furadeiras Estelares, ferramentas elétricas do IC2 e ferramentas do GregTech, e upgrades de absorção de energia nas ferramentas do EnderIO. Com “Proteger” ligado (o padrão), ela para com um ponto restante em vez de quebrar a ferramenta - repare-a ou troque-a. Só a Singularidade mantém qualquer ferramenta inteira.

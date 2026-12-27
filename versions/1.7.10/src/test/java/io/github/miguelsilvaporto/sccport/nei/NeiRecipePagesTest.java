@@ -563,6 +563,7 @@ class NeiRecipePagesTest {
         }
 
         Set<String> covered = new HashSet<String>(index.resultNames());
+        covered.add("guide"); // GuideMod.postInit adds it to the ordinary table recipes: book and redstone
         Item dummy = new Item();
         ForgeRecipes.GameItems gameItems = new ForgeRecipes.GameItems(
             dummy,
