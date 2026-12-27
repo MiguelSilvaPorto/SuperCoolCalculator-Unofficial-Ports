@@ -96,6 +96,75 @@ final class TestItems {
         return stack;
     }
 
+    /**
+     * Ore-dictionary style tool: a template without NBT is only a placeholder (its container
+     * callback returns null), while a concrete stack carries the material NBT and wears.
+     */
+    static final class MaterialToolItem extends Item {
+
+        private final int toolDamage;
+        private final int maxUses;
+
+        MaterialToolItem(int toolDamage, int maxUses) {
+            this.toolDamage = toolDamage;
+            this.maxUses = maxUses;
+            setMaxStackSize(1);
+        }
+
+        int getToolDamage() {
+            return toolDamage;
+        }
+
+        @Override
+        public boolean hasContainerItem(ItemStack stack) {
+            return true;
+        }
+
+        @Override
+        public ItemStack getContainerItem(ItemStack stack) {
+            NBTTagCompound tag = stack.stackTagCompound;
+            if (tag == null || !tag.hasKey("material")) {
+                return null;
+            }
+            int wear = tag.getInteger("wear");
+            if (wear + 1 >= maxUses) {
+                return null;
+            }
+            ItemStack next = stack.copy();
+            next.stackSize = 1;
+            NBTTagCompound copy = (NBTTagCompound) tag.copy();
+            copy.setInteger("wear", wear + 1);
+            next.stackTagCompound = copy;
+            return next;
+        }
+    }
+
+    static ItemStack materialTool(MaterialToolItem tool, int material, int wear) {
+        ItemStack stack = new ItemStack(tool, 1, tool.getToolDamage());
+        stack.stackTagCompound = new NBTTagCompound();
+        stack.stackTagCompound.setInteger("material", material);
+        stack.stackTagCompound.setInteger("wear", wear);
+        return stack;
+    }
+
+    /** Reusable kept tool whose container callback returns itself unchanged. */
+    static final class ReusableToolItem extends Item {
+
+        ReusableToolItem() {
+            setMaxStackSize(1);
+        }
+
+        @Override
+        public boolean hasContainerItem(ItemStack stack) {
+            return true;
+        }
+
+        @Override
+        public ItemStack getContainerItem(ItemStack stack) {
+            return stack.copy();
+        }
+    }
+
     static final class FluidTestItem extends Item implements IFluidContainerItem {
 
         private final Fluid fluid;
