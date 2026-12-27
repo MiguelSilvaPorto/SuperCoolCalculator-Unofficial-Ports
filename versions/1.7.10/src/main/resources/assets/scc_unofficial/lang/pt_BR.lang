@@ -315,8 +315,6 @@ scc.help.setting.requireController=Toda rede precisa de um Controlador de Rede?
 scc.help.setting.controllerCapacity=Quanto FE o controlador armazena.
 scc.help.setting.controllerTransfer=Quanto FE pode entrar por tick.
 scc.help.setting.powerFactor=Todos os custos de energia em porcentagem (100 = normal, 0 = grátis).
-scc.help.setting.orderTimeout=Autofabricação: segundos que um pedido em espera pode ficar parado antes de desistir, quando nem o Controlador de Rede nem o jogador (F7) escolheram um tempo (0 = embutido: 1 min, 6 min enquanto uma máquina ainda trabalha).
-scc.help.setting.orderTimeoutMax=Autofabricação: a espera mais longa que Controladores de Rede, jogadores (F7) e Calculadoras de Processamento podem escolher, em segundos (0 = sem limite, Nunca permitido).
 scc.help.setting.overdrive=A Calculadora de Quebra (Singularidade) tem o Overdrive de Chronon?
 scc.help.setting.overdriveMax=Overdrive de Chronon: blocos por segundo na etapa máxima.
 scc.help.setting.overdriveRampSeconds=Overdrive de Chronon: segundos por etapa ao acelerar (4 etapas).

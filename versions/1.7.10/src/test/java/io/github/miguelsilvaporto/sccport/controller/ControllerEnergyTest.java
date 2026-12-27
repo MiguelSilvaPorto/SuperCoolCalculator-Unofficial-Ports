@@ -90,8 +90,6 @@ class ControllerEnergyTest {
         assertEquals(4000000, config.controllerCapacity());
         assertEquals(100000, config.controllerTransfer());
         assertEquals(100, config.powerFactor());
-        assertEquals(0, config.orderTimeout());
-        assertEquals(0, config.orderTimeoutMax());
 
         ControllerEnergy energy = new ControllerEnergy();
         assertTrue(energy.powerEnabled());

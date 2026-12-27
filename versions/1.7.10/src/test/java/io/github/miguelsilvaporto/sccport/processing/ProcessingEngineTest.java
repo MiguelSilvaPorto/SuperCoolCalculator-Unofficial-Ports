@@ -421,6 +421,61 @@ class ProcessingEngineTest {
     }
 
     @Test
+    void reverseInsertAndTheRecipeReversedFlagReverseIngredientInsertionOrder() {
+        Item a = item("reverse_a");
+        Item b = item("reverse_b");
+        Item out = item("reverse_out");
+        TaughtRecipe recipe = new TaughtRecipe(
+            "reverse",
+            "test:press",
+            key(out),
+            1,
+            Arrays.asList(new RecipeIngredient(key(a), 1, false), new RecipeIngredient(key(b), 1, false)));
+
+        ProcessingSettings settings = new ProcessingSettings();
+        settings.setReverseInsert(true);
+        FakeMachine machine = new FakeMachine("reverse", "test:press").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(
+            new TestStore().put(a, 1)
+                .put(b, 1));
+        engine.applySettings(settings);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        int insertA = indexOfPrefix(machine.events, "insertIngredient:" + key(a));
+        int insertB = indexOfPrefix(machine.events, "insertIngredient:" + key(b));
+        assertTrue(insertB >= 0 && insertA > insertB, "Reverse inserts B before A: " + machine.events);
+
+        TaughtRecipe reversedRecipe = new TaughtRecipe(
+            "reverse_flag",
+            "test:press",
+            key(out),
+            1,
+            Arrays.asList(new RecipeIngredient(key(a), 1, false), new RecipeIngredient(key(b), 1, false)),
+            Collections.<RecipeFluid>emptyList(),
+            Collections.<RecipeByproduct>emptyList(),
+            true);
+        FakeMachine flagMachine = new FakeMachine("reverse_flag", "test:press").attach(reversedRecipe, 1);
+        ProcessingEngine flagEngine = new ProcessingEngine(
+            new TestStore().put(a, 1)
+                .put(b, 1));
+        assertTrue(flagEngine.start(reversedRecipe, 1));
+        advance(flagEngine, flagMachine);
+        int flagA = indexOfPrefix(flagMachine.events, "insertIngredient:" + key(a));
+        int flagB = indexOfPrefix(flagMachine.events, "insertIngredient:" + key(b));
+        assertTrue(flagB >= 0 && flagA > flagB, "recipe reversed flag inserts B before A: " + flagMachine.events);
+
+        FakeMachine normalMachine = new FakeMachine("normal", "test:press").attach(recipe, 1);
+        ProcessingEngine normalEngine = new ProcessingEngine(
+            new TestStore().put(a, 1)
+                .put(b, 1));
+        assertTrue(normalEngine.start(recipe, 1));
+        advance(normalEngine, normalMachine);
+        int normalA = indexOfPrefix(normalMachine.events, "insertIngredient:" + key(a));
+        int normalB = indexOfPrefix(normalMachine.events, "insertIngredient:" + key(b));
+        assertTrue(normalA >= 0 && normalB > normalA, "default order inserts A before B: " + normalMachine.events);
+    }
+
+    @Test
     void resetReturnsLingeringToolsSoASeparateOrderEngineDoesNotSeeThemAsForeign() {
         Item toolA = tool("separate_tool_a");
         Item iron = item("separate_iron");

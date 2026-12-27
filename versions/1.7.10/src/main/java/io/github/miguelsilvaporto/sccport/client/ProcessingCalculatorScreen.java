@@ -78,7 +78,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private SccButton batchPlus;
     private SccButton priorityMinus;
     private SccButton priorityPlus;
-    private SccButton bookButton;
     private SccButton jeiButton;
     private static final int[] ROUTE_KINDS = { SideModes.ITEMS, SideModes.FLUIDS };
     private static final String[] FACE_KEYS = { "scc_processing.face.down", "scc_processing.face.up",
@@ -447,12 +446,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 ProcessingCalculatorLayout.CONTROL_BTN,
                 ProcessingCalculatorLayout.CONTROL_BTN));
 
-        bookButton = addButton(
-            new SccButton("", () -> sendAction(ProcessingActionMessage.TOGGLE_OWN_BOOK, 0, 0, 0)).icon("link")
-                .bounds(guiLeft + 138, guiTop + 56, 16, 16));
         jeiButton = addButton(
             new SccButton("", () -> sendAction(ProcessingActionMessage.TOGGLE_ALSO_JEI, 0, 0, 0)).icon("eye")
-                .bounds(guiLeft + 156, guiTop + 56, 16, 16));
+                .bounds(guiLeft + 138, guiTop + 56, 16, 16));
 
         for (int k = 0; k < ROUTE_KINDS.length; k++) {
             final int kind = ROUTE_KINDS[k];
@@ -1066,7 +1062,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 button.hidden(!main);
             }
         }
-        bookButton.hidden(tab != TAB_PATTERN);
         jeiButton.hidden(tab != TAB_PATTERN);
 
         boolean routingTab = tab == TAB_ROUTING;
@@ -1206,11 +1201,6 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         prevPage.describe(tr("scc_processing.gui.prev"), null, null);
         nextPage.describe(tr("scc_processing.gui.next"), null, null);
 
-        bookButton.icon("link");
-        bookButton.describe(
-            tr("scc_processing.gui.custom.book"),
-            tr(shown.ownBook() ? "scc_processing.gui.custom.book.own" : "scc_processing.gui.custom.book.shared"),
-            tr("scc_processing.gui.custom.book.tip"));
         jeiButton.icon("eye", shown.alsoJei());
         jeiButton.describe(
             tr("scc_processing.gui.custom.jei"),

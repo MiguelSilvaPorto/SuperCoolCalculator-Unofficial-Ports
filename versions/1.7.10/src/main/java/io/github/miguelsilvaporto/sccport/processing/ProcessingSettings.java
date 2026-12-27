@@ -85,7 +85,6 @@ public final class ProcessingSettings {
     private int fuelKeep = 8;
     private int fuelFluidKeep = 1000;
     private int modules = 0;
-    private boolean ownBook = false;
     private boolean alsoJei = false;
     private boolean fuelItem = true;
     private boolean fuelFluid = false;
@@ -202,14 +201,6 @@ public final class ProcessingSettings {
         return hasModule(MODULE_SUPPLY);
     }
 
-    public boolean ownBook() {
-        return ownBook;
-    }
-
-    public void setOwnBook(boolean value) {
-        ownBook = value;
-    }
-
     public boolean alsoJei() {
         return alsoJei;
     }
@@ -257,7 +248,6 @@ public final class ProcessingSettings {
         fuelKeep = 8;
         fuelFluidKeep = 1000;
         modules = 0;
-        ownBook = false;
         alsoJei = false;
         fuelItem = true;
         fuelFluid = false;
@@ -279,7 +269,6 @@ public final class ProcessingSettings {
             && fuelKeep == 8
             && fuelFluidKeep == 1000
             && modules == 0
-            && !ownBook
             && !alsoJei
             && fuelItem
             && !fuelFluid
@@ -305,7 +294,6 @@ public final class ProcessingSettings {
         tag.setInteger("fuelKeep", fuelKeep);
         tag.setInteger("fuelFluidKeep", fuelFluidKeep);
         tag.setInteger("modules", modules);
-        tag.setBoolean("ownBook", ownBook);
         tag.setBoolean("alsoJei", alsoJei);
         tag.setBoolean("fuelItem", fuelItem);
         tag.setBoolean("fuelFluid", fuelFluid);
@@ -343,9 +331,6 @@ public final class ProcessingSettings {
         }
         if (tag.hasKey("modules")) {
             setModules(tag.getInteger("modules"));
-        }
-        if (tag.hasKey("ownBook")) {
-            ownBook = tag.getBoolean("ownBook");
         }
         if (tag.hasKey("alsoJei")) {
             alsoJei = tag.getBoolean("alsoJei");

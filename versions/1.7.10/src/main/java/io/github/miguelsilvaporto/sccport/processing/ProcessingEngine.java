@@ -826,6 +826,11 @@ public final class ProcessingEngine {
         return null;
     }
 
+    private boolean reverseInsertEnabled() {
+        ProcessingSettings current = currentSettings();
+        return current != null && current.reverseInsert();
+    }
+
     private ProcessingSettings currentSettings() {
         ProcessingSettings current = activeSettings != null ? activeSettings : settings;
         return current == null ? settings : current;
@@ -1306,8 +1311,13 @@ public final class ProcessingEngine {
                 }
             }
             if (runFailure == null) {
-                for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
-                    .entrySet()) {
+                List<Map.Entry<ItemKey, Long>> consumed = new ArrayList<Map.Entry<ItemKey, Long>>(
+                    recipe.consumedPerRun()
+                        .entrySet());
+                if (recipe.reversed() || reverseInsertEnabled()) {
+                    Collections.reverse(consumed);
+                }
+                for (Map.Entry<ItemKey, Long> entry : consumed) {
                     ItemKey key = entry.getKey();
                     long needLong = entry.getValue() == null ? 0L
                         : entry.getValue()

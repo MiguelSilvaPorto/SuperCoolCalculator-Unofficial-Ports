@@ -30,7 +30,6 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int START_RECIPE = 10;
     public static final int CANCEL_TASK = 11;
     public static final int OPEN_CUSTOM_EDITOR = 12;
-    public static final int TOGGLE_OWN_BOOK = 13;
     public static final int TOGGLE_ALSO_JEI = 14;
     public static final int INSTALL_MODULE = 15;
     public static final int REMOVE_MODULE = 16;
@@ -194,10 +193,6 @@ public final class ProcessingActionMessage implements IMessage {
             }
             case CANCEL_TASK:
                 changed = tile.cancelTask();
-                break;
-            case TOGGLE_OWN_BOOK:
-                settings.setOwnBook(!settings.ownBook());
-                changed = true;
                 break;
             case TOGGLE_ALSO_JEI:
                 settings.setAlsoJei(!settings.alsoJei());

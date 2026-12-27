@@ -315,8 +315,6 @@ scc.help.setting.requireController=Does every network need a Calculator Controll
 scc.help.setting.controllerCapacity=How much FE the controller holds.
 scc.help.setting.controllerTransfer=How much FE may flow in per tick.
 scc.help.setting.powerFactor=All power costs in percent (100 = normal, 0 = free).
-scc.help.setting.orderTimeout=Autocrafting: seconds a waiting order may stand still before it gives up, when neither the Calculator Controller nor the player (F7) chose a time (0 = built-in: 1 min, 6 min while a machine still works).
-scc.help.setting.orderTimeoutMax=Autocrafting: the longest wait Calculator Controllers, players (F7) and Processing Calculators may choose, in seconds (0 = no limit, Never allowed).
 scc.help.setting.overdrive=Does the Singularity Breaking Calculator have the Chronon Overdrive?
 scc.help.setting.overdriveMax=Chronon Overdrive: blocks per second at the top step.
 scc.help.setting.overdriveRampSeconds=Chronon Overdrive: seconds per step while speeding up (4 steps).
