@@ -85,8 +85,6 @@ public final class ConnectorStatus {
         } catch (Throwable thrown) {
             return new Result(Reason.FOREIGN_ERROR, 0L, 0L);
         }
-        long limit = Math.max(0, storage.stackLimit());
-        long total = (long) storage.slotCount() * limit;
-        return new Result(Reason.OK, used, total);
+        return new Result(Reason.OK, used, storage.capacity());
     }
 }

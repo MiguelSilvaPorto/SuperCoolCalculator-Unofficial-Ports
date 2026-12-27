@@ -233,16 +233,18 @@ public final class NetworkView {
 
     public Map<ItemKey, Long> list() {
         Map<ItemKey, Long> totals = new LinkedHashMap<ItemKey, Long>();
+        Set<Object> seen = StorageAccess.newSeen();
         for (ConnectorRef connector : counted()) {
-            connector.collect(totals);
+            connector.collect(totals, seen);
         }
         return totals;
     }
 
     public long count(ItemKey key) {
         long total = 0L;
+        Set<Object> seen = StorageAccess.newSeen();
         for (ConnectorRef connector : counted()) {
-            total += connector.count(key);
+            total += connector.count(key, seen);
         }
         return total;
     }
@@ -250,8 +252,9 @@ public final class NetworkView {
     public long[] slotUsage() {
         long used = 0L;
         long slots = 0L;
+        Set<Object> seen = StorageAccess.newSeen();
         for (ConnectorRef connector : counted()) {
-            long[] usage = connector.slotUsage();
+            long[] usage = connector.slotUsage(seen);
             used += usage[0];
             slots += usage[1];
         }

@@ -41,6 +41,11 @@ public final class WorldStorageWorld implements StorageWorld {
     }
 
     @Override
+    public String getBlockName(int x, int y, int z) {
+        return Block.blockRegistry.getNameForObject(world.getBlock(x, y, z));
+    }
+
+    @Override
     public boolean isNetworkNode(int x, int y, int z) {
         Block block = world.getBlock(x, y, z);
         return NetworkBlocks.isNetworkBlock(block);

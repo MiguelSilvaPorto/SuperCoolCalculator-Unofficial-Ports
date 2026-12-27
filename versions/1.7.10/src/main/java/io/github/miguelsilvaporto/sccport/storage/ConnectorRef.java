@@ -1,6 +1,7 @@
 package io.github.miguelsilvaporto.sccport.storage;
 
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -139,11 +140,17 @@ public final class ConnectorRef {
         return key != null && hidden(key.getItem());
     }
 
-    public void collect(Map<ItemKey, Long> totals) {
+    /** The storage without what {@code seen} holds; see {@link StorageAccess}. */
+    private StorageAccess.Storage unseen(Set<Object> seen) {
+        return StorageAccess.inspect(world, targetX(), targetY(), targetZ(), targetSide(), seen)
+            .storage();
+    }
+
+    void collect(Map<ItemKey, Long> totals, Set<Object> seen) {
         if (!alive() || !reads()) {
             return;
         }
-        StorageAccess.Storage storage = storage();
+        StorageAccess.Storage storage = unseen(seen);
         if (storage == null) {
             return;
         }
@@ -163,19 +170,19 @@ public final class ConnectorRef {
         }
     }
 
-    public long count(ItemKey key) {
+    long count(ItemKey key, Set<Object> seen) {
         if (key == null || !alive() || !reads() || hidden(key)) {
             return 0L;
         }
-        StorageAccess.Storage storage = storage();
+        StorageAccess.Storage storage = unseen(seen);
         return storage == null ? 0L : storage.count(key);
     }
 
-    public long[] slotUsage() {
+    long[] slotUsage(Set<Object> seen) {
         if (!alive() || !reads()) {
             return new long[] { 0L, 0L };
         }
-        StorageAccess.Storage storage = storage();
+        StorageAccess.Storage storage = unseen(seen);
         if (storage == null) {
             return new long[] { 0L, 0L };
         }

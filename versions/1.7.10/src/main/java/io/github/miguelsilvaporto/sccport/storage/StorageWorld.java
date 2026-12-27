@@ -17,6 +17,11 @@ public interface StorageWorld {
     /** Returns the chest type of the block, or null when the block is not a chest. */
     Integer getChestType(int x, int y, int z);
 
+    /** Registry name of the block, or null when unknown. */
+    default String getBlockName(int x, int y, int z) {
+        return null;
+    }
+
     /** True for a block of this mod that takes part in a network (cable/host or connector). */
     boolean isNetworkNode(int x, int y, int z);
 

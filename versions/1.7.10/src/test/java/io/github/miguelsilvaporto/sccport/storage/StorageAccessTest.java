@@ -59,8 +59,8 @@ class StorageAccessTest {
 
         ItemStack inserted = fromSecond.insert(TestItems.stack(itemA, 40), false);
         assertNull(inserted);
-        assertEquals(10, first.getStackInSlot(0).stackSize);
-        assertEquals(60, second.getStackInSlot(5).stackSize);
+        assertEquals(50, first.getStackInSlot(0).stackSize, "both halves use the same order");
+        assertEquals(20, second.getStackInSlot(5).stackSize);
 
         ItemStack extracted = fromFirst.extract(ItemKey.of(TestItems.stack(itemA, 1)), 70, false);
         assertNotNull(extracted);
@@ -161,7 +161,6 @@ class StorageAccessTest {
 
     @Test
     void throwingStorageIsLeftOutWithoutCrashAndLoggedOncePerType() {
-        StorageAccess.resetFailuresForTests();
         ThrowingInventoryTile bad = new ThrowingInventoryTile();
         FakeStorageWorld world = new FakeStorageWorld().tile(1, 0, 0, bad)
             .chest(2, 0, 0, NORMAL_CHEST, new TileEntityChest());
@@ -172,10 +171,11 @@ class StorageAccessTest {
         assertTrue(
             badStorage.list()
                 .isEmpty());
-        assertTrue(StorageAccess.failureLogged(ThrowingInventoryTile.class));
-        assertEquals(1, StorageAccess.failureLogCount(ThrowingInventoryTile.class));
-        assertNull(StorageAccess.at(world, 1, 0, 0, 0));
-        assertEquals(1, StorageAccess.failureLogCount(ThrowingInventoryTile.class));
+        assertEquals(1, StorageFailures.logCount(ThrowingInventoryTile.class.getName()));
+        assertEquals(1, StorageFailures.logCount(ThrowingInventoryTile.class.getName()));
+        assertTrue(badStorage.isBroken());
+        assertNotNull(StorageAccess.at(world, 1, 0, 0, 0), "it is tried again by the next operation");
+        assertEquals(1, StorageFailures.logCount(ThrowingInventoryTile.class.getName()));
 
         StorageAccess.Storage good = StorageAccess.at(world, 2, 0, 0, 0);
         assertNotNull(good);
@@ -183,8 +183,7 @@ class StorageAccessTest {
     }
 
     @Test
-    void writeFailureRollsBackSoNothingIsLostOrDuplicated() {
-        StorageAccess.resetFailuresForTests();
+    void writeFailureLosesAndDuplicatesNothing() {
         ThrowingSetTile bad = new ThrowingSetTile();
         FakeStorageWorld world = new FakeStorageWorld().tile(0, 0, 0, bad);
         StorageAccess.Storage storage = StorageAccess.at(world, 0, 0, 0, 0);
@@ -193,24 +192,22 @@ class StorageAccessTest {
         ItemStack input = TestItems.stack(itemA, 100);
         ItemStack remainder = storage.insert(input, false);
         assertNotNull(remainder);
-        assertEquals(100, remainder.stackSize);
-        assertNull(bad.slots[0]);
+        assertEquals(64, bad.slots[0].stackSize);
+        assertEquals(36, remainder.stackSize);
         assertNull(bad.slots[1]);
-        assertTrue(StorageAccess.failureLogged(ThrowingSetTile.class));
-        assertEquals(1, StorageAccess.failureLogCount(ThrowingSetTile.class));
-        assertNull(StorageAccess.at(world, 0, 0, 0, 0));
+        assertEquals(1, StorageFailures.logCount(ThrowingSetTile.class.getName()));
+        assertEquals(1, StorageFailures.logCount(ThrowingSetTile.class.getName()));
 
-        StorageAccess.resetFailuresForTests();
         ThrowingExtractSetTile extractBad = new ThrowingExtractSetTile();
         extractBad.slots[0] = TestItems.stack(itemA, 10);
         extractBad.slots[1] = TestItems.stack(itemA, 10);
         FakeStorageWorld extractWorld = new FakeStorageWorld().tile(0, 0, 0, extractBad);
         StorageAccess.Storage extractStorage = StorageAccess.at(extractWorld, 0, 0, 0, 0);
         assertNotNull(extractStorage);
-        assertNull(extractStorage.extract(ItemKey.of(TestItems.stack(itemA, 1)), 20, false));
-        assertEquals(10, extractBad.slots[0].stackSize);
+        assertEquals(10, extractStorage.extract(ItemKey.of(TestItems.stack(itemA, 1)), 20, false).stackSize);
+        assertNull(extractBad.slots[0]);
         assertEquals(10, extractBad.slots[1].stackSize);
-        assertTrue(StorageAccess.failureLogged(ThrowingExtractSetTile.class));
+        assertEquals(1, StorageFailures.logCount(ThrowingExtractSetTile.class.getName()));
     }
 
     @Test

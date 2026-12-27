@@ -19,7 +19,6 @@ class ConnectorStatusTest {
 
     @BeforeEach
     void setUp() {
-        StorageAccess.resetFailuresForTests();
         NetworkCache.clear();
         itemA = TestItems.item(64);
     }

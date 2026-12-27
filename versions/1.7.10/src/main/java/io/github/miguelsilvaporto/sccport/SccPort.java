@@ -22,6 +22,7 @@ import io.github.miguelsilvaporto.sccport.block.ItemCable;
 import io.github.miguelsilvaporto.sccport.block.ItemStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
+import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
 
 /** Unofficial 1.7.10 port of Super Cool Calculator by XxRonaldxX, based on version 1.7.3. */
 @Mod(modid = SccPort.MODID, version = Tags.VERSION, name = SccPort.NAME, acceptedMinecraftVersions = "[1.7.10]")
@@ -45,6 +46,12 @@ public class SccPort {
     public void preInit(FMLPreInitializationEvent event) {
         LOG.info("{} {} loaded", NAME, Tags.VERSION);
         instance = this;
+        try {
+            StorageConfig.load(event.getSuggestedConfigurationFile());
+        } catch (Throwable error) {
+            LOG.warn("Could not load storage config, using defaults: {}", error.toString());
+            StorageConfig.load(null);
+        }
 
         cable = new BlockCable();
         storageConnector = new BlockStorageConnector();

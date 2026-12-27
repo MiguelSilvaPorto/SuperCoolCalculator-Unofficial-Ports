@@ -7,6 +7,7 @@ import java.util.Set;
 
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
@@ -73,10 +74,26 @@ final class FakeStorageWorld implements StorageWorld {
         return this;
     }
 
+    /** The network of one cable at 0, 0, 0 with a connector on every side that touches a loaded block. */
+    NetworkView connected() {
+        TileEntityCable cable = putCable(0, 0, 0, true);
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            if (isLoaded(side.offsetX, side.offsetY, side.offsetZ)) {
+                cable.addPart(side.ordinal(), new ConnectorState());
+            }
+        }
+        return NetworkScanner.scan(this, 0, 0, 0);
+    }
+
     FakeStorageWorld tile(int x, int y, int z, TileEntity tileEntity) {
+        return tile(x, y, z, tileEntity, null);
+    }
+
+    FakeStorageWorld tile(int x, int y, int z, TileEntity tileEntity, String blockName) {
         Position position = new Position(x, y, z);
         Cell cell = new Cell();
         cell.tileEntity = tileEntity;
+        cell.blockName = blockName;
         if (tileEntity instanceof TileEntityCable) {
             cell.networkNode = true;
             cell.cable = ((TileEntityCable) tileEntity).hasCable();
@@ -132,6 +149,11 @@ final class FakeStorageWorld implements StorageWorld {
     }
 
     @Override
+    public String getBlockName(int x, int y, int z) {
+        return cellAt(x, y, z).blockName;
+    }
+
+    @Override
     public Object worldKey() {
         return this;
     }
@@ -150,6 +172,7 @@ final class FakeStorageWorld implements StorageWorld {
         private boolean cable;
         private TileEntity tileEntity;
         private Integer chestType;
+        private String blockName;
     }
 
     private static final class Position {
