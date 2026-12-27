@@ -316,3 +316,11 @@ scc.help.setting.controllerTransfer=Quanto FE pode entrar por tick.
 scc.help.setting.powerFactor=Todos os custos de energia em porcentagem (100 = normal, 0 = grátis).
 scc.help.setting.orderTimeout=Autofabricação: segundos que um pedido em espera pode ficar parado antes de desistir, quando nem o Controlador de Rede nem o jogador (F7) escolheram um tempo (0 = embutido: 1 min, 6 min enquanto uma máquina ainda trabalha).
 scc.help.setting.orderTimeoutMax=Autofabricação: a espera mais longa que Controladores de Rede, jogadores (F7) e Calculadoras de Processamento podem escolher, em segundos (0 = sem limite, Nunca permitido).
+scc.jei.star_forging=Forja Estelar
+scc.jei.star_forging.tip=Os pilares carregam a forja com esta quantidade de energia por item, e então a peça sobe um nível. Até 64 passam numa única reação.
+scc.jei.star_anvil=Bigorna Estelar
+scc.jei.harvester_build=Colheitadeira Celeste: a colheitadeira embaixo, dois Mastros da Colheitadeira em cima, depois insira uma lente. Ela precisa de céu aberto e sem chuva. A lente decide quantos objetos celestes ela alcança; a matéria vai para o armazenamento da rede.
+scc.jei.matter=Matéria estelar. Uma Colheitadeira Celeste a extrai do céu - coloque uma lente nela e monte sua torre (dois Mastros da Colheitadeira). A lente decide qual dos cinco objetos celestes ela alcança.
+scc.nei.harvester=Colheitadeira Celeste
+scc.nei.harvester.rate=%s ticks por item
+scc.nei.open_all=Clique: mostrar todas as receitas deste tipo

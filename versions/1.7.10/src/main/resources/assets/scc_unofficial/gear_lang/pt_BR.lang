@@ -347,3 +347,5 @@ scc.gear.ui.tools_none=Você não carrega nenhuma ferramenta estelar.
 scc.gear.ui.unlink=Soltar
 scc.gear.ui.unlink.tip=Remove a ligação com a rede: os drops deixam de ir para o armazenamento SCC. Para ligar de novo, clique com o botão direito numa antena ou controlador.
 item.star_shield.name=Escudo Estelar
+scc.gear.wings.name=Asas Estelares
+scc.gear.omni.name=Mineração Total

@@ -988,3 +988,15 @@ Worn 3D Exo armour and Star Wings (worn-armour task):
 - x/assets/scc/textures/entity/star_wings.png, star_wings_glow.png
   -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/entity/
 - docs/research/worn-armour.md (study, part table reference and differences)
+- Star Forge, Star Anvil and Sky Harvester NEI recipe pages adapted from
+  x/de/scc/calculator/compat/jei/StarForgingCategory.java,
+  x/de/scc/calculator/compat/jei/StarAnvilCategory.java,
+  x/de/scc/calculator/compat/emi/StarForgingEmi.java, and the JEI/matter strings from
+  x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/nei/NeiRecipeAdapter.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiPage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiRecipePages.java
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/pt_BR.lang
