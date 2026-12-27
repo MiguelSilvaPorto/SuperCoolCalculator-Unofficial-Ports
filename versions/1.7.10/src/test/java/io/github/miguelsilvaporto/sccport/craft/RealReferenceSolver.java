@@ -233,6 +233,9 @@ public final class RealReferenceSolver {
             aborts++;
             return INF;
         }
+        if (recipeClosedOnPath(recipe)) {
+            return INF;
+        }
         touch();
         if (recipe.isMachineRecipe()
             && !environment.canRunMachine(recipe.getMachineType())) {
@@ -310,6 +313,36 @@ public final class RealReferenceSolver {
             }
         }
         return cost;
+    }
+
+    private boolean recipeClosedOnPath(CraftRecipe recipe) {
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            if (!ingredientHasTool(ingredient) && ingredientTouchesVisiting(ingredient)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean ingredientTouchesVisiting(Ingredient ingredient) {
+        for (ItemStack accepted : ingredient.accepted()) {
+            if (accepted == null || accepted.getItem() == null) {
+                continue;
+            }
+            if (accepted.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
+                for (ItemKey key : visiting) {
+                    if (key != null && RecipeSource.patternMatches(accepted, key)) {
+                        return true;
+                    }
+                }
+            } else {
+                ItemKey key = ItemKey.of(accepted);
+                if (key != null && visiting.contains(key)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private int toolSlotCount(CraftRecipe recipe, String signature) {
