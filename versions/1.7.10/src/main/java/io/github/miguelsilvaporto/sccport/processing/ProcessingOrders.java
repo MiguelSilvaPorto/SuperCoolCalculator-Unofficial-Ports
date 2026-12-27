@@ -64,7 +64,8 @@ public final class ProcessingOrders {
         if (world == null) {
             return null;
         }
-        MapStorage storage = world.mapStorage;
+        // not mapStorage: that one is shared by all dimensions, each of them would work on the same order
+        MapStorage storage = world.perWorldStorage;
         if (storage == null) {
             return null;
         }

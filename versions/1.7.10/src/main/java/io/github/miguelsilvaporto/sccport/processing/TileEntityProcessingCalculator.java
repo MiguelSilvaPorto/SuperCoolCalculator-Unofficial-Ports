@@ -265,6 +265,10 @@ public class TileEntityProcessingCalculator extends TileEntity {
                 return null;
             }
             String blockName = Block.blockRegistry.getNameForObject(block);
+            if ("minecraft:lit_furnace".equals(blockName)) {
+                // a furnace changes its block while it burns, but it is the same machine
+                blockName = FurnaceMachineTarget.TYPE;
+            }
             String id = "calculator:" + xCoord + "," + yCoord + "," + zCoord + ":" + blockName;
             if (tile instanceof TileEntityChest && block instanceof BlockChest) {
                 IInventory inventory = chestContainer(tx, ty, tz, (TileEntityChest) tile, (BlockChest) block);
