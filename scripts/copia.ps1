@@ -1,3 +1,5 @@
+$trava=New-Object Threading.Mutex($false,'scc-copia'); try{ [void]$trava.WaitOne(300000) }catch [Threading.AbandonedMutexException]{} # one backup at a time
+try {
 # Backup of all local branches except main to the user's private repository. Never forces, never touches main.
 $r="$([Environment]::GetFolderPath('MyDocuments'))\Projetos\SuperCoolCalculator-Unofficial-Ports"
 $p=gh repo view MiguelSilvaPorto/SuperCoolCalculator-Unofficial-Ports --json isPrivate --jq .isPrivate; if($p -ne 'true'){ "COPIA PAROU: repositorio nao esta privado ($p)"; return }
@@ -10,3 +12,4 @@ foreach($x in $b){
   if($mau.Count -or $arq.Count){ "COPIA PAROU em ${x}: possivel segredo, $($mau.Count) linhas, $($arq.Count) arquivos"; continue }
   git -C $r push --quiet origin "refs/heads/${x}:refs/heads/${x}" 2>&1 | Select-Object -Last 2; if($LASTEXITCODE){ "FALHOU $x" }else{ $ok++; "copiado $x $(git -C $r rev-parse --short $x)" } }
 "COPIA: $ok enviados, $igual ja iguais, de $($b.Count) ramos"
+} finally { $trava.ReleaseMutex() }

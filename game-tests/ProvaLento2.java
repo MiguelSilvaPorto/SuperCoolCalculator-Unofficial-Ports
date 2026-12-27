@@ -84,11 +84,11 @@ public class ProvaCabos {
 
     static int G, PX, PZ; static long clique = -1, tBloco, tTela; static int[] tela0; static String tipo; static final Map<String, List<long[]>> medidas = new TreeMap<>();
     static int[] centro() { int w = mc().displayWidth, h = mc().displayHeight, n = 140; java.nio.IntBuffer b = org.lwjgl.BufferUtils.createIntBuffer(n * n); org.lwjgl.opengl.GL11.glPixelStorei(org.lwjgl.opengl.GL11.GL_PACK_ALIGNMENT, 1); org.lwjgl.opengl.GL11.glReadPixels(w / 2 - n / 2, h / 2 - n / 2, n, n, org.lwjgl.opengl.GL12.GL_BGRA, org.lwjgl.opengl.GL12.GL_UNSIGNED_INT_8_8_8_8_REV, b); int[] a = new int[n * n]; b.get(a); return a; }
-    static boolean temNoCliente() { if (tipo.contains("no cabo")) { TileEntityCable t = BlockCable.cableAt(mc().theWorld, PX, G, PZ + 2); return t != null && t.partCount() > 0; } return !mc().theWorld.isAirBlock(PX, G, PZ + 2); }
+    static boolean temNoCliente() { if (tipo.contains("no conector")) return mc().theWorld.getBlock(PX, G, PZ + 2) == SccPort.cable; if (tipo.contains("no cabo")) { TileEntityCable t = BlockCable.cableAt(mc().theWorld, PX, G, PZ + 2); return t != null && t.partCount() > 0; } return !mc().theWorld.isAirBlock(PX, G, PZ + 2); }
     static int[] pronta; static boolean clicar;
     @SubscribeEvent public void quadro(TickEvent.RenderTickEvent e) {
         if (e.phase != TickEvent.Phase.END || mc().theWorld == null) return;
-        if (clicar) { clicar = false; tela0 = centro(); tBloco = tTela = -1; clique = System.nanoTime(); ItemStack st = mc().thePlayer.inventory.getCurrentItem(); int ly = tipo.contains("no cabo") ? G : G - 1;
+        if (clicar) { clicar = false; tela0 = centro(); tBloco = tTela = -1; clique = System.nanoTime(); ItemStack st = mc().thePlayer.inventory.getCurrentItem(); int ly = tipo.contains(" no c") ? G : G - 1;
             mc().playerController.onPlayerRightClick(mc().thePlayer, mc().theWorld, st, PX, ly, PZ + 2, 1, net.minecraft.util.Vec3.createVectorHelper(PX + 0.5, ly + 1, PZ + 2.5)); return; }
         if (clique < 0) return;
         long d = (System.nanoTime() - clique) / 1000; if (tBloco < 0 && temNoCliente()) tBloco = d;
@@ -97,7 +97,7 @@ public class ProvaCabos {
     }
     static void mede(String nome, ItemStack st, boolean cabo) {
         for (int v = 0; v < 7; v++) {
-            s(() -> { sw().setBlockToAir(PX, G, PZ + 2); if (cabo) sw().setBlock(PX, G, PZ + 2, SccPort.cable, BlockCable.META_CABLE, 3); sp().inventory.setInventorySlotContents(0, st.copy()); sp().inventoryContainer.detectAndSendChanges(); });
+            s(() -> { sw().setBlockToAir(PX, G, PZ + 2); if (cabo) sw().setBlock(PX, G, PZ + 2, SccPort.cable, BlockCable.META_CABLE, 3); if (nome.contains("no conector")) sw().setBlock(PX, G, PZ + 2, SccPort.storageConnector, 2, 3); sp().inventory.setInventorySlotContents(0, st.copy()); sp().inventoryContainer.detectAndSendChanges(); });
             c(12, () -> { mc().thePlayer.inventory.currentItem = 0; tipo = nome; }); c(16, () -> { clicar = true; });
         }
         c(1, () -> { List<long[]> l = medidas.get(nome); if (l == null || l.size() < 5) { ok("mediu " + nome, 9, l == null ? 0 : l.size()); return; } long[] b = l.stream().mapToLong(x -> x[0]).sorted().toArray(), t = l.stream().mapToLong(x -> x[1]).sorted().toArray();
@@ -108,7 +108,7 @@ public class ProvaCabos {
         s(() -> { sw().setWorldTime(6000); sw().getGameRules().setOrCreateGameRule("doDaylightCycle", "false"); sw().getGameRules().setOrCreateGameRule("doMobSpawning", "false"); G = sw().getTopSolidOrLiquidBlock(PX, PZ + 2);
             for (Object o : new ArrayList<Object>(sw().loadedEntityList)) if (o instanceof net.minecraft.entity.EntityLiving) ((net.minecraft.entity.Entity) o).setDead(); sp().playerNetServerHandler.setPlayerLocation(PX + 0.5, G, PZ + 0.5, 0F, 45F); });
         c(60, () -> {}); c(5, () -> foto("t0-antes"));
-        mede("1 pedra (Minecraft)", new ItemStack(Blocks.stone, 8), false); mede("2 cabo", new ItemStack(SccPort.cable, 8), false); mede("3 conector sozinho", new ItemStack(SccPort.storageConnector, 8), false); mede("4 conector no cabo", new ItemStack(SccPort.storageConnector, 8), true);
+        mede("1 pedra (Minecraft)", new ItemStack(Blocks.stone, 8), false); mede("2 cabo", new ItemStack(SccPort.cable, 8), false); mede("3 conector sozinho", new ItemStack(SccPort.storageConnector, 8), false); mede("4 conector no cabo", new ItemStack(SccPort.storageConnector, 8), true); mede("5 cabo no conector", new ItemStack(SccPort.cable, 8), false);
         c(5, () -> foto("t1-depois"));
     }
 }
