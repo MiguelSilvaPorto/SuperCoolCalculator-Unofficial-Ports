@@ -63,9 +63,7 @@ public final class NetworkScanner {
                 int ny = cy + direction.offsetY;
                 int nz = cz + direction.offsetZ;
                 if (!world.isLoaded(nx, ny, nz)) {
-                    if (cable) {
-                        view.addAsleep(nx, ny, nz, "cable");
-                    }
+                    view.addAsleep(nx, ny, nz, cable ? "cable" : "node");
                     continue;
                 }
                 if (!world.isNetworkNode(nx, ny, nz)) {

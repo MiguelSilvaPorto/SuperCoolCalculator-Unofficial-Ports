@@ -113,6 +113,29 @@ class NetworkCacheChunkTest {
     }
 
     @Test
+    void unloadedNeighbourChunkOfAConnectorDropsTheViewWhenItLoads() {
+        FakeStorageWorld world = new FakeStorageWorld();
+        world.putConnector(15, 0, 0, 5);
+        world.chest(14, 0, 0, 0, new net.minecraft.tileentity.TileEntityChest())
+            .chest(15, 1, 0, 0, new net.minecraft.tileentity.TileEntityChest())
+            .chest(15, -1, 0, 0, new net.minecraft.tileentity.TileEntityChest())
+            .chest(15, 0, 1, 0, new net.minecraft.tileentity.TileEntityChest())
+            .chest(15, 0, -1, 0, new net.minecraft.tileentity.TileEntityChest());
+        world.cable(16, 0, 0);
+        world.unload(16, 0, 0);
+
+        NetworkView before = NetworkCache.view(world, 15, 0, 0);
+        assertEquals(1, before.nodeCount());
+        NetworkCache.invalidateChunk(world, 1, 0);
+        assertNull(NetworkCache.peek(world, 15, 0, 0), "loading the cable's chunk must drop the old view");
+
+        world.cable(16, 0, 0);
+        NetworkView after = NetworkCache.view(world, 15, 0, 0);
+        assertEquals(2, after.nodeCount(), "the loaded cable must appear after the rescan");
+        assertSame(after, NetworkCache.peek(world, 16, 0, 0));
+    }
+
+    @Test
     void cachedStartSiteInChunkIsDroppedEvenWhenTheViewIsEmpty() {
         FakeStorageWorld world = new FakeStorageWorld();
         NetworkView view = NetworkCache.view(world, 0, 0, 0);
