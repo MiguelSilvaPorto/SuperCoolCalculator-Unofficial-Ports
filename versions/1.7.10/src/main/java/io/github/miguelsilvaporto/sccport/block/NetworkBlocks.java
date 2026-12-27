@@ -20,6 +20,7 @@ public final class NetworkBlocks {
     }
 
     public static boolean isNetworkBlock(Block block) {
-        return block instanceof BlockCable || block instanceof BlockStorageConnector;
+        return block instanceof BlockCable || block instanceof BlockStorageConnector
+            || block instanceof BlockStorageTerminal;
     }
 }

@@ -17,7 +17,7 @@ import net.minecraft.item.ItemStack;
  * insert and extract goes through the connector to the live container in front of it. Ported from
  * Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), {@code de/scc/calculator/network/NetworkView.java}.
  */
-public final class NetworkView {
+public final class NetworkView implements ItemStore {
 
     public static final class Site {
 
@@ -231,6 +231,7 @@ public final class NetworkView {
         return result;
     }
 
+    @Override
     public Map<ItemKey, Long> list() {
         Map<ItemKey, Long> totals = new LinkedHashMap<ItemKey, Long>();
         Set<Object> seen = StorageAccess.newSeen();
@@ -240,6 +241,7 @@ public final class NetworkView {
         return totals;
     }
 
+    @Override
     public long count(ItemKey key) {
         long total = 0L;
         Set<Object> seen = StorageAccess.newSeen();
@@ -313,6 +315,7 @@ public final class NetworkView {
     }
 
     /** Inserts into connectors in priority order. Returns the remainder, or null when everything fit. */
+    @Override
     public ItemStack insert(ItemStack input, boolean simulate) {
         if (input == null || input.stackSize <= 0 || input.getItem() == null) {
             return null;
@@ -334,6 +337,7 @@ public final class NetworkView {
     }
 
     /** Takes from connectors in take order. Returns the taken stack, or null when nothing matched. */
+    @Override
     public ItemStack extract(ItemKey key, int amount, boolean simulate) {
         if (key == null || amount <= 0) {
             return null;
