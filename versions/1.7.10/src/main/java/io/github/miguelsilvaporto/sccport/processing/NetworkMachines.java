@@ -58,9 +58,16 @@ public final class NetworkMachines {
         }
 
         public RecipeSource source(RecipeSource base) {
+            return source(base, Ae2InscriberRecipes.recipes());
+        }
+
+        RecipeSource source(RecipeSource base, List<TaughtRecipe> inscriberRecipes) {
             List<TaughtRecipe> all = new ArrayList<TaughtRecipe>(taught);
             if (machineTypes.contains(FurnaceMachineTarget.TYPE)) {
                 all.addAll(MachineRecipeSource.furnaceRecipes());
+            }
+            if (machineTypes.contains(Ae2InscriberTarget.MACHINE_TYPE) && inscriberRecipes != null) {
+                all.addAll(inscriberRecipes);
             }
             Set<String> greg = new LinkedHashSet<String>();
             for (String type : machineTypes) {
@@ -72,6 +79,18 @@ public final class NetworkMachines {
                 all.addAll(MachineRecipeSource.gregTechRecipes(greg));
             }
             return new MachineRecipeSource(base, all);
+        }
+
+        void addMachineType(String type) {
+            if (type != null && !type.isEmpty()) {
+                machineTypes.add(type);
+            }
+        }
+
+        void addTaught(TaughtRecipe recipe) {
+            if (recipe != null) {
+                taught.add(recipe);
+            }
         }
     }
 
