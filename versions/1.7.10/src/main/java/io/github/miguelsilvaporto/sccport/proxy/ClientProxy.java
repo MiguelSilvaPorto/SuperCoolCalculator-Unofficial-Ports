@@ -23,6 +23,7 @@ import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
 import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorRenderer;
 import io.github.miguelsilvaporto.sccport.client.gear.GearClient;
+import io.github.miguelsilvaporto.sccport.client.nei.NeiRecipeBridge;
 import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarForge;
@@ -32,10 +33,12 @@ import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.forge.client.ForgeRenderer;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarForge;
+import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
@@ -51,6 +54,7 @@ import io.github.miguelsilvaporto.sccport.order.OrderTreeCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderWire;
+import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
@@ -156,6 +160,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void postInit() {
         PanelItemRenderer.registerAll();
+        NeiRecipeBridge.ensure();
     }
 
     @Override
@@ -230,6 +235,24 @@ public class ClientProxy extends CommonProxy {
             @Override
             public void run() {
                 CraftableClient.accept(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleOrderAvailable(final OrderAvailableMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                AvailableClient.Accepted accepted = AvailableClient.accept(message);
+                if (accepted.needsResync()) {
+                    OrderNetwork.sendToServer(
+                        new io.github.miguelsilvaporto.sccport.order.OrderAvailableRequestMessage(
+                            accepted.getX(),
+                            accepted.getY(),
+                            accepted.getZ()));
+                }
             }
         });
     }
@@ -342,6 +365,7 @@ public class ClientProxy extends CommonProxy {
     @SubscribeEvent
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         CraftableClient.clear();
+        AvailableClient.clear();
         OrderRecentClient.clear();
         OrderTreeClientState.clear();
         RecipeProgressHud.STATE.clear();

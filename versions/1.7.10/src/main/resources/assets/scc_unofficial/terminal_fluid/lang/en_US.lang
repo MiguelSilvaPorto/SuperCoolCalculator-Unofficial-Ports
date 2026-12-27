@@ -9,3 +9,4 @@ scc.msg.fluid.noroom=No Just Transformation Calculator on the network with a fre
 scc.msg.fluid.notank=No tank in the network takes that.
 scc.msg.fluid.ordered=Ordered: %s mB. The Just Transformation Calculator is making it.
 scc.msg.fluid.toolittle=Less than one bucket of it in the network.
+scc.gui.terminal.fluid.amount=%s mB  (%s x bucket)

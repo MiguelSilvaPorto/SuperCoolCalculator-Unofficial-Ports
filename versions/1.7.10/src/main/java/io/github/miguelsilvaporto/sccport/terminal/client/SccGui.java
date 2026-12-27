@@ -136,6 +136,28 @@ public final class SccGui {
         Gui.drawRect(left, top, right, bottom, color);
     }
 
+    /**
+     * A rectangle between items. With the item light on its colour would follow whatever was drawn before, and with
+     * the depth test on the icons of a window behind would cut holes into it.
+     */
+    public static void rectAmongItems(int x1, int y1, int x2, int y2, int color) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        rect(x1, y1, x2, y2, color);
+        GL11.glPopAttrib();
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    public static void outlineAmongItems(int x, int y, int w, int h, int color) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        outline(x, y, w, h, color);
+        GL11.glPopAttrib();
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
     public static void panel(int x, int y, int width, int height, int color) {
         rect(x, y, x + width, y + height, color);
         rect(x, y, x + width, y + 1, BORDER);
@@ -595,6 +617,10 @@ public final class SccGui {
                 "category",
                 new String[] { "###.###.", "###.###.", "###.###.", "........", "###.###.", "###.###.", "###.###.",
                     "........" });
+            map.put(
+                "check",
+                new String[] { ".........###", "........####", ".......####.", ".###...####.", "#####.####..",
+                    "##########..", ".########...", "..#####.....", "...###......", "....#......." });
             map.put(
                 "hammer",
                 new String[] { ".#####..", "#######.", ".#####..", "...#....", "...#....", "...#....", "...#....",

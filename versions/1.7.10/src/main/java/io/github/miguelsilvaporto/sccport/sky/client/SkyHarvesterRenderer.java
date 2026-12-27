@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -42,6 +43,9 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
     private static final ResourceLocation GLOW = new ResourceLocation(
         "scc_unofficial",
         "textures/environment/sky_glow.png");
+    private static final ResourceLocation BEAM = new ResourceLocation(
+        "scc_unofficial",
+        "textures/environment/beam.png");
     private static final Map<Long, Long> LAST_HUM = new HashMap<Long, Long>();
 
     @Override
@@ -140,7 +144,8 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
         double turn = SkyObject.turn(world.getWorldTime(), partialTicks);
         float visibility = SkyObject
             .visibility(world.getCelestialAngle(partialTicks), world.getRainStrength(partialTicks));
-        Vec3 origin = Vec3.createVectorHelper(x + 0.5D, y + SkyHarvesterCore.LENS_HEIGHT, z + 0.5D);
+        double[] origin = { x + 0.5D, y + SkyHarvesterCore.LENS_HEIGHT, z + 0.5D };
+        float flow = BeamShape.flow(world.getTotalWorldTime(), partialTicks);
         boolean singularity = lens.tier() == SccTier.SINGULARITY;
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
@@ -151,47 +156,53 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
                 | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
         int boundTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        float lightX = OpenGlHelper.lastBrightnessX;
+        float lightY = OpenGlHelper.lastBrightnessY;
         try {
+            // Beams shine by themselves: no block light, no fog over the added light.
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
             GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_FOG);
             GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
             GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             // Depth test must stay on so terrain and builds hide the beams exactly as in the original.
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
             GL11.glShadeModel(GL11.GL_SMOOTH);
             Minecraft.getMinecraft()
                 .getTextureManager()
-                .bindTexture(GLOW);
+                .bindTexture(BEAM);
 
             for (SkyObject object : SkyObject.values()) {
                 if ((core.beams() & 1 << object.ordinal()) == 0) {
                     continue;
                 }
-                Vec3 direction = object.direction(turn);
+                Vec3 sky = object.direction(turn);
+                double[] direction = { sky.xCoord, sky.yCoord, sky.zCoord };
                 double heightFactor = object.heightFactor(turn);
                 float width = (float) (0.07D + 0.09D * heightFactor);
                 float alpha = (float) Math.min(1.0D, 0.45D + 0.4D * heightFactor) * (0.55F + 0.45F * visibility);
                 if (object == SkyObject.NEUTRON_STAR) {
                     alpha *= 0.6F + 0.4F * (float) Math.pow(Math.abs(Math.sin(gameTime * Math.PI / 20.0D)), 6.0D);
                 }
-                Vec3 start = origin
-                    .addVector(direction.xCoord * 0.22D, direction.yCoord * 0.22D, direction.zCoord * 0.22D);
-                Vec3 near = origin
-                    .addVector(direction.xCoord * 24.0D, direction.yCoord * 24.0D, direction.zCoord * 24.0D);
                 if (singularity) {
                     int dark = 0x140A1E;
-                    ribbon(start, near, width * 1.6F, width * 2.4F, dark, 0.95F, dark, 0.85F);
-                    far(origin, direction, gameTime, object, width * 2.4F, width * 6.0F, dark, 0.85F, 0.0F);
-                    ribbon(
-                        start,
-                        near,
+                    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    near(origin, direction, width * 1.6F, width * 2.4F, dark, 0.95F, 0.85F, flow, flow + 6.0F);
+                    far(origin, direction, gameTime, object, width * 2.4F, width * 6.0F, dark, 0.85F, flow);
+                    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+                    float fast = flow * 2.0F;
+                    near(
+                        origin,
+                        direction,
                         width * 0.35F,
                         width * 0.5F,
                         object.color,
                         0.9F * alpha,
-                        object.color,
-                        0.6F * alpha);
+                        0.6F * alpha,
+                        fast,
+                        fast + 6.0F);
                     far(
                         origin,
                         direction,
@@ -201,23 +212,27 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
                         width * 1.2F,
                         object.color,
                         0.6F * alpha,
-                        0.0F);
+                        fast);
                 } else {
+                    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
                     int tinted = mix(object.color, 0xFFFFFF, 0.15F);
-                    ribbon(start, near, width, width * 1.5F, tinted, alpha, tinted, alpha * 0.85F);
-                    far(origin, direction, gameTime, object, width * 1.5F, width * 5.0F, tinted, alpha * 0.85F, 0.0F);
-                    ribbon(
-                        start,
-                        near,
+                    near(origin, direction, width, width * 1.5F, tinted, alpha, alpha * 0.85F, flow, flow + 6.0F);
+                    far(origin, direction, gameTime, object, width * 1.5F, width * 5.0F, tinted, alpha * 0.85F, flow);
+                    float slow = flow * 0.5F;
+                    near(
+                        origin,
+                        direction,
                         width * 3.0F,
                         width * 4.0F,
                         object.color,
                         alpha * 0.25F,
-                        object.color,
-                        alpha * 0.15F);
+                        alpha * 0.15F,
+                        slow,
+                        slow + 3.0F);
                 }
             }
         } finally {
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lightX, lightY);
             GL11.glDepthMask(true);
             GL11.glShadeModel(GL11.GL_FLAT);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, boundTexture);
@@ -226,72 +241,83 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
         }
     }
 
-    private static void far(Vec3 origin, Vec3 direction, double gameTime, SkyObject object, float startWidth,
-        float endWidth, int color, float startAlpha, float endAlpha) {
+    private static double[] along(double[] origin, double[] direction, double length) {
+        return new double[] { origin[0] + direction[0] * length, origin[1] + direction[1] * length,
+            origin[2] + direction[2] * length };
+    }
+
+    private static void near(double[] origin, double[] direction, float startWidth, float endWidth, int color,
+        float startAlpha, float endAlpha, float startV, float endV) {
+        ribbon(
+            along(origin, direction, 0.22D),
+            along(origin, direction, 24.0D),
+            startWidth,
+            endWidth,
+            color,
+            startAlpha,
+            endAlpha,
+            startV,
+            endV);
+    }
+
+    private static void far(double[] origin, double[] direction, double gameTime, SkyObject object, float startWidth,
+        float endWidth, int color, float startAlpha, float flow) {
+        double[] from = along(origin, direction, 24.0D);
+        float startV = flow + 6.0F;
+        float endV = flow + 64.0F;
         if (object != SkyObject.SINGULARITY) {
-            Vec3 from = origin.addVector(direction.xCoord * 24.0D, direction.yCoord * 24.0D, direction.zCoord * 24.0D);
-            Vec3 to = origin.addVector(direction.xCoord * LENGTH, direction.yCoord * LENGTH, direction.zCoord * LENGTH);
-            ribbon(from, to, startWidth, endWidth, color, startAlpha, color, endAlpha);
+            double[] to = along(origin, direction, LENGTH);
+            ribbon(from, to, startWidth, endWidth, color, startAlpha, 0.0F, startV, endV);
             return;
         }
         // The Singularity beam bends sideways in 10 segments of a sine arch, as in 1.7.3.
-        Vec3 up = Math.abs(direction.yCoord) > 0.95D ? Vec3.createVectorHelper(1.0D, 0.0D, 0.0D)
-            : Vec3.createVectorHelper(0.0D, 1.0D, 0.0D);
-        Vec3 side = direction.crossProduct(up)
-            .normalize();
+        double[] side = BeamShape.side(
+            direction,
+            Math.abs(direction[1]) > 0.95D ? new double[] { -1.0D, 0.0D, 0.0D } : new double[] { 0.0D, -1.0D, 0.0D });
         double amplitude = 7.0D * (0.75D + 0.25D * Math.sin(gameTime * 0.05D));
         int segments = 10;
-        Vec3 previous = origin.addVector(direction.xCoord * 24.0D, direction.yCoord * 24.0D, direction.zCoord * 24.0D);
+        double[] previous = from;
         for (int i = 1; i <= segments; i++) {
-            double t = (double) i / segments;
-            double bend = Math.sin(t * Math.PI) * amplitude;
-            Vec3 point = origin
-                .addVector(
-                    direction.xCoord * (24.0D + t * (LENGTH - 24.0D)),
-                    direction.yCoord * (24.0D + t * (LENGTH - 24.0D)),
-                    direction.zCoord * (24.0D + t * (LENGTH - 24.0D)))
-                .addVector(side.xCoord * bend, side.yCoord * bend, side.zCoord * bend);
-            double previousT = (double) (i - 1) / segments;
-            float fromWidth = (float) (startWidth + (endWidth - startWidth) * previousT);
-            float toWidth = (float) (startWidth + (endWidth - startWidth) * t);
-            float fromAlpha = (float) (startAlpha + (endAlpha - startAlpha) * previousT);
-            float toAlpha = (float) (startAlpha + (endAlpha - startAlpha) * t);
-            ribbon(previous, point, fromWidth, toWidth, color, fromAlpha, color, toAlpha);
+            float before = (float) (i - 1) / segments;
+            float now = (float) i / segments;
+            double bend = Math.sin(now * Math.PI) * amplitude;
+            double[] point = along(along(origin, direction, 24.0D + now * (LENGTH - 24.0D)), side, bend);
+            ribbon(
+                previous,
+                point,
+                startWidth + (endWidth - startWidth) * before,
+                startWidth + (endWidth - startWidth) * now,
+                color,
+                startAlpha * (1.0F - before),
+                startAlpha * (1.0F - now),
+                startV + (endV - startV) * before,
+                startV + (endV - startV) * now);
             previous = point;
         }
     }
 
-    private static void ribbon(Vec3 from, Vec3 to, float startWidth, float endWidth, int startColor, float startAlpha,
-        int endColor, float endAlpha) {
-        Vec3 direction = to.subtract(from);
-        if (direction.lengthVector() < 1.0E-6D) {
+    private static void ribbon(double[] from, double[] to, float startWidth, float endWidth, int color,
+        float startAlpha, float endAlpha, float startV, float endV) {
+        double[][] corners = BeamShape.ribbon(from, to, startWidth, endWidth);
+        if (corners == null) {
             return;
         }
-        Vec3 side = direction.crossProduct(cameraRightVec());
-        if (side.lengthVector() < 1.0E-6D) {
-            side = direction.crossProduct(Vec3.createVectorHelper(0.0D, 1.0D, 0.0D));
-        }
-        side = side.normalize();
-        Vec3 a = from.addVector(-side.xCoord * startWidth, -side.yCoord * startWidth, -side.zCoord * startWidth);
-        Vec3 b = from.addVector(side.xCoord * startWidth, side.yCoord * startWidth, side.zCoord * startWidth);
-        Vec3 c = to.addVector(side.xCoord * endWidth, side.yCoord * endWidth, side.zCoord * endWidth);
-        Vec3 d = to.addVector(-side.xCoord * endWidth, -side.yCoord * endWidth, -side.zCoord * endWidth);
         Tessellator tessellator = Tessellator.instance;
         tessellator.startDrawingQuads();
-        vertex(tessellator, a, startColor, startAlpha, 0.0F, 0.0F);
-        vertex(tessellator, b, startColor, startAlpha, 1.0F, 0.0F);
-        vertex(tessellator, c, endColor, endAlpha, 1.0F, 1.0F);
-        vertex(tessellator, d, endColor, endAlpha, 0.0F, 1.0F);
+        vertex(tessellator, corners[0], color, startAlpha, 0.0F, startV);
+        vertex(tessellator, corners[1], color, startAlpha, 1.0F, startV);
+        vertex(tessellator, corners[2], color, endAlpha, 1.0F, endV);
+        vertex(tessellator, corners[3], color, endAlpha, 0.0F, endV);
         tessellator.draw();
     }
 
-    private static void vertex(Tessellator tessellator, Vec3 point, int color, float alpha, float u, float v) {
+    private static void vertex(Tessellator tessellator, double[] point, int color, float alpha, float u, float v) {
         tessellator.setColorRGBA_F(
             (color >> 16 & 0xFF) / 255.0F,
             (color >> 8 & 0xFF) / 255.0F,
             (color & 0xFF) / 255.0F,
             Math.max(0.0F, Math.min(1.0F, alpha)));
-        tessellator.addVertexWithUV(point.xCoord, point.yCoord, point.zCoord, u, v);
+        tessellator.addVertexWithUV(point[0], point[1], point[2], u, v);
     }
 
     private static void quadBillboard(Tessellator tessellator, double x, double y, double z, double[] right,
@@ -331,11 +357,6 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
         double yaw = Math.toRadians(RenderManager.instance.playerViewY);
         double pitch = Math.toRadians(RenderManager.instance.playerViewX);
         return new double[] { -Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), Math.cos(yaw) * Math.sin(pitch) };
-    }
-
-    private static Vec3 cameraRightVec() {
-        double[] right = cameraRight();
-        return Vec3.createVectorHelper(right[0], right[1], right[2]);
     }
 
     private static int mix(int from, int to, float amount) {

@@ -70,16 +70,20 @@ public final class OrderChoicesData extends WorldSavedData {
         return choices == null ? RecipeChoices.NONE : choices;
     }
 
+    public static boolean fitsLimit(RecipeChoices choices) {
+        return choices == null || choices.fixedRecipes()
+            .size()
+            + choices.fixedIngredients()
+                .size()
+            <= MAX_CHOICES_PER_PLAYER;
+    }
+
     public void setChoices(String player, RecipeChoices choices) {
         if (player == null) {
             return;
         }
         RecipeChoices safe = choices == null ? RecipeChoices.NONE : choices;
-        if (safe.hasChoices() && safe.fixedRecipes()
-            .size()
-            + safe.fixedIngredients()
-                .size()
-            > MAX_CHOICES_PER_PLAYER) {
+        if (!fitsLimit(safe)) {
             return;
         }
         RecipeChoices previous = byPlayer.get(player);

@@ -1,0 +1,76 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * The port items that use the original 1.7.3 item models (MIT, XxRonaldxX) and the root model
+ * each one names under assets/scc_unofficial/models/.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.itemmodel;
+
+/** Registry of every port item that uses the copied original item models. */
+public final class ItemModelCatalog {
+
+    public enum Kind {
+        WIRELESS_TERMINAL,
+        WIRELESS_CRAFTING_TERMINAL,
+        WRENCH,
+        NETWORK_TOOL,
+        SETTINGS_CARD,
+        DRILL,
+        BLADE,
+        BOW
+    }
+
+    public static final class Entry {
+
+        public final String unlocalizedName;
+        public final String rootPath;
+        /** True when the original model is a flat generated icon in the GUI, not a 3D model. */
+        public final boolean flatGui;
+        public final Kind kind;
+
+        private Entry(String unlocalizedName, String rootPath, boolean flatGui, Kind kind) {
+            this.unlocalizedName = unlocalizedName;
+            this.rootPath = rootPath;
+            this.flatGui = flatGui;
+            this.kind = kind;
+        }
+    }
+
+    public static final Entry WIRELESS_TERMINAL = new Entry(
+        "wireless_terminal",
+        "item/wireless_terminal",
+        false,
+        Kind.WIRELESS_TERMINAL);
+    public static final Entry WIRELESS_CRAFTING_TERMINAL = new Entry(
+        "wireless_crafting_terminal",
+        "item/wireless_crafting_terminal",
+        false,
+        Kind.WIRELESS_CRAFTING_TERMINAL);
+    public static final Entry WRENCH = new Entry("wrench", "item/wrench", false, Kind.WRENCH);
+    public static final Entry NETWORK_TOOL = new Entry("network_tool", "item/network_tool", false, Kind.NETWORK_TOOL);
+    public static final Entry SETTINGS_CARD = new Entry(
+        "settings_card",
+        "item/settings_card",
+        false,
+        Kind.SETTINGS_CARD);
+    public static final Entry DRILL = new Entry("stellar_drill", "item/stellar_drill", true, Kind.DRILL);
+    public static final Entry BLADE = new Entry("stellar_blade", "item/stellar_blade", true, Kind.BLADE);
+    public static final Entry BOW = new Entry("stellar_bow", "item/stellar_bow", true, Kind.BOW);
+
+    public static final Entry[] ALL = { WIRELESS_TERMINAL, WIRELESS_CRAFTING_TERMINAL, WRENCH, NETWORK_TOOL,
+        SETTINGS_CARD, DRILL, BLADE, BOW };
+
+    private ItemModelCatalog() {}
+
+    public static Entry byRootPath(String rootPath) {
+        if (rootPath == null) {
+            return null;
+        }
+        for (Entry entry : ALL) {
+            if (entry.rootPath.equals(rootPath)) {
+                return entry;
+            }
+        }
+        return null;
+    }
+}

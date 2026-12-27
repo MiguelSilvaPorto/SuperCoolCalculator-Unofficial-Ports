@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -172,6 +173,75 @@ class OrderChoicesTest {
         assertFalse(
             data.choices("")
                 .hasChoices());
+    }
+
+    @Test
+    void serverRefusesTooManyChoicesAndRecipeIdsOfAnotherOutput() {
+        MapCodec codec = new MapCodec();
+        OrderChoicesData data = new OrderChoicesData(OrderChoicesData.DATA_NAME, codec);
+        Map<ItemKey, String> many = new LinkedHashMap<ItemKey, String>();
+        for (int i = 0; i <= OrderChoicesData.MAX_CHOICES_PER_PLAYER; i++) {
+            Item item = new Item();
+            many.put(ItemKey.of(OrderTestSupport.stack(item, 1, i)), "recipe-" + i);
+        }
+        RecipeChoices tooMany = RecipeChoices.of(many, Collections.<String, RecipeChoices.IngredientChoice>emptyMap());
+        assertFalse(OrderChoicesData.fitsLimit(tooMany));
+        data.setChoices("player", tooMany);
+        assertFalse(
+            data.choices("player")
+                .hasChoices(),
+            "one entry over the limit must be refused completely");
+        Map<ItemKey, String> allowed = new LinkedHashMap<ItemKey, String>();
+        for (int i = 0; i < OrderChoicesData.MAX_CHOICES_PER_PLAYER; i++) {
+            allowed.put(ItemKey.of(OrderTestSupport.stack(new Item(), 1, i)), "recipe-" + i);
+        }
+        data.setChoices(
+            "player",
+            RecipeChoices.of(allowed, Collections.<String, RecipeChoices.IngredientChoice>emptyMap()));
+        assertEquals(
+            OrderChoicesData.MAX_CHOICES_PER_PLAYER,
+            data.choices("player")
+                .fixedRecipes()
+                .size());
+        OrderChoicesData sized = new OrderChoicesData(OrderChoicesData.DATA_NAME, codec);
+        RecipeChoices one = RecipeChoices.NONE.withRecipe(ItemKey.of(OrderTestSupport.stack(new Item(), 1)), "same-id");
+        sized.setChoices("p", one);
+        assertEquals(
+            1,
+            sized.choices("p")
+                .fixedRecipes()
+                .size());
+
+        Item outputA = new Item();
+        Item outputB = new Item();
+        final ItemKey keyA = ItemKey.of(OrderTestSupport.stack(outputA, 1));
+        final ItemKey keyB = ItemKey.of(OrderTestSupport.stack(outputB, 1));
+        final CraftRecipe recipeA = recipe(
+            OrderTestSupport.stack(outputA, 1),
+            OrderTestSupport.stack(new Item(), 1),
+            "same-id");
+        RecipeSource source = new RecipeSource() {
+
+            @Override
+            public List<CraftRecipe> recipesFor(ItemKey output) {
+                if (keyA.equals(output) || keyB.equals(output)) {
+                    return Arrays.asList(recipeA);
+                }
+                return new ArrayList<CraftRecipe>();
+            }
+        };
+        assertNotNull(OrderChoiceRules.findRecipe(source, keyA, "same-id"));
+        assertNull(OrderChoiceRules.findRecipe(source, keyB, "same-id"), "a recipe of another output item is refused");
+        RecipeChoices wrongOutput = RecipeChoices.NONE.withRecipe(keyA, "same-id")
+            .withRecipe(keyB, "same-id");
+        OrderChoiceRules.Pruned pruned = OrderChoiceRules.prune(wrongOutput, source);
+        assertEquals("same-id", pruned.kept.fixedRecipe(keyA));
+        assertNull(pruned.kept.fixedRecipe(keyB));
+        assertEquals(1, pruned.dropped.size());
+        assertEquals(
+            keyB,
+            pruned.dropped.get(0)
+                .getItem());
     }
 
     @Test

@@ -586,7 +586,7 @@ public final class OrderTreeBuilder {
 
     private CraftRecipe recipeWithId(ItemKey item, String id) {
         for (CraftRecipe recipe : recipesFor(item)) {
-            if (recipe != null && id.equals(recipe.getId())) {
+            if (recipe != null && item.equals(recipe.getOutputKey()) && id.equals(recipe.getId())) {
                 return recipe;
             }
         }
@@ -650,15 +650,7 @@ public final class OrderTreeBuilder {
     }
 
     private static boolean containsItem(Ingredient ingredient, ItemKey key) {
-        if (key == null) {
-            return false;
-        }
-        for (ItemStack accepted : ingredient.getAccepted()) {
-            if (key.equals(ItemKey.of(accepted))) {
-                return true;
-            }
-        }
-        return false;
+        return ingredient != null && key != null && ingredient.matches(key.toStack(1));
     }
 
     private static long value(Map<ItemKey, Long> map, ItemKey key) {

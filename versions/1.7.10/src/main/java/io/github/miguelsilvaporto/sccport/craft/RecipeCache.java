@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
 
+import net.minecraft.item.ItemStack;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -37,6 +39,7 @@ public final class RecipeCache implements RecipeSource {
     private final Map<String, Integer> unknownKinds;
     private final Throwable firstFailure;
     private final String report;
+    private volatile AvailabilityIndex availabilityIndex;
 
     private RecipeCache(Map<ItemKey, List<CraftRecipe>> index, RecipeAnalysis analysis, byte[] fingerprint,
         int recipeCount, int usableRecipeCount, int unknownCount, int refusedCount, int failedCount,
@@ -469,6 +472,29 @@ public final class RecipeCache implements RecipeSource {
             .replace('\r', ' ');
     }
 
+    /**
+     * Reverse ingredient -> recipes index, built once for this immutable cache and reused by every
+     * availability pass.
+     */
+    public AvailabilityIndex getAvailabilityIndex() {
+        AvailabilityIndex built = availabilityIndex;
+        if (built == null) {
+            synchronized (this) {
+                built = availabilityIndex;
+                if (built == null) {
+                    built = AvailabilityIndex.of(this);
+                    availabilityIndex = built;
+                }
+            }
+        }
+        return built;
+    }
+
+    @Override
+    public java.util.Set<ItemKey> outputKeys() {
+        return getOutputKeys();
+    }
+
     @Override
     public List<CraftRecipe> recipesFor(ItemKey output) {
         if (output == null) {
@@ -476,6 +502,22 @@ public final class RecipeCache implements RecipeSource {
         }
         List<CraftRecipe> recipes = index.get(output);
         return recipes == null ? Collections.<CraftRecipe>emptyList() : recipes;
+    }
+
+    @Override
+    public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+        if (pattern == null || pattern.getItem() == null) {
+            return Collections.emptyList();
+        }
+        List<CraftRecipe> result = new ArrayList<CraftRecipe>();
+        for (Map.Entry<ItemKey, List<CraftRecipe>> entry : index.entrySet()) {
+            ItemKey key = entry.getKey();
+            if (!RecipeSource.patternMatches(pattern, key)) {
+                continue;
+            }
+            result.addAll(entry.getValue());
+        }
+        return result;
     }
 
     /** All item keys produced by at least one usable recipe. The view is immutable. */

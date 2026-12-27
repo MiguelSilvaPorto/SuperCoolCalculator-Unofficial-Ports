@@ -32,6 +32,13 @@ public final class GearClient {
     public static void init() {
         RenderingRegistry.registerEntityRenderingHandler(StarArrowEntity.class, new StarArrowRenderer());
         RenderingRegistry.registerEntityRenderingHandler(PlasmaSickleEntity.class, new PlasmaSickleRenderer());
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
+            .register(io.github.miguelsilvaporto.sccport.gear.Gear.DRILL, "item/stellar_drill");
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
+            .register(io.github.miguelsilvaporto.sccport.gear.Gear.BLADE, "item/stellar_blade");
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
+            .register(io.github.miguelsilvaporto.sccport.gear.Gear.BOW, "item/stellar_bow");
+        StarWingsRenderer.init();
         StellarGear.SHIFT = new BooleanSupplier() {
 
             @Override

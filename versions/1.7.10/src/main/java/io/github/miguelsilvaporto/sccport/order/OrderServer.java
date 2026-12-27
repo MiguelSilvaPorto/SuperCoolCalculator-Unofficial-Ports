@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -70,11 +71,49 @@ public final class OrderServer {
         OrderLimits.CHOICE_REQUESTS_PER_WINDOW,
         OrderLimits.REQUEST_WINDOW_TICKS);
     private static final OrderRequestQueue REQUESTS = new OrderRequestQueue();
+    private static final OrderPlanTracker PLAN_TRACKER = new OrderPlanTracker();
     private static final AtomicLong EPOCH = new AtomicLong();
     private static volatile OrderWorker worker;
     private static final Map<EntityPlayerMP, Boolean> OPENED = new WeakHashMap<EntityPlayerMP, Boolean>();
     private static final Set<EntityPlayerMP> WAITING = Collections
         .newSetFromMap(new WeakHashMap<EntityPlayerMP, Boolean>());
+    private static final Map<EntityPlayerMP, PlanSignature> LAST_PLAN = new WeakHashMap<EntityPlayerMP, PlanSignature>();
+    private static final Map<EntityPlayerMP, Long> LAST_PLAN_TICK = new WeakHashMap<EntityPlayerMP, Long>();
+
+    private static final class PlanSignature {
+
+        final int x;
+        final int y;
+        final int z;
+        final ItemKey target;
+
+        PlanSignature(int x, int y, int z, ItemKey target) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.target = target;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof PlanSignature)) {
+                return false;
+            }
+            PlanSignature other = (PlanSignature) obj;
+            return x == other.x && y == other.y && z == other.z && target.equals(other.target);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = 31 * x + y;
+            result = 31 * result + z;
+            return 31 * result + target.hashCode();
+        }
+    }
+
     private static final CraftableSync CRAFTABLE_SYNC = new CraftableSync();
     private static RecipeCache craftableCache;
     private static CraftableSync.Payload craftablePayload;
@@ -96,19 +135,28 @@ public final class OrderServer {
         return current;
     }
 
+    /** Submits availability work to the same server-side worker pool as order planning. */
+    static <T> void submitAvailabilityJob(OrderWorker.Job<T> job, OrderWorker.Done<T> done) {
+        worker().submit(job, done);
+    }
+
     private static void resetSession(boolean closeWorker) {
         EPOCH.incrementAndGet();
+        AvailableServer.reset();
         OrderWorker old;
         synchronized (OrderServer.class) {
             old = worker;
             worker = null;
             REQUESTS.clear();
+            PLAN_TRACKER.clear();
             PLAN_LIMIT.clear();
             TREE_LIMIT.clear();
             RECIPE_LIMIT.clear();
             CHOICE_LIMIT.clear();
             OPENED.clear();
             WAITING.clear();
+            LAST_PLAN.clear();
+            LAST_PLAN_TICK.clear();
             CRAFTABLE_SYNC.clear();
             craftableCache = null;
             craftablePayload = null;
@@ -131,8 +179,16 @@ public final class OrderServer {
 
     /** Called from ContainerTerminal when a server side terminal is opened. */
     public static void playerOpenedTerminal(EntityPlayerMP player) {
+        playerOpenedTerminal(player, null, 0, 0, 0);
+    }
+
+    /** Opens a server side terminal for the craftable set and the availability filter. */
+    public static void playerOpenedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
         if (player == null) {
             return;
+        }
+        if (world != null) {
+            AvailableServer.playerOpenedTerminal(player, world, x, y, z);
         }
         synchronized (OrderServer.class) {
             OPENED.put(player, Boolean.TRUE);
@@ -144,6 +200,19 @@ public final class OrderServer {
             WAITING.remove(player);
             CRAFTABLE_SYNC.offer(player, payload);
         }
+    }
+
+    /** Called from ContainerTerminal when a server side terminal closes. */
+    public static void playerClosedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
+        if (player != null && world != null) {
+            AvailableServer.playerClosedTerminal(player, world, x, y, z);
+        }
+    }
+
+    /** Called from ContainerTerminal's stock poll with the current network listing. */
+    public static void terminalPolled(EntityPlayerMP player, World world, int x, int y, int z, NetworkView network,
+        Map<ItemKey, Long> stock) {
+        AvailableServer.terminalPolled(player, world, x, y, z, network, stock);
     }
 
     private static CraftableSync.Payload craftablePayloadLocked() {
@@ -299,6 +368,11 @@ public final class OrderServer {
                     (EntityPlayerMP) target);
             }
         }
+        try {
+            AvailableServer.tickServer();
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Available set tick failed", e);
+        }
     }
 
     private static boolean isOnline(EntityPlayerMP player) {
@@ -326,10 +400,20 @@ public final class OrderServer {
         int amount = message.getAmount();
         int nonce = message.getNonce();
         long now = player.worldObj == null ? 0L : player.worldObj.getTotalWorldTime();
-        if (!PLAN_LIMIT.allow(player, now)) {
+        PlanSignature signature = new PlanSignature(message.getX(), message.getY(), message.getZ(), targetKey);
+        PlanSignature last = LAST_PLAN.get(player);
+        Long lastTick = LAST_PLAN_TICK.get(player);
+        boolean revision = last != null && last.equals(signature)
+            && lastTick != null
+            && now >= lastTick.longValue()
+            && now - lastTick.longValue() < OrderLimits.PLAN_WINDOW_TICKS;
+        OrderPlanTracker.Search running = PLAN_TRACKER.current(player);
+        if (!revision && running == null && !PLAN_LIMIT.allow(player, now)) {
             sendPlan(player, encodeBoundedOrFallback(OrderPlanData.busy(nonce, targetKey, amount)));
             return;
         }
+        LAST_PLAN.put(player, signature);
+        LAST_PLAN_TICK.put(player, Long.valueOf(now));
         RecipePreparer preparer = RecipePreparer.current();
         String stateKey = OrderKeys.stateKey(preparer);
         if (stateKey != null || preparer == null) {
@@ -363,48 +447,71 @@ public final class OrderServer {
         final boolean maxRequest = message.isMaxRequest();
         final RecipeChoices rawChoices = OrderChoices.choicesFor(player);
         final long epoch = EPOCH.get();
+        final OrderPlanTracker.Search search = PLAN_TRACKER
+            .begin(player, message.getX(), message.getY(), message.getZ());
         worker().submit(new OrderWorker.Job<PlanTask>() {
 
             @Override
             public PlanTask run() {
+                search.lock.lock();
                 try {
-                    OrderChoiceRules.Pruned pruned = OrderChoiceRules.prune(rawChoices, source);
-                    RecipeChoices choices = pruned.kept;
-                    OrderPlanData answer;
-                    if (maxRequest) {
-                        OrderMaxPlanner.Result max = OrderMaxPlanner
-                            .evaluate(planTarget, liveStock, source, liveFluids, FluidOption.AUTO, choices);
-                        answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
-                    } else {
-                        answer = OrderPlanning.planAnswer(
-                            nonce,
-                            planTarget,
-                            amount,
-                            liveStock,
-                            source,
-                            liveFluids,
-                            FluidOption.AUTO,
-                            seedStock,
-                            machineTools,
-                            choices);
+                    if (search.isCancelled() || !PLAN_TRACKER.isCurrent(search)) {
+                        return null;
                     }
-                    byte[] data = OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
-                        .getData();
-                    return new PlanTask(data, choices, pruned.dropped, !pruned.dropped.isEmpty());
-                } catch (Throwable e) {
-                    SccPort.LOG.warn("Order plan failed", e);
-                    OrderPlanData answer = maxRequest
-                        ? OrderPlanData.maxAnswer(nonce, targetKey, 0, OrderKeys.REASON_FAILED)
-                        : OrderPlanData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
-                    byte[] data = encodeBoundedOrFallback(answer);
-                    return new PlanTask(data, rawChoices, Collections.<OrderChoiceRules.Dropped>emptyList(), false);
+                    try {
+                        OrderChoiceRules.Pruned pruned = OrderChoiceRules.prune(rawChoices, source);
+                        RecipeChoices choices = pruned.kept;
+                        OrderPlanData answer;
+                        if (maxRequest) {
+                            OrderMaxPlanner.Result max = OrderMaxPlanner.evaluate(
+                                planTarget,
+                                liveStock,
+                                source,
+                                liveFluids,
+                                FluidOption.AUTO,
+                                choices,
+                                search::isCancelled);
+                            answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
+                        } else {
+                            answer = OrderPlanning.planAnswer(
+                                nonce,
+                                planTarget,
+                                amount,
+                                liveStock,
+                                source,
+                                liveFluids,
+                                FluidOption.AUTO,
+                                seedStock,
+                                machineTools,
+                                choices,
+                                search::isCancelled);
+                        }
+                        byte[] data = encodeBoundedOrFallback(answer);
+                        return new PlanTask(data, choices, pruned.dropped, !pruned.dropped.isEmpty());
+                    } catch (CancellationException cancelled) {
+                        return null;
+                    } catch (Throwable e) {
+                        if (search.isCancelled()) {
+                            return null;
+                        }
+                        SccPort.LOG.warn("Order plan failed", e);
+                        OrderPlanData answer = maxRequest
+                            ? OrderPlanData.maxAnswer(nonce, targetKey, 0, OrderKeys.REASON_FAILED)
+                            : OrderPlanData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
+                        byte[] data = encodeBoundedOrFallback(answer);
+                        return new PlanTask(data, rawChoices, Collections.<OrderChoiceRules.Dropped>emptyList(), false);
+                    }
+                } finally {
+                    search.lock.unlock();
                 }
             }
         }, new OrderWorker.Done<PlanTask>() {
 
             @Override
             public void done(PlanTask result, Throwable error) {
-                if (EPOCH.get() != epoch || !isOnline(player)) {
+                boolean current = PLAN_TRACKER.isCurrent(search);
+                PLAN_TRACKER.finish(search);
+                if (EPOCH.get() != epoch || !current || !isOnline(player)) {
                     return;
                 }
                 if (result != null && result.save) {
@@ -787,6 +894,7 @@ public final class OrderServer {
                     return;
                 }
                 if (result != null && result.save) {
+                    PLAN_TRACKER.cancel(player);
                     OrderChoices.saveAndNotify(player, result.choices, result.dropped);
                 }
                 byte[] data = result == null ? null : result.data;
@@ -1017,22 +1125,18 @@ public final class OrderServer {
                             .equals(updated.fixedRecipes());
                         updated = next;
                     } else {
-                        CraftRecipe match = null;
-                        List<CraftRecipe> candidates = source.recipesFor(itemKey);
-                        if (candidates != null) {
-                            for (CraftRecipe candidate : candidates) {
-                                if (candidate != null && recipeId.equals(candidate.getId())) {
-                                    match = candidate;
-                                    break;
-                                }
-                            }
-                        }
+                        CraftRecipe match = OrderChoiceRules.findRecipe(source, itemKey, recipeId);
                         if (match != null) {
                             RecipeChoices next = updated.withRecipe(itemKey, recipeId);
-                            changed = !next.fixedRecipes()
-                                .equals(updated.fixedRecipes());
-                            updated = next;
+                            if (OrderChoicesData.fitsLimit(next)) {
+                                changed = !next.fixedRecipes()
+                                    .equals(updated.fixedRecipes());
+                                updated = next;
+                            }
                         }
+                    }
+                    if (changed) {
+                        PLAN_TRACKER.cancel(player);
                     }
                     OrderTreeData tree = OrderTreePlanner.planAndBuild(
                         nonce,
@@ -1062,6 +1166,7 @@ public final class OrderServer {
                     return;
                 }
                 if (result != null && result.save) {
+                    PLAN_TRACKER.cancel(player);
                     OrderChoices.saveAndNotify(player, result.choices, result.dropped);
                 }
                 byte[] data = result == null ? null : result.data;
@@ -1131,32 +1236,39 @@ public final class OrderServer {
                     OrderChoiceRules.Pruned pruned = OrderChoiceRules.prune(rawChoices, source);
                     RecipeChoices updated = pruned.kept;
                     boolean changed = false;
-                    if (choiceKind == OrderTreeRequestMessage.CHOICE_AUTO) {
-                        RecipeChoices next = updated.withIngredient(ingredientKey, null);
-                        changed = !next.fixedIngredients()
-                            .equals(updated.fixedIngredients());
-                        updated = next;
-                    } else {
-                        Ingredient found = OrderIngredientBuilder
-                            .findIngredient(ItemKey.of(fixedItem), ingredientKey, source);
-                        if (found != null) {
-                            if (choiceKind == OrderTreeRequestMessage.CHOICE_ANY) {
-                                RecipeChoices.IngredientChoice choice = RecipeChoices.IngredientChoice.any();
-                                if (!choice.equals(updated.fixedIngredientKey(ingredientKey))) {
-                                    updated = updated.withIngredient(ingredientKey, choice);
+                    Ingredient found = OrderIngredientBuilder
+                        .findIngredient(ItemKey.of(fixedItem), ingredientKey, source);
+                    if (found != null) {
+                        if (choiceKind == OrderTreeRequestMessage.CHOICE_AUTO) {
+                            RecipeChoices next = updated.withIngredient(ingredientKey, null);
+                            changed = !next.fixedIngredients()
+                                .equals(updated.fixedIngredients());
+                            updated = next;
+                        } else if (choiceKind == OrderTreeRequestMessage.CHOICE_ANY) {
+                            RecipeChoices.IngredientChoice choice = RecipeChoices.IngredientChoice.any();
+                            if (!choice.equals(updated.fixedIngredientKey(ingredientKey))) {
+                                RecipeChoices next = updated.withIngredient(ingredientKey, choice);
+                                if (OrderChoicesData.fitsLimit(next)) {
+                                    updated = next;
                                     changed = true;
                                 }
-                            } else if (choiceKind == OrderTreeRequestMessage.CHOICE_ITEM && choiceStack != null) {
-                                ItemKey chosen = ItemKey.of(choiceStack);
-                                if (chosen != null && OrderIngredientBuilder.accepts(found, chosen)) {
-                                    RecipeChoices.IngredientChoice choice = RecipeChoices.IngredientChoice.item(chosen);
-                                    if (!choice.equals(updated.fixedIngredientKey(ingredientKey))) {
-                                        updated = updated.withIngredient(ingredientKey, choice);
+                            }
+                        } else if (choiceKind == OrderTreeRequestMessage.CHOICE_ITEM && choiceStack != null) {
+                            ItemKey chosen = ItemKey.of(choiceStack);
+                            if (chosen != null && OrderIngredientBuilder.accepts(found, chosen)) {
+                                RecipeChoices.IngredientChoice choice = RecipeChoices.IngredientChoice.item(chosen);
+                                if (!choice.equals(updated.fixedIngredientKey(ingredientKey))) {
+                                    RecipeChoices next = updated.withIngredient(ingredientKey, choice);
+                                    if (OrderChoicesData.fitsLimit(next)) {
+                                        updated = next;
                                         changed = true;
                                     }
                                 }
                             }
                         }
+                    }
+                    if (changed) {
+                        PLAN_TRACKER.cancel(player);
                     }
                     OrderTreeData tree = OrderTreePlanner.planAndBuild(
                         nonce,
@@ -1186,6 +1298,7 @@ public final class OrderServer {
                     return;
                 }
                 if (result != null && result.save) {
+                    PLAN_TRACKER.cancel(player);
                     OrderChoices.saveAndNotify(player, result.choices, result.dropped);
                 }
                 byte[] data = result == null ? null : result.data;

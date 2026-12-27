@@ -9,6 +9,7 @@ package io.github.miguelsilvaporto.sccport.order;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import net.minecraft.item.ItemStack;
 
@@ -74,13 +75,38 @@ public final class OrderPlanning {
             option,
             seedStock,
             machineTools,
-            RecipeChoices.NONE);
+            RecipeChoices.NONE,
+            null);
     }
 
     /** Plans with the player's fixed recipe and ingredient choices. */
     public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, java.util.Set<ItemKey> machineTools,
         RecipeChoices choices) {
+        return planCraft(target, amount, liveStock, source, fluids, option, seedStock, machineTools, choices, null);
+    }
+
+    /** Same plan with a cancellation check; a cancelled search throws CancellationException. */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, java.util.Set<ItemKey> machineTools,
+        BooleanSupplier cancellation) {
+        return planCraft(
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            RecipeChoices.NONE,
+            cancellation);
+    }
+
+    /** Same plan with fixed choices and a cancellation check. */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, java.util.Set<ItemKey> machineTools,
+        RecipeChoices choices, BooleanSupplier cancellation) {
         if (target == null) {
             throw new IllegalArgumentException("target");
         }
@@ -96,7 +122,8 @@ public final class OrderPlanning {
             Collections.<ItemKey>emptyList(),
             seedStock,
             machineTools,
-            choices);
+            choices == null ? RecipeChoices.NONE : choices,
+            cancellation);
     }
 
     /** Builds the full plan answer (with live stock amounts) for a plan request. */
@@ -128,13 +155,50 @@ public final class OrderPlanning {
             option,
             seedStock,
             machineTools,
-            RecipeChoices.NONE);
+            RecipeChoices.NONE,
+            null);
     }
 
     /** Plan answer that obeys the player's fixed choices and marks pinned missing plans. */
     public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
         java.util.Set<ItemKey> machineTools, RecipeChoices choices) {
+        return planAnswer(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            choices,
+            null);
+    }
+
+    /** Same plan answer with a cancellation check; a cancelled search throws CancellationException. */
+    public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
+        java.util.Set<ItemKey> machineTools, BooleanSupplier cancellation) {
+        return planAnswer(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            RecipeChoices.NONE,
+            cancellation);
+    }
+
+    /** Full plan answer with fixed choices and a cancellation check. */
+    public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
+        java.util.Set<ItemKey> machineTools, RecipeChoices choices, BooleanSupplier cancellation) {
         ItemKey targetKey = target == null ? null : ItemKey.of(target);
         Map<ItemKey, Long> live = liveStock == null ? Collections.<ItemKey, Long>emptyMap() : liveStock;
         if (target == null || targetKey == null) {
@@ -152,7 +216,8 @@ public final class OrderPlanning {
             Collections.<ItemKey>emptyList(),
             seedStock,
             machineTools,
-            safeChoices);
+            safeChoices,
+            cancellation);
         boolean pinned = plan != null && !plan.isPossible() && safeChoices.hasChoices();
         return OrderPlanData.fromPlan(plan, live, planning, targetKey, amount, nonce, pinned);
     }

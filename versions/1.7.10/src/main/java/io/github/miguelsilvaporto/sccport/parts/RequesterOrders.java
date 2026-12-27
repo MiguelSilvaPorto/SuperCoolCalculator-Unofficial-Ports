@@ -22,6 +22,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.order.OrderChoices;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
@@ -180,7 +181,8 @@ public final class RequesterOrders {
                 row.state = missing ? "missing" : "norecipe";
                 row.nextAt = now + backoffSeconds(row, false) * 20L;
                 row.period = backoffSeconds(row, false) * 20;
-                row.lastFail = missing ? "missing ingredients" : "no crafting path";
+                row.lastFail = Localized
+                    .translate(missing ? "scc_parts.requester.fail.missing" : "scc_parts.requester.fail.norecipe");
                 tile.markSync();
                 return;
             }
@@ -188,7 +190,7 @@ public final class RequesterOrders {
             if (live == null) {
                 row.jobFails++;
                 row.state = "jobfailed";
-                row.lastFail = "network closed";
+                row.lastFail = Localized.translate("scc_parts.requester.fail.network_closed");
                 row.nextAt = now + backoffSeconds(row, true) * 20L;
                 tile.markSync();
                 return;
@@ -219,7 +221,9 @@ public final class RequesterOrders {
             }
             row.jobFails = Math.min(row.jobFails + 1, 30);
             row.state = "jobfailed";
-            row.lastFail = result == null || result.getReason() == null ? "execution failed" : result.getReason();
+            row.lastFail = result == null || result.getReason() == null
+                ? Localized.translate("scc_parts.requester.fail.execution_failed")
+                : Localized.translate(result.getReason());
             row.nextAt = now + backoffSeconds(row, true) * 20L;
             row.period = backoffSeconds(row, true) * 20;
             tile.markSync();

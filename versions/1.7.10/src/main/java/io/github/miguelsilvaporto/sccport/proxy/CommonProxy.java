@@ -5,6 +5,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.forge.Forge;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
+import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
@@ -37,6 +38,8 @@ public class CommonProxy {
     public void handleOrderResult(OrderResultMessage message) {}
 
     public void handleOrderCraftable(OrderCraftableMessage message) {}
+
+    public void handleOrderAvailable(OrderAvailableMessage message) {}
 
     public void handleOrderRecent(OrderRecentMessage message) {}
 

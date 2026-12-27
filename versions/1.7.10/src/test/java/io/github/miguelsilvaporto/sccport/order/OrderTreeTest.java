@@ -564,10 +564,10 @@ class OrderTreeTest {
             .evaluate(target, live, source, FluidStore.empty(), FluidOption.AUTO, chooseB);
         assertEquals(2, max.getMaxAmount(), "two baseB make two items");
         assertEquals(
-            10,
+            12,
             OrderMaxPlanner.evaluate(target, live, source, FluidStore.empty(), FluidOption.AUTO)
                 .getMaxAmount(),
-            "without the fixed choice the cheaper recipe makes ten");
+            "without the fixed choice both recipes can be mixed to make twelve");
 
         CraftPlan orderPlan = OrderPlanning.planCraft(
             target,

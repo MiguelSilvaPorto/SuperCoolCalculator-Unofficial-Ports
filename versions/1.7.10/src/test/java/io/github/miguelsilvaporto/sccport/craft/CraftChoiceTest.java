@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -22,6 +23,7 @@ import net.minecraft.item.crafting.IRecipe;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.miguelsilvaporto.sccport.order.OrderMaxPlanner;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 class CraftChoiceTest {
@@ -130,9 +132,17 @@ class CraftChoiceTest {
         assertEquals(1L, count(missingB.getMissingItems(), stack(baseB, 1)));
         assertEquals(0L, count(missingB.getMissingItems(), stack(baseA, 1)));
         assertEquals(0L, count(missingB.getItemsTaken(), stack(baseA, 1)));
-        assertTrue(
+        assertEquals(
+            1,
             missingB.getSteps()
-                .isEmpty());
+                .size(),
+            "the fixed recipe keeps its step so the missing material is reported for that recipe");
+        assertEquals(
+            chosen.getId(),
+            missingB.getSteps()
+                .get(0)
+                .getRecipe()
+                .getId());
 
         RecipeChoices gone = RecipeChoices.NONE.withRecipe(outKey, "recipe-that-no-longer-exists");
         CraftPlan gonePlan = planWithChoices(stack(out, 1), 1L, both, source, gone);
@@ -242,5 +252,278 @@ class CraftChoiceTest {
                 .get(0)
                 .getId(),
             "cache reuse and rebuild keep the same recipe identity");
+    }
+
+    @Test
+    void fixedRecipeWinsInTheExactFallbackSearchAndMissingStaysOnThatRecipe() {
+        Item out = TestItems.item();
+        Item cheapMaterial = TestItems.item();
+        Item chosenMaterial = TestItems.item();
+        CraftRecipe cheap = recipe(stack(out, 1), stack(cheapMaterial, 1));
+        CraftRecipe chosen = recipe(
+            stack(out, 1),
+            stack(chosenMaterial, 1),
+            stack(chosenMaterial, 1),
+            stack(chosenMaterial, 1),
+            stack(chosenMaterial, 1));
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(cheap)
+            .add(chosen);
+        ItemKey outKey = ItemKey.of(stack(out, 1));
+        RecipeChoices fixChosen = RecipeChoices.NONE.withRecipe(outKey, chosen.getId());
+
+        CraftPlan automatic = planWithChoices(
+            stack(out, 1),
+            2L,
+            stock(stack(cheapMaterial, 8), stack(chosenMaterial, 8)),
+            source,
+            RecipeChoices.NONE);
+        assertTrue(automatic.isPossible());
+        assertEquals(
+            cheap,
+            automatic.getSteps()
+                .get(0)
+                .getRecipe());
+        assertEquals(2L, count(automatic.getItemsTaken(), stack(cheapMaterial, 1)));
+
+        CraftPlan fixed = planWithChoices(
+            stack(out, 1),
+            2L,
+            stock(stack(cheapMaterial, 8), stack(chosenMaterial, 8)),
+            source,
+            fixChosen);
+        assertTrue(fixed.isPossible(), "missing=" + fixed.getMissingItems());
+        assertEquals(
+            1,
+            fixed.getSteps()
+                .size());
+        assertEquals(
+            chosen,
+            fixed.getSteps()
+                .get(0)
+                .getRecipe(),
+            "the exact search must not replace the fixed recipe by the cheaper one");
+        assertEquals(8L, count(fixed.getItemsTaken(), stack(chosenMaterial, 1)));
+        assertEquals(0L, count(fixed.getItemsTaken(), stack(cheapMaterial, 1)));
+
+        CraftPlan missing = planWithChoices(stack(out, 1), 2L, stock(stack(cheapMaterial, 8)), source, fixChosen);
+        assertFalse(missing.isPossible(), "the exact search must not fall back to the other recipe");
+        assertEquals(8L, count(missing.getMissingItems(), stack(chosenMaterial, 1)));
+        assertEquals(0L, count(missing.getItemsTaken(), stack(cheapMaterial, 1)));
+        assertEquals(
+            chosen,
+            missing.getSteps()
+                .get(0)
+                .getRecipe(),
+            "the missing plan reports the ingredients of the fixed recipe");
+    }
+
+    @Test
+    void fixedIngredientWinsInTheExactFallbackSearch() {
+        Item out = TestItems.item();
+        Item altA = TestItems.item();
+        Item altB = TestItems.item();
+        Ingredient either = Ingredient.of(stack(altA, 1), stack(altB, 1));
+        CraftRecipe recipe = CraftRecipe.of(stack(out, 1), either);
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(recipe);
+        RecipeChoices fixedA = RecipeChoices.NONE.withIngredient(
+            RecipeIdentity.ingredientKey(either),
+            RecipeChoices.IngredientChoice.item(ItemKey.of(stack(altA, 1))));
+
+        CraftPlan missing = planWithChoices(stack(out, 1), 2L, stock(stack(altB, 8)), source, fixedA);
+        assertFalse(missing.isPossible(), "the exact search must not use the other accepted item");
+        assertEquals(2L, count(missing.getMissingItems(), stack(altA, 1)));
+        assertEquals(0L, count(missing.getItemsTaken(), stack(altB, 1)));
+    }
+
+    @Test
+    void fixedRecipeWinsForToolsAndMissingToolsStayOnThatRecipe() {
+        Item base = TestItems.item();
+        Item out = TestItems.item();
+        Item materialA = TestItems.item();
+        Item materialB = TestItems.item();
+        TestItems.DamageToolItem tool = new TestItems.DamageToolItem(10);
+        ItemStack toolStack = stack(tool, 1);
+        CraftRecipe cheapTool = recipe(toolStack, stack(materialA, 1));
+        CraftRecipe chosenTool = recipe(toolStack, stack(materialB, 1));
+        CraftRecipe target = CraftRecipe.of(stack(out, 1), Ingredient.of(stack(base, 1)), Ingredient.of(toolStack));
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(cheapTool)
+            .add(chosenTool)
+            .add(target);
+        RecipeChoices fixChosen = RecipeChoices.NONE.withRecipe(ItemKey.of(toolStack), chosenTool.getId());
+
+        CraftPlan automatic = planWithChoices(
+            stack(out, 1),
+            2L,
+            stock(stack(base, 2), stack(materialA, 1), stack(materialB, 1)),
+            source,
+            RecipeChoices.NONE);
+        assertTrue(automatic.isPossible(), "missing=" + automatic.getMissingItems());
+        assertEquals(1L, count(automatic.getItemsTaken(), stack(materialA, 1)));
+        assertEquals(0L, count(automatic.getItemsTaken(), stack(materialB, 1)));
+
+        CraftPlan fixed = planWithChoices(
+            stack(out, 1),
+            2L,
+            stock(stack(base, 2), stack(materialA, 1), stack(materialB, 1)),
+            source,
+            fixChosen);
+        assertTrue(fixed.isPossible(), "missing=" + fixed.getMissingItems());
+        assertEquals(1L, count(fixed.getItemsTaken(), stack(materialB, 1)));
+        assertEquals(0L, count(fixed.getItemsTaken(), stack(materialA, 1)));
+        boolean craftedChosen = false;
+        boolean craftedCheap = false;
+        for (CraftStep step : fixed.getSteps()) {
+            if (step.getRecipe() == chosenTool) {
+                craftedChosen = true;
+            }
+            if (step.getRecipe() == cheapTool) {
+                craftedCheap = true;
+            }
+        }
+        assertTrue(craftedChosen, "the fixed tool recipe must be crafted");
+        assertFalse(craftedCheap, "the cheaper tool recipe must not be used");
+
+        CraftPlan missing = planWithChoices(
+            stack(out, 1),
+            2L,
+            stock(stack(base, 2), stack(materialA, 1)),
+            source,
+            fixChosen);
+        assertFalse(missing.isPossible());
+        assertEquals(1L, count(missing.getMissingItems(), stack(materialB, 1)));
+        assertEquals(0L, count(missing.getItemsTaken(), stack(materialA, 1)));
+        boolean missingOnChosen = false;
+        for (CraftStep step : missing.getSteps()) {
+            if (step.getRecipe() == chosenTool) {
+                missingOnChosen = true;
+            }
+            assertFalse(step.getRecipe() == cheapTool, "must not fall back to the cheap tool recipe");
+        }
+        assertTrue(missingOnChosen, "missing report must stay on the fixed tool recipe");
+    }
+
+    @Test
+    void fixedMachineRecipeWinsOverTableRecipeInPlanAndMaximum() {
+        Item out = TestItems.item();
+        Item materialA = TestItems.item();
+        Item materialB = TestItems.item();
+        ItemStack target = stack(out, 1);
+        CraftRecipe table = recipe(target, stack(materialA, 1));
+        CraftRecipe machine = CraftRecipe.machine(
+            stack(out, 1),
+            "furnace",
+            Collections.<Ingredient>emptyList(),
+            Collections.singletonList(Ingredient.of(stack(materialB, 1))));
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(table)
+            .add(machine);
+        RecipeChoices fixMachine = RecipeChoices.NONE.withRecipe(ItemKey.of(target), machine.getId());
+        Map<ItemKey, Long> live = stock(stack(materialA, 4), stack(materialB, 2));
+
+        CraftPlan automatic = planWithChoices(target, 2L, live, source, RecipeChoices.NONE);
+        assertTrue(automatic.isPossible(), "missing=" + automatic.getMissingItems());
+        assertEquals(
+            table,
+            automatic.getSteps()
+                .get(0)
+                .getRecipe());
+
+        CraftPlan fixed = planWithChoices(target, 2L, live, source, fixMachine);
+        assertTrue(fixed.isPossible(), "missing=" + fixed.getMissingItems());
+        assertEquals(
+            1,
+            fixed.getSteps()
+                .size());
+        assertEquals(
+            machine,
+            fixed.getSteps()
+                .get(0)
+                .getRecipe());
+        assertEquals(
+            "furnace",
+            fixed.getSteps()
+                .get(0)
+                .getRecipe()
+                .getMachineType());
+        assertEquals(0L, count(fixed.getItemsTaken(), stack(materialA, 1)));
+        assertEquals(2L, count(fixed.getItemsTaken(), stack(materialB, 1)));
+        assertEquals(
+            2L,
+            fixed.getSteps()
+                .get(0)
+                .getTimes());
+
+        CraftPlan missing = planWithChoices(target, 2L, stock(stack(materialA, 4)), source, fixMachine);
+        assertFalse(missing.isPossible());
+        assertEquals(2L, count(missing.getMissingItems(), stack(materialB, 1)));
+        assertEquals(0L, count(missing.getItemsTaken(), stack(materialA, 1)));
+        boolean machineStep = false;
+        for (CraftStep step : missing.getSteps()) {
+            if (step.getRecipe() == machine) {
+                machineStep = true;
+            }
+            assertFalse(step.getRecipe() == table, "must not fall back to the table recipe");
+        }
+        assertTrue(machineStep, "missing report must stay on the fixed machine recipe");
+
+        assertEquals(
+            2,
+            OrderMaxPlanner.evaluate(target, live, source, FluidStore.empty(), FluidOption.AUTO, fixMachine)
+                .getMaxAmount(),
+            "the fixed machine recipe limits the maximum to its own material");
+        assertEquals(
+            4,
+            OrderMaxPlanner.evaluate(target, live, source, FluidStore.empty(), FluidOption.AUTO)
+                .getMaxAmount(),
+            "without the fixed choice the table recipe makes four");
+    }
+
+    @Test
+    void fixedIngredientForAMachineToolIsObeyed() {
+        Item base = TestItems.item();
+        Item out = TestItems.item();
+        Item toolA = TestItems.item();
+        Item toolB = TestItems.item();
+        ItemStack toolBStack = stack(toolB, 1);
+        Ingredient eitherTool = Ingredient.of(stack(toolA, 1), toolBStack);
+        CraftRecipe machine = CraftRecipe.machine(
+            stack(out, 1),
+            "furnace",
+            Collections.singletonList(eitherTool),
+            Collections.singletonList(Ingredient.of(stack(base, 1))));
+        TestRecipeSource source = new TestRecipeSource();
+        source.add(machine);
+        String key = RecipeIdentity.ingredientKey(eitherTool);
+        RecipeChoices fixToolB = RecipeChoices.NONE
+            .withIngredient(key, RecipeChoices.IngredientChoice.item(ItemKey.of(toolBStack)));
+
+        CraftPlan automatic = planWithChoices(
+            stack(out, 1),
+            1L,
+            stock(stack(base, 1), stack(toolA, 1)),
+            source,
+            RecipeChoices.NONE);
+        assertTrue(automatic.isPossible(), "missing=" + automatic.getMissingItems());
+
+        CraftPlan missing = planWithChoices(
+            stack(out, 1),
+            1L,
+            stock(stack(base, 1), stack(toolA, 1)),
+            source,
+            fixToolB);
+        assertFalse(missing.isPossible(), "the machine tool choice must not fall back to tool A");
+        assertEquals(1L, count(missing.getMissingItems(), stack(toolB, 1)));
+        assertEquals(0L, count(missing.getMissingItems(), stack(toolA, 1)));
+
+        CraftPlan possible = planWithChoices(
+            stack(out, 1),
+            1L,
+            stock(stack(base, 1), stack(toolA, 1), stack(toolB, 1)),
+            source,
+            fixToolB);
+        assertTrue(possible.isPossible(), "missing=" + possible.getMissingItems());
     }
 }

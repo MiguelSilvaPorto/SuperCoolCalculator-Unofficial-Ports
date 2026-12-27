@@ -148,7 +148,7 @@ public final class RecipeChoices {
     }
 
     public IngredientChoice fixedIngredient(Ingredient ingredient) {
-        if (ingredient == null) {
+        if (ingredient == null || ingredients.isEmpty()) {
             return null;
         }
         return fixedIngredientKey(RecipeIdentity.ingredientKey(ingredient));

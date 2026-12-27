@@ -490,6 +490,9 @@ public final class OrderDialogModel {
         confirmWhenReady = false;
         maxErrorKey = null;
         awaitingPlanNonce = 0;
+        awaitingMaxNonce = 0;
+        awaitingPlanItem = null;
+        awaitingPlanAmount = 0;
         planDueAt = -1L;
         revision++;
     }

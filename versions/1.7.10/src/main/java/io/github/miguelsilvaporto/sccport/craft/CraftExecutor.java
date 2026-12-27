@@ -8,6 +8,7 @@ import java.util.Map;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.InventoryStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -32,10 +33,11 @@ public final class CraftExecutor {
 
     public static ExecutionResult execute(CraftPlan plan, ItemStore items, FluidStore fluids) {
         if (plan == null || !plan.isPossible()) {
-            return ExecutionResult.failure(plan == null ? "plan is missing" : "plan is not possible");
+            return ExecutionResult
+                .failure(Localized.key(plan == null ? "scc.craft.msg.plan_missing" : "scc.craft.msg.plan_impossible"));
         }
         if (items == null) {
-            return ExecutionResult.failure("storage is missing");
+            return ExecutionResult.failure(Localized.key("scc.craft.msg.storage_missing"));
         }
         FluidStore tank = fluids == null ? FluidStore.empty() : fluids;
         // Look before touching anything. One listing is enough for all items (#348).
@@ -43,7 +45,8 @@ public final class CraftExecutor {
             .entrySet()) {
             long missing = entry.getValue() - tank.drain(entry.getKey(), entry.getValue(), true);
             if (missing > 0L) {
-                return ExecutionResult.failure("missing fluid " + entry.getKey() + ": " + missing + " mB short");
+                return ExecutionResult
+                    .failure(Localized.key("scc.craft.msg.missing_fluid", entry.getKey(), Long.valueOf(missing)));
             }
         }
         Map<ItemKey, Long> available = items.list();
@@ -52,8 +55,11 @@ public final class CraftExecutor {
             Long have = available.get(entry.getKey());
             if (entry.getValue() > (have == null ? 0L : have)) {
                 return ExecutionResult.failure(
-                    "missing item " + describe(
-                        entry.getKey()) + ": need " + entry.getValue() + ", have " + (have == null ? 0L : have));
+                    Localized.key(
+                        "scc.craft.msg.missing_item_count",
+                        describe(entry.getKey()),
+                        entry.getValue(),
+                        Long.valueOf(have == null ? 0L : have)));
             }
         }
 
@@ -65,7 +71,7 @@ public final class CraftExecutor {
         try {
             problem = apply(plan, items, tank, taken, added, addedParts, drained);
         } catch (RuntimeException e) {
-            problem = "execution failed: " + e;
+            problem = Localized.key("scc.craft.msg.execution_failed", e);
         }
         if (problem == null) {
             return ExecutionResult.success();
@@ -112,7 +118,7 @@ public final class CraftExecutor {
             long got = take(items, entry.getKey(), entry.getValue());
             taken.put(entry.getKey(), got);
             if (got < entry.getValue()) {
-                return "missing item " + describe(entry.getKey());
+                return Localized.key("scc.craft.msg.missing_item", describe(entry.getKey()));
             }
         }
         for (Map.Entry<FluidKey, Long> entry : plan.getFluidUsed()
@@ -120,7 +126,8 @@ public final class CraftExecutor {
             long got = tank.drain(entry.getKey(), entry.getValue(), false);
             drained.put(entry.getKey(), got);
             if (got != entry.getValue()) {
-                return "missing fluid " + entry.getKey() + ": " + (entry.getValue() - got) + " mB short";
+                return Localized
+                    .key("scc.craft.msg.missing_fluid", entry.getKey(), Long.valueOf(entry.getValue() - got));
             }
         }
         for (Map.Entry<ItemKey, Long> entry : plan.getItemsLeft()
@@ -140,7 +147,7 @@ public final class CraftExecutor {
                 }
             }
             if (put < entry.getValue()) {
-                return "no space for item " + describe(entry.getKey());
+                return Localized.key("scc.craft.msg.no_space_item", describe(entry.getKey()));
             }
         }
         return null;

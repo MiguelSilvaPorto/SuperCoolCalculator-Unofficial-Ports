@@ -1,0 +1,443 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Server side availability pass and changes-only delivery adapted from Super Cool Calculator
+ * 1.7.3 (MIT, XxRonaldxX), client/screen/NetworkTerminalScreen.java and CraftSim answer cache.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.order;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.craft.AvailabilityChecker;
+import io.github.miguelsilvaporto.sccport.craft.AvailabilityIndex;
+import io.github.miguelsilvaporto.sccport.craft.AvailabilityRecipes;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
+import io.github.miguelsilvaporto.sccport.craft.FluidOption;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
+import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.processing.MachineRecipeSource;
+import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
+
+/**
+ * Server side worker orchestration for the "only with ingredients" filter. Work is grouped per
+ * network (not per player), taken from a stock snapshot on the server thread, submitted to the
+ * existing order worker pool, rate limited to about one pass per second per network, cancelled
+ * when the snapshot changes or the last terminal closes, and delivered per player as full then
+ * changes-only chunked messages.
+ */
+public final class AvailableServer {
+
+    public static final long MIN_INTERVAL_NANOS = 1_000_000_000L;
+    public static final long BUDGET_NANOS = AvailabilityChecker.DEFAULT_BUDGET_NANOS;
+
+    private static final ConcurrentLinkedQueue<Runnable> REQUESTS = new ConcurrentLinkedQueue<Runnable>();
+    private static final Map<EntityPlayerMP, Session> SESSIONS = new LinkedHashMap<EntityPlayerMP, Session>();
+    private static final IdentityHashMap<NetworkView, NetworkState> NETWORKS = new IdentityHashMap<NetworkView, NetworkState>();
+    private static long epoch;
+
+    private AvailableServer() {}
+
+    static final class ComputeToken implements AvailabilityChecker.CancelCheck {
+
+        private volatile boolean cancelled;
+
+        @Override
+        public boolean isCancelled() {
+            return cancelled;
+        }
+
+        void cancel() {
+            cancelled = true;
+        }
+    }
+
+    private static final class Session {
+
+        final EntityPlayerMP player;
+        final World world;
+        final int x;
+        final int y;
+        final int z;
+        final AvailableDelivery delivery;
+        NetworkState network;
+
+        Session(EntityPlayerMP player, World world, int x, int y, int z) {
+            this.player = player;
+            this.world = world;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.delivery = new AvailableDelivery(x, y, z, OrderWire.REGISTRY);
+        }
+    }
+
+    private static final class NetworkState {
+
+        final NetworkView view;
+        final World world;
+        final Set<Session> sessions = new LinkedHashSet<Session>();
+        Map<ItemKey, Long> latestStock = Collections.emptyMap();
+        boolean dirty = true;
+        long lastScheduledNanos = Long.MIN_VALUE;
+        RecipeCache lastCache;
+        ComputeToken runningToken;
+        Set<ItemKey> availableSet;
+
+        NetworkState(NetworkView view, World world) {
+            this.view = view;
+            this.world = world;
+        }
+    }
+
+    /** Called from the server started/stopping events (through OrderServer). */
+    public static void reset() {
+        epoch++;
+        for (NetworkState state : new ArrayList<NetworkState>(NETWORKS.values())) {
+            cancelRunning(state);
+            state.sessions.clear();
+            state.availableSet = null;
+        }
+        NETWORKS.clear();
+        SESSIONS.clear();
+        REQUESTS.clear();
+    }
+
+    public static void playerOpenedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
+        if (player == null) {
+            return;
+        }
+        Session old = SESSIONS.remove(player);
+        if (old != null) {
+            detach(old);
+        }
+        SESSIONS.put(player, new Session(player, world, x, y, z));
+    }
+
+    public static void playerClosedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
+        if (player == null) {
+            return;
+        }
+        Session session = SESSIONS.get(player);
+        if (session == null) {
+            return;
+        }
+        if (session.world != world || session.x != x || session.y != y || session.z != z) {
+            return;
+        }
+        SESSIONS.remove(player);
+        detach(session);
+    }
+
+    /**
+     * Called on the server thread from ContainerTerminal's poll with the current stock listing.
+     * A changed snapshot marks the network dirty and cancels an in-flight pass for the old stock.
+     */
+    public static void terminalPolled(EntityPlayerMP player, World world, int x, int y, int z, NetworkView network,
+        Map<ItemKey, Long> stock) {
+        if (player == null || world == null || network == null) {
+            return;
+        }
+        Session session = SESSIONS.get(player);
+        if (session == null) {
+            return;
+        }
+        if (session.world != world || session.x != x || session.y != y || session.z != z) {
+            return;
+        }
+        NetworkState state = NETWORKS.get(network);
+        if (state == null) {
+            state = new NetworkState(network, world);
+            NETWORKS.put(network, state);
+            state.dirty = true;
+        }
+        Map<ItemKey, Long> snapshot = positiveCopy(stock);
+        if (!snapshot.equals(state.latestStock)) {
+            state.latestStock = Collections.unmodifiableMap(snapshot);
+            state.dirty = true;
+            cancelRunning(state);
+        }
+        if (session.network != state) {
+            if (session.network != null) {
+                session.network.sessions.remove(session);
+                if (session.network.sessions.isEmpty()) {
+                    dropState(session.network);
+                }
+            }
+            session.network = state;
+            state.sessions.add(session);
+            if (state.availableSet != null && !state.dirty) {
+                session.delivery.offer(state.availableSet);
+            }
+        }
+    }
+
+    public static void enqueueRequest(final EntityPlayerMP player, final OrderAvailableRequestMessage message) {
+        if (player == null || message == null) {
+            return;
+        }
+        REQUESTS.add(new Runnable() {
+
+            @Override
+            public void run() {
+                handleRequest(player, message);
+            }
+        });
+    }
+
+    private static void handleRequest(EntityPlayerMP player, OrderAvailableRequestMessage message) {
+        if (!isOnline(player) || message == null || !message.isValid()) {
+            return;
+        }
+        if (!(player.openContainer instanceof ContainerTerminal)) {
+            return;
+        }
+        ContainerTerminal container = (ContainerTerminal) player.openContainer;
+        if (!container.isServerSide() || container.getX() != message.getX()
+            || container.getY() != message.getY()
+            || container.getZ() != message.getZ()
+            || !container.canInteractWith(player)) {
+            return;
+        }
+        Session session = SESSIONS.get(player);
+        if (session == null || session.x != message.getX()
+            || session.y != message.getY()
+            || session.z != message.getZ()) {
+            return;
+        }
+        session.delivery.requestFull();
+        NetworkState state = session.network;
+        if (state != null && state.availableSet != null && !state.dirty) {
+            session.delivery.offer(state.availableSet);
+        }
+    }
+
+    /** Called every server tick after OrderServer drained worker completions. */
+    public static void tickServer() {
+        long now = System.nanoTime();
+        drainRequests();
+        Iterator<Map.Entry<EntityPlayerMP, Session>> iterator = SESSIONS.entrySet()
+            .iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<EntityPlayerMP, Session> entry = iterator.next();
+            if (!isOnline(entry.getKey())) {
+                iterator.remove();
+                detach(entry.getValue());
+            }
+        }
+        RecipePreparer preparer = RecipePreparer.current();
+        RecipeCache cache = preparer != null && preparer.isReady() ? preparer.getCache() : null;
+        if (cache != null) {
+            for (NetworkState state : new ArrayList<NetworkState>(NETWORKS.values())) {
+                if (state.sessions.isEmpty()) {
+                    dropState(state);
+                    continue;
+                }
+                if (state.lastCache != cache) {
+                    state.dirty = true;
+                    cancelRunning(state);
+                }
+                if (state.dirty && state.runningToken == null && due(state.lastScheduledNanos, now)) {
+                    schedule(state, cache, now);
+                }
+            }
+        }
+        for (Session session : new ArrayList<Session>(SESSIONS.values())) {
+            if (!isOnline(session.player)) {
+                continue;
+            }
+            AvailableDelivery.Outgoing outgoing = session.delivery.tick();
+            if (outgoing != null) {
+                OrderNetwork.sendTo(
+                    new OrderAvailableMessage(
+                        outgoing.getX(),
+                        outgoing.getY(),
+                        outgoing.getZ(),
+                        outgoing.getVersion(),
+                        outgoing.getChunkIndex(),
+                        outgoing.getChunkCount(),
+                        outgoing.getData()),
+                    session.player);
+            }
+        }
+    }
+
+    private static void drainRequests() {
+        Runnable task;
+        while ((task = REQUESTS.poll()) != null) {
+            try {
+                task.run();
+            } catch (RuntimeException e) {
+                SccPort.LOG.warn("Available set request failed", e);
+            }
+        }
+    }
+
+    static boolean due(long lastScheduledNanos, long now) {
+        if (lastScheduledNanos == Long.MIN_VALUE) {
+            return true;
+        }
+        return now < lastScheduledNanos || now - lastScheduledNanos >= MIN_INTERVAL_NANOS;
+    }
+
+    private static void schedule(final NetworkState state, final RecipeCache cache, long now) {
+        if (state.latestStock == null || state.sessions.isEmpty()) {
+            return;
+        }
+        final long jobEpoch = epoch;
+        final Map<ItemKey, Long> stock = state.latestStock;
+        final Set<ItemKey> craftable = cache.getOutputKeys();
+        FluidStore fluids;
+        try {
+            fluids = NetworkFluidStore.snapshot(new NetworkFluids(state.view));
+        } catch (Throwable e) {
+            fluids = FluidStore.empty();
+        }
+        final FluidStore fluidSnapshot = fluids;
+        NetworkMachines.Info machines;
+        try {
+            machines = NetworkMachines.scan(state.world, state.view);
+        } catch (Throwable e) {
+            machines = new NetworkMachines.Info();
+        }
+        final NetworkMachines.Info machineInfo = machines;
+        final Set<ItemKey> machineTools = new LinkedHashSet<ItemKey>(machineInfo.heldTools());
+        final ComputeToken token = new ComputeToken();
+        state.lastCache = cache;
+        state.lastScheduledNanos = now;
+        state.runningToken = token;
+        OrderServer.submitAvailabilityJob(new OrderWorker.Job<AvailabilityChecker.Result>() {
+
+            @Override
+            public AvailabilityChecker.Result run() {
+                if (token.isCancelled() || Thread.currentThread()
+                    .isInterrupted()) {
+                    return null;
+                }
+                AvailabilityIndex base = cache.getAvailabilityIndex();
+                if (token.isCancelled() || Thread.currentThread()
+                    .isInterrupted()) {
+                    return null;
+                }
+                AvailabilityIndex extra = AvailabilityIndex.empty();
+                try {
+                    RecipeSource machineSource = machineInfo.source(cache);
+                    if (machineSource instanceof MachineRecipeSource) {
+                        List<CraftRecipe> extraRecipes = ((MachineRecipeSource) machineSource).extraRecipes();
+                        if (!extraRecipes.isEmpty()) {
+                            extra = AvailabilityIndex.ofRecipes(extraRecipes);
+                        }
+                    }
+                } catch (Throwable e) {
+                    SccPort.LOG.warn("Could not index machine recipes for the available set", e);
+                }
+                if (token.isCancelled() || Thread.currentThread()
+                    .isInterrupted()) {
+                    return null;
+                }
+                AvailabilityRecipes graph = AvailabilityRecipes.of(base, extra);
+                return AvailabilityChecker.compute(
+                    graph,
+                    stock,
+                    fluidSnapshot,
+                    FluidOption.AUTO,
+                    stock,
+                    machineTools,
+                    craftable,
+                    BUDGET_NANOS,
+                    token);
+            }
+        }, new OrderWorker.Done<AvailabilityChecker.Result>() {
+
+            @Override
+            public void done(AvailabilityChecker.Result result, Throwable error) {
+                onComputeDone(jobEpoch, state, token, result, error);
+            }
+        });
+    }
+
+    private static void onComputeDone(long jobEpoch, NetworkState state, ComputeToken token,
+        AvailabilityChecker.Result result, Throwable error) {
+        if (jobEpoch != epoch || state.runningToken != token || token.isCancelled()) {
+            return;
+        }
+        state.runningToken = null;
+        if (error != null) {
+            SccPort.LOG.warn("Availability check failed", error);
+            return;
+        }
+        if (result == null || result.isCancelled()) {
+            return;
+        }
+        state.availableSet = result.getAvailable();
+        state.dirty = false;
+        for (Session session : state.sessions) {
+            if (isOnline(session.player)) {
+                session.delivery.offer(state.availableSet);
+            }
+        }
+    }
+
+    private static void cancelRunning(NetworkState state) {
+        ComputeToken token = state.runningToken;
+        if (token != null) {
+            token.cancel();
+            state.runningToken = null;
+        }
+    }
+
+    private static void detach(Session session) {
+        NetworkState state = session.network;
+        session.network = null;
+        if (state == null) {
+            return;
+        }
+        state.sessions.remove(session);
+        if (state.sessions.isEmpty()) {
+            dropState(state);
+        }
+    }
+
+    private static void dropState(NetworkState state) {
+        cancelRunning(state);
+        NETWORKS.remove(state.view);
+        state.sessions.clear();
+        state.availableSet = null;
+    }
+
+    private static boolean isOnline(EntityPlayerMP player) {
+        return player != null && player.playerNetServerHandler != null;
+    }
+
+    private static Map<ItemKey, Long> positiveCopy(Map<ItemKey, Long> source) {
+        Map<ItemKey, Long> copy = new LinkedHashMap<ItemKey, Long>();
+        if (source != null) {
+            for (Map.Entry<ItemKey, Long> entry : source.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null
+                    && entry.getValue()
+                        .longValue() > 0L) {
+                    copy.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+        return copy;
+    }
+}

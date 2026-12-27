@@ -34,9 +34,9 @@ import io.github.miguelsilvaporto.sccport.tier.TierItems;
 class ForgeRecipesTest {
 
     @Test
-    void forgingTableHasAllFiftyOneImplementedReactions() {
+    void forgingTableHasEveryImplementedReaction() {
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(61, recipes.size());
+        assertEquals(86, recipes.size());
         Set<String> ids = new HashSet<String>();
         for (ForgeRecipe recipe : recipes) {
             assertTrue(ids.add(recipe.id()), "duplicate id " + recipe.id());
@@ -375,7 +375,7 @@ class ForgeRecipesTest {
             dummy[10],
             dummy[11]);
         List<ForgeCrafting.Definition> defs = ForgeRecipes.crafting(items);
-        assertEquals(34, defs.size());
+        assertEquals(35, defs.size());
         Map<String, Integer> counts = new LinkedHashMap<String, Integer>();
         counts.put("star_forge", 1);
         counts.put("star_forge_frame", 4);
@@ -393,6 +393,7 @@ class ForgeRecipesTest {
         counts.put("stellar_drill", 1);
         counts.put("stellar_blade", 1);
         counts.put("stellar_bow", 1);
+        counts.put("star_shield", 1);
         counts.put("stellar_exo_helmet", 1);
         counts.put("stellar_exo_chestplate", 1);
         counts.put("stellar_exo_leggings", 1);
@@ -426,7 +427,24 @@ class ForgeRecipesTest {
             ForgeCrafting.Kind.SHAPELESS,
             ForgeCrafting.byId(defs, "stellar_blade")
                 .kind());
-        assertNull(ForgeCrafting.byId(defs, "star_shield"));
+        ForgeCrafting.Definition shield = ForgeCrafting.byId(defs, "star_shield");
+        assertNotNull(shield);
+        assertEquals(Arrays.asList("GSG", "GHG", " S "), shield.pattern());
+        assertEquals(
+            "minecraft:shield",
+            shield.key()
+                .get('H')
+                .label());
+        assertEquals(
+            "scc:stellar_steel_ingot",
+            shield.key()
+                .get('S')
+                .label());
+        assertEquals(
+            "minecraft:gold_ingot",
+            shield.key()
+                .get('G')
+                .label());
 
         ForgeCrafting.Definition forge = ForgeCrafting.byId(defs, "star_forge");
         assertEquals(Arrays.asList("OSO", "DBD", "OCO"), forge.pattern());
@@ -682,10 +700,10 @@ class ForgeRecipesTest {
                 config.get(SccRecipes.CATEGORY, "star_forge", true)
                     .set(false);
                 List<ForgeCrafting.Definition> enabled = ForgeCrafting.enabled(config, defs);
-                assertEquals(33, enabled.size());
+                assertEquals(34, enabled.size());
                 assertNull(ForgeCrafting.byId(enabled, "star_forge"));
                 assertEquals(
-                    34,
+                    35,
                     ForgeCrafting.enabled(null, defs)
                         .size());
             } finally {
@@ -748,6 +766,48 @@ class ForgeRecipesTest {
                 if (other != recipe && other.matches(work, matter)) {
                     throw new AssertionError(recipe.id() + " and " + other.id() + " are made of the same things");
                 }
+            }
+        }
+    }
+
+    @Test
+    void machineAndStorageTierForgingRowsAreRegisteredWithTheOriginalCosts() {
+        String[] families = { "processing_calculator", "transfer_calculator", "item_storage", "fluid_storage",
+            "energy_storage" };
+        SccTier[] tiers = { SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT, SccTier.NEUTRON_STAR,
+            SccTier.SINGULARITY };
+        Item[] matters = { ForgeMaterials.RED_DWARF_EMBER, ForgeMaterials.SUN_CORE, ForgeMaterials.BLUE_PLASMA,
+            ForgeMaterials.NEUTRONIUM, ForgeMaterials.DARK_MATTER };
+        int[] matterCounts = { 2, 2, 2, 2, 4 };
+        long[] energies = { 20000L, 80000L, 320000L, 1280000L, 5120000L };
+        ForgeRecipe.Event[] events = { ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL,
+            ForgeRecipe.Event.SUPERNOVA, ForgeRecipe.Event.COLLAPSE };
+        for (String family : families) {
+            String previous = family;
+            for (int i = 0; i < tiers.length; i++) {
+                String id = family + "_" + tiers[i].id();
+                ForgeRecipe recipe = ForgeRecipes.byId(id);
+                assertNotNull(recipe, id);
+                assertEquals(
+                    "scc:" + previous,
+                    recipe.input()
+                        .label(),
+                    id);
+                assertEquals(1, recipe.inputCount(), id);
+                assertSame(
+                    matters[i],
+                    recipe.matter()
+                        .fixedItem(),
+                    id);
+                assertEquals(matterCounts[i], recipe.matterCount(), id);
+                assertEquals(energies[i], recipe.energy(), id);
+                assertEquals(tiers[i], recipe.tier(), id);
+                assertEquals(events[i], recipe.event(), id);
+                assertNotNull(
+                    recipe.result()
+                        .getItem(),
+                    id);
+                previous = id;
             }
         }
     }

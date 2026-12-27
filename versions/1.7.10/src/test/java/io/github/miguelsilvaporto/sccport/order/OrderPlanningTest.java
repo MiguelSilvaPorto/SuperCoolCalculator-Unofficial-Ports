@@ -150,9 +150,16 @@ class OrderPlanningTest {
             answer.getMaterials()
                 .get(0)
                 .getMissing());
-        assertTrue(
+        assertEquals(
+            1,
             answer.getSteps()
-                .isEmpty());
+                .size(),
+            "the missing plan keeps the step it planned");
+        assertEquals(
+            2L,
+            answer.getSteps()
+                .get(0)
+                .getTimes());
     }
 
     @Test

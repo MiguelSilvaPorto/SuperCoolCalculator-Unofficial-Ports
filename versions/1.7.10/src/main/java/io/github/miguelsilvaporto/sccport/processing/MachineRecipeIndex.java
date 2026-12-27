@@ -11,6 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.item.ItemStack;
+
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -59,6 +61,20 @@ public final class MachineRecipeIndex implements RecipeSource {
     }
 
     @Override
+    public java.util.Set<ItemKey> outputKeys() {
+        return byOutput.keySet();
+    }
+
+    /** Every recipe of this index, grouped by output in map order. */
+    public List<CraftRecipe> allRecipes() {
+        List<CraftRecipe> result = new ArrayList<CraftRecipe>(size);
+        for (List<CraftRecipe> list : byOutput.values()) {
+            result.addAll(list);
+        }
+        return result;
+    }
+
+    @Override
     public List<CraftRecipe> recipesFor(ItemKey output) {
         if (output == null) {
             return Collections.emptyList();
@@ -68,6 +84,21 @@ public final class MachineRecipeIndex implements RecipeSource {
             return Collections.emptyList();
         }
         return new ArrayList<CraftRecipe>(found);
+    }
+
+    @Override
+    public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+        if (pattern == null || pattern.getItem() == null) {
+            return Collections.emptyList();
+        }
+        List<CraftRecipe> result = new ArrayList<CraftRecipe>();
+        for (Map.Entry<ItemKey, List<CraftRecipe>> entry : byOutput.entrySet()) {
+            ItemKey key = entry.getKey();
+            if (RecipeSource.patternMatches(pattern, key)) {
+                result.addAll(entry.getValue());
+            }
+        }
+        return result;
     }
 
     @Override

@@ -7,6 +7,7 @@
 package io.github.miguelsilvaporto.sccport.terminal;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -131,10 +132,15 @@ public final class TerminalPins {
 
     /** The pinned row view: the last {@code columns} decodable entries, at least one column. */
     public List<ItemKey> view(int columns) {
-        List<ItemKey> all = decoded();
+        return lastColumns(decoded(), columns);
+    }
+
+    /** The last {@code columns} of the given visible keys, at least one column. */
+    public static List<ItemKey> lastColumns(List<ItemKey> keys, int columns) {
+        List<ItemKey> all = keys == null ? Collections.<ItemKey>emptyList() : keys;
         int width = Math.max(1, columns);
         if (all.size() <= width) {
-            return all;
+            return new ArrayList<ItemKey>(all);
         }
         return new ArrayList<ItemKey>(all.subList(all.size() - width, all.size()));
     }

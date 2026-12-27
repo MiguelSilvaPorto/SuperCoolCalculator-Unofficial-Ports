@@ -83,20 +83,28 @@ public final class OrderChoiceRules {
     }
 
     private static boolean hasRecipe(RecipeSource source, ItemKey item, String id) {
+        return findRecipe(source, item, id) != null;
+    }
+
+    /** Finds the recipe with this id only when it really belongs to this output item. */
+    static CraftRecipe findRecipe(RecipeSource source, ItemKey item, String id) {
+        if (source == null || item == null || id == null) {
+            return null;
+        }
         List<CraftRecipe> recipes;
         try {
             recipes = source.recipesFor(item);
         } catch (RuntimeException e) {
-            return false;
+            return null;
         }
         if (recipes == null) {
-            return false;
+            return null;
         }
         for (CraftRecipe recipe : recipes) {
-            if (recipe != null && id.equals(recipe.getId())) {
-                return true;
+            if (recipe != null && item.equals(recipe.getOutputKey()) && id.equals(recipe.getId())) {
+                return recipe;
             }
         }
-        return false;
+        return null;
     }
 }

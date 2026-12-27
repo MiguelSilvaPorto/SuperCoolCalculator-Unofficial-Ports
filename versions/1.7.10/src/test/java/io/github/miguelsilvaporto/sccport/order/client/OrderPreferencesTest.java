@@ -44,4 +44,30 @@ class OrderPreferencesTest {
         assertTrue(legacy.load(file));
         assertTrue(legacy.isShowCraftable(), "older config files without the toggle keep craftables shown");
     }
+
+    @Test
+    void onlyAvailableToggleDefaultsOnAndPersistsBetweenRestarts(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("config/scc_unofficial-client.properties");
+        TerminalPreferences defaults = new TerminalPreferences();
+        assertTrue(defaults.isOnlyAvailableCraftable());
+        assertTrue(
+            defaults.getPinnedBar()
+                .contains("available"));
+
+        TerminalPreferences preferences = new TerminalPreferences();
+        preferences.setOnlyAvailableCraftable(false);
+        assertTrue(preferences.save(file));
+        String saved = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        assertTrue(saved.contains("onlyAvailableCraftable=false"));
+
+        TerminalPreferences loaded = new TerminalPreferences();
+        assertTrue(loaded.load(file));
+        assertFalse(loaded.isOnlyAvailableCraftable());
+
+        Files.createDirectories(file.getParent());
+        Files.write(file, "showCraftable=true\n".getBytes(StandardCharsets.UTF_8));
+        TerminalPreferences legacy = new TerminalPreferences();
+        assertTrue(legacy.load(file));
+        assertTrue(legacy.isOnlyAvailableCraftable(), "older config files keep the available filter on");
+    }
 }

@@ -51,7 +51,7 @@ public final class OrderIngredientBuilder {
             return null;
         }
         for (CraftRecipe recipe : recipes) {
-            if (recipe == null) {
+            if (recipe == null || !item.equals(recipe.getOutputKey())) {
                 continue;
             }
             for (Ingredient ingredient : recipe.getIngredients()) {
@@ -72,12 +72,7 @@ public final class OrderIngredientBuilder {
         if (ingredient == null || chosen == null) {
             return false;
         }
-        for (ItemStack accepted : ingredient.getAccepted()) {
-            if (chosen.equals(ItemKey.of(accepted))) {
-                return true;
-            }
-        }
-        return false;
+        return ingredient.matches(chosen.toStack(1));
     }
 
     static List<Ingredient> ingredientsOf(CraftRecipe recipe) {

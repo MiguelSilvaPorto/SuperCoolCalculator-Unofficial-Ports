@@ -34,16 +34,35 @@ public final class CraftingRecipeSource implements RecipeSource {
     }
 
     @Override
-    public List<CraftRecipe> recipesFor(ItemKey output) {
-        if (output == null) {
-            return Collections.emptyList();
-        }
+    public java.util.Set<ItemKey> outputKeys() {
+        return cache().outputKeys();
+    }
+
+    private RecipeCache cache() {
         RecipeCache built = cache;
         if (built == null) {
             built = buildIndex();
             cache = built;
         }
-        return built.recipesFor(output);
+        return built;
+    }
+
+    @Override
+    public List<CraftRecipe> recipesFor(ItemKey output) {
+        if (output == null) {
+            return Collections.emptyList();
+        }
+        return cache().recipesFor(output);
+    }
+
+    @Override
+    public List<CraftRecipe> recipesMatchingOutput(net.minecraft.item.ItemStack pattern) {
+        RecipeCache built = cache;
+        if (built == null) {
+            built = buildIndex();
+            cache = built;
+        }
+        return built.recipesMatchingOutput(pattern);
     }
 
     private synchronized RecipeCache buildIndex() {
