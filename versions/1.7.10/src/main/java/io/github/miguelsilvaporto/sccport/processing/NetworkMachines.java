@@ -13,6 +13,7 @@ import java.util.Set;
 
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -146,6 +147,36 @@ public final class NetworkMachines {
             }
         }
         return slots;
+    }
+
+    /**
+     * The machine at this place as a calculator at the other place would see it, whether one stands there or not. Null
+     * when the machine is not there any more or is another one. Both chunks must be loaded.
+     */
+    static MachineTarget machineAt(World world, String machineId, int calculatorX, int calculatorY, int calculatorZ,
+        int machineX, int machineY, int machineZ) {
+        for (final ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            if (calculatorX + side.offsetX != machineX || calculatorY + side.offsetY != machineY
+                || calculatorZ + side.offsetZ != machineZ) {
+                continue;
+            }
+            // never placed in the world, it only looks
+            TileEntityProcessingCalculator stand = new TileEntityProcessingCalculator() {
+
+                @Override
+                public int facing() {
+                    return side.ordinal();
+                }
+            };
+            stand.setWorldObj(world);
+            stand.xCoord = calculatorX;
+            stand.yCoord = calculatorY;
+            stand.zCoord = calculatorZ;
+            MachineTarget target = stand.machineInFront();
+            return target != null && target.id()
+                .equals(machineId) ? target : null;
+        }
+        return null;
     }
 
     public static Info scan(World world, NetworkView view) {

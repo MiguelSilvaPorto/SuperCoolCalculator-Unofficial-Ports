@@ -434,6 +434,73 @@ class OrderSafetyTest {
         assertEquals(parked.before, parked.world.totalItems());
     }
 
+    @Test
+    void mouldsOfMachinesThatAreOnlyUnloadedAreNeverForgotten() {
+        Parked parked = new Parked("asleep", 3);
+        for (FakeMachine each : parked.world.machines.values()) {
+            parked.world.unloadChunkAt(each.x, each.z);
+        }
+        assertTrue(parked.job.cancel(parked.host));
+        for (int i = 0; i < 1000; i++) {
+            tick(parked.world, parked.host, parked.job);
+        }
+        assertEquals(ProcessingOrderJob.State.RETURNING, parked.job.state(), "the order waits for the chunks");
+        parked.job = ProcessingOrderJob.readFromNBT(parked.job.writeToNBT());
+        for (FakeMachine each : parked.world.machines.values()) {
+            parked.world.loadChunkAt(each.x, each.z);
+        }
+        runUntilFinished(parked.world, parked.host, parked.job, 10);
+        assertEquals(3L, parked.network.rawStorage.count(key(parked.mould)));
+        assertEquals(0, parked.parkedMoulds());
+        assertEquals(parked.before, parked.world.totalItems());
+    }
+
+    @Test
+    void theWaitForAnUnknownMachineCountsOncePerTickAndNotWhileTheNetworkSleeps() {
+        // A host that cannot tell where a machine went, as for an order saved by an older version.
+        final Parked parked = new Parked("blind", 3);
+        final List<ProcessingOrderHost.MachineSlot> none = Collections.emptyList();
+        final boolean[] awake = new boolean[1];
+        ProcessingTestHost blind = new ProcessingTestHost(parked.host) {
+
+            @Override
+            public List<ProcessingOrderHost.MachineSlot> machines() {
+                return none;
+            }
+
+            @Override
+            public io.github.miguelsilvaporto.sccport.storage.ItemStore storage() {
+                return awake[0] ? super.storage() : null;
+            }
+        };
+        assertTrue(parked.job.cancel(blind));
+        for (int i = 0; i < 1000; i++) {
+            parked.job.tick(blind);
+        }
+        assertEquals(ProcessingOrderJob.State.RETURNING, parked.job.state(), "time without a network does not count");
+        parked.job.tick(parked.host);
+        assertEquals(3L, parked.network.rawStorage.count(key(parked.mould)));
+
+        final Parked second = new Parked("blind_awake", 3);
+        awake[0] = true;
+        ProcessingTestHost seeing = new ProcessingTestHost(second.host) {
+
+            @Override
+            public List<ProcessingOrderHost.MachineSlot> machines() {
+                return none;
+            }
+        };
+        assertTrue(second.job.cancel(seeing));
+        for (int i = 0; i < 150; i++) {
+            second.job.tick(seeing);
+        }
+        assertEquals(ProcessingOrderJob.State.RETURNING, second.job.state(), "150 ticks are 150, not 450");
+        for (int i = 0; i < 100; i++) {
+            second.job.tick(seeing);
+        }
+        assertEquals(ProcessingOrderJob.State.CANCELLED, second.job.state(), "and the wait does end");
+    }
+
     /** Passes everything on; what an older host does not know stays unknown. */
     private static class ProcessingTestHost implements ProcessingOrderHost {
 

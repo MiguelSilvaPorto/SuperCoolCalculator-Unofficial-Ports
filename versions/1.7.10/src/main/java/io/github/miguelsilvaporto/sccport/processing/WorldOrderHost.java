@@ -162,6 +162,32 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     }
 
     @Override
+    public MachineLook lookForMachine(String machineId, int calculatorX, int calculatorY, int calculatorZ, int machineX,
+        int machineY, int machineZ) {
+        if (world == null || calculatorX == Integer.MIN_VALUE) {
+            return MachineLook.UNKNOWN;
+        }
+        if (view() == null || !world.blockExists(calculatorX, calculatorY, calculatorZ)) {
+            return MachineLook.UNLOADED;
+        }
+        if (machineX == Integer.MIN_VALUE) {
+            // An order from before the place was saved. The calculator may still stand there without a cable.
+            TileEntity tile = world.getTileEntity(calculatorX, calculatorY, calculatorZ);
+            MachineTarget front = tile instanceof TileEntityProcessingCalculator
+                ? ((TileEntityProcessingCalculator) tile).machineInFront()
+                : null;
+            return front != null && front.id()
+                .equals(machineId) ? MachineLook.standing(front) : MachineLook.UNKNOWN;
+        }
+        if (!world.blockExists(machineX, machineY, machineZ)) {
+            return MachineLook.UNLOADED;
+        }
+        return MachineLook.standing(
+            NetworkMachines
+                .machineAt(world, machineId, calculatorX, calculatorY, calculatorZ, machineX, machineY, machineZ));
+    }
+
+    @Override
     public void progress(int x, int y, int z, boolean working, String status, String message, long delivered,
         long target, long runsDone, long runsPlanned) {
         if (world == null || !world.blockExists(x, y, z)) {

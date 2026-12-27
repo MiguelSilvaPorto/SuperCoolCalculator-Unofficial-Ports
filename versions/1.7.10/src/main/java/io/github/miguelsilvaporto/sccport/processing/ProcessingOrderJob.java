@@ -2615,29 +2615,64 @@ public final class ProcessingOrderJob {
             ledgerMissingTicks = 0;
             return;
         }
-        boolean missing = false;
+        List<OrderLedger.Parked> unknown = null;
         for (OrderLedger.Parked parked : ledger.parked()) {
             ProcessingOrderHost.MachineSlot found = slotOf(parked, slots);
-            if (found != null) {
-                if (safeOwner(found.target) != null) {
-                    // Another order works in this machine, maybe with our tool. It is taken when that order is done.
-                    continue;
-                }
-                if (safeAvailable(found.target) || safeSalvageAfterGone(found.target)) {
-                    ledger.recover(parked, found.target, stock);
-                } else {
-                    ledger.forgetMissing(parked, found.target);
-                }
-            } else {
-                missing = true;
-                ledgerMissingTicks++;
+            ProcessingOrderHost.MachineLook look = found != null
+                ? ProcessingOrderHost.MachineLook.standing(found.target)
+                : lookFor(
+                    host,
+                    parked.machineId,
+                    parked.calcX,
+                    parked.calcY,
+                    parked.calcZ,
+                    parked.machineX,
+                    parked.machineY,
+                    parked.machineZ);
+            switch (look.place) {
+                case STANDING:
+                    if (safeOwner(look.target) != null) {
+                        // Another order works in this machine, maybe with our tool. It is taken when that order is
+                        // done.
+                        break;
+                    }
+                    if (safeAvailable(look.target) || safeSalvageAfterGone(look.target)) {
+                        ledger.recover(parked, look.target, stock);
+                    } else {
+                        ledger.forgetMissing(parked, look.target);
+                    }
+                    break;
+                case GONE:
+                    ledger.forget(parked);
+                    break;
+                case UNLOADED:
+                    break;
+                default:
+                    if (unknown == null) {
+                        unknown = new ArrayList<OrderLedger.Parked>();
+                    }
+                    unknown.add(parked);
+                    break;
             }
         }
-        if (missing && ledgerMissingTicks > LEDGER_WAIT_LIMIT) {
-            ledger.clear();
+        if (unknown == null) {
             ledgerMissingTicks = 0;
-        } else if (!missing) {
+        } else if (host.storage() != null && ++ledgerMissingTicks > LEDGER_WAIT_LIMIT) {
+            for (OrderLedger.Parked parked : unknown) {
+                ledger.forget(parked);
+            }
             ledgerMissingTicks = 0;
+        }
+    }
+
+    private static ProcessingOrderHost.MachineLook lookFor(ProcessingOrderHost host, String machineId, int calcX,
+        int calcY, int calcZ, int machineX, int machineY, int machineZ) {
+        try {
+            ProcessingOrderHost.MachineLook look = host
+                .lookForMachine(machineId, calcX, calcY, calcZ, machineX, machineY, machineZ);
+            return look == null ? ProcessingOrderHost.MachineLook.UNKNOWN : look;
+        } catch (Throwable ignored) {
+            return ProcessingOrderHost.MachineLook.UNKNOWN;
         }
     }
 
