@@ -18,6 +18,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 public class ItemPartsBlock extends ItemBlock {
@@ -77,7 +78,7 @@ public class ItemPartsBlock extends ItemBlock {
             }
             String line = StatCollector.translateToLocal(key);
             if (line != null && !line.isEmpty() && !line.equals(key)) {
-                tooltip.add(line);
+                TooltipLines.add(tooltip, line);
             }
         }
     }

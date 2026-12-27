@@ -19,6 +19,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Item of a Storage Monitor or Crafting Monitor; places it on a cable side or a wall. */
@@ -115,6 +116,6 @@ public class ItemMonitor extends ItemBlock {
             : MonitorKind.STORAGE;
         String key = kind == MonitorKind.CRAFTING ? "scc.tip.crafting_monitor"
             : kind == MonitorKind.CALCULATOR ? "scc.tip.calculator_monitor" : "scc.tip.storage_monitor";
-        tooltip.add(StatCollector.translateToLocal(key));
+        TooltipLines.add(tooltip, StatCollector.translateToLocal(key));
     }
 }

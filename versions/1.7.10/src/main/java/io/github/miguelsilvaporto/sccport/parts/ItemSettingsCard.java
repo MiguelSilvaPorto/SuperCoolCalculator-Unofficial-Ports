@@ -19,6 +19,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 public class ItemSettingsCard extends Item {
 
@@ -204,11 +205,11 @@ public class ItemSettingsCard extends Item {
         if (line != null && !line.isEmpty()
             && !line.equals("scc.tooltip.card.empty")
             && !line.startsWith("scc.tooltip.card.holds")) {
-            tooltip.add(line);
+            TooltipLines.add(tooltip, line);
         }
         String help = StatCollector.translateToLocal("scc.tooltip.card.help");
         if (help != null && !help.isEmpty() && !help.equals("scc.tooltip.card.help")) {
-            tooltip.add(help);
+            TooltipLines.add(tooltip, help);
         }
     }
 }

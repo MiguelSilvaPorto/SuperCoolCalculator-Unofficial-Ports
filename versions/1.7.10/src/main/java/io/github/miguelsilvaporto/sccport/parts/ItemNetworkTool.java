@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.distributor.DistributorEndpointFactory
 import io.github.miguelsilvaporto.sccport.distributor.DistributorPos;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorText;
 import io.github.miguelsilvaporto.sccport.distributor.TileEntityStellarDistributor;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.processing.DistributorClassifier;
 import io.github.miguelsilvaporto.sccport.processing.DistributorEndpoint;
 
@@ -112,7 +113,7 @@ public class ItemNetworkTool extends Item {
         }
         String line = StatCollector.translateToLocal("scc.tip.network_tool");
         if (line != null && !line.isEmpty() && !line.equals("scc.tip.network_tool")) {
-            tooltip.add(line);
+            TooltipLines.add(tooltip, line);
         }
         int[] bound = boundPos(stack);
         if (bound != null) {
@@ -120,7 +121,7 @@ public class ItemNetworkTool extends Item {
                 "scc.tip.network_tool.bound",
                 positionText(bound[0], bound[1], bound[2], bound[3]));
             if (text != null && !text.isEmpty() && !text.equals("scc.tip.network_tool.bound")) {
-                tooltip.add(EnumChatFormatting.GOLD + text);
+                TooltipLines.add(tooltip, EnumChatFormatting.GOLD + text);
             }
         }
     }

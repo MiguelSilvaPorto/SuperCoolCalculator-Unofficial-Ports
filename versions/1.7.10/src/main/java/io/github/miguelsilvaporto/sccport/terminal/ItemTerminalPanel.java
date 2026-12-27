@@ -19,6 +19,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Item of a Terminal Panel; right-click a cable side to put it into the cable, or a wall. */
@@ -124,7 +125,8 @@ public class ItemTerminalPanel extends ItemBlock {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             StatCollector.translateToLocal(crafting() ? "scc.tip.wall_crafting_terminal" : "scc.tip.wall_terminal"));
     }
 }

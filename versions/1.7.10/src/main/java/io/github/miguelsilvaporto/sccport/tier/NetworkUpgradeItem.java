@@ -9,6 +9,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 /**
  * Range Upgrade, Infinite Range Upgrade and Dimensional Upgrade. In Super Cool Calculator 1.7.3
@@ -82,8 +83,9 @@ public class NetworkUpgradeItem extends Item {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> tooltip, boolean advanced) {
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.tip." + kind.id()));
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.tip.range.distributor"));
+        TooltipLines.add(tooltip, EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.tip." + kind.id()));
+        TooltipLines
+            .add(tooltip, EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.tip.range.distributor"));
     }
 
     public static int antennaRange(int rangeUpgrades) {

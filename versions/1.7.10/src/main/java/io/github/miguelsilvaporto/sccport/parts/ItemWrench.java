@@ -15,6 +15,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 public class ItemWrench extends Item {
 
@@ -68,7 +69,7 @@ public class ItemWrench extends Item {
         }
         String line = StatCollector.translateToLocal("scc.tip.wrench");
         if (line != null && !line.isEmpty() && !line.equals("scc.tip.wrench")) {
-            tooltip.add(line);
+            TooltipLines.add(tooltip, line);
         }
     }
 }

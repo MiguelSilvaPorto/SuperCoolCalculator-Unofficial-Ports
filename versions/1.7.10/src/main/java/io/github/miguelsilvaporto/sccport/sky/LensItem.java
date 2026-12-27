@@ -15,6 +15,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Harvester lens. The tier decides how many objects are reached, speed, FE/t and photons/t. */
@@ -67,26 +68,31 @@ public class LensItem extends Item {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             EnumChatFormatting.GRAY
                 + SkyText.trf("scc.lens.objects", "Reaches %s of the five sky objects:", objects()));
         for (SkyObject object : SkyObject.values()) {
             boolean reached = reaches(object);
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 (reached ? EnumChatFormatting.AQUA + "  + " : EnumChatFormatting.DARK_GRAY + "  - ")
                     + SkyText.tr(object.nameKey(), object.id()));
         }
         if (speed() > 1.0D) {
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 EnumChatFormatting.GOLD
                     + SkyText.trf("scc.lens.speed", "Harvests %sx as fast", LensStats.speedText(speed())));
         }
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             EnumChatFormatting.RED + SkyText.trf(
                 "scc.lens.energy",
                 "Uses %s FE/t while harvesting",
                 String.format(java.util.Locale.ROOT, "%,d", energyPerTick())));
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             EnumChatFormatting.YELLOW + SkyText.trf(
                 "scc.lens.photons",
                 "Makes %s FE/t in photon mode",

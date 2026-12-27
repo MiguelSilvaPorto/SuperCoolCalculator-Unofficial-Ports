@@ -11,6 +11,8 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+
 /**
  * Stellar Module item adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * StellarModuleItem.java. This port builds no module window: sneak + use installs
@@ -163,7 +165,7 @@ public class StellarModuleItem extends Item {
         String description = module.description();
         if (description != null && !description.isEmpty() && !description.startsWith("scc.")) {
             for (String line : description.split("\\\\n|\n")) {
-                tooltip.add(EnumChatFormatting.GRAY + line);
+                TooltipLines.add(tooltip, EnumChatFormatting.GRAY + line);
             }
         }
         StringBuilder fits = new StringBuilder();
@@ -173,15 +175,20 @@ public class StellarModuleItem extends Item {
             }
             fits.append(StatCollector.translateToLocal("scc.module.part." + kind.key()));
         }
-        tooltip.add(EnumChatFormatting.AQUA + StatCollector.translateToLocalFormatted("scc.module.tip.fits", fits));
+        TooltipLines.add(
+            tooltip,
+            EnumChatFormatting.AQUA + StatCollector.translateToLocalFormatted("scc.module.tip.fits", fits));
         String color = StellarGear.tierFormat(module.forgeTier)
             .toString();
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             color + StatCollector.translateToLocalFormatted("scc.module.tip.max", StellarModule.roman(module.max())));
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             EnumChatFormatting.DARK_AQUA + StatCollector.translateToLocalFormatted("scc.module.tip.load", module.load));
         for (int level = 1; level <= module.max(); level++) {
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 color + "  "
                     + StellarModule.roman(level)
                     + " "
@@ -192,10 +199,13 @@ public class StellarModuleItem extends Item {
                     + ModuleInfo.costText(module, level));
         }
         if (StellarGear.SHIFT.getAsBoolean()) {
-            tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.stack"));
-            tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.how"));
+            TooltipLines
+                .add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.stack"));
+            TooltipLines
+                .add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.how"));
         } else {
-            tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.shift"));
+            TooltipLines
+                .add(tooltip, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.shift"));
         }
     }
 }
