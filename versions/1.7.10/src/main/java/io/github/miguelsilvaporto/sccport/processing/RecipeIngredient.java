@@ -127,7 +127,6 @@ public final class RecipeIngredient {
 
     @Override
     public String toString() {
-        return (tool ? "tool " : "") + count + "x " + item
-            + (alternatives.isEmpty() ? "" : " or " + alternatives);
+        return (tool ? "tool " : "") + count + "x " + item + (alternatives.isEmpty() ? "" : " or " + alternatives);
     }
 }

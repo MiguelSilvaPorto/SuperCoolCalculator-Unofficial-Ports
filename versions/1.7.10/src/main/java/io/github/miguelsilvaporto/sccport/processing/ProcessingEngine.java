@@ -673,9 +673,22 @@ public final class ProcessingEngine {
     }
 
     private void tickBound(List<Offer> offers) {
+        StructuredTarget bound = structuredOf(machine);
+        if (bound != null && bound.replaced()) {
+            unbindReplaced();
+        } else if (bound != null && safeAvailable(machine) && !bound.fullyLoaded()) {
+            // Nothing may be moved while a part is unloaded: what is remembered of it is a copy.
+            message = Localized.key("scc_processing.refusal.chunk_unloaded");
+            status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
+            return;
+        }
         if (machine != null && !safeAvailable(machine)) {
             if (safeSalvageAfterGone(machine)) {
                 salvage(machine);
+            } else if (structuredOf(machine) != null) {
+                // The controller is gone, its buses are not: each entry is looked up in the world.
+                reconcileStructuredLedger(structuredOf(machine));
+                takeAllStructuredLedger(structuredOf(machine));
             }
             releaseMachine();
             beginStop(
@@ -710,7 +723,8 @@ public final class ProcessingEngine {
             } else if (isStructuredStoppingPending()) {
                 // Cancelling an order restored from NBT: wait with the ledger intact until the
                 // multiblock chunk is loaded and the exact inputs can be taken back.
-                status = Status.CANCELLED;
+                status = stoppingStatus();
+                message = Localized.key("scc_processing.refusal.chunk_unloaded");
                 return;
             } else if (phase != Phase.STOPPING) {
                 // Unloaded chunk, or the machine is temporarily held by its own previous
@@ -741,6 +755,27 @@ public final class ProcessingEngine {
             default:
                 break;
         }
+    }
+
+    /**
+     * The chunk was loaded again and the world has a new tile entity in this place. The order goes
+     * on exactly as after a restart of the server: the ledger stays, the new object is claimed.
+     */
+    private void unbindReplaced() {
+        String id = safeId(machine);
+        try {
+            machine.release(ownerKey);
+        } catch (Throwable ignored) {
+            // the old object is not used any more
+        }
+        machine = null;
+        activeSettings = null;
+        activePowered = false;
+        restoredMachineId = id;
+    }
+
+    private Status stoppingStatus() {
+        return stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
     }
 
     private static Offer offerFor(List<Offer> offers, MachineTarget target) {
@@ -1567,13 +1602,11 @@ public final class ProcessingEngine {
         }
         Map<FluidKey, Long> fluidDemand = new LinkedHashMap<FluidKey, Long>();
         for (StructuredTarget.FluidRequest request : plan.fluids) {
-            if (request.fluid == null || request.perRun <= 0) {
+            if (request.fluid == null || request.amount <= 0) {
                 continue;
             }
             Long already = fluidDemand.get(request.fluid);
-            fluidDemand.put(
-                request.fluid,
-                Long.valueOf((already == null ? 0L : already.longValue()) + request.perRun));
+            fluidDemand.put(request.fluid, Long.valueOf((already == null ? 0L : already.longValue()) + request.amount));
         }
         for (Map.Entry<FluidKey, Long> entry : fluidDemand.entrySet()) {
             long total = entry.getValue() == null ? 0L
@@ -1641,56 +1674,60 @@ public final class ProcessingEngine {
             ItemKey key = chosenKeys.get(i);
             int perRun = request.countFor(key);
             long total = request.tool ? perRun : (long) perRun * plan.runs;
-            itemPlacements.add(
-                new StructuredTarget.ItemPlacement(request, key, (int) Math.min(Integer.MAX_VALUE, total)));
+            itemPlacements
+                .add(new StructuredTarget.ItemPlacement(request, key, (int) Math.min(Integer.MAX_VALUE, total)));
         }
         List<StructuredTarget.FluidPlacement> fluidPlacements = new ArrayList<StructuredTarget.FluidPlacement>();
         for (StructuredTarget.FluidRequest request : plan.fluids) {
-            if (request.fluid == null || request.perRun <= 0) {
+            if (request.fluid == null || request.amount <= 0) {
                 continue;
             }
-            fluidPlacements.add(new StructuredTarget.FluidPlacement(request, request.fluid, request.perRun));
+            fluidPlacements.add(new StructuredTarget.FluidPlacement(request, request.fluid, request.amount));
         }
         int before = structuredLedger.entries.size();
         String placedError = structured.placeStructured(plan, itemPlacements, fluidPlacements, structuredLedger);
-        if (placedError != null) {
-            returnAll(extracted, drainedFluids);
-            if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
-                if (!flushPending()) {
-                    return Prep.of(PrepResult.STORAGE);
-                }
-            }
-            return Prep.missing(PrepResult.STALLED, null, 0L, placedError);
-        }
         for (int i = before; i < structuredLedger.entries.size(); i++) {
             StructuredTarget.LedgerEntry entry = structuredLedger.entries.get(i);
-            if (entry.item != null && entry.item != recipe.circuit() && entry.tool) {
-                addOwnerTool(entry.item, entry.amount);
-                if (entry.item.equals(recipe.circuit()) && !useGhost) {
-                    insertedCircuits.add(entry.item);
-                }
-            } else if (entry.item != null && entry.tool) {
-                addOwnerTool(entry.item, entry.amount);
-                if (!useGhost) {
-                    insertedCircuits.add(entry.item);
-                }
-            } else if (entry.item != null) {
-                addOwnerInput(entry.item, entry.amount);
-            } else if (entry.fluid != null) {
+            if (entry.fluid != null) {
                 addOwnerFluid(entry.fluid, entry.amount);
+            } else if (entry.tool) {
+                addOwnerTool(entry.item, entry.amount);
+                if (entry.item.equals(recipe.circuit())) {
+                    insertedCircuits.add(entry.item);
+                }
+            } else {
+                addOwnerInput(entry.item, entry.amount);
             }
+        }
+        if (placedError != null) {
+            // What the machine did not give back is still in it and must not be returned twice.
+            for (int i = before; i < structuredLedger.entries.size(); i++) {
+                StructuredTarget.LedgerEntry kept = structuredLedger.entries.get(i);
+                if (kept.fluid != null) {
+                    drainedFluids.put(kept.fluid, Long.valueOf(drainedFluids.get(kept.fluid) - kept.amount));
+                } else {
+                    extracted.put(kept.item, Long.valueOf(extracted.get(kept.item) - kept.amount));
+                }
+            }
+            returnAll(extracted, drainedFluids);
+            if (!flushPending()) {
+                return Prep.of(PrepResult.STORAGE);
+            }
+            return Prep.missing(PrepResult.STALLED, null, 0L, placedError);
         }
         placedThisRun.clear();
         placedFluidsThisRun.clear();
         for (Map.Entry<ItemKey, Long> entry : extracted.entrySet()) {
-            if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
-                .longValue() > 0L) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
                 placedThisRun.put(entry.getKey(), entry.getValue());
             }
         }
         for (Map.Entry<FluidKey, Long> entry : drainedFluids.entrySet()) {
-            if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
-                .longValue() > 0L) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
                 placedFluidsThisRun.put(entry.getKey(), entry.getValue());
             }
         }
@@ -1727,16 +1764,20 @@ public final class ProcessingEngine {
         if (items != null) {
             for (Map.Entry<ItemKey, Long> entry : items.entrySet()) {
                 if (entry.getKey() != null && entry.getValue() != null) {
-                    addPending(entry.getKey(), entry.getValue()
-                        .longValue());
+                    addPending(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue());
                 }
             }
         }
         if (fluids != null) {
             for (Map.Entry<FluidKey, Long> entry : fluids.entrySet()) {
                 if (entry.getKey() != null && entry.getValue() != null) {
-                    addPendingFluid(entry.getKey(), entry.getValue()
-                        .longValue());
+                    addPendingFluid(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue());
                 }
             }
         }
@@ -2778,8 +2819,10 @@ public final class ProcessingEngine {
                 structuredLedger.entries.remove(i);
                 continue;
             }
-            int present = entry.isFluid() ? structured.ledgerFluidPresent(entry)
-                : structured.ledgerItemPresent(entry);
+            if (structured.ledgerPresence(entry) == StructuredTarget.Presence.UNKNOWN) {
+                continue;
+            }
+            int present = entry.isFluid() ? structured.ledgerFluidPresent(entry) : structured.ledgerItemPresent(entry);
             long have = Math.max(0L, Math.min(entry.amount, present));
             if (have >= entry.amount) {
                 continue;
@@ -2806,12 +2849,14 @@ public final class ProcessingEngine {
 
     /** Takes up to {@code limit} of one exact ledger entry back into pending returns. */
     private long takeStructuredEntry(StructuredTarget structured, StructuredTarget.LedgerEntry entry, long limit) {
-        if (structured == null || entry == null || entry.amount <= 0L || limit <= 0L) {
+        if (structured == null || entry == null
+            || entry.amount <= 0L
+            || limit <= 0L
+            || structured.ledgerPresence(entry) != StructuredTarget.Presence.HERE) {
             return 0L;
         }
         int want = (int) Math.min(Integer.MAX_VALUE, Math.min(entry.amount, limit));
-        int taken = entry.isFluid() ? structured.takeLedgerFluid(entry, want)
-            : structured.takeLedgerItem(entry, want);
+        int taken = entry.isFluid() ? structured.takeLedgerFluid(entry, want) : structured.takeLedgerItem(entry, want);
         if (taken <= 0) {
             return 0L;
         }
@@ -2836,6 +2881,31 @@ public final class ProcessingEngine {
             structuredLedger.entries.remove(entry);
         }
         return moved;
+    }
+
+    /** Tools kept from an earlier order have no ledger entry; a player may have taken them out. */
+    private void forgetMissingTools(StructuredTarget structured, MachineTarget target) {
+        if (!structured.fullyLoaded()) {
+            return;
+        }
+        for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {
+            long recorded = 0L;
+            for (StructuredTarget.LedgerEntry entry : structuredLedger.entries) {
+                if (entry.tool && key.equals(entry.item)) {
+                    recorded += entry.amount;
+                }
+            }
+            long unrecorded = ownedTools.get(key)
+                .longValue() - recorded;
+            long present = unrecorded <= 0L ? 0L : Math.max(0L, safeCountTool(target, key) - recorded);
+            if (unrecorded > present) {
+                subtractOwnerTool(key, unrecorded - present);
+                if (ownedTools.get(key) == null) {
+                    insertedTools.remove(key);
+                    insertedCircuits.remove(key);
+                }
+            }
+        }
     }
 
     private boolean takeAllStructuredLedger(StructuredTarget structured) {
@@ -2883,6 +2953,7 @@ public final class ProcessingEngine {
                 return;
             }
             reconcileStructuredLedger(structured);
+            forgetMissingTools(structured, target);
             return;
         }
         if (ownedInputs.isEmpty() && ownedTools.isEmpty() && ownedFluids.isEmpty() && insertedSpecial == null) {
@@ -2981,8 +3052,7 @@ public final class ProcessingEngine {
                         entry.tool ? PrepResult.MISSING_TOOL : PrepResult.IMPOSSIBLE,
                         entry.item,
                         entry.amount,
-                        entry.tool
-                            ? Localized.key("scc_processing.msg.cannot_take_tool", describe(entry.item))
+                        entry.tool ? Localized.key("scc_processing.msg.cannot_take_tool", describe(entry.item))
                             : "Cannot clear our leftover " + describe(entry.item));
                 }
             }
@@ -3284,11 +3354,6 @@ public final class ProcessingEngine {
     private void tickStopping() {
         if (machine != null) {
             boolean available = safeAvailable(machine);
-            if (available && structuredChunkUnloaded(machine)) {
-                status = stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
-                message = Localized.key("scc_processing.refusal.chunk_unloaded");
-                return;
-            }
             if (available) {
                 refreshOwnership(machine);
                 if (safeBusy(machine) || safeRunning(machine)) {
@@ -3326,21 +3391,9 @@ public final class ProcessingEngine {
         }
     }
 
-    private boolean structuredChunkUnloaded(MachineTarget target) {
-        StructuredTarget structured = structuredOf(target);
-        if (structured == null) {
-            return false;
-        }
-        try {
-            String reason = target.stallReason(null);
-            return Localized.key("scc_processing.refusal.chunk_unloaded").equals(reason);
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
     private boolean isStructuredStoppingPending() {
-        return phase == Phase.STOPPING && restoredMachineId != null && !restoredMachineId.isEmpty()
+        return phase == Phase.STOPPING && restoredMachineId != null
+            && !restoredMachineId.isEmpty()
             && !structuredLedger.isEmpty();
     }
 
@@ -3994,7 +4047,7 @@ public final class ProcessingEngine {
 
     private boolean safeMatches(MachineTarget target) {
         try {
-            return recipe.matchesMachine(target.machineType());
+            return StructuredTarget.matches(recipe, target);
         } catch (Throwable ignored) {
             return false;
         }

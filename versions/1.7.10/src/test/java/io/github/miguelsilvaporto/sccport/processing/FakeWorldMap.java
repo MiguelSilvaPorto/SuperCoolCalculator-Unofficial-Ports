@@ -80,6 +80,15 @@ final class FakeWorldMap extends World {
         }
     }
 
+    void remove(int x, int y, int z) {
+        long key = key(x, y, z);
+        blocks.remove(Long.valueOf(key));
+        TileEntity tile = tiles.remove(Long.valueOf(key));
+        if (tile != null) {
+            tile.invalidate();
+        }
+    }
+
     void unload(int x, int y, int z) {
         unloaded.add(Long.valueOf(key(x, y, z)));
     }

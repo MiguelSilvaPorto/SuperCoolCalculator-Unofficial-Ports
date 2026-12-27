@@ -944,8 +944,9 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             int ly = mouseY - guiTop;
             if (lx >= 0 && lx < xSize && ly >= 32 && ly < ProcessingCalculatorMenu.INV_Y) {
                 ProcessingClientState.Snapshot state = snapshot();
-                int parts = state == null ? 0 : state.structureParts()
-                    .size();
+                int parts = state == null ? 0
+                    : state.structureParts()
+                        .size();
                 int max = Math.max(0, parts - INFO_ROWS);
                 if (wheel > 0 && infoScroll > 0) {
                     infoScroll--;
@@ -989,16 +990,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         } else if (tab == TAB_PATTERN) {
             renderPattern(left, top, shown, mouseX, mouseY);
         }
-        SccGui.slotsAround(
-            left + ProcessingCalculatorLayout.SLOT_X,
-            top + ProcessingCalculatorMenu.INV_Y,
-            9,
-            3);
-        SccGui.slotsAround(
-            left + ProcessingCalculatorLayout.SLOT_X,
-            top + ProcessingCalculatorMenu.HOTBAR_Y,
-            9,
-            1);
+        SccGui.slotsAround(left + ProcessingCalculatorLayout.SLOT_X, top + ProcessingCalculatorMenu.INV_Y, 9, 3);
+        SccGui.slotsAround(left + ProcessingCalculatorLayout.SLOT_X, top + ProcessingCalculatorMenu.HOTBAR_Y, 9, 1);
         updateButtons(shown);
     }
 
@@ -1460,8 +1453,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     Integer.valueOf(part.z),
                     joined.toString());
             }
-            text().text(line, ProcessingCalculatorLayout.MACHINE_X, y, ProcessingCalculatorLayout.MACHINE_W,
-                SccGui.TEXT);
+            text()
+                .text(line, ProcessingCalculatorLayout.MACHINE_X, y, ProcessingCalculatorLayout.MACHINE_W, SccGui.TEXT);
         }
         if (parts.size() > INFO_ROWS) {
             text().text(

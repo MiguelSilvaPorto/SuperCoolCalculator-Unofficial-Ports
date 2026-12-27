@@ -216,9 +216,9 @@ the differences instead of pretending the missing 1.7.3 APIs exist:
   (`ProcessingEngine.writeToNBT`), flushed on restart/reload and reconciled with what remains in
   each bus/hatch. A broken formed structure or unloaded chunk pauses the order without losing
   loaded inputs and resumes when repaired/reloaded; cancelling while unloaded waits with the
-  ledger intact and returns exact items/fluids after reload. A destroyed controller does not
-  pull from still-placed buses/hatches (that would duplicate items); their contents stay in the
-  world. Fuel top-up and each engine transfer move only amounts the destination accepted. The
+  ledger intact and returns exact items/fluids after reload. When the controller is destroyed the
+  order ends and what lies in buses and hatches that still stand is taken back once; the content
+  of a destroyed bus was dropped with its block and is not returned. Fuel top-up and each engine transfer move only amounts the destination accepted. The
   calculator never touches machine EU.
 
 ### 6.1 Impossible or unsupported parts (what the player sees)

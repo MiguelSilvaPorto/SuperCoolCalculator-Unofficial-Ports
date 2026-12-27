@@ -173,11 +173,12 @@ public final class NetworkMachines {
                 if (target != null) {
                     try {
                         if (target.available()) {
-                            String type = target.machineType();
-                            if (type != null && !type.isEmpty() && !calculator.customOnly()) {
-                                info.machineTypes.add(type);
-                                if (target.selectableCircuit()) {
-                                    info.selectableCircuitTypes.add(type);
+                            for (String type : StructuredTarget.typesOf(target)) {
+                                if (type != null && !type.isEmpty() && !calculator.customOnly()) {
+                                    info.machineTypes.add(type);
+                                    if (target.selectableCircuit()) {
+                                        info.selectableCircuitTypes.add(type);
+                                    }
                                 }
                             }
                             List<ItemKey> tools = target.plannerTools();

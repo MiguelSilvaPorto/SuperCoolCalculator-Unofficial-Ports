@@ -7,11 +7,11 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -105,10 +105,12 @@ public final class MultiblockStructure {
         }
     }
 
-    private static final Map<Object, MultiblockStructure> BY_CONTROLLER = Collections
-        .synchronizedMap(new WeakHashMap<Object, MultiblockStructure>());
-    private static final Map<Object, List<MultiblockStructure>> BY_PART = Collections
-        .synchronizedMap(new WeakHashMap<Object, List<MultiblockStructure>>());
+    /**
+     * Known maps by controller. The map holds its controller strongly, so it is only kept behind a
+     * weak reference: a strong value would keep every unloaded machine and its world in memory.
+     */
+    private static final Map<Object, WeakReference<MultiblockStructure>> BY_CONTROLLER = Collections
+        .synchronizedMap(new WeakHashMap<Object, WeakReference<MultiblockStructure>>());
 
     private final Object controllerMeta;
     private final Object controllerTile;
@@ -134,7 +136,6 @@ public final class MultiblockStructure {
         this.controllerMeta = controllerMeta;
         this.controllerTile = controllerTile;
         rebuild();
-        registerParts();
     }
 
     public Object controllerMeta() {
@@ -170,38 +171,14 @@ public final class MultiblockStructure {
             return Resolution.NOT_STRUCTURE;
         }
         List<Object> candidates = new ArrayList<Object>(2);
-        List<MultiblockStructure> fromWatchers = watchersOf(touchedMeta);
-        for (MultiblockStructure structure : fromWatchers) {
-            if (!contains(candidates, structure.controllerMeta) && structure.containsPart(touchedMeta)) {
-                candidates.add(structure.controllerMeta);
-            }
+        // GregTech registers the controller as watcher of every input/output bus and hatch it
+        // lists. The other kinds (energy, maintenance, data) are only known through a map that a
+        // calculator or a look at the machine made before.
+        for (Object watcher : rawWatchers(touchedMeta)) {
+            addCandidate(candidates, watcher, touchedMeta);
         }
-        List<MultiblockStructure> registered;
-        synchronized (BY_PART) {
-            registered = BY_PART.get(touchedMeta);
-            if (registered != null) {
-                registered = new ArrayList<MultiblockStructure>(registered);
-            }
-        }
-        if (registered != null) {
-            for (MultiblockStructure structure : registered) {
-                if (!structure.containsPart(touchedMeta)) {
-                    continue;
-                }
-                if (!contains(candidates, structure.controllerMeta)) {
-                    candidates.add(structure.controllerMeta);
-                }
-            }
-        }
-        // Also look through watchers for controllers that list the part but were not registered
-        // yet. The watcher list is tiny and is maintained by GregTech itself.
-        for (Object candidate : rawWatchers(touchedMeta)) {
-            if (candidate == null || !isMultiBlock(candidate) || contains(candidates, candidate)) {
-                continue;
-            }
-            if (listsPart(candidate, touchedMeta)) {
-                candidates.add(candidate);
-            }
+        for (Object known : knownControllers()) {
+            addCandidate(candidates, known, touchedMeta);
         }
         if (candidates.isEmpty()) {
             return Resolution.ORPHAN;
@@ -211,27 +188,34 @@ public final class MultiblockStructure {
         }
         Object controller = candidates.get(0);
         MultiblockStructure structure = forController(tileOf(controller), controller);
-        if (structure == null) {
-            return Resolution.ORPHAN;
+        return structure.containsPart(touchedMeta) ? new Resolution(structure, null, null) : Resolution.ORPHAN;
+    }
+
+    /** Only controllers in use that list the part right now count; old maps and old objects do not. */
+    private static void addCandidate(List<Object> candidates, Object controller, Object part) {
+        if (controller == null || contains(candidates, controller)
+            || !isMultiBlock(controller)
+            || !listsPart(controller, part)
+            || !LiveTiles.current(tileOf(controller))) {
+            return;
         }
-        if (!structure.containsPart(touchedMeta)) {
-            return Resolution.ORPHAN;
+        candidates.add(controller);
+    }
+
+    private static List<Object> knownControllers() {
+        synchronized (BY_CONTROLLER) {
+            return new ArrayList<Object>(BY_CONTROLLER.keySet());
         }
-        return new Resolution(structure, null, null);
     }
 
     private static MultiblockStructure forController(Object controllerTile, Object controllerMeta) {
-        MultiblockStructure existing = BY_CONTROLLER.get(controllerMeta);
-        if (existing != null) {
-            existing.refresh(controllerTile);
-            if (existing.valid && existing.containsController(controllerTile, controllerMeta)) {
-                return existing;
-            }
-            existing.unregisterParts();
-            BY_CONTROLLER.remove(controllerMeta);
+        WeakReference<MultiblockStructure> reference = BY_CONTROLLER.get(controllerMeta);
+        MultiblockStructure existing = reference == null ? null : reference.get();
+        if (existing != null && existing.refresh(controllerTile)) {
+            return existing;
         }
         MultiblockStructure built = new MultiblockStructure(controllerMeta, controllerTile);
-        BY_CONTROLLER.put(controllerMeta, built);
+        BY_CONTROLLER.put(controllerMeta, new WeakReference<MultiblockStructure>(built));
         return built;
     }
 
@@ -245,7 +229,7 @@ public final class MultiblockStructure {
         }
         if (tile instanceof TileEntity) {
             try {
-                if (((TileEntity) tile).isInvalid() && chunkLoaded(tile)) {
+                if (((TileEntity) tile).isInvalid() && LiveTiles.chunkLoaded(tile)) {
                     return false;
                 }
             } catch (Throwable ignored) {
@@ -262,20 +246,6 @@ public final class MultiblockStructure {
             }
         }
         return false;
-    }
-
-    private static List<MultiblockStructure> watchersOf(Object meta) {
-        List<MultiblockStructure> result = new ArrayList<MultiblockStructure>(1);
-        for (Object watcher : rawWatchers(meta)) {
-            if (watcher == null || !isMultiBlock(watcher)) {
-                continue;
-            }
-            MultiblockStructure structure = BY_CONTROLLER.get(watcher);
-            if (structure != null && structure.containsPart(meta)) {
-                result.add(structure);
-            }
-        }
-        return result;
     }
 
     private static List<?> rawWatchers(Object meta) {
@@ -297,35 +267,6 @@ public final class MultiblockStructure {
         return meta == null ? null : partsByMeta.get(meta);
     }
 
-    private void registerParts() {
-        synchronized (BY_PART) {
-            for (Part part : parts) {
-                List<MultiblockStructure> owners = BY_PART.get(part.meta);
-                if (owners == null) {
-                    owners = new ArrayList<MultiblockStructure>(2);
-                    BY_PART.put(part.meta, owners);
-                }
-                if (!owners.contains(this)) {
-                    owners.add(this);
-                }
-            }
-        }
-    }
-
-    private void unregisterParts() {
-        synchronized (BY_PART) {
-            for (Part part : parts) {
-                List<MultiblockStructure> owners = BY_PART.get(part.meta);
-                if (owners != null) {
-                    owners.remove(this);
-                    if (owners.isEmpty()) {
-                        BY_PART.remove(part.meta);
-                    }
-                }
-            }
-        }
-    }
-
     // ---------------------------------------------------------------------------------------------
     // Refresh and rebuild
     // ---------------------------------------------------------------------------------------------
@@ -337,19 +278,18 @@ public final class MultiblockStructure {
         }
         if (currentTile != null && !containsController(currentTile, controllerMeta)) {
             valid = false;
-            unregisterParts();
             return false;
         }
         boolean nowMachine = boolField(controllerMeta, "mMachine");
         int nowUpdate = GregTechRecipes.intField(controllerMeta, "mUpdate", 0);
         boolean nowChanged = boolField(controllerMeta, "mStructureChanged");
         List<List<Object>> lists = readLists(controllerMeta);
-        boolean same = nowMachine == machine && nowUpdate == update && nowChanged == structureChanged
-            && sameLists(lists) && samePartTiles();
+        boolean same = nowMachine == machine && nowUpdate == update
+            && nowChanged == structureChanged
+            && sameLists(lists)
+            && samePartTiles();
         if (!same) {
-            unregisterParts();
             rebuild();
-            registerParts();
         }
         return true;
     }
@@ -365,7 +305,7 @@ public final class MultiblockStructure {
             if (tile != controllerTiles[i]) {
                 return false;
             }
-            if (tile instanceof TileEntity && ((TileEntity) tile).isInvalid() && chunkLoaded(tile)) {
+            if (tile instanceof TileEntity && ((TileEntity) tile).isInvalid() && LiveTiles.chunkLoaded(tile)) {
                 return false;
             }
             Object currentMeta = tile == null ? null : invoke(tile, "getMetaTileEntity");
@@ -473,26 +413,37 @@ public final class MultiblockStructure {
         return true;
     }
 
+    /** True when a block found at the place of a bus or hatch can still hold what we put there. */
+    static boolean isUsableInput(Role role, Object meta) {
+        return meta != null && (role == Role.INPUT_BUS || role == Role.INPUT_HATCH)
+            && looksLikeHatch(meta)
+            && usable(role, meta, isMe(meta), isVoid(meta), isCraftingInput(meta));
+    }
+
     private static List<List<Object>> readLists(Object meta) {
         List<List<Object>> lists = new ArrayList<List<Object>>(8);
-        lists.add(list(meta, "mInputBusses"));
-        lists.add(list(meta, "mOutputBusses"));
+        // MTESteamMultiBlockBase keeps its buses and its steam hatches in lists of its own.
+        lists.add(joined(meta, "mInputBusses", "mSteamInputs"));
+        lists.add(joined(meta, "mOutputBusses", "mSteamOutputs"));
         lists.add(list(meta, "mInputHatches"));
         lists.add(list(meta, "mOutputHatches"));
-        List<Object> energy = new ArrayList<Object>(list(meta, "mEnergyHatches"));
-        Object exotic = GregTechRecipes.field(meta, "mExoticEnergyHatches");
-        if (exotic instanceof Collection) {
-            for (Object hatch : (Collection<?>) exotic) {
-                if (hatch != null && !contains(energy, hatch)) {
-                    energy.add(hatch);
-                }
-            }
-        }
-        lists.add(Collections.unmodifiableList(energy));
+        lists.add(joined(meta, "mEnergyHatches", "mExoticEnergyHatches", "mSteamInputFluids"));
         lists.add(list(meta, "mMaintenanceHatches"));
         lists.add(list(meta, "mDataAccessHatches"));
         lists.add(list(meta, "mDualInputHatches"));
         return lists;
+    }
+
+    private static List<Object> joined(Object meta, String... names) {
+        List<Object> result = new ArrayList<Object>();
+        for (String name : names) {
+            for (Object each : list(meta, name)) {
+                if (!contains(result, each)) {
+                    result.add(each);
+                }
+            }
+        }
+        return Collections.unmodifiableList(result);
     }
 
     private static List<Object> list(Object meta, String name) {
@@ -526,7 +477,8 @@ public final class MultiblockStructure {
         if (meta == null) {
             return false;
         }
-        return hasField(meta, "mMachine") && hasField(meta, "mInputBusses") && hasField(meta, "mOutputBusses")
+        return hasField(meta, "mMachine") && hasField(meta, "mInputBusses")
+            && hasField(meta, "mOutputBusses")
             && hasField(meta, "mInputHatches")
             && hasField(meta, "mOutputHatches");
     }
@@ -583,10 +535,14 @@ public final class MultiblockStructure {
         String name = className(meta);
         String compact = name.replace("_", "");
         if (compact.contains("inputbusme") || compact.contains("hatchinputbusme")
-            || compact.contains("inputhatchme") || compact.contains("hatchinputme")
-            || compact.contains("outputbusme") || compact.contains("hatchoutputbusme")
-            || compact.contains("outputhatchme") || compact.contains("hatchoutputme")
-            || compact.contains("outputhatchme") || compact.contains("mehatch")) {
+            || compact.contains("inputhatchme")
+            || compact.contains("hatchinputme")
+            || compact.contains("outputbusme")
+            || compact.contains("hatchoutputbusme")
+            || compact.contains("outputhatchme")
+            || compact.contains("hatchoutputme")
+            || compact.contains("outputhatchme")
+            || compact.contains("mehatch")) {
             return true;
         }
         if (compact.contains("craftinginput") || compact.contains("craftingbuffer")) {
@@ -718,22 +674,6 @@ public final class MultiblockStructure {
         return GregTechRecipes.invoke(target, name);
     }
 
-    private static boolean chunkLoaded(Object tile) {
-        if (!(tile instanceof TileEntity)) {
-            return true;
-        }
-        TileEntity entity = (TileEntity) tile;
-        if (entity.getWorldObj() == null) {
-            return true;
-        }
-        try {
-            return entity.getWorldObj()
-                .blockExists(entity.xCoord, entity.yCoord, entity.zCoord);
-        } catch (Throwable ignored) {
-            return true;
-        }
-    }
-
     // ---------------------------------------------------------------------------------------------
     // Accessors used by the adapter and the window
     // ---------------------------------------------------------------------------------------------
@@ -833,49 +773,7 @@ public final class MultiblockStructure {
 
     /** Remembered structure for tests and diagnostics: drops every cached structure map. */
     public static void clearCache() {
-        synchronized (BY_CONTROLLER) {
-            BY_CONTROLLER.clear();
-        }
-        synchronized (BY_PART) {
-            BY_PART.clear();
-        }
-    }
-
-    /** A small immutable description for the window and tooltips. */
-    public static final class Entry {
-
-        public final String role;
-        public final int number;
-        public final int x;
-        public final int y;
-        public final int z;
-        public final boolean usable;
-        public final boolean me;
-        public final boolean voided;
-
-        Entry(Part part) {
-            this.role = part.role.id();
-            this.number = part.number;
-            this.x = part.x;
-            this.y = part.y;
-            this.z = part.z;
-            this.usable = part.usable;
-            this.me = part.me;
-            this.voided = part.voided;
-        }
-    }
-
-    public List<Entry> entries() {
-        List<Entry> result = new ArrayList<Entry>(parts.size());
-        for (Part part : parts) {
-            result.add(new Entry(part));
-        }
-        return result;
-    }
-
-    /** Lookup of a role/number in the current map for messages. */
-    public static Map<String, Object> emptyMap() {
-        return new LinkedHashMap<String, Object>();
+        BY_CONTROLLER.clear();
     }
 
     private static boolean listsPart(Object controllerMeta, Object partMeta) {

@@ -26,8 +26,7 @@ public final class MultiblockProbeReplyMessage implements IMessage {
 
     public MultiblockProbeReplyMessage() {}
 
-    public MultiblockProbeReplyMessage(int dimension, int x, int y, int z, String roleId, int number,
-        String stateKey) {
+    public MultiblockProbeReplyMessage(int dimension, int x, int y, int z, String roleId, int number, String stateKey) {
         this.dimension = dimension;
         this.x = x;
         this.y = y;

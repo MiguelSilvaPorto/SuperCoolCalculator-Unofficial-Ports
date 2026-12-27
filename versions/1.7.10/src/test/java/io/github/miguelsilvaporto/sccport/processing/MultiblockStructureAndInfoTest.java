@@ -2,7 +2,6 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.item;
 import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.key;
-import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.stack;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -10,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,7 +21,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
@@ -135,7 +132,9 @@ class MultiblockStructureAndInfoTest {
         assertEquals(1, structure.numberOf(MultiblockStructure.Role.INPUT_BUS, input));
         List<StructuredTarget.StructureLine> lines = fromController.structureLines();
         assertTrue(lines.size() >= 6);
-        assertTrue(lines.stream().anyMatch(line -> line.role == MultiblockStructure.Role.INPUT_BUS && line.number == 2));
+        assertTrue(
+            lines.stream()
+                .anyMatch(line -> line.role == MultiblockStructure.Role.INPUT_BUS && line.number == 2));
 
         String state = fromController.structureStateKey();
         assertEquals("scc_processing.structure.formed", state);
@@ -217,7 +216,11 @@ class MultiblockStructureAndInfoTest {
             MachineTargets.wrap(controller, "direct-2", stoneName, net.minecraftforge.common.util.ForgeDirection.UP),
             "direct wrap with the registry name");
         assertNotNull(
-            MachineTargets.wrap(controller, "direct-wrap", "minecraft:stone", net.minecraftforge.common.util.ForgeDirection.NORTH),
+            MachineTargets.wrap(
+                controller,
+                "direct-wrap",
+                "minecraft:stone",
+                net.minecraftforge.common.util.ForgeDirection.NORTH),
             "direct wrap of the fake controller");
         MachineTarget directCalcId = MachineTargets.wrap(
             controller,
@@ -250,11 +253,18 @@ class MultiblockStructureAndInfoTest {
         assertNotNull(snapshot);
         assertEquals(TEST_BLOCK_NAME, snapshot.structureBlock());
         assertEquals("scc_processing.structure.formed", snapshot.structureState());
-        assertEquals(5, snapshot.structureParts().size());
-        assertFalse(snapshot.settings().repeatSame());
+        assertEquals(
+            5,
+            snapshot.structureParts()
+                .size());
+        assertFalse(
+            snapshot.settings()
+                .repeatSame());
         ProcessingSettings settings = new ProcessingSettings();
         settings.setRepeatSame(true);
-        assertTrue(settings.copy().repeatSame());
+        assertTrue(
+            settings.copy()
+                .repeatSame());
         ProcessingSettings loaded = new ProcessingSettings();
         loaded.readFromNBT(settings.writeToNBT());
         assertTrue(loaded.repeatSame());

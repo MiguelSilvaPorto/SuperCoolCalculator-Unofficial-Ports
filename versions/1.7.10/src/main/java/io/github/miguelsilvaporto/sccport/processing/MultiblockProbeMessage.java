@@ -86,7 +86,8 @@ public final class MultiblockProbeMessage implements IMessage {
                 }
                 MultiblockProbe.Result result = MultiblockProbe.resolve(world, message.x, message.y, message.z);
                 if (result == null) {
-                    return null;
+                    // An empty answer clears the number of a hatch that stood here before.
+                    result = new MultiblockProbe.Result("", 0, "");
                 }
                 int dimension = world.provider == null ? 0 : world.provider.dimensionId;
                 ProcessingNetwork.sendProbeReply(

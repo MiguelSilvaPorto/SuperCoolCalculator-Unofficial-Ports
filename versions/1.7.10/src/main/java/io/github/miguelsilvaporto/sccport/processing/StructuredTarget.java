@@ -90,12 +90,13 @@ public interface StructuredTarget extends MachineTarget {
 
         public final PartRef part;
         public final FluidKey fluid;
-        public final int perRun;
+        /** Amount for the whole round, all runs together. */
+        public final int amount;
 
-        public FluidRequest(PartRef part, FluidKey fluid, int perRun) {
+        public FluidRequest(PartRef part, FluidKey fluid, int amount) {
             this.part = part;
             this.fluid = fluid;
-            this.perRun = Math.max(0, perRun);
+            this.amount = Math.max(0, amount);
         }
     }
 
@@ -120,8 +121,7 @@ public interface StructuredTarget extends MachineTarget {
             this.ghostCircuit = ghostCircuit;
             this.busNumber = busNumber;
             this.items = items == null ? Collections.<ItemRequest>emptyList() : Collections.unmodifiableList(items);
-            this.fluids = fluids == null ? Collections.<FluidRequest>emptyList()
-                : Collections.unmodifiableList(fluids);
+            this.fluids = fluids == null ? Collections.<FluidRequest>emptyList() : Collections.unmodifiableList(fluids);
         }
 
         public static RoundPlan refused(String reason, boolean structural) {
@@ -170,8 +170,8 @@ public interface StructuredTarget extends MachineTarget {
         public final boolean tool;
         public long amount;
 
-        public LedgerEntry(MultiblockStructure.Role role, int number, int x, int y, int z, ItemKey item,
-            FluidKey fluid, boolean tool, long amount) {
+        public LedgerEntry(MultiblockStructure.Role role, int number, int x, int y, int z, ItemKey item, FluidKey fluid,
+            boolean tool, long amount) {
             this.role = role;
             this.number = number;
             this.x = x;
@@ -206,6 +206,46 @@ public interface StructuredTarget extends MachineTarget {
         }
     }
 
+    /** What is known about the place where a ledger entry lies. */
+    enum Presence {
+        /** The bus, hatch or controller is there and can be looked into. */
+        HERE,
+        /** Its chunk is not loaded or its place is not known now: the entry must be kept. */
+        UNKNOWN,
+        /** The block is gone, its content dropped with it: nothing can be taken any more. */
+        GONE
+    }
+
+    /** Whether the part of this entry can be looked into now. Works without a formed structure. */
+    Presence ledgerPresence(LedgerEntry entry);
+
+    /** True when a chunk reload put another tile entity object in the place of this machine. */
+    boolean replaced();
+
+    /** True when the controller and all its parts are in loaded chunks. */
+    boolean fullyLoaded();
+
+    /** Recipe types this machine runs now or after a change of its mode, the present one first. */
+    List<String> machineTypes();
+
+    /** All recipe types of any target; a plain machine has exactly one. */
+    static List<String> typesOf(MachineTarget target) {
+        if (target instanceof StructuredTarget) {
+            return ((StructuredTarget) target).machineTypes();
+        }
+        String type = target == null ? null : target.machineType();
+        return Collections.singletonList(type == null ? "" : type);
+    }
+
+    static boolean matches(TaughtRecipe recipe, MachineTarget target) {
+        for (String type : typesOf(target)) {
+            if (recipe.matchesMachine(type)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Real parallel capacity from GregTech getTrueParallel/buffer limits, at least 1. */
     int structuredParallel(TaughtRecipe recipe);
 
@@ -219,7 +259,8 @@ public interface StructuredTarget extends MachineTarget {
     /**
      * Places all chosen items/fluids into the exact parts. Returns null on success and records
      * accepted amounts in the ledger; on any failure takes back everything it placed and
-     * returns a localized reason.
+     * returns a localized reason. What cannot be taken back again stays in the ledger, so that
+     * the caller does not return it to storage as well.
      */
     String placeStructured(RoundPlan plan, List<ItemPlacement> items, List<FluidPlacement> fluids,
         StructuredLedger ledger);
@@ -247,8 +288,8 @@ public interface StructuredTarget extends MachineTarget {
         public final boolean voided;
         public final boolean crafting;
 
-        public StructureLine(MultiblockStructure.Role role, int number, int x, int y, int z, boolean usable,
-            boolean me, boolean voided, boolean crafting) {
+        public StructureLine(MultiblockStructure.Role role, int number, int x, int y, int z, boolean usable, boolean me,
+            boolean voided, boolean crafting) {
             this.role = role;
             this.number = number;
             this.x = x;

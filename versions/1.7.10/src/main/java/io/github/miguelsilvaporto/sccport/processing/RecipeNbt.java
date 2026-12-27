@@ -383,8 +383,10 @@ public final class RecipeNbt {
             tag.setString("name", name);
         }
         if (key.getTag() != null) {
-            tag.setTag("tag", key.getTag()
-                .copy());
+            tag.setTag(
+                "tag",
+                key.getTag()
+                    .copy());
         }
         return tag;
     }

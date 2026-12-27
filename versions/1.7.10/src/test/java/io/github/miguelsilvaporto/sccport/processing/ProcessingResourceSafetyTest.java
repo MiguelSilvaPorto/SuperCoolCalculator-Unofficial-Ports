@@ -224,7 +224,10 @@ class ProcessingResourceSafetyTest {
         engine.tick(Collections.singletonList(target));
         assertTrue(engine.isActive(), "a broken structure pauses instead of failing the order");
         assertEquals(ProcessingEngine.Status.WAITING_STALLED, engine.status());
-        assertTrue(engine.message().toLowerCase().contains("not_formed"));
+        assertTrue(
+            engine.message()
+                .toLowerCase()
+                .contains("not_formed"));
         assertEquals(1L, store.count(key(ingot)));
         assertEquals(1L, store.count(key(circuit)));
         assertEquals(0L, store.count(key(plate)));

@@ -212,17 +212,16 @@ public final class GregTechRecipes {
             return false;
         }
         Object name = field(map, "unlocalizedName");
-        String value = name == null ? "" : String.valueOf(name)
-            .toLowerCase(Locale.ROOT);
-        return value.contains("assemblyline") || value.contains("assline");
+        return isAssemblyLineType(name == null ? null : String.valueOf(name));
     }
 
+    /**
+     * True for the map of the two machines that read {@code RecipeAssemblyLine}. The component and
+     * circuit assembly lines have names alike, but ordinary recipe maps of their own.
+     */
     public static boolean isAssemblyLineType(String machineType) {
-        if (machineType == null) {
-            return false;
-        }
-        String lower = machineType.toLowerCase(Locale.ROOT);
-        return lower.contains("assemblyline") || lower.contains("assline");
+        return machineType != null && machineType.toLowerCase(Locale.ROOT)
+            .endsWith("gt.recipe.fakeassemblylineprocess");
     }
 
     /** All real assembly line recipes from GT's static list, with order and alternatives. */
@@ -342,11 +341,7 @@ public final class GregTechRecipes {
                 .isEmpty() ? "gregtech:gt.recipe.fakeAssemblylineProcess" : machineType.trim();
             String map = mapName == null || mapName.trim()
                 .isEmpty() ? "assemblyline" : mapName;
-            String id = "gtal:" + map
-                + ":"
-                + Integer.toHexString(System.identityHashCode(recipe))
-                + ":"
-                + outputKey;
+            String id = "gtal:" + map + ":" + Integer.toHexString(System.identityHashCode(recipe)) + ":" + outputKey;
             return new TaughtRecipe(
                 id,
                 typeKey,
@@ -406,8 +401,7 @@ public final class GregTechRecipes {
             return first == second;
         }
         if (!first.item()
-            .equals(second.item()) || first.count() != second.count()
-            || first.isTool() != second.isTool()) {
+            .equals(second.item()) || first.count() != second.count() || first.isTool() != second.isTool()) {
             return false;
         }
         List<RecipeIngredient> firstAlts = first.alternatives();
@@ -422,7 +416,8 @@ public final class GregTechRecipes {
                     secondAlts.get(i)
                         .item())
                 || firstAlts.get(i)
-                    .count() != secondAlts.get(i)
+                    .count()
+                    != secondAlts.get(i)
                         .count()) {
                 return false;
             }
@@ -792,6 +787,22 @@ public final class GregTechRecipes {
             }
         }
         return null;
+    }
+
+    static boolean setField(Object target, String name, Object value) {
+        for (Class<?> type = target.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                field.set(target, value);
+                return true;
+            } catch (NoSuchFieldException ignored) {
+                // look in the class above
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return false;
     }
 
     static boolean boolField(Object target, String name) {

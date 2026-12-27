@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -23,11 +22,9 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.Fluid;
-import net.minecraftforge.fluids.FluidStack;
 
 import org.junit.jupiter.api.Test;
 
-import gregtech.test.FakeHatchless;
 import gregtech.test.FakeHatchless.FakeMTEBrickedBlastFurnace;
 import gregtech.test.FakeHatchless.FakeMTECokeOven;
 import gregtech.test.FakeHatchless.FakeTileBlastFurnace;
@@ -58,9 +55,9 @@ class MultiblockEngineTest {
         return FluidKey.of(fluid, null);
     }
 
-    private static TaughtRecipe recipe(String id, String type, Item out, int outCount, List<RecipeIngredient> ingredients,
-        List<RecipeFluid> fluidIn, List<RecipeFluid> fluidOut, ItemKey circuit, ItemKey special, int eut,
-        int specialValue) {
+    private static TaughtRecipe recipe(String id, String type, Item out, int outCount,
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIn, List<RecipeFluid> fluidOut, ItemKey circuit,
+        ItemKey special, int eut, int specialValue) {
         return new TaughtRecipe(
             id,
             type,
@@ -364,8 +361,16 @@ class MultiblockEngineTest {
         assertTrue(engine.start(recipe, 1));
         engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status(), engine.message());
-        assertEquals(key(shape), ItemKey.of(s.input().getStackInSlot(0)));
-        assertEquals(key(ingot), ItemKey.of(s.input().getStackInSlot(1)));
+        assertEquals(
+            key(shape),
+            ItemKey.of(
+                s.input()
+                    .getStackInSlot(0)));
+        assertEquals(
+            key(ingot),
+            ItemKey.of(
+                s.input()
+                    .getStackInSlot(1)));
         assertEquals(0L, store.count(key(shape)));
         assertEquals(0L, store.count(key(ingot)));
         assertTrue(engine.cancel());
@@ -374,7 +379,9 @@ class MultiblockEngineTest {
         assertEquals(1L, store.count(key(shape)));
         assertEquals(1L, store.count(key(ingot)));
         assertTrue(countNonZero(s.input()) == 0, "cancelling takes tools and inputs back out of the bus");
-        assertTrue(engine.pendingItems().isEmpty());
+        assertTrue(
+            engine.pendingItems()
+                .isEmpty());
     }
 
     @Test
@@ -410,15 +417,23 @@ class MultiblockEngineTest {
         assertTrue(engine.start(recipe, 1));
         engine.tick(Collections.singletonList(target));
         assertTrue(engine.isActive());
-        assertTrue(engine.message().contains("no_input_bus_room"), engine.message());
+        assertTrue(
+            engine.message()
+                .contains("no_input_bus_room"),
+            engine.message());
         assertEquals(1L, store.count(key(a)));
         assertEquals(1L, store.count(key(b)));
         assertEquals(0, countNonZero(s.input()));
-        assertTrue(engine.pendingItems().isEmpty());
+        assertTrue(
+            engine.pendingItems()
+                .isEmpty());
 
         // Same guarantee for the second fluid hatch failing during real placement.
         Fixture f = new Fixture();
-        f.input(new FakeBus(2)).output(new FakeBus(2)).inputHatch(new FakeHatch(8000)).inputHatch(new FakeHatch(8000))
+        f.input(new FakeBus(2))
+            .output(new FakeBus(2))
+            .inputHatch(new FakeHatch(8000))
+            .inputHatch(new FakeHatch(8000))
             .outputHatch(new FakeHatch(8000));
         Fluid water = newFluid("rollback_water");
         Fluid steam = newFluid("rollback_steam");
@@ -454,21 +469,31 @@ class MultiblockEngineTest {
         assertTrue(engine2.start(twoFluids, 1));
         engine2.tick(Collections.singletonList(target2));
         assertTrue(engine2.isActive());
-        assertTrue(engine2.message().contains("input_hatch_full"), engine2.message());
+        assertTrue(
+            engine2.message()
+                .contains("input_hatch_full"),
+            engine2.message());
         assertEquals(1L, items2.count(key(feed)));
         assertEquals(500L, fluids.getAmount(fkey(water)));
         assertEquals(500L, fluids.getAmount(fkey(steam)));
         assertEquals(0, countNonZero(f.inputBuses.get(0)));
         assertNull(f.inputHatches.get(0).fluid);
         assertNull(f.inputHatches.get(1).fluid);
-        assertTrue(engine2.pendingItems().isEmpty());
-        assertTrue(engine2.pendingFluidItems().isEmpty());
+        assertTrue(
+            engine2.pendingItems()
+                .isEmpty());
+        assertTrue(
+            engine2.pendingFluidItems()
+                .isEmpty());
     }
 
     @Test
     void multipleInputHatchesAreDistinctAndMissingOrFullHatchesRefuseBeforeTaking() {
         Fixture f = new Fixture();
-        f.input(new FakeBus(2)).output(new FakeBus(2)).inputHatch(new FakeHatch(500)).outputHatch(new FakeHatch(8000));
+        f.input(new FakeBus(2))
+            .output(new FakeBus(2))
+            .inputHatch(new FakeHatch(500))
+            .outputHatch(new FakeHatch(8000));
         Fluid water = newFluid("hatch_water");
         Fluid steam = newFluid("hatch_steam");
         Item out = item("hatch_out");
@@ -485,14 +510,21 @@ class MultiblockEngineTest {
         assertTrue(engine.start(twoInputs, 1));
         engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.FAILED_IMPOSSIBLE, engine.status());
-        assertTrue(engine.message().contains("input_hatch_missing"), engine.message());
+        assertTrue(
+            engine.message()
+                .contains("input_hatch_missing"),
+            engine.message());
         assertEquals(500L, fluids.getAmount(fkey(water)));
         assertEquals(500L, fluids.getAmount(fkey(steam)));
 
         // A single hatch can hold neither two fluids nor a full one.
         Fixture one = new Fixture();
-        one.input(new FakeBus(2)).output(new FakeBus(2)).inputHatch(new FakeHatch(500)).outputHatch(new FakeHatch(8000));
-        one.inputHatches.get(0).setTankFluid(water, 500);
+        one.input(new FakeBus(2))
+            .output(new FakeBus(2))
+            .inputHatch(new FakeHatch(500))
+            .outputHatch(new FakeHatch(8000));
+        one.inputHatches.get(0)
+            .setTankFluid(water, 500);
         TestMultiTarget fullTarget = one.wrap("hatch-full");
         TaughtRecipe waterOnly = recipe(
             "water-only",
@@ -511,8 +543,11 @@ class MultiblockEngineTest {
         assertTrue(full.contains("input_hatch_full"), full);
         // Fresh two hatches receive water and steam in separate hatches and cancel restores both.
         Fixture two = new Fixture();
-        two.input(new FakeBus(2)).output(new FakeBus(2)).inputHatch(new FakeHatch(8000))
-            .inputHatch(new FakeHatch(8000)).outputHatch(new FakeHatch(8000));
+        two.input(new FakeBus(2))
+            .output(new FakeBus(2))
+            .inputHatch(new FakeHatch(8000))
+            .inputHatch(new FakeHatch(8000))
+            .outputHatch(new FakeHatch(8000));
         ProcessingTestSupport.TestFluidStore store2 = new ProcessingTestSupport.TestFluidStore();
         store2.put(fkey(water), 500);
         store2.put(fkey(steam), 500);
@@ -538,8 +573,12 @@ class MultiblockEngineTest {
     @Test
     void allOutputBusesAndHatchesCollectMainByproductsAndFluidsWithFilteredAndCombinedRoom() {
         Fixture f = new Fixture();
-        f.input(new FakeBus(2)).output(new FakeBus(2, false)).output(new FakeBus(2, false))
-            .inputHatch(new FakeHatch(8000)).outputHatch(new FakeHatch(8000)).outputHatch(new FakeHatch(8000));
+        f.input(new FakeBus(2))
+            .output(new FakeBus(2, false))
+            .output(new FakeBus(2, false))
+            .inputHatch(new FakeHatch(8000))
+            .outputHatch(new FakeHatch(8000))
+            .outputHatch(new FakeHatch(8000));
         Fluid other = newFluid("output_other");
         Fluid steam = newFluid("output_steam");
         Item ingot = item("out_ingot");
@@ -572,21 +611,30 @@ class MultiblockEngineTest {
         // Simulate GregTech: consume inputs, emit outputs into the two buses and the accepting hatch.
         clearNormalBus(f.input());
         f.inputHatches.get(0).fluid = null;
-        f.outputBuses.get(0).setInventorySlotContents(0, stack(plate, 2));
-        f.outputBuses.get(1).setInventorySlotContents(0, stack(slag, 1));
-        f.outputHatches.get(1).setTankFluid(steam, 600);
+        f.outputBuses.get(0)
+            .setInventorySlotContents(0, stack(plate, 2));
+        f.outputBuses.get(1)
+            .setInventorySlotContents(0, stack(slag, 1));
+        f.outputHatches.get(1)
+            .setTankFluid(steam, 600);
         engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.DONE, engine.status(), engine.message());
         assertEquals(2L, store.count(key(plate)));
         assertEquals(1L, store.count(key(slag)));
         assertEquals(600L, fluids.getAmount(fkey(steam)));
         assertEquals(0L, fluids.getAmount(fkey(water)));
-        assertTrue(engine.pendingItems().isEmpty());
-        assertTrue(engine.pendingFluidItems().isEmpty());
+        assertTrue(
+            engine.pendingItems()
+                .isEmpty());
+        assertTrue(
+            engine.pendingFluidItems()
+                .isEmpty());
 
         // Full output buses are refused before anything moves.
         Fixture full = new Fixture();
-        full.input(new FakeBus(2)).output(new FakeBus(2, false)).output(new FakeBus(2, false));
+        full.input(new FakeBus(2))
+            .output(new FakeBus(2, false))
+            .output(new FakeBus(2, false));
         FakeBus fill = full.outputBuses.get(0);
         for (int slot = 0; slot < fill.getSizeInventory(); slot++) {
             fill.setInventorySlotContents(slot, stack(item("output_filler"), 64));
@@ -604,8 +652,11 @@ class MultiblockEngineTest {
 
         // Combined room across two empty output buses: 63 in one bus + 1 in the other fits 2.
         Fixture combined = new Fixture();
-        combined.input(new FakeBus(2)).inputHatch(new FakeHatch(8000)).output(new FakeBus(3, false))
-            .output(new FakeBus(2, false)).outputHatch(new FakeHatch(8000));
+        combined.input(new FakeBus(2))
+            .inputHatch(new FakeHatch(8000))
+            .output(new FakeBus(3, false))
+            .output(new FakeBus(2, false))
+            .outputHatch(new FakeHatch(8000));
         FakeBus first = combined.outputBuses.get(0);
         first.setInventorySlotContents(0, stack(plate, 63));
         for (int slot = 1; slot < first.getSizeInventory(); slot++) {
@@ -670,24 +721,38 @@ class MultiblockEngineTest {
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status(), engine.message());
         clearNormalBus(s.input());
         s.inputHatch().fluid = null;
-        s.output().setInventorySlotContents(0, stack(plate, 1));
-        s.outputHatch().setTankFluid(steam, 600);
+        s.output()
+            .setInventorySlotContents(0, stack(plate, 1));
+        s.outputHatch()
+            .setTankFluid(steam, 600);
         store.acceptItems = false;
         store.acceptFluids = false;
         engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.STORAGE_FULL, engine.status());
         assertEquals(0L, store.count(key(plate)));
         assertEquals(0L, store.getAmount(fkey(steam)));
-        assertEquals(1L, engine.pendingItems().get(key(plate)).longValue());
-        assertEquals(600L, engine.pendingFluidItems().get(fkey(steam)).longValue());
+        assertEquals(
+            1L,
+            engine.pendingItems()
+                .get(key(plate))
+                .longValue());
+        assertEquals(
+            600L,
+            engine.pendingFluidItems()
+                .get(fkey(steam))
+                .longValue());
         store.acceptItems = true;
         store.acceptFluids = true;
         engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.DONE, engine.status(), engine.message());
         assertEquals(1L, store.count(key(plate)));
         assertEquals(600L, store.getAmount(fkey(steam)));
-        assertTrue(engine.pendingItems().isEmpty());
-        assertTrue(engine.pendingFluidItems().isEmpty());
+        assertTrue(
+            engine.pendingItems()
+                .isEmpty());
+        assertTrue(
+            engine.pendingFluidItems()
+                .isEmpty());
     }
 
     private static final class FakeDataAccessHatch {
@@ -705,7 +770,9 @@ class MultiblockEngineTest {
         for (int i = 0; i < 4; i++) {
             f.input(new FakeBus(2));
         }
-        f.output(new FakeBus(2)).inputHatch(new FakeHatch(8000)).inputHatch(new FakeHatch(8000));
+        f.output(new FakeBus(2))
+            .inputHatch(new FakeHatch(8000))
+            .inputHatch(new FakeHatch(8000));
         FakeRecipeMap map = new FakeRecipeMap("gt.recipe.fakeAssemblylineProcess");
         Item a = item("al_a");
         Item b = item("al_b");
@@ -763,7 +830,9 @@ class MultiblockEngineTest {
         for (int i = 0; i < 4; i++) {
             wrongFixture.input(new FakeBus(2));
         }
-        wrongFixture.output(new FakeBus(2)).inputHatch(new FakeHatch(8000)).inputHatch(new FakeHatch(8000));
+        wrongFixture.output(new FakeBus(2))
+            .inputHatch(new FakeHatch(8000))
+            .inputHatch(new FakeHatch(8000));
         TestMultiTarget wrongTarget = TestMultiTarget.wrap(wrongFixture.tile, "assembly-wrong", ASSEMBLY_TYPE, map);
         TaughtRecipe reordered = new TaughtRecipe(
             "assembly-wrong",
@@ -783,14 +852,18 @@ class MultiblockEngineTest {
         assertNotNull(wrongRefusal);
         assertTrue(wrongRefusal.contains("recipe_not_held"), wrongRefusal);
         wrongTarget.heldRecipes = Collections.emptyList();
-        assertTrue(wrongTarget.refusal(recipe).contains("data_stick_missing"));
+        assertTrue(
+            wrongTarget.refusal(recipe)
+                .contains("data_stick_missing"));
 
         // A data access hatch holding the recipe is accepted when no data stick is present.
         Fixture hatchFixture = new Fixture();
         for (int i = 0; i < 4; i++) {
             hatchFixture.input(new FakeBus(2));
         }
-        hatchFixture.output(new FakeBus(2)).inputHatch(new FakeHatch(8000)).inputHatch(new FakeHatch(8000));
+        hatchFixture.output(new FakeBus(2))
+            .inputHatch(new FakeHatch(8000))
+            .inputHatch(new FakeHatch(8000));
         FakeDataAccessHatch dataHatch = new FakeDataAccessHatch();
         dataHatch.recipes.add(recipe);
         hatchFixture.tile.meta.mDataAccessHatches.add(dataHatch);
@@ -812,7 +885,9 @@ class MultiblockEngineTest {
 
         // Alternatives carry their own counts; storage only has the alternative.
         Fixture altFixture = new Fixture();
-        altFixture.input(new FakeBus(2)).input(new FakeBus(2)).output(new FakeBus(2));
+        altFixture.input(new FakeBus(2))
+            .input(new FakeBus(2))
+            .output(new FakeBus(2));
         Item alt = item("al_alt");
         TaughtRecipe altRecipe = new TaughtRecipe(
             "assembly-alt",
@@ -894,7 +969,9 @@ class MultiblockEngineTest {
         assertEquals(2L, brickStore.count(key(iron)));
         assertEquals(0, countIn(bricked.entity, key(iron)));
         bricked.mMachine = false;
-        assertTrue(brickedTarget.refusal(smelt).contains("not_formed"));
+        assertTrue(
+            brickedTarget.refusal(smelt)
+                .contains("not_formed"));
         bricked.mMachine = true;
         TaughtRecipe withTool = recipe(
             "bricked-tool",
@@ -908,7 +985,9 @@ class MultiblockEngineTest {
             null,
             -1,
             0);
-        assertTrue(brickedTarget.refusal(withTool).contains("hatchless_tools"));
+        assertTrue(
+            brickedTarget.refusal(withTool)
+                .contains("hatchless_tools"));
 
         // GT coke oven: slot 0 input, slot 1 output, fluid output tank.
         FakeMTECokeOven gtOven = new FakeMTECokeOven();
@@ -977,7 +1056,9 @@ class MultiblockEngineTest {
         assertEquals(200L, rcFluids.getAmount(creosoteKey));
         assertNull(rcOven.fluid);
         rcOven.structureValid = false;
-        assertTrue(rcOvenTarget.refusal(rcCoking).contains("not_formed"));
+        assertTrue(
+            rcOvenTarget.refusal(rcCoking)
+                .contains("not_formed"));
         rcOven.structureValid = true;
 
         // Railcraft blast furnace: slot 0 input, slot 1 fuel, slot 2 output.
@@ -1020,7 +1101,9 @@ class MultiblockEngineTest {
     @Test
     void normalModeRefusesWhenNoSingleInputBusFitsAllIngredients() {
         Fixture f = new Fixture();
-        f.input(new FakeBus(1)).input(new FakeBus(1)).output(new FakeBus(2));
+        f.input(new FakeBus(1))
+            .input(new FakeBus(1))
+            .output(new FakeBus(2));
         Item a = item("nosplit_a");
         Item b = item("nosplit_b");
         Item out = item("nosplit_out");
@@ -1087,7 +1170,8 @@ class MultiblockEngineTest {
         assertEquals(3, countIn(rep.input(), key(ingot)));
         assertEquals(0L, repStore.count(key(ingot)));
         clearNormalBus(rep.input());
-        rep.output().setInventorySlotContents(0, stack(plate, 3));
+        rep.output()
+            .setInventorySlotContents(0, stack(plate, 3));
         repEngine.tick(Collections.singletonList(repTarget));
         assertEquals(ProcessingEngine.Status.DONE, repEngine.status(), repEngine.message());
         assertEquals(3L, repStore.count(key(plate)));
@@ -1118,7 +1202,8 @@ class MultiblockEngineTest {
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, modeEngine.status(), modeEngine.message());
         assertEquals(1, mode.tile().meta.machineMode, "the required machine mode is selected");
         clearNormalBus(mode.input());
-        mode.output().setInventorySlotContents(0, stack(plate, 1));
+        mode.output()
+            .setInventorySlotContents(0, stack(plate, 1));
         modeEngine.tick(Collections.singletonList(modeTarget));
         assertEquals(ProcessingEngine.Status.DONE, modeEngine.status(), modeEngine.message());
         assertEquals(0, mode.tile().meta.machineMode, "the previous machine mode is restored");
@@ -1162,11 +1247,14 @@ class MultiblockEngineTest {
             null,
             -1,
             1800);
-        String hot = heat.wrap("hot-target").refusal(hotRecipe);
+        String hot = heat.wrap("hot-target")
+            .refusal(hotRecipe);
         assertNotNull(hot);
         assertTrue(hot.contains("needs_heat"), hot);
         heat.tile().meta.heatingCapacity = 2000;
-        assertNull(heat.wrap("hot-target").refusal(hotRecipe));
+        assertNull(
+            heat.wrap("hot-target")
+                .refusal(hotRecipe));
 
         Standard clean = standard();
         clean.tile().meta.cleanroomReference = new FakeCleanroomReference(false, 100);
@@ -1182,13 +1270,19 @@ class MultiblockEngineTest {
             null,
             -1,
             -200);
-        String dirty = clean.wrap("clean-target").refusal(cleanRecipe);
+        String dirty = clean.wrap("clean-target")
+            .refusal(cleanRecipe);
         assertNotNull(dirty);
         assertTrue(dirty.contains("needs_cleanroom"), dirty);
         clean.tile().meta.cleanroomReference = new FakeCleanroomReference(true, 100);
-        assertNull(clean.wrap("clean-target").refusal(cleanRecipe));
+        assertNull(
+            clean.wrap("clean-target")
+                .refusal(cleanRecipe));
         clean.tile().meta.cleanroomReference = new FakeCleanroomReference(true, 0);
-        assertTrue(clean.wrap("clean-target").refusal(cleanRecipe).contains("needs_cleanroom"));
+        assertTrue(
+            clean.wrap("clean-target")
+                .refusal(cleanRecipe)
+                .contains("needs_cleanroom"));
 
         Standard volt = standard();
         volt.tile().meta.maxInputVoltage = 512;
@@ -1206,27 +1300,35 @@ class MultiblockEngineTest {
             null,
             2048,
             0);
-        String low = volt.wrap("volt-target").refusal(highVoltage);
+        String low = volt.wrap("volt-target")
+            .refusal(highVoltage);
         assertNotNull(low);
         assertTrue(low.contains("needs_voltage"), low);
         volt.tile().meta.maxInputEu = 4096;
-        assertNull(volt.wrap("volt-target").refusal(highVoltage));
+        assertNull(
+            volt.wrap("volt-target")
+                .refusal(highVoltage));
 
         Standard power = standard();
         power.tile().meta.storedEu = 0;
         power.tile().meta.mProgresstime = 5;
         power.tile().meta.mMaxProgresstime = 20;
         TestMultiTarget powerTarget = power.wrap("power-target");
-        assertTrue(powerTarget.stallReason(parRecipe).contains("no_power"));
+        assertTrue(
+            powerTarget.stallReason(parRecipe)
+                .contains("no_power"));
         power.tile().meta.storedEu = 500;
         assertNull(powerTarget.stallReason(parRecipe));
         // Exotic energy hatches count as energy hatches.
         Fixture exotic = new Fixture();
         exotic.tile.meta.mEnergyHatches.clear();
-        exotic.input(new FakeBus(2)).output(new FakeBus(2));
+        exotic.input(new FakeBus(2))
+            .output(new FakeBus(2));
         exotic.tile.meta.mExoticEnergyHatches.add(new Object());
         Standard exoticStandard = new Standard(exotic);
-        assertNull(exoticStandard.wrap("exotic-target").refusal(parRecipe));
+        assertNull(
+            exoticStandard.wrap("exotic-target")
+                .refusal(parRecipe));
     }
 
     public static final class FakeCleanroomReference {
@@ -1266,7 +1368,9 @@ class MultiblockEngineTest {
     @Test
     void chunkUnloadPausesAndResumesOrCancelsWithoutLosingInputsAndNbtLedgerSurvivesRestart() {
         Fixture f = new Fixture();
-        f.input(new FakeBus(2)).output(new FakeBus(2)).inputHatch(new FakeHatch(8000))
+        f.input(new FakeBus(2))
+            .output(new FakeBus(2))
+            .inputHatch(new FakeHatch(8000))
             .outputHatch(new FakeHatch(8000));
         FakeWorldMap world = FakeWorldMap.create();
         world.put(5, 6, 7, Blocks.stone, f.tile);
@@ -1285,7 +1389,10 @@ class MultiblockEngineTest {
         world.unload(5, 6, 7);
         engine.tick(Collections.singletonList(target));
         assertTrue(engine.isActive());
-        assertTrue(engine.message().contains("chunk_unloaded"), engine.message());
+        assertTrue(
+            engine.message()
+                .contains("chunk_unloaded"),
+            engine.message());
         assertEquals(1, countIn(f.inputBuses.get(0), key(ingot)));
         assertEquals(1L, store.count(key(ingot)));
         // Cancel while the chunk is unloaded waits, then returns the loaded item after reload.
@@ -1315,7 +1422,8 @@ class MultiblockEngineTest {
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, reloaded.status(), reloaded.message());
         assertEquals(1, countIn(f.inputBuses.get(0), key(ingot)));
         clearNormalBus(f.inputBuses.get(0));
-        f.outputBuses.get(0).setInventorySlotContents(0, stack(plate, 1));
+        f.outputBuses.get(0)
+            .setInventorySlotContents(0, stack(plate, 1));
         reloaded.tick(Collections.singletonList(reborn));
         assertEquals(ProcessingEngine.Status.DONE, reloaded.status(), reloaded.message());
         assertEquals(1L, store2.count(key(plate)));
@@ -1354,7 +1462,9 @@ class MultiblockEngineTest {
             int pick = iteration % recipes.length;
             TaughtRecipe recipe = recipes[pick];
             Fixture f = new Fixture();
-            f.input(new FakeBus(2)).output(new FakeBus(2)).inputHatch(new FakeHatch(8000))
+            f.input(new FakeBus(2))
+                .output(new FakeBus(2))
+                .inputHatch(new FakeHatch(8000))
                 .outputHatch(new FakeHatch(8000));
             ProcessingTestSupport.TestStore store = new ProcessingTestSupport.TestStore();
             store.put(ingot, 1);
@@ -1392,7 +1502,10 @@ class MultiblockEngineTest {
             if (random.nextBoolean()) {
                 finishRun(f, recipe, pick, ingot, plate, water, steam, tool, circuit, engine, target);
                 assertTrue(engine.isFinished(), "finish iter " + iteration);
-                assertEquals(ProcessingEngine.Status.DONE, engine.status(), "iter " + iteration + " " + engine.message());
+                assertEquals(
+                    ProcessingEngine.Status.DONE,
+                    engine.status(),
+                    "iter " + iteration + " " + engine.message());
             } else {
                 assertTrue(engine.cancel());
                 for (int tick = 0; tick < 6 && !engine.isFinished(); tick++) {
@@ -1401,15 +1514,29 @@ class MultiblockEngineTest {
                 assertTrue(engine.isFinished(), "cancel iter " + iteration + " status " + engine.status());
                 assertEquals(ProcessingEngine.Status.CANCELLED, engine.status(), "iter " + iteration);
             }
-            assertTrue(engine.pendingItems().isEmpty(), "pending items iter " + iteration);
-            assertTrue(engine.pendingFluidItems().isEmpty(), "pending fluid iter " + iteration);
+            assertTrue(
+                engine.pendingItems()
+                    .isEmpty(),
+                "pending items iter " + iteration);
+            assertTrue(
+                engine.pendingFluidItems()
+                    .isEmpty(),
+                "pending fluid iter " + iteration);
             assertEquals(initialItems, totalItems(store, f.tile), "items conserved iter " + iteration);
             assertEquals(initialFluids, totalFluid(fluids, f.tile), "fluids conserved iter " + iteration);
             assertTrue(
-                countNonZero(f.inputBuses.get(0)) == 0
-                    || pick == 2 && engine.status() == ProcessingEngine.Status.DONE,
-                "iteration " + iteration + " pick " + pick + " action " + action + " status " + engine.status()
-                    + " input=" + countNonZero(f.inputBuses.get(0)) + " output=" + countNonZero(f.outputBuses.get(0)));
+                countNonZero(f.inputBuses.get(0)) == 0 || pick == 2 && engine.status() == ProcessingEngine.Status.DONE,
+                "iteration " + iteration
+                    + " pick "
+                    + pick
+                    + " action "
+                    + action
+                    + " status "
+                    + engine.status()
+                    + " input="
+                    + countNonZero(f.inputBuses.get(0))
+                    + " output="
+                    + countNonZero(f.outputBuses.get(0)));
         }
     }
 
@@ -1417,7 +1544,10 @@ class MultiblockEngineTest {
         f.tile.meta.mMachine = false;
         engine.tick(Collections.singletonList(target));
         assertTrue(engine.isActive(), "broken structure keeps order iter " + iteration);
-        assertTrue(engine.message().contains("not_formed"), engine.message());
+        assertTrue(
+            engine.message()
+                .contains("not_formed"),
+            engine.message());
         f.tile.meta.mMachine = true;
     }
 
@@ -1427,9 +1557,11 @@ class MultiblockEngineTest {
         if (pick == 1) {
             f.inputHatches.get(0).fluid = null;
         }
-        f.outputBuses.get(0).setInventorySlotContents(0, stack(plate, 1));
+        f.outputBuses.get(0)
+            .setInventorySlotContents(0, stack(plate, 1));
         if (pick == 1) {
-            f.outputHatches.get(0).setTankFluid(steam, 500);
+            f.outputHatches.get(0)
+                .setTankFluid(steam, 500);
         }
         for (int tick = 0; tick < 4 && !engine.isFinished(); tick++) {
             engine.tick(Collections.singletonList(target));

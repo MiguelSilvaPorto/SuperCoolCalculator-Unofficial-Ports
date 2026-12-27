@@ -1645,12 +1645,14 @@ public final class ProcessingOrderJob {
     private Map<String, List<SlotInfo>> groupByType(List<SlotInfo> allSlots) {
         Map<String, List<SlotInfo>> byType = new HashMap<String, List<SlotInfo>>();
         for (SlotInfo info : allSlots) {
-            List<SlotInfo> list = byType.get(info.type);
-            if (list == null) {
-                list = new ArrayList<SlotInfo>();
-                byType.put(info.type, list);
+            for (String type : StructuredTarget.typesOf(info.target)) {
+                List<SlotInfo> list = byType.get(type);
+                if (list == null) {
+                    list = new ArrayList<SlotInfo>();
+                    byType.put(type, list);
+                }
+                list.add(info);
             }
-            list.add(info);
         }
         return byType;
     }
@@ -1840,7 +1842,7 @@ public final class ProcessingOrderJob {
 
     private boolean recipeMatches(Step step, MachineTarget target) {
         try {
-            return step.recipe != null && target != null && step.recipe.matchesMachine(target.machineType());
+            return step.recipe != null && target != null && StructuredTarget.matches(step.recipe, target);
         } catch (Throwable ignored) {
             return false;
         }

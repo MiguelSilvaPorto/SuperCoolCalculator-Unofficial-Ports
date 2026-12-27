@@ -200,8 +200,10 @@ public final class MachineRecipes {
             if (originals == null || originals.isEmpty()) {
                 return null;
             }
+            ItemKey output = ItemKey.of(recipe.getOutput());
             for (TaughtRecipe candidate : originals) {
-                if (candidate == null || !candidate.usable()) {
+                // The cheap comparison first: a map has thousands of recipes to convert.
+                if (candidate == null || !Objects.equals(candidate.output(), output) || !candidate.usable()) {
                     continue;
                 }
                 CraftRecipe converted = toCraftRecipe(candidate);
@@ -219,9 +221,7 @@ public final class MachineRecipes {
         if (first == null || second == null) {
             return false;
         }
-        if (!Objects.equals(
-            ItemKey.of(first.getOutput()),
-            ItemKey.of(second.getOutput()))
+        if (!Objects.equals(ItemKey.of(first.getOutput()), ItemKey.of(second.getOutput()))
             || first.getOutputCount() != second.getOutputCount()) {
             return false;
         }

@@ -1,8 +1,8 @@
 package gregtech.test;
 
-import net.minecraftforge.fluids.FluidStack;
-
 import java.util.List;
+
+import net.minecraftforge.fluids.FluidStack;
 
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.processing.GregTechMultiTarget;
@@ -48,8 +48,8 @@ public class TestMultiTarget extends GregTechMultiTarget {
     }
 
     @Override
-    public io.github.miguelsilvaporto.sccport.processing.StructuredTarget.RoundPlan planStructured(
-        TaughtRecipe recipe, int requestedRuns, boolean ghostCircuit,
+    public io.github.miguelsilvaporto.sccport.processing.StructuredTarget.RoundPlan planStructured(TaughtRecipe recipe,
+        int requestedRuns, boolean ghostCircuit,
         java.util.Set<io.github.miguelsilvaporto.sccport.storage.ItemKey> requiredTools) {
         io.github.miguelsilvaporto.sccport.processing.StructuredTarget.RoundPlan plan = super.planStructured(
             recipe,

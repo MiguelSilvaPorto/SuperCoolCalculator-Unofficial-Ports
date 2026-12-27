@@ -7,9 +7,7 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -255,58 +253,56 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
         return machineType;
     }
 
-    @Override
-    public boolean available() {
+    /** The tile entity in the world: the master block, or the one that carries the GregTech meta tile. */
+    private Object hostTile() {
         Object current = currentHost();
-        if (current == null) {
-            return false;
-        }
-        if (current instanceof TileEntity) {
-            TileEntity entity = (TileEntity) current;
-            if (entity.getWorldObj() != null) {
-                try {
-                    if (!entity.getWorldObj()
-                        .blockExists(entity.xCoord, entity.yCoord, entity.zCoord)) {
-                        return true;
-                    }
-                } catch (Throwable ignored) {
-                    // treat as loaded
-                }
-            }
-            try {
-                if (entity.isInvalid() && !chunkUnloaded(entity)) {
-                    return false;
-                }
-            } catch (Throwable ignored) {
-                // foreign fake
-            }
-        }
-        return inventory() != null || current != null;
+        return current instanceof TileEntity ? current : touchedTile;
     }
 
-    private static boolean chunkUnloaded(TileEntity entity) {
-        if (entity.getWorldObj() == null) {
+    private boolean chunkUnloaded() {
+        return !LiveTiles.chunkLoaded(hostTile()) || !LiveTiles.chunkLoaded(touchedTile);
+    }
+
+    @Override
+    public boolean available() {
+        Object tile = hostTile();
+        if (tile == null || inventory() == null) {
             return false;
         }
-        try {
-            return !entity.getWorldObj()
-                .blockExists(entity.xCoord, entity.yCoord, entity.zCoord);
-        } catch (Throwable ignored) {
+        return chunkUnloaded() || LiveTiles.current(tile);
+    }
+
+    @Override
+    public boolean replaced() {
+        Object tile = hostTile();
+        if (chunkUnloaded() || LiveTiles.current(tile)) {
             return false;
         }
+        HatchlessMultiblockTarget now = wrap(LiveTiles.inWorld(tile), id);
+        return now != null && now.kind == kind;
+    }
+
+    @Override
+    public boolean fullyLoaded() {
+        return !chunkUnloaded();
+    }
+
+    @Override
+    public List<String> machineTypes() {
+        return Collections.singletonList(machineType);
+    }
+
+    @Override
+    public Presence ledgerPresence(LedgerEntry entry) {
+        if (chunkUnloaded()) {
+            return Presence.UNKNOWN;
+        }
+        return LiveTiles.current(hostTile()) ? Presence.HERE : Presence.GONE;
     }
 
     @Override
     public boolean salvageAfterGone() {
-        Object current = currentHost();
-        if (current instanceof TileEntity) {
-            try {
-                return !((TileEntity) current).isInvalid();
-            } catch (Throwable ignored) {
-                return false;
-            }
-        }
-        return true;
+        return LiveTiles.current(hostTile());
     }
 
     @Override
@@ -316,6 +312,10 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
 
     @Override
     public boolean running() {
+        if (kind == Kind.RAILCRAFT_COKE_OVEN || kind == Kind.RAILCRAFT_BLAST_FURNACE) {
+            // getTotalCookTime() of an idle oven is not zero (3600 or 1), so it says nothing.
+            return progress() > 0 || Boolean.TRUE.equals(GregTechRecipes.invoke(currentHost(), "isCooking"));
+        }
         return progress() > 0 || maxProgress() > 0;
     }
 
@@ -330,8 +330,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
             return Math.max(0, value);
         }
         Object cook = GregTechRecipes.invoke(current, "getCookTime");
-        if (!(cook instanceof Number)
-            && (kind == Kind.RAILCRAFT_COKE_OVEN || kind == Kind.RAILCRAFT_BLAST_FURNACE)) {
+        if (!(cook instanceof Number) && (kind == Kind.RAILCRAFT_COKE_OVEN || kind == Kind.RAILCRAFT_BLAST_FURNACE)) {
             Object field = GregTechRecipes.field(current, "cookTime");
             if (field instanceof Number) {
                 cook = field;
@@ -410,7 +409,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
             return Localized.key("scc_processing.refusal.no_controller");
         }
         Object current = currentHost();
-        if (current instanceof TileEntity && chunkUnloaded((TileEntity) current)) {
+        if (chunkUnloaded()) {
             return Localized.key("scc_processing.refusal.chunk_unloaded");
         }
         if (!structureValid()) {
@@ -433,13 +432,14 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
 
     private String stallPrecheck(TaughtRecipe recipe) {
         if (!outputItemFits(recipe, 1)) {
-            return Localized.key(
-                "scc_processing.refusal.output_bus_full_for",
-                describeItem(recipe.output()));
+            return Localized.key("scc_processing.refusal.output_bus_full_for", describeItem(recipe.output()));
         }
         if (!outputFluidFits(recipe, 1)) {
             FluidKey key = recipe.fluidOutputs()
-                .isEmpty() ? null : recipe.fluidOutputs().get(0).fluid();
+                .isEmpty() ? null
+                    : recipe.fluidOutputs()
+                        .get(0)
+                        .fluid();
             return Localized.key("scc_processing.refusal.output_hatch_full_for", describeFluid(key));
         }
         return null;
@@ -454,7 +454,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
             return Localized.key("scc_processing.refusal.no_controller");
         }
         Object current = currentHost();
-        if (current instanceof TileEntity && chunkUnloaded((TileEntity) current)) {
+        if (chunkUnloaded()) {
             return null;
         }
         if (!structureValid()) {
@@ -482,7 +482,10 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
             .isEmpty()) {
             return Localized.key(
                 "scc_processing.refusal.no_input_hatch_for",
-                describeFluid(recipe.fluidIngredients().get(0).fluid()));
+                describeFluid(
+                    recipe.fluidIngredients()
+                        .get(0)
+                        .fluid()));
         }
         IInventory inventory = inventory();
         if (inventory == null) {
@@ -492,16 +495,21 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
         if (!inputFits(items)) {
             return Localized.key(
                 "scc_processing.refusal.input_bus_full_for",
-                describeItem(items.isEmpty() ? null : items.keySet().iterator().next()));
+                describeItem(
+                    items.isEmpty() ? null
+                        : items.keySet()
+                            .iterator()
+                            .next()));
         }
         if (!outputItemFits(recipe, runs)) {
-            return Localized.key(
-                "scc_processing.refusal.output_bus_full_for",
-                describeItem(recipe.output()));
+            return Localized.key("scc_processing.refusal.output_bus_full_for", describeItem(recipe.output()));
         }
         if (!outputFluidFits(recipe, runs)) {
             FluidKey key = recipe.fluidOutputs()
-                .isEmpty() ? null : recipe.fluidOutputs().get(0).fluid();
+                .isEmpty() ? null
+                    : recipe.fluidOutputs()
+                        .get(0)
+                        .fluid();
             return Localized.key("scc_processing.refusal.output_hatch_full_for", describeFluid(key));
         }
         return null;
@@ -537,8 +545,9 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
         }
         for (Map.Entry<ItemKey, Integer> entry : items.entrySet()) {
             ItemKey key = entry.getKey();
-            int remaining = entry.getValue() == null ? 0 : entry.getValue()
-                .intValue();
+            int remaining = entry.getValue() == null ? 0
+                : entry.getValue()
+                    .intValue();
             int max = Math.min(limit(inventory), maxStack(key));
             for (int i = 0; i < inputSlots.length && remaining > 0; i++) {
                 ItemStack current = (ItemStack) slots[i];
@@ -594,8 +603,9 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
         }
         for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
             ItemKey key = entry.getKey();
-            int remaining = entry.getValue() == null ? 0 : entry.getValue()
-                .intValue();
+            int remaining = entry.getValue() == null ? 0
+                : entry.getValue()
+                    .intValue();
             int max = Math.min(limit(inventory), maxStack(key));
             for (int i = 0; i < outputSlots.length && remaining > 0; i++) {
                 ItemStack current = (ItemStack) slots[i];
@@ -651,8 +661,9 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
         long existingAmount = 0L;
         Map<FluidKey, Integer> existing = outputFluids();
         for (Map.Entry<FluidKey, Integer> entry : existing.entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null || entry.getValue()
-                .intValue() <= 0) {
+            if (entry.getKey() == null || entry.getValue() == null
+                || entry.getValue()
+                    .intValue() <= 0) {
                 continue;
             }
             if (!entry.getKey()
@@ -697,7 +708,9 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
     }
 
     private static boolean sameFluid(FluidStack stack, FluidKey key) {
-        return stack != null && stack.getFluid() != null && key != null && stack.getFluid() == key.getFluid()
+        return stack != null && stack.getFluid() != null
+            && key != null
+            && stack.getFluid() == key.getFluid()
             && java.util.Objects.equals(stack.tag, key.getTag());
     }
 
@@ -924,14 +937,14 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
                 FluidTankInfo[] tanks = ((IFluidHandler) current).getTankInfo(ForgeDirection.UNKNOWN);
                 if (tanks != null) {
                     for (FluidTankInfo tank : tanks) {
-                        if (tank == null || tank.fluid == null || tank.fluid.getFluid() == null
+                        if (tank == null || tank.fluid == null
+                            || tank.fluid.getFluid() == null
                             || tank.fluid.amount <= 0) {
                             continue;
                         }
                         FluidKey key = FluidKey.of(tank.fluid.getFluid(), tank.fluid.tag);
                         if (key != null) {
-                            MachineTarget
-                                .addContentFluid(result, key, Math.max(0, tank.fluid.amount));
+                            MachineTarget.addContentFluid(result, key, Math.max(0, tank.fluid.amount));
                         }
                     }
                 }
@@ -1090,7 +1103,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
             return RoundPlan.refused(Localized.key("scc_processing.refusal.no_controller"), true);
         }
         Object current = currentHost();
-        if (current instanceof TileEntity && chunkUnloaded((TileEntity) current)) {
+        if (chunkUnloaded()) {
             return RoundPlan.refused(Localized.key("scc_processing.refusal.chunk_unloaded"), false);
         }
         if (!structureValid()) {
@@ -1118,8 +1131,9 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
             current);
         for (Map.Entry<ItemKey, Integer> entry : needed.entrySet()) {
             ItemKey key = entry.getKey();
-            int count = entry.getValue() == null ? 0 : entry.getValue()
-                .intValue();
+            int count = entry.getValue() == null ? 0
+                : entry.getValue()
+                    .intValue();
             if (key == null || count <= 0) {
                 continue;
             }
@@ -1128,15 +1142,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
             perRun.put(key, Integer.valueOf(count));
             requests.add(new ItemRequest(ref, false, false, acceptable, perRun));
         }
-        return new RoundPlan(
-            runs,
-            null,
-            false,
-            false,
-            false,
-            -1,
-            requests,
-            Collections.<FluidRequest>emptyList());
+        return new RoundPlan(runs, null, false, false, false, -1, requests, Collections.<FluidRequest>emptyList());
     }
 
     private static int coordinates(Object host, int axis) {
@@ -1161,36 +1167,36 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
                 }
                 int accepted = insertIngredient(placement.key, placement.amount);
                 if (accepted < placement.amount) {
-                    if (accepted > 0) {
-                        takeIngredient(placement.key, accepted);
-                    }
-                    rollback(placed);
-                    return Localized.key(
-                        "scc_processing.refusal.input_bus_full_for",
-                        describeItem(placement.key));
+                    placed.add(entry(placement.key, accepted));
+                    rollback(placed, ledger);
+                    return Localized.key("scc_processing.refusal.input_bus_full_for", describeItem(placement.key));
                 }
-                Object current = currentHost();
-                placed.add(
-                    new LedgerEntry(
-                        MultiblockStructure.Role.CONTROLLER,
-                        1,
-                        coordinates(current, 0),
-                        coordinates(current, 1),
-                        coordinates(current, 2),
-                        placement.key,
-                        null,
-                        false,
-                        accepted));
+                placed.add(entry(placement.key, accepted));
             }
         }
         ledger.entries.addAll(placed);
         return null;
     }
 
-    private void rollback(List<LedgerEntry> placed) {
+    private LedgerEntry entry(ItemKey key, int amount) {
+        Object tile = hostTile();
+        return new LedgerEntry(
+            MultiblockStructure.Role.CONTROLLER,
+            1,
+            coordinates(tile, 0),
+            coordinates(tile, 1),
+            coordinates(tile, 2),
+            key,
+            null,
+            false,
+            amount);
+    }
+
+    private void rollback(List<LedgerEntry> placed, StructuredLedger ledger) {
         for (LedgerEntry entry : placed) {
-            if (entry.item != null && entry.amount > 0) {
-                takeIngredient(entry.item, (int) Math.min(Integer.MAX_VALUE, entry.amount));
+            entry.amount -= takeLedgerItem(entry, (int) entry.amount);
+            if (entry.amount > 0) {
+                ledger.entries.add(entry);
             }
         }
     }
@@ -1290,7 +1296,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
             return "scc_processing.refusal.no_controller";
         }
         Object current = currentHost();
-        if (current instanceof TileEntity && chunkUnloaded((TileEntity) current)) {
+        if (chunkUnloaded()) {
             return "scc_processing.refusal.chunk_unloaded";
         }
         if (!structureValid()) {

@@ -51,8 +51,11 @@ public class FakeMultiTile extends TileEntity {
         }
     }
 
-    public static final class FakeMultiMeta extends InventoryBasic {
+    public static class FakeMultiMeta extends InventoryBasic {
 
+        /** Tile entity in the world, as getBaseMetaTileEntity() of GregTech. */
+        public Object tile;
+        public boolean inputSeparation;
         public final ArrayList<Object> mInputBusses = new ArrayList<Object>();
         public final ArrayList<Object> mOutputBusses = new ArrayList<Object>();
         public final ArrayList<Object> mInputHatches = new ArrayList<Object>();
@@ -87,6 +90,10 @@ public class FakeMultiTile extends TileEntity {
             super("fake_multi", false, 2);
             map = new FakeRecipeMap();
             availableRecipeMaps.add(map);
+        }
+
+        public boolean isInputSeparationEnabled() {
+            return inputSeparation;
         }
 
         public int getMachineMode() {
@@ -131,8 +138,9 @@ public class FakeMultiTile extends TileEntity {
             return maxInputAmps;
         }
 
+        /** As in GregTech, the map read now is the one of the present mode. */
         public Object getRecipeMap() {
-            return map;
+            return machineMode < availableRecipeMaps.size() ? availableRecipeMaps.get(machineMode) : map;
         }
 
         public boolean isAllowedToWork() {
@@ -152,11 +160,32 @@ public class FakeMultiTile extends TileEntity {
         }
     }
 
+    /** MTESteamMultiBlockBase: the buses and the steam hatches are in lists of its own. */
+    public static final class FakeSteamMeta extends FakeMultiMeta {
+
+        public final ArrayList<Object> mSteamInputs = new ArrayList<Object>();
+        public final ArrayList<Object> mSteamOutputs = new ArrayList<Object>();
+        public final ArrayList<Object> mSteamInputFluids = new ArrayList<Object>();
+        public int steam = 1000;
+
+        public int getTotalSteamStored() {
+            return steam;
+        }
+
+        public int getTierRecipes() {
+            return 1;
+        }
+    }
 
     public static class FakeBus extends InventoryBasic {
 
         public final ArrayList<Object> watchers = new ArrayList<Object>();
+        public Object tile;
         public ItemKey blockedKey;
+        /** Takes items but never gives them back, to test a failed taking back. */
+        public boolean keepsItems;
+        /** Lets everything pass and stores nothing. */
+        public boolean ignoresWrites;
         public boolean failWrites;
         public net.minecraft.item.ItemStack filterStack;
         private final int normalSlots;
@@ -197,7 +226,7 @@ public class FakeMultiTile extends TileEntity {
 
         @Override
         public void setInventorySlotContents(int index, net.minecraft.item.ItemStack stack) {
-            if (failWrites) {
+            if (failWrites || ignoresWrites || keepsItems && stack == null) {
                 return;
             }
             super.setInventorySlotContents(index, stack);
@@ -207,6 +236,7 @@ public class FakeMultiTile extends TileEntity {
     public static final class FakeHatch extends InventoryBasic implements IFluidHandler {
 
         public final ArrayList<Object> watchers = new ArrayList<Object>();
+        public Object tile;
         public final int capacity;
         public FluidStack fluid;
         public FluidKey lockedFluid;

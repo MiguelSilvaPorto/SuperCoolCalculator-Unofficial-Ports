@@ -46,7 +46,9 @@ Only a subset of machines override modes or parallel; the base returns the safe 
 | Large Chemical Reactor (`MTELargeChemicalReactor`) | chemical reactor recipe map | normal buses/hatches | energy, maintenance, optional cleanroom recipes (`-200`), parallel |
 | Distillation Tower (`MTEDistillationTower`), Vacuum/Freezer, Implosion Compressor, Pyrolyse Oven, Oil Cracking, etc. | their own recipe map or the single-block map | normal buses/hatches | energy, maintenance where enabled, some coil/cleanroom/mode rules |
 | `MTEIndustrial*` / `MTEProcessingArray` line | copy/aggregate single-block maps | normal buses/hatches in the controller | energy, maintenance; parallel/mode may select the underlying machine |
-| Assembly Line (`MTEAssemblyLine`) and ordered lines (`MTEAdvAssLine`, `MTEComponentAssemblyLine`, `MTEPreciseAssembler`) | `gt.recipe.fakeAssemblylineProcess` backed by static `GTRecipe$RecipeAssemblyLine.sAssemblylineRecipes` | **ordered**: input bus slot `i` corresponds to ingredient slot `i`; input hatch `j` to fluid slot `j`; one full stack per bus | data stick in controller `mInventory[1]` or a data access hatch (`MTEHatchDataAccess.getAssemblyLineRecipes()`); data access hatch, energy, maintenance, parallel/mode |
+| Assembly Line (`MTEAssemblyLine`) and Advanced Assembly Line (`ggfab.mte.MTEAdvAssLine`) | `assemblylineVisualRecipes` for display; the work is done from `GTRecipe$RecipeAssemblyLine` | **ordered**: input bus slot `i` corresponds to ingredient slot `i`; input hatch `j` to fluid slot `j`; one stack per bus | data stick in controller `mInventory[1]` or a data access hatch (`MTEHatchDataAccess.getAssemblyLineRecipes()`) |
+| Component Assembly Line, Circuit Assembly Line, Precise Assembler | ordinary recipe maps of their own | normal, any order | casing tier, imprint in the controller slot, two modes; see below |
+| Steam multiblocks (`MTESteamMultiBlockBase`) | the single block maps | normal, but buses are in `mSteamInputs`/`mSteamOutputs` | steam hatch in `mSteamInputFluids` instead of an energy hatch; recipes up to `getTierRecipes()` |
 | GregTech Coke Oven (`MTECokeOven`) | `getRecipeMap()` (coke oven map) | controller slots 0 (input)/1 (output), controller `fluid` tank (`drain(UNKNOWN, int, boolean)`, capacity 64000) | formed `mMachine`; no buses/hatches |
 | Bricked Blast Furnace (`MTEBrickedBlastFurnace`) | `getRecipeMap()` (blast furnace map) | controller `mInventory[0..2]` inputs, `mInventory[3..5]` outputs | formed `mMachine`; no energy/maintenance; no tools/circuits |
 | Railcraft Coke Oven (`mods.railcraft...TileCokeOven`) | Railcraft coke oven recipe manager | master inventory slot 0 (input), slot 1 (output), slots 2/3 liquid I/O; tank via `TankManager`, capacity 64000; `IFluidHandler` | master block / `isStructureValid()`; no energy/maintenance |
@@ -75,6 +77,231 @@ inventories/tanks for the calculator: `GregTechMultiTarget` ignores them for pla
 collection (ME/crafting and void are reported in refusals such as
 `no_input_bus_only_me`/`no_output_bus_only_me`). The Calculator never binds an AE2 network.
 
+### Which machines need an order
+
+Of all classes in the jar only `MTEAssemblyLine` and `MTEAdvAssLine` refer to
+`GTRecipe$RecipeAssemblyLine` and call `getItemConsumptionAmountArray`, which compares input bus `i`
+with ingredient `i`. `MTEComponentAssemblyLine`, `MTECircuitAssemblyLine` and `MTEPreciseAssembler`
+return an ordinary `RecipeMap` and work through `ProcessingLogic`, which does not know an order.
+The words "assembly line" in a class or map name prove nothing.
+
+### All multiblocks with a recipe map
+
+Made from the bytecode of the jar: every class below `MTEMultiBlockBase` whose `getRecipeMap()` or
+`getAvailableRecipeMaps()` names a map directly. "normal" means input buses and hatches in any order.
+The last column holds only what can be read from class structure (coils, mode change, steam, base
+class). Rules inside `checkProcessing()` of a machine (nanochip modules, purification units, fusion
+start energy, casing tiers and so on) are **not** listed; those machines may refuse items although the
+calculator found nothing missing. Machines whose map comes from somewhere else (for example the
+processing array) are missing here.
+
+| Class | Recipe maps | Input | Seen in the code |
+|---|---|---|---|
+| `MTEAdvAssLine` | `assemblylineVisualRecipes` | sequence | data stick or data access hatch |
+| `MTEAdvDistillationTower` | `distillationTowerRecipes`, `distilleryRecipes` | normal | mode change |
+| `MTEAdvEBF` | `blastFurnaceRecipes` | normal | coils |
+| `MTEAdvFusionMk4` | `fusionRecipes` | normal | - |
+| `MTEAdvFusionMk5` | `fusionRecipes` | normal | - |
+| `MTEAdvImplosionCompressor` | `implosionRecipes` | normal | - |
+| `MTEAdvImplosionCompressorLegacy` | `implosionRecipes` | normal | - |
+| `MTEAlgaePond` | `algaePondRecipes` | normal | - |
+| `MTEAlgaePondBaseLegacy` | `algaePondRecipes` | normal | - |
+| `MTEAlloyBlastSmelter` | `alloyBlastSmelterRecipes` | normal | - |
+| `MTEAmazonPackagerLegacy` | `packagerRecipes`, `unpackagerRecipes` | normal | mode change |
+| `MTEAssemblyLine` | `assemblylineVisualRecipes` | sequence | data stick or data access hatch |
+| `MTEAssemblyMatrixModule` | `nanochipAssemblyMatrixRecipes` | normal | - |
+| `MTEAutoCrafter` | `assemblerRecipes` | normal | - |
+| `MTEBECAssembler` | `condensateAssemblingRecipes` | normal | TecTech base |
+| `MTEBECGenerator` | `condensateGeneratorRecipes` | normal | TecTech base |
+| `MTEBECIONode` | `condensateAssemblingRecipes` | normal | TecTech base |
+| `MTEBeamCrafter` | `beamcrafterRecipes` | normal | - |
+| `MTEBioVat` | `bacterialVatRecipes` | normal | - |
+| `MTEBiologicalCoordinationModule` | `nanochipBiologicalCoordinator` | normal | - |
+| `MTEBlackHoleCompressor` | `compressorRecipes`, `neutroniumCompressorRecipes` | normal | - |
+| `MTEBoardProcessorModule` | `nanochipBoardProcessorRecipes` | normal | - |
+| `MTEChemicalPlant` | `chemicalPlantRecipes` | normal | coils |
+| `MTECircuitAssemblyLine` | `circuitAssemblyLineRecipes`, `circuitAssemblerRecipes` | normal | imprint in controller, mode change |
+| `MTECokeOven` | `cokeOvenRecipes` | main block | - |
+| `MTEComponentAssemblyLine` | `componentAssemblyLineRecipes` | normal | - |
+| `MTECryogenicFreezer` | `vacuumFreezerRecipes` | normal | - |
+| `MTECuttingChamberModule` | `nanochipCuttingChamber` | normal | - |
+| `MTECyclotron` | `cyclotronRecipes` | normal | - |
+| `MTEDecayWarehouse` | `isotopeDecay` | normal | mode change |
+| `MTEDieselEngineLegacy` | `dieselFuels` | normal | - |
+| `MTEDigester` | `digesterRecipes` | normal | coils |
+| `MTEDissolutionTank` | `dissolutionTankRecipes` | normal | - |
+| `MTEDistillationTower` | `distillationTowerRecipes` | normal | - |
+| `MTEElectricBlastFurnace` | `blastFurnaceRecipes` | normal | coils |
+| `MTEElectricImplosionCompressor` | `electricImplosionCompressorRecipes` | normal | - |
+| `MTEElectricImplosionCompressorLegacy` | `electricImplosionCompressorRecipes` | normal | - |
+| `MTEElementalDuplicator` | `replicatorRecipes` | normal | - |
+| `MTEEncasementWrapperModule` | `nanochipEncasementWrapper` | normal | - |
+| `MTEEndothermicFridge` | `vacuumFreezerRecipes` | normal | - |
+| `MTEEntropicProcessor` | `entropicProcessing` | normal | - |
+| `MTEEtchingArrayModule` | `nanochipEtchingArray` | normal | - |
+| `MTEExoFoundry` | `fluidSolidifierRecipes`, `foundryFakeModuleCostRecipes` | normal | - |
+| `MTEExothermicHearth` | `blastFurnaceRecipes` | normal | coils |
+| `MTEExoticModule` | `godforgeExoticMatterRecipes` | normal | TecTech base |
+| `MTEExtremeCombustionEngine` | `extremeDieselFuels` | normal | - |
+| `MTEExtremeDieselEngineLegacy` | `extremeDieselFuels` | normal | - |
+| `MTEExtremeHeatExchanger` | `extremeHeatExchangerFuels` | normal | TecTech base |
+| `MTEEyeOfHarmony` | `eyeOfHarmonyRecipes` | normal | TecTech base |
+| `MTEFluidShaper` | `fluidSolidifierRecipes` | normal | - |
+| `MTEForgeOfGods` | `godforgeFakeUpgradeCostRecipes` | normal | TecTech base |
+| `MTEFrothFlotationCell` | `flotationCellRecipes` | normal | - |
+| `MTEFrothFlotationCellLegacy` | `flotationCellRecipes` | normal | - |
+| `MTEFuelRefineFactoryLegacy` | `naquadahFuelRefineFactoryRecipes` | normal | TecTech base |
+| `MTEFusionComputer1` | `fusionRecipes` | normal | - |
+| `MTEFusionComputer2` | `fusionRecipes` | normal | - |
+| `MTEFusionComputer3` | `fusionRecipes` | normal | - |
+| `MTEHIPCompressor` | `compressorRecipes` | normal | coils |
+| `MTEImplosionCompressor` | `implosionRecipes` | normal | - |
+| `MTEIndustrialAlloySmelter` | `alloySmelterRecipes` | normal | coils |
+| `MTEIndustrialArcFurnaceLegacy` | `arcFurnaceRecipes` | normal | mode change |
+| `MTEIndustrialBendingMachine` | `benderRecipes` | normal | - |
+| `MTEIndustrialBrewery` | `brewingRecipes` | normal | - |
+| `MTEIndustrialCentrifuge` | `centrifugeNonCellRecipes` | normal | - |
+| `MTEIndustrialCentrifugeLegacy` | `centrifugeNonCellRecipes` | normal | - |
+| `MTEIndustrialChemicalBath` | `chemicalBathRecipes` | normal | - |
+| `MTEIndustrialChisel` | `industrialChiselRecipes` | normal | - |
+| `MTEIndustrialCokeOven` | `industrialCokeOvenRecipes` | normal | coils |
+| `MTEIndustrialCokeOvenLegacy` | `industrialCokeOvenRecipes` | normal | - |
+| `MTEIndustrialCompressor` | `compressorRecipes` | normal | - |
+| `MTEIndustrialCuttingMachine` | `cutterRecipes` | normal | - |
+| `MTEIndustrialCuttingMachineLegacy` | `cutterRecipes` | normal | - |
+| `MTEIndustrialDehydrator` | `vacuumFurnaceRecipes`, `chemicalDehydratorNonCellRecipes` | normal | coils, mode change |
+| `MTEIndustrialElectrolyzer` | `electrolyzerNonCellRecipes` | normal | - |
+| `MTEIndustrialElectrolyzerLegacy` | `electrolyzerNonCellRecipes` | normal | - |
+| `MTEIndustrialElectromagneticSeparator` | `polarizerRecipes`, `electroMagneticSeparatorRecipes` | normal | mode change |
+| `MTEIndustrialExtractor` | `extractorRecipes` | normal | - |
+| `MTEIndustrialExtruder` | `extruderRecipes` | normal | - |
+| `MTEIndustrialExtruderLegacy` | `extruderRecipes` | normal | - |
+| `MTEIndustrialFishingPond` | `fishPondRecipes` | normal | - |
+| `MTEIndustrialFishingPondLegacy` | `fishPondRecipes` | normal | - |
+| `MTEIndustrialFluidHeater` | `fluidHeaterRecipes` | normal | - |
+| `MTEIndustrialForgeHammer` | `hammerRecipes` | normal | - |
+| `MTEIndustrialForgeHammerLegacy` | `hammerRecipes` | normal | - |
+| `MTEIndustrialFormingPress` | `formingPressRecipes` | normal | - |
+| `MTEIndustrialLaserEngraver` | `laserEngraverRecipes` | normal | - |
+| `MTEIndustrialMacerator` | `maceratorRecipes` | normal | - |
+| `MTEIndustrialMaceratorLegacy` | `maceratorRecipes` | normal | - |
+| `MTEIndustrialMixer` | `mixerNonCellRecipes` | normal | - |
+| `MTEIndustrialMixerLegacy` | `mixerNonCellRecipes` | normal | - |
+| `MTEIndustrialMolecularTransformer` | `molecularTransformerRecipes` | normal | - |
+| `MTEIndustrialMolecularTransformerLegacy` | `molecularTransformerRecipes` | normal | - |
+| `MTEIndustrialPackager` | `packagerRecipes`, `unpackagerRecipes` | normal | mode change |
+| `MTEIndustrialPlatePressLegacy` | `formingPressRecipes`, `benderRecipes` | normal | mode change |
+| `MTEIndustrialRockBreaker` | `multiblockRockBreakerRecipes` | normal | - |
+| `MTEIndustrialRockBreakerLegacy` | `multiblockRockBreakerRecipes` | normal | - |
+| `MTEIndustrialSifter` | `sifterRecipes` | normal | - |
+| `MTEIndustrialSifterLegacy` | `sifterRecipes` | normal | - |
+| `MTEIndustrialThermalCentrifuge` | `thermalCentrifugeRecipes` | normal | coils |
+| `MTEIndustrialThermalCentrifugeLegacy` | `thermalCentrifugeRecipes` | normal | - |
+| `MTEIndustrialVacuumFreezerLegacy` | `vacuumFreezerRecipes` | normal | - |
+| `MTEIndustrialWashPlantLegacy` | `oreWasherRecipes`, `simpleWasherRecipes`, `chemicalBathRecipes` | normal | mode change |
+| `MTEIndustrialWireMill` | `wiremillRecipes` | normal | - |
+| `MTEIndustrialWireMillLegacy` | `wiremillRecipes` | normal | - |
+| `MTEIsaMill` | `millingRecipes` | normal | - |
+| `MTELargeBoilerBronze` | `largeBoilerFakeFuels` | normal | - |
+| `MTELargeBoilerBronzeLegacy` | `largeBoilerFakeFuels` | normal | - |
+| `MTELargeBoilerSteel` | `largeBoilerFakeFuels` | normal | - |
+| `MTELargeBoilerSteelLegacy` | `largeBoilerFakeFuels` | normal | - |
+| `MTELargeBoilerTitanium` | `largeBoilerFakeFuels` | normal | - |
+| `MTELargeBoilerTitaniumLegacy` | `largeBoilerFakeFuels` | normal | - |
+| `MTELargeBoilerTungstenSteel` | `largeBoilerFakeFuels` | normal | - |
+| `MTELargeBoilerTungstenSteelLegacy` | `largeBoilerFakeFuels` | normal | - |
+| `MTELargeChemicalReactor` | `multiblockChemicalReactorRecipes` | normal | coils |
+| `MTELargeCombustionEngine` | `dieselFuels` | normal | - |
+| `MTELargeFluidExtractor` | `fluidExtractionRecipes` | normal | coils |
+| `MTELargeFusionComputer1` | `fusionRecipes` | normal | TecTech base |
+| `MTELargeFusionComputer2` | `fusionRecipes` | normal | TecTech base |
+| `MTELargeFusionComputer3` | `fusionRecipes` | normal | TecTech base |
+| `MTELargeFusionComputer4` | `fusionRecipes` | normal | TecTech base |
+| `MTELargeFusionComputer5` | `fusionRecipes` | normal | TecTech base |
+| `MTELargeHadronCollider` | `largeHadronColliderRecipes` | normal | mode change |
+| `MTELargeNaquadahReactor` | `naquadahReactorFuels` | normal | TecTech base |
+| `MTELargeNeutralizationEngine` | `acidGenFuels` | normal | - |
+| `MTELargeRocketEngine` | `rocketFuels` | normal | - |
+| `MTELargeSemifluidGenerator` | `semiFluidFuels` | normal | - |
+| `MTELargeTurbineGas` | `gasTurbineFuels` | normal | - |
+| `MTELargeTurbineGasLegacy` | `gasTurbineFuels` | normal | - |
+| `MTELargeTurbinePlasma` | `plasmaFuels` | normal | - |
+| `MTELargeTurbinePlasmaLegacy` | `plasmaFuels` | normal | - |
+| `MTELargerTurbineGasLegacy` | `gasTurbineFuels` | normal | - |
+| `MTELargerTurbinePlasmaLegacy` | `plasmaFuels` | normal | - |
+| `MTELatex` | `cableRecipes` | normal | - |
+| `MTEMassFabricator` | `recyclerRecipes`, `multiblockMassFabricatorRecipes` | normal | mode change |
+| `MTEMassSolidifier` | `fluidSolidifierRecipes` | normal | - |
+| `MTEMegaAlloyBlastSmelter` | `alloyBlastSmelterRecipes` | normal | coils |
+| `MTEMegaChemicalReactor` | `multiblockChemicalReactorRecipes` | normal | - |
+| `MTEMegaDistillationTower` | `distillationTowerRecipes`, `distilleryRecipes` | normal | mode change |
+| `MTEMegaOilCracker` | `crackingRecipes` | normal | coils |
+| `MTEMoltenModule` | `godforgeMoltenRecipes` | normal | TecTech base |
+| `MTEMultiAutoclave` | `autoclaveRecipes` | normal | coils |
+| `MTEMultiCanner` | `cannerRecipes` | normal | - |
+| `MTEMultiFurnace` | `furnaceRecipes` | normal | coils |
+| `MTEMultiLathe` | `latheRecipes` | normal | - |
+| `MTEMultiNqGeneratorLegacy` | `naquadahReactorFuels` | normal | TecTech base |
+| `MTENanoForge` | `nanoForgeRecipes` | normal | - |
+| `MTENanochipAssemblyComplex` | `nanochipConversionRecipes` | normal | - |
+| `MTENaquadahFuelRefinery` | `naquadahFuelRefineFactoryRecipes` | normal | TecTech base |
+| `MTENeutronActivator` | `neutronActivatorRecipes` | normal | TecTech base |
+| `MTENeutroniumCompressor` | `neutroniumCompressorRecipes` | normal | - |
+| `MTENuclearReactor` | `liquidFluorineThoriumReactorRecipes` | normal | - |
+| `MTENuclearSaltProcessingPlant` | `nuclearSaltProcessingPlantRecipes` | normal | - |
+| `MTEOilCracker` | `crackingRecipes` | normal | coils |
+| `MTEOpticalOrganizerModule` | `nanochipOpticalOrganizer` | normal | - |
+| `MTEOreWashingPlant` | `oreWasherRecipes`, `simpleWasherRecipes` | normal | mode change |
+| `MTEPCBFactory` | `pcbFactoryRecipes` | normal | - |
+| `MTEPartProcessorModule` | `nanochipPartProcessorRecipes` | normal | - |
+| `MTEPlasmaForge` | `plasmaForgeRecipes` | normal | coils |
+| `MTEPlasmaModule` | `godforgePlasmaRecipes` | normal | TecTech base |
+| `MTEPreciseAssembler` | `preciseAssemblerRecipes`, `assemblerRecipes` | normal | mode change |
+| `MTEPurificationUnitBaryonicPerfection` | `purificationParticleExtractionRecipes` | normal | - |
+| `MTEPurificationUnitClarifier` | `purificationClarifierRecipes` | normal | - |
+| `MTEPurificationUnitDegasser` | `purificationDegasifierRecipes` | normal | - |
+| `MTEPurificationUnitFlocculation` | `purificationFlocculationRecipes` | normal | - |
+| `MTEPurificationUnitOzonation` | `purificationOzonationRecipes` | normal | - |
+| `MTEPurificationUnitPhAdjustment` | `purificationPhAdjustmentRecipes` | normal | - |
+| `MTEPurificationUnitPlasmaHeater` | `purificationPlasmaHeatingRecipes` | normal | - |
+| `MTEPurificationUnitUVTreatment` | `purificationUVTreatmentRecipes` | normal | - |
+| `MTEPyrolyseOven` | `pyrolyseRecipes` | normal | coils |
+| `MTEPyrolyseOvenLegacy` | `pyrolyseRecipes` | normal | coils |
+| `MTEQuantumComputer` | `quantumComputerFakeRecipes` | normal | TecTech base |
+| `MTEQuantumForceTransformer` | `quantumForceTransformerRecipes` | normal | - |
+| `MTERefinery` | `fissionFuelProcessingRecipes` | normal | - |
+| `MTEResearchStation` | `scannerFakeRecipes`, `researchStationFakeRecipes` | normal | TecTech base, mode change |
+| `MTESmeltingModule` | `furnaceRecipes`, `blastFurnaceRecipes` | normal | TecTech base |
+| `MTESolarFactory` | `solarFactoryRecipes` | normal | - |
+| `MTESolarTower` | `solarTowerRecipes` | normal | - |
+| `MTESourceChamber` | `sourceChamberRecipes` | normal | - |
+| `MTESpargeTower` | `spargeTowerRecipes` | normal | - |
+| `MTESpinmatron` | `centrifugeNonCellRecipes` | normal | - |
+| `MTESteamAlloySmelter` | `alloySmelterRecipes` | normal | steam hatch |
+| `MTESteamCentrifuge` | `centrifugeRecipes` | normal | steam hatch |
+| `MTESteamCompressor` | `compressorRecipes` | normal | steam hatch |
+| `MTESteamForgeHammer` | `hammerRecipes` | normal | steam hatch |
+| `MTESteamFurnaceMulti` | `furnaceRecipes`, `efrBlastingRecipes`, `efrSmokingRecipes` | normal | steam hatch |
+| `MTESteamMacerator` | `maceratorRecipes` | normal | steam hatch |
+| `MTESteamMixer` | `mixerNonCellRecipes` | normal | steam hatch |
+| `MTESteamWasher` | `simpleWasherRecipes`, `oreWasherRecipes` | normal | steam hatch, mode change |
+| `MTESuperconductorSplitterModule` | `nanochipSuperconductorSplitter` | normal | - |
+| `MTETargetChamber` | `targetChamberRecipes` | normal | - |
+| `MTEThermalBoiler` | `thermalBoilerRecipes` | normal | - |
+| `MTEThermalBoilerLegacy` | `thermalBoilerRecipes` | normal | - |
+| `MTETranscendentPlasmaMixer` | `transcendentPlasmaMixerRecipes` | normal | - |
+| `MTETreeFarm` | `treeGrowthSimulatorFakeRecipes` | normal | - |
+| `MTETreeFarmLegacy` | `treeGrowthSimulatorFakeRecipes` | normal | - |
+| `MTEUniversalChemicalFuelEngine` | `rocketFuels`, `dieselFuels`, `gasTurbineFuels` | normal | TecTech base |
+| `MTEUniversalChemicalFuelEngineLegacy` | `rocketFuels`, `dieselFuels`, `gasTurbineFuels` | normal | TecTech base |
+| `MTEVacuumFreezer` | `vacuumFreezerRecipes` | normal | - |
+| `MTEWindmill` | `maceratorRecipes` | normal | - |
+| `MTEWireTracerModule` | `nanochipWireTracer` | normal | - |
+| `MTEXLTurbineGas` | `gasTurbineFuels` | normal | - |
+| `MTEXLTurbinePlasma` | `plasmaFuels` | normal | - |
+| `TileEntityModuleManager` | `spaceProjectFakeRecipes` | normal | TecTech base |
+| `TileEntityModuleResearch` | `spaceResearchRecipes` | normal | TecTech base |
+
 ## 3. Recipe reading and validation
 
 - Normal recipes come from the controller's `RecipeMap` (or the static assembly-line list for
@@ -100,18 +327,29 @@ collection (ME/crafting and void are reported in refusals such as
 
 - The touched tile is a controller meta (`mMachine` and the list fields exist): use it
   directly.
-- The touched tile is a hatch/bus: read its `watchers` field (`MTEHatch.watchers`), plus our
-  weak per-controller/per-part cache, and look for a controller that lists that part in its
-  `mInputBusses`/`mInputHatches`/etc. Two candidates mean a shared hatch (`shared_hatch`);
-  none means an orphan (`hatch_not_attached`). Neither is ever treated as a chest/inventory.
+- The touched tile is a hatch/bus: GregTech registers the controller in `MTEHatch.watchers` of every
+  input/output bus and hatch it lists (`addIfSmartInput`), so no search is needed. Energy,
+  maintenance and data hatches have no watcher; they are found when the controller was seen before.
+  Only a controller that lists the part **now** and that the world still uses counts. Two of them mean
+  a shared hatch (`shared_hatch`), none means an orphan (`hatch_not_attached`). Neither is ever treated
+  as a chest.
 
-The cache rebuilds only when `mMachine`, `mUpdate`, `mStructureChanged`, a listed meta identity
-or a part tile identity changes. Part coordinates come from the base tile entity when present.
-Unloaded chunks are never scanned; `available()` remains true for an unloaded controller chunk
-so the engine pauses (`chunk_unloaded`) instead of failing the order. A broken formed structure
-(`mMachine == false` with the controller still present) pauses the same way and resumes when
-repaired; a removed controller ends the order without pulling from still-existing bus/hatch
-tiles (which are no longer reachable safely).
+The map is made anew when `mMachine`, `mUpdate`, `mStructureChanged`, a listed part or a part tile
+changes. It is only weakly remembered: it holds its controller, and a strong reference would keep
+unloaded worlds in memory.
+
+Two facts of the bytecode decide about lost and doubled items:
+
+- `checkStructure` calls `clearHatches()` first. While a structure is broken **all lists are empty**
+  and after the repair the numbers may differ. Ledger entries are therefore looked up by their place in
+  the world, not by role and number.
+- After a chunk reload the world has **new tile entity objects**; `isInvalid()` of the old ones stays
+  false. Putting into an old object loses the items, taking out of it doubles them. Every part is
+  compared with the object the world uses (`LiveTiles`), and an order whose machine was replaced is
+  bound to the new object exactly as after a restart.
+
+An order waits while the controller or any part is in an unloaded chunk. When the controller is
+removed the order ends; what lies in buses that still stand is taken back.
 
 ## 5. Placement, rollback and the persisted ledger
 
@@ -120,7 +358,8 @@ A structured round is planned completely before storage is touched:
 lists, including whether an ordered request must be the first stack. Placement works only on
 the planned buses/hatches; any partial failure (for example a hatch that accepted less than
 requested during the real fill) rolls back everything already placed in that round, and the
-engine returns every extracted item/fluid to storage. Nothing is ever left half-placed.
+engine returns it to storage. If a bus does not give something back, that part stays in the ledger
+and is not returned as well, so it cannot exist twice.
 
 Every placed item/fluid is recorded in `StructuredTarget.StructuredLedger` with role, 1-based
 part number, coordinates, key, tool flag and amount. The ledger is written to the engine's NBT
