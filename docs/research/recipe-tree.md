@@ -210,11 +210,17 @@ behaviour, layout, colours, interaction rules and texts from 1.7.3.
   server in overworld `WorldSavedData` (`OrderChoicesData`, data name
   `scc_unofficial_recipe_choices`), keyed by player UUID. They survive restarts and recipe cache
   rebuilds. Fixed recipes are identified by a stable recipe identity (content fingerprint, never
-  a list index). A fixed recipe whose identity disappears after a recipe cache change is removed
-  and the player receives a notice.
+  a list index). Fixed recipes are pruned lazily on the next tree, preview, max, order or choice
+  request against the exact combined recipe source used for planning (so machine recipes are
+  never dropped by a table-only cache change); a dropped recipe triggers the
+  `scc_order.choice.dropped` chat notice. Requester orders read the same per-player store by the
+  tile owner's UUID.
 - **Recipes live on the server:** the client no longer has the recipe book. It requests a tree for
-  the order, the recipes of one item in bounded pages with a per-player rate limit, and the
-  accepted items of one ingredient. Every packet and payload is validated on both sides.
+  the order, the recipes of one item in bounded pages (at most 6 cards, 36 ingredient slots and
+  64 accepted items per slot, 30 KB compressed payloads), and the accepted items of one
+  ingredient (at most 256 options). Tree, recipe and choice requests have separate per-player
+  sliding-window rate limits (12 tree/option, 6 recipe and 12 choice requests per 20 ticks). Every
+  packet and payload is validated again by codecs and client-side checks.
 - **Planner:** `CraftPlanner` gets a small extra overload taking `RecipeChoices`; existing
   overloads delegate with no choices. The only search changes are a filter of candidate recipes
   in `ensureAvailable` (fixed recipe) and a filter of accepted items in `supplyIngredient` (fixed
@@ -226,9 +232,18 @@ behaviour, layout, colours, interaction rules and texts from 1.7.3.
   is impossible / materials are missing, and missing cost-grid entries open the tree focused on
   that item). `OrderTreePanel` reproduces the 320x218 tree, colours, legend, rows, swap/variant
   buttons, tooltips, option menu, recipe picker cards and Automatic/Any accepted item choices.
-  Wheel scrolls rows by 3 (the 1.7.3 tree has no zoom/drag); Escape closes the option menu, then
-  the picker, then the tree. Only the visible rows are drawn; the client keeps the full tree as a
-  flat, lazily rebuilt row list (collapsed paths are not walked).
+  Wheel scrolls rows by 3 (the 1.7.3 tree has no zoom/drag); Escape closes the picker, then the
+  option menu, then the tree. Only the visible rows are drawn; the client keeps the full tree as a
+  flat, lazily rebuilt row list (collapsed paths are not walked). The tree and server builders are
+  bounded to 2500 nodes and depth 12; a plan with 500 crafting steps stays a flat two-level tree.
+  Differences from the 1.7.3 panel kept deliberately small: the recipe picker shows server recipes
+  one page at a time and omits machine-pin cycling, network "prefer" and recipe-viewer buttons;
+  recipe cards do not draw fluid inputs/outputs; the ingredient option menu is a compact list
+  (Automatic, Any accepted item and sorted accepted items with stock) without the original title
+  and stock/craftable wording; "Use any accepted item" is stored and marked on the tree but the
+  planner's accepted-item supply already spreads stock across all accepted kinds, so it does not
+  create a separate mixed-batch step. Picking a fixed recipe or ingredient saves immediately and
+  the answer carries the re-planned tree (there is no separate "saved - order again" notice).
 - **Tests:** the port adds headless tests for the tree model/codec/limits, recipe picker model and
   paging, ingredient choice (specific, Automatic, any accepted item), server storage with
   per-player NBT, stable identity/pruning notices, network messages validation and planner

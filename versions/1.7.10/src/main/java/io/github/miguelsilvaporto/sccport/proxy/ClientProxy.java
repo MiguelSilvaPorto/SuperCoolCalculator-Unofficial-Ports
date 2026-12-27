@@ -33,18 +33,28 @@ import io.github.miguelsilvaporto.sccport.forge.client.ForgeRenderer;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarForge;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderIngredientCodec;
+import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
+import io.github.miguelsilvaporto.sccport.order.OrderIngredientMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderRecipeCodec;
+import io.github.miguelsilvaporto.sccport.order.OrderRecipeData;
+import io.github.miguelsilvaporto.sccport.order.OrderRecipesMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderResultCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderResultData;
 import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderTreeCodec;
+import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
+import io.github.miguelsilvaporto.sccport.order.OrderTreeMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderWire;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
+import io.github.miguelsilvaporto.sccport.order.client.OrderTreeClientState;
 import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.ContainerStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
@@ -240,6 +250,54 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void handleOrderTree(final OrderTreeMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    OrderTreeData data = OrderTreeCodec.decode(message.getData(), OrderWire.REGISTRY);
+                    OrderTreeClientState.onTree(data);
+                } catch (IllegalArgumentException e) {
+                    SccPort.LOG.warn("Ignoring invalid craft tree answer", e);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void handleOrderRecipes(final OrderRecipesMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    OrderRecipeData data = OrderRecipeCodec.decode(message.getData(), OrderWire.REGISTRY);
+                    OrderTreeClientState.onRecipePage(data);
+                } catch (IllegalArgumentException e) {
+                    SccPort.LOG.warn("Ignoring invalid recipe page answer", e);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void handleOrderIngredient(final OrderIngredientMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    OrderIngredientData data = OrderIngredientCodec.decode(message.getData(), OrderWire.REGISTRY);
+                    OrderTreeClientState.onIngredientOptions(data);
+                } catch (IllegalArgumentException e) {
+                    SccPort.LOG.warn("Ignoring invalid ingredient option answer", e);
+                }
+            }
+        });
+    }
+
+    @Override
     public void handleTerminalLayout(final TerminalLayoutSyncMessage message) {
         onClientThread(new Runnable() {
 
@@ -285,6 +343,7 @@ public class ClientProxy extends CommonProxy {
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         CraftableClient.clear();
         OrderRecentClient.clear();
+        OrderTreeClientState.clear();
         RecipeProgressHud.STATE.clear();
     }
 

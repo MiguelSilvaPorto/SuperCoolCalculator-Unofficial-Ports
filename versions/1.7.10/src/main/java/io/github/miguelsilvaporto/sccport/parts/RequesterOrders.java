@@ -18,9 +18,11 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.order.OrderChoices;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -112,6 +114,7 @@ public final class RequesterOrders {
         }
         final int amount = (int) Math.min(wanted, MAX_ORDER);
         final ItemKey key = row.item;
+        final RecipeChoices choices = OrderChoices.choicesFor(world, tile.owner());
         final int token = ++row.requestId;
         row.inFlight = true;
         row.waiting = 600;
@@ -124,7 +127,16 @@ public final class RequesterOrders {
 
             @Override
             public CraftPlan run() {
-                return OrderPlanning.planCraft(key.toStack(1), amount, stock, source, fluids, FluidOption.AUTO);
+                return OrderPlanning.planCraft(
+                    key.toStack(1),
+                    amount,
+                    stock,
+                    source,
+                    fluids,
+                    FluidOption.AUTO,
+                    Collections.<ItemKey, Long>emptyMap(),
+                    Collections.<ItemKey>emptySet(),
+                    choices);
             }
         }, new OrderWorker.Done<CraftPlan>() {
 

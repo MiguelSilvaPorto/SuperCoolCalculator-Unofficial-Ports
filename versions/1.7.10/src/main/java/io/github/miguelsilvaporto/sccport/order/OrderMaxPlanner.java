@@ -14,6 +14,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -43,6 +44,12 @@ public final class OrderMaxPlanner {
 
     public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option) {
+        return evaluate(target, liveStock, source, fluids, option, RecipeChoices.NONE);
+    }
+
+    /** Largest craftable amount with the player's fixed recipe and ingredient choices. */
+    public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, RecipeChoices choices) {
         if (target == null) {
             return new Result(0, OrderKeys.REASON_FAILED);
         }
@@ -53,8 +60,18 @@ public final class OrderMaxPlanner {
         Map<ItemKey, Long> planning = OrderPlanning.planningStock(liveStock, key);
         ItemStack single = target.copy();
         single.stackSize = 1;
-        CraftPlan probe = CraftPlanner
-            .plan(single, 1L, planning, source, fluids == null ? FluidStore.empty() : fluids, option);
+        FluidStore safeFluids = fluids == null ? FluidStore.empty() : fluids;
+        CraftPlan probe = CraftPlanner.plan(
+            single,
+            1L,
+            planning,
+            source,
+            safeFluids,
+            option,
+            java.util.Collections.<ItemKey>emptyList(),
+            java.util.Collections.<ItemKey, Long>emptyMap(),
+            java.util.Collections.<ItemKey>emptySet(),
+            choices);
         if (!probe.isPossible()) {
             return new Result(0, OrderPlanData.reasonKeyFor(probe));
         }
@@ -62,8 +79,17 @@ public final class OrderMaxPlanner {
         int high = OrderLimits.MAX_AMOUNT;
         while (low < OrderLimits.MAX_AMOUNT) {
             int next = Math.min(OrderLimits.MAX_AMOUNT, low * 2);
-            CraftPlan plan = CraftPlanner
-                .plan(single, next, planning, source, fluids == null ? FluidStore.empty() : fluids, option);
+            CraftPlan plan = CraftPlanner.plan(
+                single,
+                next,
+                planning,
+                source,
+                safeFluids,
+                option,
+                java.util.Collections.<ItemKey>emptyList(),
+                java.util.Collections.<ItemKey, Long>emptyMap(),
+                java.util.Collections.<ItemKey>emptySet(),
+                choices);
             if (plan.isPossible()) {
                 low = next;
                 if (low >= OrderLimits.MAX_AMOUNT) {
@@ -76,8 +102,17 @@ public final class OrderMaxPlanner {
         }
         while (low < high) {
             int mid = low + (high - low + 1) / 2;
-            CraftPlan plan = CraftPlanner
-                .plan(single, mid, planning, source, fluids == null ? FluidStore.empty() : fluids, option);
+            CraftPlan plan = CraftPlanner.plan(
+                single,
+                mid,
+                planning,
+                source,
+                safeFluids,
+                option,
+                java.util.Collections.<ItemKey>emptyList(),
+                java.util.Collections.<ItemKey, Long>emptyMap(),
+                java.util.Collections.<ItemKey>emptySet(),
+                choices);
             if (plan.isPossible()) {
                 low = mid;
             } else {

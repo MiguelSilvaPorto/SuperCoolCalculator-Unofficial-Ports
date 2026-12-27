@@ -175,7 +175,7 @@ public final class RecipeCache implements RecipeSource {
                 byte[] payload = loaded.entryPayloads.get(key);
                 if (payload != null) {
                     try {
-                        result = RecipeCacheFile.decodeEntry(payload, itemNames);
+                        result = RecipeCacheFile.decodeEntry(payload, itemNames, key.toString());
                     } catch (Throwable e) {
                         result = null;
                     }

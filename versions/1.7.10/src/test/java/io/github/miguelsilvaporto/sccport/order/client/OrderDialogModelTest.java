@@ -66,6 +66,13 @@ class OrderDialogModelTest {
             lastItem = item;
             lastAmount = amount;
         }
+
+        @Override
+        public void openTree(ItemKey item, int amount) {
+            calls.add("tree");
+            lastItem = item;
+            lastAmount = amount;
+        }
     }
 
     private static OrderPlanData possible(ItemKey target, int amount, int nonce) {
@@ -410,6 +417,70 @@ class OrderDialogModelTest {
         assertEquals(2, model.getCostScroll(), "scroll stops at the end");
         model.mouseScrolled(gridX, gridY, 1.0D, false, false);
         assertEquals(1, model.getCostScroll());
+    }
+
+    @Test
+    void treeButtonStaysReachableForMissingMaterialsAndRefreshesThePreview() {
+        Recorder actions = new Recorder();
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 0L, 1000L, 427, 240);
+        OrderDialogModel.Button treeButton = null;
+        for (OrderDialogModel.Button button : model.getButtons()) {
+            if ("tree".equals(button.getId())) {
+                treeButton = button;
+            }
+        }
+        assertNotNull(treeButton, "the order window has the tree button");
+        assertEquals(model.getX() + model.getWidth() - 58, treeButton.getX());
+        assertEquals(model.getY() + model.getHeight() - 22, treeButton.getY());
+        assertEquals(50, treeButton.getWidth());
+        assertEquals(16, treeButton.getHeight());
+        assertTrue(model.click(treeButton.getX() + 4, treeButton.getY() + 4, 0));
+        assertEquals("tree", actions.calls.get(actions.calls.size() - 1));
+        assertEquals(key, actions.lastItem);
+        assertEquals(1, actions.lastAmount);
+
+        model.tick(1250L);
+        int nonce = actions.lastNonce;
+        model.onPlan(impossible(key, 1, nonce));
+        model.layout(427, 240);
+        assertEquals(OrderKeys.REASON_MISSING, model.getReasonKey());
+        for (OrderDialogModel.Button button : model.getButtons()) {
+            if ("tree".equals(button.getId())) {
+                treeButton = button;
+            }
+        }
+        assertNotNull(treeButton, "the tree button is still there when materials are missing");
+        actions.calls.clear();
+        model.pressButton("tree");
+        assertEquals(single("tree"), actions.calls);
+        assertEquals(1, actions.lastAmount);
+
+        model.layout(427, 240);
+        int gridX = model.getX() + 8 + 5;
+        int gridY = model.getY() + OrderDialogModel.COST_TOP + 5;
+        ItemKey missing = model.missingAt(gridX, gridY);
+        assertNotNull(missing, "a missing cost-grid cell leads to the focused tree");
+        assertEquals(
+            model.getMaterials()
+                .get(0)
+                .getItem(),
+            missing);
+        assertNull(model.missingAt(model.getX() + 2, model.getY() + 110));
+
+        actions.calls.clear();
+        model.refreshPlan();
+        model.tick(1250L);
+        assertEquals(1, actions.calls.size(), "refresh requests the preview again");
+        int planNonce = actions.lastNonce;
+        model.onPlan(possible(key, 1, planNonce));
+        assertNotNull(model.getPlan());
+        model.refreshPlan();
+        assertNull(model.getPlan());
+        assertTrue(model.canConfirm(), "confirm waits for the refreshed preview");
+        model.tick(1250L);
+        assertEquals(2, actions.calls.size());
+        assertTrue(actions.lastNonce != planNonce);
     }
 
     @Test

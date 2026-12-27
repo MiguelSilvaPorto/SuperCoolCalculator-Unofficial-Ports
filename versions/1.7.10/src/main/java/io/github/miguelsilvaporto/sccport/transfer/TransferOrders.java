@@ -15,6 +15,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.order.OrderKeys;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
@@ -55,6 +56,11 @@ public final class TransferOrders {
 
         /** True when the network has a terminal, as the original order path requires. */
         boolean hasTerminal();
+
+        /** Player fixed choices that apply to this export order; none when it has no player. */
+        default RecipeChoices choices() {
+            return RecipeChoices.NONE;
+        }
 
         /** Executes the plan on the live network on the server thread. Null means failure. */
         ExecutionResult execute(CraftPlan plan);
@@ -151,11 +157,14 @@ public final class TransferOrders {
         final int capped = Math.min(amount, MAX_ORDER);
         final Map<ItemKey, Long> stock;
         final FluidStore fluids;
+        final RecipeChoices choices;
         try {
             Map<ItemKey, Long> live = backend.stockSnapshot();
             stock = live == null ? Collections.<ItemKey, Long>emptyMap() : new LinkedHashMap<ItemKey, Long>(live);
             FluidStore liveFluids = backend.fluidSnapshot();
             fluids = liveFluids == null ? FluidStore.empty() : liveFluids;
+            RecipeChoices backendChoices = backend.choices();
+            choices = backendChoices == null ? RecipeChoices.NONE : backendChoices;
         } catch (Throwable failure) {
             markFailure(key, now);
             if (!quiet) {
@@ -170,7 +179,16 @@ public final class TransferOrders {
 
             @Override
             public CraftPlan run() {
-                return OrderPlanning.planCraft(key.toStack(1), capped, stock, source, fluids, FluidOption.AUTO);
+                return OrderPlanning.planCraft(
+                    key.toStack(1),
+                    capped,
+                    stock,
+                    source,
+                    fluids,
+                    FluidOption.AUTO,
+                    Collections.<ItemKey, Long>emptyMap(),
+                    Collections.<ItemKey>emptySet(),
+                    choices);
             }
         }, new OrderWorker.Done<CraftPlan>() {
 

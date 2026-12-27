@@ -42,6 +42,9 @@ public final class OrderDialogModel {
         void sendMax(ItemKey item, int nonce);
 
         void sendOrder(ItemKey item, int amount);
+
+        /** Opens the craft tree for the current item and amount. */
+        default void openTree(ItemKey item, int amount) {}
     }
 
     public static final class Button {
@@ -110,8 +113,8 @@ public final class OrderDialogModel {
     private OrderPlanData plan;
     private String maxErrorKey;
     private long revision;
-    private int lastScreenWidth;
-    private int lastScreenHeight;
+    private int lastScreenWidth = 427;
+    private int lastScreenHeight = 240;
 
     public OrderDialogModel(Actions actions) {
         if (actions == null) {
@@ -162,6 +165,28 @@ public final class OrderDialogModel {
 
     public long getRevision() {
         return revision;
+    }
+
+    public int getScreenWidth() {
+        return lastScreenWidth;
+    }
+
+    public int getScreenHeight() {
+        return lastScreenHeight;
+    }
+
+    /** Re-requests the preview after a fixed choice changed (the tree already re-planned on the server). */
+    public void refreshPlan() {
+        if (!open || item == null) {
+            return;
+        }
+        plan = null;
+        confirmWhenReady = false;
+        maxErrorKey = null;
+        awaitingPlanNonce = 0;
+        awaitingMaxNonce = 0;
+        planDueAt = 0L;
+        revision++;
     }
 
     public OrderPlanData getPlan() {
@@ -530,6 +555,14 @@ public final class OrderDialogModel {
             close();
             return;
         }
+        if ("tree".equals(id)) {
+            if (item == null) {
+                return;
+            }
+            int wanted = previewAmount() > 0 ? previewAmount() : orderAmount();
+            actions.openTree(item, wanted);
+            return;
+        }
         if ("max".equals(id)) {
             if (item == null) {
                 return;
@@ -713,7 +746,30 @@ public final class OrderDialogModel {
         list.add(new Button("max", startX, y + PRESET_Y, maxWidth, 25));
         list.add(new Button("confirm", x + 8, y + height - 22, 96, 16));
         list.add(new Button("cancel", x + 108, y + height - 22, 60, 16));
+        list.add(new Button("tree", x + width - 58, y + height - 22, 50, 16));
         return list;
+    }
+
+    /** Item of a missing cost-grid cell under the mouse, or null; opens the tree focused on it. */
+    public ItemKey missingAt(int mouseX, int mouseY) {
+        if (!open || !isOverCostGrid(mouseX, mouseY)) {
+            return null;
+        }
+        List<OrderPlanData.Material> materials = getMaterials();
+        if (materials.isEmpty()) {
+            return null;
+        }
+        int relX = (mouseX - (x + 8)) / COST_CELL;
+        int relY = (mouseY - (y + COST_TOP)) / COST_CELL;
+        if (relX < 0 || relX >= costCols || relY < 0 || relY >= costRows) {
+            return null;
+        }
+        int index = costScroll * costCols + relY * costCols + relX;
+        if (index < 0 || index >= materials.size()) {
+            return null;
+        }
+        OrderPlanData.Material material = materials.get(index);
+        return material.getMissing() > 0L ? material.getItem() : null;
     }
 
     public String buttonAt(int mouseX, int mouseY) {

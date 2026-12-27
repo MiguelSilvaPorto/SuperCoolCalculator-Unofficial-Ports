@@ -537,6 +537,16 @@ public final class SccGui {
         return rows == null || rows.length == 0 ? 0 : rows[0].length();
     }
 
+    /** Horizontal arrow used by recipe cards, with the head on the right. */
+    public static void arrow(int x, int centerY, int width, int color) {
+        int body = Math.max(4, width - 4);
+        rect(x, centerY - 1, x + body, centerY + 1, color);
+        for (int row = 0; row < 4; row++) {
+            int half = 4 - row;
+            rect(x + body + row, centerY - half, x + body + row + 1, centerY + half, color);
+        }
+    }
+
     /** Draws a pixel glyph in the given box and color. */
     public static void glyph(String id, int x, int y, int width, int height, int color) {
         String[] rows = glyphs().get(id);
@@ -714,6 +724,34 @@ public final class SccGui {
             map.put(
                 "flow_both",
                 new String[] { "..#..#..", ".###.##.", "#######.", "........", "#######.", ".###.##.", "..#..#..",
+                    "........" });
+            map.put(
+                "swap",
+                new String[] { ".....#..", "#######.", ".....#..", "........", "..#.....", ".#######", "..#.....",
+                    "........" });
+            map.put(
+                "list",
+                new String[] { "........", "##.#####", "........", "##.#####", "........", "##.#####", "........",
+                    "........" });
+            map.put(
+                "refresh",
+                new String[] { "..####..", ".##..##.", ".#....#.", "........", "........", ".#....#.", ".##..##.",
+                    "..####.." });
+            map.put(
+                "gear",
+                new String[] { "..#..#..", ".######.", ".##..##.", "##....##", "##....##", ".##..##.", ".######.",
+                    "..#..#.." });
+            map.put(
+                "check",
+                new String[] { "........", "......##", ".....##.", "##..##..", ".##.##..", "..###...", "...#....",
+                    "........" });
+            map.put(
+                "arrow_left",
+                new String[] { "........", "...#....", "..##....", ".#######", ".#######", "..##....", "...#....",
+                    "........" });
+            map.put(
+                "arrow_right",
+                new String[] { "........", "....#...", "....##..", "#######.", "#######.", "....##..", "....#...",
                     "........" });
             return map;
         }

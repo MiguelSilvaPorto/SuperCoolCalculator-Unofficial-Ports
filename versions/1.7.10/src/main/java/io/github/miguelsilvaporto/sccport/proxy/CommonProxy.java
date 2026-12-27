@@ -6,9 +6,12 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.forge.Forge;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderIngredientMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderRecipesMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderTreeMessage;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidNetwork;
@@ -36,6 +39,12 @@ public class CommonProxy {
     public void handleOrderCraftable(OrderCraftableMessage message) {}
 
     public void handleOrderRecent(OrderRecentMessage message) {}
+
+    public void handleOrderTree(OrderTreeMessage message) {}
+
+    public void handleOrderRecipes(OrderRecipesMessage message) {}
+
+    public void handleOrderIngredient(OrderIngredientMessage message) {}
 
     public void handleTerminalFluidList(TerminalFluidListMessage message) {}
 

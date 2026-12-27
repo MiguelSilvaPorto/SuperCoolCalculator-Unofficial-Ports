@@ -48,9 +48,10 @@ class DimensionStorageTest {
             for (Object each : node.methods) {
                 MethodNode method = (MethodNode) each;
                 for (AbstractInsnNode step = method.instructions.getFirst(); step != null; step = step.getNext()) {
-                    // the recent orders belong to a player, not to a place
+                    // the recent orders and fixed recipe choices belong to a player, not to a place
                     if (step instanceof FieldInsnNode && ((FieldInsnNode) step).name.equals("mapStorage")
-                        && !node.name.endsWith("/order/RecentOrders")) {
+                        && !node.name.endsWith("/order/RecentOrders")
+                        && !node.name.endsWith("/order/OrderChoices")) {
                         found.add(node.name + "." + method.name);
                     }
                 }

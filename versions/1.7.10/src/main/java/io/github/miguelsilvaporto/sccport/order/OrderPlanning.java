@@ -16,6 +16,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -64,6 +65,22 @@ public final class OrderPlanning {
     /** Plans with seeds and held machine tools for taught machine recipes (rules 6 and 7). */
     public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, java.util.Set<ItemKey> machineTools) {
+        return planCraft(
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            RecipeChoices.NONE);
+    }
+
+    /** Plans with the player's fixed recipe and ingredient choices. */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, java.util.Set<ItemKey> machineTools,
+        RecipeChoices choices) {
         if (target == null) {
             throw new IllegalArgumentException("target");
         }
@@ -78,7 +95,8 @@ public final class OrderPlanning {
             option,
             Collections.<ItemKey>emptyList(),
             seedStock,
-            machineTools);
+            machineTools,
+            choices);
     }
 
     /** Builds the full plan answer (with live stock amounts) for a plan request. */
@@ -100,12 +118,30 @@ public final class OrderPlanning {
     public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
         java.util.Set<ItemKey> machineTools) {
+        return planAnswer(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            RecipeChoices.NONE);
+    }
+
+    /** Plan answer that obeys the player's fixed choices and marks pinned missing plans. */
+    public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
+        java.util.Set<ItemKey> machineTools, RecipeChoices choices) {
         ItemKey targetKey = target == null ? null : ItemKey.of(target);
         Map<ItemKey, Long> live = liveStock == null ? Collections.<ItemKey, Long>emptyMap() : liveStock;
         if (target == null || targetKey == null) {
             return OrderPlanData.failed(nonce, null, amount, OrderKeys.REASON_FAILED);
         }
         Map<ItemKey, Long> planning = planningStock(live, targetKey);
+        RecipeChoices safeChoices = choices == null ? RecipeChoices.NONE : choices;
         CraftPlan plan = CraftPlanner.plan(
             target,
             amount,
@@ -115,7 +151,9 @@ public final class OrderPlanning {
             option,
             Collections.<ItemKey>emptyList(),
             seedStock,
-            machineTools);
-        return OrderPlanData.fromPlan(plan, live, planning, targetKey, amount, nonce);
+            machineTools,
+            safeChoices);
+        boolean pinned = plan != null && !plan.isPossible() && safeChoices.hasChoices();
+        return OrderPlanData.fromPlan(plan, live, planning, targetKey, amount, nonce, pinned);
     }
 }

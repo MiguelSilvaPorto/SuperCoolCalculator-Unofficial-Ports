@@ -46,6 +46,7 @@ public final class OrderDialog {
     private final OrderDialogModel.Actions actions;
     private final OrderClientState.Listener listener;
     private final List<SccButton> buttons = new ArrayList<SccButton>();
+    private final OrderTreePanel tree;
     private long builtRevision = Long.MIN_VALUE;
     private FittedDraw fitted;
 
@@ -85,8 +86,21 @@ public final class OrderDialog {
                     item,
                     amount);
             }
+
+            @Override
+            public void openTree(ItemKey item, int amount) {
+                openTreeAt(item, amount, null);
+            }
         };
         this.model = new OrderDialogModel(actions);
+        this.tree = new OrderTreePanel(terminalX, terminalY, terminalZ);
+        this.tree.onChanged(new Runnable() {
+
+            @Override
+            public void run() {
+                model.refreshPlan();
+            }
+        });
         this.listener = new OrderClientState.Listener() {
 
             @Override
@@ -107,6 +121,27 @@ public final class OrderDialog {
         return model.isOpen();
     }
 
+    public OrderTreePanel getTreePanel() {
+        return tree;
+    }
+
+    private void openTreeAt(ItemKey item, int amount, ItemKey focus) {
+        if (item == null) {
+            return;
+        }
+        model.layout(model.getScreenWidth(), model.getScreenHeight());
+        tree.open(
+            item,
+            amount,
+            model.getX(),
+            model.getY(),
+            model.getWidth(),
+            model.getHeight(),
+            model.getScreenWidth(),
+            model.getScreenHeight(),
+            focus);
+    }
+
     public void open(ItemKey item, int screenWidth, int screenHeight) {
         open(item, 0L, screenWidth, screenHeight);
     }
@@ -117,6 +152,7 @@ public final class OrderDialog {
         }
         buttons.clear();
         builtRevision = Long.MIN_VALUE;
+        tree.close();
         model.open(item, presetAmount, System.currentTimeMillis(), screenWidth, screenHeight);
         OrderClientState.setListener(listener);
     }
@@ -134,6 +170,7 @@ public final class OrderDialog {
     private void cleanupIfClosed() {
         if (!model.isOpen()) {
             OrderClientState.clearListener(listener);
+            tree.close();
             buttons.clear();
             builtRevision = Long.MIN_VALUE;
         }
@@ -144,6 +181,17 @@ public final class OrderDialog {
             return false;
         }
         model.layout(screenWidth, screenHeight);
+        if (tree.isOpen()) {
+            return tree.mouseClicked(mouseX, mouseY, button);
+        }
+        if (button == 0) {
+            ItemKey missing = model.missingAt(mouseX, mouseY);
+            if (missing != null) {
+                int wanted = model.previewAmount() > 0 ? model.previewAmount() : model.orderAmount();
+                openTreeAt(model.getItem(), wanted, missing);
+                return true;
+            }
+        }
         if (button == 0 && model.buttonAt(mouseX, mouseY) != null) {
             SccButton.clickSound();
         }
@@ -156,6 +204,9 @@ public final class OrderDialog {
         if (!model.isOpen()) {
             return false;
         }
+        if (tree.isOpen()) {
+            return tree.mouseScrolled(mouseX, mouseY, wheel);
+        }
         boolean consumed = model
             .mouseScrolled(mouseX, mouseY, wheel, GuiScreen.isShiftKeyDown(), GuiScreen.isCtrlKeyDown());
         cleanupIfClosed();
@@ -165,6 +216,9 @@ public final class OrderDialog {
     public boolean keyTyped(char typedChar, int keyCode) {
         if (!model.isOpen()) {
             return false;
+        }
+        if (tree.isOpen()) {
+            return tree.keyTyped(typedChar, keyCode);
         }
         if (keyCode == 1) {
             model.escape();
@@ -236,6 +290,10 @@ public final class OrderDialog {
 
         SccButton.renderAll(buttons, font, mouseX, mouseY);
         WindowFade.render(model.getOpenedAt(), x, y, width, height);
+        if (tree.isOpen()) {
+            tree.render(font, mouseX, mouseY, screenWidth, screenHeight);
+            return;
+        }
         drawTooltips(font, x, y, width, mouseX, mouseY, screenWidth, screenHeight);
         String cut = fitted.cutTooltipAt(mouseX, mouseY);
         if (cut != null) {
@@ -359,6 +417,10 @@ public final class OrderDialog {
         String reason = model.getReasonKey();
         if (reason != null) {
             fitted.text(I18n.format(reason), x + 8, top, width - 16, SccGui.BAD);
+        }
+        if (plan.isPinned()) {
+            fitted.wrapped(I18n.format("scc.gui.order.missing.pinned"), x + 8, top + 10, width - 16, 2, SccGui.WARN, 9);
+            return;
         }
         StringBuilder names = new StringBuilder();
         int total = 0;
@@ -548,6 +610,10 @@ public final class OrderDialog {
                     Collections.singletonList(EnumChatFormatting.GRAY + I18n.format("scc.gui.order.max.tip")));
             } else if (id.equals("confirm")) {
                 button.active(model.canConfirm() || model.isWaitingForPlan());
+            } else if (id.equals("tree")) {
+                button.glyph("list")
+                    .tipLines(
+                        Collections.singletonList(EnumChatFormatting.GRAY + I18n.format("scc.gui.order.tree.tip")));
             }
             buttons.add(button);
         }
@@ -571,6 +637,9 @@ public final class OrderDialog {
         }
         if ("cancel".equals(id)) {
             return I18n.format("scc.gui.order.cancel");
+        }
+        if ("tree".equals(id)) {
+            return "";
         }
         return "";
     }

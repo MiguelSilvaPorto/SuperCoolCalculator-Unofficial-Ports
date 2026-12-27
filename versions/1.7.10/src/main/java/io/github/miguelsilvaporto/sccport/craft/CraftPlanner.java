@@ -37,6 +37,7 @@ public final class CraftPlanner {
     private final List<ItemKey> preferred;
     private final Map<ItemKey, Long> seedStock;
     private final Set<ItemKey> machineTools;
+    private final RecipeChoices choices;
     private long visited;
     private long visitLimit = MAX_VISITED_NODES;
     /** Ingredients deeper than this are not crafted any more, only reported as missing. */
@@ -44,13 +45,14 @@ public final class CraftPlanner {
     private boolean circleIsMissing;
 
     private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred,
-        Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools) {
+        Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, RecipeChoices choices) {
         this.source = source;
         this.fluidStore = fluidStore;
         this.fluidOption = fluidOption;
         this.preferred = preferred;
         this.seedStock = seedStock;
         this.machineTools = machineTools;
+        this.choices = choices == null ? RecipeChoices.NONE : choices;
     }
 
     public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source) {
@@ -84,6 +86,27 @@ public final class CraftPlanner {
     public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
         FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
         Set<ItemKey> machineTools) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            RecipeChoices.NONE);
+    }
+
+    /**
+     * Plans with fixed player choices. A fixed recipe is the only recipe tried for its output and
+     * a fixed ingredient only accepts its chosen item; neither ever falls back silently when it
+     * cannot be used.
+     */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, RecipeChoices recipeChoices) {
         if (!ToolLogic.isValid(target)) {
             throw new IllegalArgumentException("target must be a non-empty item stack");
         }
@@ -143,7 +166,8 @@ public final class CraftPlanner {
             fluidOption == null ? FluidOption.AUTO : fluidOption,
             Collections.unmodifiableList(preferred),
             Collections.unmodifiableMap(seeds),
-            Collections.unmodifiableSet(heldTools));
+            Collections.unmodifiableSet(heldTools),
+            recipeChoices);
         CraftPlan plan = planner.run(targetKey, amount, stored);
         if (plan.getProblem() != PlanProblem.RECIPE_LOOP) {
             return plan;
@@ -353,6 +377,19 @@ public final class CraftPlanner {
             return Outcome.success(next, new Contribution());
         }
         List<CraftRecipe> recipes = source.recipesFor(key);
+        String fixedRecipeId = choices.fixedRecipe(key);
+        if (fixedRecipeId != null) {
+            CraftRecipe fixedRecipe = recipeWithId(recipes, fixedRecipeId);
+            if (fixedRecipe == null) {
+                // The fixed recipe is gone or cannot be built: say the item is missing and never
+                // quietly take another route.
+                State next = state.copy();
+                addMissingItem(next, key, shortage);
+                addProduced(next, key, shortage);
+                return Outcome.success(next, new Contribution());
+            }
+            recipes = Collections.singletonList(fixedRecipe);
+        }
         State bestState = null;
         long bestScore = Long.MAX_VALUE;
         boolean attempted = false;
@@ -517,6 +554,18 @@ public final class CraftPlanner {
         return Outcome.failure(Failure.cycle());
     }
 
+    private static CraftRecipe recipeWithId(List<CraftRecipe> recipes, String id) {
+        if (recipes == null || id == null) {
+            return null;
+        }
+        for (CraftRecipe recipe : recipes) {
+            if (recipe != null && id.equals(recipe.getId())) {
+                return recipe;
+            }
+        }
+        return null;
+    }
+
     private Outcome supplyIngredient(State state, Ingredient ingredient, long uses, int depth) {
         if (uses <= 0L) {
             return Outcome.success(state, new Contribution());
@@ -528,6 +577,25 @@ public final class CraftPlanner {
             return Outcome.failure(Failure.limit(PlanProblem.VISITED_LIMIT));
         }
         List<ItemStack> templates = ingredient.getAccepted();
+        RecipeChoices.IngredientChoice fixedIngredient = choices.fixedIngredient(ingredient);
+        if (fixedIngredient != null && fixedIngredient.isItem()) {
+            ItemStack matching = null;
+            for (ItemStack accepted : templates) {
+                if (fixedIngredient.getItem()
+                    .equals(ItemKey.of(accepted))) {
+                    matching = accepted;
+                    break;
+                }
+            }
+            if (matching == null) {
+                State next = state.copy();
+                addMissingItem(next, fixedIngredient.getItem(), uses);
+                return Outcome.success(next, new Contribution());
+            }
+            templates = Collections.singletonList(
+                fixedIngredient.getItem()
+                    .toStack(1));
+        }
         List<AnalyzedTemplate> analyzed = new ArrayList<AnalyzedTemplate>(templates.size());
         LinkedHashMap<ToolKind, List<ItemStack>> toolKinds = new LinkedHashMap<ToolKind, List<ItemStack>>();
         List<FilledTemplate> filled = new ArrayList<FilledTemplate>();
