@@ -15,6 +15,7 @@ import net.minecraft.util.EnumChatFormatting;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.SccIcons;
 
 /** Small canvas button shared by every SCC window: raised or tab, hover, alert pulse and tooltip. */
 @SideOnly(Side.CLIENT)
@@ -27,6 +28,8 @@ public final class SccButton {
     private int width;
     private int height;
     private String glyph;
+    private String icon;
+    private boolean dim;
     private boolean active = true;
     private boolean selected;
     private boolean tabStyle;
@@ -53,6 +56,20 @@ public final class SccButton {
 
     public SccButton glyph(String glyph) {
         this.glyph = glyph;
+        return this;
+    }
+
+    /** One of the coloured icons of {@link SccIcons} instead of a glyph. */
+    public SccButton icon(String icon) {
+        this.icon = icon;
+        this.dim = false;
+        return this;
+    }
+
+    /** Like {@link #icon(String)} for a switch: greyish while it is off. */
+    public SccButton icon(String icon, boolean on) {
+        this.icon = icon;
+        this.dim = !on;
         return this;
     }
 
@@ -218,7 +235,15 @@ public final class SccButton {
         if (alert && active) {
             color = SccGui.BTN_SEL_TEXT;
         }
-        if (SccGui.hasGlyph(glyph)) {
+        if (SccIcons.has(icon)) {
+            SccIcons.draw(
+                icon,
+                x,
+                y,
+                width,
+                height,
+                !active ? SccIcons.Look.DISABLED : dim ? SccIcons.Look.DIM : SccIcons.Look.NORMAL);
+        } else if (SccGui.hasGlyph(glyph)) {
             SccGui.glyph(glyph, x, y, width, height, color);
         } else if (font != null && !label.isEmpty()) {
             int textWidth = width - 4;

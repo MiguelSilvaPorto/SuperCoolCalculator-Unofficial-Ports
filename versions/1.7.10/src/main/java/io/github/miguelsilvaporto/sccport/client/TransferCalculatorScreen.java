@@ -290,7 +290,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
         listButton = rail(new SccButton("", () -> sendAction(TransferActionMessage.TOGGLE_BLACKLIST, 0, 0, 0, null)));
         craftButton = rail(new SccButton("", () -> sendAction(TransferActionMessage.TOGGLE_CRAFT, 0, 0, 0, null)));
         energyButton = rail(new SccButton("", () -> sendAction(TransferActionMessage.TOGGLE_ENERGY, 0, 0, 0, null)));
-        sidesButton = rail(new SccButton("", () -> sidesOpen = !sidesOpen).glyph("sides"));
+        sidesButton = rail(new SccButton("", () -> sidesOpen = !sidesOpen).icon("area"));
         quietButton = rail(new SccButton("", () -> sendAction(TransferActionMessage.TOGGLE_QUIET, 0, 0, 0, null)));
 
         int half = (IMAGE_W - 16 - 2) / 2;
@@ -322,15 +322,15 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
         int actionsY = guiTop + SIDE_Y + SIDE_CELL + 3;
         sideActions.add(
             new SccButton(tr("scc.gui.sides.all"), () -> sendSideAll(TransferActionMessage.CYCLE_ALL_SIDES, false))
-                .glyph("cycle")
+                .icon("cycle")
                 .bounds(actionsX, actionsY, 16, 16));
         sideActions.add(
             new SccButton(tr("scc.gui.sides.none"), () -> sendSideAll(TransferActionMessage.SIDES_OFF, false))
-                .glyph("sides_none")
+                .icon("sides_none")
                 .bounds(actionsX + 18, actionsY, 16, 16));
         sideActions.add(
             new SccButton(tr("scc.gui.sides.res.reset"), () -> sendSideAll(TransferActionMessage.SIDES_AUTO, false))
-                .glyph("wand")
+                .icon("wand")
                 .bounds(actionsX + 36, actionsY, 16, 16));
     }
 
@@ -394,7 +394,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
             .id();
         boolean hasSettings = settings != null;
 
-        modeButton.glyph(mode == 1 ? "dir_out" : mode == 2 ? "dir_both" : "dir_in");
+        modeButton.icon(mode == 1 ? "dir_out" : mode == 2 ? "dir_both" : "dir_in");
         modeButton.describe(
             tr("scc.gui.transfer.mode.title"),
             tr("scc.gui.transfer.mode." + mode),
@@ -403,21 +403,21 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
 
         int redstone = shown.redstone()
             .id();
-        redstoneButton.glyph(redstone == 1 ? "rs_high" : redstone == 2 ? "rs_low" : "rs_ignore");
+        redstoneButton.icon(redstone == 1 ? "rs_high" : redstone == 2 ? "rs_low" : "rs_ignore");
         redstoneButton.describe(
             tr("scc.gui.redstone.title"),
             tr("scc.gui.redstone.state." + redstone),
             tr("scc.gui.transfer.redstone.tip"));
         redstoneButton.active(hasSettings);
 
-        listButton.glyph(shown.importBlacklist() ? "list_black" : "list_white");
+        listButton.icon(shown.importBlacklist() ? "list_black" : "list_white");
         listButton.describe(
             tr("scc.gui.filter.title"),
             tr(shown.importBlacklist() ? "scc.gui.transfer.blacklist" : "scc.gui.transfer.whitelist"),
             tr("scc.gui.transfer.filtermode.tip"));
         listButton.active(hasSettings && mode != 1);
 
-        craftButton.glyph("craft");
+        craftButton.icon("craft", shown.craftExports());
         craftButton.selected(shown.craftExports());
         craftButton.describe(
             tr("scc.gui.transfer.autocraft.title"),
@@ -425,7 +425,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
             tr("scc.gui.transfer.autocraft.tip"));
         craftButton.active(hasSettings && mode != 0);
 
-        energyButton.glyph("energy");
+        energyButton.icon("energy", shown.energyMode());
         energyButton.selected(shown.energyMode());
         energyButton.describe(
             tr("scc.gui.transfer.energy.title"),
@@ -447,7 +447,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
         sidesButton.active(hasSettings);
 
         boolean quiet = shown.quiet();
-        quietButton.glyph(quiet ? "sound_off" : "sound");
+        quietButton.icon(quiet ? "sound_off" : "sound", !quiet);
         quietButton.selected(!quiet);
         quietButton.describe(
             tr("scc.gui.transfer.quiet.title"),
