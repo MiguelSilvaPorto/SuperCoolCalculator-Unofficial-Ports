@@ -5,6 +5,9 @@ $s = Split-Path $MyInvocation.MyCommand.Path; $v = "$Rev\versions\1.7.10"; $d = 
 foreach ($n in $Provas) {
     if (!(Test-Path "$s\$n.java")) { "$n NAO EXISTE"; $ruins += $n; continue }
     $p = "$v\src\main\java\io\github\miguelsilvaporto\sccport\prova"; if (Test-Path $p) { [IO.Directory]::Delete($p, $true) }
+    # o jogo lembra a ordenacao e os filtros da vez anterior; cada robo comeca do padrao
+    $pref = "$v\run\client\config\scc_unofficial-client.properties"; if (Test-Path $pref) { [IO.File]::Delete($pref) }
+    if ($n -eq "ProvaCliente6") { [IO.File]::WriteAllText($pref, "showCraftable=false`n") }
     $t0 = Get-Date; $o = @(& "$s\prova-cabos.ps1" -Rev $Rev -Arq $n -Classe ([regex]::Match([IO.File]::ReadAllText("$s\$n.java"),"public class (\w+)").Groups[1].Value) 2>&1 | ForEach-Object { "$_" })
     [IO.File]::WriteAllLines("$s\revisao-$n.txt", $o)
     $fim = $o | Where-Object { $_ -match '\[PROVA\] FIM' } | Select-Object -Last 1; $certos = @($o | Where-Object { $_ -match '\[PROVA\] CERTO' }).Count
