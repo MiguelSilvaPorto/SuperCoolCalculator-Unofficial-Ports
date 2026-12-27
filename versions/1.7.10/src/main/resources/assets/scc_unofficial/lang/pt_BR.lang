@@ -258,3 +258,7 @@ scc.msg.upgrade.net.halt.failed=Aprimoramento da rede interrompido depois que %s
 scc.msg.upgrade.net.halt.nocraft=Aprimoramento da rede interrompido depois que %s de %s blocos chegaram a %s: a rede não consegue fabricar %s.
 scc.msg.upgrade.net.halt.noplanner=Aprimoramento da rede interrompido depois que %s de %s blocos chegaram a %s: falta %s e ninguém pode planejá-la - a rede precisa de um terminal e de um jogador online.
 scc.msg.upgrade.net.halt.missing=Falta: %s
+scc.gui.upgrade.confirm.partcraft=%s guardadas, %s fabricáveis, faltam %s
+scc.gui.upgrade.confirm.missing=%s no armazenamento, faltam %s
+scc.gui.upgrade.confirm.craft=%s no armazenamento, %s serão fabricadas
+scc.gui.upgrade.confirm.stored=Todas as %s no armazenamento

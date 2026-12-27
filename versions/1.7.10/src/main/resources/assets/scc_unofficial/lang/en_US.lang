@@ -258,3 +258,7 @@ scc.msg.upgrade.net.halt.failed=Network upgrade stopped after %s of %s blocks re
 scc.msg.upgrade.net.halt.nocraft=Network upgrade stopped after %s of %s blocks reached %s: the network can't craft %s.
 scc.msg.upgrade.net.halt.noplanner=Network upgrade stopped after %s of %s blocks reached %s: %s is missing and nobody can plan it - the network needs a terminal and a player online.
 scc.msg.upgrade.net.halt.missing=Missing: %s
+scc.gui.upgrade.confirm.partcraft=%s stored, %s craftable, %s missing
+scc.gui.upgrade.confirm.missing=%s in storage, %s missing
+scc.gui.upgrade.confirm.craft=%s in storage, %s will be crafted
+scc.gui.upgrade.confirm.stored=All %s in storage

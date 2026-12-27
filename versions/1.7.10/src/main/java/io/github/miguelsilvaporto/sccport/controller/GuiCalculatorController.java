@@ -6,12 +6,15 @@ import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
@@ -675,12 +678,19 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             ItemStack stack = stackOf(itemId, damage);
             SccGui.slot(dx + 8, rowY + 3);
             if (stack != null) {
+                RenderHelper.enableGUIStandardItemLighting();
+                GL11.glEnable(GL12.GL_RESCALE_NORMAL);
                 itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, dx + 9, rowY + 4);
+                // an item leaves its light and depth on, which turned everything drawn later grey
+                RenderHelper.disableStandardItemLighting();
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             }
             String name = stack != null ? stack.getDisplayName()
                 : ControllerText.tr("scc.gui.upgrade.confirm.nostone", "Missing upgrade stone");
             SccGui.clipped(fontRendererObj, name, dx + 30, rowY + 3, dw - 38, SccGui.TEXT);
-            String counts = need + " needed, " + stored + " stored, " + craft + " craftable, " + missing + " missing";
+            String counts = stoneCounts(need, stored, craft, missing);
             SccGui.clipped(
                 fontRendererObj,
                 counts,
@@ -723,6 +733,30 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             priorityOpen,
             true,
             in(mouseX, mouseY, dx + 160, by, 62, 16));
+    }
+
+    private static String stoneCounts(long need, long stored, long craft, long missing) {
+        if (missing > 0L) {
+            return craft > 0L
+                ? ControllerText.tr(
+                    "scc.gui.upgrade.confirm.partcraft",
+                    "%s stored, %s craftable, %s missing",
+                    Long.valueOf(stored),
+                    Long.valueOf(craft),
+                    Long.valueOf(missing))
+                : ControllerText.tr(
+                    "scc.gui.upgrade.confirm.missing",
+                    "%s in storage, %s missing",
+                    Long.valueOf(stored),
+                    Long.valueOf(missing));
+        }
+        return craft > 0L
+            ? ControllerText.tr(
+                "scc.gui.upgrade.confirm.craft",
+                "%s in storage, %s will be crafted",
+                Long.valueOf(stored),
+                Long.valueOf(craft))
+            : ControllerText.tr("scc.gui.upgrade.confirm.stored", "All %s in storage", Long.valueOf(need));
     }
 
     private void drawPriority(TileEntityCalculatorController te, int mouseX, int mouseY) {
