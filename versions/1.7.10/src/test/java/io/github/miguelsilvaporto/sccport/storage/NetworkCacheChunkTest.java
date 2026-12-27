@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,6 +136,24 @@ class NetworkCacheChunkTest {
         NetworkView after = NetworkCache.view(world, 15, 0, 0);
         assertEquals(2, after.nodeCount(), "the loaded cable must appear after the rescan");
         assertSame(after, NetworkCache.peek(world, 16, 0, 0));
+    }
+
+    @Test
+    void invalidatingAnUnrelatedChunkOnALargeNetworkStaysLinear() {
+        FakeStorageWorld world = new FakeStorageWorld();
+        int count = 3000;
+        for (int i = 0; i < count; i++) {
+            world.cable(i, 0, 0);
+        }
+        NetworkView view = NetworkCache.view(world, 0, 0, 0);
+        assertEquals(count, view.nodeCount());
+
+        assertTimeoutPreemptively(Duration.ofMillis(400), () -> {
+            for (int i = 0; i < 30; i++) {
+                NetworkCache.invalidateChunk(world, 2000 + i, 2000 - i);
+                assertSame(view, NetworkCache.peek(world, 0, 0, 0));
+            }
+        });
     }
 
     @Test

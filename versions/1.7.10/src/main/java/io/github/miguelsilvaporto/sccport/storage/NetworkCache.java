@@ -123,14 +123,21 @@ public final class NetworkCache {
             return;
         }
         Set<NetworkView> dropped = Collections.newSetFromMap(new IdentityHashMap<NetworkView, Boolean>());
+        Set<NetworkView> touched = Collections.newSetFromMap(new IdentityHashMap<NetworkView, Boolean>());
         for (Map.Entry<NetworkView.Site, NetworkView> entry : VIEWS.entrySet()) {
             NetworkView.Site site = entry.getKey();
             if (!worldKey.equals(site.worldKey())) {
                 continue;
             }
             NetworkView view = entry.getValue();
-            boolean keyInChunk = (site.x() >> 4) == chunkX && (site.z() >> 4) == chunkZ;
-            if (!dropped.contains(view) && (keyInChunk || touchesChunk(view, chunkX, chunkZ))) {
+            if (dropped.contains(view)) {
+                continue;
+            }
+            if ((site.x() >> 4) == chunkX && (site.z() >> 4) == chunkZ) {
+                dropped.add(view);
+                continue;
+            }
+            if (touched.add(view) && touchesChunk(view, chunkX, chunkZ)) {
                 dropped.add(view);
             }
         }
