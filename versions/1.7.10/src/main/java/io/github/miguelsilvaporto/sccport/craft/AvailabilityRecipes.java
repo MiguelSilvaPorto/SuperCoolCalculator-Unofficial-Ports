@@ -6,6 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import net.minecraft.item.ItemStack;
+
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
@@ -17,9 +19,18 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 public final class AvailabilityRecipes {
 
     private final List<AvailabilityIndex> parts;
+    private final List<FluidKey> fluidKeys;
+    private final RecipeSource source;
+    private final AvailabilityChecker.Cache passCache = new AvailabilityChecker.Cache();
 
     private AvailabilityRecipes(List<AvailabilityIndex> parts) {
         this.parts = Collections.unmodifiableList(new ArrayList<AvailabilityIndex>(parts));
+        LinkedHashSet<FluidKey> fluids = new LinkedHashSet<FluidKey>();
+        for (AvailabilityIndex part : parts) {
+            fluids.addAll(part.fluidKeys());
+        }
+        this.fluidKeys = Collections.unmodifiableList(new ArrayList<FluidKey>(fluids));
+        this.source = new IndexRecipeSource(this);
     }
 
     public static AvailabilityRecipes of(AvailabilityIndex base) {
@@ -46,6 +57,21 @@ public final class AvailabilityRecipes {
 
     List<AvailabilityIndex> parts() {
         return parts;
+    }
+
+    /** Recipe source view of the combined index, used by the shared planner search rules. */
+    RecipeSource recipeSource() {
+        return source;
+    }
+
+    /** All fluid keys referenced by this graph, used to validate a pass cache. */
+    List<FluidKey> fluidKeys() {
+        return fluidKeys;
+    }
+
+    /** Default snapshot-validated verdict cache for repeated passes over this graph. */
+    AvailabilityChecker.Cache passCache() {
+        return passCache;
     }
 
     public boolean isEmpty() {
@@ -75,5 +101,49 @@ public final class AvailabilityRecipes {
             }
         }
         return Collections.unmodifiableSet(keys);
+    }
+
+    /**
+     * Exposes the already built index through {@link RecipeSource} so the availability check
+     * runs the planner's own search rules without rebuilding recipe data or touching the live
+     * source during a pass. Part order is the same as {@link #recipesFor} used to be: base
+     * crafting recipes first, then network machine recipes.
+     */
+    private static final class IndexRecipeSource implements RecipeSource {
+
+        private final AvailabilityRecipes graph;
+
+        IndexRecipeSource(AvailabilityRecipes graph) {
+            this.graph = graph;
+        }
+
+        @Override
+        public List<CraftRecipe> recipesFor(ItemKey output) {
+            List<CraftRecipe> result = new ArrayList<CraftRecipe>(2);
+            for (int p = 0; p < graph.parts.size(); p++) {
+                for (AvailabilityIndex.RecipeNode node : graph.parts.get(p)
+                    .recipesFor(output)) {
+                    result.add(node.recipe);
+                }
+            }
+            return result.isEmpty() ? Collections.<CraftRecipe>emptyList() : result;
+        }
+
+        @Override
+        public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+            List<CraftRecipe> result = new ArrayList<CraftRecipe>(2);
+            for (int p = 0; p < graph.parts.size(); p++) {
+                for (AvailabilityIndex.RecipeNode node : graph.parts.get(p)
+                    .recipesMatchingOutput(pattern)) {
+                    result.add(node.recipe);
+                }
+            }
+            return result.isEmpty() ? Collections.<CraftRecipe>emptyList() : result;
+        }
+
+        @Override
+        public boolean isReady() {
+            return true;
+        }
     }
 }

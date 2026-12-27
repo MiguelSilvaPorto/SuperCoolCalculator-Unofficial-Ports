@@ -11,8 +11,10 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -37,15 +39,18 @@ public final class AvailabilityIndex {
         /** Tool kind for generic template matching, exactly as ToolLogic.describe sees it. */
         final ToolKind matchKind;
         final FluidContainerInfo fluidInfo;
+        /** True when this stack is a non-fluid container-callback placeholder. */
+        final boolean toolStack;
         /** Empty container of a filled fluid container template, or null. */
         final StackInfo empty;
 
         private StackInfo(ItemStack stack, ToolKind toolKind, ToolKind matchKind, FluidContainerInfo fluidInfo,
-            StackInfo empty) {
+            boolean toolStack, StackInfo empty) {
             this.stack = stack;
             this.toolKind = toolKind;
             this.matchKind = matchKind;
             this.fluidInfo = fluidInfo;
+            this.toolStack = toolStack;
             this.empty = empty;
         }
 
@@ -59,6 +64,7 @@ public final class AvailabilityIndex {
             FluidContainerInfo fluidInfo = FluidContainerInfo.of(copy);
             ToolKind matchKind = ToolLogic.describe(copy);
             ToolKind kind = fluidInfo == null ? matchKind : null;
+            boolean toolStack = fluidInfo == null && matchKind == null && ToolLogic.isToolStack(copy);
             StackInfo empty = null;
             if (allowEmpty && fluidInfo != null) {
                 ItemStack emptyStack = fluidInfo.getEmptyContainer();
@@ -66,7 +72,7 @@ public final class AvailabilityIndex {
                     empty = analyze(ToolLogic.copySingle(emptyStack), false);
                 }
             }
-            return new StackInfo(copy, kind, matchKind, fluidInfo, empty);
+            return new StackInfo(copy, kind, matchKind, fluidInfo, toolStack, empty);
         }
 
         /** Same rule as {@link ToolLogic#templateMatches(ItemStack, ItemStack)} without re-asking the item. */
@@ -232,13 +238,16 @@ public final class AvailabilityIndex {
 
     interface SlotVisitor {
 
-        void visit(SlotRef ref);
+        /** Returns false to stop visiting when the pass was cancelled or ran out of budget. */
+        boolean visit(SlotRef ref);
     }
 
     private final List<RecipeNode> nodes;
     private final Map<ItemKey, List<RecipeNode>> byOutput;
+    private final Map<Item, List<RecipeNode>> byOutputItem;
     private final Map<Item, List<SlotRef>> anyDamage;
     private final Map<Item, Map<Integer, List<SlotRef>>> fixedDamage;
+    private final List<FluidKey> fluidKeys;
 
     private AvailabilityIndex(List<RecipeNode> nodes, Map<ItemKey, List<RecipeNode>> byOutput,
         Map<Item, List<SlotRef>> anyDamage, Map<Item, Map<Integer, List<SlotRef>>> fixedDamage) {
@@ -248,8 +257,53 @@ public final class AvailabilityIndex {
             copy.put(entry.getKey(), Collections.unmodifiableList(entry.getValue()));
         }
         this.byOutput = Collections.unmodifiableMap(copy);
+        IdentityHashMap<Item, List<RecipeNode>> byItem = new IdentityHashMap<Item, List<RecipeNode>>();
+        for (RecipeNode node : nodes) {
+            Item item = node.output == null ? null : node.output.getItem();
+            if (item == null) {
+                continue;
+            }
+            List<RecipeNode> list = byItem.get(item);
+            if (list == null) {
+                list = new ArrayList<RecipeNode>(2);
+                byItem.put(item, list);
+            }
+            list.add(node);
+        }
+        this.byOutputItem = byItem;
         this.anyDamage = anyDamage;
         this.fixedDamage = fixedDamage;
+        LinkedHashSet<FluidKey> fluids = new LinkedHashSet<FluidKey>();
+        for (RecipeNode node : nodes) {
+            for (FluidNeed need : node.fluidInputs) {
+                if (need.fluid != null) {
+                    fluids.add(need.fluid);
+                }
+            }
+            for (Slot slot : node.slots) {
+                for (StackInfo info : slot.templates) {
+                    collectFluids(info, fluids);
+                }
+            }
+            for (Slot slot : node.toolSlots) {
+                for (StackInfo info : slot.templates) {
+                    collectFluids(info, fluids);
+                }
+            }
+        }
+        this.fluidKeys = Collections.unmodifiableList(new ArrayList<FluidKey>(fluids));
+    }
+
+    private static void collectFluids(StackInfo info, Set<FluidKey> fluids) {
+        if (info == null) {
+            return;
+        }
+        if (info.fluidInfo != null && info.fluidInfo.getFluid() != null) {
+            fluids.add(info.fluidInfo.getFluid());
+        }
+        if (info.empty != null) {
+            collectFluids(info.empty, fluids);
+        }
     }
 
     public static AvailabilityIndex empty() {
@@ -405,6 +459,11 @@ public final class AvailabilityIndex {
         return nodes;
     }
 
+    /** Fluid keys this index can ever query in a fluid store. */
+    List<FluidKey> fluidKeys() {
+        return fluidKeys;
+    }
+
     List<RecipeNode> recipesFor(ItemKey output) {
         if (output == null) {
             return Collections.emptyList();
@@ -413,34 +472,59 @@ public final class AvailabilityIndex {
         return list == null ? Collections.<RecipeNode>emptyList() : list;
     }
 
-    void visitSlots(ItemKey key, ItemStack stack, boolean toolsOnly, SlotVisitor visitor) {
+    /**
+     * Recipes whose output matches a tool/ingredient pattern in source order, mirroring
+     * {@link RecipeSource#recipesMatchingOutput}. Used by the planner to discover concrete
+     * tool variants for a placeholder template without scanning the whole recipe list.
+     */
+    List<RecipeNode> recipesMatchingOutput(ItemStack pattern) {
+        if (pattern == null || pattern.getItem() == null) {
+            return Collections.emptyList();
+        }
+        List<RecipeNode> candidates = byOutputItem.get(pattern.getItem());
+        if (candidates == null || candidates.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<RecipeNode> result = new ArrayList<RecipeNode>(2);
+        for (int i = 0; i < candidates.size(); i++) {
+            RecipeNode node = candidates.get(i);
+            if (node.output != null && RecipeSource.patternMatches(pattern, node.output)) {
+                result.add(node);
+            }
+        }
+        return result;
+    }
+
+    boolean visitSlots(ItemKey key, ItemStack stack, boolean toolsOnly, SlotVisitor visitor) {
         if (key == null || stack == null || key.getItem() == null) {
-            return;
+            return true;
         }
         Item item = key.getItem();
         List<SlotRef> any = anyDamage.get(item);
-        if (any != null) {
-            visitList(any, stack, toolsOnly, visitor);
+        if (any != null && !visitList(any, stack, toolsOnly, visitor)) {
+            return false;
         }
         Map<Integer, List<SlotRef>> byDamage = fixedDamage.get(item);
         if (byDamage != null) {
             List<SlotRef> fixed = byDamage.get(Integer.valueOf(key.getDamage()));
-            if (fixed != null) {
-                visitList(fixed, stack, toolsOnly, visitor);
+            if (fixed != null && !visitList(fixed, stack, toolsOnly, visitor)) {
+                return false;
             }
         }
+        return true;
     }
 
-    private static void visitList(List<SlotRef> refs, ItemStack stack, boolean toolsOnly, SlotVisitor visitor) {
+    private static boolean visitList(List<SlotRef> refs, ItemStack stack, boolean toolsOnly, SlotVisitor visitor) {
         int size = refs.size();
         for (int i = 0; i < size; i++) {
             SlotRef ref = refs.get(i);
             if (toolsOnly && !ref.slot.tool) {
                 continue;
             }
-            if (ref.template.matches(stack)) {
-                visitor.visit(ref);
+            if (ref.template.matches(stack) && !visitor.visit(ref)) {
+                return false;
             }
         }
+        return true;
     }
 }
