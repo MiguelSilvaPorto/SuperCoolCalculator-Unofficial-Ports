@@ -24,6 +24,7 @@ public class ItemVaultStorage extends ItemBlock {
     public ItemVaultStorage(Block block) {
         super(block);
         setMaxDamage(0);
+        setMaxStackSize(1);
         setHasSubtypes(false);
     }
 
