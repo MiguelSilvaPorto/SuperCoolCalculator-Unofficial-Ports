@@ -3,11 +3,9 @@ package io.github.miguelsilvaporto.sccport.terminal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -495,8 +493,11 @@ class CraftingBatchTest {
             addTotal(totals, player.getStackInSlot(i));
         }
         for (Map.Entry<ItemKey, Long> entry : store.items.entrySet()) {
-            addCount(totals, entry.getKey(), entry.getValue()
-                .longValue());
+            addCount(
+                totals,
+                entry.getKey(),
+                entry.getValue()
+                    .longValue());
         }
         for (ItemStack stack : homeless) {
             addTotal(totals, stack);
@@ -545,9 +546,9 @@ class CraftingBatchTest {
         assertEquals(1, finder.matchCalls(), "the recipe is looked up once");
         assertEquals(0, finder.matchesCalls(), "same kinds every craft: no matches asked again");
         assertEquals(1, finder.resultCalls(), "the constant result is asked once");
-        assertEquals(1, network.extractCalls(), "one extract for the whole batch");
-        assertEquals(0, network.insertCalls());
-        assertEquals(0, network.countCalls() - 1, "the network count is read once");
+        assertEquals(1, network.extractCalls, "one extract for the whole batch");
+        assertEquals(0, network.insertCalls);
+        assertEquals(0, network.countCalls - 1, "the network count is read once");
         assertEquals(1, state.stack(0).stackSize);
         assertEquals(1, state.stack(1).stackSize);
         assertTrue(homeless.isEmpty());
@@ -659,12 +660,20 @@ class CraftingBatchTest {
             RecordingListener slowListener = new RecordingListener();
             List<ItemStack> batchHomeless = new ArrayList<ItemStack>();
             List<ItemStack> slowHomeless = new ArrayList<ItemStack>();
-            CraftingGridLogic
-                .clickResult(batchState, batchFinder, null, true, batchPlayer, batchStore, batchHomeless, batchListener);
+            CraftingGridLogic.clickResult(
+                batchState,
+                batchFinder,
+                null,
+                true,
+                batchPlayer,
+                batchStore,
+                batchHomeless,
+                batchListener);
             CraftingGridLogic
                 .clickResult(slowState, slowFinder, null, true, slowPlayer, slowStore, slowHomeless, slowListener);
 
-            String message = "scenario " + scenario + " rule="
+            String message = "scenario " + scenario
+                + " rule="
                 + rule.getClass()
                     .getSimpleName();
             assertEquals(snapshotGrid(slowState), snapshotGrid(batchState), message);
@@ -673,7 +682,10 @@ class CraftingBatchTest {
             assertEquals(snapshotHomeless(slowHomeless), snapshotHomeless(batchHomeless), message);
             assertEquals(slowListener.crafted, batchListener.crafted, message);
             assertEquals(slowListener.destroyed, batchListener.destroyed, message);
-            assertEquals(totals(slowState, slowPlayer, slowStore, slowHomeless), totals(batchState, batchPlayer, batchStore, batchHomeless), message);
+            assertEquals(
+                totals(slowState, slowPlayer, slowStore, slowHomeless),
+                totals(batchState, batchPlayer, batchStore, batchHomeless),
+                message);
             if (rule.repeatable() && !batchListener.crafted.isEmpty()) {
                 batches++;
             }
@@ -770,9 +782,13 @@ class CraftingBatchTest {
         MapStore fullNetwork = new MapStore();
         fullNetwork.put(stack(planks, 1), 10000L);
         TestInventory smallPlayer = new TestInventory(1);
-        ShiftCraftSession full = CraftingGridLogic
-            .startShiftCraft(fullState, finder, smallPlayer, fullNetwork, new ArrayList<ItemStack>(),
-                CraftingGridLogic.NO_LISTENER);
+        ShiftCraftSession full = CraftingGridLogic.startShiftCraft(
+            fullState,
+            finder,
+            smallPlayer,
+            fullNetwork,
+            new ArrayList<ItemStack>(),
+            CraftingGridLogic.NO_LISTENER);
         full.step(Long.MAX_VALUE);
         assertTrue(full.isDone());
         assertEquals(16, full.craftsDone());
@@ -827,8 +843,10 @@ class CraftingBatchTest {
         verticalGrid[3] = stack(stick, 1);
         CraftingGridLogic.RecipeMatch moved = first.match(verticalGrid);
         assertNotNull(moved);
-        assertEquals(toolResult, moved.result(verticalGrid)
-            .getItem());
+        assertEquals(
+            toolResult,
+            moved.result(verticalGrid)
+                .getItem());
         assertEquals(2, scans[0], "moving items in the grid changes the cached content");
 
         horizontalGrid[1] = stack(stick, 1);
@@ -837,11 +855,12 @@ class CraftingBatchTest {
 
         recipes.clear();
         recipes.add(vertical);
-        recipes.add(new net.minecraft.item.crafting.ShapedRecipes(
-            2,
-            1,
-            new ItemStack[] { stack0(planks), stack0(stick) },
-            new ItemStack(result, 9, 0)));
+        recipes.add(
+            new net.minecraft.item.crafting.ShapedRecipes(
+                2,
+                1,
+                new ItemStack[] { stack0(planks), stack0(stick) },
+                new ItemStack(result, 9, 0)));
         CraftingRecipeCache.recipesChanged();
         CraftingGridLogic.RecipeMatch changed = first.match(horizontalGrid);
         assertNotNull(changed);
