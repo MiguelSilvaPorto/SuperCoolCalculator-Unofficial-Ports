@@ -328,6 +328,17 @@ class StorageAccessForeignTest {
         assertEquals(2000L, storage.capacity());
     }
 
+    @Test
+    void capacityOfPlainInventoryUsesTheStackLimitOfItemsAlreadyInSlots() {
+        Item single = new Item().setMaxStackSize(1);
+        Item sixteen = new Item().setMaxStackSize(16);
+        SimpleInventory inventory = new SimpleInventory(3, 64);
+        inventory.put(0, stack(single, 1));
+        inventory.put(1, stack(sixteen, 10));
+        StorageAccess.Storage storage = StorageAccess.at(new FakeStorageWorld().tile(0, 0, 0, inventory), 0, 0, 0, 0);
+        assertEquals(1L + 16L + 64L, storage.capacity());
+    }
+
     private static ItemStack stack(Item item, int count, int damage) {
         return new ItemStack(item, count, damage);
     }

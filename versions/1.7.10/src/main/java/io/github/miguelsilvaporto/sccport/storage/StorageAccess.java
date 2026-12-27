@@ -312,10 +312,17 @@ public final class StorageAccess {
         /** How many items fit in all: the real size of a slot that has an item, a normal stack for others. */
         public long capacity() {
             long total = 0L;
-            boolean plain = bulk instanceof InventoryBulkStorage;
             for (int slot = 0; slot < bulk.getSlotCount(); slot++) {
-                ItemStack stored = plain ? null : bulk.getPrototype(slot);
+                ItemStack stored = bulk.getPrototype(slot);
                 total += Math.max(0L, bulk.getCapacity(slot, stored == null ? ANY_ITEM : stored));
+            }
+            if (bulk instanceof GuardedStorage) {
+                Throwable failure = ((GuardedStorage) bulk).takeFailure();
+                if (failure != null) {
+                    broken = true;
+                    StorageFailures.logOnce(StorageFailures.typeName(bulk), failure);
+                    return 0L;
+                }
             }
             return total;
         }
