@@ -256,12 +256,14 @@ public class SccPort {
     @Mod.EventHandler
     public void serverStarted(FMLServerStartedEvent event) {
         OrderServer.serverStarted();
+        ProcessingOrders.serverStarted();
         RecipePreparer.serverStarted(recipeCacheFile());
     }
 
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
         OrderServer.serverStopping();
+        ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
     }
 

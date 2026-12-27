@@ -26,6 +26,8 @@ public final class ProcessingOrders {
     private static final String DATA_NAME = "scc_processing_orders";
     private static final Map<World, Integer> MODIFY_COUNTERS = new WeakHashMap<World, Integer>();
     private static volatile long nextId = System.currentTimeMillis();
+    private static volatile boolean gateChecked;
+    private static volatile boolean hasWork = true;
 
     private ProcessingOrders() {}
 
@@ -103,7 +105,20 @@ public final class ProcessingOrders {
         }
         data.store.add(job);
         data.markDirty();
+        hasWork = true;
+        gateChecked = false;
         return job;
+    }
+
+    /** Resets the idle gate when a server session starts so persisted jobs are loaded once. */
+    public static void serverStarted() {
+        gateChecked = false;
+        hasWork = true;
+    }
+
+    public static void serverStopping() {
+        gateChecked = false;
+        hasWork = false;
     }
 
     /** Ticks every job of a world without blocking; returns the number of active jobs. */
@@ -141,17 +156,23 @@ public final class ProcessingOrders {
 
     /** Called from the server tick event; no work when no jobs exist. */
     public static void tickServer() {
+        if (gateChecked && !hasWork) {
+            return;
+        }
         MinecraftServer server = MinecraftServer.getServer();
         if (server == null || server.worldServers == null) {
             return;
         }
+        boolean any = false;
         for (World world : server.worldServers) {
             try {
-                tickWorld(world);
+                any |= tickWorld(world) > 0;
             } catch (Throwable ignored) {
                 // a bad job must never stop the server tick
             }
         }
+        hasWork = any;
+        gateChecked = true;
     }
 
     /** Cancels every job whose active calculator is at this position (or all jobs of the world if all). */
