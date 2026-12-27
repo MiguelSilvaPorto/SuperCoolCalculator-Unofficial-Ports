@@ -20,8 +20,11 @@ class SccHelpTest {
     void everyWordHasHelpInBothLanguages() throws Exception {
         for (String language : new String[] { "en_US", "pt_BR" }) {
             Properties texts = new Properties();
-            try (InputStream in = getClass().getResourceAsStream("/assets/scc_unofficial/lang/" + language + ".lang")) {
+            try (InputStream in = getClass().getResourceAsStream("/assets/scc_unofficial/lang/" + language + ".lang");
+                InputStream processing = getClass()
+                    .getResourceAsStream("/assets/scc_processing/lang/" + language + ".lang")) {
                 texts.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+                texts.load(new InputStreamReader(processing, StandardCharsets.UTF_8));
             }
             assertEquals("SCC - Super Cool Calculator", texts.getProperty("itemGroup.scc_unofficial"));
             check(SccHelp.lines(null, true), texts);

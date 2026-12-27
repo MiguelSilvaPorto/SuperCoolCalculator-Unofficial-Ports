@@ -24,13 +24,19 @@ final class OptionalRecipeKinds {
     static final String AE_SHAPELESS = "appeng.recipes.game.ShapelessRecipe";
     static final String SHAPELESS_UNIVERSAL = "com.dreammaster.recipes.ShapelessUniversalRecipe";
     static final String SHULKER_NBT = "com.dreammaster.scripts.ScriptEFR$ShulkerNBTRecipe";
+    static final String BLOOD_SHAPED = "WayofTime.alchemicalWizardry.api.items.ShapedBloodOrbRecipe";
+    static final String BLOOD_SHAPELESS = "WayofTime.alchemicalWizardry.api.items.ShapelessBloodOrbRecipe";
+    static final String LOGISTICS_RESET = "logisticspipes.recipes.ShapelessResetRecipe";
 
     private OptionalRecipeKinds() {}
 
     static boolean isOptional(String className) {
         return AE_SHAPED.equals(className) || AE_SHAPELESS.equals(className)
             || SHAPELESS_UNIVERSAL.equals(className)
-            || SHULKER_NBT.equals(className);
+            || SHULKER_NBT.equals(className)
+            || BLOOD_SHAPED.equals(className)
+            || BLOOD_SHAPELESS.equals(className)
+            || LOGISTICS_RESET.equals(className);
     }
 
     /**
@@ -51,6 +57,15 @@ final class OptionalRecipeKinds {
             }
             if (SHULKER_NBT.equals(className)) {
                 return captureShulker(recipe, className, output, names, ores);
+            }
+            if (BLOOD_SHAPED.equals(className)) {
+                return captureBloodOrb(recipe, className, output, names, true);
+            }
+            if (BLOOD_SHAPELESS.equals(className)) {
+                return captureBloodOrb(recipe, className, output, names, false);
+            }
+            if (LOGISTICS_RESET.equals(className)) {
+                return captureLogisticsReset(recipe, className, output, names);
             }
             return null;
         } catch (Throwable e) {
@@ -179,6 +194,191 @@ final class OptionalRecipeKinds {
             inputs.add(captured);
         }
         return new RawRecipe(recipe, RawRecipe.Kind.SHAPELESS_ORE, -1, -1, inputs, output, className, usedOres);
+    }
+
+    /**
+     * BloodMagic orb recipes store one input slot as the required orb level (an Integer), not as
+     * an item. Every registered blood orb with at least that level is an accepted item for the
+     * slot; the result is the fixed declared output. Recipes whose grid contains only fixed
+     * stacks/ore entries are captured as ordinary shaped or shapeless recipes.
+     */
+    private static RawRecipe captureBloodOrb(IRecipe recipe, String className, StackData output, ItemNames names,
+        boolean shaped) {
+        if (output == null) {
+            return null;
+        }
+        Object rawInput = readField(recipe, "input");
+        if (rawInput == null) {
+            try {
+                rawInput = invokePublicMethod(recipe, "getInput");
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+        Object[] entries = toObjectArray(rawInput);
+        if (entries == null || entries.length == 0) {
+            return null;
+        }
+        List<RawInput> inputs = new ArrayList<RawInput>(entries.length);
+        for (Object entry : entries) {
+            RawInput captured = captureBloodEntry(entry, names);
+            if (captured == null) {
+                return null;
+            }
+            inputs.add(captured);
+        }
+        if (!shaped) {
+            return new RawRecipe(
+                recipe,
+                RawRecipe.Kind.SHAPELESS_ORE,
+                -1,
+                -1,
+                inputs,
+                output,
+                className,
+                Collections.<String>emptyList());
+        }
+        int width = optionalFieldInt(recipe, "width");
+        int height = optionalFieldInt(recipe, "height");
+        int[] dims = dimensions(entries.length, width, height);
+        return new RawRecipe(
+            recipe,
+            RawRecipe.Kind.SHAPED_ORE,
+            dims[0],
+            dims[1],
+            inputs,
+            output,
+            className,
+            Collections.<String>emptyList());
+    }
+
+    private static RawInput captureBloodEntry(Object entry, ItemNames names) {
+        if (entry == null) {
+            return RawInput.NULL;
+        }
+        if (entry instanceof ItemStack) {
+            StackData stack = StackData.capture((ItemStack) entry, names);
+            return stack == null ? null : RawInput.stack(stack);
+        }
+        if (entry instanceof List) {
+            return RawInput.capture(entry, names);
+        }
+        if (entry instanceof Number) {
+            int minLevel = ((Number) entry).intValue();
+            List<RawInput> orbs = orbChoices(minLevel, names);
+            if (orbs == null || orbs.isEmpty()) {
+                return null;
+            }
+            return RawInput.list(orbs);
+        }
+        return null;
+    }
+
+    private static List<RawInput> orbChoices(int minLevel, ItemNames names) {
+        if (minLevel < 0) {
+            return null;
+        }
+        List<RawInput> result = new ArrayList<RawInput>();
+        java.util.IdentityHashMap<Item, Boolean> seen = new java.util.IdentityHashMap<Item, Boolean>();
+        try {
+            for (Object value : Item.itemRegistry) {
+                if (!(value instanceof Item)) {
+                    continue;
+                }
+                Item item = (Item) value;
+                Integer level = orbLevel(item);
+                if (level == null || level.intValue() < minLevel || seen.containsKey(item)) {
+                    continue;
+                }
+                seen.put(item, Boolean.TRUE);
+                StackData stack = StackData.capture(new ItemStack(item, 1, 0), names);
+                if (stack != null) {
+                    result.add(RawInput.stack(stack));
+                }
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+        return result;
+    }
+
+    private static Integer orbLevel(Item item) {
+        if (item == null) {
+            return null;
+        }
+        boolean orb = implementsInterface(
+            item.getClass(),
+            "WayofTime.alchemicalWizardry.api.items.interfaces.IBloodOrb");
+        if (!orb) {
+            for (Class<?> iface : item.getClass()
+                .getInterfaces()) {
+                if (iface.getName()
+                    .endsWith(".IBloodOrb")) {
+                    orb = true;
+                    break;
+                }
+            }
+        }
+        Method method = findMethod(item.getClass(), "getOrbLevel");
+        if (!orb && method == null) {
+            return null;
+        }
+        if (method == null) {
+            return null;
+        }
+        try {
+            method.setAccessible(true);
+            Object level = method.invoke(item);
+            if (level instanceof Number) {
+                return Integer.valueOf(((Number) level).intValue());
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    /**
+     * LogisticsPipes module reset declares a fixed output (clean module) for one module stack;
+     * the live class strips NBT and returns a copy per matching grid item. Capturing one input
+     * keeps the recipe fixed-result and lets confirmation use the recipe's own matches/result.
+     */
+    private static RawRecipe captureLogisticsReset(IRecipe recipe, String className, StackData output,
+        ItemNames names) {
+        Object itemValue = readField(recipe, "item");
+        Object metaValue = readField(recipe, "meta");
+        if (!(itemValue instanceof Item) || !(metaValue instanceof Number)) {
+            return null;
+        }
+        ItemStack input = new ItemStack((Item) itemValue, 1, ((Number) metaValue).intValue());
+        StackData stack = StackData.capture(input, names);
+        if (stack == null) {
+            return null;
+        }
+        StackData fixed = output;
+        if (fixed == null) {
+            Object declared = readField(recipe, "output");
+            if (declared instanceof ItemStack) {
+                fixed = StackData.capture((ItemStack) declared, names);
+            }
+        }
+        if (fixed == null) {
+            return null;
+        }
+        return new RawRecipe(
+            recipe,
+            RawRecipe.Kind.SHAPELESS_ORE,
+            -1,
+            -1,
+            Collections.singletonList(RawInput.stack(stack)),
+            fixed,
+            className,
+            Collections.<String>emptyList());
+    }
+
+    private static int optionalFieldInt(Object target, String name) {
+        Object value = readField(target, name);
+        return value instanceof Number ? ((Number) value).intValue() : -1;
     }
 
     private static RawRecipe captureShulker(IRecipe recipe, String className, StackData output, ItemNames names,
