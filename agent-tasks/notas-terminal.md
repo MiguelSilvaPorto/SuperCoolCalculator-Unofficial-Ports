@@ -5,3 +5,5 @@
 3. The enchanted book in the category menu has a violet square behind it: the glint is drawn with the depth test off. Items need the depth test, only the counts go without it.
 - The blue separator between list and inventory is drawn 4 px too high: the original `StarFx.section` draws at y + 4, `SccGui.section` draws at y. Found by the user in a picture.
 
+- After window-size and terminal-fluids are done: join the fluid rows into GuiTerminal (30 lines in terminal-fluids.md), connect the engine, prove water and lava in the game with a real tank.
+
