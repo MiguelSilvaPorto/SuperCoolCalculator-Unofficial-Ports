@@ -9,12 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -25,8 +26,6 @@ import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -155,8 +154,12 @@ class GearModuleEffectsTest {
         watcher.addObject(9, Byte.valueOf((byte) 0));
         setField(Entity.class, player, "dataWatcher", watcher);
         setField(EntityLivingBase.class, player, "activePotionsMap", new HashMap<Integer, PotionEffect>());
-        player.getAttributeMap().registerAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(20.0D);
-        player.getAttributeMap().registerAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.1D);
+        player.getAttributeMap()
+            .registerAttribute(SharedMonsterAttributes.maxHealth)
+            .setBaseValue(20.0D);
+        player.getAttributeMap()
+            .registerAttribute(SharedMonsterAttributes.movementSpeed)
+            .setBaseValue(0.1D);
         return player;
     }
 
@@ -208,9 +211,16 @@ class GearModuleEffectsTest {
     void vitalityAndSpeedFollowGearEnergyAndNeverPileUp() {
         FakeWorld world = FakeWorld.create();
         EntityPlayerMP player = player(world);
-        ItemStack chest = gear(new StellarExoItem(GearEffect.Kind.EXO_CHEST), 5, StellarModule.VITALITY,
+        ItemStack chest = gear(
+            new StellarExoItem(GearEffect.Kind.EXO_CHEST),
+            5,
+            StellarModule.VITALITY,
             StellarModule.VITALITY);
-        ItemStack legs = gear(new StellarExoItem(GearEffect.Kind.EXO_LEGS), 5, StellarModule.SPEED, StellarModule.SPEED);
+        ItemStack legs = gear(
+            new StellarExoItem(GearEffect.Kind.EXO_LEGS),
+            5,
+            StellarModule.SPEED,
+            StellarModule.SPEED);
         player.inventory.armorInventory[2] = chest;
         player.inventory.armorInventory[1] = legs;
 
@@ -220,36 +230,56 @@ class GearModuleEffectsTest {
         assertEquals(28.0F, player.getMaxHealth(), 0.001F, "two Vitality levels add eight HP once");
         IAttributeInstance health = player.getEntityAttribute(SharedMonsterAttributes.maxHealth);
         IAttributeInstance speed = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
-        assertEquals(1, health.func_111122_c().size(), "same UUID is not stacked again");
-        assertEquals(1, speed.func_111122_c().size());
+        assertEquals(
+            1,
+            health.func_111122_c()
+                .size(),
+            "same UUID is not stacked again");
+        assertEquals(
+            1,
+            speed.func_111122_c()
+                .size());
         assertEquals(0.13D, speed.getAttributeValue(), 0.0001D, "two Speed levels add 30% of base");
 
         new ModuleEvents().onPlayerLoggedIn(new PlayerLoggedInEvent(player));
         new ModuleEvents().onPlayerRespawn(new PlayerRespawnEvent(player));
         new ModuleEvents().onPlayerChangedDimension(new PlayerChangedDimensionEvent(player, 0, 1));
-        assertEquals(1, health.func_111122_c().size());
+        assertEquals(
+            1,
+            health.func_111122_c()
+                .size());
         assertEquals(28.0F, player.getMaxHealth(), 0.001F);
 
         player.inventory.armorInventory[2] = null;
         StellarGear.setEnergy(legs, 0);
         ModuleEvents.attributes(player);
         assertEquals(20.0F, player.getMaxHealth(), 0.001F, "empty or missing gear removes Vitality");
-        assertTrue(health.func_111122_c().isEmpty());
+        assertTrue(
+            health.func_111122_c()
+                .isEmpty());
         assertEquals(0.1D, speed.getAttributeValue(), 0.0001D, "empty gear removes Speed");
-        assertTrue(speed.func_111122_c().isEmpty());
+        assertTrue(
+            speed.func_111122_c()
+                .isEmpty());
 
         player.inventory.armorInventory[2] = chest;
         StellarGear.setEnergy(legs, StellarGear.CAPACITY[5]);
         ModuleEvents.attributes(player);
         ModuleEvents.clearAttributes(player);
         assertEquals(20.0F, player.getMaxHealth(), 0.001F);
-        assertTrue(health.func_111122_c().isEmpty());
-        assertTrue(speed.func_111122_c().isEmpty());
+        assertTrue(
+            health.func_111122_c()
+                .isEmpty());
+        assertTrue(
+            speed.func_111122_c()
+                .isEmpty());
 
         ModuleEvents.attributes(player);
         new ModuleEvents().onLivingDeath(new LivingDeathEvent(player, DamageSource.generic));
         assertEquals(20.0F, player.getMaxHealth(), 0.001F, "death removes the attributes");
-        assertTrue(health.func_111122_c().isEmpty());
+        assertTrue(
+            health.func_111122_c()
+                .isEmpty());
     }
 
     @Test
@@ -307,7 +337,10 @@ class GearModuleEffectsTest {
     void regenerationAddsThePotionWhileHurtPaysAndCleansOnlyItsOwnEffect() {
         FakeWorld world = FakeWorld.create();
         EffectPlayer player = effectPlayer(world);
-        ItemStack chest = gear(new StellarExoItem(GearEffect.Kind.EXO_CHEST), 5, StellarModule.REGENERATION,
+        ItemStack chest = gear(
+            new StellarExoItem(GearEffect.Kind.EXO_CHEST),
+            5,
+            StellarModule.REGENERATION,
             StellarModule.REGENERATION);
         player.inventory.armorInventory[2] = chest;
         player.setHealth(10.0F);
@@ -335,8 +368,14 @@ class GearModuleEffectsTest {
     void sharpnessCriticalAndFortuneUseTheOriginalModuleValues() {
         FakeWorld world = FakeWorld.create();
         EntityPlayerMP player = player(world);
-        ItemStack blade = gear(new StellarBladeItem(), 5, StellarModule.SHARPNESS, StellarModule.SHARPNESS,
-            StellarModule.CRITICAL, StellarModule.CRITICAL, StellarModule.CRITICAL);
+        ItemStack blade = gear(
+            new StellarBladeItem(),
+            5,
+            StellarModule.SHARPNESS,
+            StellarModule.SHARPNESS,
+            StellarModule.CRITICAL,
+            StellarModule.CRITICAL,
+            StellarModule.CRITICAL);
         player.inventory.mainInventory[0] = blade;
         player.inventory.currentItem = 0;
         EntityZombie target = zombie(world);
@@ -484,6 +523,26 @@ class GearModuleEffectsTest {
         assertEquals(2, EnchantmentHelper.getLootingModifier(player));
         ModuleEvents.flushLooting();
         assertEquals(0, EnchantmentHelper.getLootingModifier(player));
+    }
+
+    @Test
+    void trashFilterMatchesOnlyTheOriginalTagItemsAndVariants() {
+        Item cobblestone = new Item();
+        Item dirt = new Item();
+        Item netherrack = new Item();
+        Item gravel = new Item();
+        Item stone = new Item();
+        Item other = new Item();
+        assertTrue(GearEvents.isTrash(cobblestone, 0, cobblestone, dirt, netherrack, gravel, stone));
+        assertTrue(GearEvents.isTrash(dirt, 0, cobblestone, dirt, netherrack, gravel, stone));
+        assertTrue(GearEvents.isTrash(netherrack, 0, cobblestone, dirt, netherrack, gravel, stone));
+        assertTrue(GearEvents.isTrash(gravel, 0, cobblestone, dirt, netherrack, gravel, stone));
+        assertTrue(GearEvents.isTrash(stone, 1, cobblestone, dirt, netherrack, gravel, stone));
+        assertTrue(GearEvents.isTrash(stone, 3, cobblestone, dirt, netherrack, gravel, stone));
+        assertTrue(GearEvents.isTrash(stone, 5, cobblestone, dirt, netherrack, gravel, stone));
+        assertFalse(GearEvents.isTrash(stone, 0, cobblestone, dirt, netherrack, gravel, stone));
+        assertFalse(GearEvents.isTrash(other, 0, cobblestone, dirt, netherrack, gravel, stone));
+        assertFalse(GearEvents.isTrash(null, 0, cobblestone, dirt, netherrack, gravel, stone));
     }
 
     private static final class FortuneBlock extends Block {

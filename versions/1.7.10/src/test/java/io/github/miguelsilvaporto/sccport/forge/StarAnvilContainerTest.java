@@ -361,11 +361,20 @@ class StarAnvilContainerTest {
         container.getSlot(2)
             .putStack(stack(module, 10));
         assertNotNull(container.transferStackInSlot(null, 2));
-        assertEquals(16, container.getSlot(1).getStack().stackSize);
-        assertEquals(4, container.getSlot(2).getStack().stackSize);
+        assertEquals(
+            16,
+            container.getSlot(1)
+                .getStack().stackSize);
+        assertEquals(
+            4,
+            container.getSlot(2)
+                .getStack().stackSize);
         assertEquals(20, countItem(container, module));
         assertNull(container.transferStackInSlot(null, 2), "no room for the remaining four");
-        assertEquals(4, container.getSlot(2).getStack().stackSize);
+        assertEquals(
+            4,
+            container.getSlot(2)
+                .getStack().stackSize);
     }
 
     @Test

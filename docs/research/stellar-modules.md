@@ -51,7 +51,7 @@ Slots and core load per tier (`BUDGET = {4, 8, 12, 16, 20, 26}`):
 
 Level cap by tier, `cap = max(1, min(max, (max*(tier+1)+5)/6))`:
 
-| Max level | Max^h tier 0 | 1 | 2 | 3 | 4 | 5 |
+| Max level | tier 0 | 1 | 2 | 3 | 4 | 5 |
 |---:|---:|---:|---:|---:|---:|---:|
 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 | 2 | 1 | 1 | 1 | 2 | 2 | 2 |
@@ -76,8 +76,8 @@ gear stack, so death, dimension travel and a full inventory cannot change or dup
 |---|---|---|
 | Module table | 20 modules, stacks 16, values above | Same 20 modules, IDs, max, load, forge tier, fits and costs (`StellarModule`, `ModuleInfo`) |
 | Slots / budget | tier + 1 slots; `4,8,12,16,20,26` | Same (`GearModules.slots/budget`) |
-| Installation | module window: click a fitting module (inventory or linked network) installs one level; remove button, socket right-click or action removes one level; toggle and level bars | Module window from the settings "Modules x/y" button; click installs from inventory, toggle, level bars, remove button and right-click socket remove one level; `ModuleActionMessage` re-checks every server action. Sneak + use on a module item still installs into the first fitting gear; use removes one level (1.7.10 convenience, guarded by `GearModules`) |
-| Module window | 416×240 max; available list (104), stage with 6 sockets, installed list (116), core-load bar, module button in the settings header | `StellarModuleScreen`: three panels, up to 6 sockets, load/slots bar, server-synced clicks; same settings header button. The original HUD strip and quick menu keybind (`ModuleHud`, `ModuleQuickScreen`) are not ported |
+| Installation | module window: click a fitting module (inventory or linked network) installs one level; remove button, socket right-click or action removes one level; toggle and level bars | Module window from the settings "Modules x/y" button; click installs from inventory, toggle, level bars, remove button and right-click socket remove one level; `ModuleActionMessage` re-checks every server action. Sneak + use on a module item still installs into the first fitting gear; use removes one level (1.7.10 convenience, guarded by `GearModules`). Installing from a linked network (original action 1) is not ported; the port installs from the player inventory only |
+| Module window | 416×240 max; available list (104), stage with 6 sockets, installed list (116), core-load bar, module button in the settings header | `StellarModuleScreen`: three panels, up to 6 sockets, load/slots bar, server-synced clicks; same settings header button. The original network stock line, HUD strip and quick menu keybind (`ModuleHud`, `ModuleQuickScreen`) are not ported; installation uses the player's inventory only |
 | Tooltips | module item lists description, fits, max, load, effect/cost per level; Shift shows stack/how hints; gear tooltip lists slots, load, each installed module and upkeep | Same text/keys via `StellarModuleItem.addInformation`, `ModuleInfo` and `StellarGear.tooltip`; Shift gating matches the original |
 | Attributes | 1.21 attributes: max health +4/level, movement speed +15%/level, jump strength +0.1/level, safe fall distance +2/level, step height +0.5 | 1.7.10 has no jump/step/safe-fall attributes: max health and speed use `AttributeModifier` UUIDs; jump adds 0.1/level on `LivingJumpEvent`; safe fall subtracts 2/level in `LivingFallEvent`; Step Assist sets player `stepHeight` to 1.0 and restores it. `ModuleEvents` clears the attributes on removal, empty FE, death, respawn, login, logout and dimension change |
 | Looting / Fortune | overrides `getEnchantmentLevel` on the Blade/Bow/Drill so vanilla loot rolls see the module level | 1.7.10 has no per-item enchantment override: Looting temporarily raises the held gear's vanilla Looting level for the `onDeath` drop roll (restored in `LivingDropsEvent`); Fortune recomputes block drops with `max(vanilla, module)` and ignores it in virtual Silk Touch. Apothic maximum is III |
@@ -124,10 +124,11 @@ other rows) resolve to the same input + matter pair (checked by `ForgeRecipesTes
 - `gear/StellarModule.java`, `gear/GearModules.java`, `gear/ModuleInfo.java`,
   `gear/StellarModuleItem.java`: table, NBT, level/cost text and item tooltip.
 - `gear/ModuleEvents.java`, `gear/GearEvents.java`, `gear/GearLooting.java`: runtime effects,
-  attributes, upkeep, looting/friend bonuses and looting restoration.
+  attributes, upkeep, Looting/Fortune bonuses and looting NBT restoration.
 - `gear/ModuleActionMessage.java`, `gear/GearInventory.java`: server-checked module actions and
   safe inventory transfer/drop.
 - `client/gear/StellarModuleScreen.java`, `client/gear/StellarGearScreen.java`,
-  `client/gear/GearPanel.java`: module window, settings "Modules x/y" button and tooltips.
-- Tests: `GearModulesTest`, `GearModuleActionsTest`, `GearModuleEffectsTest`,
+  `client/gear/GearPanel.java`: module window, settings "Modules x/y" button and tooltips; the
+  module item tooltip gates its install/how hints on Shift like the original.
+- Tests: `GearModulesTest`, `GearModuleActionsTest`, `GearModuleEffectsTest`, `GearModuleUiTest`,
   `GearLanguageAndTextureTest`, `GearRecipesTest`, `StarAnvilContainerTest`.

@@ -170,7 +170,9 @@ public final class ModuleActionMessage implements IMessage {
         @Override
         public IMessage onMessage(ModuleActionMessage message, MessageContext ctx) {
             try {
-                if (message == null || !message.valid || ctx == null || ctx.side != Side.SERVER
+                if (message == null || !message.valid
+                    || ctx == null
+                    || ctx.side != Side.SERVER
                     || ctx.getServerHandler() == null) {
                     return null;
                 }

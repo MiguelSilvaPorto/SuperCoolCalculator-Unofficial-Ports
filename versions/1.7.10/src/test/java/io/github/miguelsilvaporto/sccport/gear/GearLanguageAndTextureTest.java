@@ -105,8 +105,18 @@ class GearLanguageAndTextureTest {
             "scc.gear.ui.bow.straight", "scc.gear.ui.bow.arc", "scc.gear.ui.bow.targets", "scc.gear.ui.bow.targets.0",
             "scc.gear.ui.bow.targets.1", "scc.gear.ui.bow.targets.2", "scc.gear.ui.bow.targets.3",
             "scc.gear.ui.bow.targets.tip", "scc.gear.ui.silk", "scc.gear.ui.fortune", "scc.gear.msg.cooldown",
-            "scc.gear.msg.linked", "scc.gear.msg.nochronon", "scc.gear.msg.nopower", "scc.gear.msg.timestop",
-            "scc.gear.msg.toggled", "scc.gear.tip.linked" };
+            "scc.module.ui.title", "scc.module.ui.available", "scc.module.ui.installed", "scc.module.ui.button",
+            "scc.module.ui.button.tip", "scc.module.ui.load", "scc.module.ui.load.title", "scc.module.ui.load.tip",
+            "scc.module.ui.load.bar", "scc.module.ui.load.free", "scc.module.ui.load.free.tip", "scc.module.ui.load.of",
+            "scc.module.ui.slots", "scc.module.ui.cap", "scc.module.ui.next", "scc.module.ui.next.fits",
+            "scc.module.ui.next.off", "scc.module.ui.none", "scc.module.ui.nothing", "scc.module.ui.click.inv",
+            "scc.module.ui.toggle.on", "scc.module.ui.toggle.off", "scc.module.ui.remove", "scc.module.ui.remove.tip",
+            "scc.module.ui.level", "scc.module.ui.level.click", "scc.module.ui.level.more",
+            "scc.module.ui.level.budget", "scc.module.ui.state.on", "scc.module.ui.state.off",
+            "scc.module.ui.socket.tip", "scc.module.ui.locked", "scc.module.ui.locked.tip", "scc.module.ui.upkeep",
+            "scc.module.why.slots", "scc.module.why.tier", "scc.module.why.max", "scc.gear.msg.linked",
+            "scc.gear.msg.nochronon", "scc.gear.msg.nopower", "scc.gear.msg.timestop", "scc.gear.msg.toggled",
+            "scc.gear.tip.linked" };
         for (String key : fixed) {
             keys.add(key);
         }

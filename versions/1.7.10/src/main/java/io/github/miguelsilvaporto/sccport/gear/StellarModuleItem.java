@@ -160,10 +160,9 @@ public class StellarModuleItem extends Item {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> tooltip, boolean advanced) {
-        tooltip.add(EnumChatFormatting.AQUA + module.title());
         String description = module.description();
         if (description != null && !description.isEmpty() && !description.startsWith("scc.")) {
-            for (String line : description.split("\n")) {
+            for (String line : description.split("\\\\n|\n")) {
                 tooltip.add(EnumChatFormatting.GRAY + line);
             }
         }
@@ -174,24 +173,29 @@ public class StellarModuleItem extends Item {
             }
             fits.append(StatCollector.translateToLocal("scc.module.part." + kind.key()));
         }
-        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.fits") + " " + fits);
+        tooltip.add(EnumChatFormatting.AQUA + StatCollector.translateToLocalFormatted("scc.module.tip.fits", fits));
+        String color = StellarGear.tierFormat(module.forgeTier)
+            .toString();
         tooltip.add(
-            EnumChatFormatting.DARK_GRAY
-                + StatCollector.translateToLocalFormatted("scc.module.tip.max", StellarModule.roman(module.max())));
+            color + StatCollector.translateToLocalFormatted("scc.module.tip.max", StellarModule.roman(module.max())));
         tooltip.add(
-            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocalFormatted("scc.module.tip.load", module.load));
-        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.stack"));
+            EnumChatFormatting.DARK_AQUA + StatCollector.translateToLocalFormatted("scc.module.tip.load", module.load));
         for (int level = 1; level <= module.max(); level++) {
-            String effect = ModuleInfo.effect(module, level, null);
             tooltip.add(
-                EnumChatFormatting.GOLD + " "
+                color + "  "
                     + StellarModule.roman(level)
                     + " "
-                    + effect
+                    + EnumChatFormatting.WHITE
+                    + ModuleInfo.effect(module, level, null)
                     + EnumChatFormatting.DARK_GRAY
                     + " \u00b7 "
                     + ModuleInfo.costText(module, level));
         }
-        tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.how"));
+        if (StellarGear.SHIFT.getAsBoolean()) {
+            tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.stack"));
+            tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.module.tip.how"));
+        } else {
+            tooltip.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.shift"));
+        }
     }
 }

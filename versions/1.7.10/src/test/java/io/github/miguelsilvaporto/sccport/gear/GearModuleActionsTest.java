@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
@@ -16,8 +18,12 @@ import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ObjectIntIdentityMap;
+import net.minecraft.util.RegistryNamespaced;
+import net.minecraft.util.RegistrySimple;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.WorldSettings;
@@ -26,6 +32,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import sun.misc.Unsafe;
@@ -34,6 +41,7 @@ import sun.misc.Unsafe;
 class GearModuleActionsTest {
 
     private static final Unsafe UNSAFE;
+    private static final AtomicInteger NEXT_ID = new AtomicInteger(30000);
     private final List<StellarModule> restored = new ArrayList<StellarModule>();
     private final List<Item> previousItems = new ArrayList<Item>();
 
@@ -181,21 +189,30 @@ class GearModuleActionsTest {
         player.inventory.mainInventory[1] = new ItemStack(GearModules.item(StellarModule.EFFICIENCY), 2);
         int where = GearScreens.INVENTORY_BASE;
 
-        assertTrue(ModuleActionMessage.apply(player, where, ModuleActionMessage.INSTALL, StellarModule.EFFICIENCY.ordinal(), 0));
+        assertTrue(
+            ModuleActionMessage
+                .apply(player, where, ModuleActionMessage.INSTALL, StellarModule.EFFICIENCY.ordinal(), 0));
         assertEquals(1, GearModules.count(tool, StellarModule.EFFICIENCY));
         assertEquals(1, player.inventory.mainInventory[1].stackSize);
-        assertTrue(ModuleActionMessage.apply(player, where, ModuleActionMessage.INSTALL, StellarModule.EFFICIENCY.ordinal(), 0));
+        assertTrue(
+            ModuleActionMessage
+                .apply(player, where, ModuleActionMessage.INSTALL, StellarModule.EFFICIENCY.ordinal(), 0));
         assertEquals(2, GearModules.count(tool, StellarModule.EFFICIENCY));
         assertNull(player.inventory.mainInventory[1]);
         assertFalse(
-            ModuleActionMessage.apply(player, where, ModuleActionMessage.INSTALL, StellarModule.EFFICIENCY.ordinal(), 0),
+            ModuleActionMessage
+                .apply(player, where, ModuleActionMessage.INSTALL, StellarModule.EFFICIENCY.ordinal(), 0),
             "no item left to install");
         assertEquals(2, GearModules.count(tool, StellarModule.EFFICIENCY));
 
-        assertTrue(ModuleActionMessage.apply(player, where, ModuleActionMessage.REMOVE, StellarModule.EFFICIENCY.ordinal(), 0));
+        assertTrue(
+            ModuleActionMessage
+                .apply(player, where, ModuleActionMessage.REMOVE, StellarModule.EFFICIENCY.ordinal(), 0));
         assertEquals(1, GearModules.count(tool, StellarModule.EFFICIENCY));
         assertEquals(1, moduleCount(player.inventory, StellarModule.EFFICIENCY));
-        assertTrue(ModuleActionMessage.apply(player, where, ModuleActionMessage.REMOVE, StellarModule.EFFICIENCY.ordinal(), 0));
+        assertTrue(
+            ModuleActionMessage
+                .apply(player, where, ModuleActionMessage.REMOVE, StellarModule.EFFICIENCY.ordinal(), 0));
         assertEquals(0, GearModules.count(tool, StellarModule.EFFICIENCY));
         assertEquals(2, moduleCount(player.inventory, StellarModule.EFFICIENCY));
         assertEquals(0, player.drops);
@@ -212,8 +229,10 @@ class GearModuleActionsTest {
             player.inventory.mainInventory[i] = new ItemStack(new Item(), 64);
         }
         int where = GearScreens.INVENTORY_BASE;
-        assertTrue(ModuleActionMessage.apply(player, where, ModuleActionMessage.REMOVE, StellarModule.LOOTING.ordinal(), 0));
-        assertTrue(ModuleActionMessage.apply(player, where, ModuleActionMessage.REMOVE, StellarModule.LOOTING.ordinal(), 0));
+        assertTrue(
+            ModuleActionMessage.apply(player, where, ModuleActionMessage.REMOVE, StellarModule.LOOTING.ordinal(), 0));
+        assertTrue(
+            ModuleActionMessage.apply(player, where, ModuleActionMessage.REMOVE, StellarModule.LOOTING.ordinal(), 0));
         assertEquals(0, GearModules.count(tool, StellarModule.LOOTING));
         assertEquals(0, moduleCount(player.inventory, StellarModule.LOOTING));
         assertEquals(2, player.drops, "both removed modules were dropped, not deleted");
@@ -315,19 +334,8 @@ class GearModuleActionsTest {
                 1),
             "nothing installed");
         assertFalse(
-            ModuleActionMessage.apply(
-                player,
-                GearScreens.INVENTORY_BASE,
-                99,
-                StellarModule.FORTUNE.ordinal(),
-                0));
-        assertFalse(
-            ModuleActionMessage.apply(
-                player,
-                GearScreens.INVENTORY_BASE,
-                ModuleActionMessage.TOGGLE,
-                -1,
-                0));
+            ModuleActionMessage.apply(player, GearScreens.INVENTORY_BASE, 99, StellarModule.FORTUNE.ordinal(), 0));
+        assertFalse(ModuleActionMessage.apply(player, GearScreens.INVENTORY_BASE, ModuleActionMessage.TOGGLE, -1, 0));
     }
 
     @Test
@@ -383,6 +391,68 @@ class GearModuleActionsTest {
         assertNotNull(overflow);
         assertEquals(1, overflow.stackSize);
         assertEquals(16, full[0].stackSize);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void registerForTests(Item item, String name) {
+        try {
+            RegistryNamespaced registry = Item.itemRegistry;
+            Field objectsField = RegistrySimple.class.getDeclaredField("registryObjects");
+            objectsField.setAccessible(true);
+            Map<String, Item> objects = (Map<String, Item>) objectsField.get(registry);
+            objects.put(name, item);
+            Field idMapField = RegistryNamespaced.class.getDeclaredField("underlyingIntegerMap");
+            idMapField.setAccessible(true);
+            ObjectIntIdentityMap idMap = (ObjectIntIdentityMap) idMapField.get(registry);
+            idMap.func_148746_a(item, NEXT_ID.getAndIncrement());
+            Field delegateField = Item.class.getField("delegate");
+            RegistryDelegate.Delegate<Item> delegate = (RegistryDelegate.Delegate<Item>) delegateField.get(item);
+            Field nameField = delegate.getClass()
+                .getDeclaredField("name");
+            nameField.setAccessible(true);
+            nameField.set(delegate, name);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("could not register test item", e);
+        }
+    }
+
+    @Test
+    void moduleStateSurvivesItemStackNbtSaveAndLoad() {
+        ItemStack tool = drill(5);
+        registerForTests(tool.getItem(), "scc_module_test:drill_" + NEXT_ID.get());
+        assertTrue(GearModules.install(tool, StellarModule.EFFICIENCY));
+        assertTrue(GearModules.install(tool, StellarModule.EFFICIENCY));
+        assertTrue(GearModules.install(tool, StellarModule.LIGHT));
+        assertTrue(GearModules.setLevel(tool, StellarModule.EFFICIENCY, 1));
+        assertTrue(GearModules.toggle(tool, StellarModule.LIGHT));
+        StellarGear.setEnergy(tool, 123456);
+        NBTTagCompound tag = new NBTTagCompound();
+        tool.writeToNBT(tag);
+        ItemStack loaded = ItemStack.loadItemStackFromNBT(tag);
+        assertNotNull(loaded);
+        assertEquals(5, StellarGear.tier(loaded));
+        assertEquals(123456, StellarGear.energy(loaded));
+        assertEquals(GearModules.entries(tool), GearModules.entries(loaded));
+        assertEquals(2, GearModules.count(loaded, StellarModule.EFFICIENCY));
+        assertEquals(1, GearModules.setting(loaded, StellarModule.EFFICIENCY));
+        assertFalse(GearModules.on(loaded, StellarModule.LIGHT));
+    }
+
+    @Test
+    void armorSlotIdsMapHeadToFeetLikeTheOriginal() {
+        TestPlayer player = player(FakeWorld.create());
+        ItemStack helmet = new ItemStack(new StellarExoItem(GearEffect.Kind.EXO_HELMET), 1, 0);
+        ItemStack chest = new ItemStack(new StellarExoItem(GearEffect.Kind.EXO_CHEST), 1, 0);
+        ItemStack legs = new ItemStack(new StellarExoItem(GearEffect.Kind.EXO_LEGS), 1, 0);
+        ItemStack boots = new ItemStack(new StellarExoItem(GearEffect.Kind.EXO_BOOTS), 1, 0);
+        player.inventory.armorInventory[3] = helmet;
+        player.inventory.armorInventory[2] = chest;
+        player.inventory.armorInventory[1] = legs;
+        player.inventory.armorInventory[0] = boots;
+        assertTrue(GearScreens.stack(player, 2) == helmet);
+        assertTrue(GearScreens.stack(player, 3) == chest);
+        assertTrue(GearScreens.stack(player, 4) == legs);
+        assertTrue(GearScreens.stack(player, 5) == boots);
     }
 
     @Test

@@ -50,7 +50,8 @@ public final class GearLooting {
         if (weapon == null) {
             return 0;
         }
-        boolean bonus = bonusEffect != null && StellarGear.energy(weapon) > 0 && StellarGear.active(weapon, bonusEffect);
+        boolean bonus = bonusEffect != null && StellarGear.energy(weapon) > 0
+            && StellarGear.active(weapon, bonusEffect);
         return GearModules.looting(weapon, vanilla(weapon), bonus);
     }
 
@@ -62,7 +63,9 @@ public final class GearLooting {
         if (stack == null || desired <= vanilla(stack)) {
             return null;
         }
-        NBTTagCompound original = stack.getTagCompound() == null ? null : (NBTTagCompound) stack.getTagCompound().copy();
+        NBTTagCompound original = stack.getTagCompound() == null ? null
+            : (NBTTagCompound) stack.getTagCompound()
+                .copy();
         setLooting(stack, desired);
         return new Boost(stack, original);
     }

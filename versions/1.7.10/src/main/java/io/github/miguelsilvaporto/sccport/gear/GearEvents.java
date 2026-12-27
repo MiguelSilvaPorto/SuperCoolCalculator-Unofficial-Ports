@@ -271,14 +271,26 @@ public class GearEvents {
         if (stack == null) {
             return false;
         }
-        Item item = stack.getItem();
-        if (item == Item.getItemFromBlock(Blocks.cobblestone) || item == Item.getItemFromBlock(Blocks.dirt)
-            || item == Item.getItemFromBlock(Blocks.netherrack)
-            || item == Item.getItemFromBlock(Blocks.gravel)) {
+        return isTrash(
+            stack.getItem(),
+            stack.getItemDamage(),
+            Item.getItemFromBlock(Blocks.cobblestone),
+            Item.getItemFromBlock(Blocks.dirt),
+            Item.getItemFromBlock(Blocks.netherrack),
+            Item.getItemFromBlock(Blocks.gravel),
+            Item.getItemFromBlock(Blocks.stone));
+    }
+
+    static boolean isTrash(Item item, int metadata, Item cobblestone, Item dirt, Item netherrack, Item gravel,
+        Item stone) {
+        if (item == null) {
+            return false;
+        }
+        if (item == cobblestone || item == dirt || item == netherrack || item == gravel) {
             return true;
         }
-        if (item == Item.getItemFromBlock(Blocks.stone)) {
-            int meta = stack.getItemDamage() & 7;
+        if (item == stone) {
+            int meta = metadata & 7;
             return meta == 1 || meta == 3 || meta == 5;
         }
         return false;
