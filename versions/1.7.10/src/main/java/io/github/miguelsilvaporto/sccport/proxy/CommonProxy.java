@@ -16,6 +16,9 @@ public class CommonProxy {
         return null;
     }
 
+    /** Opens the controller window on the client; the dedicated server has no screen to open. */
+    public void openCalculatorControllerGui(World world, int x, int y, int z) {}
+
     public void handleTerminalList(TerminalListMessage message) {}
 
     public void handleTerminalDelta(TerminalDeltaMessage message) {}

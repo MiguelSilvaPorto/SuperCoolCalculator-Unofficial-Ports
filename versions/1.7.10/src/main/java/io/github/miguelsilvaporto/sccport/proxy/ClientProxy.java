@@ -16,6 +16,7 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
+import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
@@ -37,6 +38,12 @@ public class ClientProxy extends CommonProxy {
             return new GuiTerminal(player, x, y, z);
         }
         return null;
+    }
+
+    @Override
+    public void openCalculatorControllerGui(World world, int x, int y, int z) {
+        Minecraft.getMinecraft()
+            .displayGuiScreen(new GuiCalculatorController(world, x, y, z));
     }
 
     @Override

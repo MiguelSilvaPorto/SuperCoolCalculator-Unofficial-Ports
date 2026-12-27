@@ -2,7 +2,6 @@ package io.github.miguelsilvaporto.sccport.controller;
 
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
@@ -81,8 +80,7 @@ public class BlockCalculatorController extends BlockContainer {
             return false;
         }
         if (world.isRemote) {
-            Minecraft.getMinecraft()
-                .displayGuiScreen(new GuiCalculatorController(world, x, y, z));
+            SccPort.proxy.openCalculatorControllerGui(world, x, y, z);
         }
         return true;
     }
