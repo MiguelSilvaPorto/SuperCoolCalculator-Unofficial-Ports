@@ -1749,7 +1749,8 @@ public final class AvailabilityChecker {
             List<ItemKey> stock = ctx.stockKeysForItem(template.stack.getItem());
             for (int i = 0; i < stock.size(); i++) {
                 ItemKey key = stock.get(i);
-                if (state.stockCount(key) > 0L && keyMatches(template, key, strictNbt)) {
+                if (state.stockCount(key) > 0L && !ToolLogic.precious(template.stack, key.toStack(1).stackTagCompound)
+                    && keyMatches(template, key, strictNbt)) {
                     keys.add(key);
                 }
             }

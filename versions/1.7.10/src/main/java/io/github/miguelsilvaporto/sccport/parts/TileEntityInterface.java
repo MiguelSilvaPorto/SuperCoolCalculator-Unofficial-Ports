@@ -48,6 +48,9 @@ public class TileEntityInterface extends TileEntity
     implements ISidedInventory, IFluidHandler, SubnetStorage, SettingsCardHost {
 
     public static final int SLOTS = InterfaceEngine.SLOTS;
+
+    /** Always shown empty: the one slot through which others put items in, whatever the nine others hold. */
+    static final int INPUT = SLOTS;
     public static final int MAX_AMOUNT = InterfaceEngine.MAX_AMOUNT;
     public static final int EVERY = 10;
     private static final int RETURN_WAIT_PASSES = 120;
@@ -286,7 +289,7 @@ public class TileEntityInterface extends TileEntity
 
     @Override
     public int getSizeInventory() {
-        return SLOTS;
+        return SLOTS + 1;
     }
 
     @Override

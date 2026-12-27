@@ -39,6 +39,46 @@ class CraftPlannerTest {
         return CraftRecipe.of(output, ingredients);
     }
 
+    /** A recipe that asks for a plain sword must never take the enchanted, the named or the filled one. */
+    @Test
+    void enchantedRenamedAndFilledItemsAreNeverUsedUp() {
+        Item sword = TestItems.singleItem();
+        Item result = TestItems.item();
+        TestRecipeSource source = new TestRecipeSource().add(recipe(stack(result, 1), stack(sword, 1)));
+        ItemStack enchanted = stack(sword, 1);
+        enchanted.stackTagCompound = new NBTTagCompound();
+        enchanted.stackTagCompound.setTag("ench", new net.minecraft.nbt.NBTTagList());
+        ItemStack named = stack(sword, 1);
+        NBTTagCompound display = new NBTTagCompound();
+        display.setString("Name", "Mine");
+        named.stackTagCompound = new NBTTagCompound();
+        named.stackTagCompound.setTag("display", display);
+        ItemStack filled = stack(sword, 1);
+        net.minecraft.nbt.NBTTagList inside = new net.minecraft.nbt.NBTTagList();
+        inside.appendTag(new NBTTagCompound());
+        filled.stackTagCompound = new NBTTagCompound();
+        filled.stackTagCompound.setTag("Items", inside);
+
+        assertFalse(
+            CraftPlanner.plan(stack(result, 1), 1L, stock(enchanted, named, filled), source)
+                .isPossible());
+        ItemStack charged = stack(sword, 1);
+        charged.stackTagCompound = new NBTTagCompound();
+        charged.stackTagCompound.setInteger("charge", 5);
+        CraftPlan plan = CraftPlanner.plan(stack(result, 1), 1L, stock(enchanted, charged), source);
+        assertTrue(plan.isPossible(), "other data, such as a charge, is still accepted");
+        assertEquals(
+            java.util.Collections.singleton(ItemKey.of(charged)),
+            plan.getItemsTaken()
+                .keySet());
+
+        TestRecipeSource exact = new TestRecipeSource().add(recipe(stack(result, 1), enchanted));
+        assertTrue(
+            CraftPlanner.plan(stack(result, 1), 1L, stock(enchanted), exact)
+                .isPossible(),
+            "a recipe that names the enchantment may use it");
+    }
+
     @Test
     void plansLogToPlanksToSticksToToolAndExecutesIt() {
         Item log = TestItems.item();

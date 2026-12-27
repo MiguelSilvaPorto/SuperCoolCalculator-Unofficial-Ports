@@ -2402,8 +2402,9 @@ public final class CraftPlanner {
                     continue;
                 }
                 ItemStack candidate = key.toStack(1);
-                if (strictNbt ? ToolLogic.exactMatch(template, candidate)
-                    : ToolLogic.templateMatches(template, candidate)) {
+                if (!ToolLogic.precious(template, candidate.stackTagCompound)
+                    && (strictNbt ? ToolLogic.exactMatch(template, candidate)
+                        : ToolLogic.templateMatches(template, candidate))) {
                     keys.add(key);
                 }
             }
