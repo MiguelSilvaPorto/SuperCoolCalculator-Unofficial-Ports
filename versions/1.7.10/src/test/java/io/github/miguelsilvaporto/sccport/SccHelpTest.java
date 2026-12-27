@@ -26,6 +26,9 @@ class SccHelpTest {
                 texts.load(new InputStreamReader(in, StandardCharsets.UTF_8));
                 texts.load(new InputStreamReader(processing, StandardCharsets.UTF_8));
             }
+            try (InputStream in = getClass().getResourceAsStream("/assets/scc_guide/lang/" + language + ".lang")) {
+                texts.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+            }
             assertEquals("SCC - Super Cool Calculator", texts.getProperty("itemGroup.scc_unofficial"));
             check(SccHelp.lines(null, true), texts);
             check(SccHelp.lines(null, false), texts);
@@ -38,9 +41,9 @@ class SccHelpTest {
 
     @Test
     void playersSeeOnlyWhatTheyMayUse() {
-        assertEquals(1, SccHelp.suggestions(false).length);
+        assertEquals(2, SccHelp.suggestions(false).length);
         assertEquals(
-            3,
+            4,
             SccHelp.lines(null, false)
                 .size());
         assertEquals(
@@ -48,6 +51,7 @@ class SccHelpTest {
             ((ChatComponentTranslation) SccHelp.lines("power", false)
                 .get(0)).getKey());
         assertEquals("/scc power ", SccHelp.fill(SccHelp.TOPICS[2]));
+        assertEquals("/scc guide ", SccHelp.fill(SccHelp.TOPICS[SccHelp.TOPICS.length - 1]));
     }
 
     private static void check(List<IChatComponent> lines, Properties texts) {

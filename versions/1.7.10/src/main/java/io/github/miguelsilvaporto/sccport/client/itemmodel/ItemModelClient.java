@@ -40,6 +40,7 @@ import io.github.miguelsilvaporto.sccport.gear.GearDesign;
 import io.github.miguelsilvaporto.sccport.gear.StellarBladeItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarBowItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
+import io.github.miguelsilvaporto.sccport.guide.client.GuideScreen;
 import io.github.miguelsilvaporto.sccport.itemmodel.ItemModelCatalog;
 import io.github.miguelsilvaporto.sccport.itemmodel.ItemModelRules;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelLibrary;
@@ -64,6 +65,7 @@ public final class ItemModelClient {
     private static boolean registered;
     private static float flipPlain;
     private static float flipCrafting;
+    private static float flipGuide;
 
     private ItemModelClient() {}
 
@@ -213,6 +215,9 @@ public final class ItemModelClient {
                 properties.pulling = bowPullingValue(stack, entity);
                 properties.pull = bowPullValue(stack, entity);
                 break;
+            case GUIDE:
+                properties.open = guideOpenValue(entity);
+                break;
             default:
                 break;
         }
@@ -228,6 +233,14 @@ public final class ItemModelClient {
         Minecraft mc = Minecraft.getMinecraft();
         if (entity == null || mc == null || entity == mc.thePlayer) {
             return fallback;
+        }
+        return 0.0F;
+    }
+
+    private static float guideOpenValue(EntityLivingBase entity) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (entity == null || mc == null || entity == mc.thePlayer) {
+            return flipGuide;
         }
         return 0.0F;
     }
@@ -297,6 +310,7 @@ public final class ItemModelClient {
         boolean plainOpen = screen instanceof GuiTerminal && !(screen instanceof GuiCraftingTerminal);
         flipCrafting = ItemModelRules.easeOpen(flipCrafting, craftingOpen);
         flipPlain = ItemModelRules.easeOpen(flipPlain, plainOpen);
+        flipGuide = ItemModelRules.easeOpen(flipGuide, screen instanceof GuideScreen);
 
         if (mc.theWorld == null || mc.thePlayer == null) {
             BLADE_HELD.clear();

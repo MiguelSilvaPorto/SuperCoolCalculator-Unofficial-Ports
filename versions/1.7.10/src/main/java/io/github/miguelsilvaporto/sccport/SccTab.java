@@ -25,7 +25,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 /** The numbers of items differ in every world, so the vanilla order by number mixes everything up. */
 public final class SccTab extends CreativeTabs {
 
-    static final String[] ORDER = { "cable", "storage_connector", "storage_terminal", "crafting_terminal",
+    static final String[] ORDER = { "guide", "cable", "storage_connector", "storage_terminal", "crafting_terminal",
         "wall_terminal", "wall_crafting_terminal", "stellar_steel_ingot", "star_core_red_dwarf",
         "star_core_yellow_star", "star_core_blue_giant", "star_core_neutron_star", "star_core_singularity",
         "omni_mining_upgrade", "stellar_drill", "stellar_blade", "stellar_bow", "stellar_exo_helmet",

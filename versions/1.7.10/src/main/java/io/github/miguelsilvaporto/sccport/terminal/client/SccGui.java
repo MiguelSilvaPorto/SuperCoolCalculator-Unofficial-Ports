@@ -133,6 +133,15 @@ public final class SccGui {
     private SccGui() {}
 
     public static void rect(int left, int top, int right, int bottom, int color) {
+        int alpha = color >>> 24;
+        if (alpha > 0 && alpha < 26) {
+            // The game leaves out everything fainter than a tenth: row bands and soft edges would not be there at all.
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            Gui.drawRect(left, top, right, bottom, color);
+            GL11.glPopAttrib();
+            return;
+        }
         Gui.drawRect(left, top, right, bottom, color);
     }
 

@@ -1194,3 +1194,34 @@ Gear and network sounds (gear-sounds task):
   Sound events adapted from the 1.7.3 names in de/scc/calculator/client/gear/ModuleSounds.java,
   GearChargeWarning.java, GearLook.java, client/NetworkHum.java, client/screen/JobSounds.java,
   client/SccSoundGate.java and the gear/network sound call sites listed in docs/research/sounds.md.
+
+Guide Book / SCC Manual (guide-book task):
+- de/scc/calculator/client/guide/Guide.java, GuideScreen.java, GuideRecipes.java and
+  GuideOpener.java (chapters, layout, palette, controls, part builders, recipe pictures,
+  search-free screen, links, tooltips and item-page/opening behavior adapted; the port adds
+  header search, item indexing, optional NEI opening and a 1.7.10 recipe lookup)
+  de/scc/calculator/network/GuideItem.java, GuideOpenPayload.java, SccCommands.java,
+  SccHelp.java, SccRegistry.java (guide item/tab/recipe), client/SccClientSetup.java and
+  client/SccClientEvents.java (manual flip model), and gear/StellarPocket.java (manual as a
+  carried item) as behavior references
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/guide/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/guide/client/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/CommandNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/SccHelp.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/itemmodel/ItemModelCatalog.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/itemmodel/ItemModelClient.java
+- x/data/scc/recipe/guide.json (shapeless book + redstone -> one SCC Manual)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/guide/GuideMod.java
+- x/assets/scc/models/item/guide.json, guide_open1.json, guide_open2.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/
+- x/assets/scc/textures/item/guide.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/guide.png
+- x/assets/scc/textures/gui/guide/great_harvester.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/gui/guide/great_harvester.png
+- x/assets/scc/lang/en_us.json and pt_br.json (scc.guide.*, item.scc.guide and guide-related
+  tab/help/command wordings adapted and corrected for the 1.7.10 port)
+  -> versions/1.7.10/src/main/resources/assets/scc_guide/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_guide/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/pt_BR.lang
+- docs/research/guide-book.md (study, chapter map, omitted features and verification notes)

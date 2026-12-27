@@ -13,7 +13,8 @@ class SccTabTest {
     @Test
     void orderFollowsTheOriginal() {
         assertEquals(SccTab.ORDER.length, new HashSet<String>(Arrays.asList(SccTab.ORDER)).size());
-        assertEquals(0, SccTab.place("scc_unofficial:cable"));
+        assertEquals(0, SccTab.place("scc_guide:guide"));
+        assertEquals(1, SccTab.place("scc_unofficial:cable"));
         String[] some = { "scc_unofficial:storage_terminal", "scc_unofficial:stellar_drill",
             "scc_deco:starlight_lamp_red_dwarf", "scc_unofficial:processing_calculator",
             "scc_processing:routing_module", "scc_crafters:calculation_crafter", "scc_unofficial:item_storage",

@@ -420,8 +420,7 @@ public final class OrderTreePanel {
             return;
         }
         ItemStack stack = target.toStack(1);
-        SccGui.slot(x + 5, y + 1);
-        icons.add(new Icon(stack, x + 6, y + 2));
+        icons.add(new Icon(stack, x + 5, y + 1));
         String title = I18n.format("scc.gui.tree.title", SccGui.num(model.getAmount()), stack.getDisplayName());
         SccGui.clippedText(font, title, x + 25, y + 5, 286, SccGui.ACCENT);
     }
@@ -482,13 +481,12 @@ public final class OrderTreePanel {
                 drawMarker(markerX, rowY + 9, !model.isCollapsed(row.path()));
             }
             int iconX = markerX + 7;
-            SccGui.slot(iconX, rowY + 1);
             icons.add(
                 new Icon(
                     node.getItem()
                         .toStack(1),
-                    iconX + 1,
-                    rowY + 2));
+                    iconX,
+                    rowY + 1));
             int textX = iconX + 20;
             String text = SccGui.num(node.getAmount()) + "\u00d7 "
                 + node.getItem()
@@ -550,7 +548,9 @@ public final class OrderTreePanel {
                 SccGui.glyph("pin", rightEdge - 8, rowY + 4, 8, 8, SccGui.WARN);
                 rightEdge -= 11;
             }
-            String machine = machineName(node.getMachineType());
+            // Only something that is made has a maker; a stored item has none.
+            String machine = node.getMachineType() == null && !node.expandable() && !model.hasSwap(row) ? ""
+                : machineName(node.getMachineType());
             if (!machine.isEmpty()) {
                 int maxMachine = Math.min(font.getStringWidth(machine), 96);
                 SccGui.clippedText(font, machine, rightEdge - maxMachine, rowY + 5, maxMachine, SccGui.MUTED);
@@ -818,8 +818,7 @@ public final class OrderTreePanel {
         SccGui.header(left + 1, top + 1, width - 2, 15);
         ItemKey item = picker.getItem();
         if (item != null) {
-            SccGui.slot(left + 4, top + 1);
-            headerIcons.add(new Icon(item.toStack(1), left + 5, top + 2));
+            headerIcons.add(new Icon(item.toStack(1), left + 5, top + 1));
         }
         int titleRight = picker.prevButton()[0] - 4;
         if (item != null) {
@@ -984,11 +983,13 @@ public final class OrderTreePanel {
                 icons.add(new Icon(shown.toStack(1), sx + 1, sy + 1));
             }
             long have = 0L;
+            boolean craftable = false;
             for (OrderIngredientData.Option option : slot.getOptions()) {
                 have += option.getHave();
+                craftable |= CraftableClient.isCraftable(option.getItem());
             }
             long need = slot.isTool() ? 1L : Math.max(1L, runs);
-            int stateColor = have >= need ? SccGui.GOOD : (have > 0L ? SccGui.TREE_CRAFT : SccGui.BAD);
+            int stateColor = have >= need ? SccGui.GOOD : (craftable ? SccGui.TREE_CRAFT : SccGui.BAD);
             SccGui.outline(sx, sy, 18, 18, stateColor);
             if (hover && shown != null) {
                 List<String> lines = new ArrayList<String>();
@@ -997,7 +998,7 @@ public final class OrderTreePanel {
                 lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.tree.pick.need", SccGui.num(need)));
                 if (have >= need) {
                     lines.add(EnumChatFormatting.GREEN + I18n.format("scc.gui.tree.pick.have", SccGui.num(have)));
-                } else if (have > 0L) {
+                } else if (craftable) {
                     lines.add(EnumChatFormatting.BLUE + I18n.format("scc.gui.tree.pick.craft", SccGui.num(have)));
                 } else {
                     lines.add(EnumChatFormatting.RED + I18n.format("scc.gui.tree.pick.missing", SccGui.num(have)));
@@ -1025,10 +1026,6 @@ public final class OrderTreePanel {
         if (output != null) {
             int count = Math.max(1, card.getOutputCount());
             icons.add(new Icon(output.toStack(Math.min(64, count)), outX + 1, outY + 1));
-            int outputOutline = fixed ? SccGui.WARN : (planned ? SccGui.ACCENT : 0);
-            if (outputOutline != 0) {
-                SccGui.outline(outX, outY, 18, 18, outputOutline);
-            }
             List<String> lines = new ArrayList<String>();
             lines.add(
                 EnumChatFormatting.WHITE + output.toStack(count)
@@ -1057,7 +1054,7 @@ public final class OrderTreePanel {
         int textWidth = Math.max(10, cardX + cardW - 4 - textX);
         int lineCount = height >= 30 ? 2 : 1;
         int textY = cardY + (height - lineCount * 10) / 2 + 1;
-        SccGui.clippedText(font, machineLabel, textX, textY, textWidth, SccGui.TEXT);
+        SccGui.fittedText(font, machineLabel, textX, textY, textWidth, SccGui.TEXT);
         if (lineCount > 1) {
             String sub = null;
             int subColor = SccGui.MUTED;
@@ -1071,7 +1068,7 @@ public final class OrderTreePanel {
                 sub = card.getMachineType();
             }
             if (sub != null) {
-                SccGui.clippedText(font, sub, textX, textY + 10, textWidth, subColor);
+                SccGui.fittedText(font, sub, textX, textY + 10, textWidth, subColor);
             }
         }
         if (machineHover) {
@@ -1156,6 +1153,9 @@ public final class OrderTreePanel {
         render.zLevel = 300.0F;
         try {
             render.renderItemAndEffectIntoGUI(font, mc.getTextureManager(), stack, x, y);
+            if (stack.stackSize > 1) {
+                render.renderItemOverlayIntoGUI(font, mc.getTextureManager(), stack, x, y);
+            }
         } catch (Throwable ignored) {
             // A broken item renderer must never take the window down.
         } finally {
@@ -1216,7 +1216,7 @@ public final class OrderTreePanel {
 
     private static ItemStack machineStack(String machineType) {
         if (machineType == null || machineType.isEmpty()) {
-            return null;
+            machineType = "scc_crafters:calculation_crafter";
         }
         try {
             Object block = Block.blockRegistry.getObject(machineType);
