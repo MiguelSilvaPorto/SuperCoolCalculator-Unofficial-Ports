@@ -67,6 +67,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccRecipes;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 import io.github.miguelsilvaporto.sccport.transfer.TransferCalculatorNetwork;
+import io.github.miguelsilvaporto.sccport.transfer.TransferOrders;
 import io.github.miguelsilvaporto.sccport.vault.VaultKind;
 import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 
@@ -250,12 +251,14 @@ public class SccPort {
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
         OrderServer.serverStopping();
+        TransferOrders.shutdownShared();
         RecipePreparer.serverStopping();
     }
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
         OrderServer.serverStopping();
+        TransferOrders.shutdownShared();
         RecipePreparer.serverStopping();
     }
 

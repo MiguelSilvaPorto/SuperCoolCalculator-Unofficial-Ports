@@ -88,6 +88,67 @@ public final class TransferEngine {
     }
 
     /**
+     * How many items of the prototype shape fit into the container right now through the touched
+     * face, without changing it. Used before ordering a missing export so the calculator never
+     * orders items for a container that cannot take them.
+     */
+    public static int roomInContainer(IInventory container, int face, ItemStack prototype, int limit) {
+        if (container == null || prototype == null
+            || prototype.getItem() == null
+            || limit <= 0
+            || prototype.stackSize <= 0) {
+            return 0;
+        }
+        try {
+            ContainerAccess access = new ContainerAccess(container, normalizeFace(face));
+            if (access.size <= 0 || access.limit <= 0) {
+                return 0;
+            }
+            ItemStack[] working = new ItemStack[access.size];
+            for (int slot = 0; slot < access.size; slot++) {
+                working[slot] = copyStack(container.getStackInSlot(slot));
+            }
+            int maxStack = prototype.getMaxStackSize();
+            if (maxStack <= 0) {
+                return 0;
+            }
+            int bound = Math.min(limit, Math.min(access.limit, maxStack));
+            if (bound <= 0) {
+                return 0;
+            }
+            ContainerInsertMemory memory = new ContainerInsertMemory(working, container, access);
+            ItemStack request = prototype.copy();
+            request.stackSize = bound;
+            ItemStack remainder = StorageLogic
+                .insert(java.util.Collections.<IInventory>singletonList(memory), request, true);
+            int accepted = bound - (remainder == null ? 0 : remainder.stackSize);
+            return Math.max(0, accepted);
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    /** Counts one exact item key in every slot of a container, as the original countIn helper. */
+    public static long countInContainer(IInventory container, ItemKey key) {
+        if (container == null || key == null) {
+            return 0L;
+        }
+        try {
+            int size = Math.max(0, container.getSizeInventory());
+            long total = 0L;
+            for (int slot = 0; slot < size; slot++) {
+                ItemStack stack = container.getStackInSlot(slot);
+                if (stack != null && stack.stackSize > 0 && key.matches(stack)) {
+                    total += stack.stackSize;
+                }
+            }
+            return total;
+        } catch (Throwable ignored) {
+            return 0L;
+        }
+    }
+
+    /**
      * Moves at most one tier batch of items. {@code face} is the side of the container that the
      * calculator touches (0..5 in ForgeDirection order; its facing opposite). For a manual item
      * side configuration the face's mode decides the direction; on Automatic the main mode does.

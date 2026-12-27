@@ -9,6 +9,9 @@ import java.util.List;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.nbt.NBTTagCompound;
 
+import io.github.miguelsilvaporto.sccport.fluid.FluidSide;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
+
 /**
  * Server-side tick logic of one Transfer Calculator, separate from the world so the pacing, the
  * redstone rule, the active state and many blocks can be tested with plain inventories. Values
@@ -32,6 +35,46 @@ public final class TransferWorker {
         void statusChanged(String status);
 
         void activeChanged(boolean active);
+
+        /** Craft-for-export tracker for this server world, or null when orders are unavailable. */
+        default TransferOrders orderService() {
+            return null;
+        }
+
+        /** Backend used to plan/execute export orders for this calculator, or null. */
+        default TransferOrders.Backend orderBackend() {
+            return null;
+        }
+
+        /** Fluid side of the block in front for one face (ForgeDirection order), or null. */
+        default FluidSide fluidSide(int face) {
+            return null;
+        }
+
+        /** Network fluid tanks for the current network, or null when unavailable. */
+        default TerminalFluids networkFluids() {
+            return null;
+        }
+
+        /** True when the network has any storage/controller, even without an inventory list. */
+        default boolean hasNetworkSystem() {
+            return false;
+        }
+
+        /** Energy side of the block in front, or null when it has no energy storage. */
+        default TransferEnergy.Node energyTarget() {
+            return null;
+        }
+
+        /** Summed energy storage of the network, or null when unavailable. */
+        default TransferEnergy.Node networkEnergy() {
+            return null;
+        }
+
+        /** True during the 40 ticks after the front inlet fed power into the network. */
+        default boolean energyFedRecently() {
+            return false;
+        }
     }
 
     public static final int GLOW_TICKS = 25;
@@ -86,6 +129,13 @@ public final class TransferWorker {
     /** Clears the shown status after a setting change, like the original setters' {@code status = ""}. */
     public void clearStatus() {
         status = "";
+    }
+
+    /** Called by the tile entity when its front inlet accepted RF/FE into the network. */
+    public void inletFed(Host host) {
+        if (host != null) {
+            setStatus(host, "working");
+        }
     }
 
     public int cooldown() {
@@ -177,40 +227,138 @@ public final class TransferWorker {
             return;
         }
         IInventory container = host.containerInFront();
-        if (container == null) {
+        FluidSide[] tankSides = collectFluidSides(host);
+        boolean anyFluidSide = false;
+        for (FluidSide side : tankSides) {
+            if (side != null) {
+                anyFluidSide = true;
+                break;
+            }
+        }
+        TransferEnergy.Node energyTarget = null;
+        if (settings.energyMode()) {
+            try {
+                energyTarget = host.energyTarget();
+            } catch (Throwable ignored) {
+                energyTarget = null;
+            }
+        }
+        if (container == null && !anyFluidSide && energyTarget == null) {
             setStatus(host, "notarget");
             return;
         }
         List<IInventory> network = host.networkInventories();
-        if (network == null || network.isEmpty()) {
+        boolean hasStorage = network != null && !network.isEmpty();
+        if (!hasStorage) {
+            hasStorage = host.hasNetworkSystem();
+        }
+        if (!hasStorage) {
             setStatus(host, "nostorage");
             return;
         }
-        MoveResult result = engine.work(network, container, host.touchedFace(), powered);
-        switch (result.getStatus()) {
-            case WORKING:
-                setStatus(host, "working");
-                return;
-            case STORAGE_FULL:
-                setStatus(host, "storagefull");
-                return;
-            case TARGET_FULL:
-                setStatus(host, "targetfull");
-                return;
-            case REDSTONE:
-                setStatus(host, "redstone");
-                return;
-            case NO_CONTAINER:
-                setStatus(host, "notarget");
-                return;
-            case NO_STORAGE:
-                setStatus(host, "nostorage");
-                return;
-            case ERROR:
-                setStatus(host, "idle");
-                return;
-            default:
-                break;
+        boolean worked = false;
+        String failure = null;
+        if (container != null && network != null && !network.isEmpty()) {
+            MoveResult result = engine.work(network, container, host.touchedFace(), powered);
+            switch (result.getStatus()) {
+                case WORKING:
+                    worked = true;
+                    break;
+                case STORAGE_FULL:
+                    failure = "storagefull";
+                    break;
+                case TARGET_FULL:
+                    failure = "targetfull";
+                    break;
+                case REDSTONE:
+                    setStatus(host, "redstone");
+                    return;
+                case NO_CONTAINER:
+                    setStatus(host, "notarget");
+                    return;
+                case NO_STORAGE:
+                    setStatus(host, "nostorage");
+                    return;
+                case ERROR:
+                    failure = "idle";
+                    break;
+                default:
+                    break;
+            }
+        }
+        boolean ordering = false;
+        if (container != null && settings.craftExports()
+            && host.orderService() != null
+            && host.orderBackend() != null) {
+            ordering = TransferOrderTrigger.requestMissing(
+                host.orderService(),
+                host.orderBackend(),
+                settings,
+                batch(),
+                container,
+                host.touchedFace());
+        }
+        if (anyFluidSide) {
+            TerminalFluids fluidNetwork = host.networkFluids();
+            if (fluidNetwork != null) {
+                try {
+                    TransferFluids.Result fluidResult = new TransferFluids(settings, tier)
+                        .work(fluidNetwork, tankSides, host.touchedFace(), batch());
+                    if (fluidResult.worked()) {
+                        worked = true;
+                    }
+                    if (fluidResult.getStatus() != null && failure == null) {
+                        failure = fluidResult.getStatus();
+                    }
+                } catch (Throwable ignored) {
+                    // A foreign tank must never stop the server tick.
+                }
+            }
+        }
+        boolean onlyEnergy = container == null && !anyFluidSide && energyTarget != null;
+        boolean energyRefused = false;
+        boolean energyWantsExport = false;
+        boolean networkOffline = false;
+        if (settings.energyMode() && energyTarget != null) {
+            TransferEnergy.Node energyNetwork = null;
+            try {
+                energyNetwork = host.networkEnergy();
+            } catch (Throwable ignored) {
+                energyNetwork = null;
+            }
+            if (energyNetwork != null) {
+                networkOffline = !energyNetwork.isOnline();
+                try {
+                    TransferEnergy.Result energyResult = new TransferEnergy(settings, tier)
+                        .work(energyTarget, energyNetwork, host.energyFedRecently());
+                    if (energyResult.worked()) {
+                        worked = true;
+                    }
+                    energyRefused = energyResult.refused();
+                    energyWantsExport = energyResult.wantsExport();
+                } catch (Throwable ignored) {
+                    // A foreign energy block must never stop the server tick.
+                }
+            }
+        }
+        if (failure == null && onlyEnergy && !worked) {
+            if (networkOffline) {
+                failure = "offline";
+            } else if (energyRefused) {
+                failure = energyWantsExport ? "noenergyin" : "noenergy";
+            }
+        }
+        if (worked) {
+            setStatus(host, "working");
+            return;
+        }
+        if (ordering) {
+            setStatus(host, "ordering");
+            return;
+        }
+        if (failure != null) {
+            setStatus(host, failure);
+            return;
         }
         // Original keepReason(): a pass with nothing to do reports idle unless a full target or
         // storage is the reason it cannot move anything.
@@ -221,6 +369,33 @@ public final class TransferWorker {
             || "redstone".equals(status)) {
             setStatus(host, "idle");
         }
+    }
+
+    private FluidSide[] collectFluidSides(Host host) {
+        FluidSide[] sides = new FluidSide[SideModes.FACES];
+        if (settings.sides()
+            .manual(SideModes.FLUIDS)) {
+            for (int face = 0; face < SideModes.FACES; face++) {
+                int mode = settings.sides()
+                    .get(SideModes.FLUIDS, face);
+                if (mode != SideModes.IN && mode != SideModes.OUT && mode != SideModes.BOTH) {
+                    continue;
+                }
+                try {
+                    sides[face] = host.fluidSide(face);
+                } catch (Throwable ignored) {
+                    sides[face] = null;
+                }
+            }
+        } else {
+            int touched = Math.floorMod(host.touchedFace(), SideModes.FACES);
+            try {
+                sides[touched] = host.fluidSide(touched);
+            } catch (Throwable ignored) {
+                sides[touched] = null;
+            }
+        }
+        return sides;
     }
 
     private void setStatus(Host host, String next) {

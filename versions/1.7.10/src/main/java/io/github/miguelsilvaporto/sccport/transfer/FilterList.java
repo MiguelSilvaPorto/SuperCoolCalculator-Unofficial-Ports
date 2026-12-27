@@ -29,6 +29,7 @@ public final class FilterList {
     private final ItemStack[] filters = new ItemStack[SLOTS];
     private final String[] tags = new String[SLOTS];
     private final boolean[] exact = new boolean[SLOTS];
+    private final boolean[] fluid = new boolean[SLOTS];
     private final boolean[] deny = new boolean[SLOTS];
     private final int[] keep = new int[SLOTS];
     private int denyCount;
@@ -75,6 +76,11 @@ public final class FilterList {
         return validSlot(slot) && exact[slot];
     }
 
+    /** True when this slot filters the fluid inside its container icon instead of the item. */
+    public boolean isFluid(int slot) {
+        return validSlot(slot) && fluid[slot];
+    }
+
     public boolean isDenied(int slot) {
         return validSlot(slot) && deny[slot];
     }
@@ -96,6 +102,7 @@ public final class FilterList {
             filters[slot] = null;
             tags[slot] = null;
             exact[slot] = false;
+            fluid[slot] = false;
             keep[slot] = 0;
             if (deny[slot]) {
                 deny[slot] = false;
@@ -111,6 +118,7 @@ public final class FilterList {
         filters[slot] = one;
         tags[slot] = null;
         exact[slot] = false;
+        fluid[slot] = false;
         return true;
     }
 
@@ -124,15 +132,50 @@ public final class FilterList {
         tags[slot] = value;
         if (value != null) {
             exact[slot] = false;
+            fluid[slot] = false;
         }
         return true;
     }
 
     public boolean setExact(int slot, boolean value) {
-        if (!validSlot(slot) || filters[slot] == null || tags[slot] != null) {
+        if (!validSlot(slot) || filters[slot] == null || tags[slot] != null || fluid[slot]) {
             return false;
         }
         exact[slot] = value;
+        return true;
+    }
+
+    /**
+     * Sets the fluid mode of a slot directly (used by NBT loading and tests). A slot marked as
+     * fluid no longer matches items; the fluid comes from the container icon.
+     */
+    public boolean setFluid(int slot, boolean value) {
+        if (!validSlot(slot) || filters[slot] == null || tags[slot] != null) {
+            return false;
+        }
+        fluid[slot] = value;
+        if (value) {
+            exact[slot] = false;
+        }
+        return true;
+    }
+
+    /**
+     * Right-click behaviour of a filter slot: switches between filtering the container item and
+     * the fluid inside it. Slots whose icon holds no fluid refuse the toggle.
+     */
+    public boolean toggleFluid(int slot) {
+        if (!validSlot(slot) || filters[slot] == null || tags[slot] != null) {
+            return false;
+        }
+        if (FilterFluids.fluidOf(filters[slot]) == null) {
+            fluid[slot] = false;
+            return false;
+        }
+        fluid[slot] = !fluid[slot];
+        if (fluid[slot]) {
+            exact[slot] = false;
+        }
         return true;
     }
 
@@ -172,6 +215,7 @@ public final class FilterList {
             filters[i] = null;
             tags[i] = null;
             exact[i] = false;
+            fluid[i] = false;
             deny[i] = false;
             keep[i] = 0;
         }
@@ -190,7 +234,7 @@ public final class FilterList {
     /** True when at least one non-deny entry exists (the original's hasPositive semantics). */
     public boolean hasPositive() {
         for (int i = 0; i < SLOTS; i++) {
-            if (filters[i] != null && !deny[i]) {
+            if (filters[i] != null && !deny[i] && !fluid[i]) {
                 return true;
             }
         }
@@ -198,7 +242,7 @@ public final class FilterList {
     }
 
     public boolean hits(int slot, ItemStack stack) {
-        if (!validSlot(slot) || filters[slot] == null || stack == null || stack.stackSize <= 0) {
+        if (!validSlot(slot) || filters[slot] == null || fluid[slot] || stack == null || stack.stackSize <= 0) {
             return false;
         }
         if (tags[slot] != null) {
@@ -258,7 +302,7 @@ public final class FilterList {
         }
         boolean hasPositive = false;
         for (int i = 0; i < SLOTS; i++) {
-            if (filters[i] != null && !deny[i]) {
+            if (filters[i] != null && !deny[i] && !fluid[i]) {
                 hasPositive = true;
                 if (hits(i, stack)) {
                     return !blacklist;
@@ -303,6 +347,7 @@ public final class FilterList {
             filters[i] = stack == null ? null : stack.copy();
             tags[i] = other.tags[i];
             exact[i] = other.exact[i];
+            fluid[i] = other.fluid[i];
             deny[i] = other.deny[i];
             keep[i] = other.keep[i];
         }
@@ -315,6 +360,11 @@ public final class FilterList {
 
     /** Used only by NBT loading; sets the slot directly so duplicates in saved data are kept. */
     boolean loadEntry(int slot, ItemStack stack, String tag, boolean isExact, boolean isDeny, int keepValue) {
+        return loadEntry(slot, stack, tag, isExact, isDeny, keepValue, false);
+    }
+
+    boolean loadEntry(int slot, ItemStack stack, String tag, boolean isExact, boolean isDeny, int keepValue,
+        boolean isFluid) {
         if (!validSlot(slot) || !isNonEmpty(stack)) {
             return false;
         }
@@ -323,7 +373,8 @@ public final class FilterList {
         filters[slot] = one;
         tags[slot] = tag == null || tag.trim()
             .isEmpty() ? null : tag;
-        exact[slot] = isExact;
+        exact[slot] = isExact && !isFluid;
+        fluid[slot] = isFluid;
         deny[slot] = isDeny;
         keep[slot] = Math.max(0, Math.min(KEEP_MAX, keepValue));
         return true;
@@ -348,7 +399,7 @@ public final class FilterList {
             return -1;
         }
         for (int i = 0; i < SLOTS; i++) {
-            if (filters[i] == null || tags[i] != null) {
+            if (filters[i] == null || tags[i] != null || fluid[i]) {
                 continue;
             }
             ItemKey other = ItemKey.of(filters[i]);
@@ -374,6 +425,80 @@ public final class FilterList {
     /** Test hook: the real game uses the default OreDictionary lookup. */
     void setOreLookup(OreLookup lookup) {
         this.oreLookup = lookup == null ? DEFAULT_ORE_LOOKUP : lookup;
+    }
+
+    /**
+     * Import fluid rule of the original {@code fluidAllowed()}: whitelist accepts matching fluid
+     * entries, blacklist accepts unlisted fluids; a deny entry vetoes the whitelist or re-allows
+     * the fluid in a blacklist. With no fluid entries, an empty import list accepts everything and
+     * a list holding only item entries refuses every fluid, as in the original.
+     */
+    public boolean acceptsFluid(io.github.miguelsilvaporto.sccport.fluid.FluidKey fluidKey, boolean blacklist) {
+        if (fluidKey == null) {
+            return false;
+        }
+        boolean anyFluidEntry = false;
+        boolean anyEntry = false;
+        boolean matchedPositive = false;
+        boolean matchedDeny = false;
+        for (int i = 0; i < SLOTS; i++) {
+            if (filters[i] == null) {
+                continue;
+            }
+            anyEntry = true;
+            if (!fluid[i]) {
+                continue;
+            }
+            anyFluidEntry = true;
+            io.github.miguelsilvaporto.sccport.fluid.FluidKey icon = FilterFluids.fluidOf(filters[i]);
+            if (icon == null || !icon.equals(fluidKey)) {
+                continue;
+            }
+            if (deny[i]) {
+                matchedDeny = true;
+            } else {
+                matchedPositive = true;
+            }
+        }
+        if (matchedDeny) {
+            return blacklist;
+        }
+        if (anyFluidEntry) {
+            if (matchedPositive) {
+                return !blacklist;
+            }
+            return blacklist;
+        }
+        return !anyEntry;
+    }
+
+    /** True when this slot is a positive fluid entry matching the fluid. */
+    public boolean matchesFluidSlot(int slot, io.github.miguelsilvaporto.sccport.fluid.FluidKey fluidKey) {
+        if (!validSlot(slot) || filters[slot] == null || !fluid[slot] || deny[slot] || fluidKey == null) {
+            return false;
+        }
+        io.github.miguelsilvaporto.sccport.fluid.FluidKey icon = FilterFluids.fluidOf(filters[slot]);
+        return icon != null && icon.equals(fluidKey);
+    }
+
+    /** True when at least one positive (not denied) fluid entry names the fluid. */
+    public boolean fluidNamed(io.github.miguelsilvaporto.sccport.fluid.FluidKey fluidKey) {
+        for (int i = 0; i < SLOTS; i++) {
+            if (matchesFluidSlot(i, fluidKey)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True when a positive fluid entry exists at all (the original hasFluidEntries check). */
+    public boolean hasPositiveFluid() {
+        for (int i = 0; i < SLOTS; i++) {
+            if (filters[i] != null && fluid[i] && !deny[i]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean globMatches(String pattern, String value) {

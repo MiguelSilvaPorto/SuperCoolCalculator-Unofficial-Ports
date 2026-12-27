@@ -32,6 +32,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierUpgrades;
+import io.github.miguelsilvaporto.sccport.transfer.FilterFluids;
 import io.github.miguelsilvaporto.sccport.transfer.FilterList;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 import io.github.miguelsilvaporto.sccport.transfer.TransferActionMessage;
@@ -305,7 +306,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
 
     private void buildSides() {
         int tabWidth = (IMAGE_W - 16 - 4) / 3;
-        for (int kind = 0; kind < 3; kind++) {
+        for (int kind = 0; kind < 2; kind++) {
             final int selectedKind = kind;
             SccButton tab = new SccButton(tr("scc.gui.sides.tab." + kind), () -> sideTab = selectedKind);
             tab.tabStyle(true)
@@ -436,10 +437,8 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
         boolean manual = shown.sides()
             .manual(SideModes.ITEMS)
             || shown.sides()
-                .manual(SideModes.FLUIDS)
-            || shown.sides()
-                .manual(SideModes.CHEMICALS);
-        sidesButton.selected(sidesOpen);
+                .manual(SideModes.FLUIDS);
+        sidesButton.selected(sidesOpen || manual);
         sidesButton.describe(
             tr("scc.gui.transfer.sides"),
             tr(manual ? "scc.gui.sides.res.manual" : "scc.gui.sides.res.auto"),
@@ -461,16 +460,12 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
 
         for (int kind = 0; kind < sideTabs.size(); kind++) {
             SccButton tab = sideTabs.get(kind);
-            boolean active = kind != 2;
-            tab.active(active && hasSettings);
+            tab.active(hasSettings);
             tab.selected(kind == sideTab);
             String state = tr(
                 shown.sides()
                     .manual(kind) ? "scc.gui.sides.res.manual" : "scc.gui.sides.res.auto");
-            tab.describe(
-                tr("scc.gui.sides.tab." + kind),
-                state,
-                tr(active ? "scc.gui.sides.tab.tip" : "scc.gui.sides.tab.nomek"));
+            tab.describe(tr("scc.gui.sides.tab." + kind), state, tr("scc.gui.sides.tab.tip"));
         }
         for (int i = 0; i < sideCells.size(); i++) {
             int direction = SIDE_ORDER[i];
@@ -487,17 +482,17 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
                 sideName(direction) + " - " + tr("scc.gui.sides.tab." + sideTab),
                 state,
                 tr(direction == own ? "scc.gui.transfer.side.own" : "scc.gui.transfer.side.tip"));
-            cell.active(hasSettings && (sideTab != 2));
+            cell.active(hasSettings);
         }
         sideActions.get(0)
             .describe(tr("scc.gui.sides.all"), null, tr("scc.gui.sides.res.all.tip"))
-            .active(hasSettings && sideTab != 2);
+            .active(hasSettings);
         sideActions.get(1)
             .describe(tr("scc.gui.sides.none"), null, tr("scc.gui.sides.res.none.tip"))
-            .active(hasSettings && sideTab != 2);
+            .active(hasSettings);
         sideActions.get(2)
             .describe(tr("scc.gui.sides.res.reset"), null, tr("scc.gui.transfer.sides.reset.tip"))
-            .active(hasSettings && sideTab != 2);
+            .active(hasSettings);
     }
 
     private void updateTab(SccButton tab, int list, boolean visible, TransferSettings settings, String labelKey) {
@@ -569,7 +564,9 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
                 int x = left + FILTER_X + (slot % FILTER_COLS) * 18;
                 int y = top + FILTER_Y + (slot / FILTER_COLS) * 18;
                 itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, x + 1, y + 1);
-                if (filters.isExact(slot)) {
+                if (filters.isFluid(slot)) {
+                    drawFluidBadge(x + 9, y + 9);
+                } else if (filters.isExact(slot)) {
                     SccGui.rect(x + 9, y + 9, x + 17, y + 17, SccGui.BADGE_BG);
                     fontRendererObj.drawString("=", x + 11, y + 10, SccGui.BADGE_EXACT);
                 }
@@ -596,6 +593,14 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
                 SccGui.rect(x - 1, y - 1, x + 17, y + 17, 0x99000000 | (SccGui.BG & 0xFFFFFF));
             }
         }
+    }
+
+    private static void drawFluidBadge(int x, int y) {
+        SccGui.rect(x, y, x + 7, y + 7, SccGui.BADGE_BG);
+        SccGui.rect(x + 3, y + 1, x + 4, y + 2, SccGui.BADGE_FLUID);
+        SccGui.rect(x + 2, y + 2, x + 5, y + 4, SccGui.BADGE_FLUID);
+        SccGui.rect(x + 1, y + 4, x + 6, y + 6, SccGui.BADGE_FLUID);
+        SccGui.rect(x + 2, y + 6, x + 5, y + 7, SccGui.BADGE_FLUID);
     }
 
     private static void drawDeny(int x, int y) {
@@ -973,9 +978,18 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
         if (tag != null) {
             lines.add("\u00a7e#" + tag);
         }
+        io.github.miguelsilvaporto.sccport.fluid.FluidKey fluid = tag == null ? FilterFluids.fluidOf(stack) : null;
+        if (list.isFluid(slot)) {
+            lines.add("\u00a7b" + tr("scc.gui.transfer.filter.fluid"));
+        } else if (fluid != null) {
+            lines.add("\u00a77" + tr("scc.gui.transfer.filter.item"));
+        }
+        if (fluid != null) {
+            lines.add("\u00a78" + tr("scc.gui.transfer.filter.switch"));
+        }
         if (list.isExact(slot)) {
             lines.add("\u00a76" + tr("scc.gui.transfer.filter.exact"));
-        } else if (tag == null) {
+        } else if (tag == null && fluid == null) {
             lines.add("\u00a78" + tr("scc.gui.transfer.filter.exact.tip"));
         }
         int keep = list.getKeep(slot);
@@ -1066,6 +1080,8 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
             }
             if (isShiftKeyDown()) {
                 sendAction(TransferActionMessage.TOGGLE_EXACT, page, slot, 0, null);
+            } else if (FilterFluids.fluidOf(existing) != null) {
+                sendAction(TransferActionMessage.TOGGLE_FLUID, page, slot, 0, null);
             } else {
                 sendAction(TransferActionMessage.SET_FILTER, page, slot, 0, null);
             }

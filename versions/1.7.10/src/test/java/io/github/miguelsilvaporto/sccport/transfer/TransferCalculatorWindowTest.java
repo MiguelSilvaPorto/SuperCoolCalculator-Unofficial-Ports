@@ -321,6 +321,46 @@ class TransferCalculatorWindowTest {
     }
 
     @Test
+    void fluidToggleActionOnlyChangesFluidContainers() {
+        final Item bucket = stackable();
+        final Item normal = stackable();
+        FilterFluids.setLookup(stack -> {
+            if (stack != null && stack.getItem() == bucket) {
+                return io.github.miguelsilvaporto.sccport.fluid.FluidKey
+                    .of(new net.minecraftforge.fluids.Fluid("window_test_fluid"), null);
+            }
+            return null;
+        });
+        try {
+            TileEntityTransferCalculator tile = new TileEntityTransferCalculator(SccTier.BASIC);
+            assertTrue(
+                new TransferActionMessage(0, 0, 0, TransferActionMessage.SET_FILTER, 0, 0, 0, stack(bucket, 1))
+                    .applyTo(tile));
+            assertTrue(
+                new TransferActionMessage(0, 0, 0, TransferActionMessage.TOGGLE_FLUID, 0, 0, 0, null).applyTo(tile));
+            assertTrue(
+                tile.settings()
+                    .importList()
+                    .isFluid(0));
+            assertTrue(
+                new TransferActionMessage(0, 0, 0, TransferActionMessage.TOGGLE_FLUID, 0, 0, 0, null).applyTo(tile));
+            assertFalse(
+                tile.settings()
+                    .importList()
+                    .isFluid(0));
+            assertTrue(
+                new TransferActionMessage(0, 0, 0, TransferActionMessage.SET_FILTER, 0, 1, 0, stack(normal, 1))
+                    .applyTo(tile));
+            assertFalse(
+                new TransferActionMessage(0, 0, 0, TransferActionMessage.TOGGLE_FLUID, 0, 1, 0, null).applyTo(tile));
+            assertFalse(
+                new TransferActionMessage(0, 0, 0, TransferActionMessage.TOGGLE_FLUID, 0, 9, 0, null).applyTo(tile));
+        } finally {
+            FilterFluids.setLookup(null);
+        }
+    }
+
+    @Test
     void truncatedWireMessageIsMarkedInvalidInsteadOfThrowing() {
         TransferActionMessage message = new TransferActionMessage();
         ByteBuf empty = Unpooled.buffer();

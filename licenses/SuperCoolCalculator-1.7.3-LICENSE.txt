@@ -544,3 +544,26 @@ Star Forge blocks, multiblock, recipes, energy and window (1.7.10 port):
 - x/assets/scc/sounds/forge_{laser,charge,complete,supernova,collapse}.ogg and the matching
   entries in x/assets/scc/sounds.json
   -> versions/1.7.10/src/main/resources/assets/scc_unofficial/sounds/
+Transfer Calculator export orders, fluids, energy and wall panel (1.7.10 port):
+- de/scc/calculator/network/ExportOrders.java, FuelOrders.java and the order path of
+  TransferCalculatorBlockEntity.java (order waits, planner, notices and order sound)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferOrders.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferOrderTrigger.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/TransferCalculatorOrders.java
+- de/scc/calculator/network/TransferCalculatorBlockEntity.java fluid path and fluidOf lookup
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/FilterFluids.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferFluids.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferFluidStore.java
+- de/scc/calculator/network/TransferCalculatorBlockEntity.java moveEnergy/inlet and NetworkView
+  energy methods (1 RF = 1 FE, 40 tick fed guard, controller spare energy)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferEnergy.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferEnergyInlet.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/TransferCalculatorEnergy.java
+- de/scc/calculator/network/WallTransferCalculatorBlock.java and
+  x/assets/scc/models/block/wall_transfer_calculator.json, wall recipes and wall item texts
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/BlockWallTransferCalculator.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/ItemWallTransferCalculator.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/TransferBootstrap.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/TransferCalculatorRenderer.java (wall model)
+  -> versions/1.7.10/src/main/resources/assets/scc_transfer/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_transfer/lang/pt_BR.lang

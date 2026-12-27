@@ -17,6 +17,7 @@ import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
+import io.github.miguelsilvaporto.sccport.block.BlockWallTransferCalculator;
 
 /** Draws the full Transfer Calculator with the real 1.7.3 model and its active textures. */
 @SideOnly(Side.CLIENT)
@@ -42,6 +43,9 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
         { 0, 4, 14, 4, 12, 16 }, { 12, 4, 14, 16, 12, 16 }, { 0, 14, 0, 16, 16, 6 }, { 0, 14, 11, 16, 16, 16 },
         { 0, 14, 6, 5, 16, 11 }, { 11, 14, 6, 16, 16, 11 } };
 
+    /** The wall model's single 12x12x1.8 plate, in the original JSON's model pixels. */
+    private static final float[][] WALL_BOXES = { { 2, 2, 0.2F, 14, 14, 2 } };
+
     private static final class Face {
 
         private final int texture;
@@ -56,6 +60,7 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
     }
 
     private static final Face[][] FACES = buildFaces();
+    private static final Face[][] WALL_FACES = buildWallFaces();
 
     private final int renderId;
 
@@ -82,6 +87,7 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
         GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
         GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
         Tessellator tessellator = Tessellator.instance;
+        boolean wall = block instanceof BlockWallTransferCalculator;
         tessellator.startDrawingQuads();
         drawModel(
             tessellator,
@@ -92,7 +98,9 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
             BlockTransferCalculator.isActive(metadata),
             (BlockTransferCalculator) block,
             0xF000F0,
-            false);
+            false,
+            wall ? WALL_BOXES : BOXES,
+            wall ? WALL_FACES : FACES);
         tessellator.draw();
         GL11.glPopMatrix();
     }
@@ -105,6 +113,7 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
         }
         int metadata = world.getBlockMetadata(x, y, z);
         int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
+        boolean wall = block instanceof BlockWallTransferCalculator;
         drawModel(
             Tessellator.instance,
             x,
@@ -114,18 +123,21 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
             BlockTransferCalculator.isActive(metadata),
             (BlockTransferCalculator) block,
             brightness,
-            true);
+            true,
+            wall ? WALL_BOXES : BOXES,
+            wall ? WALL_FACES : FACES);
         return true;
     }
 
     private static void drawModel(Tessellator tessellator, double originX, double originY, double originZ, int facing,
-        boolean active, BlockTransferCalculator block, int brightness, boolean shaded) {
+        boolean active, BlockTransferCalculator block, int brightness, boolean shaded, float[][] boxes,
+        Face[][] faces) {
         double scale = 1.0D / 16.0D;
         IIcon override = null;
-        for (int boxIndex = 0; boxIndex < BOXES.length; boxIndex++) {
-            float[] box = BOXES[boxIndex];
+        for (int boxIndex = 0; boxIndex < boxes.length; boxIndex++) {
+            float[] box = boxes[boxIndex];
             for (int direction = 0; direction < 6; direction++) {
-                Face face = FACES[boxIndex][direction];
+                Face face = faces[boxIndex][direction];
                 IIcon icon = override != null ? override : block.modelIcon(face.texture, active);
                 if (icon == null) {
                     continue;
@@ -344,6 +356,17 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
         faces[10][NORTH] = new Face(TOP, new float[] { 8, 11, 9, 12 }, false);
         faces[11][EAST] = new Face(TOP, new float[] { 4, 6, 5, 7 }, false);
         faces[12][WEST] = new Face(TOP, new float[] { 11, 6, 12, 7 }, false);
+        return faces;
+    }
+
+    private static Face[][] buildWallFaces() {
+        Face[][] faces = new Face[WALL_BOXES.length][6];
+        faces[0][DOWN] = new Face(BOTTOM, new float[] { 2, 14, 14, 16 }, false);
+        faces[0][UP] = new Face(TOP, new float[] { 2, 0, 14, 2 }, false);
+        faces[0][NORTH] = new Face(FRONT, new float[] { 0, 0, 16, 16 }, false);
+        faces[0][SOUTH] = new Face(BACK, new float[] { 0, 0, 16, 16 }, false);
+        faces[0][WEST] = new Face(SIDE_LEFT, new float[] { 0, 2, 2, 14 }, false);
+        faces[0][EAST] = new Face(SIDE_RIGHT, new float[] { 14, 2, 16, 14 }, false);
         return faces;
     }
 
