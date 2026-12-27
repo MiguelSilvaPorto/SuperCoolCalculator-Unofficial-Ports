@@ -7,29 +7,46 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.projectile.EntityArrow;
+import net.minecraft.entity.projectile.EntityFireball;
+import net.minecraft.entity.projectile.EntityThrowable;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerChangedDimensionEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
  * Exo armour runtime adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * ExoEvents.java: star hull, plasma shield, core heat, gravity boots, night
- * vision, solar skin. Flight, wings and event horizon are study-only in this port.
+ * vision, solar skin, flight and event horizon. Star Wings/eElytra and the full
+ * gravity-boot rotation are still study-only.
  */
 public class ExoEvents {
 
     public static final int FE_NIGHT_VISION = 20;
     public static final int NV_DURATION = 400;
+    public static final String TAG_FLIGHT = "scc_exo_flight";
     private static final Map<UUID, Integer> SHIELD_TIMER = new HashMap<UUID, Integer>();
 
     public static ItemStack worn(EntityPlayer player, GearEffect.Kind kind) {
@@ -82,6 +99,10 @@ public class ExoEvents {
             return;
         }
         DamageSource source = event.source;
+        if (trySwallowImpact(player, source)) {
+            event.setCanceled(true);
+            return;
+        }
         ItemStack chest = worn(player, GearEffect.Kind.EXO_CHEST);
         if (chest != null && StellarGear.active(chest, GearEffect.PLASMA_SHIELD)
             && StellarGear.shield(chest) > 0
@@ -201,11 +222,292 @@ public class ExoEvents {
         if (player.worldObj.isRemote || !player.isEntityAlive()) {
             return;
         }
+        flight(player);
+        horizon(player, player.ticksExisted);
         if (player.ticksExisted % 20 == 0) {
             nightVision(player);
             solar(player);
         }
         shieldRecharge(player);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Flight
+    // ---------------------------------------------------------------------------------------
+
+    static boolean flightFlag(EntityPlayer player) {
+        return player != null && player.getEntityData()
+            .getBoolean(TAG_FLIGHT);
+    }
+
+    static void setFlightFlag(EntityPlayer player, boolean value) {
+        if (player == null) {
+            return;
+        }
+        NBTTagCompound data = player.getEntityData();
+        if (value) {
+            data.setBoolean(TAG_FLIGHT, true);
+        } else {
+            data.removeTag(TAG_FLIGHT);
+        }
+    }
+
+    private static void sendAbilities(EntityPlayer player) {
+        if (player instanceof EntityPlayerMP) {
+            ((EntityPlayerMP) player).sendPlayerAbilities();
+        } else {
+            player.sendPlayerAbilities();
+        }
+    }
+
+    /** Removes only flight this mod granted; creative mode and foreign flight stay untouched. */
+    public static void clearFlight(EntityPlayer player, boolean revoke) {
+        if (player == null || !flightFlag(player)) {
+            return;
+        }
+        setFlightFlag(player, false);
+        if (revoke && !player.capabilities.isCreativeMode) {
+            player.capabilities.allowFlying = false;
+            player.capabilities.isFlying = false;
+            sendAbilities(player);
+        }
+    }
+
+    public static void flight(EntityPlayer player) {
+        if (player == null || player.worldObj == null || player.worldObj.isRemote) {
+            return;
+        }
+        ItemStack chest = worn(player, GearEffect.Kind.EXO_CHEST);
+        boolean creative = player.capabilities.isCreativeMode;
+        boolean can = !creative && chest != null && !StellarGear.wingsElytra(chest) && ExoFlight.canFly(
+            GearProtection.fullSingularitySet(player.inventory.armorInventory),
+            StellarGear.active(chest, GearEffect.FLIGHT),
+            StellarGear.hasEnergy(chest, StellarGear.FE_FLIGHT));
+        boolean allowed = player.capabilities.allowFlying;
+        boolean flying = player.capabilities.isFlying;
+        boolean ourFlag = flightFlag(player);
+        ExoFlight.Plan plan = ExoFlight.plan(can, creative, allowed, flying, ourFlag);
+        if (plan.setFlag) {
+            setFlightFlag(player, true);
+        } else if (plan.clearFlag) {
+            setFlightFlag(player, false);
+        }
+        if (plan.grantAbility) {
+            player.capabilities.allowFlying = true;
+            sendAbilities(player);
+        }
+        if (plan.revokeAbility) {
+            player.capabilities.allowFlying = false;
+            player.capabilities.isFlying = false;
+            sendAbilities(player);
+        }
+        if (can && plan.charge) {
+            StellarGear.use(chest, StellarGear.FE_FLIGHT, player);
+            player.fallDistance = 0.0F;
+        }
+    }
+
+    @SubscribeEvent
+    public void onLoggedIn(PlayerLoggedInEvent event) {
+        if (event.player != null) {
+            clearFlight(event.player, true);
+            SHIELD_TIMER.remove(event.player.getUniqueID());
+        }
+    }
+
+    @SubscribeEvent
+    public void onLoggedOut(PlayerLoggedOutEvent event) {
+        if (event.player != null) {
+            clearFlight(event.player, true);
+            SHIELD_TIMER.remove(event.player.getUniqueID());
+        }
+    }
+
+    @SubscribeEvent
+    public void onChangedDimension(PlayerChangedDimensionEvent event) {
+        if (event.player != null) {
+            clearFlight(event.player, true);
+            SHIELD_TIMER.remove(event.player.getUniqueID());
+        }
+    }
+
+    @SubscribeEvent
+    public void onRespawn(PlayerRespawnEvent event) {
+        if (event.player != null) {
+            clearFlight(event.player, true);
+            SHIELD_TIMER.remove(event.player.getUniqueID());
+        }
+    }
+
+    @SubscribeEvent
+    public void onDeath(LivingDeathEvent event) {
+        if (event.source == null || event.entityLiving == null) {
+            return;
+        }
+        if (event.entityLiving instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer) event.entityLiving;
+            if (!player.worldObj.isRemote) {
+                clearFlight(player, true);
+                SHIELD_TIMER.remove(player.getUniqueID());
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onClone(PlayerEvent.Clone event) {
+        if (event.original != null) {
+            clearFlight(event.original, true);
+        }
+        if (event.entityPlayer != null) {
+            clearFlight(event.entityPlayer, true);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Event Horizon
+    // ---------------------------------------------------------------------------------------
+
+    static boolean isProjectile(Entity entity) {
+        return entity instanceof EntityArrow || entity instanceof EntityThrowable || entity instanceof EntityFireball;
+    }
+
+    static Entity projectileOwner(Entity projectile) {
+        if (projectile instanceof EntityArrow) {
+            return ((EntityArrow) projectile).shootingEntity;
+        }
+        if (projectile instanceof EntityFireball) {
+            return ((EntityFireball) projectile).shootingEntity;
+        }
+        if (projectile instanceof EntityThrowable) {
+            return ((EntityThrowable) projectile).getThrower();
+        }
+        return null;
+    }
+
+    public static boolean hostileShot(EntityPlayer player, Entity projectile) {
+        if (player == null || projectile == null) {
+            return false;
+        }
+        Entity owner = projectileOwner(projectile);
+        if (owner == null) {
+            return EventHorizon.hostile(false, false, false, false);
+        }
+        if (owner == player) {
+            return false;
+        }
+        boolean pet = owner instanceof EntityTameable && ((EntityTameable) owner).getOwner() == player;
+        boolean sameTeam = owner instanceof EntityLivingBase && player.isOnSameTeam((EntityLivingBase) owner);
+        return EventHorizon.hostile(false, pet, sameTeam, true);
+    }
+
+    static boolean swallow(EntityPlayer player, ItemStack chest, Entity projectile) {
+        if (!StellarGear.use(chest, StellarGear.FE_HORIZON, player)) {
+            return false;
+        }
+        double x = projectile.posX;
+        double y = projectile.posY;
+        double z = projectile.posZ;
+        if (player.worldObj instanceof WorldServer) {
+            WorldServer world = (WorldServer) player.worldObj;
+            for (int i = 0; i < 14; i++) {
+                world.spawnParticle(
+                    "portal",
+                    x + (world.rand.nextDouble() - 0.5D) * 0.3D,
+                    y + (world.rand.nextDouble() - 0.5D) * 0.3D,
+                    z + (world.rand.nextDouble() - 0.5D) * 0.3D,
+                    0.0D,
+                    0.0D,
+                    0.0D);
+            }
+            world.spawnParticle("smoke", x, y, z, 0.0D, 0.0D, 0.0D);
+            world.playSoundEffect(x, y, z, "mob.endermen.portal", 0.35F, 0.5F);
+        }
+        projectile.setDead();
+        return true;
+    }
+
+    private static boolean trySwallowImpact(EntityPlayer player, DamageSource source) {
+        ItemStack chest = wornActive(player, GearEffect.EVENT_HORIZON, StellarGear.FE_HORIZON);
+        if (chest == null) {
+            return false;
+        }
+        Entity direct = source.getSourceOfDamage();
+        if (direct != null && direct != player && isProjectile(direct) && hostileShot(player, direct)) {
+            return swallow(player, chest, direct);
+        }
+        Entity causing = source.getEntity();
+        return causing != null && causing != player && isProjectile(causing) && hostileShot(player, causing)
+            && swallow(player, chest, causing);
+    }
+
+    private static void horizon(EntityPlayer player, int ticks) {
+        ItemStack chest = wornActive(player, GearEffect.EVENT_HORIZON, StellarGear.FE_HORIZON);
+        if (chest == null) {
+            return;
+        }
+        double cx = player.posX;
+        double cy = player.posY + player.height * 0.5D;
+        double cz = player.posZ;
+        AxisAlignedBB area = player.boundingBox
+            .expand(StellarGear.HORIZON_RANGE, StellarGear.HORIZON_RANGE, StellarGear.HORIZON_RANGE);
+        List<?> entities = player.worldObj.getEntitiesWithinAABB(Entity.class, area);
+        for (Object object : entities) {
+            if (!(object instanceof Entity)) {
+                continue;
+            }
+            Entity entity = (Entity) object;
+            if (entity.isDead || !isProjectile(entity) || !hostileShot(player, entity)) {
+                continue;
+            }
+            if (!EventHorizon.approaching(
+                entity.posX,
+                entity.posY,
+                entity.posZ,
+                entity.motionX,
+                entity.motionY,
+                entity.motionZ,
+                cx,
+                cy,
+                cz)) {
+                continue;
+            }
+            if (!swallow(player, chest, entity)) {
+                break;
+            }
+        }
+        if (ticks % 10 == 0) {
+            boolean slowed = false;
+            List<?> foes = player.worldObj.getEntitiesWithinAABB(EntityLivingBase.class, area);
+            for (Object object : foes) {
+                if (!(object instanceof EntityLivingBase)) {
+                    continue;
+                }
+                EntityLivingBase living = (EntityLivingBase) object;
+                if (living == player || !BladeAbilities.isFoe(player, living)
+                    || living.getDistanceSqToEntity(player) > StellarGear.HORIZON_RANGE * StellarGear.HORIZON_RANGE) {
+                    continue;
+                }
+                if (living instanceof EntityLiving) {
+                    living.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 30, 0, true));
+                } else {
+                    living.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 30, 0));
+                }
+                slowed = true;
+            }
+            if (slowed && ticks % 40 == 0 && player.worldObj instanceof WorldServer) {
+                WorldServer world = (WorldServer) player.worldObj;
+                for (int i = 0; i < 10; i++) {
+                    world.spawnParticle(
+                        "portal",
+                        cx + (world.rand.nextDouble() - 0.5D) * StellarGear.HORIZON_RANGE * 0.8D,
+                        cy + (world.rand.nextDouble() - 0.5D) * 1.2D,
+                        cz + (world.rand.nextDouble() - 0.5D) * StellarGear.HORIZON_RANGE * 0.8D,
+                        0.0D,
+                        0.0D,
+                        0.0D);
+                }
+            }
+        }
     }
 
     static void nightVision(EntityPlayer player) {
