@@ -1,3 +1,13 @@
 tile.storage_hub.name=Hub de Armazenamento
+tile.storage_terminal.name=Terminal de Armazenamento
 itemGroup.scc_unofficial_storage=Armazenamento
 chat.scc_unofficial.storage_hub.summary=Hub de Armazenamento: %s inventários, %s / %s espaços usados, %s itens
+gui.scc_unofficial.terminal.search=Pesquisar
+gui.scc_unofficial.terminal.sort.count=Contagem
+gui.scc_unofficial.terminal.sort.name=Nome
+gui.scc_unofficial.terminal.no_network=Sem rede de armazenamento
+gui.scc_unofficial.terminal.no_network.hint=Conecte um hub ou baú
+gui.scc_unofficial.terminal.limit.line1=Limite da rede atingido
+gui.scc_unofficial.terminal.limit.line2=Alguns blocos são ignorados
+gui.scc_unofficial.terminal.empty=Nenhum item
+gui.scc_unofficial.terminal.tooltip.count=Quantidade: %s

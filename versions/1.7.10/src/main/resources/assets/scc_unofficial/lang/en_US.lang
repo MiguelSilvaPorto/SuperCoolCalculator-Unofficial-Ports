@@ -1,3 +1,13 @@
 tile.storage_hub.name=Storage Hub
+tile.storage_terminal.name=Storage Terminal
 itemGroup.scc_unofficial_storage=Storage
 chat.scc_unofficial.storage_hub.summary=Storage Hub: %s inventories, %s / %s slots used, %s items
+gui.scc_unofficial.terminal.search=Search
+gui.scc_unofficial.terminal.sort.count=Count
+gui.scc_unofficial.terminal.sort.name=Name
+gui.scc_unofficial.terminal.no_network=No storage network
+gui.scc_unofficial.terminal.no_network.hint=Connect a hub or chest
+gui.scc_unofficial.terminal.limit.line1=Network limit reached
+gui.scc_unofficial.terminal.limit.line2=Some blocks are ignored
+gui.scc_unofficial.terminal.empty=No items
+gui.scc_unofficial.terminal.tooltip.count=Count: %s

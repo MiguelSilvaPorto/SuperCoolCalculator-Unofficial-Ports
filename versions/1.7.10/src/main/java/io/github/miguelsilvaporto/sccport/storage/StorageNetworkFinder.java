@@ -28,19 +28,51 @@ public final class StorageNetworkFinder {
         { 0, 0, 1 }, { 0, 0, -1 } };
     private static final int[][] HORIZONTAL_OFFSETS = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
 
+    /** Result of a network search, including whether the block limit cut the search short. */
+    public static final class Result {
+
+        private final List<IInventory> inventories;
+        private final boolean limitReached;
+
+        private Result(List<IInventory> inventories, boolean limitReached) {
+            this.inventories = inventories;
+            this.limitReached = limitReached;
+        }
+
+        public List<IInventory> getInventories() {
+            return inventories;
+        }
+
+        /**
+         * True when the network reached {@link #MAX_NETWORK_BLOCKS} or a further block would have
+         * exceeded the limit.
+         */
+        public boolean isLimitReached() {
+            return limitReached;
+        }
+    }
+
     private StorageNetworkFinder() {}
 
     public static List<IInventory> find(World world, int x, int y, int z) {
+        return findWithStatus(world, x, y, z).getInventories();
+    }
+
+    public static Result findWithStatus(World world, int x, int y, int z) {
         if (world == null) {
-            return new ArrayList<IInventory>();
+            return new Result(new ArrayList<IInventory>(), false);
         }
-        return find(new WorldStorageWorld(world), x, y, z);
+        return findWithStatus(new WorldStorageWorld(world), x, y, z);
     }
 
     static List<IInventory> find(StorageWorld world, int x, int y, int z) {
+        return findWithStatus(world, x, y, z).getInventories();
+    }
+
+    static Result findWithStatus(StorageWorld world, int x, int y, int z) {
         List<IInventory> inventories = new ArrayList<IInventory>();
         if (world == null || !world.isLoaded(x, y, z)) {
-            return inventories;
+            return new Result(inventories, false);
         }
 
         Set<Position> visited = new HashSet<Position>();
@@ -64,7 +96,7 @@ public final class StorageNetworkFinder {
                 }
                 if (world.isHub(nx, ny, nz)) {
                     if (visited.size() >= MAX_NETWORK_BLOCKS) {
-                        return inventories;
+                        return new Result(inventories, true);
                     }
                     visited.add(next);
                     queue.add(next);
@@ -85,7 +117,7 @@ public final class StorageNetworkFinder {
                         Position adjacentPosition = adjacent.position;
                         if (!visited.contains(adjacentPosition)) {
                             if (visited.size() + 2 > MAX_NETWORK_BLOCKS) {
-                                return inventories;
+                                return new Result(inventories, true);
                             }
                             visited.add(next);
                             visited.add(adjacentPosition);
@@ -96,14 +128,14 @@ public final class StorageNetworkFinder {
                         }
                     }
                     if (visited.size() + 1 > MAX_NETWORK_BLOCKS) {
-                        return inventories;
+                        return new Result(inventories, true);
                     }
                     visited.add(next);
                     inventories.add(chest);
                     queue.add(next);
                 } else {
                     if (visited.size() + 1 > MAX_NETWORK_BLOCKS) {
-                        return inventories;
+                        return new Result(inventories, true);
                     }
                     visited.add(next);
                     inventories.add((IInventory) tileEntity);
@@ -111,7 +143,7 @@ public final class StorageNetworkFinder {
                 }
             }
         }
-        return inventories;
+        return new Result(inventories, visited.size() >= MAX_NETWORK_BLOCKS);
     }
 
     static boolean isStorageInventory(TileEntity tileEntity) {

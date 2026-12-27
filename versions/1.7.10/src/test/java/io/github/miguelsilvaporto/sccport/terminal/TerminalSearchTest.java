@@ -1,0 +1,188 @@
+package io.github.miguelsilvaporto.sccport.terminal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
+class TerminalSearchTest {
+
+    @Test
+    void searchIsCaseInsensitiveAndNeedsAllWordsInTheName() {
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "diamond"));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "DIAMOND"));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "sword diamond"));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "  diamond   SWORD  "));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "diam"));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", ""));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "   "));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", null));
+        assertFalse(TerminalSearch.matches("Diamond Sword", "minecraft", "diamond pickaxe"));
+        assertFalse(TerminalSearch.matches("Diamond Sword", "minecraft", "gold"));
+        assertFalse(TerminalSearch.matches("Diamond Sword", "minecraft", "diamonx"));
+        assertFalse(TerminalSearch.matches((String) null, "minecraft", "diamond"));
+        assertTrue(TerminalSearch.matches((String) null, "minecraft", "@minecraft"));
+    }
+
+    @Test
+    void atWordMatchesModIdNotItemName() {
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "@mine"));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "@MINE"));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "@craft"));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "@minecraft diamond"));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "diamond @mine"));
+        assertTrue(TerminalSearch.matches("Diamond Sword", "minecraft", "@"));
+        assertFalse(TerminalSearch.matches("Diamond Sword", "minecraft", "@forge"));
+        assertTrue(TerminalSearch.matches("minecraft stick", "othermod", "minecraft"));
+        assertFalse(TerminalSearch.matches("minecraft stick", "othermod", "@minecraft"));
+        assertTrue(TerminalSearch.matches("Steel Ingot", "gregtech", "@greg steel"));
+        assertTrue(TerminalSearch.matches("Steel Ingot", "gregtech", "@greg @tech"));
+        assertFalse(TerminalSearch.matches("Steel Ingot", "gregtech", "@greg @other"));
+    }
+
+    @Test
+    void itemMatchingUsesDisplayNameAndRegistryModId() {
+        Item item = new Item().setMaxStackSize(64)
+            .setUnlocalizedName("terminal_test_item");
+        ItemStack stack = new ItemStack(item, 1);
+        stack.setStackDisplayName("Magic Wand");
+        assertTrue(TerminalSearch.matches(stack, "magic"));
+        assertTrue(TerminalSearch.matches(stack, "WAND magic"));
+        assertFalse(TerminalSearch.matches(stack, "pickaxe"));
+        assertFalse(TerminalSearch.matches(stack, "@minecraft"));
+        assertTrue(TerminalSearch.matches(stack, "@"));
+        assertEquals("", TerminalSearch.modIdOf(item));
+        assertEquals("", TerminalSearch.modIdOf(null));
+        assertFalse(TerminalSearch.matches((ItemStack) null, "magic"));
+    }
+
+    @Test
+    void sortsByCountDescendingOrNameAscending() {
+        Item item = new Item().setMaxStackSize(64);
+        List<TerminalEntry> entries = Arrays.asList(
+            entry(item, 5, 1, "beta", "mod"),
+            entry(item, 5, 2, "alpha", "mod"),
+            entry(item, 100, 3, "gamma", "mod"),
+            entry(item, 5, 4, "delta", "mod"));
+
+        List<TerminalEntry> byCount = TerminalSearch.sort(entries, TerminalSearch.SortMode.COUNT);
+        assertEquals(Arrays.asList("gamma", "alpha", "beta", "delta"), names(byCount));
+
+        List<TerminalEntry> byName = TerminalSearch.sort(entries, TerminalSearch.SortMode.NAME);
+        assertEquals(Arrays.asList("alpha", "beta", "delta", "gamma"), names(byName));
+
+        List<TerminalEntry> caseInsensitive = Arrays.asList(
+            entry(item, 1, 1, "Banana", "mod"),
+            entry(item, 1, 2, "apple", "mod"),
+            entry(item, 1, 3, "Apple", "mod"));
+        assertEquals(
+            Arrays.asList("Apple", "apple", "Banana"),
+            names(TerminalSearch.sort(caseInsensitive, TerminalSearch.SortMode.NAME)));
+    }
+
+    @Test
+    void filtersAndSortsCombinedView() {
+        Item item = new Item().setMaxStackSize(64);
+        List<TerminalEntry> entries = Arrays.asList(
+            new TerminalEntry(key(item, 0), 50, "Iron Ingot", "minecraft"),
+            new TerminalEntry(key(item, 1), 5, "Golden Ingot", "minecraft"),
+            new TerminalEntry(key(item, 2), 99, "Iron Plate", "gregtech"),
+            new TerminalEntry(key(item, 3), 1, "Wooden Stick", "minecraft"));
+
+        List<TerminalEntry> filtered = TerminalSearch.filter(entries, "ingot");
+        assertEquals(2, filtered.size());
+        assertEquals(
+            "Iron Ingot",
+            TerminalSearch.sort(filtered, TerminalSearch.SortMode.COUNT)
+                .get(0)
+                .getName());
+        assertEquals(
+            "Golden Ingot",
+            TerminalSearch.sort(filtered, TerminalSearch.SortMode.COUNT)
+                .get(1)
+                .getName());
+
+        List<TerminalEntry> modded = TerminalSearch.filter(entries, "iron @greg");
+        assertEquals(1, modded.size());
+        assertEquals(
+            "Iron Plate",
+            modded.get(0)
+                .getName());
+    }
+
+    @Test
+    void buildsViewFromTotals() {
+        Item item = new Item().setMaxStackSize(64);
+        ItemStack custom = new ItemStack(item, 1);
+        custom.setStackDisplayName("Zeta Block");
+        ItemStack plain = new ItemStack(item, 1);
+        plain.setStackDisplayName("Alpha Block");
+        Map<ItemKey, Long> totals = new LinkedHashMap<ItemKey, Long>();
+        totals.put(ItemKey.of(custom), Long.valueOf(10L));
+        totals.put(ItemKey.of(plain), Long.valueOf(30L));
+
+        List<TerminalEntry> view = TerminalSearch.view(totals, "block", TerminalSearch.SortMode.COUNT);
+        assertEquals(2, view.size());
+        assertEquals(
+            "Alpha Block",
+            view.get(0)
+                .getName());
+        assertEquals(
+            30L,
+            view.get(0)
+                .getCount());
+        assertEquals(
+            "Zeta Block",
+            view.get(1)
+                .getName());
+
+        assertTrue(
+            TerminalSearch.view(totals, "missing", TerminalSearch.SortMode.COUNT)
+                .isEmpty());
+        assertEquals(
+            2,
+            TerminalSearch.view(totals, "", TerminalSearch.SortMode.NAME)
+                .size());
+    }
+
+    @Test
+    void nbtVariantWithCustomNameIsSearchableSeparately() {
+        Item item = new Item().setMaxStackSize(64);
+        ItemStack tagged = new ItemStack(item, 1);
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("level", 3);
+        tagged.stackTagCompound = tag;
+        tagged.setStackDisplayName("Named Pick");
+        assertTrue(TerminalSearch.matches(tagged, "named pick"));
+        assertFalse(TerminalSearch.matches(tagged, "shovel"));
+    }
+
+    private static TerminalEntry entry(Item item, long count, int damage, String name, String modId) {
+        return new TerminalEntry(ItemKey.of(new ItemStack(item, 1, damage)), count, name, modId);
+    }
+
+    private static ItemKey key(Item item, int damage) {
+        return ItemKey.of(new ItemStack(item, 1, damage));
+    }
+
+    private static List<String> names(List<TerminalEntry> entries) {
+        List<String> names = new ArrayList<String>();
+        for (TerminalEntry entry : entries) {
+            names.add(entry.getName());
+        }
+        return names;
+    }
+}
