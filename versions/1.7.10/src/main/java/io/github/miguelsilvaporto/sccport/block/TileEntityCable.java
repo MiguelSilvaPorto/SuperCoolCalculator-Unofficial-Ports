@@ -184,6 +184,7 @@ public class TileEntityCable extends TileEntity {
     public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity pkt) {
         readState(pkt.func_148857_g());
         if (worldObj != null && worldObj.isRemote) {
+            PlacementGuess.confirm(worldObj, xCoord, yCoord, zCoord);
             worldObj
                 .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }

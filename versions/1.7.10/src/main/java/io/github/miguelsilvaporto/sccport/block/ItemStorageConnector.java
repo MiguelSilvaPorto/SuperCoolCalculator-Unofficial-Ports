@@ -96,11 +96,14 @@ public class ItemStorageConnector extends ItemBlock {
     private static boolean placeConnector(World world, int x, int y, int z, int facing, ItemStack stack) {
         Block existing = world.getBlock(x, y, z);
         if (existing instanceof BlockCable) {
+            final TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
             if (world.isRemote) {
+                showPart(world, cable, facing, stack);
                 return true;
             }
-            TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
             if (cable == null || cable.getPart(facing) != null) {
+                // The client may show a part that is not there.
+                world.markBlockForUpdate(x, y, z);
                 return false;
             }
             cable.addPart(facing, stateFromStack(stack, facing));
@@ -141,9 +144,7 @@ public class ItemStorageConnector extends ItemBlock {
         if (!existing.isAir(world, x, y, z) && !existing.isReplaceable(world, x, y, z)) {
             return false;
         }
-        if (world.isRemote) {
-            return true;
-        }
+        // Both sides place the block, as with every vanilla block. A refusing server sends the old block back.
         ConnectorState state = stateFromStack(stack, facing);
         world.setBlock(x, y, z, SccPort.storageConnector, ConnectorState.normalizeFacing(facing), 3);
         TileEntityStorageConnector placed = BlockStorageConnector.connectorAt(world, x, y, z);
@@ -158,9 +159,30 @@ public class ItemStorageConnector extends ItemBlock {
         placed.state()
             .copyFrom(state);
         placed.markChanged();
-        world.notifyBlocksOfNeighborChange(x, y, z, SccPort.storageConnector);
-        NetworkCache.invalidate(world);
+        if (!world.isRemote) {
+            world.notifyBlocksOfNeighborChange(x, y, z, SccPort.storageConnector);
+            NetworkCache.invalidate(world);
+        }
         return true;
+    }
+
+    /** Shows the part on the client at once; {@link PlacementGuess} removes it if the server refuses. */
+    private static void showPart(World world, final TileEntityCable cable, final int facing, ItemStack stack) {
+        if (cable == null || cable.getPart(facing) != null) {
+            return;
+        }
+        final ConnectorState shown = cable.addPart(facing, stateFromStack(stack, facing));
+        cable.markPartChanged();
+        PlacementGuess.add(world, cable.xCoord, cable.yCoord, cable.zCoord, System.currentTimeMillis(), new Runnable() {
+
+            @Override
+            public void run() {
+                if (!cable.isInvalid() && cable.getPart(facing) == shown) {
+                    cable.removePart(facing);
+                    cable.markPartChanged();
+                }
+            }
+        });
     }
 
     private static ConnectorState stateFromStack(ItemStack stack, int facing) {
