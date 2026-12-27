@@ -1,5 +1,6 @@
 package io.github.miguelsilvaporto.sccport.terminal;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -14,11 +15,17 @@ public final class TerminalListState {
     }
 
     private final Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();
+    private final Map<ItemKey, Long> readOnly = Collections.unmodifiableMap(items);
     private int version;
     private boolean synced;
 
     public boolean isSynced() {
         return synced;
+    }
+
+    /** The living list itself, to look at only. */
+    public Map<ItemKey, Long> items() {
+        return readOnly;
     }
 
     public Map<ItemKey, Long> snapshot() {

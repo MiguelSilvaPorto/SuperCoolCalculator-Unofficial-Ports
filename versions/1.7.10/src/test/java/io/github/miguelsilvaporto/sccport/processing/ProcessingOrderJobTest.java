@@ -183,6 +183,157 @@ class ProcessingOrderJobTest {
         assertTrue(host.clearCalls > 0);
     }
 
+    /** The storage takes nothing back, and has less of the second item than it says. */
+    private static final class BrokenHost implements ProcessingOrderHost {
+
+        final Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();
+        ItemKey missing;
+        boolean full = true;
+
+        @Override
+        public int anchorX() {
+            return 0;
+        }
+
+        @Override
+        public int anchorY() {
+            return 0;
+        }
+
+        @Override
+        public int anchorZ() {
+            return 0;
+        }
+
+        @Override
+        public ItemStore storage() {
+            return new ItemStore() {
+
+                @Override
+                public Map<ItemKey, Long> list() {
+                    return items;
+                }
+
+                @Override
+                public long count(ItemKey key) {
+                    Long count = items.get(key);
+                    return count == null ? 0L : count.longValue();
+                }
+
+                @Override
+                public ItemStack insert(ItemStack input, boolean simulate) {
+                    if (full) {
+                        return input.copy();
+                    }
+                    ItemKey key = ItemKey.of(input);
+                    items.put(key, Long.valueOf(count(key) + input.stackSize));
+                    return null;
+                }
+
+                @Override
+                public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+                    if (key.equals(missing)) {
+                        return null;
+                    }
+                    int taken = (int) Math.min(amount, count(key));
+                    items.put(key, Long.valueOf(count(key) - taken));
+                    return taken <= 0 ? null : key.toStack(taken);
+                }
+            };
+        }
+
+        @Override
+        public List<MachineSlot> machines() {
+            return Collections.emptyList();
+        }
+
+        @Override
+        public void progress(int x, int y, int z, boolean working, String status, String message, long delivered,
+            long target, long runsDone, long runsPlanned) {}
+
+        @Override
+        public void clearProgress(int x, int y, int z) {}
+    }
+
+    @Test
+    void itemsOfAnOrderThatCannotStartAreKeptUntilThereIsRoom() {
+        Item ingot = item("ingot");
+        Item plate = item("plate");
+        CraftPlan plan = plan(
+            stack(plate, 1),
+            1,
+            Collections.singletonMap(key(ingot), 2L),
+            pressRecipe(ingot, plate));
+        ProcessingOrderJob job = ProcessingOrderJob.create(1L, 0, 0, 0, "player", plan);
+        BrokenHost host = new BrokenHost();
+        Item other = item("other");
+        host.items.put(key(ingot), 5L);
+        host.items.put(key(other), 5L);
+        host.missing = key(other);
+        Map<ItemKey, Long> take = new LinkedHashMap<ItemKey, Long>();
+        take.put(key(ingot), 3L);
+        take.put(key(other), 1L);
+        assertTrue(job.begin(host, take), "the order stays alive because it holds items");
+        assertEquals(
+            3L,
+            job.stock()
+                .count(key(ingot)));
+        job.tick(host);
+        assertFalse(job.isFinished());
+        host.full = false;
+        job.tick(host);
+        assertEquals(ProcessingOrderJob.State.FAILED, job.state());
+        assertEquals(5L, host.items.get(key(ingot)));
+    }
+
+    @Test
+    void waitingOrdersAreLookedAtInTurnsAndNoneIsForgotten() {
+        Item ingot = item("ingot");
+        Item plate = item("plate");
+        CraftPlan plan = plan(
+            stack(plate, 1),
+            1,
+            Collections.singletonMap(key(ingot), 2L),
+            pressRecipe(ingot, plate));
+        FakeHost host = new FakeHost();
+        host.storage.put(ingot, 100);
+        List<ProcessingOrderJob> jobs = new ArrayList<ProcessingOrderJob>();
+        Map<Long, Integer> looks = new LinkedHashMap<Long, Integer>();
+        for (long id = 1; id <= 40; id++) {
+            ProcessingOrderJob job = ProcessingOrderJob.create(id, 10, 64, 0, "player", plan);
+            assertTrue(job.begin(host));
+            jobs.add(job);
+            looks.put(id, 0);
+        }
+        OrderTurns turns = new OrderTurns();
+        // Each look is said to cost a millisecond; the time of a tick is over after a few of them.
+        int most = 0;
+        for (long tick = 0; tick < 400; tick++) {
+            int now = 0;
+            for (ProcessingOrderJob job : turns.due(jobs, tick)) {
+                job.tick(host);
+                now++;
+                looks.put(job.id(), looks.get(job.id()) + 1);
+                turns.done(job, tick, 1L, 1_000_000L);
+            }
+            most = Math.max(most, now);
+        }
+        assertTrue(most <= 2, most + " orders in one tick");
+        for (Map.Entry<Long, Integer> look : looks.entrySet()) {
+            assertTrue(look.getValue() >= 15 && look.getValue() <= 50, "order " + look);
+        }
+        // Cheap looks: a waiting order rests between two of them.
+        turns = new OrderTurns();
+        int all = 0;
+        for (long tick = 0; tick < 80; tick++) {
+            for (ProcessingOrderJob job : turns.due(jobs.subList(0, 1), tick)) {
+                all++;
+                turns.done(job, tick, 1L, 1L);
+            }
+        }
+        assertEquals(80 / OrderTurns.WAITING_TICKS, all);
+    }
+
     @Test
     void runningOrderSurvivesSaveAndLoadInTheMiddleOfAMachineRun() {
         Item ingot = item("ingot");

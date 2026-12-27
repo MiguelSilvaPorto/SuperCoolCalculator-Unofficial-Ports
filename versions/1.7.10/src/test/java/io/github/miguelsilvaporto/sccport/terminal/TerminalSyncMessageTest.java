@@ -49,6 +49,7 @@ class TerminalSyncMessageTest {
         tooLong.writeInt(2);
         tooLong.writeBoolean(true);
         tooLong.writeBoolean(false);
+        tooLong.writeBoolean(false);
         tooLong.writeInt(TerminalDeltaMessage.MAX_DATA_BYTES + 1);
         TerminalDeltaMessage tooLongMessage = new TerminalDeltaMessage();
         tooLongMessage.fromBytes(tooLong);

@@ -1,6 +1,7 @@
 package io.github.miguelsilvaporto.sccport;
 
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
@@ -12,6 +13,7 @@ import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeCatalog;
@@ -206,5 +208,23 @@ public class CommandNetwork extends CommandBase {
                 "scc.cmd.status.assembly",
                 Long.valueOf(totals.assemblyLineRecipes()),
                 Long.valueOf(totals.assemblyLineSupported())));
+        int shown = 0;
+        for (WorkLoad.Slowed slowed : WorkLoad.slowed()) {
+            if (++shown > 8) {
+                break;
+            }
+            sender.addChatMessage(
+                new ChatComponentTranslation(
+                    "scc.cmd.status.slow",
+                    Integer.valueOf(slowed.x()),
+                    Integer.valueOf(slowed.y()),
+                    Integer.valueOf(slowed.z()),
+                    Integer.valueOf(slowed.dimension()),
+                    String.format(Locale.ROOT, "%.1f", Double.valueOf(slowed.millisPerTick())),
+                    new ChatComponentTranslation(
+                        "scc.cmd.status.slow." + slowed.cause()
+                            .id()),
+                    Integer.valueOf(slowed.factor())));
+        }
     }
 }

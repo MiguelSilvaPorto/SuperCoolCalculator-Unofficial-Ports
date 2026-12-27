@@ -33,9 +33,6 @@ public final class CraftingGridLogic {
     public static final int BUTTON_RIGHT = 1;
     public static final int MAX_SHIFT_CRAFTS = 4096;
 
-    /** Budget for the one-by-one fallback of a shift click in one server tick. */
-    public static final long SHIFT_CRAFT_BUDGET_NANOS = 2_000_000L;
-
     /** Seam for the recipe lookup: production uses {@link VanillaCraftingRecipes}. */
     public interface RecipeFinder {
 
@@ -493,7 +490,7 @@ public final class CraftingGridLogic {
         return normalize(cursor);
     }
 
-    /** Starts a shift-crafting session; the server window ticks it with a 2 ms budget each tick. */
+    /** Starts a shift-crafting session; the server window gives it a few milliseconds in each tick. */
     public static ShiftCraftSession startShiftCraft(CraftingGridState state, RecipeFinder finder, IInventory playerMain,
         List<ItemStack> homeless, CraftListener listener) {
         return new ShiftCraftSession(state, finder, playerMain, homeless, listener);

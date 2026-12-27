@@ -49,6 +49,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeProgressMessage;
 import io.github.miguelsilvaporto.sccport.craft.RecipeProgressSender;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRecipes;
+import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
@@ -58,6 +59,7 @@ import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
 import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
+import io.github.miguelsilvaporto.sccport.terminal.StockLog;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaHandler;
@@ -125,6 +127,12 @@ public class SccPort {
         } catch (Throwable error) {
             LOG.warn("Could not load storage config, using defaults: {}", error.toString());
             StorageConfig.load(null);
+        }
+        try {
+            WorkLoad.load(event.getSuggestedConfigurationFile());
+        } catch (Throwable error) {
+            LOG.warn("Could not load the time limits, using defaults: {}", error.toString());
+            WorkLoad.load(null);
         }
 
         network = NetworkRegistry.INSTANCE.newSimpleChannel(MODID);
@@ -275,6 +283,8 @@ public class SccPort {
     @Mod.EventHandler
     public void serverStarted(FMLServerStartedEvent event) {
         OrderServer.serverStarted();
+        WorkLoad.clear();
+        StockLog.clear();
         ProcessingOrders.serverStarted();
         RecipePreparer.serverStarted(recipeCacheFile());
     }
@@ -289,6 +299,8 @@ public class SccPort {
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
+        WorkLoad.clear();
+        StockLog.clear();
         OrderServer.serverStopping();
         TransferOrders.shutdownShared();
         ProcessingOrders.serverStopping();
@@ -298,6 +310,7 @@ public class SccPort {
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
+            WorkLoad.tick();
             RecipePreparer.tickServer();
             recipeProgress.tick();
             OrderServer.tickServer();

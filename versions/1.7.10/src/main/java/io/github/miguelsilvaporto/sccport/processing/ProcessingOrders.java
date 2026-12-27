@@ -7,8 +7,11 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -19,7 +22,10 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
 
+import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.load.WorkLoad;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 
 /** Server manager of processing order jobs (waiting for machines, progress, save/load). */
@@ -27,6 +33,8 @@ public final class ProcessingOrders {
 
     private static final String DATA_NAME = "scc_processing_orders";
     private static final Map<World, Integer> MODIFY_COUNTERS = new WeakHashMap<World, Integer>();
+    private static final Map<World, OrderTurns> TURNS = new WeakHashMap<World, OrderTurns>();
+    private static final Set<Long> BROKEN = new HashSet<Long>();
     private static volatile long nextId = System.currentTimeMillis();
     private static volatile boolean gateChecked;
     private static volatile boolean hasWork = true;
@@ -121,6 +129,8 @@ public final class ProcessingOrders {
     }
 
     public static void serverStopping() {
+        TURNS.clear();
+        BROKEN.clear();
         gateChecked = false;
         hasWork = false;
         MachineRecipeCatalog.clear();
@@ -140,9 +150,35 @@ public final class ProcessingOrders {
             return 0;
         }
         boolean removed = false;
-        for (ProcessingOrderJob job : current) {
-            ProcessingOrderHost jobHost = new WorldOrderHost(world, job.anchorX(), job.anchorY(), job.anchorZ());
-            job.tick(jobHost);
+        long now = world.getTotalWorldTime();
+        int dimension = world.provider == null ? 0 : world.provider.dimensionId;
+        Map<NetworkView, List<ProcessingOrderHost.MachineSlot>> machines = new IdentityHashMap<NetworkView, List<ProcessingOrderHost.MachineSlot>>();
+        OrderTurns turns = TURNS.get(world);
+        if (turns == null) {
+            turns = new OrderTurns();
+            TURNS.put(world, turns);
+        }
+        for (ProcessingOrderJob job : turns.due(current, now)) {
+            long start = System.nanoTime();
+            WorldOrderHost jobHost = new WorldOrderHost(world, job.anchorX(), job.anchorY(), job.anchorZ(), machines);
+            try {
+                job.tick(jobHost);
+            } catch (RuntimeException e) {
+                logBroken(job, e);
+            } catch (LinkageError e) {
+                logBroken(job, e);
+            }
+            long spent = System.nanoTime() - start;
+            NetworkView network = jobHost.view();
+            WorkLoad.spent(
+                WorkLoad.Kind.ORDERS,
+                network,
+                dimension,
+                job.anchorX(),
+                job.anchorY(),
+                job.anchorZ(),
+                spent);
+            turns.done(job, now, WorkLoad.pause(network, 1L), spent);
             if (job.isFinished()) {
                 data.store.remove(job);
                 removed = true;
@@ -158,6 +194,13 @@ public final class ProcessingOrders {
         MODIFY_COUNTERS.put(world, Integer.valueOf(count));
         return data.store.jobs()
             .size();
+    }
+
+    /** One order that fails must not stop the others, and must not fill the log either. */
+    private static void logBroken(ProcessingOrderJob job, Throwable error) {
+        if (BROKEN.add(Long.valueOf(job.id()))) {
+            SccPort.LOG.warn("Autocrafting order " + job.id() + " failed in this tick and is tried again", error);
+        }
     }
 
     /** An order that ends without its result must not end silently; its items are back in the network. */

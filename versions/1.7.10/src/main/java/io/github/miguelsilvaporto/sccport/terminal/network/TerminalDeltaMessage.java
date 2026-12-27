@@ -6,7 +6,8 @@ import io.netty.buffer.ByteBuf;
 /** Server to client delta of the terminal item list. */
 public final class TerminalDeltaMessage implements IMessage {
 
-    public static final int MAX_DATA_BYTES = 30000;
+    /** One part of a list, packed; a single item with very large data can be this long. */
+    public static final int MAX_DATA_BYTES = 1100000;
 
     private int x;
     private int y;
@@ -15,6 +16,7 @@ public final class TerminalDeltaMessage implements IMessage {
     private int version;
     private boolean hasNetwork;
     private boolean limitReached;
+    private boolean loading;
     private byte[] data = new byte[0];
     private boolean valid = true;
 
@@ -22,6 +24,12 @@ public final class TerminalDeltaMessage implements IMessage {
 
     public TerminalDeltaMessage(int x, int y, int z, int baseVersion, int version, boolean hasNetwork,
         boolean limitReached, byte[] data) {
+        this(x, y, z, baseVersion, version, hasNetwork, limitReached, false, data);
+    }
+
+    public TerminalDeltaMessage(int x, int y, int z, int baseVersion, int version, boolean hasNetwork,
+        boolean limitReached, boolean loading, byte[] data) {
+        this.loading = loading;
         this.x = x;
         this.y = y;
         this.z = z;
@@ -42,6 +50,7 @@ public final class TerminalDeltaMessage implements IMessage {
             version = buf.readInt();
             hasNetwork = buf.readBoolean();
             limitReached = buf.readBoolean();
+            loading = buf.readBoolean();
             int length = buf.readInt();
             if (length < 0 || length > MAX_DATA_BYTES || buf.readableBytes() < length) {
                 valid = false;
@@ -66,6 +75,7 @@ public final class TerminalDeltaMessage implements IMessage {
         buf.writeInt(version);
         buf.writeBoolean(hasNetwork);
         buf.writeBoolean(limitReached);
+        buf.writeBoolean(loading);
         buf.writeInt(data.length);
         buf.writeBytes(data);
     }
@@ -100,6 +110,11 @@ public final class TerminalDeltaMessage implements IMessage {
 
     public boolean isLimitReached() {
         return limitReached;
+    }
+
+    /** Part of the first list: nothing changed, the player only did not know it yet. */
+    public boolean isLoading() {
+        return loading;
     }
 
     public byte[] getData() {

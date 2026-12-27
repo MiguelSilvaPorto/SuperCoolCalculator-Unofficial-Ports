@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.Deflater;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -31,6 +32,8 @@ public final class TerminalItemCodec {
     private static final int MAGIC = 0x53435431;
     private static final int MAGIC_DELTA = 0x53434431;
     private static final int MAX_ENTRIES = 1000000;
+    /** Far below the 2 MB of a packet in 1.7.10, so that one item always fits. */
+    static final int MAX_ENTRY_BYTES = 1000000;
 
     public interface ItemNameResolver {
 
@@ -140,24 +143,46 @@ public final class TerminalItemCodec {
             throw new IllegalArgumentException("resolver");
         }
         Set<ItemKey> bad = knownBad == null ? new HashSet<ItemKey>() : knownBad;
-        ByteArrayOutputStream body = new ByteArrayOutputStream();
-        Map<ItemKey, Long> included = new LinkedHashMap<ItemKey, Long>();
-        List<FailedEntry> failures = new ArrayList<FailedEntry>();
-        int written = 0;
+        Writer writer = new Writer(resolver, delta);
         for (Map.Entry<ItemKey, Long> entry : items.entrySet()) {
             ItemKey key = entry.getKey();
             Long count = entry.getValue();
-            if (key == null || count == null) {
+            if (key == null || count == null || bad.contains(key)) {
                 continue;
             }
             if (delta ? count.longValue() < 0L : count.longValue() <= 0L) {
                 continue;
             }
-            if (bad.contains(key)) {
-                continue;
+            if (!writer.add(key, count.longValue())) {
+                bad.add(key);
             }
+        }
+        return writer.finish();
+    }
+
+    /** Writes a list entry by entry, so that the caller can stop when it is long enough. */
+    static final class Writer {
+
+        private final ItemNameResolver resolver;
+        private final boolean delta;
+        private final ByteArrayOutputStream body = new ByteArrayOutputStream();
+        private final Map<ItemKey, Long> included = new LinkedHashMap<ItemKey, Long>();
+        private final List<FailedEntry> failures = new ArrayList<FailedEntry>();
+
+        Writer(ItemNameResolver resolver, boolean delta) {
+            this.resolver = resolver;
+            this.delta = delta;
+        }
+
+        /** Bytes written so far. */
+        int size() {
+            return body.size();
+        }
+
+        /** False when this item cannot be written; the list stays as it was. */
+        boolean add(ItemKey key, long count) {
             try {
-                ByteArrayOutputStream entryBytes = new ByteArrayOutputStream();
+                ByteArrayOutputStream entryBytes = new ByteArrayOutputStream(64);
                 DataOutputStream out = new DataOutputStream(entryBytes);
                 String name = resolver.idOf(key.getItem());
                 if (name == null) {
@@ -165,34 +190,63 @@ public final class TerminalItemCodec {
                 }
                 out.writeUTF(name);
                 out.writeInt(key.getDamage());
-                out.writeLong(count.longValue());
+                out.writeLong(count);
+                // A removed kind needs its tag too: it is part of what the kind is.
                 NBTTagCompound tag = key.getTag();
                 out.writeBoolean(tag != null);
                 if (tag != null) {
                     CompressedStreamTools.write(tag, out);
                 }
                 out.flush();
-                byte[] encodedEntry = entryBytes.toByteArray();
-                body.write(encodedEntry, 0, encodedEntry.length);
-                included.put(key, count);
-                written++;
+                if (entryBytes.size() > MAX_ENTRY_BYTES) {
+                    throw new IOException("Item data too large: " + entryBytes.size());
+                }
+                entryBytes.writeTo(body);
+                included.put(key, Long.valueOf(count));
+                return true;
             } catch (Exception e) {
-                bad.add(key);
                 failures.add(new FailedEntry(key, e));
+                return false;
             }
         }
-        try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            DataOutputStream out = new DataOutputStream(bytes);
-            out.writeInt(delta ? MAGIC_DELTA : MAGIC);
-            out.writeInt(written);
-            byte[] payload = body.toByteArray();
-            out.write(payload, 0, payload.length);
-            out.flush();
-            return new EncodeResult(bytes.toByteArray(), included, failures);
-        } catch (IOException e) {
-            throw new IllegalArgumentException("Could not encode terminal list", e);
+
+        EncodeResult finish() {
+            try {
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream(body.size() + 8);
+                DataOutputStream out = new DataOutputStream(bytes);
+                out.writeInt(delta ? MAGIC_DELTA : MAGIC);
+                out.writeInt(included.size());
+                out.flush();
+                body.writeTo(bytes);
+                return new EncodeResult(bytes.toByteArray(), included, failures);
+            } catch (IOException e) {
+                throw new IllegalArgumentException("Could not encode terminal list", e);
+            }
         }
+    }
+
+    /** Packs a part for sending, fast rather than small; short ones stay as they are. */
+    public static byte[] pack(byte[] data) {
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream(data.length / 4 + 32);
+            GZIPOutputStream out = new GZIPOutputStream(bytes, 4096) {
+
+                {
+                    def.setLevel(Deflater.BEST_SPEED);
+                }
+            };
+            out.write(data);
+            out.close();
+            return bytes.size() < data.length ? bytes.toByteArray() : data;
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Could not pack terminal list", e);
+        }
+    }
+
+    /** Undoes {@link #pack}. */
+    public static byte[] unpack(byte[] data) {
+        boolean packed = data != null && data.length > 2 && data[0] == (byte) 0x1F && data[1] == (byte) 0x8B;
+        return packed ? decompress(data) : data;
     }
 
     public static byte[] encodeDelta(Map<ItemKey, Long> changes) {

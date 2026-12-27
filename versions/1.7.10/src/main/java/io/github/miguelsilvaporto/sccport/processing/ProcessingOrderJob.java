@@ -403,19 +403,20 @@ public final class ProcessingOrderJob {
                 }
                 if (got < needed) {
                     rollback(storage, extracted);
-                    stockSetupClear();
-                    return false;
+                    if (stock.isEmpty()) {
+                        return false;
+                    }
+                    // The storage does not take everything back: the order goes on as a failed one
+                    // that returns its items as soon as there is room.
+                    fail(host, Localized.key("scc_processing.msg.missing_table_materials", entry.getKey()));
+                    return true;
                 }
             }
         }
         return true;
     }
 
-    private void stockSetupClear() {
-        stock.clear();
-    }
-
-    private static void rollback(ItemStore storage, Map<ItemKey, Long> extracted) {
+    private void rollback(ItemStore storage, Map<ItemKey, Long> extracted) {
         if (storage == null) {
             return;
         }
@@ -433,6 +434,7 @@ public final class ProcessingOrderJob {
                     break;
                 }
                 remaining -= moved;
+                stock.take(entry.getKey(), moved);
             }
         }
     }

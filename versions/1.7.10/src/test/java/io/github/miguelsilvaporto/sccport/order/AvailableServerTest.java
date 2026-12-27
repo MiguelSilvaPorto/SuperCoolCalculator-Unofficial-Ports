@@ -3,7 +3,7 @@ package io.github.miguelsilvaporto.sccport.order;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
@@ -104,7 +104,7 @@ class AvailableServerTest {
     }
 
     @Test
-    void oneStatePerNetworkAndCancelledOnStockChangeOrLastClose() throws Exception {
+    void oneStatePerNetworkThatFinishesWhileTheStockChangesAndEndsWithTheLastWindow() throws Exception {
         AvailableServer.reset();
         try {
             StubWorld world = StubWorld.create();
@@ -118,8 +118,8 @@ class AvailableServerTest {
             ItemKey key = ItemKey.of(new ItemStack(new Item(), 1));
             Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
             stock.put(key, Long.valueOf(3L));
-            AvailableServer.terminalPolled(first, world, 1, 2, 3, network, stock);
-            AvailableServer.terminalPolled(second, world, 4, 5, 6, network, stock);
+            AvailableServer.terminalPolled(first, world, 1, 2, 3, network, 1L, stock);
+            AvailableServer.terminalPolled(second, world, 4, 5, 6, network, 1L, stock);
             Map<Object, Object> networks = map("NETWORKS");
             assertEquals(1, networks.size(), "two players on one network share one computation state");
             Object state = networks.get(network);
@@ -127,14 +127,18 @@ class AvailableServerTest {
             Set<?> sessions = (Set<?>) field(state, "sessions");
             assertEquals(2, sessions.size(), "two players on one network share one state");
 
-            AvailableServer.ComputeToken staleToken = new AvailableServer.ComputeToken();
-            setField(state, "runningToken", staleToken);
-            Map<ItemKey, Long> changedStock = new LinkedHashMap<ItemKey, Long>();
-            changedStock.put(key, Long.valueOf(4L));
-            AvailableServer.terminalPolled(first, world, 1, 2, 3, network, changedStock);
-            assertTrue(staleToken.isCancelled(), "a stock change cancels the pass for the old stock");
-            assertNull(field(state, "runningToken"));
-            assertEquals(Boolean.TRUE, field(state, "dirty"));
+            // A pass is under way for the stock of version 1.
+            AvailableServer.ComputeToken token = new AvailableServer.ComputeToken();
+            setField(state, "runningToken", token);
+            setField(state, "dirty", Boolean.FALSE);
+            AvailableServer.terminalPolled(first, world, 1, 2, 3, network, 1L, stock);
+            assertEquals(Boolean.FALSE, field(state, "dirty"), "nothing changed");
+            stock.put(key, Long.valueOf(4L));
+            AvailableServer.terminalPolled(first, world, 1, 2, 3, network, 2L, stock);
+            assertFalse(token.isCancelled(), "a stock that changes all the time must not stop every pass");
+            assertSame(token, field(state, "runningToken"));
+            assertEquals(Boolean.TRUE, field(state, "dirty"), "but another pass follows");
+            setField(state, "runningToken", null);
 
             AvailableServer.ComputeToken closeToken = new AvailableServer.ComputeToken();
             setField(state, "runningToken", closeToken);
