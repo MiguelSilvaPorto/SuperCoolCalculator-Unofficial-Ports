@@ -17,10 +17,12 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.Tags;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterBlocks;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingTerminalNetwork;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessItems;
 
-@Mod(modid = TerminalMod.MODID, version = Tags.VERSION, dependencies = "after:scc_unofficial")
+@Mod(modid = TerminalMod.MODID, version = Tags.VERSION, dependencies = "after:scc_unofficial;after:scc_crafters")
 public class TerminalMod {
 
     public static final String MODID = "scc_terminals";
@@ -182,8 +184,7 @@ public class TerminalMod {
             Items.redstone,
             'C',
             SccPort.storageConnector);
-        // Crafting Monitor: same pattern; 1.7.10 has no calculation crafter, so the centre is
-        // the Crafting Terminal this port actually has.
+        // Crafting Monitor: same pattern with the Basic Calculation Crafter in the centre.
         GameRegistry.addRecipe(
             new ItemStack(craftingMonitor),
             "IGI",
@@ -196,6 +197,6 @@ public class TerminalMod {
             'R',
             Items.redstone,
             'C',
-            craftingTerminal);
+            CrafterBlocks.CALCULATION.get(SccTier.BASIC));
     }
 }

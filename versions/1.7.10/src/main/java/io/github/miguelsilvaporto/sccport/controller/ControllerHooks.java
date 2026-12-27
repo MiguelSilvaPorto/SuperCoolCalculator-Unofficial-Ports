@@ -13,6 +13,8 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
+import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterProxy;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.terminal.BlockCraftingTerminal;
@@ -185,6 +187,9 @@ public final class ControllerHooks {
      * and Wireless Transmitter add their reach cost, matching SccPower.rawCost.
      */
     public static int rawCost(Block block, TileEntity tile) {
+        if (block instanceof BlockCalculationCrafter) {
+            return CrafterProxy.rawCost((BlockCalculationCrafter) block, tile);
+        }
         if (block instanceof BlockNetworkAntenna && tile instanceof TileEntityNetworkAntenna) {
             return ((TileEntityNetworkAntenna) tile).powerCostHundredths();
         }

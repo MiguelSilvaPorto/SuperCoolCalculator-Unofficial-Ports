@@ -15,6 +15,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.crafter.CrafterJobView;
+import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -131,7 +133,7 @@ public final class MonitorActions {
         return true;
     }
 
-    /** Crafting Monitor report: live network stock summary (craft jobs are outside this port). */
+    /** Crafting Monitor report: live network stock plus the running crafter jobs. */
     public static boolean report(World world, EntityPlayer player, int x, int y, int z) {
         if (world == null || player == null) {
             return false;
@@ -144,6 +146,7 @@ public final class MonitorActions {
             tell(player, "scc.msg.monitor.no_network");
             return true;
         }
+        player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("scc.gui.craftmon.title"));
         long kinds = 0L;
         long total = 0L;
         Map<ItemKey, Long> list = view.list();
@@ -161,6 +164,20 @@ public final class MonitorActions {
             Integer.valueOf(
                 view.storages()
                     .size()));
+        java.util.List<CrafterJobView> jobs = CrafterNetwork.runningJobs(world, view);
+        if (world.blockExists(x, y, z)) {
+            net.minecraft.tileentity.TileEntity tile = world.getTileEntity(x, y, z);
+            if (tile instanceof TileEntityMonitor) {
+                ((TileEntityMonitor) tile).setJobLines(MonitorLines.lines(jobs, MonitorLines.MAX_LINES));
+            }
+        }
+        if (jobs.isEmpty()) {
+            tell(player, "scc.craftmon.none");
+        } else {
+            for (CrafterJobView job : jobs) {
+                player.addChatMessage(new net.minecraft.util.ChatComponentText(MonitorLines.line(job)));
+            }
+        }
         return true;
     }
 

@@ -658,5 +658,71 @@ Java adapted (MIT, XxRonaldxX):
   -> versions/1.7.10/src/main/resources/assets/scc_terminals/lang/en_US.lang and pt_BR.lang
      (terminal/monitor/antenna/wireless names, tooltips and messages from en_us.json and pt_br.json;
      monitor interaction texts adjusted to the port's implemented drawer behavior; the
-     crafting monitor recipe uses the port's Crafting Terminal because the 1.7.3
-     calculation crafter is not part of this port)
+     crafting monitor recipe uses the Calculation Crafter item added by the Crafters package)
+
+Starlight decoration (package deco):
+Textures copied (to assets/scc_unofficial/textures/blocks/):
+  x/assets/scc/textures/block/starlight_lamp_{red_dwarf,yellow_star,blue_giant,neutron_star,singularity}.png
+  and their .png.mcmeta files
+  x/assets/scc/textures/block/starlight_glass_{red_dwarf,yellow_star,blue_giant,neutron_star,singularity}.png
+  and their .png.mcmeta files
+  x/assets/scc/textures/block/starlight_path_{red_dwarf,yellow_star,blue_giant,neutron_star,singularity}.png
+  and their .png.mcmeta files
+  x/assets/scc/textures/block/starlight_path_<tier>_side.png and .png.mcmeta for all five tiers
+Java and data adapted (MIT, XxRonaldxX):
+  de/scc/calculator/cosmos/Cosmos.java (STARLIGHT_LAMPS, STARLIGHT_GLASS, STARLIGHT_PATHS)
+  de/scc/calculator/client/cosmos/CosmosTooltips.java
+  x/data/scc/recipe/starlight_lamp_*.json, starlight_glass_*.json, starlight_path_*.json
+  (including *_dyeing.json; the five *_stonecutting.json files have no 1.7.10 equivalent)
+  x/assets/scc/models/block/starlight_lamp_*.json, starlight_glass_*.json, starlight_path_*.json
+  x/assets/scc/lang/en_us.json, pt_br.json (starlight block names and tooltips)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/deco/
+     Starlight.java, BlockStarlightLamp.java, BlockStarlightGlass.java, BlockStarlightPath.java,
+     ItemStarlightBlock.java, ItemStarlightPath.java, DecoBlocks.java, DecoRecipes.java, DecoMod.java
+  -> versions/1.7.10/src/main/resources/assets/scc_deco/lang/en_US.lang and pt_BR.lang
+
+
+Calculation Crafters, Big/Huge crafters, lattice, spire and Crafting Monitor job list
+(packages crafter, terminal and hook edits in controller/order/storage/forge):
+Textures copied (to assets/scc_unofficial/textures/blocks/):
+  x/assets/scc/textures/block/calculation_crafter_{basic,red_dwarf,yellow_star,blue_giant,neutron_star,singularity}.png
+  and their _top, _active, _top_active.png variants and .png.mcmeta animation files
+  (star_forge textures already present from the earlier Star Forge port)
+Java, models and data adapted (MIT, XxRonaldxX):
+  de/scc/calculator/network/CalculationCrafterBlock.java,
+    CalculationCrafterBlockEntity.java, CraftingMonitorBlockEntity.java, CraftOrders.java
+  de/scc/calculator/star/GreatCrafterBlock.java, GreatCrafterBlockEntity.java,
+    Multiblock.java, MultiblockDeckBlock.java, MultiblockPillarBlock.java
+  de/scc/calculator/client/screen/GreatCrafterScreen.java,
+    client/CraftingMonitorRenderer.java, client/star/GreatCrafterRenderer.java
+  de/scc/calculator/network/SccPowerGrid.java (crafter group and powered rule)
+  x/data/scc/recipe/calculation_crafter*.json, crafter_lattice.json, crafter_spire.json,
+    crafting_monitor.json
+  x/data/scc/recipe/forging/calculation_crafter_*.json, big_calculation_crafter*.json,
+    huge_calculation_crafter*.json
+  x/assets/scc/models/block/calculation_crafter*.json, great_crafter*.json,
+    crafter_lattice*.json, crafter_spire*.json
+  x/assets/scc/lang/en_us.json, pt_br.json (crafter, Great Crafter window, job statuses,
+    crafting monitor job lines)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/crafter/
+     CrafterNames.java, CrafterMeta.java, CrafterPower.java, CrafterJob.java, CrafterJobView.java,
+     CrafterDrops.java, CrafterBlocks.java, BlockCalculationCrafter.java, BlockGreatCrafter.java,
+     BlockCrafterPart.java, BlockCrafterLattice.java, BlockCrafterSpire.java, ItemCrafterBlock.java,
+     TileEntityCalculationCrafter.java, TileEntityGreatCrafter.java, Multiblock.java,
+     CrafterOrderRouting.java, CrafterNetwork.java, CrafterRecipes.java, CrafterGui.java,
+     CrafterText.java, ContainerGreatCrafter.java, CrafterProxy.java, CrafterClientProxy.java,
+     CrafterGuiHandler.java, CrafterRendererIds.java, CrafterMod.java,
+     client/CrafterIcons.java, client/CrafterRenderer.java, client/GreatCrafterRenderer.java,
+     client/GuiGreatCrafter.java
+  -> versions/1.7.10/src/main/resources/assets/scc_crafters/lang/en_US.lang and pt_BR.lang
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/MonitorLines.java,
+     TileEntityMonitor.java (job lines sampling/NBT/sync), MonitorActions.java (job report),
+     client/MonitorTextRenderer.java, TerminalMod.java (calculation crafter centre + dependency),
+     client/TerminalClientProxy.java (TESR registration)
+  -> versions/1.7.10/src/main/resources/assets/scc_terminals/lang/en_US.lang and pt_BR.lang
+     (scc.craftmon.line, scc.craftmon.none, scc.gui.craftmon.title, crafting monitor tooltip)
+  -> hook edits: controller/ControllerHooks.java, ControllerJoin.java,
+     TileEntityCalculatorController.java (crafter group and cost);
+     order/OrderServer.java, order/NetworkFluidStore.java, craft/CraftPlan.java (job deltas);
+     block/NetworkBlocks.java, storage/WorldStorageWorld.java, BlockAccessStorageWorld.java
+     (formed lattice/spire network membership); forge/ForgeRecipes.java (17 crafter Star Forge rows)

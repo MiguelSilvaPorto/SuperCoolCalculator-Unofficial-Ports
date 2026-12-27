@@ -9,12 +9,12 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
 
 /** The tanks of a network as autocrafting sees them. */
-final class NetworkFluidStore implements FluidStore {
+public final class NetworkFluidStore implements FluidStore {
 
     private final TerminalFluids tanks;
 
     /** For crafting on the server thread. */
-    NetworkFluidStore(TerminalFluids tanks) {
+    public NetworkFluidStore(TerminalFluids tanks) {
         this.tanks = tanks;
     }
 
