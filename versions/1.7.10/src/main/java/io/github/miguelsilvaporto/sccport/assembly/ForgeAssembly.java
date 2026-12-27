@@ -313,6 +313,6 @@ public final class ForgeAssembly {
     // ------------------------------------------------------------------ preview alpha
 
     public static float previewAlpha(double time) {
-        return (float) (0.32D + 0.14D * Math.sin(time * 0.15D));
+        return io.github.miguelsilvaporto.sccport.structure.StructureStyle.previewAlpha(time);
     }
 }

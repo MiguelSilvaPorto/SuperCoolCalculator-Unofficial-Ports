@@ -3,6 +3,8 @@ package io.github.miguelsilvaporto.sccport.forge;
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.structure.StructurePartKind;
+
 /**
  * Pure formulas and structure helpers of the Star Forge, mirroring Super Cool Calculator 1.7.3
  * {@code star/StarForgeBlockEntity.java} and {@code star/StarForgingRecipe.java}.
@@ -109,7 +111,7 @@ public final class StarForgeRules {
             return false;
         }
         for (Block block : ring) {
-            if (!(block instanceof BlockStarForgeFrame)) {
+            if (!StructurePartKind.STAR_FORGE_FRAME.matches(block)) {
                 return false;
             }
         }
@@ -122,7 +124,7 @@ public final class StarForgeRules {
         }
         int mask = 0;
         for (int i = 0; i < 4; i++) {
-            if (corners[i] instanceof BlockFocusPylon) {
+            if (StructurePartKind.FOCUS_PYLON.matches(corners[i])) {
                 mask |= 1 << i;
             }
         }

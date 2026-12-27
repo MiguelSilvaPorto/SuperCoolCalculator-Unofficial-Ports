@@ -27,6 +27,11 @@ import net.minecraft.world.chunk.IChunkProvider;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.structure.StructureKind;
+import io.github.miguelsilvaporto.sccport.structure.StructurePartKind;
+import io.github.miguelsilvaporto.sccport.structure.StructureRequirement;
+import io.github.miguelsilvaporto.sccport.structure.StructureSurvey;
+import io.github.miguelsilvaporto.sccport.structure.StructureWorld;
 import sun.misc.Unsafe;
 
 class GreatHarvesterTest {
@@ -381,6 +386,79 @@ class GreatHarvesterTest {
         assertTrue(single.isFormed(10, 64, 10));
         world.put(10, 65, 10, null);
         assertFalse(single.isFormed(10, 64, 10));
+    }
+
+    @Test
+    void surveyUsesTheSharedGhostDefinitionForEverySizeAndOrientation() {
+        for (int size : new int[] { 3, 5 }) {
+            for (int orientation = 0; orientation < 4; orientation++) {
+                MapWorld world = MapWorld.create();
+                world.put(0, 64, 0, new BlockGreatHarvester(size));
+                java.util.List<StructureRequirement> requirements = StructureKind.SKY_HARVESTER
+                    .requirements(size, orientation);
+                for (StructureRequirement requirement : requirements) {
+                    Block part = requirement.kind() == StructurePartKind.HARVESTER_MIRROR
+                        ? new BlockHarvesterMirror() : new BlockHarvesterMast();
+                    world.put(
+                        requirement.dx(),
+                        64 + requirement.dy(),
+                        requirement.dz(),
+                        part);
+                }
+                GreatHarvester.Survey complete = GreatHarvester.survey(world, 0, 64, 0, size);
+                assertNotNull(complete, "size " + size + " orientation " + orientation);
+                assertTrue(complete.complete());
+                assertEquals(0, complete.mirrors());
+                assertEquals(0, complete.masts());
+                assertFalse(complete.blocked());
+
+                StructureRequirement mirrorReq = requirements.stream()
+                    .filter(r -> r.kind() == StructurePartKind.HARVESTER_MIRROR)
+                    .findFirst()
+                    .get();
+                StructureRequirement mastReq = requirements.stream()
+                    .filter(r -> r.kind() == StructurePartKind.HARVESTER_MAST)
+                    .findFirst()
+                    .get();
+                for (StructureRequirement missing : new StructureRequirement[] { mirrorReq, mastReq }) {
+                    world.put(missing.dx(), 64 + missing.dy(), missing.dz(), null);
+                    GreatHarvester.Survey server = GreatHarvester.survey(world, 0, 64, 0, size);
+                    StructureSurvey shared = StructureKind.SKY_HARVESTER
+                        .survey(StructureWorld.of(world), 0, 64, 0, size);
+                    assertNotNull(server);
+                    assertEquals(shared.missingCount(StructurePartKind.HARVESTER_MIRROR), server.mirrors());
+                    assertEquals(shared.missingCount(StructurePartKind.HARVESTER_MAST), server.masts());
+                    assertFalse(server.complete());
+                    assertTrue(server.hasFirst());
+                    assertEquals(missing.dx(), server.firstX());
+                    assertEquals(64 + missing.dy(), server.firstY());
+                    assertEquals(missing.dz(), server.firstZ());
+                    Block part = missing.kind() == StructurePartKind.HARVESTER_MIRROR
+                        ? new BlockHarvesterMirror() : new BlockHarvesterMast();
+                    world.put(missing.dx(), 64 + missing.dy(), missing.dz(), part);
+                }
+            }
+        }
+
+        for (int orientation = 0; orientation < 4; orientation++) {
+            MapWorld world = MapWorld.create();
+            world.put(0, 64, 0, new BlockSkyHarvester());
+            java.util.List<StructureRequirement> requirements = StructureKind.SKY_HARVESTER
+                .requirements(1, orientation);
+            assertEquals(2, requirements.size());
+            for (StructureRequirement requirement : requirements) {
+                assertEquals(StructurePartKind.HARVESTER_MAST, requirement.kind());
+                world.put(requirement.dx(), 64 + requirement.dy(), requirement.dz(), new BlockHarvesterMast());
+            }
+            SkyHarvesterWorldImpl adapter = new SkyHarvesterWorldImpl(world, 0, 64, 0);
+            assertTrue(adapter.isFormed(0, 64, 0));
+            StructureRequirement missing = requirements.get(0);
+            world.put(missing.dx(), 64 + missing.dy(), missing.dz(), null);
+            assertFalse(adapter.isFormed(0, 64, 0));
+            world.put(missing.dx(), 64 + missing.dy(), missing.dz(), new BlockHarvesterMast());
+            world.unload(missing.dx(), 64 + missing.dy(), missing.dz());
+            assertFalse(adapter.isFormed(0, 64, 0), "unloaded mast is not loaded to check");
+        }
     }
 
     @Test

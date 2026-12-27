@@ -205,7 +205,7 @@ public final class CrafterAssembly {
     }
 
     public static float previewAlpha(double time) {
-        return (float) (0.32D + 0.14D * Math.sin(time * 0.15D));
+        return io.github.miguelsilvaporto.sccport.structure.StructureStyle.previewAlpha(time);
     }
 
     /** Relative render box of the original: inflate reach+0.5 in X/Z and 5+reach upward. */

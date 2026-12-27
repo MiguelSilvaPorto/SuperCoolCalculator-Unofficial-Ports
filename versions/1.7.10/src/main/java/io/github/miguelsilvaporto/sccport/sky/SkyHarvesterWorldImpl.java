@@ -15,6 +15,9 @@ import io.github.miguelsilvaporto.sccport.forge.ForgeSounds;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
+import io.github.miguelsilvaporto.sccport.structure.StructureKind;
+import io.github.miguelsilvaporto.sccport.structure.StructureSurvey;
+import io.github.miguelsilvaporto.sccport.structure.StructureWorld;
 
 /** Connects {@link SkyHarvesterCore} to a Minecraft world without ever loading chunks. */
 public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
@@ -54,15 +57,11 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
             }
             return survey.complete();
         }
-        for (int i = 1; i <= GreatHarvester.masts(size); i++) {
-            if (!world.blockExists(bx, by + i, bz)) {
-                return false;
-            }
-            if (!(world.getBlock(bx, by + i, bz) instanceof BlockHarvesterMast)) {
-                return false;
-            }
+        StructureSurvey survey = StructureKind.SKY_HARVESTER.survey(StructureWorld.of(world), bx, by, bz, size);
+        if (survey.hasUnloaded()) {
+            return false;
         }
-        return true;
+        return survey.complete();
     }
 
     @Override

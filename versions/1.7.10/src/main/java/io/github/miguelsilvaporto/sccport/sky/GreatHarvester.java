@@ -10,6 +10,11 @@ import net.minecraft.block.Block;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
+import io.github.miguelsilvaporto.sccport.structure.StructureKind;
+import io.github.miguelsilvaporto.sccport.structure.StructurePartKind;
+import io.github.miguelsilvaporto.sccport.structure.StructureRequirement;
+import io.github.miguelsilvaporto.sccport.structure.StructureSurvey;
+import io.github.miguelsilvaporto.sccport.structure.StructureWorld;
 
 /**
  * Multiblock survey of the Big (3x3) and Huge (5x5) Sky Harvester: one mirror on every deck
@@ -68,49 +73,17 @@ public final class GreatHarvester {
             return null;
         }
         int reach = reach(size);
-        int missingMirrors = 0;
-        int missingMasts = 0;
-        boolean hasFirst = false;
-        int firstX = 0;
-        int firstY = 0;
-        int firstZ = 0;
-        for (int dx = -reach; dx <= reach; dx++) {
-            for (int dz = -reach; dz <= reach; dz++) {
-                if (dx == 0 && dz == 0) {
-                    continue;
-                }
-                int mx = x + dx;
-                int mz = z + dz;
-                if (!world.blockExists(mx, y, mz)) {
-                    return null;
-                }
-                if (!(world.getBlock(mx, y, mz) instanceof BlockHarvesterMirror)) {
-                    missingMirrors++;
-                    if (!hasFirst) {
-                        hasFirst = true;
-                        firstX = mx;
-                        firstY = y;
-                        firstZ = mz;
-                    }
-                }
-            }
+        StructureSurvey shared = StructureKind.SKY_HARVESTER.survey(StructureWorld.of(world), x, y, z, size);
+        if (shared.hasUnloaded()) {
+            return null;
         }
-        int masts = masts(size);
-        for (int i = 1; i <= masts; i++) {
-            int my = y + i;
-            if (!world.blockExists(x, my, z)) {
-                return null;
-            }
-            if (!(world.getBlock(x, my, z) instanceof BlockHarvesterMast)) {
-                missingMasts++;
-                if (!hasFirst) {
-                    hasFirst = true;
-                    firstX = x;
-                    firstY = my;
-                    firstZ = z;
-                }
-            }
-        }
+        int missingMirrors = shared.missingCount(StructurePartKind.HARVESTER_MIRROR);
+        int missingMasts = shared.missingCount(StructurePartKind.HARVESTER_MAST);
+        StructureRequirement first = shared.firstMissing();
+        boolean hasFirst = first != null;
+        int firstX = hasFirst ? x + first.dx() : 0;
+        int firstY = hasFirst ? y + first.dy() : 0;
+        int firstZ = hasFirst ? z + first.dz() : 0;
         boolean blocked = false;
         int scan = reach + 2;
         for (int dx = -scan; dx <= scan && !blocked; dx++) {

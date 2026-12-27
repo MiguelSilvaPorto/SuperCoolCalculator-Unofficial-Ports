@@ -266,6 +266,7 @@ scc.hud.analysis.running=SCC: analisando receitas
 scc.hud.analysis.done=SCC: análise de receitas concluída
 scc.hud.analysis.failed=SCC: a análise de receitas falhou
 scc.hud.analysis.count=%s de %s receitas
+scc.hud.structure.missing=Faltando: %s
 tile.starlight.name=Luz Estelar
 scc.help.title=Comandos do SCC - clique num comando para colocá-lo na linha do chat, [?] para detalhes:
 scc.help.details=[?]

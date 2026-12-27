@@ -266,6 +266,7 @@ scc.hud.analysis.running=SCC: scanning recipes
 scc.hud.analysis.done=SCC: recipe scan finished
 scc.hud.analysis.failed=SCC: recipe scan failed
 scc.hud.analysis.count=%s of %s recipes
+scc.hud.structure.missing=Missing: %s
 tile.starlight.name=Starlight
 scc.help.title=SCC commands - click a command to put it in the chat line, [?] for details:
 scc.help.details=[?]
