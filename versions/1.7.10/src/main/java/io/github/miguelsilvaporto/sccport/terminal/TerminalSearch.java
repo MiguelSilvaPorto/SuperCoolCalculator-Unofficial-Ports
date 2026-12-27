@@ -6,12 +6,14 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -62,6 +64,8 @@ public final class TerminalSearch {
         }
     }
 
+    private static final Pattern ACCENTS = Pattern.compile("\\p{M}+");
+
     private TerminalSearch() {}
 
     public static String modIdOf(Item item) {
@@ -76,6 +80,14 @@ public final class TerminalSearch {
         return colon > 0 ? registryName.substring(0, colon) : registryName;
     }
 
+    /** Small letters without accents, so that "agua" finds "\u00C1gua". */
+    private static String fold(String text) {
+        return text == null ? ""
+            : ACCENTS.matcher(Normalizer.normalize(text, Normalizer.Form.NFD))
+                .replaceAll("")
+                .toLowerCase(Locale.ROOT);
+    }
+
     public static boolean matches(String name, String modId, String query) {
         if (query == null) {
             return true;
@@ -84,11 +96,11 @@ public final class TerminalSearch {
         if (trimmed.isEmpty()) {
             return true;
         }
-        String lowerName = (name == null ? "" : name).toLowerCase(Locale.ROOT);
+        String lowerName = fold(name);
         String lowerModId = (modId == null ? "" : modId).toLowerCase(Locale.ROOT);
         String[] words = trimmed.split("\\s+");
         for (String word : words) {
-            String lowerWord = word.toLowerCase(Locale.ROOT);
+            String lowerWord = fold(word);
             if (lowerWord.startsWith("@")) {
                 if (!lowerModId.contains(lowerWord.substring(1))) {
                     return false;

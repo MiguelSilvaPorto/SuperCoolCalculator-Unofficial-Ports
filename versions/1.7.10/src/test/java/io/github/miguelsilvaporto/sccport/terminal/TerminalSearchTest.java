@@ -252,4 +252,12 @@ class TerminalSearchTest {
         }
         return names;
     }
+
+    @Test
+    void accentsDoNotMatter() {
+        assertTrue(TerminalSearch.matches("\u00C1gua", "minecraft", "agua"));
+        assertTrue(TerminalSearch.matches("Lingote de A\u00E7o", "x", "a\u00E7o"));
+        assertTrue(TerminalSearch.matches("Lingote de A\u00E7o", "x", "ACO"));
+        assertFalse(TerminalSearch.matches("\u00C1gua", "minecraft", "lava"));
+    }
 }
