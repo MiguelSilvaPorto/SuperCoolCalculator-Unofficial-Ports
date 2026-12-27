@@ -29,9 +29,9 @@ public final class ProcessingModules {
     private static final boolean[] REGISTERED_BITS = new boolean[8];
 
     static {
-        PATTERN_MODULE = new ProcessingModuleItem(PATTERN, "pattern_module", "stellar_module_clarity");
-        ROUTING_MODULE = new ProcessingModuleItem(ROUTING, "routing_module", "stellar_module_efficiency");
-        SUPPLY_MODULE = new ProcessingModuleItem(SUPPLY, "supply_module", "stellar_module_power");
+        PATTERN_MODULE = new ProcessingModuleItem(PATTERN, "pattern_module", "pattern_module");
+        ROUTING_MODULE = new ProcessingModuleItem(ROUTING, "routing_module", "routing_module");
+        SUPPLY_MODULE = new ProcessingModuleItem(SUPPLY, "supply_module", "supply_module");
         ALL = new ProcessingModuleItem[] { ROUTING_MODULE, SUPPLY_MODULE, PATTERN_MODULE };
     }
 
