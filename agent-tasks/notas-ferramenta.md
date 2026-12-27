@@ -1,0 +1,2 @@
+- User, after the agent of task19 had started: main stays the default (`finish`). A sent branch is like a request: `send` opens the draft pull request by default, `--no-pr` only pushes. Change this when reviewing task19, also in WORKFLOW.md.
+- Afterwards repair the bugs of agents-bugs-reservations.md, -finish.md, -thief.md.
