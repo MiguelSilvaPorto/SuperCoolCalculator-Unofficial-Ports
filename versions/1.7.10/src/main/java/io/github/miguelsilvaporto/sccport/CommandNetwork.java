@@ -10,6 +10,8 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
+import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkScanner;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -34,6 +36,13 @@ public class CommandNetwork extends CommandBase {
 
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
+        ControllerCommandLogic.Result handled = ControllerCommandLogic
+            .handle(ControllerConfig.get(), args, sender.canCommandSenderUseCommand(2, "scc"));
+        if (handled.handled()) {
+            SccPort.saveControllerConfig();
+            sender.addChatMessage(new ChatComponentText(handled.message()));
+            return;
+        }
         if (args.length < 1 || !"network".equalsIgnoreCase(args[0])) {
             sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
             return;

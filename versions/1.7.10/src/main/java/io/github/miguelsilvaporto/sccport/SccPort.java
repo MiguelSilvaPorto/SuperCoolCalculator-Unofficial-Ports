@@ -36,6 +36,11 @@ import io.github.miguelsilvaporto.sccport.block.ItemStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
+import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
+import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
+import io.github.miguelsilvaporto.sccport.controller.ControllerConfigFile;
+import io.github.miguelsilvaporto.sccport.controller.ControllerNetwork;
+import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
 import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
@@ -70,9 +75,11 @@ public class SccPort {
     public static BlockCable cable;
     public static BlockStorageConnector storageConnector;
     public static BlockStorageTerminal storageTerminal;
+    public static BlockCalculatorController calculatorController;
     public static CreativeTabs tabStorage;
     public static SimpleNetworkWrapper network;
     private File configDirectory;
+    private static File controllerFile;
 
     @SidedProxy(
         clientSide = "io.github.miguelsilvaporto.sccport.proxy.ClientProxy",
@@ -108,6 +115,14 @@ public class SccPort {
         storageTerminal = new BlockStorageTerminal();
         GameRegistry.registerBlock(storageTerminal, "storage_terminal");
         GameRegistry.registerTileEntity(TileEntityStorageTerminal.class, MODID + ":storage_terminal");
+        calculatorController = new BlockCalculatorController();
+        GameRegistry.registerBlock(calculatorController, "calculator_controller");
+        GameRegistry.registerTileEntity(TileEntityCalculatorController.class, MODID + ":calculator_controller");
+        controllerFile = new File(configDirectory, MODID + "_controller.cfg");
+        ControllerConfig.setGlobal(ControllerConfigFile.load(controllerFile));
+        saveControllerConfig();
+        ControllerNetwork.init();
+
         tabStorage = new CreativeTabs("scc_unofficial_storage") {
 
             @Override
@@ -118,9 +133,21 @@ public class SccPort {
         cable.setCreativeTab(tabStorage);
         storageConnector.setCreativeTab(tabStorage);
         storageTerminal.setCreativeTab(tabStorage);
+        calculatorController.setCreativeTab(tabStorage);
 
         TierItems.registerAll(tabStorage);
 
+        GameRegistry.addRecipe(
+            new ItemStack(calculatorController),
+            "IRI",
+            "RDR",
+            "IRI",
+            'I',
+            Items.iron_ingot,
+            'R',
+            Blocks.redstone_block,
+            'D',
+            Items.diamond);
         GameRegistry.addRecipe(
             new ItemStack(storageTerminal),
             "IGI",
@@ -158,6 +185,13 @@ public class SccPort {
         SccRecipes.register(config, Item.getItemFromBlock(cable), Item.getItemFromBlock(storageConnector));
         if (config.hasChanged()) {
             config.save();
+        }
+    }
+
+    /** Keeps what an operator changed with a command. */
+    static void saveControllerConfig() {
+        if (controllerFile != null) {
+            ControllerConfigFile.save(controllerFile, ControllerConfig.get());
         }
     }
 
