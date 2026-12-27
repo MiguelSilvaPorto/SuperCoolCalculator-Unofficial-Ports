@@ -1118,3 +1118,23 @@ Stellar Distributor (distributor task):
   -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/pt_BR.lang
   -> docs/research/distributor.md (study, GregTech findings and port decisions)
+
+Logic Calculator (node editor; 1.7.10 port):
+- de/scc/calculator/network/LogicCalculatorBlock.java, LogicCalculatorBlockEntity.java,
+  LogicPlan.java, LogicPayload.java, LogicEditPayload.java, LogicRadio.java, LogicTemplates.java,
+  client/screen/LogicEditorScreen.java, LogicPreview.java, client/LogicLibrary.java,
+  client/screen/ItemPickerScreen.java (picker behaviour and texts), client/guide/Guide.java and
+  GuideScreen.java (logic guide/template entries), compat/jade/LogicCalculatorProvider.java
+  (node/action counts), SccPower.java (logic upkeep 100), SccRegistry.java (registration order,
+  recipe lookups), x/data/scc/recipe/logic_calculator.json (GCG/PRP/GQG),
+  x/assets/scc/models/block/logic_calculator.json (13 boxes, UVs, fullbright faces)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/logic/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/logic/client/
+- x/assets/scc/textures/block/logic_calculator_front.png, logic_calculator_back.png,
+  logic_calculator_side.png, logic_calculator_top.png
+  -> versions/1.7.10/src/main/resources/assets/scc_logic/textures/blocks/
+- Logic Calculator, node, template, library, route, error, guide, Jade, picker and message texts
+  adapted from x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/resources/assets/scc_logic/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_logic/lang/pt_BR.lang
+  -> docs/research/logic-calculator.md (complete study, texts and port decisions)
