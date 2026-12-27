@@ -216,6 +216,33 @@ class ItemFilterTest {
     }
 
     @Test
+    void oreRulesCheckEachStackInsteadOfCachingOneDecisionPerItem() {
+        final Item item = new Item().setMaxStackSize(64);
+        ItemFilter filter = new ItemFilter(27, new ItemFilter.ItemLookup() {
+
+            @Override
+            public Item byId(String id) {
+                return item;
+            }
+        }, new ItemFilter.OreLookup() {
+
+            @Override
+            public List<String> namesOf(ItemStack stack) {
+                return stack.getItemDamage() == 0 ? Collections.singletonList("ingotTest")
+                    : Collections.singletonList("dustTest");
+            }
+        });
+        filter.set(0, "t:ingot*");
+
+        assertTrue(filter.accepts(TestItems.stack(item, 1, 0)));
+        assertFalse(filter.accepts(TestItems.stack(item, 1, 1)), "damage 1 is a dust, not an ingot");
+        assertTrue(filter.prefers(TestItems.stack(item, 1, 0)));
+        assertFalse(filter.prefers(TestItems.stack(item, 1, 1)), "damage 1 is not a preferred ingot");
+        assertFalse(filter.accepts(TestItems.stack(item, 1, 1)));
+        assertTrue(filter.accepts(TestItems.stack(item, 1, 0)));
+    }
+
+    @Test
     void helpersFlipDenyAndLengths() {
         assertEquals("!i:test:a", ItemFilter.flip("i:test:a"));
         assertEquals("i:test:a", ItemFilter.flip("!i:test:a"));
