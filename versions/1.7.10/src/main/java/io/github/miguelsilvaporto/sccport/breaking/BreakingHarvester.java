@@ -7,6 +7,7 @@
 package io.github.miguelsilvaporto.sccport.breaking;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Random;
@@ -34,18 +35,36 @@ public final class BreakingHarvester extends EntityPlayer {
 
     private static final UUID ID = UUID.nameUUIDFromBytes("scc:breaking_calculator".getBytes(StandardCharsets.UTF_8));
     private static final GameProfile PROFILE = new GameProfile(ID, "[SCC] Breaking");
-    private static final Unsafe UNSAFE;
-    private static final long BOUNDING_BOX_OFFSET;
     private static volatile boolean normalConstructorFailed;
 
-    static {
-        try {
-            Field field = Unsafe.class.getDeclaredField("theUnsafe");
-            field.setAccessible(true);
-            UNSAFE = (Unsafe) field.get(null);
-            BOUNDING_BOX_OFFSET = UNSAFE.objectFieldOffset(Entity.class.getDeclaredField("boundingBox"));
-        } catch (ReflectiveOperationException e) {
-            throw new ExceptionInInitializerError(e);
+    /**
+     * Only for the way without a constructor. The field is found by its type: its name in a real game is not
+     * {@code boundingBox}, and looking for that name kept every Breaking Calculator from working.
+     */
+    private static final class Raw {
+
+        static final Unsafe UNSAFE;
+        static final long BOUNDING_BOX_OFFSET;
+
+        static {
+            try {
+                Field field = Unsafe.class.getDeclaredField("theUnsafe");
+                field.setAccessible(true);
+                UNSAFE = (Unsafe) field.get(null);
+                Field box = null;
+                for (Field each : Entity.class.getDeclaredFields()) {
+                    if (each.getType() == AxisAlignedBB.class && !Modifier.isStatic(each.getModifiers())) {
+                        box = each;
+                        break;
+                    }
+                }
+                if (box == null) {
+                    throw new NoSuchFieldException("bounding box of Entity");
+                }
+                BOUNDING_BOX_OFFSET = UNSAFE.objectFieldOffset(box);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
         }
     }
 
@@ -78,7 +97,7 @@ public final class BreakingHarvester extends EntityPlayer {
 
     private static BreakingHarvester unsafeCreate(World world) {
         try {
-            BreakingHarvester harvester = (BreakingHarvester) UNSAFE.allocateInstance(BreakingHarvester.class);
+            BreakingHarvester harvester = (BreakingHarvester) Raw.UNSAFE.allocateInstance(BreakingHarvester.class);
             harvester.worldObj = world;
             harvester.dimension = world == null || world.provider == null ? 0 : world.provider.dimensionId;
             harvester.width = 0.6F;
@@ -106,9 +125,9 @@ public final class BreakingHarvester extends EntityPlayer {
             harvester.dataWatcher.addObject(17, Float.valueOf(0.0F));
             harvester.dataWatcher.addObject(18, Integer.valueOf(0));
             harvester.extendedProperties = new HashMap<String, IExtendedEntityProperties>();
-            UNSAFE.putObject(
+            Raw.UNSAFE.putObject(
                 harvester,
-                BOUNDING_BOX_OFFSET,
+                Raw.BOUNDING_BOX_OFFSET,
                 AxisAlignedBB.getBoundingBox(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D));
             harvester.setPosition(0.5D, 65.0D, 0.5D);
             return harvester;
