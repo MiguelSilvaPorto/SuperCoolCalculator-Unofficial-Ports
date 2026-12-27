@@ -5,6 +5,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderRecentMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
@@ -28,6 +29,8 @@ public class CommonProxy {
     public void handleOrderResult(OrderResultMessage message) {}
 
     public void handleOrderCraftable(OrderCraftableMessage message) {}
+
+    public void handleOrderRecent(OrderRecentMessage message) {}
 
     public void preInit() {}
 }

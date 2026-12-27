@@ -64,8 +64,12 @@ public final class OrderDialog {
 
             @Override
             public void sendMax(ItemKey item, int nonce) {
-                OrderClientState
-                    .requestMax(OrderDialog.this.terminalX, OrderDialog.this.terminalY, OrderDialog.this.terminalZ, item, nonce);
+                OrderClientState.requestMax(
+                    OrderDialog.this.terminalX,
+                    OrderDialog.this.terminalY,
+                    OrderDialog.this.terminalZ,
+                    item,
+                    nonce);
             }
 
             @Override
@@ -148,12 +152,8 @@ public final class OrderDialog {
         if (!model.isOpen()) {
             return false;
         }
-        boolean consumed = model.mouseScrolled(
-            mouseX,
-            mouseY,
-            wheel,
-            GuiScreen.isShiftKeyDown(),
-            GuiScreen.isCtrlKeyDown());
+        boolean consumed = model
+            .mouseScrolled(mouseX, mouseY, wheel, GuiScreen.isShiftKeyDown(), GuiScreen.isCtrlKeyDown());
         cleanupIfClosed();
         return consumed;
     }
@@ -219,8 +219,7 @@ public final class OrderDialog {
         renderItem(font, icon, x + 6, y + 17);
         endItems();
         String name = icon.getDisplayName();
-        SccGui
-            .clippedText(font, name, x + 26, y + 21, Math.max(20, width - 34), SccGui.TEXT);
+        SccGui.clippedText(font, name, x + 26, y + 21, Math.max(20, width - 34), SccGui.TEXT);
 
         drawAmountRow(font, x, y, width);
         SccGui.rect(x + 8, y + 94, x + width - 8, y + 95, SccGui.BORDER);
@@ -252,7 +251,8 @@ public final class OrderDialog {
                 hintColor = SccGui.BAD;
             } else {
                 hint = I18n.format(
-                    evaluated > OrderDialogModel.MAX_AMOUNT ? "scc.gui.amount.math.capped" : "scc.gui.amount.math.result",
+                    evaluated > OrderDialogModel.MAX_AMOUNT ? "scc.gui.amount.math.capped"
+                        : "scc.gui.amount.math.result",
                     TerminalNumbers.grouped(value));
                 hintColor = SccGui.ACCENT;
             }
@@ -322,23 +322,29 @@ public final class OrderDialog {
                 .isEmpty()) {
                 SccGui.clippedText(
                     font,
-                    I18n.format("scc.gui.order.preview.tools", Integer.valueOf(plan.getTools()
-                        .size())),
+                    I18n.format(
+                        "scc.gui.order.preview.tools",
+                        Integer.valueOf(
+                            plan.getTools()
+                                .size())),
                     x + 8,
                     line2,
                     width - 16,
                     SccGui.MUTED);
             } else if (!plan.getFluidsUsed()
                 .isEmpty()) {
-                SccGui.clippedText(
-                    font,
-                    I18n.format("scc.gui.order.preview.fluids", Integer.valueOf(plan.getFluidsUsed()
-                        .size())),
-                    x + 8,
-                    line2,
-                    width - 16,
-                    SccGui.MUTED);
-            }
+                    SccGui.clippedText(
+                        font,
+                        I18n.format(
+                            "scc.gui.order.preview.fluids",
+                            Integer.valueOf(
+                                plan.getFluidsUsed()
+                                    .size())),
+                        x + 8,
+                        line2,
+                        width - 16,
+                        SccGui.MUTED);
+                }
             return;
         }
         String reason = model.getReasonKey();
@@ -355,7 +361,10 @@ public final class OrderDialog {
                 }
                 names.append(TerminalNumbers.grouped(missing.getAmount()))
                     .append("x ")
-                    .append(missing.getItem().toStack(1).getDisplayName());
+                    .append(
+                        missing.getItem()
+                            .toStack(1)
+                            .getDisplayName());
             }
         }
         total += plan.getOmitted(OrderPlanData.LIST_MISSING_ITEMS);
@@ -367,7 +376,9 @@ public final class OrderDialog {
                 }
                 names.append(TerminalNumbers.grouped(missing.getAmount()))
                     .append(" mB ")
-                    .append(missing.getFluid().getName());
+                    .append(
+                        missing.getFluid()
+                            .getName());
             }
         }
         total += plan.getOmitted(OrderPlanData.LIST_MISSING_FLUIDS);
@@ -384,13 +395,7 @@ public final class OrderDialog {
                     SccGui.MUTED);
             }
         } else if (reason == null) {
-            SccGui.clippedText(
-                font,
-                I18n.format("scc.gui.order.preview.none"),
-                x + 8,
-                top,
-                width - 16,
-                SccGui.MUTED);
+            SccGui.clippedText(font, I18n.format("scc.gui.order.preview.none"), x + 8, top, width - 16, SccGui.MUTED);
         }
     }
 
@@ -417,7 +422,12 @@ public final class OrderDialog {
             if (color != 0) {
                 SccGui.rect(slotX + 1, slotY + 1, slotX + 17, slotY + 17, color);
             }
-            renderItem(font, material.getItem().toStack(1), slotX + 1, slotY + 1);
+            renderItem(
+                font,
+                material.getItem()
+                    .toStack(1),
+                slotX + 1,
+                slotY + 1);
         }
         endItems();
         for (int i = 0; i < visible; i++) {
@@ -449,8 +459,8 @@ public final class OrderDialog {
         return 0;
     }
 
-    private void drawTooltips(FontRenderer font, int x, int y, int width, int mouseX, int mouseY,
-        int screenWidth, int screenHeight) {
+    private void drawTooltips(FontRenderer font, int x, int y, int width, int mouseX, int mouseY, int screenWidth,
+        int screenHeight) {
         List<String> buttonTip = SccButton.tooltipAt(buttons, mouseX, mouseY);
         if (buttonTip != null && !buttonTip.isEmpty()) {
             SccGui.tooltip(font, buttonTip, mouseX, mouseY, screenWidth, screenHeight);
@@ -465,11 +475,14 @@ public final class OrderDialog {
             if (index >= 0 && index < materials.size()) {
                 OrderPlanData.Material material = materials.get(index);
                 List<String> lines = new ArrayList<String>();
-                lines.add(material.getItem().toStack(1).getDisplayName());
+                lines.add(
+                    material.getItem()
+                        .toStack(1)
+                        .getDisplayName());
                 if (material.getStored() > 0L) {
                     lines.add(
-                        EnumChatFormatting.WHITE + I18n
-                            .format("scc.gui.order.cost.stored", TerminalNumbers.grouped(material.getStored())));
+                        EnumChatFormatting.WHITE
+                            + I18n.format("scc.gui.order.cost.stored", TerminalNumbers.grouped(material.getStored())));
                 }
                 if (material.getCrafted() > 0L) {
                     lines.add(
@@ -508,17 +521,23 @@ public final class OrderDialog {
             });
             button.bounds(def.getX(), def.getY(), def.getWidth(), def.getHeight());
             if (id.equals("add:1") || id.equals("add:8") || id.equals("add:32") || id.equals("add:64")) {
-                button.tipLines(Collections.singletonList(
-                    EnumChatFormatting.GRAY + I18n.format("scc.gui.order.add.tip", id.substring(id.indexOf(':') + 1))));
+                button.tipLines(
+                    Collections.singletonList(
+                        EnumChatFormatting.GRAY
+                            + I18n.format("scc.gui.order.add.tip", id.substring(id.indexOf(':') + 1))));
             } else if (id.startsWith("sub:")) {
-                button.tipLines(Collections.singletonList(
-                    EnumChatFormatting.GRAY + I18n.format("scc.gui.order.sub.tip", id.substring(id.indexOf(':') + 1))));
+                button.tipLines(
+                    Collections.singletonList(
+                        EnumChatFormatting.GRAY
+                            + I18n.format("scc.gui.order.sub.tip", id.substring(id.indexOf(':') + 1))));
             } else if (id.startsWith("preset:")) {
-                button.tipLines(Collections.singletonList(
-                    EnumChatFormatting.GRAY + I18n.format("scc.gui.order.set.tip", id.substring(id.indexOf(':') + 1))));
+                button.tipLines(
+                    Collections.singletonList(
+                        EnumChatFormatting.GRAY
+                            + I18n.format("scc.gui.order.set.tip", id.substring(id.indexOf(':') + 1))));
             } else if (id.equals("max")) {
-                button.tipLines(Collections.singletonList(
-                    EnumChatFormatting.GRAY + I18n.format("scc.gui.order.max.tip")));
+                button.tipLines(
+                    Collections.singletonList(EnumChatFormatting.GRAY + I18n.format("scc.gui.order.max.tip")));
             } else if (id.equals("confirm")) {
                 button.active(model.canConfirm() || model.isWaitingForPlan());
             }

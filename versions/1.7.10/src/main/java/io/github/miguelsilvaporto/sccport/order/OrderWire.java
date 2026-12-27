@@ -1,3 +1,9 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Item/fluid key wire encoding adapted from Super Cool Calculator 1.7.3 by XxRonaldxX (MIT),
+ * file network/CraftPlanPayload.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
 package io.github.miguelsilvaporto.sccport.order;
 
 import java.io.DataInputStream;

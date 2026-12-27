@@ -26,6 +26,7 @@ public final class TerminalPreferences {
     private static final String KEY_CATEGORY = "terminalCategory";
     private static final String KEY_FILTER_MOD = "terminalFilterMod";
     private static final String KEY_NEI_SYNC = "neiSearchSync";
+    private static final String KEY_SHOW_CRAFTABLE = "showCraftable";
     private static final String KEY_REMEMBER_SEARCH = "rememberSearch";
     private static final String KEY_LAST_SEARCH = "lastSearch";
     private static final String KEY_PINNED_BAR = "terminalBar";
@@ -41,6 +42,7 @@ public final class TerminalPreferences {
     private TerminalCategory category = TerminalCategory.ALL;
     private String filterMod = "";
     private boolean neiSync;
+    private boolean showCraftable = true;
     private boolean rememberSearch;
     private String lastSearch = "";
     private List<String> pinnedBar;
@@ -87,6 +89,15 @@ public final class TerminalPreferences {
 
     public void setNeiSync(boolean neiSync) {
         this.neiSync = neiSync;
+    }
+
+    /** Whether craftable items with no stock are listed in the terminal grid. */
+    public boolean isShowCraftable() {
+        return showCraftable;
+    }
+
+    public void setShowCraftable(boolean showCraftable) {
+        this.showCraftable = showCraftable;
     }
 
     public boolean isRememberSearch() {
@@ -262,6 +273,7 @@ public final class TerminalPreferences {
         category = loadedCategory == null ? TerminalCategory.ALL : loadedCategory;
         filterMod = clean(properties.getProperty(KEY_FILTER_MOD));
         neiSync = readBoolean(properties, KEY_NEI_SYNC, false);
+        showCraftable = readBoolean(properties, KEY_SHOW_CRAFTABLE, true);
         rememberSearch = readBoolean(properties, KEY_REMEMBER_SEARCH, false);
         lastSearch = TerminalSearchInput.sanitize(properties.getProperty(KEY_LAST_SEARCH), MAX_QUERY_LENGTH);
         windowFade = readBoolean(properties, KEY_WINDOW_FADE, true);
@@ -296,6 +308,7 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_CATEGORY, category.id());
         properties.setProperty(KEY_FILTER_MOD, filterMod);
         properties.setProperty(KEY_NEI_SYNC, Boolean.toString(neiSync));
+        properties.setProperty(KEY_SHOW_CRAFTABLE, Boolean.toString(showCraftable));
         properties.setProperty(KEY_REMEMBER_SEARCH, Boolean.toString(rememberSearch));
         properties.setProperty(KEY_LAST_SEARCH, TerminalSearchInput.sanitize(lastSearch, MAX_QUERY_LENGTH));
         properties.setProperty(KEY_WINDOW_FADE, Boolean.toString(windowFade));
@@ -350,6 +363,7 @@ public final class TerminalPreferences {
         category = TerminalCategory.ALL;
         filterMod = "";
         neiSync = false;
+        showCraftable = true;
         rememberSearch = false;
         lastSearch = "";
         pinnedBar = null;

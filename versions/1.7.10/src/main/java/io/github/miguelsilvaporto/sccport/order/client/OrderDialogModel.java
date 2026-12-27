@@ -291,7 +291,8 @@ public final class OrderDialogModel {
     }
 
     private boolean planMatchesCurrent() {
-        return plan != null && plan.getKind() == OrderPlanData.Kind.PLAN && item != null
+        return plan != null && plan.getKind() == OrderPlanData.Kind.PLAN
+            && item != null
             && plan.getTarget() != null
             && plan.getTarget()
                 .equals(item)
@@ -367,8 +368,7 @@ public final class OrderDialogModel {
         if (awaitingPlanNonce == 0 || data.getNonce() != awaitingPlanNonce) {
             return;
         }
-        if (awaitingPlanItem == null || !awaitingPlanItem.equals(item)
-            || awaitingPlanAmount != data.getAmount()) {
+        if (awaitingPlanItem == null || !awaitingPlanItem.equals(item) || awaitingPlanAmount != data.getAmount()) {
             return;
         }
         awaitingPlanNonce = 0;
@@ -395,11 +395,13 @@ public final class OrderDialogModel {
             pristine = false;
         } else if (amount.length() < OrderAmount.MAX_LENGTH && (!digit || OrderAmount.isExpression(amount)
             || amount.trim()
-                .length() < String.valueOf(MAX_AMOUNT).length())) {
-            amount = amount + c;
-        } else {
-            return true;
-        }
+                .length()
+                < String.valueOf(MAX_AMOUNT)
+                    .length())) {
+                        amount = amount + c;
+                    } else {
+                        return true;
+                    }
         edited();
         return true;
     }
@@ -650,8 +652,13 @@ public final class OrderDialogModel {
         int newY = Math.max(4, Math.min((sh - newHeight) / 2, Math.max(4, sh - 4 - newHeight)));
         int maxScroll = Math.max(0, totalRows - rows);
         int newScroll = Math.max(0, Math.min(costScroll, maxScroll));
-        if (newWidth != width || newHeight != height || newX != x || newY != y || cols != costCols
-            || rows != costRows || totalRows != costTotalRows || newScroll != costScroll) {
+        if (newWidth != width || newHeight != height
+            || newX != x
+            || newY != y
+            || cols != costCols
+            || rows != costRows
+            || totalRows != costTotalRows
+            || newScroll != costScroll) {
             width = newWidth;
             height = newHeight;
             x = newX;
@@ -669,7 +676,8 @@ public final class OrderDialogModel {
     }
 
     public boolean isOverAmountField(int mouseX, int mouseY) {
-        return mouseX >= x + AMOUNT_X && mouseX < x + width - 8 && mouseY >= y + AMOUNT_Y
+        return mouseX >= x + AMOUNT_X && mouseX < x + width - 8
+            && mouseY >= y + AMOUNT_Y
             && mouseY < y + AMOUNT_Y + AMOUNT_H;
     }
 

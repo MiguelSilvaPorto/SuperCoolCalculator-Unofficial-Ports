@@ -1,3 +1,9 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Chunk assembly adapted from Super Cool Calculator 1.7.3 by XxRonaldxX (MIT),
+ * craftable list handling in client/screen/NetworkTerminalScreen.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
 package io.github.miguelsilvaporto.sccport.order;
 
 /** Collects craftable set chunks of one version, in any arrival order. */

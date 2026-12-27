@@ -15,8 +15,18 @@ public final class OrderAmount {
     private OrderAmount() {}
 
     public static boolean allowed(char c) {
-        return c >= '0' && c <= '9' || c == '+' || c == '-' || c == '*' || c == '/' || c == 'x' || c == 'X'
-            || c == '(' || c == ')' || c == ' ' || c == '.' || c == ',' || "kKmMgG".indexOf(c) >= 0;
+        return c >= '0' && c <= '9' || c == '+'
+            || c == '-'
+            || c == '*'
+            || c == '/'
+            || c == 'x'
+            || c == 'X'
+            || c == '('
+            || c == ')'
+            || c == ' '
+            || c == '.'
+            || c == ','
+            || "kKmMgG".indexOf(c) >= 0;
     }
 
     public static boolean isExpression(String text) {

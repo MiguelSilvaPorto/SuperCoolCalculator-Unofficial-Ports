@@ -25,6 +25,8 @@ public final class OrderNetwork {
         created.registerMessage(OrderRequestHandler.class, OrderRequestMessage.class, 2, Side.SERVER);
         created.registerMessage(OrderResultResponseHandler.class, OrderResultMessage.class, 3, Side.CLIENT);
         created.registerMessage(OrderCraftableHandler.class, OrderCraftableMessage.class, 4, Side.CLIENT);
+        created.registerMessage(OrderRecentRequestHandler.class, OrderRecentRequestMessage.class, 5, Side.SERVER);
+        created.registerMessage(OrderRecentResponseHandler.class, OrderRecentMessage.class, 6, Side.CLIENT);
         channel = created;
     }
 

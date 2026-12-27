@@ -123,7 +123,9 @@ class OrderDialogModelTest {
         assertFalse(model.enter());
         assertFalse(model.typeChar('1'));
         assertFalse(model.backspace());
-        assertTrue(model.getButtons().isEmpty());
+        assertTrue(
+            model.getButtons()
+                .isEmpty());
         assertTrue(actions.calls.isEmpty());
     }
 
@@ -320,7 +322,10 @@ class OrderDialogModelTest {
         OrderPlanData plan = OrderPlanning
             .planAnswer(1, new ItemStack(item, 1), 1, stock, source, FluidStore.empty(), FluidOption.AUTO);
         assertTrue(plan.isPossible());
-        assertEquals(55, plan.getMaterials().size());
+        assertEquals(
+            55,
+            plan.getMaterials()
+                .size());
 
         Recorder actions = new Recorder();
         OrderDialogModel model = new OrderDialogModel(actions);

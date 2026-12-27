@@ -39,3 +39,12 @@ scc.gui.amount.math.invalid== ?
 scc.gui.amount.math.result== %s
 scc.gui.amount.math.capped== %s (max)
 scc.gui.amount.wheel.tip=Scroll: ±1, Shift ±16, Ctrl ±64
+scc.gui.terminal.bar.craftable=Show craftable items
+scc.gui.terminal.craftable.tip=Also show items the network can build (highlighted blue)
+scc.gui.terminal.craftable=Craftable
+scc.gui.terminal.order.middle=Middle click: order
+scc.gui.terminal.order.tip=Click to order
+scc.gui.terminal.recent.tip=Recently ordered - click to order again
+scc.gui.terminal.recent.remove=Right-click removes it from this list
+scc.gui.recent.amount=Last order: %s
+scc.gui.recent.shift=Click: order window with this amount - Shift + click: order again now

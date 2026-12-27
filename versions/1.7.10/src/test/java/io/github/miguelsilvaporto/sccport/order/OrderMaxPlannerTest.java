@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Map;
 
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
 
@@ -47,12 +46,8 @@ class OrderMaxPlannerTest {
         Item base = resolver.item();
         OrderTestSupport.TestRecipeSource source = new OrderTestSupport.TestRecipeSource();
         source.add(recipe(stack(target, 4), stack(base, 1)));
-        OrderMaxPlanner.Result result = OrderMaxPlanner.evaluate(
-            stack(target, 1),
-            stock(stack(base, 3)),
-            source,
-            FluidStore.empty(),
-            FluidOption.AUTO);
+        OrderMaxPlanner.Result result = OrderMaxPlanner
+            .evaluate(stack(target, 1), stock(stack(base, 3)), source, FluidStore.empty(), FluidOption.AUTO);
         assertEquals(12, result.getMaxAmount(), "three crafts give 12 items; a fourth would need 4 base");
     }
 
@@ -62,12 +57,8 @@ class OrderMaxPlannerTest {
         Item base = resolver.item();
         OrderTestSupport.TestRecipeSource source = new OrderTestSupport.TestRecipeSource();
         source.add(recipe(stack(target, 1), stack(base, 1)));
-        OrderMaxPlanner.Result result = OrderMaxPlanner.evaluate(
-            stack(target, 1),
-            stock(stack(base, 2000000)),
-            source,
-            FluidStore.empty(),
-            FluidOption.AUTO);
+        OrderMaxPlanner.Result result = OrderMaxPlanner
+            .evaluate(stack(target, 1), stock(stack(base, 2000000)), source, FluidStore.empty(), FluidOption.AUTO);
         assertEquals(OrderLimits.MAX_AMOUNT, result.getMaxAmount());
     }
 
@@ -79,8 +70,7 @@ class OrderMaxPlannerTest {
         assertEquals(OrderPlanData.Kind.MAX_ANSWER, yes.getKind());
         assertTrue(yes.isPossible());
         assertEquals(42, yes.getMaxAmount());
-        OrderPlanData decoded = OrderPlanCodec
-            .decode(OrderPlanCodec.encode(yes, resolver), resolver);
+        OrderPlanData decoded = OrderPlanCodec.decode(OrderPlanCodec.encode(yes, resolver), resolver);
         assertEquals(OrderPlanData.Kind.MAX_ANSWER, decoded.getKind());
         assertEquals(42, decoded.getMaxAmount());
         assertEquals(9, decoded.getNonce());

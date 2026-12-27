@@ -57,7 +57,16 @@ class OrderLangTest {
         "scc.gui.amount.math.invalid",
         "scc.gui.amount.math.result",
         "scc.gui.amount.math.capped",
-        "scc.gui.amount.wheel.tip");
+        "scc.gui.amount.wheel.tip",
+        "scc.gui.terminal.bar.craftable",
+        "scc.gui.terminal.craftable.tip",
+        "scc.gui.terminal.craftable",
+        "scc.gui.terminal.order.middle",
+        "scc.gui.terminal.order.tip",
+        "scc.gui.terminal.recent.tip",
+        "scc.gui.terminal.recent.remove",
+        "scc.gui.recent.amount",
+        "scc.gui.recent.shift");
 
     @Test
     void englishAndPortugueseOrderTextsMatch() throws Exception {

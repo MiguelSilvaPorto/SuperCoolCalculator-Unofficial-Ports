@@ -1,3 +1,9 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Craftable set payload adapted from Super Cool Calculator 1.7.3 by XxRonaldxX (MIT),
+ * craftable list handling in client/screen/NetworkTerminalScreen.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
 package io.github.miguelsilvaporto.sccport.order;
 
 import java.io.ByteArrayInputStream;

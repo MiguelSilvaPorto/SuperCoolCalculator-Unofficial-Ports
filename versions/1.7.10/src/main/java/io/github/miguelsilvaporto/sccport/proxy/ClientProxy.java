@@ -9,6 +9,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.network.FMLNetworkEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
@@ -20,12 +21,15 @@ import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderRecentCodec;
+import io.github.miguelsilvaporto.sccport.order.OrderRecentMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderResultCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderResultData;
 import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderWire;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
+import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
@@ -135,6 +139,21 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void handleOrderRecent(final OrderRecentMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    OrderRecentClient.receive(OrderRecentCodec.decode(message.getData(), OrderWire.REGISTRY));
+                } catch (IllegalArgumentException e) {
+                    SccPort.LOG.warn("Ignoring invalid recent orders", e);
+                }
+            }
+        });
+    }
+
+    @Override
     public void handleTerminalLayout(final TerminalLayoutSyncMessage message) {
         onClientThread(new Runnable() {
 
@@ -155,6 +174,12 @@ public class ClientProxy extends CommonProxy {
             return;
         }
         mc.func_152344_a(action);
+    }
+
+    @SubscribeEvent
+    public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+        CraftableClient.clear();
+        OrderRecentClient.clear();
     }
 
     @SubscribeEvent

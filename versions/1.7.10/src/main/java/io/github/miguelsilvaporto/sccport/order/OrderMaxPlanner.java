@@ -1,3 +1,9 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Largest craftable amount search adapted from Super Cool Calculator 1.7.3 by XxRonaldxX (MIT),
+ * file client/screen/CraftSim.java (partly binary search).
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
 package io.github.miguelsilvaporto.sccport.order;
 
 import java.util.Map;

@@ -128,6 +128,63 @@ class OrderMessageTest {
     }
 
     @Test
+    void recentRequestAndAnswerRoundTripAndRejectMalformedBuffers() {
+        ByteBuf getBuf = Unpooled.buffer();
+        OrderRecentRequestMessage.get(1, 2, 3)
+            .toBytes(getBuf);
+        OrderRecentRequestMessage getIn = new OrderRecentRequestMessage();
+        getIn.fromBytes(getBuf);
+        assertTrue(getIn.isValid());
+        assertFalse(getIn.isForget());
+        assertEquals(1, getIn.getX());
+        assertEquals(2, getIn.getY());
+        assertEquals(3, getIn.getZ());
+        assertNull(getIn.getTargetStack());
+
+        ByteBuf forgetBuf = Unpooled.buffer();
+        OrderRecentRequestMessage.forget(4, 5, 6, new ItemStack(new Item(), 1, 2))
+            .toBytes(forgetBuf);
+        OrderRecentRequestMessage forgetIn = new OrderRecentRequestMessage();
+        forgetIn.fromBytes(forgetBuf);
+        assertTrue(forgetIn.isValid());
+        assertTrue(forgetIn.isForget());
+        assertEquals(4, forgetIn.getX());
+        assertEquals(6, forgetIn.getZ());
+
+        OrderRecentRequestMessage invalidForget = OrderRecentRequestMessage.forget(4, 5, 6, null);
+        assertFalse(invalidForget.isValid());
+
+        ByteBuf badOp = Unpooled.buffer();
+        badOp.writeInt(1)
+            .writeInt(2)
+            .writeInt(3)
+            .writeByte(9);
+        OrderRecentRequestMessage badOpIn = new OrderRecentRequestMessage();
+        badOpIn.fromBytes(badOp);
+        assertFalse(badOpIn.isValid());
+
+        ByteBuf getTrailing = Unpooled.buffer();
+        OrderRecentRequestMessage.get(1, 2, 3)
+            .toBytes(getTrailing);
+        getTrailing.writeByte(1);
+        OrderRecentRequestMessage trailingIn = new OrderRecentRequestMessage();
+        trailingIn.fromBytes(getTrailing);
+        assertFalse(trailingIn.isValid());
+
+        byte[] data = new byte[] { 1, 2, 3 };
+        ByteBuf answerBuf = Unpooled.buffer();
+        new OrderRecentMessage(data).toBytes(answerBuf);
+        OrderRecentMessage answer = new OrderRecentMessage();
+        answer.fromBytes(answerBuf);
+        assertTrue(answer.isValid());
+        assertArrayEquals(data, answer.getData());
+        assertFalse(new OrderRecentMessage(new byte[OrderLimits.MAX_RECENT_BYTES + 1]).isValid());
+        OrderRecentMessage empty = new OrderRecentMessage();
+        empty.fromBytes(Unpooled.buffer());
+        assertFalse(empty.isValid());
+    }
+
+    @Test
     void resultMessageRoundTripsAndRejectsBadLengths() {
         byte[] data = new byte[] { 9, 8, 7 };
         ByteBuf buf = Unpooled.buffer();

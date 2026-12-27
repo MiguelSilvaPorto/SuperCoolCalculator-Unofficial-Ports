@@ -1,3 +1,10 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Order request handling, rate limit and execution flow adapted from Super Cool Calculator 1.7.3
+ * by XxRonaldxX (MIT), files network/CraftOrders.java, client/OrderClient.java and
+ * client/screen/NetworkTerminalScreen.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
 package io.github.miguelsilvaporto.sccport.order;
 
 import java.util.ArrayList;
@@ -187,6 +194,19 @@ public final class OrderServer {
                 @Override
                 public void run() {
                     handleOrderRequest(player, message);
+                }
+            });
+        }
+    }
+
+    /** Queue a recent orders request from the packet thread; the server tick runs it. */
+    public static void enqueueRecentRequest(final EntityPlayerMP player, final OrderRecentRequestMessage message) {
+        if (player != null && message != null) {
+            REQUESTS.add(new Runnable() {
+
+                @Override
+                public void run() {
+                    RecentOrders.handleRequest(player, message);
                 }
             });
         }
@@ -466,6 +486,7 @@ public final class OrderServer {
                         plan.getSteps()
                             .size(),
                         crafts);
+                    RecentOrders.record(player, targetKey, amount);
                 } else {
                     result = OrderResultData.executionFailed(targetKey, amount);
                 }

@@ -1,3 +1,9 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Plan preview lists adapted from Super Cool Calculator 1.7.3 by XxRonaldxX (MIT),
+ * files client/screen/OrderPreview.java and network/CraftPlanPayload.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
 package io.github.miguelsilvaporto.sccport.order;
 
 import java.util.ArrayList;

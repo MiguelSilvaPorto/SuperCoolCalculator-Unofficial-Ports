@@ -1,3 +1,9 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Order result shape adapted from Super Cool Calculator 1.7.3 by XxRonaldxX (MIT),
+ * file client/OrderClient.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
 package io.github.miguelsilvaporto.sccport.order;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;

@@ -39,3 +39,12 @@ scc.gui.amount.math.invalid== ?
 scc.gui.amount.math.result== %s
 scc.gui.amount.math.capped== %s (máx.)
 scc.gui.amount.wheel.tip=Roda do mouse: ±1, Shift ±16, Ctrl ±64
+scc.gui.terminal.bar.craftable=Mostrar itens fabricáveis
+scc.gui.terminal.craftable.tip=Mostra também itens que a rede pode fabricar (destacados em azul)
+scc.gui.terminal.craftable=Fabricáveis
+scc.gui.terminal.order.middle=Clique do meio: pedir
+scc.gui.terminal.order.tip=Clique para pedir
+scc.gui.terminal.recent.tip=Pedidos recentes - clique para pedir de novo
+scc.gui.terminal.recent.remove=Clique direito remove da lista
+scc.gui.recent.amount=Último pedido: %s
+scc.gui.recent.shift=Clique: janela de pedido com esta quantidade - Shift + clique: pedir de novo agora
