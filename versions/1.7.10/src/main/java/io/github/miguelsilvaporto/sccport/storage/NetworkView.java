@@ -314,9 +314,49 @@ public final class NetworkView implements ItemStore {
         return order;
     }
 
+    /** One connector that accepted part of an insert, kept so a failed operation can withdraw it. */
+    public static final class InsertPart {
+
+        private final ConnectorRef connector;
+        private final int amount;
+
+        private InsertPart(ConnectorRef connector, int amount) {
+            this.connector = connector;
+            this.amount = amount;
+        }
+
+        public ConnectorRef connector() {
+            return connector;
+        }
+
+        public int amount() {
+            return amount;
+        }
+    }
+
     /** Inserts into connectors in priority order. Returns the remainder, or null when everything fit. */
     @Override
     public ItemStack insert(ItemStack input, boolean simulate) {
+        return insertInternal(input, simulate, null, false);
+    }
+
+    /**
+     * Like {@link #insert(ItemStack, boolean)}, and records into {@code parts} which connectors
+     * really accepted how much, so a caller can withdraw that output again if a later step fails.
+     */
+    public ItemStack insert(ItemStack input, boolean simulate, List<InsertPart> parts) {
+        return insertInternal(input, simulate, parts, false);
+    }
+
+    /**
+     * Puts an item back only into connectors the network can read again, so rollback never hides
+     * it in an export-only storage.
+     */
+    public ItemStack insertReadable(ItemStack input, boolean simulate) {
+        return insertInternal(input, simulate, null, true);
+    }
+
+    private ItemStack insertInternal(ItemStack input, boolean simulate, List<InsertPart> parts, boolean readableOnly) {
         if (input == null || input.stackSize <= 0 || input.getItem() == null) {
             return null;
         }
@@ -328,7 +368,15 @@ public final class NetworkView implements ItemStore {
             if (!connector.alive()) {
                 continue;
             }
+            if (readableOnly && !connector.reads()) {
+                continue;
+            }
+            int before = remaining.stackSize;
             remaining = connector.insert(remaining, simulate);
+            int after = remaining == null ? 0 : remaining.stackSize;
+            if (!simulate && parts != null && before > after) {
+                parts.add(new InsertPart(connector, before - after));
+            }
         }
         if (remaining != null && remaining.stackSize <= 0) {
             return null;

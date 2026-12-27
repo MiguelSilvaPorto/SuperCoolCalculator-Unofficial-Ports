@@ -234,6 +234,21 @@ public final class ConnectorRef {
         return storage.extract(key, amount, simulate);
     }
 
+    /**
+     * Takes back what this connector accepted moments ago, even when it is export-only and never
+     * read by the network. Used only to undo a failed insert.
+     */
+    public ItemStack extractForRollback(ItemKey key, int amount, boolean simulate) {
+        if (key == null || amount <= 0 || !alive()) {
+            return null;
+        }
+        StorageAccess.Storage storage = storage();
+        if (storage == null) {
+            return null;
+        }
+        return storage.extract(key, amount, simulate);
+    }
+
     public boolean prefers(ItemStack stack) {
         return alive() && writes()
             && state.filter()
