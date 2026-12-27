@@ -60,3 +60,38 @@ Java (code, shapes, layout, colours or semantics adapted):
   x/assets/scc/models/block/cable_core.json, cable_arm.json, cable_item.json,
   x/assets/scc/models/block/storage_connector.json, part_neck_3.json
   x/assets/scc/lang/en_us.json, pt_br.json (block names, tooltips and GUI texts)
+
+Controller (added with the Calculator Controller branch):
+
+Textures (copied):
+  x/assets/scc/textures/block/calculator_controller.png
+  x/assets/scc/textures/block/calculator_controller_active.png
+  x/assets/scc/textures/block/calculator_controller_active.png.mcmeta
+  x/assets/scc/textures/block/calculator_controller_top.png
+  x/assets/scc/textures/block/calculator_controller_top_active.png
+  x/assets/scc/textures/block/calculator_controller_top_active.png.mcmeta
+  x/assets/scc/textures/block/calculator_controller_bottom.png
+
+Java (code, shapes, layout, colours, texts or semantics adapted; the 1.7.10 port wraps
+the engine behind its own narrow interfaces, but the rules, strings and numbers come from
+these 1.7.3 files):
+  de/scc/calculator/network/CalculatorControllerBlock.java
+  de/scc/calculator/network/CalculatorControllerBlockEntity.java
+  de/scc/calculator/network/CalculatorControllerMenu.java
+  de/scc/calculator/network/ControllerUpgradePayload.java
+  de/scc/calculator/network/UpgradePreviewPayload.java
+  de/scc/calculator/network/NetworkUpgrade.java
+  de/scc/calculator/network/UpgradeResult.java
+  de/scc/calculator/network/TierUpgrades.java
+  de/scc/calculator/network/SccTier.java
+  de/scc/calculator/network/SccPower.java
+  de/scc/calculator/network/PowerLedger.java
+  de/scc/calculator/network/UpgradeEffect.java
+  de/scc/calculator/network/MachineTier.java
+  de/scc/calculator/client/screen/CalculatorControllerScreen.java
+  de/scc/calculator/client/screen/UpgradeConfirmPanel.java
+  de/scc/calculator/client/screen/UpgradePriorityPanel.java
+  de/scc/calculator/client/screen/ControllerPowerPanel.java
+  x/assets/scc/models/block/calculator_controller.json, calculator_controller_active.json
+  x/data/scc/recipe/calculator_controller.json
+  x/assets/scc/lang/en_us.json, pt_br.json (controller, upgrade, power and tier texts)

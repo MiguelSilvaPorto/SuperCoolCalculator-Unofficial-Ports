@@ -4,6 +4,8 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
+
 /**
  * The one list of blocks that belong to a cable network. The server scans and the client draws
  * through {@link #isNetworkBlock(Block)}, so a new kind of network block only has to be added
@@ -20,6 +22,7 @@ public final class NetworkBlocks {
     }
 
     public static boolean isNetworkBlock(Block block) {
-        return block instanceof BlockCable || block instanceof BlockStorageConnector;
+        return block instanceof BlockCable || block instanceof BlockStorageConnector
+            || block instanceof BlockCalculatorController;
     }
 }
