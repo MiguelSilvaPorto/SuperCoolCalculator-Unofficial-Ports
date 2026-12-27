@@ -769,14 +769,14 @@ public final class ProcessingEngine {
                 activePowered = rebound.redstonePowered;
                 restoredMachineId = "";
                 adoptLingering(machine);
-            } else if (phase != Phase.STOPPING) {
+            } else {
                 // Unloaded chunk, or the machine is temporarily held by its own previous
-                // engine; keep the order and wait instead of losing it.
-                status = Status.WAITING_MACHINE;
+                // engine; keep the order and wait instead of losing it. A cancel waits too:
+                // what was put into the machine is still in there.
+                status = phase == Phase.STOPPING && stopStatus == Status.CANCELLED ? Status.CANCELLING
+                    : Status.WAITING_MACHINE;
                 message = "Waiting for the machine to load";
                 return;
-            } else {
-                restoredMachineId = "";
             }
         }
         if (machine != null && lingeringMachineId != null && !lingeringMachineId.isEmpty()) {

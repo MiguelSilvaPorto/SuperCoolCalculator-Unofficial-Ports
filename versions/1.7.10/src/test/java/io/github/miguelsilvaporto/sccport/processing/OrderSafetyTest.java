@@ -368,6 +368,22 @@ class OrderSafetyTest {
 
     // --- defect 5: a restart in the middle of a cancel
 
+    @Test
+    void aRestartInTheMiddleOfACancelForgetsNothing() {
+        Working work = new Working("restart_cancel", 1, 3);
+        work.ticks(3);
+        assertTrue(work.job.cancel(work.host));
+        work.ticks(1);
+        assertFalse(work.job.isFinished(), "the machine is still working");
+        work.world.unloadChunkAt(32, 0);
+        work.restart();
+        work.ticks(5);
+        assertFalse(work.job.isFinished(), "the order waits for the chunk of its machine");
+        work.world.loadChunkAt(32, 0);
+        work.finish(ProcessingOrderJob.State.CANCELLED, 2L, 1L);
+        assertEquals(0, work.machines.get(0).tile.state.totalItems());
+    }
+
     // --- defect 8: two fluids, the second one short
 
     // --- defect 1, between two orders
