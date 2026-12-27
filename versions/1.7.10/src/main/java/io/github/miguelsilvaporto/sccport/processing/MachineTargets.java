@@ -95,6 +95,10 @@ public final class MachineTargets {
         }
         if (tile instanceof IInventory) {
             IInventory inventory = (IInventory) tile;
+            FurnaceConfig.Rule furnace = FurnaceConfig.match(blockName);
+            if (furnace != null) {
+                return new ConfiguredFurnaceTarget(tile, id, inventory, furnace.input, furnace.fuel, furnace.output);
+            }
             int size;
             try {
                 size = inventory.getSizeInventory();

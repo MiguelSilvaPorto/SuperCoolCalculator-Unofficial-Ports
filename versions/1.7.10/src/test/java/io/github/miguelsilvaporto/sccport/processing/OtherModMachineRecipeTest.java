@@ -53,6 +53,7 @@ class OtherModMachineRecipeTest {
     @AfterEach
     void clear() throws Exception {
         MachineRecipeCatalog.clear();
+        FurnaceConfig.clear();
         RailcraftCraftingManager.cokeOven = null;
         RailcraftCraftingManager.blastFurnace = null;
     }
@@ -316,6 +317,44 @@ class OtherModMachineRecipeTest {
         assertNull(forge.getStackInSlot(2));
         assertNotNull(forge.getStackInSlot(3), "upgrade slot stays untouched");
         assertNotNull(forge.getStackInSlot(4), "upgrade slot stays untouched");
+    }
+
+    @Test
+    void configuredModdedFurnacesUseTheirConfiguredSlotLayout() {
+        FurnaceConfig.setEntries(new String[] { "ironfurnaces:*|0|1|2", "example:smelter|2|0|1" });
+        Item input = item("furnace_input");
+        Item fuel = item("furnace_fuel");
+        Item output = item("furnace_output");
+        TargetInventory iron = new TargetInventory(3, 0);
+        MachineTarget ironTarget = MachineTargets
+            .wrap(iron, "iron-furnace", "ironfurnaces:allthemodium_furnace", ForgeDirection.NORTH);
+        assertNotNull(ironTarget);
+        assertEquals(FurnaceMachineTarget.TYPE, ironTarget.machineType());
+        assertTrue(ironTarget.hasFuelSlot());
+        assertEquals(1, ironTarget.insertIngredient(key(input), 1));
+        assertEquals(1, ironTarget.insertFuelItem(key(fuel), 1));
+        assertNotNull(iron.slots[0]);
+        assertNotNull(iron.slots[1]);
+        iron.slots[2] = stack(output, 1);
+        assertEquals(1, ironTarget.takeOutput(key(output), 1));
+        assertNull(iron.slots[2]);
+
+        TargetInventory smelter = new TargetInventory(3, 0);
+        MachineTarget smelterTarget = MachineTargets.wrap(smelter, "smelter", "example:smelter", ForgeDirection.NORTH);
+        assertNotNull(smelterTarget);
+        assertEquals(FurnaceMachineTarget.TYPE, smelterTarget.machineType());
+        assertEquals(1, smelterTarget.insertIngredient(key(input), 1));
+        assertEquals(1, smelterTarget.insertFuelItem(key(fuel), 1));
+        assertNotNull(smelter.slots[2], "configured input slot");
+        assertNotNull(smelter.slots[0], "configured fuel slot");
+        smelter.slots[1] = stack(output, 1);
+        assertEquals(1, smelterTarget.takeOutput(key(output), 1));
+        assertNull(smelter.slots[1]);
+
+        MachineTarget other = MachineTargets
+            .wrap(new TargetInventory(3, 0), "other", "other:box", ForgeDirection.NORTH);
+        assertNotNull(other);
+        assertEquals("other:box@0", other.machineType());
     }
 
     @Test
