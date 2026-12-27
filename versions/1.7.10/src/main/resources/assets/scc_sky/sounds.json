@@ -1,0 +1,26 @@
+{
+  "harvester_collect": {
+    "subtitle": "subtitles.scc.harvester_collect",
+    "sounds": [
+      "scc_sky:harvester_collect"
+    ]
+  },
+  "harvester_pulse": {
+    "subtitle": "subtitles.scc.harvester_pulse",
+    "sounds": [
+      "scc_sky:harvester_pulse"
+    ]
+  },
+  "harvester_beam": {
+    "subtitle": "subtitles.scc.harvester_beam",
+    "sounds": [
+      "scc_sky:harvester_beam"
+    ]
+  },
+  "lens_insert": {
+    "subtitle": "subtitles.scc.lens_insert",
+    "sounds": [
+      "scc_sky:lens_insert"
+    ]
+  }
+}

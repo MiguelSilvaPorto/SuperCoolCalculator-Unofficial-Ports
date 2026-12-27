@@ -1,0 +1,257 @@
+package io.github.miguelsilvaporto.sccport.sky;
+
+import java.util.List;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.ISidedInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
+import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
+
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
+
+/**
+ * Tile entity wrapper of the Star Quarry. Loading never reads the world; the engine works only
+ * through {@link QuarryWorld}, which answers from loaded chunks without asking for new ones.
+ */
+public class TileEntityStarQuarry extends TileEntity implements IInventory, ISidedInventory {
+
+    public static final String INVENTORY_NAME = "container.scc_sky.quarry";
+
+    private final QuarryEngine engine;
+    private QuarryWorldImpl adapter;
+    private int syncCooldown;
+    private int tickCounter;
+
+    public TileEntityStarQuarry() {
+        this(SccTier.BASIC);
+    }
+
+    public TileEntityStarQuarry(SccTier tier) {
+        this.engine = new QuarryEngine(tier);
+    }
+
+    public QuarryEngine core() {
+        return engine;
+    }
+
+    public SccTier tier() {
+        return engine.tier();
+    }
+
+    @Override
+    public boolean canUpdate() {
+        return true;
+    }
+
+    @Override
+    public void updateEntity() {
+        if (worldObj == null) {
+            return;
+        }
+        if (worldObj.isRemote) {
+            return;
+        }
+        engine.setPosition(xCoord, yCoord, zCoord);
+        engine.setDimensionId(worldObj.provider == null ? 0 : worldObj.provider.dimensionId);
+        engine.setMaxBuildHeight(worldObj.getHeight());
+        if (worldObj.blockExists(xCoord, yCoord, zCoord)) {
+            int meta = worldObj.getBlockMetadata(xCoord, yCoord, zCoord);
+            engine.setFacing(BlockStarQuarry.facingOf(meta));
+            if (!engine.running() && BlockStarQuarry.isActive(meta)) {
+                BlockStarQuarry.setActive(worldObj, xCoord, yCoord, zCoord, false);
+            }
+        }
+        if (adapter == null) {
+            adapter = new QuarryWorldImpl(worldObj, xCoord, yCoord, zCoord, engine.tier());
+        }
+        engine.tick(adapter);
+        if (engine.consumeDirty()) {
+            markDirty();
+        }
+        boolean watched = adapter.watched();
+        if (engine.consumeSync() || (watched && --syncCooldown <= 0)) {
+            syncCooldown = watched ? 10 : 0;
+            syncNow();
+        }
+        if (watched && worldObj.getTotalWorldTime() % 10L == 0L) {
+            syncNow();
+        }
+    }
+
+    public void syncNow() {
+        if (worldObj != null && !worldObj.isRemote && worldObj.blockExists(xCoord, yCoord, zCoord)) {
+            worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+        }
+    }
+
+    @Override
+    public void validate() {
+        super.validate();
+    }
+
+    @Override
+    public void invalidate() {
+        super.invalidate();
+        adapter = null;
+    }
+
+    // ------------------------------------------------------------------ inventory
+
+    @Override
+    public int getSizeInventory() {
+        return engine.getSizeInventory();
+    }
+
+    @Override
+    public ItemStack getStackInSlot(int index) {
+        return engine.getStack(index);
+    }
+
+    @Override
+    public ItemStack decrStackSize(int index, int count) {
+        ItemStack result = engine.decrStackSize(index, count);
+        if (result != null) {
+            syncNow();
+            markDirty();
+        }
+        return result;
+    }
+
+    @Override
+    public ItemStack getStackInSlotOnClosing(int index) {
+        ItemStack stack = engine.getStack(index);
+        engine.setStack(index, null);
+        return stack;
+    }
+
+    @Override
+    public void setInventorySlotContents(int index, ItemStack stack) {
+        engine.setStack(index, stack);
+        syncNow();
+        markDirty();
+    }
+
+    @Override
+    public String getInventoryName() {
+        return INVENTORY_NAME;
+    }
+
+    @Override
+    public boolean hasCustomInventoryName() {
+        return false;
+    }
+
+    @Override
+    public int getInventoryStackLimit() {
+        return 64;
+    }
+
+    @Override
+    public boolean isUseableByPlayer(EntityPlayer player) {
+        if (player == null || worldObj == null || !worldObj.blockExists(xCoord, yCoord, zCoord)) {
+            return false;
+        }
+        return worldObj.getTileEntity(xCoord, yCoord, zCoord) == this
+            && player.getDistanceSq(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D) <= 64.0D;
+    }
+
+    @Override
+    public void openInventory() {}
+
+    @Override
+    public void closeInventory() {}
+
+    @Override
+    public boolean isItemValidForSlot(int index, ItemStack stack) {
+        return engine.isItemValidForSlot(index, stack);
+    }
+
+    @Override
+    public int[] getAccessibleSlotsFromSide(int side) {
+        int[] slots = new int[QuarryEngine.MACHINE_SLOTS];
+        for (int i = 0; i < slots.length; i++) {
+            slots[i] = i;
+        }
+        return slots;
+    }
+
+    @Override
+    public boolean canInsertItem(int index, ItemStack stack, int side) {
+        return engine.isItemValidForSlot(index, stack);
+    }
+
+    @Override
+    public boolean canExtractItem(int index, ItemStack stack, int side) {
+        return index >= QuarryEngine.CARD_SLOTS && index < QuarryEngine.CARD_SLOTS + QuarryEngine.BUFFER_SLOTS;
+    }
+
+    public List<ItemStack> drain() {
+        return engine.drain();
+    }
+
+    public int comparatorLevel() {
+        return engine.comparatorLevel();
+    }
+
+    // ------------------------------------------------------------------ save and sync
+
+    @Override
+    public void writeToNBT(NBTTagCompound tag) {
+        super.writeToNBT(tag);
+        engine.writeNBT(tag);
+    }
+
+    @Override
+    public void readFromNBT(NBTTagCompound tag) {
+        super.readFromNBT(tag);
+        engine.setPosition(xCoord, yCoord, zCoord);
+        engine.readNBT(tag);
+        // The stored facing/dimension already came from NBT; no world query happens while loading.
+    }
+
+    @Override
+    public Packet getDescriptionPacket() {
+        NBTTagCompound tag = new NBTTagCompound();
+        engine.writeSyncNBT(tag);
+        engine.clearFx();
+        return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 2, tag);
+    }
+
+    @Override
+    public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity packet) {
+        if (packet == null || packet.func_148857_g() == null) {
+            return;
+        }
+        long time = worldObj == null ? 0L : worldObj.getTotalWorldTime();
+        engine.setPosition(xCoord, yCoord, zCoord);
+        engine.readSyncNBT(packet.func_148857_g(), time);
+        if (worldObj != null && worldObj.isRemote) {
+            worldObj
+                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
+        }
+    }
+
+    @Override
+    public AxisAlignedBB getRenderBoundingBox() {
+        int size = Math.max(32, engine.stats().maxSide + 32);
+        int height = 64;
+        return AxisAlignedBB.getBoundingBox(
+            xCoord - size,
+            yCoord - height,
+            zCoord - size,
+            xCoord + size + 1,
+            yCoord + height + 1,
+            zCoord + size + 1);
+    }
+
+    @Override
+    public double getMaxRenderDistanceSquared() {
+        return 256.0D * 256.0D * 4.0D;
+    }
+}

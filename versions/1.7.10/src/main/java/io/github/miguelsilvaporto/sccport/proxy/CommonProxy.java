@@ -9,6 +9,7 @@ import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
+import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidNetwork;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
@@ -40,9 +41,12 @@ public class CommonProxy {
 
     public void openController(World world, int x, int y, int z) {}
 
+    public void openStarChart() {}
+
     public void preInit() {
         Gear.init();
         Forge.init();
+        Sky.init();
         TerminalFluidNetwork.register();
     }
 }

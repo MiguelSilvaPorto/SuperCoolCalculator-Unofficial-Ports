@@ -1,0 +1,53 @@
+package io.github.miguelsilvaporto.sccport.sky.client;
+
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.WorldEvent;
+
+import cpw.mods.fml.client.registry.ClientRegistry;
+import cpw.mods.fml.client.registry.RenderingRegistry;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import io.github.miguelsilvaporto.sccport.sky.SkyRendererIds;
+import io.github.miguelsilvaporto.sccport.sky.SkyWorld;
+import io.github.miguelsilvaporto.sccport.sky.TileEntitySkyHarvester;
+import io.github.miguelsilvaporto.sccport.sky.TileEntityStarQuarry;
+
+/** Registers the Overworld sky renderer and keeps client sky helpers in sync with worlds. */
+public final class SkyClient {
+
+    private static boolean initialized;
+
+    private SkyClient() {}
+
+    public static synchronized void init() {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
+        int renderId = RenderingRegistry.getNextAvailableRenderId();
+        SkyRendererIds.RENDER = renderId;
+        RenderingRegistry.registerBlockHandler(new SkyBlockRenderer(renderId));
+        ClientRegistry.bindTileEntitySpecialRenderer(TileEntitySkyHarvester.class, new SkyHarvesterRenderer());
+        ClientRegistry.bindTileEntitySpecialRenderer(TileEntityStarQuarry.class, new StarQuarryRenderer());
+        MinecraftForge.EVENT_BUS.register(new Events());
+    }
+
+    public static final class Events {
+
+        @SubscribeEvent
+        public void onWorldLoad(WorldEvent.Load event) {
+            if (event.world == null || !event.world.isRemote || event.world.provider == null) {
+                return;
+            }
+            if (SkyWorld.isSkyWorld(event.world) && event.world.provider.getSkyRenderer() == null) {
+                event.world.provider.setSkyRenderer(new StarSkyRenderer());
+            }
+        }
+
+        @SubscribeEvent
+        public void onWorldUnload(WorldEvent.Unload event) {
+            if (event.world != null && event.world.isRemote) {
+                HarvesterGlow.clear();
+            }
+        }
+    }
+}

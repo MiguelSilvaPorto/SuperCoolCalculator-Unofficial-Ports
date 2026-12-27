@@ -5,6 +5,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
+import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
+import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;
 import io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage;
 
 /**
@@ -27,6 +29,8 @@ public final class NetworkBlocks {
             || block instanceof BlockStorageTerminal
             || block instanceof BlockTransferCalculator
             || block instanceof BlockCalculatorController
-            || block instanceof BlockVaultStorage;
+            || block instanceof BlockVaultStorage
+            || block instanceof BlockSkyHarvester
+            || block instanceof BlockStarQuarry;
     }
 }

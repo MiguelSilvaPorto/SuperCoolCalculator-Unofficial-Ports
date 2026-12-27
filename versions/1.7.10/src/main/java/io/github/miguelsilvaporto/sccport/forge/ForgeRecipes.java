@@ -18,6 +18,7 @@ import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 import io.github.miguelsilvaporto.sccport.gear.StellarModuleItem;
+import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 
@@ -48,6 +49,30 @@ public final class ForgeRecipes {
         public final Item exoChest;
         public final Item exoLegs;
         public final Item exoBoots;
+        public Item lensBasic;
+        public Item lensRed;
+        public Item lensYellow;
+        public Item lensBlue;
+        public Item lensNeutron;
+        public Item lensSingularity;
+        public Item skyHarvester;
+        public Item harvesterMast;
+        public Item quarryBasic;
+        public Item quarryRed;
+        public Item quarryYellow;
+        public Item quarryBlue;
+        public Item quarryNeutron;
+        public Item quarrySingularity;
+        public Item cardVoid;
+        public Item cardSilk;
+        public Item cardFortune;
+        public Item cardOres;
+        public Item cardFluids;
+        public Item cardFill;
+        public Item cardOrbital;
+        public Item cardFilter;
+        public Item starChart;
+        public Item surveyTool;
 
         public GameItems(Item cable, Item starForge, Item starForgeFrame, Item focusPylon, Item starAnvil, Item drill,
             Item blade, Item bow, Item exoHelmet, Item exoChest, Item exoLegs, Item exoBoots) {
@@ -66,7 +91,7 @@ public final class ForgeRecipes {
         }
 
         public static GameItems current(Item cableItem) {
-            return new GameItems(
+            GameItems items = new GameItems(
                 cableItem,
                 Item.getItemFromBlock(ForgeBlocks.STAR_FORGE),
                 Item.getItemFromBlock(ForgeBlocks.STAR_FORGE_FRAME),
@@ -79,6 +104,31 @@ public final class ForgeRecipes {
                 Gear.EXO_CHEST,
                 Gear.EXO_LEGS,
                 Gear.EXO_BOOTS);
+            items.lensBasic = Sky.lens(SccTier.BASIC);
+            items.lensRed = Sky.lens(SccTier.RED_DWARF);
+            items.lensYellow = Sky.lens(SccTier.YELLOW_STAR);
+            items.lensBlue = Sky.lens(SccTier.BLUE_GIANT);
+            items.lensNeutron = Sky.lens(SccTier.NEUTRON_STAR);
+            items.lensSingularity = Sky.lens(SccTier.SINGULARITY);
+            items.skyHarvester = skyBlockItem(Sky.SKY_HARVESTER);
+            items.harvesterMast = skyBlockItem(Sky.HARVESTER_MAST);
+            items.quarryBasic = skyBlockItem(Sky.STAR_QUARRIES[SccTier.BASIC.ordinal()]);
+            items.quarryRed = skyBlockItem(Sky.STAR_QUARRIES[SccTier.RED_DWARF.ordinal()]);
+            items.quarryYellow = skyBlockItem(Sky.STAR_QUARRIES[SccTier.YELLOW_STAR.ordinal()]);
+            items.quarryBlue = skyBlockItem(Sky.STAR_QUARRIES[SccTier.BLUE_GIANT.ordinal()]);
+            items.quarryNeutron = skyBlockItem(Sky.STAR_QUARRIES[SccTier.NEUTRON_STAR.ordinal()]);
+            items.quarrySingularity = skyBlockItem(Sky.STAR_QUARRIES[SccTier.SINGULARITY.ordinal()]);
+            items.cardVoid = Sky.CARDS[io.github.miguelsilvaporto.sccport.sky.QuarryCardItem.Kind.VOID.ordinal()];
+            items.cardSilk = Sky.CARDS[io.github.miguelsilvaporto.sccport.sky.QuarryCardItem.Kind.SILK.ordinal()];
+            items.cardFortune = Sky.CARDS[io.github.miguelsilvaporto.sccport.sky.QuarryCardItem.Kind.FORTUNE.ordinal()];
+            items.cardOres = Sky.CARDS[io.github.miguelsilvaporto.sccport.sky.QuarryCardItem.Kind.ORES.ordinal()];
+            items.cardFluids = Sky.CARDS[io.github.miguelsilvaporto.sccport.sky.QuarryCardItem.Kind.FLUIDS.ordinal()];
+            items.cardFill = Sky.CARDS[io.github.miguelsilvaporto.sccport.sky.QuarryCardItem.Kind.FILL.ordinal()];
+            items.cardOrbital = Sky.CARDS[io.github.miguelsilvaporto.sccport.sky.QuarryCardItem.Kind.ORBITAL.ordinal()];
+            items.cardFilter = Sky.CARDS[io.github.miguelsilvaporto.sccport.sky.QuarryCardItem.Kind.FILTER.ordinal()];
+            items.starChart = Sky.STAR_CHART;
+            items.surveyTool = Sky.QUARRY_SURVEY_TOOL;
+            return items;
         }
     }
 
@@ -494,6 +544,130 @@ public final class ForgeRecipes {
             120000L,
             SccTier.YELLOW_STAR);
 
+        Item lensBasic = Sky.lens(SccTier.BASIC);
+        Item lensRed = Sky.lens(SccTier.RED_DWARF);
+        Item lensYellow = Sky.lens(SccTier.YELLOW_STAR);
+        Item lensBlue = Sky.lens(SccTier.BLUE_GIANT);
+        Item lensNeutron = Sky.lens(SccTier.NEUTRON_STAR);
+        Item lensSingularity = Sky.lens(SccTier.SINGULARITY);
+        list.add(
+            recipe(
+                "lens_red_dwarf",
+                ForgeIngredient.item("scc:lens_basic", lensBasic),
+                1,
+                matter(ForgeMaterials.RED_DWARF_EMBER),
+                2,
+                new ItemStack(lensRed, 1),
+                20000L,
+                SccTier.RED_DWARF,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "lens_yellow_star",
+                ForgeIngredient.item("scc:lens_red_dwarf", lensRed),
+                1,
+                matter(ForgeMaterials.SUN_CORE),
+                1,
+                new ItemStack(lensYellow, 1),
+                80000L,
+                SccTier.YELLOW_STAR,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "lens_blue_giant",
+                ForgeIngredient.item("scc:lens_yellow_star", lensYellow),
+                1,
+                matter(ForgeMaterials.BLUE_PLASMA),
+                1,
+                new ItemStack(lensBlue, 1),
+                320000L,
+                SccTier.BLUE_GIANT,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "lens_neutron_star",
+                ForgeIngredient.item("scc:lens_blue_giant", lensBlue),
+                1,
+                matter(ForgeMaterials.NEUTRONIUM),
+                2,
+                new ItemStack(lensNeutron, 1),
+                1280000L,
+                SccTier.NEUTRON_STAR,
+                ForgeRecipe.Event.SUPERNOVA));
+        list.add(
+            recipe(
+                "lens_singularity",
+                ForgeIngredient.item("scc:lens_neutron_star", lensNeutron),
+                1,
+                matter(ForgeMaterials.DARK_MATTER),
+                4,
+                new ItemStack(lensSingularity, 1),
+                5120000L,
+                SccTier.SINGULARITY,
+                ForgeRecipe.Event.COLLAPSE));
+
+        Item quarryBasic = skyBlockItem(Sky.STAR_QUARRIES[SccTier.BASIC.ordinal()]);
+        Item quarryRed = skyBlockItem(Sky.STAR_QUARRIES[SccTier.RED_DWARF.ordinal()]);
+        Item quarryYellow = skyBlockItem(Sky.STAR_QUARRIES[SccTier.YELLOW_STAR.ordinal()]);
+        Item quarryBlue = skyBlockItem(Sky.STAR_QUARRIES[SccTier.BLUE_GIANT.ordinal()]);
+        Item quarryNeutron = skyBlockItem(Sky.STAR_QUARRIES[SccTier.NEUTRON_STAR.ordinal()]);
+        Item quarrySingularity = skyBlockItem(Sky.STAR_QUARRIES[SccTier.SINGULARITY.ordinal()]);
+        list.add(
+            recipe(
+                "star_quarry_red_dwarf",
+                ForgeIngredient.item("scc:star_quarry", quarryBasic),
+                1,
+                matter(ForgeMaterials.RED_DWARF_EMBER),
+                2,
+                new ItemStack(quarryRed, 1),
+                20000L,
+                SccTier.RED_DWARF,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "star_quarry_yellow_star",
+                ForgeIngredient.item("scc:star_quarry_red_dwarf", quarryRed),
+                1,
+                matter(ForgeMaterials.SUN_CORE),
+                3,
+                new ItemStack(quarryYellow, 1),
+                80000L,
+                SccTier.YELLOW_STAR,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "star_quarry_blue_giant",
+                ForgeIngredient.item("scc:star_quarry_yellow_star", quarryYellow),
+                1,
+                matter(ForgeMaterials.BLUE_PLASMA),
+                4,
+                new ItemStack(quarryBlue, 1),
+                320000L,
+                SccTier.BLUE_GIANT,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "star_quarry_neutron_star",
+                ForgeIngredient.item("scc:star_quarry_blue_giant", quarryBlue),
+                1,
+                matter(ForgeMaterials.NEUTRONIUM),
+                4,
+                new ItemStack(quarryNeutron, 1),
+                1280000L,
+                SccTier.NEUTRON_STAR,
+                ForgeRecipe.Event.SUPERNOVA));
+        list.add(
+            recipe(
+                "star_quarry_singularity",
+                ForgeIngredient.item("scc:star_quarry_neutron_star", quarryNeutron),
+                1,
+                matter(ForgeMaterials.DARK_MATTER),
+                6,
+                new ItemStack(quarrySingularity, 1),
+                5120000L,
+                SccTier.SINGULARITY,
+                ForgeRecipe.Event.COLLAPSE));
+
         return list;
     }
 
@@ -548,6 +722,11 @@ public final class ForgeRecipes {
 
     private static Item blockItem(Block block) {
         return block == null ? null : Item.getItemFromBlock(block);
+    }
+
+    /** The registered ItemBlock in game, or a stable wrapper when unit tests skip Sky.init. */
+    private static Item skyBlockItem(Block block) {
+        return Sky.blockItem(block);
     }
 
     private static ForgeIngredient netheriteIngot() {
@@ -614,6 +793,20 @@ public final class ForgeRecipes {
             .compat("minecraft:smooth_stone", null, blockItem(Blocks.stone), "minecraft:smooth_stone");
     }
 
+    private static ForgeIngredient rawIron() {
+        return ForgeIngredient
+            .compat("minecraft:raw_iron", "oreIron", blockItem(Blocks.iron_ore), "minecraft:raw_iron");
+    }
+
+    private static ForgeIngredient rawGold() {
+        return ForgeIngredient
+            .compat("minecraft:raw_gold", "oreGold", blockItem(Blocks.gold_ore), "minecraft:raw_gold");
+    }
+
+    private static ForgeIngredient destructor() {
+        return ForgeIngredient.compat("scc:destructor", null, blockItem(Blocks.piston), "scc:destructor");
+    }
+
     private static ForgeIngredient netheriteTool(String kind, Item fallback) {
         return ForgeIngredient.compat(
             "minecraft:netherite_" + kind,
@@ -641,6 +834,20 @@ public final class ForgeRecipes {
         Item exoChest = items.exoChest != null ? items.exoChest : new Item();
         Item exoLegs = items.exoLegs != null ? items.exoLegs : new Item();
         Item exoBoots = items.exoBoots != null ? items.exoBoots : new Item();
+        Item lensBasic = items.lensBasic != null ? items.lensBasic : new Item();
+        Item skyHarvester = items.skyHarvester != null ? items.skyHarvester : new Item();
+        Item harvesterMast = items.harvesterMast != null ? items.harvesterMast : new Item();
+        Item quarryBasic = items.quarryBasic != null ? items.quarryBasic : new Item();
+        Item cardVoid = items.cardVoid != null ? items.cardVoid : new Item();
+        Item cardSilk = items.cardSilk != null ? items.cardSilk : new Item();
+        Item cardFortune = items.cardFortune != null ? items.cardFortune : new Item();
+        Item cardOres = items.cardOres != null ? items.cardOres : new Item();
+        Item cardFluids = items.cardFluids != null ? items.cardFluids : new Item();
+        Item cardFill = items.cardFill != null ? items.cardFill : new Item();
+        Item cardOrbital = items.cardOrbital != null ? items.cardOrbital : new Item();
+        Item cardFilter = items.cardFilter != null ? items.cardFilter : new Item();
+        Item starChart = items.starChart != null ? items.starChart : new Item();
+        Item surveyTool = items.surveyTool != null ? items.surveyTool : new Item();
 
         List<ForgeCrafting.Definition> list = new ArrayList<ForgeCrafting.Definition>();
 
@@ -802,6 +1009,138 @@ public final class ForgeRecipes {
             new ItemStack(exoLegs, 1),
             netheriteTool("leggings", Items.diamond_leggings));
         addExo(list, "stellar_exo_boots", new ItemStack(exoBoots, 1), netheriteTool("boots", Items.diamond_boots));
+
+        Map<Character, ForgeIngredient> lensKey = new LinkedHashMap<Character, ForgeIngredient>();
+        lensKey.put('A', amethystShard());
+        lensKey.put('G', vanillaBlock("glass", Blocks.glass));
+        lensKey.put('I', vanilla("gold_ingot", Items.gold_ingot));
+        list.add(
+            ForgeCrafting
+                .shaped("lens_basic", new ItemStack(lensBasic, 1), Arrays.asList("AGA", "GIG", "AGA"), lensKey));
+
+        Map<Character, ForgeIngredient> harvesterKey = new LinkedHashMap<Character, ForgeIngredient>();
+        harvesterKey.put('G', vanillaBlock("glass", Blocks.glass));
+        harvesterKey.put('D', vanillaBlock("daylight_detector", Blocks.daylight_detector));
+        harvesterKey.put('I', vanilla("iron_ingot", Items.iron_ingot));
+        harvesterKey.put('C', ForgeIngredient.item("scc:cable", cable));
+        list.add(
+            ForgeCrafting.shaped(
+                "sky_harvester",
+                new ItemStack(skyHarvester, 1),
+                Arrays.asList("GDG", "ICI", "III"),
+                harvesterKey));
+
+        Map<Character, ForgeIngredient> mastKey = new LinkedHashMap<Character, ForgeIngredient>();
+        mastKey.put('B', vanillaBlock("iron_bars", Blocks.iron_bars));
+        mastKey.put('L', lightningRod());
+        list.add(
+            ForgeCrafting
+                .shaped("harvester_mast", new ItemStack(harvesterMast, 2), Arrays.asList("B", "L", "B"), mastKey));
+
+        Map<Character, ForgeIngredient> quarryKey = new LinkedHashMap<Character, ForgeIngredient>();
+        quarryKey.put('G', vanilla("gold_ingot", Items.gold_ingot));
+        quarryKey.put('L', vanillaBlock("glowstone", Blocks.glowstone));
+        quarryKey.put('I', vanilla("iron_ingot", Items.iron_ingot));
+        quarryKey.put('D', destructor());
+        quarryKey.put('R', vanilla("redstone", Items.redstone));
+        quarryKey.put('P', vanilla("iron_pickaxe", Items.iron_pickaxe));
+        list.add(
+            ForgeCrafting
+                .shaped("star_quarry", new ItemStack(quarryBasic, 1), Arrays.asList("GLG", "IDI", "RPR"), quarryKey));
+
+        list.add(
+            ForgeCrafting.shapeless(
+                "quarry_card_void",
+                new ItemStack(cardVoid, 1),
+                Arrays.asList(
+                    vanilla("paper", Items.paper),
+                    vanilla("redstone", Items.redstone),
+                    vanilla("ender_pearl", Items.ender_pearl),
+                    vanillaBlock("cactus", Blocks.cactus))));
+        list.add(
+            ForgeCrafting.shapeless(
+                "quarry_card_silk",
+                new ItemStack(cardSilk, 1),
+                Arrays.asList(
+                    vanilla("paper", Items.paper),
+                    vanilla("redstone", Items.redstone),
+                    vanilla("emerald", Items.emerald),
+                    vanilla("string", Items.string),
+                    vanilla("string", Items.string))));
+        list.add(
+            ForgeCrafting.shapeless(
+                "quarry_card_fortune",
+                new ItemStack(cardFortune, 1),
+                Arrays.asList(
+                    vanilla("paper", Items.paper),
+                    vanilla("redstone", Items.redstone),
+                    vanilla("diamond", Items.diamond),
+                    vanillaBlock("lapis_block", Blocks.lapis_block))));
+        list.add(
+            ForgeCrafting.shapeless(
+                "quarry_card_ores",
+                new ItemStack(cardOres, 1),
+                Arrays
+                    .asList(vanilla("paper", Items.paper), vanilla("redstone", Items.redstone), rawIron(), rawGold())));
+        list.add(
+            ForgeCrafting.shapeless(
+                "quarry_card_fluids",
+                new ItemStack(cardFluids, 1),
+                Arrays.asList(
+                    vanilla("paper", Items.paper),
+                    vanilla("redstone", Items.redstone),
+                    vanilla("bucket", Items.bucket),
+                    vanillaBlock("sponge", Blocks.sponge))));
+        list.add(
+            ForgeCrafting.shapeless(
+                "quarry_card_fill",
+                new ItemStack(cardFill, 1),
+                Arrays.asList(
+                    vanilla("paper", Items.paper),
+                    vanilla("redstone", Items.redstone),
+                    vanillaBlock("dispenser", Blocks.dispenser),
+                    vanillaBlock("cobblestone", Blocks.cobblestone))));
+        list.add(
+            ForgeCrafting.shapeless(
+                "quarry_card_orbital",
+                new ItemStack(cardOrbital, 1),
+                Arrays.asList(
+                    vanilla("paper", Items.paper),
+                    vanilla("redstone", Items.redstone),
+                    our("neutronium", ForgeMaterials.NEUTRONIUM),
+                    our("neutronium", ForgeMaterials.NEUTRONIUM),
+                    vanilla("ender_eye", Items.ender_eye),
+                    vanillaBlock("diamond_block", Blocks.diamond_block))));
+        list.add(
+            ForgeCrafting.shapeless(
+                "quarry_card_filter",
+                new ItemStack(cardFilter, 1),
+                Arrays.asList(
+                    vanilla("paper", Items.paper),
+                    vanilla("redstone", Items.redstone),
+                    vanilla("comparator", Items.comparator),
+                    vanillaBlock("hopper", Blocks.hopper))));
+
+        Map<Character, ForgeIngredient> chartKey = new LinkedHashMap<Character, ForgeIngredient>();
+        chartKey.put('A', amethystShard());
+        chartKey.put('G', vanilla("gold_nugget", Items.gold_nugget));
+        chartKey.put('M', vanilla("map", Items.map));
+        list.add(
+            ForgeCrafting
+                .shaped("star_chart", new ItemStack(starChart, 1), Arrays.asList(" A ", "GMG", " A "), chartKey));
+
+        Map<Character, ForgeIngredient> surveyKey = new LinkedHashMap<Character, ForgeIngredient>();
+        surveyKey
+            .put('S', compat("minecraft:spyglass", null, Items.compass, "minecraft:spyglass", "etfuturum:spyglass"));
+        surveyKey.put('I', vanilla("iron_ingot", Items.iron_ingot));
+        surveyKey.put('C', vanilla("compass", Items.compass));
+        surveyKey.put('R', vanilla("redstone", Items.redstone));
+        list.add(
+            ForgeCrafting.shaped(
+                "quarry_survey_tool",
+                new ItemStack(surveyTool, 1),
+                Arrays.asList(" S ", "ICI", " R "),
+                surveyKey));
 
         return Collections.unmodifiableList(list);
     }
