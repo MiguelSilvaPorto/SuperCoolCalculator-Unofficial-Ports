@@ -24,6 +24,7 @@ import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
 import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorRenderer;
 import io.github.miguelsilvaporto.sccport.client.gear.GearClient;
+import io.github.miguelsilvaporto.sccport.client.star.StructureHintHud;
 import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarForge;
@@ -144,6 +145,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
         SccWindowEvents.register();
         MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());
+        MinecraftForge.EVENT_BUS.register(new StructureHintHud());
     }
 
     @Override

@@ -7,6 +7,8 @@
  */
 package io.github.miguelsilvaporto.sccport.client.star;
 
+import java.nio.FloatBuffer;
+
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -14,22 +16,23 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.structure.StructureStyle;
 
 /** Fixed-function helpers shared by the star renderers. */
 @SideOnly(Side.CLIENT)
 public final class StarRender {
 
-    private static final int GHOST_RGB = 0x9BF2FF;
     private static final RenderBlocks BLOCK_RENDERER = new RenderBlocks();
+    private static final FloatBuffer COLOR_SCRATCH = BufferUtils.createFloatBuffer(4);
 
     private StarRender() {}
 
@@ -37,30 +40,20 @@ public final class StarRender {
         return true;
     }
 
-    public static boolean playerHolds(Item... items) {
-        Minecraft minecraft = Minecraft.getMinecraft();
-        if (minecraft == null || minecraft.thePlayer == null) {
-            return false;
-        }
-        EntityPlayer player = minecraft.thePlayer;
-        ItemStack held = player.getCurrentEquippedItem();
-        if (held == null || held.getItem() == null) {
-            return false;
-        }
-        for (Item item : items) {
-            if (item != null && held.getItem() == item) {
-                return true;
-            }
-        }
-        return false;
-    }
-
+    /**
+     * Squared distance from the player's feet to a world point. On the client posY is at the
+     * eyes in 1.7.10, so the bounding box bottom is used like the server's feet position.
+     */
     public static boolean playerNear(double x, double y, double z, double maxDistanceSquared) {
         Minecraft minecraft = Minecraft.getMinecraft();
         if (minecraft == null || minecraft.thePlayer == null) {
             return false;
         }
-        return minecraft.thePlayer.getDistanceSq(x, y, z) <= maxDistanceSquared;
+        EntityPlayer player = minecraft.thePlayer;
+        double dx = player.posX - x;
+        double dy = player.boundingBox.minY - y;
+        double dz = player.posZ - z;
+        return dx * dx + dy * dy + dz * dz <= maxDistanceSquared;
     }
 
     /**
@@ -69,66 +62,92 @@ public final class StarRender {
      */
     public static void ghost(String model, double lx, double ly, double lz, float alpha, double[] box) {
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousShade = GL11.glGetInteger(GL11.GL_SHADE_MODEL);
+        float previousLineWidth = GL11.glGetFloat(GL11.GL_LINE_WIDTH);
+        boolean previousDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        COLOR_SCRATCH.clear();
+        GL11.glGetFloat(GL11.GL_CURRENT_COLOR, COLOR_SCRATCH);
+        COLOR_SCRATCH.rewind();
+        float previousRed = COLOR_SCRATCH.get();
+        float previousGreen = COLOR_SCRATCH.get();
+        float previousBlue = COLOR_SCRATCH.get();
+        float previousAlpha = COLOR_SCRATCH.get();
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT
                 | GL11.GL_LIGHTING_BIT
                 | GL11.GL_CURRENT_BIT
-                | GL11.GL_TEXTURE_BIT);
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_FOG_BIT
+                | GL11.GL_LINE_BIT
+                | GL11.GL_POLYGON_BIT);
         GL11.glPushMatrix();
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_ALPHA_TEST);
-        GL11.glAlphaFunc(GL11.GL_GREATER, 0.01F);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDepthMask(false);
-        StarModel.bindAtlas();
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glTranslated(lx + 0.5D, ly + 0.5D, lz + 0.5D);
-        GL11.glScalef(0.96F, 0.96F, 0.96F);
-        GL11.glTranslated(-0.5D, -0.5D, -0.5D);
-        StarModel.draw(model, GHOST_RGB, 0xF000F0, alpha, true);
-        GL11.glPopMatrix();
-        if (box != null) {
-            int previousTexture2 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL11.glPushMatrix();
-            GL11.glDisable(GL11.GL_TEXTURE_2D);
+        try {
             GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glDisable(GL11.GL_FOG);
+            GL11.glDisable(GL11.GL_COLOR_LOGIC_OP);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.01F);
             GL11.glDepthMask(false);
-            GL11.glLineWidth(1.0F);
-            float lineAlpha = Math.min(1.0F, alpha * 2.2F);
-            double x1 = lx + box[0] - 0.002D;
-            double y1 = ly + box[1] - 0.002D;
-            double z1 = lz + box[2] - 0.002D;
-            double x2 = lx + box[3] + 0.002D;
-            double y2 = ly + box[4] + 0.002D;
-            double z2 = lz + box[5] + 0.002D;
-            Tessellator tessellator = Tessellator.instance;
-            tessellator.startDrawing(GL11.GL_LINES);
-            tessellator.setColorRGBA_F(0.45F, 0.9F, 1.0F, lineAlpha);
-            line(tessellator, x1, y1, z1, x2, y1, z1);
-            line(tessellator, x2, y1, z1, x2, y1, z2);
-            line(tessellator, x2, y1, z2, x1, y1, z2);
-            line(tessellator, x1, y1, z2, x1, y1, z1);
-            line(tessellator, x1, y2, z1, x2, y2, z1);
-            line(tessellator, x2, y2, z1, x2, y2, z2);
-            line(tessellator, x2, y2, z2, x1, y2, z2);
-            line(tessellator, x1, y2, z2, x1, y2, z1);
-            line(tessellator, x1, y1, z1, x1, y2, z1);
-            line(tessellator, x2, y1, z1, x2, y2, z1);
-            line(tessellator, x2, y1, z2, x2, y2, z2);
-            line(tessellator, x1, y1, z2, x1, y2, z2);
-            tessellator.draw();
-            GL11.glLineWidth(1.0F);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            StarModel.bindAtlas();
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glTranslated(lx + 0.5D, ly + 0.5D, lz + 0.5D);
+            GL11.glScalef(StructureStyle.GHOST_SCALE, StructureStyle.GHOST_SCALE, StructureStyle.GHOST_SCALE);
+            GL11.glTranslated(-0.5D, -0.5D, -0.5D);
+            StarModel.draw(model, StructureStyle.GHOST_RGB, StructureStyle.FULL_BRIGHT, alpha, true);
             GL11.glPopMatrix();
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture2);
+            GL11.glPushMatrix();
+            if (box != null) {
+                GL11.glDisable(GL11.GL_TEXTURE_2D);
+                GL11.glDisable(GL11.GL_ALPHA_TEST);
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                GL11.glDepthMask(false);
+                GL11.glLineWidth(1.0F);
+                float lineAlpha = (float) Math.min(1.0D, (double) alpha * StructureStyle.LINE_ALPHA_FACTOR);
+                double x1 = lx + box[0] - StructureStyle.LINE_INFLATE;
+                double y1 = ly + box[1] - StructureStyle.LINE_INFLATE;
+                double z1 = lz + box[2] - StructureStyle.LINE_INFLATE;
+                double x2 = lx + box[3] + StructureStyle.LINE_INFLATE;
+                double y2 = ly + box[4] + StructureStyle.LINE_INFLATE;
+                double z2 = lz + box[5] + StructureStyle.LINE_INFLATE;
+                Tessellator tessellator = Tessellator.instance;
+                tessellator.startDrawing(GL11.GL_LINES);
+                tessellator.setBrightness(StructureStyle.FULL_BRIGHT);
+                tessellator.setColorRGBA_F(
+                    StructureStyle.LINE_RED,
+                    StructureStyle.LINE_GREEN,
+                    StructureStyle.LINE_BLUE,
+                    lineAlpha);
+                line(tessellator, x1, y1, z1, x2, y1, z1);
+                line(tessellator, x2, y1, z1, x2, y1, z2);
+                line(tessellator, x2, y1, z2, x1, y1, z2);
+                line(tessellator, x1, y1, z2, x1, y1, z1);
+                line(tessellator, x1, y2, z1, x2, y2, z1);
+                line(tessellator, x2, y2, z1, x2, y2, z2);
+                line(tessellator, x2, y2, z2, x1, y2, z2);
+                line(tessellator, x1, y2, z2, x1, y2, z1);
+                line(tessellator, x1, y1, z1, x1, y2, z1);
+                line(tessellator, x2, y1, z1, x2, y2, z1);
+                line(tessellator, x2, y1, z2, x2, y2, z2);
+                line(tessellator, x1, y1, z2, x1, y2, z2);
+                tessellator.draw();
+            }
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            GL11.glDepthMask(previousDepthMask);
+            GL11.glShadeModel(previousShade);
+            GL11.glLineWidth(previousLineWidth);
+            GL11.glColor4f(previousRed, previousGreen, previousBlue, previousAlpha);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
         }
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
-        GL11.glPopAttrib();
     }
 
     private static void line(Tessellator tessellator, double x1, double y1, double z1, double x2, double y2,

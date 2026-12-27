@@ -18,6 +18,7 @@ import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
+import net.minecraft.item.Item;
 import net.minecraft.tileentity.TileEntity;
 
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ import io.github.miguelsilvaporto.sccport.forge.BlockFocusPylon;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarForgeFrame;
 import io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMast;
 import io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMirror;
+import io.github.miguelsilvaporto.sccport.sky.Sky;
 
 /** The shared structure definitions are the single source for server surveys and ghosts. */
 class StructureGhostTest {
@@ -45,13 +47,9 @@ class StructureGhostTest {
     }
 
     private static Case[] cases() {
-        return new Case[] {
-            new Case(StructureKind.STAR_FORGE, 0),
-            new Case(StructureKind.SKY_HARVESTER, 1),
-            new Case(StructureKind.SKY_HARVESTER, 3),
-            new Case(StructureKind.SKY_HARVESTER, 5),
-            new Case(StructureKind.GREAT_CRAFTER, 3),
-            new Case(StructureKind.GREAT_CRAFTER, 5) };
+        return new Case[] { new Case(StructureKind.STAR_FORGE, 0), new Case(StructureKind.SKY_HARVESTER, 1),
+            new Case(StructureKind.SKY_HARVESTER, 3), new Case(StructureKind.SKY_HARVESTER, 5),
+            new Case(StructureKind.GREAT_CRAFTER, 3), new Case(StructureKind.GREAT_CRAFTER, 5) };
     }
 
     private static Block blockFor(StructurePartKind kind) {
@@ -126,12 +124,18 @@ class StructureGhostTest {
                 assertFalse(requirements.isEmpty(), each.kind + "/" + each.size + " has no parts");
                 FakeView view = new FakeView();
                 for (StructureRequirement requirement : requirements) {
-                    view.put(10 + requirement.dx(), 64 + requirement.dy(), -5 + requirement.dz(),
+                    view.put(
+                        10 + requirement.dx(),
+                        64 + requirement.dy(),
+                        -5 + requirement.dz(),
                         blockFor(requirement.kind()));
                 }
                 StructureSurvey complete = each.kind.survey(view, 10, 64, -5, each.size, orientation);
                 assertTrue(complete.complete(), each.kind + "/" + each.size + "/" + orientation + " must form");
-                assertTrue(complete.missing().isEmpty(), "complete structure has no missing parts");
+                assertTrue(
+                    complete.missing()
+                        .isEmpty(),
+                    "complete structure has no missing parts");
                 assertFalse(complete.hasUnloaded());
                 for (StructureRequirement requirement : requirements) {
                     assertTrue(complete.present(requirement.index()), "present " + requirement.kind());
@@ -143,21 +147,38 @@ class StructureGhostTest {
                     int z = -5 + missingReq.dz();
                     view.put(x, y, z, null);
                     StructureSurvey one = each.kind.survey(view, 10, 64, -5, each.size, orientation);
-                    assertFalse(one.missing().isEmpty(), "one part missing must be reported");
-                    assertEquals(1, one.missing().size(),
-                        "exactly one part missing: " + missingReq.kind() + " " + missingReq.dx() + ","
-                            + missingReq.dy() + "," + missingReq.dz());
-                    assertSame(missingReq, one.missing().get(0));
-                    assertEquals(!missingReq.required(), one.complete(),
+                    assertFalse(
+                        one.missing()
+                            .isEmpty(),
+                        "one part missing must be reported");
+                    assertEquals(
+                        1,
+                        one.missing()
+                            .size(),
+                        "exactly one part missing: " + missingReq
+                            .kind() + " " + missingReq.dx() + "," + missingReq.dy() + "," + missingReq.dz());
+                    assertSame(
+                        missingReq,
+                        one.missing()
+                            .get(0));
+                    assertEquals(
+                        !missingReq.required(),
+                        one.complete(),
                         "optional pylon does not stop formation, required part does");
-                    assertEquals(complete.totalCount(missingReq.kind()) - 1,
-                        one.presentCount(missingReq.kind()));
+                    assertEquals(complete.totalCount(missingReq.kind()) - 1, one.presentCount(missingReq.kind()));
 
                     // A wrong solid block counts as missing, not as present.
                     view.put(x, y, z, Blocks.stone);
                     StructureSurvey wrong = each.kind.survey(view, 10, 64, -5, each.size, orientation);
-                    assertEquals(1, wrong.missing().size(), "wrong block counts once");
-                    assertSame(missingReq, wrong.missing().get(0));
+                    assertEquals(
+                        1,
+                        wrong.missing()
+                            .size(),
+                        "wrong block counts once");
+                    assertSame(
+                        missingReq,
+                        wrong.missing()
+                            .get(0));
                     assertEquals(!missingReq.required(), wrong.complete());
 
                     // An unloaded chunk is recorded without asking the view for its block.
@@ -167,7 +188,10 @@ class StructureGhostTest {
                     StructureSurvey unloaded = each.kind.survey(view, 10, 64, -5, each.size, orientation);
                     assertTrue(unloaded.hasUnloaded());
                     assertEquals(!missingReq.required(), unloaded.complete());
-                    assertEquals(1, unloaded.missing().size());
+                    assertEquals(
+                        1,
+                        unloaded.missing()
+                            .size());
                     assertEquals(before, view.unloadedBlockCalls, "never read a block in an unloaded chunk");
                     view.load(x, y, z);
                     view.put(x, y, z, blockFor(missingReq.kind()));
@@ -188,12 +212,16 @@ class StructureGhostTest {
         assertEquals(12, forge.size());
         assertEquals(4, count(StructureKind.STAR_FORGE, StructurePartKind.FOCUS_PYLON));
         assertEquals(8, count(StructureKind.STAR_FORGE, StructurePartKind.STAR_FORGE_FRAME));
-        assertEquals(8, forge.stream()
-            .filter(r -> r.kind() == StructurePartKind.STAR_FORGE_FRAME)
-            .count());
-        assertEquals(4, forge.stream()
-            .filter(r -> r.kind() == StructurePartKind.FOCUS_PYLON)
-            .count());
+        assertEquals(
+            8,
+            forge.stream()
+                .filter(r -> r.kind() == StructurePartKind.STAR_FORGE_FRAME)
+                .count());
+        assertEquals(
+            4,
+            forge.stream()
+                .filter(r -> r.kind() == StructurePartKind.FOCUS_PYLON)
+                .count());
         for (StructureRequirement requirement : forge) {
             if (requirement.kind() == StructurePartKind.STAR_FORGE_FRAME) {
                 assertTrue(requirement.required());
@@ -214,12 +242,59 @@ class StructureGhostTest {
             StructureKind.STAR_FORGE.partKinds(0));
         assertFalse(StructureKind.STAR_FORGE.holdsCoreItem());
 
-        assertEquals(2, StructureKind.SKY_HARVESTER.requirements(1, 0).size());
+        // The Forge pylon ghost only appears above an existing frame.
+        FakeView bare = new FakeView();
+        StructureSurvey bareSurvey = StructureKind.STAR_FORGE.survey(bare, 0, 0, 0, 0);
+        assertEquals(
+            12,
+            bareSurvey.missing()
+                .size());
+        for (StructureRequirement requirement : bareSurvey.missing()) {
+            if (requirement.kind() == StructurePartKind.FOCUS_PYLON) {
+                assertFalse(bareSurvey.supports(requirement), "no pylon ghost without a frame below");
+            }
+        }
+        FakeView framesOnly = new FakeView();
+        for (StructureRequirement requirement : forge) {
+            if (requirement.kind() == StructurePartKind.STAR_FORGE_FRAME) {
+                framesOnly.put(requirement.dx(), requirement.dy(), requirement.dz(), blockFor(requirement.kind()));
+            }
+        }
+        StructureSurvey framesSurvey = StructureKind.STAR_FORGE.survey(framesOnly, 0, 0, 0, 0);
+        assertTrue(framesSurvey.complete(), "the eight frames form the forge");
+        assertEquals(4, framesSurvey.missingCount(StructurePartKind.FOCUS_PYLON));
+        for (StructureRequirement requirement : framesSurvey.missing()) {
+            assertTrue(framesSurvey.supports(requirement), "pylon ghosts appear above placed frames");
+        }
+
+        // Held item rule derived from the same part kinds; Sky has a usable ItemBlock in tests.
+        Item mast = Sky.blockItem(Sky.HARVESTER_MAST);
+        Item mirror = Sky.blockItem(Sky.HARVESTER_MIRROR);
+        Item smallCore = Sky.blockItem(Sky.SKY_HARVESTER);
+        Item bigCore = Sky.blockItem(Sky.BIG_SKY_HARVESTER);
+        assertTrue(StructureKind.SKY_HARVESTER.holdsPart(mast, 1, Sky.SKY_HARVESTER));
+        assertTrue(StructureKind.SKY_HARVESTER.holdsPart(smallCore, 1, Sky.SKY_HARVESTER));
+        assertFalse(StructureKind.SKY_HARVESTER.holdsPart(mirror, 1, Sky.SKY_HARVESTER));
+        assertTrue(StructureKind.SKY_HARVESTER.holdsPart(mirror, 3, Sky.BIG_SKY_HARVESTER));
+        assertTrue(StructureKind.SKY_HARVESTER.holdsPart(mast, 3, Sky.BIG_SKY_HARVESTER));
+        assertTrue(StructureKind.SKY_HARVESTER.holdsPart(bigCore, 3, Sky.BIG_SKY_HARVESTER));
+        assertFalse(StructureKind.SKY_HARVESTER.holdsPart(new Item(), 3, Sky.BIG_SKY_HARVESTER));
+
+        assertEquals(
+            2,
+            StructureKind.SKY_HARVESTER.requirements(1, 0)
+                .size());
         assertEquals(
             java.util.Collections.singletonList(StructurePartKind.HARVESTER_MAST),
             StructureKind.SKY_HARVESTER.partKinds(1));
-        assertEquals(11, StructureKind.SKY_HARVESTER.requirements(3, 0).size());
-        assertEquals(29, StructureKind.SKY_HARVESTER.requirements(5, 0).size());
+        assertEquals(
+            11,
+            StructureKind.SKY_HARVESTER.requirements(3, 0)
+                .size());
+        assertEquals(
+            29,
+            StructureKind.SKY_HARVESTER.requirements(5, 0)
+                .size());
         assertEquals(
             java.util.Arrays.asList(StructurePartKind.HARVESTER_MIRROR, StructurePartKind.HARVESTER_MAST),
             StructureKind.SKY_HARVESTER.partKinds(5));
@@ -237,19 +312,27 @@ class StructureGhostTest {
                 .count());
         for (StructureRequirement requirement : StructureKind.SKY_HARVESTER.requirements(5, 0)) {
             assertTrue(requirement.required());
-            assertEquals(requirement.kind() == StructurePartKind.HARVESTER_MAST ? 0.85F : 1.0F,
+            assertEquals(
+                requirement.kind() == StructurePartKind.HARVESTER_MAST ? 0.85F : 1.0F,
                 requirement.alphaScale());
         }
         assertTrue(StructureKind.SKY_HARVESTER.holdsCoreItem());
 
-        assertEquals(12, StructureKind.GREAT_CRAFTER.requirements(3, 0).size());
-        assertEquals(32, StructureKind.GREAT_CRAFTER.requirements(5, 0).size());
+        assertEquals(
+            12,
+            StructureKind.GREAT_CRAFTER.requirements(3, 0)
+                .size());
+        assertEquals(
+            32,
+            StructureKind.GREAT_CRAFTER.requirements(5, 0)
+                .size());
         assertEquals(
             java.util.Arrays.asList(StructurePartKind.CRAFTER_LATTICE, StructurePartKind.CRAFTER_SPIRE),
             StructureKind.GREAT_CRAFTER.partKinds(3));
         for (StructureRequirement requirement : StructureKind.GREAT_CRAFTER.requirements(5, 0)) {
             assertTrue(requirement.required());
-            assertEquals(requirement.kind() == StructurePartKind.CRAFTER_SPIRE ? 0.85F : 1.0F,
+            assertEquals(
+                requirement.kind() == StructurePartKind.CRAFTER_SPIRE ? 0.85F : 1.0F,
                 requirement.alphaScale());
         }
         assertTrue(StructureKind.GREAT_CRAFTER.holdsCoreItem());
@@ -446,22 +529,18 @@ class StructureGhostTest {
         view.put(1, 0, 1, null);
         view.put(-1, 1, -1, null);
         StructureSurvey survey = StructureKind.STAR_FORGE.survey(view, 0, 0, 0, 0);
-        assertEquals(
-            "2x Star Forge Frame, 1x Focus Pylon",
-            StructureHintText.summary(survey));
+        assertEquals("2x Star Forge Frame, 1x Focus Pylon", StructureHintText.summary(survey));
         assertEquals("Missing: 2x Star Forge Frame, 1x Focus Pylon", StructureHintText.missingLine(survey));
         assertEquals(
             "Needs eight frames around the core",
             StructureHintText.title(StructureKind.STAR_FORGE, 0, survey));
-        assertEquals(
-            "2x F, 1x P",
-            StructureHintText.summary(survey, new StructureHintText.Names() {
+        assertEquals("2x F, 1x P", StructureHintText.summary(survey, new StructureHintText.Names() {
 
-                @Override
-                public String name(StructurePartKind kind) {
-                    return kind == StructurePartKind.STAR_FORGE_FRAME ? "F" : "P";
-                }
-            }));
+            @Override
+            public String name(StructurePartKind kind) {
+                return kind == StructurePartKind.STAR_FORGE_FRAME ? "F" : "P";
+            }
+        }));
 
         // One pylon missing only: no Forge frame title, the missing line still names it.
         view.put(-1, 0, -1, blockFor(StructurePartKind.STAR_FORGE_FRAME));
@@ -533,7 +612,11 @@ class StructureGhostTest {
                 .split("\n")) {
                 int equals = line.indexOf('=');
                 if (equals > 0 && !line.startsWith("#")) {
-                    values.put(line.substring(0, equals).trim(), line.substring(equals + 1).trim());
+                    values.put(
+                        line.substring(0, equals)
+                            .trim(),
+                        line.substring(equals + 1)
+                            .trim());
                 }
             }
             return values;

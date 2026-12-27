@@ -63,14 +63,7 @@ public enum StructureKind {
                     if (dx == 0 && dz == 0) {
                         continue;
                     }
-                    int index = builder.add(
-                        StructurePartKind.STAR_FORGE_FRAME,
-                        dx,
-                        0,
-                        dz,
-                        true,
-                        1.0F,
-                        -1);
+                    int index = builder.add(StructurePartKind.STAR_FORGE_FRAME, dx, 0, dz, true, 1.0F, -1);
                     for (int corner = 0; corner < corners.length; corner++) {
                         if (corners[corner][0] == dx && corners[corner][1] == dz) {
                             cornerFrame[corner] = index;
@@ -358,8 +351,7 @@ public enum StructureKind {
             this.orientation = orientation & 3;
         }
 
-        int add(StructurePartKind kind, int dx, int dy, int dz, boolean required, float alphaScale,
-            int supportIndex) {
+        int add(StructurePartKind kind, int dx, int dy, int dz, boolean required, float alphaScale, int supportIndex) {
             int index = list.size();
             list.add(
                 new StructureRequirement(

@@ -88,8 +88,9 @@ public final class StructureHintText {
 
     /** Original screen/state title when one fits the missing parts, otherwise null. */
     public static String title(StructureKind kind, int size, StructureSurvey survey) {
-        if (kind == null || survey == null || survey.missing()
-            .isEmpty()) {
+        if (kind == null || survey == null
+            || survey.missing()
+                .isEmpty()) {
             return null;
         }
         switch (kind) {

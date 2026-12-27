@@ -10,8 +10,6 @@ import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
-import net.minecraft.init.Blocks;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -23,11 +21,11 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.assembly.CrafterAssembly;
 import io.github.miguelsilvaporto.sccport.client.star.StarFx;
 import io.github.miguelsilvaporto.sccport.client.star.StarRender;
-import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
-import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
+import io.github.miguelsilvaporto.sccport.client.star.StructureGhosts;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterBlocks;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJobView;
 import io.github.miguelsilvaporto.sccport.crafter.TileEntityGreatCrafter;
+import io.github.miguelsilvaporto.sccport.structure.StructureKind;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
@@ -280,61 +278,11 @@ public final class GreatCrafterRenderer extends TileEntitySpecialRenderer {
 
     private static void renderPreview(TileEntityGreatCrafter tile, int size, double time) {
         World world = tile.getWorldObj();
-        if (world == null
-            || !StarRender.playerNear(tile.xCoord + 0.5D, tile.yCoord + 0.5D, tile.zCoord + 0.5D, 576.0D)) {
+        if (world == null) {
             return;
         }
-        Item latticeItem = CrafterBlocks.LATTICE == null ? null : Item.getItemFromBlock(CrafterBlocks.LATTICE);
-        Item spireItem = CrafterBlocks.SPIRE == null ? null : Item.getItemFromBlock(CrafterBlocks.SPIRE);
-        Block coreBlock = world.blockExists(tile.xCoord, tile.yCoord, tile.zCoord)
-            ? world.getBlock(tile.xCoord, tile.yCoord, tile.zCoord)
-            : null;
-        Item coreItem = coreBlock == null ? null : Item.getItemFromBlock(coreBlock);
-        if (!StarRender.playerHolds(latticeItem, spireItem, coreItem)) {
-            return;
-        }
-        float alpha = CrafterAssembly.previewAlpha(time);
-        double[] latticeBox = { 0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D };
-        double[] spireBox = { 0.25D, 0.0D, 0.25D, 0.75D, 1.0D, 0.75D };
-        int reach = CrafterAssembly.reach(size);
-        for (int dx = -reach; dx <= reach; dx++) {
-            for (int dz = -reach; dz <= reach; dz++) {
-                if (dx == 0 && dz == 0) {
-                    continue;
-                }
-                int bx = tile.xCoord + dx;
-                int bz = tile.zCoord + dz;
-                if (!world.blockExists(bx, tile.yCoord, bz)) {
-                    continue;
-                }
-                Block block = world.getBlock(bx, tile.yCoord, bz);
-                if (block instanceof BlockCrafterLattice) {
-                    continue;
-                }
-                if (block != null && (block == Blocks.air || block.isReplaceable(world, bx, tile.yCoord, bz))) {
-                    StarRender.ghost("crafter_lattice", dx, 0.0D, dz, alpha, latticeBox);
-                }
-            }
-        }
-        int pillar = CrafterAssembly.pillarHeight(size);
-        for (int dx = -reach; dx <= reach; dx += reach * 2) {
-            for (int dz = -reach; dz <= reach; dz += reach * 2) {
-                for (int dy = 1; dy <= pillar; dy++) {
-                    int bx = tile.xCoord + dx;
-                    int by = tile.yCoord + dy;
-                    int bz = tile.zCoord + dz;
-                    if (!world.blockExists(bx, by, bz)) {
-                        continue;
-                    }
-                    Block block = world.getBlock(bx, by, bz);
-                    if (block instanceof BlockCrafterSpire) {
-                        continue;
-                    }
-                    if (block != null && (block == Blocks.air || block.isReplaceable(world, bx, by, bz))) {
-                        StarRender.ghost("crafter_spire", dx, dy, dz, alpha * 0.85F, spireBox);
-                    }
-                }
-            }
-        }
+        Block coreBlock = (size >= 5 ? CrafterBlocks.HUGE : CrafterBlocks.BIG).get(tile.tier());
+        StructureGhosts
+            .render(world, tile.xCoord, tile.yCoord, tile.zCoord, StructureKind.GREAT_CRAFTER, size, time, coreBlock);
     }
 }

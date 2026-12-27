@@ -25,10 +25,13 @@ import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
 import io.github.miguelsilvaporto.sccport.client.star.StarFx;
 import io.github.miguelsilvaporto.sccport.client.star.StarModel;
 import io.github.miguelsilvaporto.sccport.client.star.StarRender;
+import io.github.miguelsilvaporto.sccport.client.star.StructureGhosts;
 import io.github.miguelsilvaporto.sccport.sky.LensItem;
+import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.sky.SkyHarvesterCore;
 import io.github.miguelsilvaporto.sccport.sky.SkyObject;
 import io.github.miguelsilvaporto.sccport.sky.TileEntitySkyHarvester;
+import io.github.miguelsilvaporto.sccport.structure.StructureKind;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
@@ -125,6 +128,17 @@ public final class SkyHarvesterRenderer extends TileEntitySpecialRenderer {
                 if (core.formed()) {
                     renderSmallTower(harvester, lens, gameTime);
                 }
+            }
+            if (!core.formed()) {
+                StructureGhosts.render(
+                    world,
+                    tile.xCoord,
+                    tile.yCoord,
+                    tile.zCoord,
+                    StructureKind.SKY_HARVESTER,
+                    size,
+                    gameTime,
+                    size >= 5 ? Sky.HUGE_SKY_HARVESTER : (size >= 3 ? Sky.BIG_SKY_HARVESTER : Sky.SKY_HARVESTER));
             }
         } finally {
             GL11.glShadeModel(GL11.GL_FLAT);

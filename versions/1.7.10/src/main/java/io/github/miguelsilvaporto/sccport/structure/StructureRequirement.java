@@ -18,8 +18,8 @@ public final class StructureRequirement {
     private final float alphaScale;
     private final int supportIndex;
 
-    StructureRequirement(int index, StructurePartKind kind, int dx, int dy, int dz, boolean required,
-        float alphaScale, int supportIndex) {
+    StructureRequirement(int index, StructurePartKind kind, int dx, int dy, int dz, boolean required, float alphaScale,
+        int supportIndex) {
         this.index = index;
         this.kind = kind;
         this.dx = dx;

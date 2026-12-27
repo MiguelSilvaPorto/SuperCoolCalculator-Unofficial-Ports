@@ -965,3 +965,28 @@ The Star Forge / Sky Harvester / Calculation Crafter / Star Quarry assembly anim
   sky_black_hole.png (256x4096); x/assets/scc/textures/block/cable_socket.png
   -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/environment/
   -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/cable_socket.png
+
+The structure ghost previews and shared multiblock definitions (task structure-ghosts; 1.7.10 port):
+- de/scc/calculator/client/star/StarForgeRenderer.java, GreatHarvesterRenderer.java,
+  GreatCrafterRenderer.java, StellarCradleRenderer.java (held items, distances, preview alpha pulse,
+  scale, full-bright colour, shape boxes, line box, support rule, completion rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureKind.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructurePartKind.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureRequirement.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureSurvey.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureStyle.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureHintText.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StructureGhosts.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StructureGhostCache.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StructureHintHud.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StarRender.java
+- de/scc/calculator/star/StarForgeBlockEntity.java, GreatHarvester.java, SkyHarvesterBlockEntity.java,
+  GreatCrafterBlockEntity.java, Multiblock.java, StellarCradleBlockEntity.java (structure part rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureKind.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureView.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureWorld.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/structure/StructureScanCache.java
+- x/assets/scc/lang/en_us.json and pt_br.json (scc.gui.greatcrafter.build,
+  scc.gui.forge.state.incomplete and scc.gui.harvester.state.* reused; new scc.hud.structure.missing)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/pt_BR.lang

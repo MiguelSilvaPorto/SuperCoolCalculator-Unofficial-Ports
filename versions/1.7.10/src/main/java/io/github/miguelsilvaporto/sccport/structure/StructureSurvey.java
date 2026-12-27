@@ -86,7 +86,8 @@ public final class StructureSurvey {
 
     public boolean present(StructurePartKind kind, int dx, int dy, int dz) {
         for (StructureRequirement requirement : requirements) {
-            if (requirement.kind() == kind && requirement.dx() == dx && requirement.dy() == dy
+            if (requirement.kind() == kind && requirement.dx() == dx
+                && requirement.dy() == dy
                 && requirement.dz() == dz) {
                 return present[requirement.index()];
             }

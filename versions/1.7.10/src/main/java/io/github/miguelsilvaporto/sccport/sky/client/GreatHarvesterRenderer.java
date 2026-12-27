@@ -6,9 +6,6 @@
  */
 package io.github.miguelsilvaporto.sccport.sky.client;
 
-import net.minecraft.block.Block;
-import net.minecraft.init.Blocks;
-import net.minecraft.item.Item;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
@@ -22,10 +19,7 @@ import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
 import io.github.miguelsilvaporto.sccport.client.star.StarFx;
 import io.github.miguelsilvaporto.sccport.client.star.StarModel;
 import io.github.miguelsilvaporto.sccport.client.star.StarRender;
-import io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMast;
-import io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMirror;
 import io.github.miguelsilvaporto.sccport.sky.LensItem;
-import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.sky.SkyHarvesterCore;
 import io.github.miguelsilvaporto.sccport.sky.SkyObject;
 import io.github.miguelsilvaporto.sccport.sky.TileEntitySkyHarvester;
@@ -64,7 +58,6 @@ public final class GreatHarvesterRenderer {
         int size = core.size();
         double time = world.getTotalWorldTime() + partialTicks;
         if (!core.formed()) {
-            renderPreview(tile, size, time);
             return;
         }
         double since = HarvesterAssembly.since(time, core.formedAt(), StarRender.anim());
@@ -934,59 +927,4 @@ public final class GreatHarvesterRenderer {
         }
     }
 
-    // ------------------------------------------------------------------ preview
-
-    private static void renderPreview(TileEntitySkyHarvester tile, int size, double time) {
-        World world = tile.getWorldObj();
-        if (world == null
-            || !StarRender.playerNear(tile.xCoord + 0.5D, tile.yCoord + 0.5D, tile.zCoord + 0.5D, 576.0D)) {
-            return;
-        }
-        Block coreBlock = world.blockExists(tile.xCoord, tile.yCoord, tile.zCoord)
-            ? world.getBlock(tile.xCoord, tile.yCoord, tile.zCoord)
-            : null;
-        Item mirrorItem = Sky.blockItem(Sky.HARVESTER_MIRROR);
-        Item mastItem = Sky.blockItem(Sky.HARVESTER_MAST);
-        Item coreItem = coreBlock == null ? null : Item.getItemFromBlock(coreBlock);
-        if (!StarRender.playerHolds(mirrorItem, mastItem, coreItem)) {
-            return;
-        }
-        float alpha = (float) (0.32D + 0.14D * Math.sin(time * 0.15D));
-        double[] mirrorBox = { 0.0D, 0.0D, 0.0D, 1.0D, 12.0D / 16.0D, 1.0D };
-        double[] mastBox = { 3.0D / 16.0D, 0.0D, 3.0D / 16.0D, 13.0D / 16.0D, 1.0D, 13.0D / 16.0D };
-        int reach = HarvesterAssembly.reach(size);
-        for (int dx = -reach; dx <= reach; dx++) {
-            for (int dz = -reach; dz <= reach; dz++) {
-                if (dx == 0 && dz == 0) {
-                    continue;
-                }
-                int bx = tile.xCoord + dx;
-                int bz = tile.zCoord + dz;
-                if (!world.blockExists(bx, tile.yCoord, bz)) {
-                    continue;
-                }
-                Block block = world.getBlock(bx, tile.yCoord, bz);
-                if (block instanceof BlockHarvesterMirror) {
-                    continue;
-                }
-                if (block != null && (block == Blocks.air || block.isReplaceable(world, bx, tile.yCoord, bz))) {
-                    StarRender.ghost("harvester_mirror", dx, 0.0D, dz, alpha, mirrorBox);
-                }
-            }
-        }
-        int masts = HarvesterAssembly.masts(size);
-        for (int i = 1; i <= masts; i++) {
-            int by = tile.yCoord + i;
-            if (!world.blockExists(tile.xCoord, by, tile.zCoord)) {
-                continue;
-            }
-            Block block = world.getBlock(tile.xCoord, by, tile.zCoord);
-            if (block instanceof BlockHarvesterMast) {
-                continue;
-            }
-            if (block != null && (block == Blocks.air || block.isReplaceable(world, tile.xCoord, by, tile.zCoord))) {
-                StarRender.ghost("harvester_mast", 0.0D, i, 0.0D, alpha * 0.85F, mastBox);
-            }
-        }
-    }
 }

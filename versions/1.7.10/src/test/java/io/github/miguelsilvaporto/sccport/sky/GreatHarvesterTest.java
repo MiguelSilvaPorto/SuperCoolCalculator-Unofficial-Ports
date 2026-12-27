@@ -397,13 +397,9 @@ class GreatHarvesterTest {
                 java.util.List<StructureRequirement> requirements = StructureKind.SKY_HARVESTER
                     .requirements(size, orientation);
                 for (StructureRequirement requirement : requirements) {
-                    Block part = requirement.kind() == StructurePartKind.HARVESTER_MIRROR
-                        ? new BlockHarvesterMirror() : new BlockHarvesterMast();
-                    world.put(
-                        requirement.dx(),
-                        64 + requirement.dy(),
-                        requirement.dz(),
-                        part);
+                    Block part = requirement.kind() == StructurePartKind.HARVESTER_MIRROR ? new BlockHarvesterMirror()
+                        : new BlockHarvesterMast();
+                    world.put(requirement.dx(), 64 + requirement.dy(), requirement.dz(), part);
                 }
                 GreatHarvester.Survey complete = GreatHarvester.survey(world, 0, 64, 0, size);
                 assertNotNull(complete, "size " + size + " orientation " + orientation);
@@ -433,8 +429,8 @@ class GreatHarvesterTest {
                     assertEquals(missing.dx(), server.firstX());
                     assertEquals(64 + missing.dy(), server.firstY());
                     assertEquals(missing.dz(), server.firstZ());
-                    Block part = missing.kind() == StructurePartKind.HARVESTER_MIRROR
-                        ? new BlockHarvesterMirror() : new BlockHarvesterMast();
+                    Block part = missing.kind() == StructurePartKind.HARVESTER_MIRROR ? new BlockHarvesterMirror()
+                        : new BlockHarvesterMast();
                     world.put(missing.dx(), 64 + missing.dy(), missing.dz(), part);
                 }
             }

@@ -51,8 +51,8 @@ public enum StructurePartKind {
         }
     },
 
-    HARVESTER_MIRROR("harvester_mirror", box(0.0D, 0.0D, 0.0D, 1.0D, 12.0D / 16.0D, 1.0D),
-        "tile.harvester_mirror.name", "Harvester Mirror") {
+    HARVESTER_MIRROR("harvester_mirror", box(0.0D, 0.0D, 0.0D, 1.0D, 12.0D / 16.0D, 1.0D), "tile.harvester_mirror.name",
+        "Harvester Mirror") {
 
         @Override
         public boolean matches(Block block) {

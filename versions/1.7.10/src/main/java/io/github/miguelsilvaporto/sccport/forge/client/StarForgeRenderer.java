@@ -8,10 +8,7 @@ package io.github.miguelsilvaporto.sccport.forge.client;
 
 import java.util.Random;
 
-import net.minecraft.block.Block;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
-import net.minecraft.init.Blocks;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ResourceLocation;
@@ -26,12 +23,11 @@ import io.github.miguelsilvaporto.sccport.assembly.ForgeAssembly;
 import io.github.miguelsilvaporto.sccport.client.star.StarFx;
 import io.github.miguelsilvaporto.sccport.client.star.StarModel;
 import io.github.miguelsilvaporto.sccport.client.star.StarRender;
-import io.github.miguelsilvaporto.sccport.forge.BlockFocusPylon;
-import io.github.miguelsilvaporto.sccport.forge.BlockStarForgeFrame;
-import io.github.miguelsilvaporto.sccport.forge.ForgeBlocks;
+import io.github.miguelsilvaporto.sccport.client.star.StructureGhosts;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRecipe;
 import io.github.miguelsilvaporto.sccport.forge.StarForgeRules;
 import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
+import io.github.miguelsilvaporto.sccport.structure.StructureKind;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
@@ -584,62 +580,10 @@ public final class StarForgeRenderer extends TileEntitySpecialRenderer {
 
     private static void renderPreview(TileEntityStarForge tile, double time) {
         World world = tile.getWorldObj();
-        if (world == null
-            || !StarRender.playerNear(tile.xCoord + 0.5D, tile.yCoord + 0.5D, tile.zCoord + 0.5D, 256.0D)) {
+        if (world == null) {
             return;
         }
-        Item frameItem = Item.getItemFromBlock(ForgeBlocks.STAR_FORGE_FRAME);
-        Item pylonItem = Item.getItemFromBlock(ForgeBlocks.FOCUS_PYLON);
-        if (!StarRender.playerHolds(frameItem, pylonItem)) {
-            return;
-        }
-        float alpha = ForgeAssembly.previewAlpha(time);
-        double[] frameBox = { 0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D };
-        double[] pylonBox = { 2.0D / 16.0D, 0.0D, 2.0D / 16.0D, 14.0D / 16.0D, 1.0D, 14.0D / 16.0D };
-        for (int dx = -1; dx <= 1 && !tile.isFormed(); dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if (dx == 0 && dz == 0) {
-                    continue;
-                }
-                int bx = tile.xCoord + dx;
-                int bz = tile.zCoord + dz;
-                if (!world.blockExists(bx, tile.yCoord, bz)) {
-                    continue;
-                }
-                Block block = world.getBlock(bx, tile.yCoord, bz);
-                if (block instanceof BlockStarForgeFrame) {
-                    continue;
-                }
-                if (block != null && (block == Blocks.air || block.isReplaceable(world, bx, tile.yCoord, bz))) {
-                    StarRender.ghost("star_forge_frame", dx, 0.0D, dz, alpha, frameBox);
-                }
-            }
-        }
-        for (int i = 0; i < 4; i++) {
-            int cx = tile.xCoord + StarForgeRules.CORNERS[i][0];
-            int cz = tile.zCoord + StarForgeRules.CORNERS[i][1];
-            int fy = tile.yCoord;
-            int py = tile.yCoord + 1;
-            if (!world.blockExists(cx, fy, cz) || !world.blockExists(cx, py, cz)) {
-                continue;
-            }
-            if (!(world.getBlock(cx, fy, cz) instanceof BlockStarForgeFrame)) {
-                continue;
-            }
-            Block above = world.getBlock(cx, py, cz);
-            if (above instanceof BlockFocusPylon) {
-                continue;
-            }
-            if (above != null && (above == Blocks.air || above.isReplaceable(world, cx, py, cz))) {
-                StarRender.ghost(
-                    "focus_pylon",
-                    StarForgeRules.CORNERS[i][0],
-                    1.0D,
-                    StarForgeRules.CORNERS[i][1],
-                    alpha * 0.8F,
-                    pylonBox);
-            }
-        }
+        StructureGhosts.render(world, tile.xCoord, tile.yCoord, tile.zCoord, StructureKind.STAR_FORGE, 0, time, null);
     }
 
     // ------------------------------------------------------------------ client particles

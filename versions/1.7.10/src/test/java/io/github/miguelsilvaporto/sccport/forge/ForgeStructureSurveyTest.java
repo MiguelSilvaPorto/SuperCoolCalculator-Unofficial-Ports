@@ -147,8 +147,7 @@ class ForgeStructureSurveyTest {
     void serverSurveyUsesTheSharedDefinitionForEveryOrientation() {
         for (int orientation = 0; orientation < 4; orientation++) {
             MapWorld world = MapWorld.create();
-            java.util.List<StructureRequirement> requirements = StructureKind.STAR_FORGE
-                .requirements(0, orientation);
+            java.util.List<StructureRequirement> requirements = StructureKind.STAR_FORGE.requirements(0, orientation);
             Block frame = new BlockStarForgeFrame();
             Block pylon = new BlockFocusPylon();
             for (StructureRequirement requirement : requirements) {
