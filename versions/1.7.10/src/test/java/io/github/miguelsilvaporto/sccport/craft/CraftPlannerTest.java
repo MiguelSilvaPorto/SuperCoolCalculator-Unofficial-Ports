@@ -506,6 +506,33 @@ class CraftPlannerTest {
     }
 
     @Test
+    void aSearchThatIsTooLargeStillTellsWhatIsMissing() {
+        TestRecipeSource source = new TestRecipeSource();
+        Item flint = TestItems.item();
+        Item[] level = new Item[30];
+        for (int i = 0; i < level.length; i++) {
+            level[i] = TestItems.item();
+        }
+        for (int i = 0; i + 1 < level.length; i++) {
+            Item left = TestItems.item();
+            Item right = TestItems.item();
+            source.add(recipe(stack(level[i], 1), stack(left, 1), stack(right, 1)));
+            source.add(recipe(stack(left, 1), stack(level[i + 1], 1)));
+            source.add(recipe(stack(right, 1), stack(level[i + 1], 1)));
+        }
+        Item chest = TestItems.item();
+        source.add(recipe(stack(chest, 1), stack(flint, 1), stack(level[0], 1)));
+
+        CraftPlan plan = CraftPlanner.plan(stack(chest, 1), 1, stock(), source);
+        assertFalse(plan.isPossible());
+        assertFalse(plan.isLimitReached());
+        assertTrue(plan.hasMissing());
+        assertTrue(
+            plan.getMissingItems()
+                .containsKey(ItemKey.of(stack(flint, 1))));
+    }
+
+    @Test
     void hugeAmountsDoNotOverflowSilentlyAndReasonableHugeOrdersPlan() {
         Item base = TestItems.item();
         Item out = TestItems.item();
@@ -556,7 +583,7 @@ class CraftPlannerTest {
     }
 
     @Test
-    void depthLimitIsReportedInsteadOfHanging() {
+    void aRecipeChainThatIsTooDeepNamesWhatIsMissingInsteadOfHanging() {
         Item[] items = new Item[CraftPlanner.MAX_DEPTH + 5];
         TestRecipeSource source = new TestRecipeSource();
         for (int i = 0; i < items.length; i++) {
@@ -567,8 +594,8 @@ class CraftPlannerTest {
         }
         CraftPlan plan = CraftPlanner.plan(stack(items[0], 1), 1L, stock(), source);
         assertFalse(plan.isPossible());
-        assertEquals(PlanProblem.DEPTH_LIMIT, plan.getProblem());
-        assertTrue(plan.isLimitReached());
+        assertTrue(plan.hasMissing());
+        assertFalse(plan.isLimitReached());
         assertTrue(
             plan.getSteps()
                 .isEmpty());

@@ -4,7 +4,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Small daemon worker pool for order planning. Planning runs on a worker thread on immutable
@@ -24,11 +23,11 @@ public final class OrderWorker {
     }
 
     /**
-     * Forge tells the sides apart by the name of the thread, and everything here is server work. With another name
+     * Forge tells the sides apart by this exact thread name, and everything here is server work. With another name
      * a tool that is asked for its container item takes us for the player's side and plays its sound from this
      * thread, which breaks the sound engine of the game.
      */
-    public static final String SERVER_SIDE = "Netty Server IO ";
+    public static final String SERVER_SIDE = "Server thread";
 
     private final ExecutorService executor;
     private final ConcurrentLinkedQueue<Runnable> completed = new ConcurrentLinkedQueue<Runnable>();
@@ -37,14 +36,13 @@ public final class OrderWorker {
         this(name, 1);
     }
 
+    /** The name only documents the caller; see {@link #SERVER_SIDE} for the name of the threads. */
     public OrderWorker(String name, int threads) {
-        final String prefix = name == null || name.isEmpty() ? "scc-order" : name;
-        final AtomicInteger counter = new AtomicInteger();
         this.executor = Executors.newFixedThreadPool(Math.max(1, threads), new ThreadFactory() {
 
             @Override
             public Thread newThread(Runnable runnable) {
-                Thread thread = new Thread(runnable, SERVER_SIDE + prefix + "-" + counter.incrementAndGet());
+                Thread thread = new Thread(runnable, SERVER_SIDE);
                 thread.setDaemon(true);
                 return thread;
             }

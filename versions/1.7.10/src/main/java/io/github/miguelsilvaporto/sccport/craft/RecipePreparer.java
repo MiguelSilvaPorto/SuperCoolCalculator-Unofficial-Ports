@@ -571,7 +571,7 @@ public final class RecipePreparer implements RecipeSource {
                     background.set(new BackgroundResult(gen, null, e));
                 }
             }
-        }, io.github.miguelsilvaporto.sccport.order.OrderWorker.SERVER_SIDE + "SCC recipe preparation");
+        }, io.github.miguelsilvaporto.sccport.order.OrderWorker.SERVER_SIDE);
         worker.setDaemon(true);
         workerThread = worker;
         worker.start();

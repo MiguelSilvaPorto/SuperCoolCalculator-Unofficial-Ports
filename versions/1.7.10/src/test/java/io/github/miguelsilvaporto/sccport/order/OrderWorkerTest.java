@@ -55,9 +55,7 @@ class OrderWorkerTest {
             assertTrue(started.await(5, TimeUnit.SECONDS));
             assertTrue(submitMillis < 500L, "submit blocked the caller for " + submitMillis + " ms");
             assertNotEquals(caller, jobThread.get());
-            assertTrue(
-                jobThread.get()
-                    .contains("order-test-"));
+            assertEquals(OrderWorker.SERVER_SIDE, jobThread.get());
             assertEquals(0, worker.drain(), "nothing is ready before the job finishes");
             assertNull(doneThread.get());
 

@@ -35,7 +35,7 @@ class OrderWorkerSideTest {
         } finally {
             worker.close();
         }
-        // FMLCommonHandler.getEffectiveSide() knows the server side by this start of the name.
-        assertEquals("Netty Server IO side-test-1", seen.get());
+        // FMLCommonHandler.getEffectiveSide() knows the server side by this exact name.
+        assertEquals("Server thread", seen.get());
     }
 }

@@ -28,6 +28,8 @@ public final class CraftPlanner {
     public static final int MAX_DEPTH = 64;
     public static final int MAX_STEPS = 4096;
     public static final int MAX_VISITED_NODES = 100000;
+    private static final int SHALLOW_VISITED_NODES = 20000;
+    private static final int[] SHALLOW_LEVELS = { 6, 4, 2, 1 };
 
     private final RecipeSource source;
     private final FluidStore fluidStore;
@@ -36,6 +38,9 @@ public final class CraftPlanner {
     private final Map<ItemKey, Long> seedStock;
     private final Set<ItemKey> machineTools;
     private long visited;
+    private long visitLimit = MAX_VISITED_NODES;
+    /** Ingredients deeper than this are not crafted any more, only reported as missing. */
+    private int horizon = Integer.MAX_VALUE;
     private boolean circleIsMissing;
 
     private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred,
@@ -150,7 +155,28 @@ public final class CraftPlanner {
         return !explained.isPossible() && explained.hasMissing() ? explained : plan;
     }
 
+    /**
+     * In a large pack the full search can give up before it knows the answer. A shallow search then still finds a
+     * short way, or tells the player what is missing instead of only "too complex".
+     */
     private CraftPlan run(ItemKey targetKey, long amount, Map<ItemKey, Long> stockInput) {
+        CraftPlan full = search(targetKey, amount, stockInput);
+        if (full.getProblem() != PlanProblem.VISITED_LIMIT && full.getProblem() != PlanProblem.DEPTH_LIMIT) {
+            return full;
+        }
+        for (int levels : SHALLOW_LEVELS) {
+            visited = 0L;
+            visitLimit = SHALLOW_VISITED_NODES;
+            horizon = levels;
+            CraftPlan shallow = search(targetKey, amount, stockInput);
+            if (shallow.isPossible() || shallow.hasMissing()) {
+                return shallow;
+            }
+        }
+        return full;
+    }
+
+    private CraftPlan search(ItemKey targetKey, long amount, Map<ItemKey, Long> stockInput) {
         if (amount == 0L) {
             return new CraftPlan(
                 targetKey,
@@ -309,7 +335,7 @@ public final class CraftPlanner {
         if (depth > MAX_DEPTH) {
             return Outcome.failure(Failure.limit(PlanProblem.DEPTH_LIMIT));
         }
-        if (++visited > MAX_VISITED_NODES) {
+        if (++visited > visitLimit) {
             return Outcome.failure(Failure.limit(PlanProblem.VISITED_LIMIT));
         }
         long available = available(state, key);
@@ -319,6 +345,12 @@ public final class CraftPlanner {
         long shortage = needed - available;
         if (state.path.contains(key)) {
             return Outcome.failure(Failure.cycle());
+        }
+        if (depth >= horizon) {
+            State next = state.copy();
+            addMissingItem(next, key, shortage);
+            addProduced(next, key, shortage);
+            return Outcome.success(next, new Contribution());
         }
         List<CraftRecipe> recipes = source.recipesFor(key);
         State bestState = null;
@@ -492,7 +524,7 @@ public final class CraftPlanner {
         if (depth > MAX_DEPTH) {
             return Outcome.failure(Failure.limit(PlanProblem.DEPTH_LIMIT));
         }
-        if (++visited > MAX_VISITED_NODES) {
+        if (++visited > visitLimit) {
             return Outcome.failure(Failure.limit(PlanProblem.VISITED_LIMIT));
         }
         List<ItemStack> templates = ingredient.getAccepted();
