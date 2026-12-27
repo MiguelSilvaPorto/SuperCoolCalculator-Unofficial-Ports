@@ -1,6 +1,7 @@
 package io.github.miguelsilvaporto.sccport.storage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -545,6 +546,32 @@ class BulkStorageBehaviorTest {
             }
             assertEquals(totalDisplayed, summary.getItemCount(), "summary item count mismatch at step " + step);
         }
+    }
+
+    @Test
+    void nonExtractableSlotsAreHiddenFromListingAndCounting() {
+        Item item = new Item().setMaxStackSize(64);
+        FakeSidedInventory sided = new FakeSidedInventory(2);
+        sided.put(0, stack(item, 4, 0));
+        sided.put(1, stack(item, 6, 0));
+        sided.denyExtract(0, 0);
+        InventoryBulkStorage bulk = new InventoryBulkStorage(sided, 0);
+        assertEquals(2, bulk.getSlotCount());
+        assertNull(bulk.getPrototype(0));
+        assertEquals(0L, bulk.getCount(0));
+        assertTrue(bulk.isOccupied(0), "the raw slot stays occupied so writes cannot overwrite its hidden item");
+        assertEquals(6L, bulk.getCount(1));
+        assertEquals(
+            Long.valueOf(6L),
+            StorageLogic.list(Collections.<IInventory>singletonList(bulk))
+                .get(ItemKey.of(stack(item, 1, 0))));
+
+        bulk.countOnce(new java.util.HashSet<Object>());
+        assertTrue(bulk.isSlotHidden(0));
+        assertFalse(bulk.isSlotHidden(1));
+        assertEquals(6L, bulk.extract(1, stack(item, 1, 0), 6L, false));
+        assertEquals(0L, bulk.extract(0, stack(item, 1, 0), 4L, false));
+        assertEquals(4, sided.getStackInSlot(0).stackSize);
     }
 
     private static IInventory wrapDrawer(IDrawerGroup tile) {

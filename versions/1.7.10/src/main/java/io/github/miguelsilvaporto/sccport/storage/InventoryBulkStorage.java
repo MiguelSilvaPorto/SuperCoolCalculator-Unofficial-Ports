@@ -164,6 +164,10 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
                 hidden[slot] = true;
                 continue;
             }
+            if (!canExtract(real, stack)) {
+                hidden[slot] = true;
+                continue;
+            }
             boolean newSlot = seen.add(new SlotKey(identity, real));
             boolean newStack = seen.add(stack);
             hidden[slot] = !newSlot || !newStack;
@@ -240,7 +244,26 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
 
     private ItemStack readCounted(int slot, int realSlot) {
         boolean hidden = countedElsewhere != null && slot < countedElsewhere.length && countedElsewhere[slot];
-        return hidden ? null : readRaw(realSlot);
+        if (hidden) {
+            return null;
+        }
+        ItemStack stack = readRaw(realSlot);
+        return isNonEmpty(stack) && !canExtract(realSlot, stack) ? null : stack;
+    }
+
+    private boolean canExtract(int realSlot, ItemStack stack) {
+        if (sided == null || !isNonEmpty(stack)) {
+            return true;
+        }
+        try {
+            return sided.canExtractItem(realSlot, stack.copy(), side);
+        } catch (RuntimeException e) {
+            fail(e);
+            return false;
+        } catch (LinkageError e) {
+            fail(e);
+            return false;
+        }
     }
 
     private ItemStack readRaw(int realSlot) {
@@ -275,7 +298,7 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
                 fail(e);
                 return Long.MIN_VALUE;
             }
-            if (!isNonEmpty(stack) || !key.matches(stack)) {
+            if (!isNonEmpty(stack) || !key.matches(stack) || !canExtract(real, stack)) {
                 continue;
             }
             total += stack.stackSize;
