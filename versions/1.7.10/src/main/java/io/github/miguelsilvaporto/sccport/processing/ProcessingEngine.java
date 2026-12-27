@@ -204,7 +204,8 @@ public final class ProcessingEngine {
     private final Map<ItemKey, Long> lingeringTools = new LinkedHashMap<ItemKey, Long>();
     private ItemKey lingeringSpecial;
     private String lingeringMachineId = "";
-    private transient MachineTarget lingeringMachine;
+    /** The machines that were in the world at the last look, to find one again by its id. */
+    private List<MachineTarget> present = Collections.emptyList();
 
     private final Set<ItemKey> insertedTools = new LinkedHashSet<ItemKey>();
     private final Set<ItemKey> insertedCircuits = new LinkedHashSet<ItemKey>();
@@ -496,6 +497,11 @@ public final class ProcessingEngine {
         return true;
     }
 
+    /** Tells which machines are in the world now. Without it the ones of the last tick count. */
+    public void setPresentMachines(List<MachineTarget> machines) {
+        present = machines == null ? Collections.<MachineTarget>emptyList() : machines;
+    }
+
     /** Drops the finished state so the window shows Idle again. What still has to go back to storage is kept. */
     public void reset() {
         if (phase != Phase.IDLE) {
@@ -573,6 +579,13 @@ public final class ProcessingEngine {
         if (offers.size() > 1) {
             Collections.sort(offers, PRIORITY_DESCENDING);
         }
+        List<MachineTarget> seen = new ArrayList<MachineTarget>(offers.size());
+        for (Offer offer : offers) {
+            if (offer != null && offer.target != null) {
+                seen.add(offer.target);
+            }
+        }
+        present = seen;
         if (recipe == null || phase == Phase.IDLE) {
             tickIdleOffers(offers);
             return;
@@ -580,6 +593,15 @@ public final class ProcessingEngine {
         if (machine != null) {
             Offer matching = offerFor(offers, machine);
             if (matching != null) {
+                if (safeAvailable(machine) && matching.target.machineObject() != machine.machineObject()) {
+                    // The chunk was loaded again: the old object still shows items that are in the new one.
+                    if (!safeClaim(matching.target)) {
+                        status = Status.WAITING_MACHINE;
+                        message = "";
+                        return;
+                    }
+                    machine = matching.target;
+                }
                 activeSettings = matching.settings == null ? settings : matching.settings;
                 activePowered = matching.redstonePowered;
             } else if (safeAvailable(machine)) {
@@ -1970,7 +1992,6 @@ public final class ProcessingEngine {
         lingeringTools.clear();
         lingeringSpecial = null;
         lingeringMachineId = "";
-        lingeringMachine = null;
         if (lockMode() == ProcessingSettings.LockMode.EMPTY) {
             return;
         }
@@ -1979,7 +2000,6 @@ public final class ProcessingEngine {
         }
         String id = machine == null ? "" : safeId(machine);
         lingeringMachineId = id == null ? "" : id;
-        lingeringMachine = machine;
         for (Map.Entry<ItemKey, Long> entry : ownedTools.entrySet()) {
             if (entry.getKey() != null && entry.getValue() != null
                 && entry.getValue()
@@ -2019,23 +2039,35 @@ public final class ProcessingEngine {
         lingeringTools.clear();
         lingeringSpecial = null;
         lingeringMachineId = "";
-        lingeringMachine = null;
     }
 
     /**
      * Returns lingering tools/special items to storage when the task that owned them ends
      * (reports 173 and 182). Storage acceptance is simulated first, so a full network leaves
-     * everything in the machine and keeps the ownership for a later reset.
+     * everything in the machine and keeps the ownership for a later reset. The machine is looked up by its id:
+     * when it is gone, or its chunk is, the tools are its own and nothing is taken.
      */
     private boolean returnLingeringToStorage() {
         if (lingeringTools.isEmpty() && lingeringSpecial == null) {
-            lingeringMachine = null;
             lingeringMachineId = "";
             return true;
         }
-        MachineTarget target = lingeringMachine != null ? lingeringMachine : machine;
+        MachineTarget target = null;
+        for (MachineTarget candidate : present) {
+            if (candidate != null && safeAvailable(candidate) && safeId(candidate).equals(lingeringMachineId)) {
+                target = candidate;
+                break;
+            }
+        }
         if (target == null) {
-            return false;
+            lingeringTools.clear();
+            lingeringSpecial = null;
+            lingeringMachineId = "";
+            return true;
+        }
+        Object owner = safeOwner(target);
+        if (owner != null && !Objects.equals(owner, ownerKey)) {
+            return false; // another task works there and may be using the tool
         }
         for (Map.Entry<ItemKey, Long> entry : lingeringTools.entrySet()) {
             ItemKey key = entry.getKey();
@@ -2098,7 +2130,6 @@ public final class ProcessingEngine {
             }
         }
         if (flushPending() && lingeringTools.isEmpty() && lingeringSpecial == null) {
-            lingeringMachine = null;
             lingeringMachineId = "";
             return true;
         }

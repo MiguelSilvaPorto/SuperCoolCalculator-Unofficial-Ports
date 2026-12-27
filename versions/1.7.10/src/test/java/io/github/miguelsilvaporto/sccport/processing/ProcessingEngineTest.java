@@ -1083,4 +1083,81 @@ class ProcessingEngineTest {
         assertEquals(0L, store.count(key(iron)));
         assertTrue(machine.inputs.isEmpty() && machine.outputs.isEmpty());
     }
+
+    private static FakeMachine reloaded(FakeMachine old) {
+        FakeMachine fresh = new FakeMachine(old.id, old.type).attach(old.activeRecipe, old.cookTicks);
+        fresh.tools.putAll(old.tools);
+        fresh.inputs.putAll(old.inputs);
+        fresh.outputs.putAll(old.outputs);
+        return fresh;
+    }
+
+    @Test
+    void aToolIsNeverTakenOutOfAMachineThatIsNoLongerInTheWorld() {
+        Item press = tool("stale_press");
+        Item iron = item("stale_iron");
+        Item plate = item("stale_plate");
+        TaughtRecipe recipe = recipe(
+            "stale",
+            "test:machine",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(key(press)));
+
+        // Broken: the block has dropped the press already, the object still shows it.
+        TestStore store = new TestStore().put(press, 1)
+            .put(iron, 1);
+        FakeMachine broken = new FakeMachine("m", "test:machine").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        runToEnd(engine, broken);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        broken.available = false;
+        engine.reset();
+        assertEquals(0L, store.count(key(press)), "the press lies on the ground, not in the network as well");
+
+        // Reloaded: another object stands at the same place and holds the press now.
+        store = new TestStore().put(press, 1)
+            .put(iron, 1);
+        FakeMachine before = new FakeMachine("m", "test:machine").attach(recipe, 1);
+        engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        runToEnd(engine, before);
+        FakeMachine after = reloaded(before);
+        engine.tick(Collections.singletonList(after));
+        engine.reset();
+        assertEquals(1L, store.count(key(press)));
+        assertEquals(0, after.countTool(key(press)), "taken out of the machine that exists");
+    }
+
+    @Test
+    void aRunningOrderGoesOnInTheReloadedMachineAndNotInTheOldObject() {
+        Item press = tool("reload_press");
+        Item iron = item("reload_iron");
+        Item plate = item("reload_plate");
+        TaughtRecipe recipe = recipe(
+            "reload",
+            "test:machine",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(key(press)));
+        TestStore store = new TestStore().put(press, 1)
+            .put(iron, 3);
+        FakeMachine before = new FakeMachine("m", "test:machine").attach(recipe, 2);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 3));
+        engine.tick(Collections.singletonList(before));
+        assertEquals(1, before.countIngredient(key(iron)));
+        FakeMachine after = reloaded(before);
+        for (int i = 0; i < 60 && engine.isActive(); i++) {
+            after.tick();
+            engine.tick(Collections.singletonList(after));
+        }
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        engine.reset();
+        assertEquals(3L, store.count(key(plate)));
+        assertEquals(1L, store.count(key(press)));
+        assertEquals(4L, store.total());
+        assertTrue(after.tools.isEmpty() && after.inputs.isEmpty() && after.outputs.isEmpty());
+    }
 }

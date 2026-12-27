@@ -903,6 +903,11 @@ public class InventoryMachineTarget implements MachineTarget {
     }
 
     @Override
+    public Object machineObject() {
+        return host;
+    }
+
+    @Override
     public Object owner() {
         return MachineClaims.owner(host);
     }

@@ -571,6 +571,13 @@ public final class ProcessingOrderJob {
         if (slots == null) {
             slots = Collections.emptyList();
         }
+        List<MachineTarget> present = new ArrayList<MachineTarget>(slots.size());
+        for (ProcessingOrderHost.MachineSlot slot : slots) {
+            if (slot != null && slot.target != null) {
+                present.add(slot.target);
+            }
+        }
+        engine.setPresentMachines(present);
         if (engine.isActive()) {
             tickEngine(host, slots);
             return;

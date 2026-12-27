@@ -481,6 +481,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         if (amount <= 0L) {
             amount = Math.max(1, settings.batchMultiplier());
         }
+        engine.setPresentMachines(machinesForFront());
         engine.reset();
         engine.applySettings(settings);
         engine.setRedstonePowered(redstonePowered());

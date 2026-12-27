@@ -268,6 +268,11 @@ public interface MachineTarget {
     /** Releases the reservation if held by {@code owner}. */
     void release(Object owner);
 
+    /** The tile entity behind this view; another one at the same place means the chunk was loaded again. */
+    default Object machineObject() {
+        return this;
+    }
+
     /**
      * True for a machine this mod knows, whose finished results may be collected without being asked. False
      * for a chest or an unknown machine, where the same slot may hold what the player put there.
