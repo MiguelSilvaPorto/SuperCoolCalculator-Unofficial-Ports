@@ -183,13 +183,8 @@ public class BlockSkyHarvester extends BlockContainer {
         if (harvesterSize > 1 && world != null
             && world.blockExists(x, y, z)
             && isFormed(world.getBlockMetadata(x, y, z))) {
-            return AxisAlignedBB.getBoundingBox(
-                x + 2.0D / 16.0D,
-                y,
-                z + 2.0D / 16.0D,
-                x + 14.0D / 16.0D,
-                y + 1.0D,
-                z + 14.0D / 16.0D);
+            return AxisAlignedBB
+                .getBoundingBox(x + 2.0D / 16.0D, y, z + 2.0D / 16.0D, x + 14.0D / 16.0D, y + 1.0D, z + 14.0D / 16.0D);
         }
         return AxisAlignedBB.getBoundingBox(x, y, z, x + 1.0D, y + 1.0D, z + 1.0D);
     }

@@ -24,6 +24,7 @@ public class TileEntitySkyHarvester extends TileEntity implements IInventory, IS
     private final SkyHarvesterCore core;
     private SkyHarvesterWorldImpl adapter;
     private final double[] clientAim = { 0.0D, 1.0D, 0.0D, -1.0D };
+    private long clientFxTick = Long.MIN_VALUE;
 
     public TileEntitySkyHarvester() {
         this(1);
@@ -36,6 +37,15 @@ public class TileEntitySkyHarvester extends TileEntity implements IInventory, IS
     /** Per-client lens aim smoothing state: x, y, z, tick; a negative tick resets it. */
     public double[] clientAim() {
         return clientAim;
+    }
+
+    /** True once per game tick on the client, for dust and sound effects driven by the renderer. */
+    public boolean beginClientFxTick(long gameTime) {
+        if (worldObj == null || worldObj.isRemote == false || clientFxTick == gameTime) {
+            return false;
+        }
+        clientFxTick = gameTime;
+        return true;
     }
 
     public SkyHarvesterCore core() {

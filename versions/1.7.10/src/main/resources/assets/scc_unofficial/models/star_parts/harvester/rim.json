@@ -1,0 +1,146 @@
+{
+ "textures": {
+  "plate": "scc:block/star_forge/plate",
+  "tread": "scc:block/star_forge/tread",
+  "trim": "scc:block/star_forge/trim",
+  "pipe": "scc:block/star_forge/pipe",
+  "steel": "scc:block/star_forge/steel",
+  "joint": "scc:block/star_forge/joint",
+  "vent": "scc:block/star_forge/vent",
+  "conduit": "scc:block/star_forge/conduit",
+  "crucible": "scc:block/star_forge/crucible",
+  "crystal": "scc:block/star_forge/crystal",
+  "ring": "scc:block/star_forge/ring",
+  "hazard": "scc:block/star_forge/hazard",
+  "vent_c": "scc:block/star_forge/vent_c",
+  "crystal_c": "scc:block/star_forge/crystal_c",
+  "crucible_c": "scc:block/star_forge/crucible_c",
+  "core": "scc:block/star_forge/core",
+  "core_c": "scc:block/star_forge/core_c",
+  "particle": "scc:block/star_forge/plate",
+  "mirror": "scc:block/star_forge/mirror",
+  "mirror_c": "scc:block/star_forge/mirror_c"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    3,
+    0
+   ],
+   "to": [
+    16,
+    5,
+    2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#hazard",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#trim",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#trim",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#trim",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "up": {
+     "texture": "#trim",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    5,
+    0.5
+   ],
+   "to": [
+    16,
+    5.25,
+    1.5
+   ],
+   "faces": {
+    "up": {
+     "texture": "#conduit",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "tintindex": 0,
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    3,
+    2
+   ],
+   "to": [
+    16,
+    4,
+    3.5
+   ],
+   "faces": {
+    "south": {
+     "texture": "#pipe",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "up": {
+     "texture": "#pipe",
+     "uv": [
+      0,
+      0,
+      16,
+      1.5
+     ]
+    }
+   }
+  }
+ ]
+}

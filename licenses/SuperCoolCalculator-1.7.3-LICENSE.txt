@@ -928,3 +928,40 @@ The sky objects, Sky Harvester and Star Quarry (task sky-harvest; 1.7.10 port):
   x/assets/scc/lang/en_us.json and pt_br.json
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/pt_BR.lang
+The Star Forge / Sky Harvester / Calculation Crafter / Star Quarry assembly animations
+(task assembly-animation; 1.7.10 port):
+- de/scc/calculator/client/star/StarForgeRenderer.java, GreatHarvesterRenderer.java,
+  GreatCrafterRenderer.java, StarQuarryRenderer.java, StarFx.java, VoxelHole.java, StarParts.java,
+  ForgeClient.java, HarvesterClient.java, BlackHole.java and StarForgeRenderer.anim formulas
+  (arm/ring/lens/beam/shockwave/afterglow/collapse/particle timelines and draw order)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/assembly/AssemblyMath.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/assembly/HarvesterAssembly.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/assembly/ForgeAssembly.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/assembly/CrafterAssembly.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/assembly/QuarryAssembly.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StarModel.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StarFx.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/StarRender.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/star/VoxelHole.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/SkyHarvesterRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/GreatHarvesterRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/SkyBlockRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/client/StarQuarryRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/client/StarForgeRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/client/ForgeRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/crafter/client/GreatCrafterRenderer.java
+- de/scc/calculator/star/GreatHarvester.java, GreatHarvesterBlock.java, HarvesterMirrorBlock.java,
+  HarvesterMastBlock.java, SkyHarvesterBlockEntity.java (great sizes, survey, factors, timing)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/GreatHarvester.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/BlockGreatHarvester.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/BlockHarvesterMirror.java
+- x/assets/scc/models/block/: star_forge.json, star_forge_frame.json, focus_pylon.json,
+  sky_harvester.json, big_sky_harvester.json, huge_sky_harvester.json, harvester_mirror.json,
+  harvester_mast.json, crafter_lattice.json, crafter_lattice_formed.json, crafter_spire.json,
+  crafter_spire_formed.json; star_forge/{base,arm,ring,frame_port,frame_port_up}.json;
+  harvester/{foot,lattice,lens,petal,strut,spire,crown,rim,corner,deck}.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/star_parts/
+- x/assets/scc/textures/environment/effect/{beam,glow,laser,plasma,shockwave,voxel}.png and
+  sky_black_hole.png (256x4096); x/assets/scc/textures/block/cable_socket.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/environment/
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/cable_socket.png

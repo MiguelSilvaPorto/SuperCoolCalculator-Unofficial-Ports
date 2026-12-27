@@ -67,8 +67,7 @@ public final class HarvesterAssembly {
      * Arm pitch (degrees around X) used as {@code rotateX(radians(-pitch))}. While the
      * harvester is working the arm sways by 4 degrees around the base curve.
      */
-    public static double smallArmPitchDegrees(double sinceFormed, double time, int arm, boolean working,
-        boolean anim) {
+    public static double smallArmPitchDegrees(double sinceFormed, double time, int arm, boolean working, boolean anim) {
         double pitch = smallArmBasePitchDegrees(sinceFormed, anim);
         if (working && anim) {
             pitch += 4.0D * Math.sin(time * 0.2D + arm * 1.6D);
@@ -389,7 +388,7 @@ public final class HarvesterAssembly {
     }
 
     public static double sparkleRadius(int size, double frac) {
-        return Math.sin(frac * Math.PI) * 0.9D * (normalizedSize(size) == HUGE ? 0.22D : 0.16D);
+        return normalizedSize(size) == HUGE ? 0.22D : 0.16D;
     }
 
     // ------------------------------------------------------------------ lens / gimbal / glows
@@ -650,8 +649,8 @@ public final class HarvesterAssembly {
         double radius = (ring == 0 ? 4.2D : 3.8D) * lensProgress;
         double tilt = Math.toRadians(ring == 0 ? 14.0D : -11.0D);
         double spinTime = anim ? time : 0.0D;
-        double rotation = Math.toRadians(
-            spinTime * (working ? 0.5D : 0.12D) * (ring == 0 ? 1.0D : -1.4D) + ring * 40.0D);
+        double rotation = Math
+            .toRadians(spinTime * (working ? 0.5D : 0.12D) * (ring == 0 ? 1.0D : -1.4D) + ring * 40.0D);
         double height = dishBase(HUGE) + 1.5D + ring * 0.4D;
         double x0 = radius * Math.cos(theta);
         double z0 = radius * Math.sin(theta);
@@ -685,29 +684,29 @@ public final class HarvesterAssembly {
     /** Original towerColour: lens null dark; idle mixes 45 % with dark; working scales. */
     public static int towerColour(Integer lensRgb, boolean working, double time) {
         if (lensRgb == null) {
-            return 0x2A3A38;
+            return 0x2A3A48;
         }
         int base = lensRgb.intValue() & 0xFFFFFF;
         if (!working) {
-            return AssemblyMath.mix(base, 0x202A30, 0.45F);
+            return AssemblyMath.mix(base, 0x202830, 0.45F);
         }
         return AssemblyMath.towerColourScale(base, time);
     }
 
     public static int greatColour(Integer lensRgb, boolean working, boolean photonMode, double time) {
         if (lensRgb == null) {
-            return 0x2A3A38;
+            return 0x2A3A48;
         }
         int base;
         if (photonMode) {
-            base = 0xFFD24A;
+            base = 0xFFC94A;
         } else if ((lensRgb.intValue() & 0xFFFFFF) == 0xFFAE58) {
             base = 0xFFAE58;
         } else {
             base = lensRgb.intValue() & 0xFFFFFF;
         }
         if (!working) {
-            return AssemblyMath.mix(base, 0x202A30, 0.45F);
+            return AssemblyMath.mix(base, 0x202830, 0.45F);
         }
         float factor = 0.85F + 0.15F * (float) Math.sin(time * 0.3D);
         return AssemblyMath.mix(0, base, factor);

@@ -75,11 +75,17 @@ class AssemblyAnimationTest {
             for (int arm = 0; arm < 4; arm++) {
                 double time = 123.4D + since;
                 double working = base + 4.0D * Math.sin(time * 0.2D + arm * 1.6D);
-                close(working, HarvesterAssembly.smallArmPitchDegrees(since, time, arm, true, true),
+                close(
+                    working,
+                    HarvesterAssembly.smallArmPitchDegrees(since, time, arm, true, true),
                     "small arm working " + since + "/" + arm);
-                close(base, HarvesterAssembly.smallArmPitchDegrees(since, time, arm, false, true),
+                close(
+                    base,
+                    HarvesterAssembly.smallArmPitchDegrees(since, time, arm, false, true),
                     "small arm idle " + since + "/" + arm);
-                close(-24.0D, HarvesterAssembly.smallArmPitchDegrees(since, time, arm, true, false),
+                close(
+                    -24.0D,
+                    HarvesterAssembly.smallArmPitchDegrees(since, time, arm, true, false),
                     "small arm anim off " + since + "/" + arm);
                 double angle = Math.toRadians(time * 0.35D % 360.0D + 45.0D + 90.0D * arm);
                 double x = 0.5D + 0.4D * Math.sin(angle);
@@ -96,8 +102,10 @@ class AssemblyAnimationTest {
                     assertTrue(Double.isNaN(got), "inactive shockwave " + since + "/" + disc);
                 } else {
                     close(st, got, "shock t " + since);
-                    close(0.3D + 1.6D * (1.0D - Math.pow(1.0D - st, 3.0D)),
-                        HarvesterAssembly.smallShockwaveRadius(st), "shock radius");
+                    close(
+                        0.3D + 1.6D * (1.0D - Math.pow(1.0D - st, 3.0D)),
+                        HarvesterAssembly.smallShockwaveRadius(st),
+                        "shock radius");
                     close(0.9D * (1.0D - st), HarvesterAssembly.smallShockwaveAlpha(st), "shock alpha");
                 }
             }
@@ -111,9 +119,13 @@ class AssemblyAnimationTest {
             for (int i = 0; i < 3; i++) {
                 double speed = (i == 0 ? 3.2D : 0.6D);
                 double spin = i == 0 ? 1.0D : (i == 1 ? -1.35D : 1.8D);
-                close(time * 3.2D * spin + i * 40.0D, HarvesterAssembly.smallGimbalAngle(time, i, true, true),
+                close(
+                    time * 3.2D * spin + i * 40.0D,
+                    HarvesterAssembly.smallGimbalAngle(time, i, true, true),
                     "gimbal on");
-                close(time * 0.6D * spin + i * 40.0D, HarvesterAssembly.smallGimbalAngle(time, i, false, true),
+                close(
+                    time * 0.6D * spin + i * 40.0D,
+                    HarvesterAssembly.smallGimbalAngle(time, i, false, true),
                     "gimbal idle");
                 close(i * 40.0D, HarvesterAssembly.smallGimbalAngle(time, i, true, false), "gimbal anim off");
             }
@@ -126,8 +138,14 @@ class AssemblyAnimationTest {
             }
         }
         // Tower colour.
-        assertEquals(0x2A3A38, HarvesterAssembly.towerColour(null, true, 0.0D));
-        assertEquals(AssemblyMath.mix(0xFF6A4E, 0x202A30, 0.45F), HarvesterAssembly.towerColour(0xFF6A4E, false, 0.0D));
+        assertEquals(0x2A3A48, HarvesterAssembly.towerColour(null, true, 0.0D));
+        assertEquals(AssemblyMath.mix(0xFF6A4E, 0x202830, 0.45F), HarvesterAssembly.towerColour(0xFF6A4E, false, 0.0D));
+        assertEquals(
+            AssemblyMath.mix(0xFF6A4E, 0x202830, 0.45F),
+            HarvesterAssembly.greatColour(0xFF6A4E, false, false, 0.0D));
+        assertEquals(
+            AssemblyMath.mix(0xFFC94A, 0x202830, 0.45F),
+            HarvesterAssembly.greatColour(0xFF6A4E, false, true, 0.0D));
     }
 
     @Test
@@ -152,7 +170,10 @@ class AssemblyAnimationTest {
             for (double since : MOMENTS) {
                 for (int i = 1; i <= masts; i++) {
                     double expected = refEase((since - 4.0D - i * 5.0D) / 8.0D);
-                    close(expected, HarvesterAssembly.mastProgress(size, since, i), "mast " + size + "/" + i + "/" + since);
+                    close(
+                        expected,
+                        HarvesterAssembly.mastProgress(size, since, i),
+                        "mast " + size + "/" + i + "/" + since);
                     close(i - (1.0D - expected), HarvesterAssembly.mastY(i, expected), "mast y");
                     double spin = 47.0D;
                     double rot = (i % 2 == 0 ? -spin : spin) + (1.0D - expected) * 90.0D;
@@ -162,8 +183,11 @@ class AssemblyAnimationTest {
                 double crown = refEase((since - 4.0D - (masts + 1) * 5.0D) / 8.0D);
                 close(crown, HarvesterAssembly.crownProgress(size, since), "crown " + size + "/" + since);
                 close(masts + 1 - (1.0D - crown) * 0.8D, HarvesterAssembly.crownY(size, crown), "crown y");
-                close((size >= 5 ? 2.1D : 1.35D) * (0.4D + 0.6D * crown), HarvesterAssembly.crownScale(size, crown),
-                    1.0E-5D, "crown scale");
+                close(
+                    (size >= 5 ? 2.1D : 1.35D) * (0.4D + 0.6D * crown),
+                    HarvesterAssembly.crownScale(size, crown),
+                    1.0E-5D,
+                    "crown scale");
                 close(refEase((since - 12.0D) / 22.0D), HarvesterAssembly.strutsProgress(since), "struts");
                 close(refEase((since - 2.0D) / 20.0D), HarvesterAssembly.spiresProgress(since), "spires");
                 close(refEase((since - start - 22.0D) / 10.0D), HarvesterAssembly.lensProgress(size, since), "lens p");
@@ -186,12 +210,18 @@ class AssemblyAnimationTest {
                         double expectedTilt = -78.0D + (tilt + 78.0D) * refEaseBack(p);
                         double time = 15.75D;
                         double workingTilt = expectedTilt + 2.5D * Math.sin(time * 0.08D + petal * 0.9D + ring);
-                        close(workingTilt, HarvesterAssembly.petalTiltDegrees(size, since, ring, petal, time, true, true),
+                        close(
+                            workingTilt,
+                            HarvesterAssembly.petalTiltDegrees(size, since, ring, petal, time, true, true),
                             "petal tilt " + size + "/" + ring + "/" + since);
-                        close(expectedTilt, HarvesterAssembly.petalTiltDegrees(size, since, ring, petal, time, false, true),
+                        close(
+                            expectedTilt,
+                            HarvesterAssembly.petalTiltDegrees(size, since, ring, petal, time, false, true),
                             "petal idle tilt");
-                        assertEquals(p > 0.0D || since >= start,
-                            HarvesterAssembly.petalVisible(size, since, ring, petal), "petal visible");
+                        assertEquals(
+                            p > 0.0D || since >= start,
+                            HarvesterAssembly.petalVisible(size, since, ring, petal),
+                            "petal visible");
                         double spinAngle = time * 0.6D % 360.0D;
                         double yaw = spinAngle * spin + 360.0D / count * (petal + ring * 0.5D);
                         close(yaw, HarvesterAssembly.petalYawDegrees(size, ring, petal, time, true, true), "petal yaw");
@@ -205,7 +235,10 @@ class AssemblyAnimationTest {
                         close(0.5D - radial * Math.cos(rad), tip[2], "tip z");
                         double cos = Math.cos(Math.toRadians(yaw) - time * 0.09D * (ring == 0 ? 1.0D : -1.0D));
                         double mix = Math.max(0.0D, cos) * 0.55D;
-                        close(mix * mix, HarvesterAssembly.petalColourMix(size, ring, petal, time, true, true), 1.0E-6D,
+                        close(
+                            mix * mix,
+                            HarvesterAssembly.petalColourMix(size, ring, petal, time, true, true),
+                            1.0E-6D,
                             "petal mix");
                     }
                 }
@@ -213,19 +246,25 @@ class AssemblyAnimationTest {
                     for (int k = 0; k < 2; k++) {
                         double bt = (since - k * 6.0D) / 18.0D;
                         if (bt >= 0.0D && bt <= 1.0D) {
-                            close(0.5D + (reach + 2.5D) * (1.0D - Math.pow(1.0D - bt, 3.0D)),
-                                HarvesterAssembly.buildShockRadius(size, bt), "build shock radius");
+                            close(
+                                0.5D + (reach + 2.5D) * (1.0D - Math.pow(1.0D - bt, 3.0D)),
+                                HarvesterAssembly.buildShockRadius(size, bt),
+                                "build shock radius");
                             close(0.9D * (1.0D - bt), HarvesterAssembly.buildShockAlpha(bt), "build shock alpha");
                         }
                     }
                     double dt = (since - 4.0D) / (start + 22.0D - 4.0D);
                     if (dt >= 0.0D && dt <= 1.0D) {
-                        close(0.6D + dt * (HarvesterAssembly.lensHeight(size) - 0.6D),
-                            HarvesterAssembly.buildLightDropY(size, dt), "drop y");
+                        close(
+                            0.6D + dt * (HarvesterAssembly.lensHeight(size) - 0.6D),
+                            HarvesterAssembly.buildLightDropY(size, dt),
+                            "drop y");
                     }
                     double lt = (since - start - 22.0D) / 18.0D;
                     if (lt >= 0.0D && lt <= 1.0D) {
-                        close(0.5D + (reach + 2.5D) * 1.4D * lt, HarvesterAssembly.buildLensShockRadius(size, lt),
+                        close(
+                            0.5D + (reach + 2.5D) * 1.4D * lt,
+                            HarvesterAssembly.buildLensShockRadius(size, lt),
                             "lens shock radius");
                         close(0.85D * (1.0D - lt), HarvesterAssembly.buildLensShockAlpha(lt), "lens shock alpha");
                     }
@@ -235,9 +274,13 @@ class AssemblyAnimationTest {
                     double gt = HarvesterAssembly.gimbalTilt(size, gi);
                     double gspin = HarvesterAssembly.gimbalSpin(size, gi);
                     double t = 42.25D;
-                    close(t * 2.6D * gspin + gi * 40.0D, HarvesterAssembly.gimbalAngle(size, t, gi, true, true),
+                    close(
+                        t * 2.6D * gspin + gi * 40.0D,
+                        HarvesterAssembly.gimbalAngle(size, t, gi, true, true),
                         "gimbal work");
-                    close(t * 0.5D * gspin + gi * 40.0D, HarvesterAssembly.gimbalAngle(size, t, gi, false, true),
+                    close(
+                        t * 0.5D * gspin + gi * 40.0D,
+                        HarvesterAssembly.gimbalAngle(size, t, gi, false, true),
                         "gimbal idle");
                     assertTrue(gs > 0.8D && gt >= 0.0D);
                 }
@@ -310,7 +353,8 @@ class AssemblyAnimationTest {
                 double lensY = HarvesterAssembly.lensHeight(size);
                 double pivotY = HarvesterAssembly.masts(size) + 1.4D;
                 double dy = lensY - pivotY;
-                double angle = Math.min(Math.toRadians(30.0D), Math.acos(Math.max(-1.0D, Math.min(1.0D, a[1]))) * 0.55D);
+                double angle = Math
+                    .min(Math.toRadians(30.0D), Math.acos(Math.max(-1.0D, Math.min(1.0D, a[1]))) * 0.55D);
                 double ax = a[2];
                 double az = -a[0];
                 double axisLen = Math.sqrt(ax * ax + az * az);
@@ -348,10 +392,14 @@ class AssemblyAnimationTest {
             for (int corner = 0; corner < 4; corner++) {
                 double time = 71.25D;
                 double charging = base + 5.0D * 0.4D + 1.5D * Math.sin(time * 0.9D + corner * 1.3D);
-                close(charging, ForgeAssembly.armPitchDegrees(since, true, 400, time, corner, true),
+                close(
+                    charging,
+                    ForgeAssembly.armPitchDegrees(since, true, 400, time, corner, true),
                     "forge arm charge " + since + "/" + corner);
                 double idle = base + 1.2D * Math.sin(time * 0.04D + corner * 1.7D);
-                close(idle, ForgeAssembly.armPitchDegrees(since, false, 0, time, corner, true),
+                close(
+                    idle,
+                    ForgeAssembly.armPitchDegrees(since, false, 0, time, corner, true),
                     "forge arm idle " + since + "/" + corner);
                 close(24.0D, ForgeAssembly.armPitchDegrees(since, true, 900, time, corner, false), "forge arm off");
                 // Independent copy of the original JOML matrix order T1*Ry*Rx*T2.
@@ -411,11 +459,15 @@ class AssemblyAnimationTest {
         close(time * 19.0D % 360.0D, ForgeAssembly.ringYRotation(time, true, 0.5D, true), "ring yaw");
         close(12.0D + 6.0D * Math.sin(time * 0.03D), ForgeAssembly.ringXTilt(time, true), "ring tilt");
         int tier = 0xFF6A4E;
-        close(AssemblyMath.scale(tier, 0.85F + 0.15F * (float) Math.sin(2.25D * 0.6D)),
-            ForgeAssembly.glowColour(tier, 2.25D, true, -1000L), "glow charge");
-        close(AssemblyMath.mix(tier, 0x3A7F90, 0.5F), ForgeAssembly.glowColour(tier, 110.0D, false, 100L), "glow done");
-        close(AssemblyMath.scale(0x63C8B0, 0.6F + 0.15F * (float) Math.sin(3.0D * 0.05D)),
-            ForgeAssembly.glowColour(tier, 3.0D, false, -1000L), "glow idle");
+        close(
+            AssemblyMath.scale(tier, 0.85F + 0.15F * (float) Math.sin(2.25D * 0.6D)),
+            ForgeAssembly.glowColour(tier, 2.25D, true, -1000L),
+            "glow charge");
+        close(AssemblyMath.mix(tier, 0x3A7690, 0.5F), ForgeAssembly.glowColour(tier, 110.0D, false, 100L), "glow done");
+        close(
+            AssemblyMath.scale(0x63C8F0, 0.6F + 0.15F * (float) Math.sin(3.0D * 0.05D)),
+            ForgeAssembly.glowColour(tier, 3.0D, false, -1000L),
+            "glow idle");
     }
 
     @Test
@@ -448,10 +500,14 @@ class AssemblyAnimationTest {
             boolean active = dt >= 0.0D && dt < 40.0D;
             assertEquals(active, ForgeAssembly.afterglowActive(100.0D + dt, 100L, true), "afterglow active " + dt);
             if (dt < 10.0D) {
-                close(1.2D * (0.6D + 0.4D * (1.0D - dt / 10.0D)),
-                    ForgeAssembly.afterglowFlashRadius(dt, ForgeAssembly.EVENT_NORMAL), "flash normal " + dt);
-                close(3.5D * (0.6D + 0.4D * (1.0D - dt / 10.0D)),
-                    ForgeAssembly.afterglowFlashRadius(dt, ForgeAssembly.EVENT_SUPERNOVA), "flash super " + dt);
+                close(
+                    1.2D * (0.6D + 0.4D * (1.0D - dt / 10.0D)),
+                    ForgeAssembly.afterglowFlashRadius(dt, ForgeAssembly.EVENT_NORMAL),
+                    "flash normal " + dt);
+                close(
+                    3.5D * (0.6D + 0.4D * (1.0D - dt / 10.0D)),
+                    ForgeAssembly.afterglowFlashRadius(dt, ForgeAssembly.EVENT_SUPERNOVA),
+                    "flash super " + dt);
                 close(1.0D - dt / 10.0D, ForgeAssembly.afterglowFlashAlpha(dt), "flash alpha " + dt);
             }
             close(0.5D + 7.0D * Math.sqrt(dt / 40.0D), ForgeAssembly.afterglowShockRadius(dt), "shock radius " + dt);
@@ -463,11 +519,15 @@ class AssemblyAnimationTest {
             double time = 12.3D;
             double angle = time * (0.09D + 0.1D * 0.25D) + index * (Math.PI * 2.0D / count);
             close(angle, ForgeAssembly.upgradeOrbAngle(time, true, 0.25D, true, index, count), "orb angle");
-            close(0.3D * 1.25D * (0.85D + 0.15D * Math.sin(time * 0.3D + index)),
-                ForgeAssembly.upgradeOrbRadius(true, time, index, true), "orb radius");
+            close(
+                0.3D * 1.25D * (0.85D + 0.15D * Math.sin(time * 0.3D + index)),
+                ForgeAssembly.upgradeOrbRadius(true, time, index, true),
+                "orb radius");
             close(1.2D + Math.sin(angle * 2.0D + index) * 0.08D, ForgeAssembly.upgradeOrbY(angle, index), "orb y");
-            close(0.4D + index * (Math.PI * 2.0D / count),
-                ForgeAssembly.upgradeOrbAngle(time, true, 0.25D, false, index, count), "orb off angle");
+            close(
+                0.4D + index * (Math.PI * 2.0D / count),
+                ForgeAssembly.upgradeOrbAngle(time, true, 0.25D, false, index, count),
+                "orb off angle");
         }
         // Charge helpers.
         close(0.5D, ForgeAssembly.chargeProgress(50.0D, 0L, 100), "progress");
@@ -509,12 +569,19 @@ class AssemblyAnimationTest {
                 double collapse = phase * phase;
                 close(phase, CrafterAssembly.patternPhase(time), "pattern phase");
                 close(collapse, CrafterAssembly.patternCollapse(time), "pattern collapse");
-                close((size == 5 ? 1.15D : 0.8D) * (1.0D - collapse) + 0.08D,
-                    CrafterAssembly.patternOrbitRadius(size, time), "pattern radius");
-                close(focus + Math.sin(time * 0.1D + 2) * 0.05D, CrafterAssembly.patternY(size, time, 2, true),
+                close(
+                    (size == 5 ? 1.15D : 0.8D) * (1.0D - collapse) + 0.08D,
+                    CrafterAssembly.patternOrbitRadius(size, time),
+                    "pattern radius");
+                close(
+                    focus + Math.sin(time * 0.1D + 2) * 0.05D,
+                    CrafterAssembly.patternY(size, time, 2, true),
                     "pattern y");
-                close((size == 5 ? 0.42D : 0.32D) * (1.0D - 0.6D * collapse),
-                    CrafterAssembly.patternScale(size, time, true), 1.0E-6D, "pattern scale");
+                close(
+                    (size == 5 ? 0.42D : 0.32D) * (1.0D - 0.6D * collapse),
+                    CrafterAssembly.patternScale(size, time, true),
+                    1.0E-6D,
+                    "pattern scale");
                 if (phase > 0.86D) {
                     double q = (phase - 0.86D) / 0.14D;
                     close(q, CrafterAssembly.patternFlashProgress(time, true), "flash p");
@@ -528,11 +595,16 @@ class AssemblyAnimationTest {
                 for (int k = 0; k < count; k++) {
                     double a = time * 0.035D + k * (Math.PI * 2.0D / count);
                     close(a, CrafterAssembly.otherItemAngle(time, k, count, true), "other angle");
-                    close(focus - 0.25D + Math.sin(time * 0.05D + k) * 0.12D, CrafterAssembly.otherItemY(size, time, k, true),
+                    close(
+                        focus - 0.25D + Math.sin(time * 0.05D + k) * 0.12D,
+                        CrafterAssembly.otherItemY(size, time, k, true),
                         "other y");
                     close(time * 2.0D + k * 40.0D, CrafterAssembly.otherItemRotation(time, k, true), "other rot");
                 }
-                close(0.8D + 0.2D * Math.sin(time * 0.9D + 1 * 1.7D), CrafterAssembly.cornerGlowPulse(time, 1), "pulse");
+                close(
+                    0.8D + 0.2D * Math.sin(time * 0.9D + 1 * 1.7D),
+                    CrafterAssembly.cornerGlowPulse(time, 1),
+                    "pulse");
             }
             double[] box = new double[6];
             CrafterAssembly.renderBox(size, box);
@@ -589,8 +661,11 @@ class AssemblyAnimationTest {
             boolean visible = elapsed >= 0.0D && elapsed <= 30.0D && p > 0.0D && p < 1.0D;
             assertEquals(visible, QuarryAssembly.flightBlockVisible(elapsed), "block visible " + elapsed);
             close(0.45D * (1.0D - pp) + 0.05D, QuarryAssembly.flightScale(elapsed, true), 1.0E-6D, "flight scale");
-            close((0.45D * (1.0D - pp) + 0.05D) * (1.0D + p * 1.5D), QuarryAssembly.flightScaleY(elapsed, true),
-                1.0E-6D, "flight scale y");
+            close(
+                (0.45D * (1.0D - pp) + 0.05D) * (1.0D + p * 1.5D),
+                QuarryAssembly.flightScaleY(elapsed, true),
+                1.0E-6D,
+                "flight scale y");
             close(elapsed * 0.25D, QuarryAssembly.flightRotationY(elapsed), "flight rot y");
             close(elapsed * 0.17D, QuarryAssembly.flightRotationX(elapsed), "flight rot x");
             assertEquals(visible && p < 0.9D, QuarryAssembly.flightParticles(elapsed, true), "particles " + elapsed);
@@ -611,21 +686,67 @@ class AssemblyAnimationTest {
         double[] box = new double[6];
         double[] localStar = new double[3];
         QuarryAssembly.starPosition(10.0D, 17.0D, 20.0D, 27.0D, 70.0D, 5.0D, 64.0D, 15.0D, false, localStar);
-        QuarryAssembly.renderBox(5.0D, 64.0D, 15.0D, 10.0D, 17.0D, 40.0D, 70.0D, 20.0D, 27.0D, localStar[0], localStar[1],
-            localStar[2], false, box);
+        QuarryAssembly.renderBox(
+            5.0D,
+            64.0D,
+            15.0D,
+            10.0D,
+            17.0D,
+            40.0D,
+            70.0D,
+            20.0D,
+            27.0D,
+            localStar[0],
+            localStar[1],
+            localStar[2],
+            false,
+            box);
         close(4.0D, box[0], "box min x from core inflate");
         close(18.5D, box[3], "box max x area+0.5");
-        assertTrue(QuarryAssembly.shouldRender(12.0D, 64.0D, 22.0D, 5.0D, 64.0D, 15.0D, 10.0D, 17.0D, 40.0D, 70.0D,
-            20.0D, 27.0D, false), "near area");
-        assertFalse(QuarryAssembly.shouldRender(200.0D, 64.0D, 22.0D, 5.0D, 64.0D, 15.0D, 10.0D, 17.0D, 40.0D, 70.0D,
-            20.0D, 27.0D, false), "far from area");
+        assertTrue(
+            QuarryAssembly
+                .shouldRender(12.0D, 64.0D, 22.0D, 5.0D, 64.0D, 15.0D, 10.0D, 17.0D, 40.0D, 70.0D, 20.0D, 27.0D, false),
+            "near area");
+        assertFalse(
+            QuarryAssembly.shouldRender(
+                200.0D,
+                64.0D,
+                22.0D,
+                5.0D,
+                64.0D,
+                15.0D,
+                10.0D,
+                17.0D,
+                40.0D,
+                70.0D,
+                20.0D,
+                27.0D,
+                false),
+            "far from area");
         // Orbital culling uses only the core block.
-        assertFalse(QuarryAssembly.shouldRender(200.0D, 64.0D, 22.0D, 5.0D, 64.0D, 15.0D, 10.0D, 17.0D, 40.0D, 70.0D,
-            20.0D, 27.0D, true), "orbital far core");
-        assertTrue(QuarryAssembly.shouldRender(100.0D, 64.0D, 22.0D, 5.0D, 64.0D, 15.0D, 10.0D, 17.0D, 40.0D, 70.0D,
-            20.0D, 27.0D, true), "orbital within 160 of core");
-        QuarryAssembly.renderBox(5.0D, 64.0D, 15.0D, 10.0D, 17.0D, 40.0D, 70.0D, 20.0D, 27.0D, localStar[0], localStar[1],
-            localStar[2], true, box);
+        assertFalse(
+            QuarryAssembly
+                .shouldRender(200.0D, 64.0D, 22.0D, 5.0D, 64.0D, 15.0D, 10.0D, 17.0D, 40.0D, 70.0D, 20.0D, 27.0D, true),
+            "orbital far core");
+        assertTrue(
+            QuarryAssembly
+                .shouldRender(100.0D, 64.0D, 22.0D, 5.0D, 64.0D, 15.0D, 10.0D, 17.0D, 40.0D, 70.0D, 20.0D, 27.0D, true),
+            "orbital within 160 of core");
+        QuarryAssembly.renderBox(
+            5.0D,
+            64.0D,
+            15.0D,
+            10.0D,
+            17.0D,
+            40.0D,
+            70.0D,
+            20.0D,
+            27.0D,
+            localStar[0],
+            localStar[1],
+            localStar[2],
+            true,
+            box);
         close(5.0D + localStar[0] + 4.0D, box[3], "orbital box max x");
         close(64.0D + localStar[1] + 4.0D + 96.0D, box[4], "orbital box +96 y");
     }

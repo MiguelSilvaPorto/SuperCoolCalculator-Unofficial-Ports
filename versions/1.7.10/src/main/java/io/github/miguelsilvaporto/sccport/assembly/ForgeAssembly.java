@@ -144,10 +144,10 @@ public final class ForgeAssembly {
         }
         double afterDone = time - doneTick;
         if (afterDone >= 0.0D && afterDone < 20.0D) {
-            return AssemblyMath.mix(tierRgb, 0x3A7F90, (float) (afterDone / 20.0D));
+            return AssemblyMath.mix(tierRgb, 0x3A7690, (float) (afterDone / 20.0D));
         }
         float factor = 0.6F + 0.15F * (float) Math.sin(time * 0.05D);
-        return AssemblyMath.scale(0x63C8B0, factor);
+        return AssemblyMath.scale(0x63C8F0, factor);
     }
 
     // ------------------------------------------------------------------ formation shockwave

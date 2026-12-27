@@ -254,8 +254,8 @@ public final class QuarryAssembly {
      * Original StarQuarryRenderer.shouldRender: distance from the camera to the union of the
      * area box and the core block (or just the core for orbital) must be at most 160.
      */
-    public static boolean shouldRender(double camX, double camY, double camZ, double coreX, double coreY,
-        double coreZ, double minX, double maxX, double minY, double maxY, double minZ, double maxZ, boolean orbital) {
+    public static boolean shouldRender(double camX, double camY, double camZ, double coreX, double coreY, double coreZ,
+        double minX, double maxX, double minY, double maxY, double minZ, double maxZ, boolean orbital) {
         double boxMinX = coreX;
         double boxMaxX = coreX + 1.0D;
         double boxMinY = coreY;

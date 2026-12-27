@@ -6,6 +6,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
+import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -32,6 +33,7 @@ import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.forge.client.ForgeRenderer;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarForge;
+import io.github.miguelsilvaporto.sccport.forge.client.StarForgeRenderer;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
@@ -138,6 +140,7 @@ public class ClientProxy extends CommonProxy {
         int forgeId = RenderingRegistry.getNextAvailableRenderId();
         ForgeRendererIds.RENDER = forgeId;
         RenderingRegistry.registerBlockHandler(forgeId, new ForgeRenderer(forgeId));
+        ClientRegistry.bindTileEntitySpecialRenderer(TileEntityStarForge.class, new StarForgeRenderer());
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
         SccWindowEvents.register();
         MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());

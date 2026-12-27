@@ -63,6 +63,16 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
     private boolean soundPlayed;
     private long formedAt = -1000L;
     private boolean lastLit;
+    private long clientFxTick = Long.MIN_VALUE;
+
+    /** True once per game tick on the client, for the forge particle effects. */
+    public boolean beginClientFxTick(long gameTime) {
+        if (worldObj == null || !worldObj.isRemote || clientFxTick == gameTime) {
+            return false;
+        }
+        clientFxTick = gameTime;
+        return true;
+    }
 
     public Phase phase() {
         return phase;
@@ -667,6 +677,7 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
         if (worldObj != null && !worldObj.isRemote) {
             worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
         }
+        markDirty();
     }
 
     // ------------------------------------------------------------------ inventory
@@ -958,5 +969,16 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
     /** Exposed for the client screen and tests; no client classes are referenced here. */
     public boolean isCharging() {
         return phase == Phase.CHARGE;
+    }
+
+    @Override
+    public net.minecraft.util.AxisAlignedBB getRenderBoundingBox() {
+        return net.minecraft.util.AxisAlignedBB
+            .getBoundingBox(xCoord - 8.0D, yCoord - 2.0D, zCoord - 8.0D, xCoord + 9.0D, yCoord + 6.0D, zCoord + 9.0D);
+    }
+
+    @Override
+    public double getMaxRenderDistanceSquared() {
+        return 96.0D * 96.0D;
     }
 }

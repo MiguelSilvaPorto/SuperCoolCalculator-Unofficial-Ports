@@ -75,13 +75,13 @@ Files: `client/star/SkyHarvesterRenderer.java`, `client/star/HarvesterClient.jav
 
 1. `lensHeight = 3.15` (feet at the block origin; lens centre at `(0.5, 3.15, 0.5)`).
 2. Lens (`harvester/lens` model, three crossed/rotated crystals): 0.5 scale, bright full
-   light `0xF000F0`, tinted with the lens tier colour (Singularity `0x2A1A2A`/warm
-   `0x2A1A2A`? original uses `2759226 = 0x2A1A2A`; other tiers use `tier.color() & 0xFFFFFF`).
+   light `0xF000F0`, tinted with the lens tier colour (Singularity `2759226 = 0x2A1A3A`;
+   other tiers use `tier.color() & 0xFFFFFF`).
    Position `y = lensHeight + sin(time*0.06)*0.03`; rotation `Y = time*1.5°`,
    `X = time*0.7°` (when animations are off: `Y=30°`, `X=20°`, no bob).
    Gimbal: three `star_forge/ring` parts at scale `0.62, 0.52, 0.42`, tilt `90°, 62°, 24°`,
    spin signs `+1, -1.35, +1.8`, speed `3.2°/tick` while beams are on, `0.6°/tick` idle;
-   ring colour is lens colour while working, else mixed 45 % toward `0x202A30`
+   ring colour is lens colour while working, else mixed 45 % toward `0x202830`
    (`2107440`). If `beams()==0` a soft glow billboard radius 0.35 alpha 0.25 is drawn at the
    lens (the original draws this only when no beams; beams draw their own core glow).
 3. Beams when `lens != null`, `beams()!=0`, `!beamsHidden` and animations on:
@@ -101,8 +101,8 @@ Files: `client/star/SkyHarvesterRenderer.java`, `client/star/HarvesterClient.jav
    - Core glow at lens: billboard radius `0.55*factor*(0.8+0.2*sin(time*0.25))` colour lens
      tier (Singularity warm `0xFFAE58`), alpha 0.75, plus white radius `0.22*factor`, alpha 0.9.
 4. Tower when `isFormed()`:
-   - light from block above at `y+3`; `towerColour`: no lens `0x2A3A38`; else lens tier colour
-     mixed 45 % with `0x202A30` when not working, or `0.85+0.15*sin(time*0.3)` scaled while
+   - light from block above at `y+3`; `towerColour`: no lens `0x2A3A48`; else lens tier colour
+     mixed 45 % with `0x202830` when not working, or `0.85+0.15*sin(time*0.3)` scaled while
      working (Singularity `0xFFAE58`).
    - `harvester/foot` at the core block; two `harvester/lattice` at `y=1` and `y=2`, each
      rotated around Y by `spin = time*0.35 % 360°` (even/odd lattice direction is the same
@@ -116,7 +116,7 @@ Files: `client/star/SkyHarvesterRenderer.java`, `client/star/HarvesterClient.jav
      at 30 ticks at −24° (overshoot then settle). When animations are disabled the fold is
      complete.
    - Shockwave while `0 <= since < 18`: two flat `shockwave` discs at `(0.5,0.3,0.5)`,
-     `t_k = (since - 5k)/13`, radius `0.3 + 1.6*(1-(1-t)^3)`, colour `0x8FDEFF` alpha
+     `t_k = (since - 5k)/13`, radius `0.3 + 1.6*(1-(1-t)^3)`, colour `0x8FE0FF` alpha
      `0.9*(1-t)`.
    - Working sparkles: three billboards rising from `y=0.95` to `3.10` over
      `frac = (time*0.025 + k/3) % 1`, radius 0.26 tier colour + 0.1 white, alpha
@@ -197,13 +197,13 @@ Parts: `harvester/foot` (core base), `harvester/lattice` (mast), `harvester/crow
    Crown: `ease((since - 4 - (masts+1)*5)/8)`; translate y `masts+1-(1-p)*0.8`, Y rotation
    `spin*0.5`, scale `(1.35 big / 2.1 huge)*(0.4+0.6p)`, draw `crown`.
    Struts (LOD≥2): `ease((since-12)/22)`; four diagonal struts from ring inner corner points
-   `(0.5±(reach+0.18), 0.38/0.7, 0.5±(reach+0.18))` to mast top
-   `(0.5±(0.55/0.22), masts+0.95, ...)`, thickness 1.1/1.5; huge adds four lower struts from
+   `(0.5±(reach+0.18), 1.15/0.55, 0.5±(reach+0.18))` to mast top
+   `(0.5±(0.7/0.38), masts+0.95, ...)`, thickness 1.5/1.1; huge adds four lower struts from
    ring corners y=0.3 to `(0.5±0.55, masts*0.55, ...)` thickness 1.25; each `strut` is
    scaled along the segment (length = distance) and oriented from +Y by `rotationTo`.
-   All `lattice/strut` use `towerColour(lens, working, time)`: no lens `0x2A3A38`; lens tier
-   colour mixed 45 % with `0x202A30` when not working; while working scale brightness by
-   `0.85+0.15*sin(time*0.3)`. Photon mode uses gold `0xFFD24A` in `colour()`.
+   All `lattice/strut` use `towerColour(lens, working, time)`: no lens `0x2A3A48`; lens tier
+   colour mixed 45 % with `0x202830` when not working; while working scale brightness by
+   `0.85+0.15*sin(time*0.3)`. Photon mode uses gold `0xFFC94A` in `colour()`.
 3. Dish: pivot `(0.5, masts+1.4, 0.5)`; the whole dish group is rotated by `dishTurn`:
    aim direction = normalized sum over active beam objects of
    `SkyObject.direction(turn(dayTime, partial)) * heightFactor`; smoothed once per game tick
@@ -230,7 +230,7 @@ Parts: `harvester/foot` (core base), `harvester/lattice` (mast), `harvester/crow
    `dishBase(5)+1.5 + ring*0.4`.
 5. Lens: `lens progress = ease((since - dishStart - 22)/10)` (big: 50–60 ticks, huge:
    60–70). Scale `(huge?1.9:1.15)*p`; lens model at `(0.5, lensY + working?sin(time*0.05)*0.06:0, 0.5)`
-   with Y `time*1.2°`, X `time*0.55°` (idle 30°/20°), tint crystal `0x2A1A2A` for
+   with Y `time*1.2°`, X `time*0.55°` (idle 30°/20°), tint crystal `0x2A1A3A` for
    Singularity, gold while photon mode and working, otherwise tier colour. Gimbal rings:
    huge 4 at scales 2.3, 1.95, 1.62, 1.32, tilts 90°,62°,28°,0°, spins 1,−1.3,1.75,−2.2;
    big 3 at 1.3, 1.08, 0.88, tilts 90°,60°,24°, spins 1,−1.35,1.8; speed 2.6 while
@@ -249,11 +249,11 @@ Parts: `harvester/foot` (core base), `harvester/lattice` (mast), `harvester/crow
    midpoint; alpha/width vary with `0.45+0.5*(0.5+0.5*sin(time*0.7+corner*2.1))`.
 8. Sparks (done, working, LOD2): on every 2nd/3rd petal tip, particle `frac =
    (time*0.03 + j*0.37 + ring*0.5)%1`, position `petalTip + (lens - petalTip)*frac²`, radius
-   `(huge?0.22:0.16)*sin(frac*π)*0.9` colour + white 0.07*alpha.
+   `huge?0.22:0.16` colour and 0.07 white, alpha `sin(frac*π)*0.9`.
 9. Build light (`since` in [0,90]): two shockwave discs at `(0.5,0.35,0.5)` with
-   `t=(since - 6k)/18`, radius `0.5 + (reach+2.5)*(1-(1-t)^3)`, colour `0x8FDEFF`, alpha
+   `t=(since - 6k)/18`, radius `0.5 + (reach+2.5)*(1-(1-t)^3)`, colour `0x8FE0FF`, alpha
    `0.9*(1-t)`; a light orb dropping from `y=0.6` to `lensY` between `since=4` and
-   `since=dishStart+22` (radius `huge?0.9:0.6`, colour `0x8FDEFF` alpha 0.9 + white 0.25), then
+   `since=dishStart+22` (radius `huge?0.9:0.6`, colour `0x8FE0FF` alpha 0.9 + white 0.25), then
    a white shockwave billboard at lensY during `since=dishStart+22..+40`, radius
    `0.5 + (reach+2.5)*1.4*t`, alpha `0.85*(1-t)`.
 10. Working beams/effects (done, working, beams visible, animations on):
@@ -312,7 +312,7 @@ and matched pylons switch to the empty model and the TESR draws:
   `X = 58°`. Fullbright, tinted faces glow colour.
 - Upper light `glowColour`: while charging scale tier colour by
   `0.85+0.15*sin(time*0.6)`; in the 20 ticks after `doneTick` mix tier colour toward
-  `0x3A7F90` (`3831440`); otherwise scale `0x63C8B0` (`6539504`) by
+  `0x3A7690` (`3831440`); otherwise scale `0x63C8F0` (`6539504`) by
   `0.6+0.15*sin(time*0.05)`.
 - `renderWork`: item in work slot 0 (else output slot 2) floats at
   `y = charging ? 1.35+0.4*chargeProgress : 1.3`, bobbing `sin(time*0.08)*0.04`, Y rotation
@@ -369,10 +369,10 @@ and matched pylons switch to the empty model and the TESR draws:
     `v=1-u`; glow billboard radius `0.9*max(0,1-v*1.4)+0.1` colour alpha; second warm glow
     `0.9+0.5*v` alpha `0.35*v`; black hole disc radius `r = v<0.85 ? 0.35+0.75*v :
     0.99*(1-(v-0.85)/0.15)`; if r>=0.02 draw hole texture 32-frame strip with
-    `anim = v*32*0.1 + (v*32)^2/32` (if anim) frame `floor(anim)%32` + fractional blend,
-    alpha `min(1, v*2.5)`; world-space black hole mesh (`BlackHole.drawWorld`) when shaders
-    off and loaded, else 2D frames from `sky_black_hole.png` (port uses `sky_black_hole_icon`
-    / voxel fallback).
+  `anim = v*32*0.1 + (v*32)^2/32` (if anim) frame `floor(anim)%32` + fractional blend,
+  alpha `min(1, v*2.5)`; the 1.7.10 port uses the original 32-frame strip
+  `star_black_hole.png` (copied from `sky_black_hole.png`, 256x4096) as a half-height
+  billboard, equivalent to the original non-shader fallback.
 - Preview ghosts: player holds frame or pylon item within 16 blocks (distance squared ≤256);
   when unformed draw ghost frames for all 8 ring positions not already frame and
   replaceable; for each corner whose frame exists and whose above is replaceable, draw ghost
@@ -399,7 +399,8 @@ hidden formed blocks, no preview, no particles, no bounds (default 1-block box) 
 view-distance override. After this task: original baked models for core/frame/pylon/base/
 arm/ring, formed blocks hidden in the ISBRH (opaque=false, no quads; Angelica safe), full
 TESR in the original order/timing, hidden block states preserved on unform, preview ghosts,
-particles, full GL restore, 96-block view distance and the original ±8/+5 render box.
+particles, full GL restore, 96-block view distance and the original inflated ±8 box with
++3 blocks above (`y-2..y+6`).
 
 ## 4. Big and Huge Calculation Crafters
 
@@ -421,7 +422,7 @@ effects and floating items over the formed core.
 ### Renderer (`GreatCrafterRenderer.render`)
 
 `time = totalWorldTime + partial`, `size`, `reach = size/2`, `pillar = reach`,
-`tierColour = BASIC ? 0xE0A23A : tier.color()`, `focusY = size>=5 ? 2.15 : 1.65`,
+`tierColour = BASIC ? 0xE0A63A : tier.color()`, `focusY = size>=5 ? 2.15 : 1.65`,
 `focus = (0.5, focusY, 0.5)`, camera-relative vector.
 
 1. Shockwave for 30 ticks after `formedAt`: `p = (since + partial)/30` (original
@@ -502,8 +503,8 @@ quarry's `running`/`status`/`flights` state.
   alpha 0.9; `life = running && !done ? 1 : 0.35`. Rotations +0.04/−0.04 etc.
 - Singularity: `VoxelHole` (static voxel core radius 5 voxels of 0.13, 7 tilted rings of
   voxels with angular velocities, two photon rings, glow billboards) rotating at
-  `time*0.004`, scale `max(0.5, life)`, built deterministically from seed 1337. Port
-  currently draws a black-hole icon billboard instead.
+  `time*0.004`, scale `max(0.5, life)`, built deterministically from seed 1337. The
+  1.7.10 port ships the original voxel geometry (`VoxelHole.java`, `star_effect_voxel.png`).
 - Orbital beam when `clientOrbital && running`: a vertical beam from star position up 96
   blocks, `0.35→0.9` width, alpha `0.8*(0.6+0.4*|sin(time*0.05)|)` colour→0, U scroll
   `time*0.05`→+6.
@@ -546,7 +547,7 @@ pieces to port; nothing of it is present or changed by this task.
 
 No OpenGL, no `Minecraft`, no client classes: `io.github.miguelsilvaporto.sccport.assembly`:
 
-- `AssemblyMath`: `easeBack`, `easeOutCubic`, `clamp01`, `mix`, `towerColour` brightness.
+- `AssemblyMath`: `easeBack`, `ease`, `clamp01`, `mix`, `scale`, `towerColourScale`.
 - `HarvesterAssembly`: small harvester arm fold/pitch/colour/shockwave/sparkles/lens
   bob/ring spins; great harvester sizes, reach/masts/lens heights/factors, build progress
   (mast/crown/struts/spires/dishStart/petal/lens/done/buildLight), petal transforms and tip,
@@ -562,6 +563,10 @@ JUnit tests (`AssemblyAnimationTest`) compute the original formulas independentl
 test for 0, 1, 5, 10, 15, 20, 25, 30 ticks and fractional moments (0.25, 2.5, 7.3, 11.9,
 17.5, 22.7, 28.4, 40.5, 55.25, 70.75, 99.5) and compare every quantity within 1e-9. Each
 assertion is written so a wrong constant, curve or tick offset fails the test.
+`AssemblyModelAssetsTest` checks all 27 part models and effect textures are present;
+`GreatHarvesterTest`, `SkyHarvesterCoreTest`, `StarForgeTileEntityTest`,
+`GreatCrafterSyncTest`, `MultiblockTest`, `StarQuarryRenderBoundsTest` and
+`LoadingBlocksTest` cover formation survey/factors, timestamps, packets and render bounds.
 
 ## 7. Reviewer guide: building and photographing
 

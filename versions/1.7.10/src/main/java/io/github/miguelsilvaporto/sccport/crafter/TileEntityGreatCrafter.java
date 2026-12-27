@@ -6,8 +6,15 @@
  */
 package io.github.miguelsilvaporto.sccport.crafter;
 
-import net.minecraft.nbt.NBTTagCompound;
+import java.util.ArrayList;
+import java.util.List;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+
+import io.github.miguelsilvaporto.sccport.assembly.CrafterAssembly;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 public class TileEntityGreatCrafter extends TileEntityCalculationCrafter {
@@ -22,6 +29,8 @@ public class TileEntityGreatCrafter extends TileEntityCalculationCrafter {
     private transient boolean surveyed;
     private transient boolean wasComplete;
     private transient long lastSurveyMetaTick = Long.MIN_VALUE;
+    private long formedAt = Long.MIN_VALUE;
+    private final List<ItemStack> clientPattern = new ArrayList<ItemStack>();
 
     public TileEntityGreatCrafter() {
         this.size = 3;
@@ -50,6 +59,39 @@ public class TileEntityGreatCrafter extends TileEntityCalculationCrafter {
 
     public boolean isBlocked() {
         return blocked;
+    }
+
+    /** Server total world time when the structure completed; Long.MIN_VALUE means no build pulse. */
+    public long formedAt() {
+        return formedAt;
+    }
+
+    /**
+     * Up to nine ingredient stacks of the first job's plan, used for the orbiting pattern.
+     * The original keyed by its recipe grid; the port's job stores the plan's taken items.
+     */
+    public List<ItemStack> patternStacks() {
+        if (worldObj != null && worldObj.isRemote) {
+            return clientPattern;
+        }
+        List<ItemStack> result = new ArrayList<ItemStack>();
+        if (!jobs.isEmpty()) {
+            for (ItemKey key : jobs.get(0)
+                .taken()
+                .keySet()) {
+                if (key == null) {
+                    continue;
+                }
+                ItemStack stack = key.toStack(1);
+                if (stack != null && stack.getItem() != null && stack.stackSize > 0) {
+                    result.add(stack);
+                    if (result.size() >= 9) {
+                        break;
+                    }
+                }
+            }
+        }
+        return result;
     }
 
     public int latticePresent() {
@@ -146,9 +188,11 @@ public class TileEntityGreatCrafter extends TileEntityCalculationCrafter {
         missingZ = result.missingZ();
         applyCoreFormedMeta(complete);
         if (complete && !before) {
+            formedAt = worldObj.getTotalWorldTime();
             Multiblock.applyFormed(worldObj, xCoord, yCoord, zCoord, size, true);
             Multiblock.soundFormed(worldObj, xCoord, yCoord, zCoord, true);
         } else if (!complete && before) {
+            formedAt = Long.MIN_VALUE;
             Multiblock.applyFormed(worldObj, xCoord, yCoord, zCoord, size, false);
             Multiblock.soundFormed(worldObj, xCoord, yCoord, zCoord, false);
             setActive(false);
@@ -179,6 +223,7 @@ public class TileEntityGreatCrafter extends TileEntityCalculationCrafter {
         latticePresent = 0;
         spirePresent = 0;
         hasMissing = true;
+        formedAt = Long.MIN_VALUE;
         Multiblock.applyFormed(worldObj, xCoord, yCoord, zCoord, size, false);
         applyCoreFormedMeta(false);
         Multiblock.soundFormed(worldObj, xCoord, yCoord, zCoord, false);
@@ -202,6 +247,7 @@ public class TileEntityGreatCrafter extends TileEntityCalculationCrafter {
         tag.setInteger("gcFirstX", missingX);
         tag.setInteger("gcFirstY", missingY);
         tag.setInteger("gcFirstZ", missingZ);
+        tag.setLong("gcFormedAt", formedAt);
     }
 
     @Override
@@ -224,6 +270,7 @@ public class TileEntityGreatCrafter extends TileEntityCalculationCrafter {
         missingX = tag.getInteger("gcFirstX");
         missingY = tag.getInteger("gcFirstY");
         missingZ = tag.getInteger("gcFirstZ");
+        formedAt = tag.hasKey("gcFormedAt") ? tag.getLong("gcFormedAt") : Long.MIN_VALUE;
         wasComplete = complete;
     }
 
@@ -239,6 +286,16 @@ public class TileEntityGreatCrafter extends TileEntityCalculationCrafter {
         tag.setInteger("gcFirstX", missingX);
         tag.setInteger("gcFirstY", missingY);
         tag.setInteger("gcFirstZ", missingZ);
+        tag.setLong("gcFormedAt", formedAt);
+        NBTTagList pattern = new NBTTagList();
+        if (worldObj == null || !worldObj.isRemote) {
+            for (ItemStack stack : patternStacks()) {
+                NBTTagCompound row = new NBTTagCompound();
+                stack.writeToNBT(row);
+                pattern.appendTag(row);
+            }
+        }
+        tag.setTag("gcPattern", pattern);
     }
 
     @Override
@@ -261,5 +318,32 @@ public class TileEntityGreatCrafter extends TileEntityCalculationCrafter {
         missingX = tag.getInteger("gcFirstX");
         missingY = tag.getInteger("gcFirstY");
         missingZ = tag.getInteger("gcFirstZ");
+        formedAt = tag.hasKey("gcFormedAt") ? tag.getLong("gcFormedAt") : Long.MIN_VALUE;
+        clientPattern.clear();
+        NBTTagList pattern = tag.getTagList("gcPattern", 10);
+        for (int i = 0; i < pattern.tagCount() && clientPattern.size() < 9; i++) {
+            ItemStack stack = ItemStack.loadItemStackFromNBT(pattern.getCompoundTagAt(i));
+            if (stack != null && stack.getItem() != null && stack.stackSize > 0) {
+                clientPattern.add(stack);
+            }
+        }
+    }
+
+    @Override
+    public net.minecraft.util.AxisAlignedBB getRenderBoundingBox() {
+        double reach = CrafterAssembly.reach(size);
+        double inflate = reach + 0.5D;
+        return net.minecraft.util.AxisAlignedBB.getBoundingBox(
+            xCoord - inflate,
+            yCoord,
+            zCoord - inflate,
+            xCoord + 1.0D + inflate,
+            yCoord + 6.0D + reach,
+            zCoord + 1.0D + inflate);
+    }
+
+    @Override
+    public double getMaxRenderDistanceSquared() {
+        return 96.0D * 96.0D;
     }
 }

@@ -108,6 +108,14 @@ public class TileEntityCalculationCrafter extends TileEntity {
         return Collections.unmodifiableList(result);
     }
 
+    /** Read-only job list for the renderer: no copy or per-frame allocation on the client. */
+    public List<CrafterJobView> jobViews() {
+        if (worldObj != null && worldObj.isRemote) {
+            return Collections.unmodifiableList(clientViews);
+        }
+        return views();
+    }
+
     public List<CrafterJob> rawJobs() {
         return Collections.unmodifiableList(jobs);
     }

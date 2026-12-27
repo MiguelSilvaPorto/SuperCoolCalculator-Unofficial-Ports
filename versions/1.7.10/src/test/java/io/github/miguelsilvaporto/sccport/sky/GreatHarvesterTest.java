@@ -221,14 +221,18 @@ class GreatHarvesterTest {
 
         // The single harvester at the same position is not a great overlap.
         world.put(2, y, 0, new BlockSkyHarvester());
-        assertFalse(GreatHarvester.survey(world, x, y, z, 3).blocked());
+        assertFalse(
+            GreatHarvester.survey(world, x, y, z, 3)
+                .blocked());
         world.put(2, y, 0, null);
 
         // An unloaded footprint answers null instead of forcing the chunk to load.
         world.unload(1, y, 0);
         assertNull(GreatHarvester.survey(world, x, y, z, 3));
         world.put(1, y, 0, mirror);
-        assertTrue(GreatHarvester.survey(world, x, y, z, 3).complete());
+        assertTrue(
+            GreatHarvester.survey(world, x, y, z, 3)
+                .complete());
     }
 
     @Test
@@ -287,6 +291,44 @@ class GreatHarvesterTest {
         }
         assertFalse(BlockHarvesterMast.isFormed(world.getBlockMetadata(x, y + 1, z)));
         assertFalse(BlockHarvesterMast.isLit(world.getBlockMetadata(x, y + 5, z)));
+    }
+
+    @Test
+    void worldAdapterHandlesGreatAndSingleFormationWithoutLoadedFootprint() {
+        MapWorld world = MapWorld.create();
+        BlockSkyHarvester big = new BlockGreatHarvester(3);
+        BlockHarvesterMirror mirror = new BlockHarvesterMirror();
+        world.put(0, 64, 0, big);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx != 0 || dz != 0) {
+                    world.put(dx, 64, dz, mirror);
+                }
+            }
+        }
+        placeMasts(world, 0, 64, 0, 3);
+        SkyHarvesterWorldImpl adapter = new SkyHarvesterWorldImpl(world, 0, 64, 0);
+        assertTrue(adapter.isFormed(0, 64, 0));
+        world.unload(1, 64, 0);
+        assertFalse(adapter.isFormed(0, 64, 0), "unloaded deck keeps the last metadata state (not formed yet)");
+        adapter.setFormed(0, 64, 0, true);
+        assertTrue(BlockSkyHarvester.isFormed(world.getBlockMetadata(0, 64, 0)));
+        assertTrue(adapter.isFormed(0, 64, 0), "unloaded deck falls back to the core formed metadata");
+        world.put(1, 64, 0, mirror);
+        assertEquals(
+            0,
+            world.getBlockMetadata(1, 64, 0) & BlockHarvesterMirror.META_FORMED,
+            "unloaded mirror was not written");
+        assertTrue(adapter.isFormed(0, 64, 0));
+        world.put(1, 64, 0, null);
+        assertFalse(adapter.isFormed(0, 64, 0));
+
+        world.put(10, 64, 10, new BlockSkyHarvester());
+        placeMasts(world, 10, 64, 10, 2);
+        SkyHarvesterWorldImpl single = new SkyHarvesterWorldImpl(world, 10, 64, 10);
+        assertTrue(single.isFormed(10, 64, 10));
+        world.put(10, 65, 10, null);
+        assertFalse(single.isFormed(10, 64, 10));
     }
 
     @Test
