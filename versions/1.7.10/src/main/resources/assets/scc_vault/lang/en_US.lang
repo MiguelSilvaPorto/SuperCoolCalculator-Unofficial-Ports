@@ -39,3 +39,5 @@ scc.msg.storage.drained.none=Nothing moved - either it is empty or the rest of t
 scc.msg.storage.drained.fluid=%s mB moved into the network.
 scc.msg.storage.drained.energy=%s FE moved into the network.
 scc.vault.damaged=This vault file is damaged. The vault refuses work so nothing is lost; check the world's scc_vault folder.
+scc.vault.notwritten=[SCC] The contents of a large vault could not be written to the folder scc_vault of the world. Is the disk full or the folder locked? The contents are kept in the chunk or in memory and written as soon as it works; do not stop the server before.
+scc.vault.recovered=[SCC] The file of the vault at %s, %s, %s was missing or damaged. An older or newer version of it was loaded, so its contents may differ from before. The log says which one.

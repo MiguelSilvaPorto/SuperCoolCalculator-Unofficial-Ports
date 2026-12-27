@@ -29,6 +29,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     private StorageTier tierHint;
     protected long fillUsed;
     protected long fillTotal;
+    protected int countedBytes;
 
     protected TileEntityVaultStorage() {}
 
@@ -92,6 +93,9 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         NBTTagCompound store = new NBTTagCompound();
         saveStoreTo(store);
         tag.setTag("store", store);
+        if (worldObj != null) {
+            countInChunk(VaultContentFiles.compressedSize(store));
+        }
     }
 
     /** Reads the store part of the chunk tag; a large item vault overrides this with a file reference. */
@@ -101,8 +105,12 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         }
     }
 
-    /** Releases any per-world claim on external content when this tile entity goes away. */
-    protected void releaseStoreClaim() {}
+    /** Notes what this vault holds inside its chunk; returns what all vaults of the chunk hold there now. */
+    protected long countInChunk(int bytes) {
+        int change = bytes - countedBytes;
+        countedBytes = bytes;
+        return VaultContentClaims.chunkBytes(worldObj, xCoord >> 4, zCoord >> 4, change);
+    }
 
     /** True when the store is unreadable; the tile refuses work and never deletes the file. */
     public boolean storeDamaged() {
@@ -136,7 +144,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     @Override
     public void invalidate() {
         super.invalidate();
-        releaseStoreClaim();
+        countInChunk(0);
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
@@ -145,7 +153,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     @Override
     public void onChunkUnload() {
         super.onChunkUnload();
-        releaseStoreClaim();
+        countInChunk(0);
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }

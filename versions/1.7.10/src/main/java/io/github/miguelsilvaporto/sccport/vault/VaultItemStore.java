@@ -56,6 +56,60 @@ public final class VaultItemStore extends BulkInventory {
         }
     }
 
+    /** The contents at one moment, made in one short pass; may be read by any thread. */
+    static final class Snapshot {
+
+        private final ItemKey[] keys;
+        private final long[] counts;
+        private final List<NBTTagCompound> unreadable;
+        private final long stored;
+
+        Snapshot(List<Entry> content, List<NBTTagCompound> unreadable, long stored) {
+            keys = new ItemKey[content.size()];
+            counts = new long[keys.length];
+            for (int i = 0; i < keys.length; i++) {
+                Entry entry = content.get(i);
+                keys[i] = entry.key;
+                counts[i] = entry.count;
+            }
+            // the rows themselves are never changed, only the list
+            this.unreadable = new ArrayList<NBTTagCompound>(unreadable);
+            this.stored = stored;
+        }
+
+        long stored() {
+            return stored;
+        }
+
+        NBTTagCompound toTag() {
+            NBTTagList list = new NBTTagList();
+            for (int i = 0; i < keys.length; i++) {
+                if (counts[i] > 0L) {
+                    list.appendTag(row(keys[i], counts[i]));
+                }
+            }
+            for (NBTTagCompound raw : unreadable) {
+                list.appendTag(raw.copy());
+            }
+            NBTTagCompound target = new NBTTagCompound();
+            target.setTag("entries", list);
+            return target;
+        }
+    }
+
+    private static NBTTagCompound row(ItemKey key, long count) {
+        NBTTagCompound row = new NBTTagCompound();
+        row.setLong("n", count);
+        NBTTagCompound item = new NBTTagCompound();
+        key.writeToNBTTag(item, 1);
+        row.setTag("it", item);
+        return row;
+    }
+
+    Snapshot snapshot() {
+        return new Snapshot(content, unreadable, stored);
+    }
+
     private final Runnable changed;
     private final List<Entry> content = new ArrayList<Entry>();
     private final Map<ItemKey, Entry> byKey = new HashMap<ItemKey, Entry>();
@@ -399,12 +453,7 @@ public final class VaultItemStore extends BulkInventory {
             if (entry.count <= 0L) {
                 continue;
             }
-            NBTTagCompound row = new NBTTagCompound();
-            row.setLong("n", entry.count);
-            NBTTagCompound item = new NBTTagCompound();
-            entry.key.writeToNBTTag(item, 1);
-            row.setTag("it", item);
-            list.appendTag(row);
+            list.appendTag(row(entry.key, entry.count));
         }
         for (NBTTagCompound raw : unreadable) {
             list.appendTag(raw.copy());

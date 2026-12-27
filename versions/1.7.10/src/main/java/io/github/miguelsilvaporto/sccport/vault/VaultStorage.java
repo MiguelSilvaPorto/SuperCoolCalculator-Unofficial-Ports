@@ -97,6 +97,17 @@ public final class VaultStorage {
         ControllerHooks.setBatteryProvider(new Batteries());
     }
 
+    /** On every server tick; looks only whether something waits to be written. */
+    public static void tickServer() {
+        VaultContentWriter.tick();
+    }
+
+    /** The worlds are saved: writes what is left and forgets everything about their folder. */
+    public static void serverStopped() {
+        VaultContentWriter.finish();
+        VaultContentClaims.clear();
+    }
+
     public static TileEntityEnergyVault newEnergyTile(StorageTier tier) {
         return RfEnergyBridge.newTile(tier);
     }
@@ -121,20 +132,12 @@ public final class VaultStorage {
         List<NBTTagCompound> parts = new ArrayList<NBTTagCompound>();
         if (tile instanceof TileEntityItemVault) {
             TileEntityItemVault itemVault = (TileEntityItemVault) tile;
-            if (itemVault.hasExternalReference()) {
-                itemVault.flushForDrop();
-                String id = itemVault.contentId();
-                if (id != null && !id.isEmpty()) {
-                    result.add(
-                        withStoreReference(
-                            block,
-                            id,
-                            itemVault.itemStore()
-                                .stored(),
-                            itemVault.damaged()));
-                    return result;
-                }
+            NBTTagCompound reference = itemVault.referenceForDrop();
+            if (reference != null) {
+                result.add(withStoreReference(block, reference));
+                return result;
             }
+            // Small contents, or no file can be written: the items carry everything themselves.
             parts.addAll(
                 itemVault.itemStore()
                     .splitStore(MAX_DROP_COMPRESSED_BYTES));
@@ -197,14 +200,8 @@ public final class VaultStorage {
     }
 
     /** Dropped item for an external store: it follows the file id instead of copying the huge NBT. */
-    public static ItemStack withStoreReference(Block block, String id, long stored, boolean damaged) {
+    static ItemStack withStoreReference(Block block, NBTTagCompound blockEntityTag) {
         ItemStack stack = new ItemStack(block, 1, 0);
-        NBTTagCompound blockEntityTag = new NBTTagCompound();
-        blockEntityTag.setString("storeId", id == null ? "" : id);
-        blockEntityTag.setLong("storeUsed", Math.max(0L, stored));
-        if (damaged) {
-            blockEntityTag.setBoolean("storeDamaged", true);
-        }
         NBTTagCompound root = new NBTTagCompound();
         root.setTag("BlockEntityTag", blockEntityTag);
         stack.stackTagCompound = root;

@@ -255,6 +255,15 @@ final class VaultBlockWorld extends World {
         return rules;
     }
 
+    /** What lies on the ground; every question for entities is answered with all of it. */
+    java.util.List<Entity> entities;
+
+    @Override
+    @SuppressWarnings("rawtypes")
+    public java.util.List getEntitiesWithinAABB(Class type, net.minecraft.util.AxisAlignedBB box) {
+        return entities == null ? new java.util.ArrayList<Entity>() : entities;
+    }
+
     @Override
     public void checkSessionLock() {}
 

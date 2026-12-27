@@ -1,5 +1,9 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -7,41 +11,85 @@ import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 /**
- * Per-world files for the contents of large vaults. Chunk NBT over about one megabyte compressed
- * is silently dropped by 1.7.10's RegionFile, so a large store lives in
- * {@code <world>/scc_vault/<id>.dat} with a temporary file written first, the previous good file
- * kept as {@code .dat.bak}, and the new file moved into place last. A damaged file is never
- * deleted or overwritten by a damaged vault; it is reported and the vault refuses work.
+ * Files for the contents of large vaults, {@code <world>/scc_vault/<id>.<version>.dat}. A chunk of more than one
+ * megabyte is silently not saved by 1.7.10's RegionFile, so a large store cannot live in it.
+ *
+ * <p>
+ * A finished file is never changed again: each save makes a new version with a name of its own, and the chunk or the
+ * item names the version it means. So whatever the disk still refers to after a crash is there as it was. Which old
+ * versions may go decides {@link VaultContentClaims}. Next to a version that was handed to something else than its
+ * chunk (a dropped item, a mod that carries blocks) lies an empty {@code .keep}; such a version always stays.
  */
 final class VaultContentFiles {
 
     static final String DIRECTORY = "scc_vault";
-    static final int FORMAT = 1;
+    /** Where the clean-up puts files; they are still found there. */
+    static final String OLD = "old";
+    static final int MAGIC = 0x53434356;
+    static final int FORMAT = 2;
     /** Above this number of kinds a store always goes to its own file. */
     static final int INLINE_TYPE_LIMIT = 512;
-    /** Compressed NBT at or below this size stays safely inside the chunk. */
-    static final int INLINE_COMPRESSED_LIMIT = 60 * 1024;
+    /** Compressed contents up to this size stay in the chunk, as long as the chunk has room for them. */
+    static final int INLINE_COMPRESSED_LIMIT = 8 * 1024;
+    /** What all vaults of one chunk may hold in it together; the chunk as a whole may not pass 1 MB. */
+    static final int CHUNK_LIMIT = 256 * 1024;
+    /** When no file can be written the contents go into the chunk after all, up to this size together. */
+    static final int CHUNK_EMERGENCY_LIMIT = 640 * 1024;
+    private static final int TRIES = 3;
 
     private VaultContentFiles() {}
 
     static final class Loaded {
 
         final NBTTagCompound store;
+        /** Another version than the one asked for, because that one is gone or broken. */
         final boolean recovered;
-        final boolean damaged;
+        /** The file is there but another program holds it: worth asking again. */
+        final boolean busy;
         final long version;
+        /** Position of the only vault that may add versions under this id; null in files of the first format. */
+        final String owner;
 
-        Loaded(NBTTagCompound store, boolean recovered, boolean damaged, long version) {
+        Loaded(NBTTagCompound store, boolean recovered, boolean busy, long version, String owner) {
             this.store = store;
             this.recovered = recovered;
-            this.damaged = damaged;
+            this.busy = busy;
             this.version = version;
+            this.owner = owner;
+        }
+    }
+
+    /** The uncompressed first lines of a file: enough to know whom it belongs to. */
+    static final class Header {
+
+        final String owner;
+        final String id;
+        final long version;
+
+        Header(String owner, String id, long version) {
+            this.owner = owner;
+            this.id = id;
+            this.version = version;
+        }
+    }
+
+    private static final class BusyException extends IOException {
+
+        private static final long serialVersionUID = 1L;
+
+        BusyException(IOException cause) {
+            super(cause);
         }
     }
 
@@ -55,21 +103,30 @@ final class VaultContentFiles {
             }
             File root = world.getSaveHandler()
                 .getWorldDirectory();
-            if (root == null) {
-                return null;
-            }
-            return new File(root, DIRECTORY);
+            return root == null ? null : new File(root, DIRECTORY);
         } catch (Throwable ignored) {
             return null;
         }
     }
 
-    static File mainFile(File directory, String id) {
-        return new File(directory, id + ".dat");
+    static File file(File directory, String id, long version) {
+        return new File(directory, id + "." + version + ".dat");
     }
 
-    static File backupFile(File directory, String id) {
-        return new File(directory, id + ".dat.bak");
+    static File keepFile(File directory, String id, long version) {
+        return new File(directory, id + "." + version + ".keep");
+    }
+
+    /** The version in the name of a file of this id, or -1. */
+    static long versionOf(String name, String id) {
+        if (!name.startsWith(id + ".") || !name.endsWith(".dat") || name.length() < id.length() + 6) {
+            return -1L;
+        }
+        try {
+            return Long.parseLong(name.substring(id.length() + 1, name.length() - 4));
+        } catch (NumberFormatException other) {
+            return -1L;
+        }
     }
 
     static int compressedSize(NBTTagCompound store) {
@@ -87,159 +144,276 @@ final class VaultContentFiles {
         }
     }
 
-    static boolean shouldExternalize(VaultItemStore store, NBTTagCompound storeTag) {
-        if (store == null) {
-            return false;
-        }
-        if (store.types() > INLINE_TYPE_LIMIT) {
-            return true;
-        }
-        return compressedSize(storeTag) > INLINE_COMPRESSED_LIMIT;
+    static boolean exists(File directory, String id, long version) {
+        return file(directory, id, version).exists() || file(new File(directory, OLD), id, version).exists();
     }
 
-    /**
-     * Safe write: complete temporary file first, keep the previous main as the backup, then move
-     * the temporary file into place. A crash before the last move leaves either the old main or
-     * the backup readable; the temporary file is only an incomplete new copy.
-     */
-    static boolean write(File directory, String id, NBTTagCompound store, long version) {
-        if (directory == null || id == null || id.isEmpty() || store == null) {
-            return false;
+    /** Whether a file of this name can be made now: asked before the block of a vault goes. */
+    static boolean canWrite(File directory, String id, long version, long estimatedBytes) {
+        File temp = temp(directory, id, version);
+        for (int attempt = 0; attempt < TRIES; attempt++) {
+            if (attempt > 0) {
+                pause(attempt);
+            }
+            if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
+                continue;
+            }
+            try (FileOutputStream out = new FileOutputStream(temp)) {
+                out.write(0);
+            } catch (IOException e) {
+                continue;
+            }
+            temp.delete();
+            return directory.getUsableSpace() > estimatedBytes;
         }
+        return false;
+    }
+
+    private static File temp(File directory, String id, long version) {
+        return new File(directory, id + "." + version + ".tmp");
+    }
+
+    /** Writes one version, trying a few times: on Windows a virus scanner or a backup may hold the file for a moment. */
+    static boolean write(File directory, String id, long version, String owner, VaultItemStore.Snapshot contents) {
+        IOException last = null;
+        for (int attempt = 0; attempt < TRIES; attempt++) {
+            if (attempt > 0) {
+                pause(attempt);
+            }
+            try {
+                writeOnce(directory, id, version, owner, contents);
+                return true;
+            } catch (IOException e) {
+                last = e;
+            }
+        }
+        VaultContentWriter.failed(id, last);
+        return false;
+    }
+
+    private static void pause(int attempt) {
+        try {
+            Thread.sleep(10L * attempt);
+        } catch (InterruptedException e) {
+            Thread.currentThread()
+                .interrupt();
+        }
+    }
+
+    private static void writeOnce(File directory, String id, long version, String owner,
+        VaultItemStore.Snapshot contents) throws IOException {
         if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
-            return false;
+            throw new IOException("no folder " + directory);
         }
-        File main = mainFile(directory, id);
-        File backup = backupFile(directory, id);
-        File temp = new File(directory, id + ".dat.tmp");
+        File target = file(directory, id, version);
+        if (target.exists()) {
+            throw new IOException("exists already: " + target);
+        }
+        File temp = temp(directory, id, version);
+        NBTTagCompound root = new NBTTagCompound();
+        root.setTag("store", contents.toTag());
+        try (FileOutputStream file = new FileOutputStream(temp)) {
+            DataOutputStream out = new DataOutputStream(new BufferedOutputStream(file, 1 << 16));
+            out.writeInt(MAGIC);
+            out.writeInt(FORMAT);
+            out.writeUTF(owner);
+            out.writeUTF(id);
+            out.writeLong(version);
+            GZIPOutputStream packed = new GZIPOutputStream(out, 1 << 14);
+            DataOutputStream body = new DataOutputStream(new BufferedOutputStream(packed, 1 << 16));
+            CompressedStreamTools.write(root, body);
+            body.flush();
+            packed.finish();
+            out.flush();
+            file.getFD()
+                .sync();
+        }
         try {
-            NBTTagCompound root = new NBTTagCompound();
-            root.setInteger("format", FORMAT);
-            root.setString("id", id);
-            root.setLong("version", version);
-            root.setTag("store", store);
-            byte[] bytes = CompressedStreamTools.compress(root);
-            if (bytes == null || bytes.length == 0) {
-                return false;
-            }
-            FileOutputStream out = new FileOutputStream(temp);
-            try {
-                out.write(bytes);
-                out.flush();
-                try {
-                    out.getFD()
-                        .sync();
-                } catch (IOException ignored) {
-                    // Best effort on file systems that do not expose fsync.
-                }
-            } finally {
-                out.close();
-            }
-            if (main.exists() && main.length() > 0L) {
-                Files.move(main.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            }
-            try {
-                Files.move(
-                    temp.toPath(),
-                    main.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException unsupported) {
-                Files.move(temp.toPath(), main.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            }
-            return true;
-        } catch (Throwable ignored) {
-            return false;
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException unsupported) {
+            Files.move(temp.toPath(), target.toPath());
         }
     }
 
-    static Loaded load(File directory, String id) {
-        return load(directory, id, -1L);
+    /** Marks a version that somebody else than the chunk of its vault refers to from now on. */
+    static void keep(File directory, String id, long version) {
+        File mark = keepFile(directory, id, version);
+        try {
+            if (directory.isDirectory() || directory.mkdirs()) {
+                mark.createNewFile();
+            }
+        } catch (IOException e) {
+            VaultContentWriter.failed(id, e);
+        }
+    }
+
+    /** The item that carried this version was placed; the clean-up may look at the file a long time after. */
+    static void used(File directory, String id, long version) {
+        File mark = keepFile(directory, id, version);
+        try {
+            Files.write(mark.toPath(), new byte[] { 1 });
+        } catch (IOException e) {
+            // Then the file simply stays.
+        }
     }
 
     /**
-     * Loads the newest valid copy. If the chunk being loaded carries a version (the last save
-     * that committed its chunk tag) and the main file is newer than that version, the matching
-     * backup is used instead: this is the crash window between replacing the file and committing
-     * the chunk, where the chunk on disk still describes the previous state. A valid newer main
-     * is left untouched in that case.
+     * Reads exactly the version asked for. Only when that file is gone or broken the nearest older one is taken, then
+     * the nearest newer one, and {@link Loaded#recovered} says so: this may never happen silently.
      */
-    static Loaded load(File directory, String id, long expectedVersion) {
+    static Loaded load(File directory, String id, long version) {
         if (directory == null || id == null || id.isEmpty()) {
-            return new Loaded(null, false, true, -1L);
+            return new Loaded(null, false, false, -1L, null);
         }
-        File main = mainFile(directory, id);
-        File backup = backupFile(directory, id);
-        Valid mainValid = readValid(main);
-        Valid backupValid = readValid(backup);
-        if (mainValid != null) {
-            if (expectedVersion < 0L || mainValid.version <= expectedVersion) {
-                return new Loaded(mainValid.store, false, false, mainValid.version);
-            }
-            if (backupValid != null && backupValid.version <= expectedVersion) {
-                repairMain(backup, main);
-                return new Loaded(backupValid.store, true, false, backupValid.version);
-            }
-            return new Loaded(mainValid.store, false, false, mainValid.version);
-        }
-        if (backupValid != null) {
-            repairMain(backup, main);
-            return new Loaded(backupValid.store, true, false, backupValid.version);
-        }
-        return new Loaded(null, false, true, -1L);
-    }
-
-    private static final class Valid {
-
-        final NBTTagCompound store;
-        final long version;
-
-        Valid(NBTTagCompound store, long version) {
-            this.store = store;
-            this.version = version;
-        }
-    }
-
-    private static Valid readValid(File file) {
-        if (file == null || !file.isFile() || file.length() <= 0L) {
-            return null;
-        }
-        try (FileInputStream in = new FileInputStream(file)) {
-            NBTTagCompound root = CompressedStreamTools.readCompressed(in);
-            if (root == null || !root.hasKey("format", 3) || root.getInteger("format") != FORMAT) {
-                return null;
-            }
-            if (!root.hasKey("store", 10)) {
-                return null;
-            }
-            NBTTagCompound store = root.getCompoundTag("store");
-            if (store == null || !store.hasKey("entries", 9) && !store.hasKey("items", 9)) {
-                return null;
-            }
-            long version = root.hasKey("version", 4) ? root.getLong("version") : 0L;
-            return new Valid(store, version);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private static void repairMain(File backup, File main) {
         try {
-            Files.copy(backup.toPath(), main.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        } catch (Throwable ignored) {
-            // The backup itself remains the last good copy.
+            Loaded exact = version < 0L ? null : read(find(directory, id, version), version, false);
+            if (exact != null) {
+                return exact;
+            }
+            List<Long> others = new ArrayList<Long>();
+            collect(directory, id, others);
+            collect(new File(directory, OLD), id, others);
+            Collections.sort(others);
+            for (int i = others.size() - 1; i >= 0; i--) {
+                if (version < 0L || others.get(i) < version) {
+                    Loaded older = read(find(directory, id, others.get(i)), others.get(i), true);
+                    if (older != null) {
+                        return older;
+                    }
+                }
+            }
+            for (Long other : others) {
+                if (version >= 0L && other > version) {
+                    Loaded newer = read(find(directory, id, other), other, true);
+                    if (newer != null) {
+                        return newer;
+                    }
+                }
+            }
+            return first(directory, id, version);
+        } catch (BusyException e) {
+            return new Loaded(null, false, true, -1L, null);
         }
     }
 
-    /** Copies a valid store file to a new id; used when two vaults would otherwise share one file. */
-    static boolean copy(File directory, String fromId, String toId) {
-        if (directory == null || fromId == null || toId == null || fromId.equals(toId)) {
-            return false;
+    private static void collect(File directory, String id, List<Long> found) {
+        String[] names = directory.list();
+        if (names == null) {
+            return;
         }
-        Loaded loaded = load(directory, fromId);
-        if (loaded.store == null) {
-            return false;
+        for (String name : names) {
+            long version = versionOf(name, id);
+            if (version >= 0L) {
+                found.add(version);
+            }
         }
-        return write(directory, toId, loaded.store, loaded.version);
+    }
+
+    /** The file of a version, brought back when the clean-up had moved it away. */
+    private static File find(File directory, String id, long version) {
+        File file = file(directory, id, version);
+        if (!file.exists()) {
+            File old = file(new File(directory, OLD), id, version);
+            if (old.exists()) {
+                try {
+                    Files.move(old.toPath(), file.toPath());
+                } catch (IOException e) {
+                    return old;
+                }
+            }
+        }
+        return file;
+    }
+
+    private static DataInputStream open(File file) throws BusyException {
+        IOException last = null;
+        for (int attempt = 0; attempt < TRIES; attempt++) {
+            if (attempt > 0) {
+                pause(attempt);
+            }
+            try {
+                return new DataInputStream(new BufferedInputStream(new FileInputStream(file), 1 << 16));
+            } catch (IOException e) {
+                last = e;
+            }
+        }
+        throw new BusyException(last);
+    }
+
+    private static Loaded read(File file, long version, boolean recovered) throws BusyException {
+        if (!file.isFile()) {
+            return null;
+        }
+        try (DataInputStream in = open(file)) {
+            Header header = header(in);
+            if (header == null) {
+                return null;
+            }
+            GZIPInputStream packed = new GZIPInputStream(in, 1 << 14);
+            DataInputStream body = new DataInputStream(new BufferedInputStream(packed, 1 << 16));
+            NBTTagCompound root = CompressedStreamTools.read(body);
+            while (body.read() >= 0) {
+                // The check sum stands at the very end.
+            }
+            return root.hasKey("store", 10)
+                ? new Loaded(root.getCompoundTag("store"), recovered, false, version, header.owner)
+                : null;
+        } catch (BusyException e) {
+            throw e;
+        } catch (IOException broken) {
+            return null;
+        } catch (RuntimeException broken) {
+            return null;
+        } catch (LinkageError broken) {
+            // The game wraps a broken tag into a crash report, which cannot be made everywhere.
+            return null;
+        }
+    }
+
+    private static Header header(DataInputStream in) throws IOException {
+        if (in.readInt() != MAGIC || in.readInt() != FORMAT) {
+            return null;
+        }
+        return new Header(in.readUTF(), in.readUTF(), in.readLong());
+    }
+
+    /** Whom a file belongs to, without reading its contents; null when that cannot be said. */
+    static Header header(File file) {
+        try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
+            return header(in);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Files of the first format, {@code <id>.dat} with the version before it as {@code .bak}. */
+    private static Loaded first(File directory, String id, long version) throws BusyException {
+        Loaded best = null;
+        for (String ending : new String[] { ".dat", ".dat.bak" }) {
+            File file = new File(directory, id + ending);
+            if (!file.isFile()) {
+                continue;
+            }
+            try (DataInputStream in = open(file)) {
+                NBTTagCompound root = CompressedStreamTools.readCompressed(in);
+                long found = root.getLong("version");
+                if (root.getInteger("format") != 1 || !root.hasKey("store", 10)) {
+                    continue;
+                }
+                if (version < 0L || found == version) {
+                    return new Loaded(root.getCompoundTag("store"), false, false, found, null);
+                }
+                if (best == null || found < version && (best.version > version || found > best.version)) {
+                    best = new Loaded(root.getCompoundTag("store"), true, false, found, null);
+                }
+            } catch (BusyException e) {
+                throw e;
+            } catch (IOException broken) {
+                continue;
+            } catch (RuntimeException broken) {
+                continue;
+            }
+        }
+        return best == null ? new Loaded(null, false, false, -1L, null) : best;
     }
 }

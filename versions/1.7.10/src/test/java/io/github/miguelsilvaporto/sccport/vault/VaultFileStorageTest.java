@@ -39,12 +39,26 @@ class VaultFileStorageTest {
 
     @BeforeEach
     void resetClaims() {
+        VaultContentWriter.forget();
         VaultContentClaims.clear();
     }
 
     private File worldDirectory() {
         return temp.resolve("world")
             .toFile();
+    }
+
+    private static File fileOf(File world, TileEntityItemVault vault) {
+        return VaultContentFiles
+            .file(new File(world, VaultContentFiles.DIRECTORY), vault.contentId(), vault.savedVersion());
+    }
+
+    private static int files(File world) {
+        int files = 0;
+        for (String name : new File(world, VaultContentFiles.DIRECTORY).list()) {
+            files += name.endsWith(".dat") ? 1 : 0;
+        }
+        return files;
     }
 
     private static ItemStack keyStack(Item item, int index) {
@@ -88,13 +102,13 @@ class VaultFileStorageTest {
         assertTrue(tag.hasKey("storeId", 8));
         String id = vault.contentId();
         assertNotNull(id);
-        File main = new File(new File(dir, VaultContentFiles.DIRECTORY), id + ".dat");
+        File main = fileOf(dir, vault);
         assertTrue(main.isFile() && main.length() > 0L);
         long size = main.length();
 
-        // Saving an unchanged vault must not write the file again (no backup would be created).
+        // Saving an unchanged vault must not write a file again.
         vault.writeToNBT(new NBTTagCompound());
-        assertFalse(new File(main.getPath() + ".bak").exists(), "unchanged vault rewrote its file");
+        assertEquals(1, files(dir), "unchanged vault wrote another file");
         assertEquals(size, main.length());
 
         // Simulated restart with the same world directory: the chunk carries only the reference.
@@ -137,7 +151,7 @@ class VaultFileStorageTest {
                 .types());
         assertFalse(migrated.damaged());
         assertNotNull(migrated.contentId());
-        File main = new File(new File(dir, VaultContentFiles.DIRECTORY), migrated.contentId() + ".dat");
+        File main = fileOf(dir, migrated);
         assertTrue(main.isFile());
 
         NBTTagCompound nextChunk = new NBTTagCompound();
@@ -160,7 +174,7 @@ class VaultFileStorageTest {
         fillLarge(vault);
         NBTTagCompound tag = new NBTTagCompound();
         vault.writeToNBT(tag);
-        File main = new File(new File(dir, VaultContentFiles.DIRECTORY), vault.contentId() + ".dat");
+        File main = fileOf(dir, vault);
         byte[] whole = Files.readAllBytes(main.toPath());
         byte[] cut = Arrays.copyOf(whole, Math.max(1, whole.length / 2));
         Files.write(main.toPath(), cut);
@@ -196,23 +210,23 @@ class VaultFileStorageTest {
         }
         NBTTagCompound first = new NBTTagCompound();
         vault.writeToNBT(first);
-        String id = vault.contentId();
-        File folder = new File(dir, VaultContentFiles.DIRECTORY);
-        File main = new File(folder, id + ".dat");
-        File backup = new File(folder, id + ".dat.bak");
-        assertTrue(main.isFile());
-        assertFalse(backup.exists());
+        File backup = fileOf(dir, vault);
+        assertTrue(backup.isFile());
 
-        // Save a second version: the first good file becomes the backup.
+        // Save a second version: the first good file stays beside it.
         vault.insertKey(ItemKey.of(keyStack(item, 999)), 5L, false);
-        vault.writeToNBT(new NBTTagCompound());
+        NBTTagCompound second = new NBTTagCompound();
+        vault.writeToNBT(second);
+        File main = fileOf(dir, vault);
+        assertTrue(main.isFile());
+        assertNotEquals(main, backup);
         assertTrue(backup.isFile());
         long firstCount = LARGE * 2L;
 
-        // Crash between moving the old main to backup and moving the new temp file into place:
-        // the main file is gone, the backup and a partial temp file remain.
+        // Crash before the new temp file was moved into place: only the version before and a
+        // partial temp file remain.
         Files.delete(main.toPath());
-        Files.write(new File(folder, id + ".dat.tmp").toPath(), new byte[] { 1, 2, 3, 4 });
+        Files.write(new File(main.getPath().replace(".dat", ".tmp")).toPath(), new byte[] { 1, 2, 3, 4 });
 
         VaultBlockWorld crashedWorld = VaultBlockWorld.create(dir);
         TileEntityItemVault recovered = place(crashedWorld, 0, 0, 0);
@@ -220,9 +234,16 @@ class VaultFileStorageTest {
         assertFalse(recovered.damaged());
         assertEquals(firstCount, recovered.stored(), "last good copy holds the previous saved content");
         assertEquals(2L, recovered.countOf(ItemKey.of(keyStack(item, 7))));
-        // The good backup is copied back to main on recovery, so the next save keeps a good backup.
-        assertTrue(main.isFile() && main.length() > 0L);
         assertTrue(backup.isFile());
+
+        // A world that refers to the version that is gone gets the nearest older one, and not silently.
+        VaultContentFiles.Loaded nearest = VaultContentFiles.load(
+            new File(dir, VaultContentFiles.DIRECTORY),
+            second.getString("storeId"),
+            second.getLong("storeVersion"));
+        assertNotNull(nearest.store);
+        assertTrue(nearest.recovered);
+        assertEquals(first.getLong("storeVersion"), nearest.version);
     }
 
     @Test
@@ -240,8 +261,8 @@ class VaultFileStorageTest {
         String id = vault.contentId();
         assertTrue(committed.getLong("storeVersion") > 0L);
 
-        // The next save replaces the external file and moves the old one to .bak, but the crash
-        // happens before the chunk with the new version reaches the region file.
+        // The next save writes another file, but the crash happens before the chunk with the new
+        // version reaches the region file.
         vault.insertKey(ItemKey.of(keyStack(item, 999)), 5L, false);
         long newerStored = vault.stored();
         NBTTagCompound newer = new NBTTagCompound();
@@ -258,9 +279,8 @@ class VaultFileStorageTest {
         assertEquals(id, fresh.contentId());
         fresh.invalidate();
 
-        // The chunk on disk still carries the older version; loading must use the matching backup,
-        // not the newer main file that belongs to a chunk save that never committed. The uncommitted
-        // newer file is rolled back to the backup just like an uncommitted chest save.
+        // The chunk on disk still carries the older version; loading must use the matching file,
+        // not the newer one that belongs to a chunk save that never committed.
         VaultBlockWorld oldChunkWorld = VaultBlockWorld.create(dir);
         TileEntityItemVault recovered = place(oldChunkWorld, 0, 0, 0);
         recovered.readFromNBT((NBTTagCompound) committed.copy());
@@ -268,8 +288,12 @@ class VaultFileStorageTest {
         assertEquals(committedStored, recovered.stored());
         assertEquals(id, recovered.contentId());
         File folder = new File(dir, VaultContentFiles.DIRECTORY);
-        assertTrue(new File(folder, id + ".dat").isFile());
-        assertTrue(new File(folder, id + ".dat.bak").isFile());
+        assertTrue(
+            VaultContentFiles.file(folder, id, committed.getLong("storeVersion"))
+                .isFile());
+        assertTrue(
+            VaultContentFiles.file(folder, id, newer.getLong("storeVersion"))
+                .isFile());
     }
 
     @Test
@@ -288,11 +312,14 @@ class VaultFileStorageTest {
         second.readFromNBT((NBTTagCompound) tag.copy());
         assertFalse(second.damaged());
         assertNotEquals(firstId, second.contentId());
+        NBTTagCompound secondTag = new NBTTagCompound();
+        second.writeToNBT(secondTag);
+        assertNotNull(second.contentId());
+        assertNotEquals(firstId, secondTag.getString("storeId"));
         assertEquals(first.stored(), second.stored());
         assertEquals(2L, second.countOf(ItemKey.of(stacks.get(100))));
-        File folder = new File(dir, VaultContentFiles.DIRECTORY);
-        assertTrue(new File(folder, first.contentId() + ".dat").isFile());
-        assertTrue(new File(folder, second.contentId() + ".dat").isFile());
+        assertTrue(fileOf(dir, first).isFile());
+        assertTrue(fileOf(dir, second).isFile());
 
         // Changing one vault must never change the other's file.
         first.insertKey(ItemKey.of(keyStack(VaultTestSupport.item(64), 5000)), 9L, false);
@@ -314,13 +341,15 @@ class VaultFileStorageTest {
     }
 
     @Test
-    void breakingAndPlacingAgainFollowsTheSameFile() {
+    void breakingAndPlacingAgainTakesAnOwnFileAndLeavesTheOldOne() throws Exception {
         File dir = worldDirectory();
         VaultBlockWorld world = VaultBlockWorld.create(dir);
         TileEntityItemVault vault = place(world, 0, 0, 0);
         List<ItemStack> stacks = fillLarge(vault);
         vault.writeToNBT(new NBTTagCompound());
         String id = vault.contentId();
+        File old = fileOf(dir, vault);
+        byte[] before = Files.readAllBytes(old.toPath());
         BlockVaultStorage block = VaultStorage.block(VaultKind.ITEM, StorageTier.RED_DWARF);
         List<ItemStack> drops = VaultStorage.dropStacks(block, vault);
         assertEquals(1, drops.size(), "an external store drops one reference item, not hundreds of pieces");
@@ -331,20 +360,13 @@ class VaultFileStorageTest {
         TileEntityItemVault placed = place(world, 3, 0, 0);
         assertTrue(VaultStorage.applyItemStore(drop, placed));
         assertFalse(placed.damaged());
-        assertEquals(id, placed.contentId(), "the same file follows the broken and placed block");
         assertEquals(LARGE * 2L, placed.stored());
         assertEquals(2L, placed.countOf(ItemKey.of(stacks.get(222))));
-        File main = new File(new File(dir, VaultContentFiles.DIRECTORY), id + ".dat");
-        assertTrue(main.isFile());
-        File[] files = new File(dir, VaultContentFiles.DIRECTORY).listFiles();
-        assertNotNull(files);
-        int vaults = 0;
-        for (File file : files) {
-            if (file.getName()
-                .endsWith(".dat")) {
-                vaults++;
-            }
-        }
-        assertEquals(1, vaults);
+        assertEquals(1, files(dir), "breaking and placing alone writes nothing");
+        placed.insertKey(ItemKey.of(keyStack(VaultTestSupport.item(64), 1)), 5L, false);
+        placed.writeToNBT(new NBTTagCompound());
+        assertNotEquals(id, placed.contentId(), "the item may still exist, or exist again after a crash");
+        assertEquals(2, files(dir));
+        assertTrue(Arrays.equals(before, Files.readAllBytes(old.toPath())));
     }
 }

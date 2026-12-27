@@ -184,6 +184,7 @@ final class VaultSavedGame {
         worlds.clear();
         loaders.clear();
         RegionFileCache.clearRegionFileReferences();
+        VaultContentWriter.forget();
         VaultContentClaims.clear();
     }
 
