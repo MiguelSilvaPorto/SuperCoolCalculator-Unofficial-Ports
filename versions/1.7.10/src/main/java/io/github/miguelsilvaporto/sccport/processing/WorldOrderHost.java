@@ -11,9 +11,13 @@ import java.util.List;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
 
 /** Live world implementation of {@link ProcessingOrderHost}. */
 public final class WorldOrderHost implements ProcessingOrderHost {
@@ -62,6 +66,43 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     @Override
     public ItemStore storage() {
         return view();
+    }
+
+    @Override
+    public FluidStore fluids() {
+        NetworkView current = view();
+        if (current == null) {
+            return FluidStore.empty();
+        }
+        final NetworkFluids tanks = new NetworkFluids(current);
+        return new FluidStore() {
+
+            @Override
+            public long getAmount(FluidKey fluid) {
+                if (fluid == null) {
+                    return 0L;
+                }
+                Long amount = tanks.list()
+                    .get(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()));
+                return amount == null ? 0L : amount.longValue();
+            }
+
+            @Override
+            public long drain(FluidKey fluid, long amount, boolean simulate) {
+                if (fluid == null || amount <= 0L) {
+                    return 0L;
+                }
+                return tanks.drain(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()), amount, simulate);
+            }
+
+            @Override
+            public long fill(FluidKey fluid, long amount, boolean simulate) {
+                if (fluid == null || amount <= 0L) {
+                    return 0L;
+                }
+                return tanks.fill(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()), amount, simulate);
+            }
+        };
     }
 
     @Override

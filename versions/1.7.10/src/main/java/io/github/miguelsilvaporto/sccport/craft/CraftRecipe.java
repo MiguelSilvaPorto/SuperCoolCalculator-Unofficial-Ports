@@ -25,29 +25,53 @@ public final class CraftRecipe {
     private final List<Ingredient> tools;
     private final List<ItemStack> leftovers;
     private final String machineType;
+    private final Map<FluidKey, Long> fluidInputs;
+    private final Map<FluidKey, Long> fluidOutputs;
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients) {
-        this(output, ingredients, null, null, null);
+        this(output, ingredients, null, null, null, null, null);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers) {
-        this(output, ingredients, storedLeftovers, null, null);
+        this(output, ingredients, storedLeftovers, null, null, null, null);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
-        String machineType, List<Ingredient> tools) {
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs) {
+        this(output, ingredients, storedLeftovers, machineType, tools, fluidInputs, null);
+    }
+
+    private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs) {
         if (!ToolLogic.isValid(output)) {
             throw new IllegalArgumentException("recipe output must be a non-empty item stack");
         }
-        if (ingredients == null || ingredients.isEmpty()) {
+        Map<FluidKey, Long> fluidCopy = new LinkedHashMap<FluidKey, Long>();
+        if (fluidInputs != null) {
+            for (Map.Entry<FluidKey, Long> entry : fluidInputs.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue()
+                        .longValue() <= 0L) {
+                    continue;
+                }
+                fluidCopy.put(
+                    entry.getKey(),
+                    Long.valueOf(
+                        entry.getValue()
+                            .longValue()));
+            }
+        }
+        if ((ingredients == null || ingredients.isEmpty()) && fluidCopy.isEmpty()) {
             throw new IllegalArgumentException("recipe needs at least one ingredient");
         }
-        List<Ingredient> ingredientCopies = new ArrayList<Ingredient>(ingredients.size());
-        for (Ingredient ingredient : ingredients) {
-            if (ingredient == null) {
-                throw new IllegalArgumentException("recipe ingredient must not be null");
+        List<Ingredient> ingredientCopies = new ArrayList<Ingredient>();
+        if (ingredients != null) {
+            for (Ingredient ingredient : ingredients) {
+                if (ingredient == null) {
+                    throw new IllegalArgumentException("recipe ingredient must not be null");
+                }
+                ingredientCopies.add(ingredient);
             }
-            ingredientCopies.add(ingredient);
         }
         List<Ingredient> toolCopies = new ArrayList<Ingredient>();
         if (tools != null) {
@@ -61,6 +85,23 @@ public final class CraftRecipe {
         this.output = output.copy();
         this.ingredients = Collections.unmodifiableList(ingredientCopies);
         this.tools = Collections.unmodifiableList(toolCopies);
+        this.fluidInputs = Collections.unmodifiableMap(fluidCopy);
+        Map<FluidKey, Long> fluidOutputCopy = new LinkedHashMap<FluidKey, Long>();
+        if (fluidOutputs != null) {
+            for (Map.Entry<FluidKey, Long> entry : fluidOutputs.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue()
+                        .longValue() <= 0L) {
+                    continue;
+                }
+                fluidOutputCopy.put(
+                    entry.getKey(),
+                    Long.valueOf(
+                        entry.getValue()
+                            .longValue()));
+            }
+        }
+        this.fluidOutputs = Collections.unmodifiableMap(fluidOutputCopy);
         this.machineType = machineType == null || machineType.trim()
             .isEmpty() ? null : machineType.trim();
         if (storedLeftovers == null) {
@@ -82,6 +123,23 @@ public final class CraftRecipe {
         return new CraftRecipe(output, ingredients, leftovers == null ? Collections.<ItemStack>emptyList() : leftovers);
     }
 
+    static CraftRecipe restoreMachine(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs) {
+        return restoreMachine(output, ingredients, leftovers, machineType, tools, fluidInputs, null);
+    }
+
+    static CraftRecipe restoreMachine(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs) {
+        return new CraftRecipe(
+            output,
+            ingredients,
+            leftovers == null ? Collections.<ItemStack>emptyList() : leftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs);
+    }
+
     public static CraftRecipe of(ItemStack output, Ingredient... ingredients) {
         return new CraftRecipe(output, Arrays.asList(ingredients));
     }
@@ -93,11 +151,23 @@ public final class CraftRecipe {
     /** Machine recipe (furnace, Inscriber, GT or taught machine) with kept tools. */
     public static CraftRecipe machine(ItemStack output, String machineType, List<Ingredient> tools,
         List<Ingredient> ingredients) {
+        return machine(output, machineType, tools, ingredients, null);
+    }
+
+    /** Machine recipe with fluid ingredients consumed once per run. */
+    public static CraftRecipe machine(ItemStack output, String machineType, List<Ingredient> tools,
+        List<Ingredient> ingredients, Map<FluidKey, Long> fluidInputs) {
+        return machine(output, machineType, tools, ingredients, fluidInputs, null);
+    }
+
+    /** Machine recipe with consumed fluid inputs and expected fluid outputs. */
+    public static CraftRecipe machine(ItemStack output, String machineType, List<Ingredient> tools,
+        List<Ingredient> ingredients, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs) {
         if (machineType == null || machineType.trim()
             .isEmpty()) {
             throw new IllegalArgumentException("machine type");
         }
-        return new CraftRecipe(output, ingredients, null, machineType, tools);
+        return new CraftRecipe(output, ingredients, null, machineType, tools, fluidInputs, fluidOutputs);
     }
 
     private static List<ItemStack> findLeftovers(List<Ingredient> ingredients) {
@@ -159,6 +229,16 @@ public final class CraftRecipe {
 
     public List<Ingredient> getIngredients() {
         return ingredients;
+    }
+
+    /** Fluid ingredients consumed per run (empty for table recipes). */
+    public Map<FluidKey, Long> getFluidInputs() {
+        return fluidInputs;
+    }
+
+    /** Fluid outputs produced per run, collected when present (empty for table recipes). */
+    public Map<FluidKey, Long> getFluidOutputs() {
+        return fluidOutputs;
     }
 
     /** Machine type of a machine recipe ({@link #isMachineRecipe()}); null for table recipes. */

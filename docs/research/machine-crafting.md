@@ -354,4 +354,35 @@ The fake-machine tests are deterministic and do not need to launch a Minecraft c
 - **Some 1.7.3 machine categories/rules were not explored exhaustively.** `RecipeRules`, `ViewerRecipeSource`, `ChanceReader` reflection, and custom recipe behavior were read at a high level. Any unlisted add-on API or recipe-viewer-specific rule may behave differently.
 - **Chance/parallel GT math.** `GTRecipe.mOutputChances`/`mFluidOutputChances` and `rollOutput` are confirmed. How exactly `ParallelHelper` applies chances and how parallel runs multiply byproducts was not fully traced; the port plan conservatively does not promise chance outputs at all.
 - **Player-facing details not checked in a real client.** Button layout labels, tooltip text, and exact mouse behaviour come from `ProcessorConfigScreen` and the English lang file. The server menu mapping was read, but no screen was opened; visual layout and any client-only inconsistencies are unverified.
-- **Recipe loading timing in 1.7.10.** Whether all GT `RecipeMap`s and `FurnaceRecipes` entries are final at the moment the first calculator scans (mod load order, late recipe additions) was not tested. The plan calls for re-validating recipes before feeding, but the exact reload trigger is left open (`GUESS`).
+- **Recipe loading timing in 1.7.10.** Whether all GT `RecipeMap`s and `FurnaceRecipes` entries
+  are final at the moment the first calculator scans (mod load order, late recipe additions) was
+  not tested. The plan calls for re-validating recipes before feeding, but the exact reload
+  trigger is left open (`GUESS`).
+
+## 1.7.10 port status (own-recipes worktree)
+
+- **GregTech single blocks and multiblocks**: a recipe index is built once per machine type off
+  the server thread (`MachineRecipeCatalog`, `MachineRecipeIndex`), and GT recipe conversion
+  reads deterministic item/fluid inputs, keeps shapes/moulds/programmed circuits as tools, and
+  records extra item outputs and expected fluid outputs with their chances where present. The
+  multiblock adapter (`GregTechMultiTarget`) reflects over `MTEMultiBlockBase` bus/hatch lists:
+  items go to input buses, fluids to input hatches, circuits to an input bus circuit slot
+  (controller slot fallback), outputs are read only from output buses/hatches, and progress
+  fields gate insertion/collection. A formed machine runs through the same engine rules as
+  single blocks.
+- **Refusals before consumption**: `MachineTarget.refusal(recipe)` checks controller presence,
+  formed state, enabled state, maintenance (when `hasMaintenanceChecks`), required buses and
+  hatches, energy hatch presence, and main item/fluid output room. Both the calculator window
+  and asynchronous order jobs surface `FAILED_IMPOSSIBLE` with the reason; an impossible setup
+  is failed before any storage/machine input moves. A structure that breaks while formed
+  salvages bus/hatch items, tools and fluids back to storage; a destroyed controller does not
+  pull from still-placed hatches/buses, avoiding duplication. Pending returned items/fluids and
+  placed-fluid/tool tracking survive engine NBT save/load and chunk reloads.
+- **Impossible/unsupported (documented in `processing-calculator.md` §6.1)**: no EU supply or
+  voltage-tier check (GT's own cables/energy hatches must power the machine), no cleanroom/low
+  gravity (`-100/-200/-300`) or alternative/chance fluid-input recipes, no fluid-only or
+  chance-only main-output recipe planning, no exact multi-output slot reservation, no input
+  separation/recipe locking against external AE2/players, and GT ME/stocking hatches are used
+  only through their normal `IInventory`/`IFluidHandler` interfaces. Real GT multiblock
+  structures and hatch transfer behavior were exercised with fake classes, not a running GTNH
+  world.

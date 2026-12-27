@@ -13,8 +13,12 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ObjectIntIdentityMap;
 import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.util.RegistrySimple;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidStack;
 
 import cpw.mods.fml.common.registry.RegistryDelegate;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
@@ -73,6 +77,46 @@ final class ProcessingTestSupport {
 
     static ItemStack stack(Item item, int count, int damage) {
         return new ItemStack(item, count, damage);
+    }
+
+    static FluidStack fluidStack(Fluid fluid, int amount) {
+        try {
+            java.lang.reflect.Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            unsafeField.setAccessible(true);
+            sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
+            FluidStack stack = (FluidStack) unsafe.allocateInstance(FluidStack.class);
+            java.lang.reflect.Field fluidField = FluidStack.class.getDeclaredField("fluid");
+            fluidField.setAccessible(true);
+            unsafe.putObject(stack, unsafe.objectFieldOffset(fluidField), fluid);
+            java.lang.reflect.Field amountField = FluidStack.class.getDeclaredField("amount");
+            amountField.setAccessible(true);
+            unsafe.putInt(stack, unsafe.objectFieldOffset(amountField), amount);
+            java.lang.reflect.Field delegateField = FluidStack.class.getDeclaredField("fluidDelegate");
+            delegateField.setAccessible(true);
+            unsafe.putObject(
+                stack,
+                unsafe.objectFieldOffset(delegateField),
+                new cpw.mods.fml.common.registry.RegistryDelegate<Fluid>() {
+
+                    @Override
+                    public Fluid get() {
+                        return fluid;
+                    }
+
+                    @Override
+                    public String name() {
+                        return fluid.getName();
+                    }
+
+                    @Override
+                    public Class<Fluid> type() {
+                        return Fluid.class;
+                    }
+                });
+            return stack;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static ItemStack tagged(ItemStack stack, String key, String value) {
@@ -157,6 +201,63 @@ final class ProcessingTestSupport {
         }
     }
 
+    static final class TestFluidStore implements FluidStore {
+
+        private final Map<FluidKey, Long> amounts = new LinkedHashMap<FluidKey, Long>();
+
+        TestFluidStore put(FluidKey key, long amount) {
+            if (key != null && amount > 0L) {
+                Long current = amounts.get(key);
+                amounts.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + amount));
+            }
+            return this;
+        }
+
+        long total() {
+            long total = 0L;
+            for (Long value : amounts.values()) {
+                total += value == null ? 0L : value.longValue();
+            }
+            return total;
+        }
+
+        @Override
+        public long getAmount(FluidKey fluid) {
+            Long value = amounts.get(fluid);
+            return value == null ? 0L : value.longValue();
+        }
+
+        @Override
+        public long drain(FluidKey fluid, long amount, boolean simulate) {
+            if (fluid == null || amount <= 0L) {
+                return 0L;
+            }
+            long have = getAmount(fluid);
+            long taken = Math.min(have, amount);
+            if (taken > 0L && !simulate) {
+                long left = have - taken;
+                if (left > 0L) {
+                    amounts.put(fluid, Long.valueOf(left));
+                } else {
+                    amounts.remove(fluid);
+                }
+            }
+            return taken;
+        }
+
+        @Override
+        public long fill(FluidKey fluid, long amount, boolean simulate) {
+            if (fluid == null || amount <= 0L) {
+                return 0L;
+            }
+            if (!simulate) {
+                Long current = amounts.get(fluid);
+                amounts.put(fluid, Long.valueOf((current == null ? 0L : current.longValue()) + amount));
+            }
+            return amount;
+        }
+    }
+
     /** Invented machine with distinct tool, input and output slots and a simple cook loop. */
     static final class FakeMachine implements MachineTarget {
 
@@ -176,6 +277,16 @@ final class ProcessingTestSupport {
         final Map<ItemKey, Integer> tools = new LinkedHashMap<ItemKey, Integer>();
         final Map<ItemKey, Integer> inputs = new LinkedHashMap<ItemKey, Integer>();
         final Map<ItemKey, Integer> outputs = new LinkedHashMap<ItemKey, Integer>();
+        final Map<FluidKey, Integer> fluids = new LinkedHashMap<FluidKey, Integer>();
+        final Map<FluidKey, Integer> outputFluids = new LinkedHashMap<FluidKey, Integer>();
+        boolean acceptFluids = true;
+        int fluidCapacity = 100000;
+        String refusal;
+        boolean hasFuelSlot;
+        boolean fuelRefuse;
+        int fuelCapacity = 64;
+        ItemKey fuelKey;
+        int fuelCount;
         final List<String> events = new ArrayList<String>();
         TaughtRecipe activeRecipe;
         ItemKey extraOutputKey;
@@ -233,6 +344,12 @@ final class ProcessingTestSupport {
                     return false;
                 }
             }
+            for (RecipeFluid fluid : activeRecipe.fluidIngredients()) {
+                Integer have = fluids.get(fluid.fluid());
+                if (have == null || have.intValue() < fluid.amount()) {
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -245,6 +362,12 @@ final class ProcessingTestSupport {
                     entry.getKey(),
                     entry.getValue()
                         .intValue());
+            }
+            for (RecipeFluid fluid : activeRecipe.fluidIngredients()) {
+                removeFluid(fluid.fluid(), fluid.amount());
+            }
+            for (RecipeFluid fluid : activeRecipe.fluidOutputs()) {
+                addFluid(outputFluids, fluid.fluid(), fluid.amount());
             }
             add(outputs, activeRecipe.output(), activeRecipe.outputCount());
             if (extraOutputKey != null && extraOutputCount > 0) {
@@ -269,6 +392,26 @@ final class ProcessingTestSupport {
                 map.put(key, Integer.valueOf(have - taken));
             } else {
                 map.remove(key);
+            }
+            return taken;
+        }
+
+        private static void addFluid(Map<FluidKey, Integer> map, FluidKey key, int amount) {
+            if (key == null || amount <= 0) {
+                return;
+            }
+            Integer current = map.get(key);
+            map.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + amount));
+        }
+
+        private int removeFluid(FluidKey key, int amount) {
+            Integer current = fluids.get(key);
+            int have = current == null ? 0 : current.intValue();
+            int taken = Math.min(have, amount);
+            if (have - taken > 0) {
+                fluids.put(key, Integer.valueOf(have - taken));
+            } else {
+                fluids.remove(key);
             }
             return taken;
         }
@@ -421,6 +564,124 @@ final class ProcessingTestSupport {
                 return 0;
             }
             return remove(outputs, key, count);
+        }
+
+        @Override
+        public boolean acceptsFluids() {
+            return acceptFluids;
+        }
+
+        @Override
+        public int countFluid(FluidKey key) {
+            Integer count = fluids.get(key);
+            return count == null ? 0 : count.intValue();
+        }
+
+        @Override
+        public int insertFluid(FluidKey key, int amount) {
+            if (!available || !acceptFluids || amount <= 0) {
+                return 0;
+            }
+            int total = 0;
+            for (Integer value : fluids.values()) {
+                total += value == null ? 0 : value.intValue();
+            }
+            int room = Math.max(0, fluidCapacity - total);
+            int accepted = Math.min(amount, room);
+            if (accepted > 0) {
+                Integer current = fluids.get(key);
+                fluids.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + accepted));
+            }
+            return accepted;
+        }
+
+        @Override
+        public int takeFluid(FluidKey key, int amount) {
+            if (amount <= 0 || (!available && !keepContentsWhenGone)) {
+                return 0;
+            }
+            return removeFluid(key, amount);
+        }
+
+        @Override
+        public String refusal(TaughtRecipe recipe) {
+            return refusal;
+        }
+
+        @Override
+        public Map<FluidKey, Integer> outputFluids() {
+            Map<FluidKey, Integer> copy = new LinkedHashMap<FluidKey, Integer>();
+            for (Map.Entry<FluidKey, Integer> entry : outputFluids.entrySet()) {
+                if (entry.getValue() != null && entry.getValue()
+                    .intValue() > 0) {
+                    copy.put(entry.getKey(), entry.getValue());
+                }
+            }
+            return copy;
+        }
+
+        @Override
+        public int takeOutputFluid(FluidKey key, int amount) {
+            if (key == null || amount <= 0) {
+                return 0;
+            }
+            Integer current = outputFluids.get(key);
+            int have = current == null ? 0 : current.intValue();
+            int taken = Math.min(amount, have);
+            if (taken > 0) {
+                if (have - taken > 0) {
+                    outputFluids.put(key, Integer.valueOf(have - taken));
+                } else {
+                    outputFluids.remove(key);
+                }
+            }
+            return taken;
+        }
+
+        @Override
+        public Map<FluidKey, Integer> inputFluids() {
+            Map<FluidKey, Integer> copy = new LinkedHashMap<FluidKey, Integer>();
+            for (Map.Entry<FluidKey, Integer> entry : fluids.entrySet()) {
+                if (entry.getValue() != null && entry.getValue()
+                    .intValue() > 0) {
+                    copy.put(entry.getKey(), entry.getValue());
+                }
+            }
+            return copy;
+        }
+
+        @Override
+        public boolean hasFuelSlot() {
+            return hasFuelSlot;
+        }
+
+        @Override
+        public int countFuelItems() {
+            return fuelCount;
+        }
+
+        @Override
+        public boolean acceptsFuelItem(ItemKey key) {
+            if (!hasFuelSlot || fuelRefuse || key == null) {
+                return false;
+            }
+            return fuelKey == null || fuelKey.equals(key);
+        }
+
+        @Override
+        public int insertFuelItem(ItemKey key, int count) {
+            if (count <= 0 || !acceptsFuelItem(key)) {
+                return 0;
+            }
+            int room = Math.max(0, fuelCapacity - fuelCount);
+            int accepted = Math.min(count, room);
+            if (accepted > 0) {
+                if (fuelKey == null) {
+                    fuelKey = key;
+                }
+                fuelCount += accepted;
+            }
+            return accepted;
         }
 
         @Override

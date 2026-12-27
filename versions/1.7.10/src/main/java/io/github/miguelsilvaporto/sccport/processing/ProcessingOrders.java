@@ -116,11 +116,13 @@ public final class ProcessingOrders {
     public static void serverStarted() {
         gateChecked = false;
         hasWork = true;
+        MachineRecipeCatalog.clear();
     }
 
     public static void serverStopping() {
         gateChecked = false;
         hasWork = false;
+        MachineRecipeCatalog.clear();
     }
 
     /** Ticks every job of a world without blocking; returns the number of active jobs. */

@@ -179,7 +179,11 @@ public final class ProcessingOrderJob {
                     step.recipe.machineType(),
                     step.recipe.output(),
                     step.recipe.outputCount(),
-                    real);
+                    real,
+                    step.recipe.fluidIngredients(),
+                    step.recipe.byproducts(),
+                    step.recipe.fluidOutputs(),
+                    step.recipe.reversed());
                 parts.add(
                     new Step(
                         true,
@@ -549,6 +553,7 @@ public final class ProcessingOrderJob {
         if (host == null) {
             return;
         }
+        engine.setFluidStore(host.fluids());
         if (state == State.RETURNING) {
             flush(host);
             return;

@@ -13,6 +13,7 @@ import java.util.Map;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -43,14 +44,25 @@ public final class MachineRecipes {
                             .toStack(1)));
             }
         }
-        if (ingredients.isEmpty()) {
+        java.util.Map<FluidKey, Long> fluids = new LinkedHashMap<FluidKey, Long>();
+        for (RecipeFluid fluid : recipe.fluidIngredients()) {
+            Long current = fluids.get(fluid.fluid());
+            fluids.put(fluid.fluid(), Long.valueOf((current == null ? 0L : current.longValue()) + fluid.amount()));
+        }
+        if (ingredients.isEmpty() && fluids.isEmpty()) {
             return null;
+        }
+        java.util.Map<FluidKey, Long> fluidOutputs = new LinkedHashMap<FluidKey, Long>();
+        for (RecipeFluid fluid : recipe.fluidOutputs()) {
+            Long current = fluidOutputs.get(fluid.fluid());
+            fluidOutputs
+                .put(fluid.fluid(), Long.valueOf((current == null ? 0L : current.longValue()) + fluid.amount()));
         }
         String machineType = recipe.machineType() == null || recipe.machineType()
             .isEmpty() ? TaughtRecipe.ANY_MACHINE : recipe.machineType();
         ItemStack output = recipe.output()
             .toStack(Math.max(1, recipe.outputCount()));
-        return CraftRecipe.machine(output, machineType, tools, ingredients);
+        return CraftRecipe.machine(output, machineType, tools, ingredients, fluids, fluidOutputs);
     }
 
     /**
@@ -97,8 +109,32 @@ public final class MachineRecipes {
                 list.add(RecipeIngredient.tool(key));
             }
         }
-        if (list.isEmpty()) {
+        List<RecipeFluid> fluids = new ArrayList<RecipeFluid>();
+        for (java.util.Map.Entry<FluidKey, Long> entry : recipe.getFluidInputs()
+            .entrySet()) {
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            while (amount > 0L) {
+                int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
+                fluids.add(new RecipeFluid(entry.getKey(), chunk));
+                amount -= chunk;
+            }
+        }
+        if (list.isEmpty() && fluids.isEmpty()) {
             return null;
+        }
+        List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
+        for (java.util.Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
+            .entrySet()) {
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            while (amount > 0L) {
+                int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
+                fluidOutputs.add(new RecipeFluid(entry.getKey(), chunk));
+                amount -= chunk;
+            }
         }
         ItemStack output = recipe.getOutput();
         ItemKey outputKey = ItemKey.of(output);
@@ -106,7 +142,16 @@ public final class MachineRecipes {
             return null;
         }
         String id = "machine:" + recipe.getMachineType() + ":" + outputKey;
-        return new TaughtRecipe(id, recipe.getMachineType(), outputKey, output.stackSize, list);
+        return new TaughtRecipe(
+            id,
+            recipe.getMachineType(),
+            outputKey,
+            output.stackSize,
+            list,
+            fluids,
+            null,
+            fluidOutputs,
+            false);
     }
 
 }

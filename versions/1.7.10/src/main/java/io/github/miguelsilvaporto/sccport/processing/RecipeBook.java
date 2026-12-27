@@ -10,8 +10,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 
@@ -29,6 +27,8 @@ public final class RecipeBook {
     private static final int NBT_VERSION = 1;
 
     private final TaughtRecipe[] slots = new TaughtRecipe[MAX_SLOTS];
+    /** Raw entries whose item or fluid could not be resolved, kept so a removed mod never loses them. */
+    private final NBTTagCompound[] pending = new NBTTagCompound[MAX_SLOTS];
 
     public static int slotsFor(SccTier tier) {
         SccTier value = tier == null ? SccTier.BASIC : tier;
@@ -39,21 +39,74 @@ public final class RecipeBook {
         return slot >= 0 && slot < MAX_SLOTS ? slots[slot] : null;
     }
 
+    /** True when a slot holds a raw recipe waiting for a mod that is not installed now. */
+    public boolean isPending(int slot) {
+        return slot >= 0 && slot < MAX_SLOTS && pending[slot] != null;
+    }
+
+    public int pendingCount() {
+        int count = 0;
+        for (NBTTagCompound tag : pending) {
+            if (tag != null) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Raw NBT of an unresolved recipe in this slot, or null. */
+    public NBTTagCompound pendingTag(int slot) {
+        return slot >= 0 && slot < MAX_SLOTS && pending[slot] != null ? (NBTTagCompound) pending[slot].copy() : null;
+    }
+
     /** Stores a recipe only in a slot that belongs to this tier. */
     public boolean set(SccTier tier, int slot, TaughtRecipe recipe) {
         if (slot < 0 || slot >= slotsFor(tier)) {
             return false;
         }
         slots[slot] = recipe;
+        pending[slot] = null;
+        return true;
+    }
+
+    /** Stores a recipe from storage even when its slot is above the current tier. */
+    public boolean setStored(int slot, TaughtRecipe recipe) {
+        if (slot < 0 || slot >= MAX_SLOTS) {
+            return false;
+        }
+        slots[slot] = recipe;
+        pending[slot] = null;
         return true;
     }
 
     public boolean remove(SccTier tier, int slot) {
-        if (slot < 0 || slot >= slotsFor(tier) || slots[slot] == null) {
+        if (slot < 0 || slot >= slotsFor(tier) || (slots[slot] == null && pending[slot] == null)) {
             return false;
         }
         slots[slot] = null;
+        pending[slot] = null;
         return true;
+    }
+
+    /** True when at least one visible recipe can be used by the planner. */
+    public boolean hasUsable(SccTier tier) {
+        for (TaughtRecipe recipe : all(tier)) {
+            if (recipe != null && recipe.usable()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** First free slot of this tier, or -1 when all are in use. */
+    public int firstFreeSlot(SccTier tier) {
+        int limit = slotsFor(tier);
+        for (int slot = 0; slot < limit; slot++) {
+            if (slots[slot] == null && pending[slot] == null) {
+                return slot;
+            }
+        }
+        return -1;
     }
 
     /** Every visible recipe in slot order for this tier. */
@@ -117,6 +170,7 @@ public final class RecipeBook {
     public void clear() {
         for (int i = 0; i < MAX_SLOTS; i++) {
             slots[i] = null;
+            pending[i] = null;
         }
     }
 
@@ -131,25 +185,16 @@ public final class RecipeBook {
         NBTTagList list = new NBTTagList();
         for (int slot = 0; slot < MAX_SLOTS; slot++) {
             TaughtRecipe recipe = slots[slot];
-            if (recipe == null) {
+            NBTTagCompound source = recipe != null ? RecipeNbt.writeRecipe(recipe)
+                : (pending[slot] != null ? pending[slot] : null);
+            if (source == null) {
                 continue;
             }
-            NBTTagCompound tag = new NBTTagCompound();
+            NBTTagCompound tag = (NBTTagCompound) source.copy();
             tag.setInteger("slot", slot);
-            tag.setInteger("version", NBT_VERSION);
-            tag.setString("id", recipe.id());
-            tag.setString("machine", recipe.machineType());
-            tag.setInteger("outCount", recipe.outputCount());
-            tag.setTag("output", stackTag(recipe.output()));
-            NBTTagList inputs = new NBTTagList();
-            for (RecipeIngredient ingredient : recipe.ingredients()) {
-                NBTTagCompound item = new NBTTagCompound();
-                item.setTag("item", stackTag(ingredient.item()));
-                item.setInteger("count", ingredient.count());
-                item.setBoolean("tool", ingredient.isTool());
-                inputs.appendTag(item);
+            if (!tag.hasKey("version")) {
+                tag.setInteger("version", NBT_VERSION);
             }
-            tag.setTag("inputs", inputs);
             list.appendTag(tag);
         }
         parent.setTag("recipes", list);
@@ -167,85 +212,19 @@ public final class RecipeBook {
                 continue;
             }
             int slot = tag.getInteger("slot");
-            if (slot < 0 || slot >= MAX_SLOTS || !tag.hasKey("id", 8) || !tag.hasKey("machine", 8)) {
+            if (slot < 0 || slot >= MAX_SLOTS) {
                 continue;
             }
-            ItemKey output = readKey(tag.getCompoundTag("output"));
-            int outCount = tag.getInteger("outCount");
-            if (output == null || outCount <= 0 || !tag.hasKey("inputs", 9)) {
-                continue;
-            }
-            NBTTagList inputList = tag.getTagList("inputs", 10);
-            List<RecipeIngredient> ingredients = new ArrayList<RecipeIngredient>();
-            boolean bad = false;
-            for (int j = 0; j < inputList.tagCount() && j < 64; j++) {
-                NBTTagCompound item = inputList.getCompoundTagAt(j);
-                if (item == null) {
-                    continue;
-                }
-                ItemKey key = readKey(item.getCompoundTag("item"));
-                int count = item.getInteger("count");
-                boolean tool = item.getBoolean("tool");
-                if (key == null || count <= 0) {
-                    bad = true;
-                    break;
-                }
-                ingredients.add(new RecipeIngredient(key, count, tool));
-            }
-            if (bad || ingredients.isEmpty()) {
-                continue;
-            }
-            try {
-                slots[slot] = new TaughtRecipe(
-                    tag.getString("id"),
-                    tag.getString("machine"),
-                    output,
-                    outCount,
-                    ingredients);
-            } catch (RuntimeException ignored) {
-                // A damaged recipe slot is skipped; other slots stay usable.
+            TaughtRecipe recipe = RecipeNbt.readRecipe(tag);
+            if (recipe != null) {
+                slots[slot] = recipe;
+                pending[slot] = null;
+            } else {
+                // Keep the raw entry: the missing item or fluid may come back with its mod.
+                NBTTagCompound copy = (NBTTagCompound) tag.copy();
+                copy.removeTag("slot");
+                pending[slot] = copy;
             }
         }
-    }
-
-    private static NBTTagCompound stackTag(ItemKey key) {
-        NBTTagCompound tag = new NBTTagCompound();
-        try {
-            ItemStack stack = key.toStack(1);
-            stack.writeToNBT(tag);
-            String name = Item.itemRegistry.getNameForObject(key.getItem());
-            if (name != null) {
-                tag.setString("sccName", name);
-            }
-        } catch (Throwable ignored) {
-            // The fallback fields below still allow recovery where the item exists.
-        }
-        return tag;
-    }
-
-    private static ItemKey readKey(NBTTagCompound tag) {
-        if (tag == null) {
-            return null;
-        }
-        try {
-            ItemStack stack = ItemStack.loadItemStackFromNBT(tag);
-            if (stack != null && stack.getItem() != null) {
-                return ItemKey.of(stack);
-            }
-        } catch (Throwable ignored) {
-            // fall through
-        }
-        if (tag.hasKey("sccName", 8)) {
-            try {
-                Object object = Item.itemRegistry.getObject(tag.getString("sccName"));
-                if (object instanceof Item) {
-                    int damage = Math.max(0, tag.getShort("Damage"));
-                    return ItemKey.of(new ItemStack((Item) object, 1, damage));
-                }
-            } catch (Throwable ignored) {
-                // damaged item tag
-            }
-        }
-        return null;
     }
 }

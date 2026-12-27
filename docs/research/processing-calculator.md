@@ -158,3 +158,77 @@ to a Processing Calculator with modules (`LegacyCalculators`, lang `scc.tip.*_pr
   own book, and a switch to also keep using found machine recipes. Sources:
   `network/CustomProcessingCalculatorBlockEntity.java:31-45`, `network/CustomRecipe.java:18`,
   `network/ProcessorModules.java`, `client/screen/CustomRecipeScreen.java`.
+
+## 6. 1.7.10 port notes (own-recipes worktree)
+
+The port keeps the 1.7.3 behaviour where the claimed surface exists in this branch, and records
+the differences instead of pretending the missing 1.7.3 APIs exist:
+
+- **Own recipes** are stored in the calculator's `RecipeBook` (3/6/9/12/15/30 visible slots by
+  tier; all 30 are kept through tier upgrades). The editor uses 18 item slots over two pages
+  (used up / stays in the machine), two fluid ingredients, one main item output and up to three
+  item by-products. By-product chance is a 1.7.10 port extension (0..10000 basis points; the
+  1.7.3 model has no chance field), collected when the item appears and never promised to the
+  planner. Unresolved items/fluids from a removed mod stay as raw pending NBT and reappear when
+  the mod returns. Server validation (`CustomRecipeValidator`, `CustomRecipeMessage`) clamps and
+  rewrites forged payloads before storing.
+- **Modules** are real items (`pattern_module`, `routing_module`, `supply_module`, stack 16)
+  crafted at the crafting table; the main window shows module slots and only shows a tab when
+  its module is installed. Routing edits item/fluid side modes per face (automatic, input,
+  output, both, fuel for items, off) and applies them to the block in front. Supply keeps a
+  machine's fuel slot stocked and tops up an existing fluid fuel tank while a task is active;
+  it does no work while the calculator is idle.
+- **Wall form**: `wall_processing_calculator` and its five tier suffixes are thin panel blocks
+  with their own tile-entity family, six shapeless full<->wall conversion recipes, the same
+  tile entity/settings/network group and the `scc_processing.tip.wall_processing_calculator`
+  tooltip. 1.7.10 has no cable-bus panel parts in this port, so the wall form is a standalone
+  block, not a cable part.
+- **GregTech multiblocks** are driven through reflection behind the optional GT guard
+  (`GregTechMultiTarget`). Ingredients go only into input bus slots, fluids into input hatches,
+  programmed circuits into an input bus's circuit slot (controller slot fallback) and other
+  tools into input bus slots; outputs are read only from output buses and output hatches.
+  Progress fields gate insertion/collection; the programmed circuit and other tools are kept,
+  never consumed or pulled as ingredients. Recipes with deterministic item main outputs,
+  deterministic item/fluid inputs and optional fluid outputs are converted by
+  `GregTechRecipes`; deterministic extra item outputs and chance item outputs are recorded as
+  by-products, and expected fluid outputs are collected best-effort up to the recipe amount.
+- **Refusals and the window**: before an order is accepted, `MachineTarget.refusal(recipe)`
+  checks the multiblock (present, formed, enabled, maintenance complete when checks are on, and
+  buses/hatches/energy hatch/space for the outputs). `ProcessingEngine` also checks it when
+  picking a machine, so an order that becomes impossible fails without consuming ingredients.
+  The window shows `FAILED_IMPOSSIBLE` with the reason text; hover the status line to see a
+  long reason in full. `ProcessingOrderJob` fails with the same reason instead of waiting.
+- **Resource safety**: pending returned items, returned fluid, placed fluid and placed tools are
+  saved in engine NBT (`ProcessingEngine.writeToNBT`), flushed on restart/reload, and all
+  machine outputs/fluids are returned when a formed multiblock breaks (structure unformed
+  while the controller exists). A destroyed controller does not pull from still-placed
+  buses/hatches (that would duplicate items); their contents stay in the world. Fuel top-up and
+  each engine transfer move only amounts the destination accepted. The calculator never touches
+  machine EU.
+
+### 6.1 Impossible or unsupported parts (what the player sees)
+
+- **Impossible multiblock setups** are refused with a reason in the window (and never consume
+  inputs): controller missing, structure not formed, machine disabled, maintenance incomplete,
+  no input bus when items/tools are needed, no output bus, no input hatch for fluid inputs, no
+  output hatch for fluid outputs, no energy hatch, output bus full or output hatch full.
+- **GT recipe shapes that are skipped by the converter** (they are not offered as plans and so
+  cannot be ordered): recipes with no deterministic item main output (including fluid-only or
+  chance-only outputs), alternative fluid inputs (`mAltFluidInputs`), chancy fluid inputs,
+  disabled/hidden/fake recipes, amounts above the 1,000,000 mB recipe limit, and recipes with
+  cleanroom/low-gravity special values `-100`, `-200` or `-300`. The special-value skip is the
+  same conservative rule used for single-block GT recipes.
+- **Not provided**: EU supply or voltage-tier enforcement (GT's own cables/energy hatches must
+  power the machine; only the presence of an energy hatch is checked), exact output-bus slot
+  reservation when several outputs share one bus, chance fluid collection beyond the expected
+  amount, mixed-recipe safety when external players/AE2 put a second recipe into the same
+  buses/hatches (input separation is not toggled and no recipe lock is written), special
+  handling of GT ME/stocking hatches beyond their normal `IInventory`/`IFluidHandler` exposure,
+  and single-block GT fluid-output tank separation. The engine waits for the GT machine's own
+  progress; it does not reimplement GT recipe matching.
+- **Single-block / other machines**: beside the GT multiblock adapter, `GregTechMachineTarget`
+  keeps the existing single-block slot layout (special slot, circuit slot, input/output
+  slots); custom recipes on GT machines still rely on the machine's own recipe map to consume
+  the inserted items. The port's own recipes never invent missing outputs.
+- **NEI interaction** uses a reflective bridge (`NeiCustomRecipeBridge`) because the NEI API is
+  not a test dependency; the drag/overlay path is untested without NEI in a dev client.

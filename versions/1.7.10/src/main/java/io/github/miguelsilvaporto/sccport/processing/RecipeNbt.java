@@ -13,7 +13,9 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.fluids.Fluid;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** NBT codecs shared by processing jobs and engines; no world or client classes. */
@@ -43,6 +45,18 @@ public final class RecipeNbt {
     public static ItemKey readKey(NBTTagCompound tag) {
         if (tag == null || tag.hasNoTags()) {
             return null;
+        }
+        // The name decides: the number of a removed item can belong to another item later.
+        if (tag.hasKey("sccName", 8)) {
+            Object named = Item.itemRegistry.getObject(tag.getString("sccName"));
+            if (!(named instanceof Item)) {
+                return null;
+            }
+            int id = Item.getIdFromItem((Item) named);
+            if (id >= 0 && id != tag.getShort("id")) {
+                tag = (NBTTagCompound) tag.copy();
+                tag.setShort("id", (short) id);
+            }
         }
         try {
             ItemStack stack = ItemStack.loadItemStackFromNBT(tag);
@@ -125,21 +139,78 @@ public final class RecipeNbt {
             inputs.appendTag(one);
         }
         tag.setTag("inputs", inputs);
+        if (!recipe.fluidIngredients()
+            .isEmpty()) {
+            NBTTagList fluids = new NBTTagList();
+            for (RecipeFluid fluid : recipe.fluidIngredients()) {
+                String name = fluidName(fluid.fluid());
+                if (name == null) {
+                    continue;
+                }
+                NBTTagCompound one = new NBTTagCompound();
+                one.setString("name", name);
+                one.setInteger("amount", fluid.amount());
+                fluids.appendTag(one);
+            }
+            if (fluids.tagCount() > 0) {
+                tag.setTag("fluids", fluids);
+            }
+        }
+        if (!recipe.fluidOutputs()
+            .isEmpty()) {
+            NBTTagList fluids = new NBTTagList();
+            for (RecipeFluid fluid : recipe.fluidOutputs()) {
+                String name = fluidName(fluid.fluid());
+                if (name == null) {
+                    continue;
+                }
+                NBTTagCompound one = new NBTTagCompound();
+                one.setString("name", name);
+                one.setInteger("amount", fluid.amount());
+                fluids.appendTag(one);
+            }
+            if (fluids.tagCount() > 0) {
+                tag.setTag("outFluids", fluids);
+            }
+        }
+        if (!recipe.byproducts()
+            .isEmpty()) {
+            NBTTagList byproducts = new NBTTagList();
+            for (RecipeByproduct byproduct : recipe.byproducts()) {
+                NBTTagCompound one = new NBTTagCompound();
+                one.setTag("item", writeKey(byproduct.item()));
+                one.setInteger("count", byproduct.count());
+                one.setInteger("chance", byproduct.chance());
+                byproducts.appendTag(one);
+            }
+            tag.setTag("byproducts", byproducts);
+        }
+        if (recipe.reversed()) {
+            tag.setBoolean("reversed", true);
+        }
         return tag;
     }
 
+    /**
+     * Strict storage decoder. Returns null when a referenced item or fluid cannot be resolved, so
+     * {@link RecipeBook} can keep the raw tag and the recipe never disappears because a mod is
+     * missing.
+     */
     public static TaughtRecipe readRecipe(NBTTagCompound tag) {
         if (tag == null || !tag.hasKey("id", 8) || !tag.hasKey("machine", 8)) {
             return null;
         }
         ItemKey output = readKey(tag.getCompoundTag("output"));
         int outCount = tag.getInteger("outCount");
-        if (output == null || outCount <= 0) {
+        if (output == null || outCount <= 0 || outCount > RecipeByproduct.MAX_COUNT) {
             return null;
         }
         List<RecipeIngredient> ingredients = new ArrayList<RecipeIngredient>();
         NBTTagList inputs = tag.getTagList("inputs", 10);
-        for (int i = 0; i < inputs.tagCount() && i < 256; i++) {
+        if (inputs.tagCount() > 64) {
+            return null;
+        }
+        for (int i = 0; i < inputs.tagCount(); i++) {
             NBTTagCompound one = inputs.getCompoundTagAt(i);
             if (one == null) {
                 continue;
@@ -147,18 +218,165 @@ public final class RecipeNbt {
             ItemKey key = readKey(one.getCompoundTag("item"));
             int count = one.getInteger("count");
             boolean tool = one.getBoolean("tool");
-            if (key == null || count <= 0) {
-                continue;
+            if (key == null || count <= 0 || count > RecipeByproduct.MAX_COUNT) {
+                return null;
             }
             ingredients.add(new RecipeIngredient(key, count, tool));
         }
-        if (ingredients.isEmpty()) {
+        List<RecipeFluid> fluids = new ArrayList<RecipeFluid>();
+        if (tag.hasKey("fluids")) {
+            if (!tag.hasKey("fluids", 9) && !tag.hasKey("fluids", 10)) {
+                return null;
+            }
+            NBTTagList list = tag.getTagList("fluids", 10);
+            if (list.tagCount() > 16) {
+                return null;
+            }
+            for (int i = 0; i < list.tagCount(); i++) {
+                NBTTagCompound one = list.getCompoundTagAt(i);
+                if (one == null) {
+                    return null;
+                }
+                String name = one.getString("name");
+                int amount = one.getInteger("amount");
+                Fluid fluid = FluidNames.byName(name);
+                if (fluid == null || amount <= 0 || amount > RecipeFluid.MAX_AMOUNT) {
+                    return null;
+                }
+                fluids.add(new RecipeFluid(FluidKey.of(fluid, null), amount));
+            }
+        }
+        List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
+        if (tag.hasKey("outFluids")) {
+            if (!tag.hasKey("outFluids", 9) && !tag.hasKey("outFluids", 10)) {
+                return null;
+            }
+            NBTTagList list = tag.getTagList("outFluids", 10);
+            if (list.tagCount() > 16) {
+                return null;
+            }
+            for (int i = 0; i < list.tagCount(); i++) {
+                NBTTagCompound one = list.getCompoundTagAt(i);
+                if (one == null) {
+                    return null;
+                }
+                String name = one.getString("name");
+                int amount = one.getInteger("amount");
+                Fluid fluid = FluidNames.byName(name);
+                if (fluid == null || amount <= 0 || amount > RecipeFluid.MAX_AMOUNT) {
+                    return null;
+                }
+                fluidOutputs.add(new RecipeFluid(FluidKey.of(fluid, null), amount));
+            }
+        }
+        List<RecipeByproduct> byproducts = new ArrayList<RecipeByproduct>();
+        if (tag.hasKey("byproducts")) {
+            if (!tag.hasKey("byproducts", 9) && !tag.hasKey("byproducts", 10)) {
+                return null;
+            }
+            NBTTagList list = tag.getTagList("byproducts", 10);
+            if (list.tagCount() > 16) {
+                return null;
+            }
+            for (int i = 0; i < list.tagCount(); i++) {
+                NBTTagCompound one = list.getCompoundTagAt(i);
+                if (one == null) {
+                    return null;
+                }
+                ItemKey key = readKey(one.getCompoundTag("item"));
+                int count = one.getInteger("count");
+                int chance = one.hasKey("chance") ? one.getInteger("chance") : RecipeByproduct.FULL_CHANCE;
+                if (key == null || count <= 0
+                    || count > RecipeByproduct.MAX_COUNT
+                    || chance < 0
+                    || chance > RecipeByproduct.FULL_CHANCE) {
+                    return null;
+                }
+                byproducts.add(new RecipeByproduct(key, count, chance));
+            }
+        }
+        if (ingredients.isEmpty() && fluids.isEmpty()) {
             return null;
         }
         try {
-            return new TaughtRecipe(tag.getString("id"), tag.getString("machine"), output, outCount, ingredients);
+            return new TaughtRecipe(
+                tag.getString("id"),
+                tag.getString("machine"),
+                output,
+                outCount,
+                ingredients,
+                fluids,
+                byproducts,
+                fluidOutputs,
+                tag.getBoolean("reversed"));
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    private static String fluidName(FluidKey key) {
+        return key == null ? null : FluidNames.nameOf(key.getFluid());
+    }
+
+    public static NBTTagCompound writeFluidMap(Map<FluidKey, Long> map) {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (map == null) {
+            return tag;
+        }
+        NBTTagList list = new NBTTagList();
+        for (Map.Entry<FluidKey, Long> entry : map.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null
+                || entry.getValue()
+                    .longValue() <= 0L) {
+                continue;
+            }
+            String name = fluidName(entry.getKey());
+            if (name == null) {
+                continue;
+            }
+            NBTTagCompound one = new NBTTagCompound();
+            one.setString("name", name);
+            one.setTag(
+                "tag",
+                entry.getKey()
+                    .getTag() == null ? new NBTTagCompound()
+                        : entry.getKey()
+                            .getTag());
+            one.setLong(
+                "count",
+                entry.getValue()
+                    .longValue());
+            list.appendTag(one);
+        }
+        tag.setTag("list", list);
+        return tag;
+    }
+
+    public static Map<FluidKey, Long> readFluidMap(NBTTagCompound tag) {
+        Map<FluidKey, Long> map = new LinkedHashMap<FluidKey, Long>();
+        if (tag == null) {
+            return map;
+        }
+        NBTTagList list = tag.getTagList("list", 10);
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound one = list.getCompoundTagAt(i);
+            if (one == null) {
+                continue;
+            }
+            String name = one.getString("name");
+            Fluid fluid = FluidNames.byName(name);
+            long count = one.getLong("count");
+            if (fluid == null || count <= 0L) {
+                continue;
+            }
+            NBTTagCompound extra = one.hasKey("tag", 10) ? one.getCompoundTag("tag") : null;
+            if (extra != null && extra.hasNoTags()) {
+                extra = null;
+            }
+            FluidKey key = FluidKey.of(fluid, extra);
+            Long current = map.get(key);
+            map.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + count));
+        }
+        return map;
     }
 }

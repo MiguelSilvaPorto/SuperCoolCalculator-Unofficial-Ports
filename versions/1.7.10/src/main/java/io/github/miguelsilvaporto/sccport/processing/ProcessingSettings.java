@@ -7,6 +7,8 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import net.minecraft.nbt.NBTTagCompound;
 
+import io.github.miguelsilvaporto.sccport.transfer.SideModes;
+
 /**
  * Every adjustable setting of the Processing Calculator window. All values are clamped to the
  * limits of the original (batch 1..4096, priority -64..64, fuel keeps 1..64 and 250..64000 mB) and
@@ -22,6 +24,12 @@ public final class ProcessingSettings {
     public static final int FUEL_KEEP_MAX = 64;
     public static final int FUEL_FLUID_KEEP_MIN = 250;
     public static final int FUEL_FLUID_KEEP_MAX = 64000;
+
+    /** Module bits of the original ProcessorModules: Routing 1, Supply 2, Pattern 4. */
+    public static final int MODULE_ROUTING = 1;
+    public static final int MODULE_SUPPLY = 2;
+    public static final int MODULE_PATTERN = 4;
+    public static final int MODULE_ALL = MODULE_ROUTING | MODULE_SUPPLY | MODULE_PATTERN;
 
     public enum LockMode {
 
@@ -76,6 +84,12 @@ public final class ProcessingSettings {
     private boolean reverseInsert = false;
     private int fuelKeep = 8;
     private int fuelFluidKeep = 1000;
+    private int modules = 0;
+    private boolean ownBook = false;
+    private boolean alsoJei = false;
+    private boolean fuelItem = true;
+    private boolean fuelFluid = false;
+    private final SideModes sides = new SideModes();
 
     public boolean autoPull() {
         return autoPull;
@@ -146,6 +160,93 @@ public final class ProcessingSettings {
         fuelFluidKeep = clamp(value, FUEL_FLUID_KEEP_MIN, FUEL_FLUID_KEEP_MAX);
     }
 
+    public int modules() {
+        return modules & MODULE_ALL;
+    }
+
+    public boolean hasModule(int bit) {
+        return bit != 0 && (modules & bit) == bit;
+    }
+
+    public void setModules(int value) {
+        modules = value & MODULE_ALL;
+    }
+
+    public boolean installModule(int bit) {
+        if (bit == 0 || (bit & MODULE_ALL) != bit) {
+            return false;
+        }
+        int before = modules;
+        modules |= bit;
+        return modules != before;
+    }
+
+    public boolean removeModule(int bit) {
+        if (bit == 0 || (bit & MODULE_ALL) != bit) {
+            return false;
+        }
+        int before = modules;
+        modules &= ~bit;
+        return modules != before;
+    }
+
+    public boolean patternModule() {
+        return hasModule(MODULE_PATTERN);
+    }
+
+    public boolean routingModule() {
+        return hasModule(MODULE_ROUTING);
+    }
+
+    public boolean supplyModule() {
+        return hasModule(MODULE_SUPPLY);
+    }
+
+    public boolean ownBook() {
+        return ownBook;
+    }
+
+    public void setOwnBook(boolean value) {
+        ownBook = value;
+    }
+
+    public boolean alsoJei() {
+        return alsoJei;
+    }
+
+    public void setAlsoJei(boolean value) {
+        alsoJei = value;
+    }
+
+    public boolean fuelItem() {
+        return fuelItem;
+    }
+
+    public void setFuelItem(boolean value) {
+        fuelItem = value;
+    }
+
+    public boolean fuelFluid() {
+        return fuelFluid;
+    }
+
+    public void setFuelFluid(boolean value) {
+        fuelFluid = value;
+    }
+
+    public SideModes sides() {
+        return sides;
+    }
+
+    public boolean sidesManual() {
+        for (int kind = 0; kind < SideModes.TYPES; kind++) {
+            if (sides.manual(kind)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void reset() {
         autoPull = true;
         autoDrain = false;
@@ -155,6 +256,14 @@ public final class ProcessingSettings {
         reverseInsert = false;
         fuelKeep = 8;
         fuelFluidKeep = 1000;
+        modules = 0;
+        ownBook = false;
+        alsoJei = false;
+        fuelItem = true;
+        fuelFluid = false;
+        for (int kind = 0; kind < SideModes.TYPES; kind++) {
+            sides.reset(kind);
+        }
     }
 
     private static int clamp(int value, int min, int max) {
@@ -168,7 +277,13 @@ public final class ProcessingSettings {
             && lockMode == LockMode.OFF
             && !reverseInsert
             && fuelKeep == 8
-            && fuelFluidKeep == 1000;
+            && fuelFluidKeep == 1000
+            && modules == 0
+            && !ownBook
+            && !alsoJei
+            && fuelItem
+            && !fuelFluid
+            && !sidesManual();
     }
 
     public NBTTagCompound writeToNBT() {
@@ -189,6 +304,12 @@ public final class ProcessingSettings {
         tag.setBoolean("reverseInsert", reverseInsert);
         tag.setInteger("fuelKeep", fuelKeep);
         tag.setInteger("fuelFluidKeep", fuelFluidKeep);
+        tag.setInteger("modules", modules);
+        tag.setBoolean("ownBook", ownBook);
+        tag.setBoolean("alsoJei", alsoJei);
+        tag.setBoolean("fuelItem", fuelItem);
+        tag.setBoolean("fuelFluid", fuelFluid);
+        sides.writeToNBT(tag, "sides");
     }
 
     public void readFromNBT(NBTTagCompound tag) {
@@ -220,6 +341,22 @@ public final class ProcessingSettings {
         if (tag.hasKey("fuelFluidKeep")) {
             setFuelFluidKeep(tag.getInteger("fuelFluidKeep"));
         }
+        if (tag.hasKey("modules")) {
+            setModules(tag.getInteger("modules"));
+        }
+        if (tag.hasKey("ownBook")) {
+            ownBook = tag.getBoolean("ownBook");
+        }
+        if (tag.hasKey("alsoJei")) {
+            alsoJei = tag.getBoolean("alsoJei");
+        }
+        if (tag.hasKey("fuelItem")) {
+            fuelItem = tag.getBoolean("fuelItem");
+        }
+        if (tag.hasKey("fuelFluid")) {
+            fuelFluid = tag.getBoolean("fuelFluid");
+        }
+        sides.readFromNBT(tag, "sides");
     }
 
     public ProcessingSettings copy() {

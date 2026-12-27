@@ -58,9 +58,16 @@ public final class NetworkMachines {
         }
 
         public RecipeSource source(RecipeSource base) {
+            return MachineRecipeSource.lazy(base, machineTypes, taught);
+        }
+
+        RecipeSource source(RecipeSource base, List<TaughtRecipe> inscriberRecipes) {
             List<TaughtRecipe> all = new ArrayList<TaughtRecipe>(taught);
             if (machineTypes.contains(FurnaceMachineTarget.TYPE)) {
                 all.addAll(MachineRecipeSource.furnaceRecipes());
+            }
+            if (machineTypes.contains(Ae2InscriberTarget.MACHINE_TYPE) && inscriberRecipes != null) {
+                all.addAll(inscriberRecipes);
             }
             Set<String> greg = new LinkedHashSet<String>();
             for (String type : machineTypes) {
@@ -72,6 +79,18 @@ public final class NetworkMachines {
                 all.addAll(MachineRecipeSource.gregTechRecipes(greg));
             }
             return new MachineRecipeSource(base, all);
+        }
+
+        void addMachineType(String type) {
+            if (type != null && !type.isEmpty()) {
+                machineTypes.add(type);
+            }
+        }
+
+        void addTaught(TaughtRecipe recipe) {
+            if (recipe != null) {
+                taught.add(recipe);
+            }
         }
     }
 
@@ -122,10 +141,12 @@ public final class NetworkMachines {
                 }
                 TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;
                 info.calculators.add(new Position(site.x(), site.y(), site.z()));
-                for (TaughtRecipe recipe : calculator.recipeBook()
-                    .all(calculator.tier())) {
-                    if (recipe != null) {
-                        info.taught.add(recipe);
+                if (calculator.patternModule()) {
+                    for (TaughtRecipe recipe : calculator.recipeBook()
+                        .all(calculator.tier())) {
+                        if (recipe != null && recipe.usable()) {
+                            info.taught.add(recipe);
+                        }
                     }
                 }
                 MachineTarget target = calculator.machineInFront();
@@ -133,7 +154,7 @@ public final class NetworkMachines {
                     try {
                         if (target.available()) {
                             String type = target.machineType();
-                            if (type != null && !type.isEmpty()) {
+                            if (type != null && !type.isEmpty() && !calculator.customOnly()) {
                                 info.machineTypes.add(type);
                             }
                             List<ItemKey> tools = target.heldTools();

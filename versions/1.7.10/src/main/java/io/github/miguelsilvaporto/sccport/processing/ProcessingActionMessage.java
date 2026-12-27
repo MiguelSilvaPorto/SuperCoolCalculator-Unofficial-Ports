@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 import io.netty.buffer.ByteBuf;
 
 /** One action from the Processing Calculator window; validated again on the server. */
@@ -28,6 +29,18 @@ public final class ProcessingActionMessage implements IMessage {
     public static final int REMOVE_RECIPE = 9;
     public static final int START_RECIPE = 10;
     public static final int CANCEL_TASK = 11;
+    public static final int OPEN_CUSTOM_EDITOR = 12;
+    public static final int TOGGLE_OWN_BOOK = 13;
+    public static final int TOGGLE_ALSO_JEI = 14;
+    public static final int INSTALL_MODULE = 15;
+    public static final int REMOVE_MODULE = 16;
+    public static final int CYCLE_SIDE = 17;
+    public static final int CYCLE_ALL_SIDES = 18;
+    public static final int SIDES_OFF = 19;
+    public static final int SIDES_AUTO = 20;
+    public static final int TOGGLE_FUEL_ITEM = 21;
+    public static final int TOGGLE_FUEL_FLUID = 22;
+    public static final int SET_SIDE = 23;
 
     private int x;
     private int y;
@@ -182,10 +195,80 @@ public final class ProcessingActionMessage implements IMessage {
             case CANCEL_TASK:
                 changed = tile.cancelTask();
                 break;
+            case TOGGLE_OWN_BOOK:
+                settings.setOwnBook(!settings.ownBook());
+                changed = true;
+                break;
+            case TOGGLE_ALSO_JEI:
+                settings.setAlsoJei(!settings.alsoJei());
+                changed = true;
+                break;
+            case INSTALL_MODULE:
+                changed = tile.installModule(a);
+                break;
+            case REMOVE_MODULE:
+                changed = tile.removeModule(a);
+                break;
+            case CYCLE_SIDE:
+                if (a < 0 || a >= SideModes.TYPES || b < 0 || b >= SideModes.FACES) {
+                    return false;
+                }
+                settings.sides()
+                    .cycle(a, b, c != 0);
+                changed = true;
+                break;
+            case CYCLE_ALL_SIDES:
+                if (a < 0 || a >= SideModes.TYPES) {
+                    return false;
+                }
+                settings.sides()
+                    .cycleAll(a, c != 0);
+                changed = true;
+                break;
+            case SIDES_OFF:
+                if (a < 0 || a >= SideModes.TYPES) {
+                    return false;
+                }
+                settings.sides()
+                    .allOff(a);
+                changed = true;
+                break;
+            case SIDES_AUTO:
+                if (a < 0 || a >= SideModes.TYPES) {
+                    return false;
+                }
+                settings.sides()
+                    .reset(a);
+                changed = true;
+                break;
+            case TOGGLE_FUEL_ITEM:
+                settings.setFuelItem(!settings.fuelItem());
+                changed = true;
+                break;
+            case TOGGLE_FUEL_FLUID:
+                settings.setFuelFluid(!settings.fuelFluid());
+                changed = true;
+                break;
+            case SET_SIDE:
+                if (a < 0 || a >= SideModes.TYPES
+                    || b < 0
+                    || b >= SideModes.FACES
+                    || c < SideModes.AUTO
+                    || c > SideModes.OFF) {
+                    return false;
+                }
+                settings.sides()
+                    .set(a, b, c);
+                changed = true;
+                break;
             default:
                 return false;
         }
-        if (changed && action != REMOVE_RECIPE && action != START_RECIPE && action != CANCEL_TASK) {
+        if (changed && action != REMOVE_RECIPE
+            && action != START_RECIPE
+            && action != CANCEL_TASK
+            && action != INSTALL_MODULE
+            && action != REMOVE_MODULE) {
             tile.markSettingsChanged();
         }
         return changed;
@@ -228,14 +311,44 @@ public final class ProcessingActionMessage implements IMessage {
                     return null;
                 }
                 TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;
-                boolean changed;
-                if (message.action == CANCEL_TASK && calculator.hasExternalTask()) {
+                boolean changed = false;
+                if (message.action == OPEN_CUSTOM_EDITOR) {
+                    if (calculator.patternModule() && CustomRecipeValidator.validSlot(calculator.tier(), message.a)) {
+                        ProcessingNetwork.sendSync(player, calculator);
+                        player.openGui(
+                            ProcessingMod.instance,
+                            ProcessingMod.GUI_CUSTOM_RECIPE,
+                            world,
+                            message.x,
+                            message.y,
+                            message.z);
+                    }
+                    return null;
+                }
+                if (message.action == INSTALL_MODULE) {
+                    if (ProcessingModules.isRegistered(message.a)) {
+                        boolean had = calculator.settings()
+                            .hasModule(message.a);
+                        if (!had && ProcessingModules.takeFromPlayer(player, message.a)) {
+                            changed = calculator.installModule(message.a);
+                        }
+                    }
+                } else if (message.action == REMOVE_MODULE) {
+                    if (ProcessingModules.isRegistered(message.a)) {
+                        boolean had = calculator.settings()
+                            .hasModule(message.a);
+                        if (had && calculator.removeModule(message.a)) {
+                            ProcessingModules.giveToPlayer(player, message.a);
+                            changed = true;
+                        }
+                    }
+                } else if (message.action == CANCEL_TASK && calculator.hasExternalTask()) {
                     changed = ProcessingOrders.cancelAtCalculator(world, message.x, message.y, message.z);
                     message.applyTo(calculator);
                 } else {
                     changed = message.applyTo(calculator);
                 }
-                if (changed) {
+                if (changed || message.action == START_RECIPE) {
                     ProcessingNetwork.sendSync(player, calculator);
                 }
             } catch (Throwable ignored) {

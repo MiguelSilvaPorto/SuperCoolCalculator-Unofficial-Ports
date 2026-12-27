@@ -21,6 +21,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
@@ -63,6 +65,8 @@ public final class ProcessingEngine {
         FAILED_NO_SEED,
         FAILED_NO_TOOL,
         FAILED_MISSING,
+        FAILED_MISSING_FLUID,
+        FAILED_IMPOSSIBLE,
         FAILED_MACHINE_GONE,
         FAILED
     }
@@ -83,6 +87,7 @@ public final class ProcessingEngine {
         MISSING_TOOL,
         NO_SEED,
         MISSING_INGREDIENT,
+        MISSING_FLUID,
         STOPPED
     }
 
@@ -114,6 +119,7 @@ public final class ProcessingEngine {
     }
 
     private final ItemStore storage;
+    private FluidStore fluidStore = FluidStore.empty();
     private final Object owner = new Object();
 
     private TaughtRecipe recipe;
@@ -134,6 +140,8 @@ public final class ProcessingEngine {
     private long runOutputTaken;
     private final Map<ItemKey, Long> pendingReturns = new LinkedHashMap<ItemKey, Long>();
     private final Map<ItemKey, Long> placedThisRun = new LinkedHashMap<ItemKey, Long>();
+    private final Map<FluidKey, Long> pendingFluidReturns = new LinkedHashMap<FluidKey, Long>();
+    private final Map<FluidKey, Long> placedFluidsThisRun = new LinkedHashMap<FluidKey, Long>();
     private final Set<ItemKey> insertedTools = new LinkedHashSet<ItemKey>();
 
     public ProcessingEngine(ItemStore storage) {
@@ -145,6 +153,14 @@ public final class ProcessingEngine {
 
     public ItemStore storage() {
         return storage;
+    }
+
+    public FluidStore fluidStore() {
+        return fluidStore;
+    }
+
+    public void setFluidStore(FluidStore value) {
+        fluidStore = value == null ? FluidStore.empty() : value;
     }
 
     public TaughtRecipe recipe() {
@@ -214,11 +230,22 @@ public final class ProcessingEngine {
             || value == Status.FAILED_NO_SEED
             || value == Status.FAILED_NO_TOOL
             || value == Status.FAILED_MISSING
+            || value == Status.FAILED_MISSING_FLUID
+            || value == Status.FAILED_IMPOSSIBLE
             || value == Status.FAILED_MACHINE_GONE;
     }
 
     public boolean pendingReturns() {
-        return !pendingReturns.isEmpty();
+        return !pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty();
+    }
+
+    /** Copy of fluids waiting to go back to the fluid store/world. */
+    public Map<FluidKey, Long> pendingFluidItems() {
+        return new LinkedHashMap<FluidKey, Long>(pendingFluidReturns);
+    }
+
+    public void clearPendingFluidReturns() {
+        pendingFluidReturns.clear();
     }
 
     /** Copy of items waiting to go back to storage (used when a block drops them instead). */
@@ -267,6 +294,8 @@ public final class ProcessingEngine {
         runOutputTaken = 0L;
         pendingReturns.clear();
         placedThisRun.clear();
+        pendingFluidReturns.clear();
+        placedFluidsThisRun.clear();
         insertedTools.clear();
         message = "";
         problemItem = null;
@@ -282,6 +311,34 @@ public final class ProcessingEngine {
         status = Status.PREPARING;
         phase = Phase.PREPARE;
         return true;
+    }
+
+    /**
+     * Records a refusal for a recipe the target cannot run (for example an unformed GT
+     * multiblock or missing bus) without touching storage or the machine.
+     */
+    public void fail(String text) {
+        if (machine != null) {
+            releaseMachine();
+        }
+        recipe = null;
+        targetAmount = 0L;
+        runsPlanned = 0L;
+        runsDone = 0L;
+        totalOutput = 0L;
+        seedsTaken = 0L;
+        delivered = 0L;
+        runOutputTaken = 0L;
+        pendingReturns.clear();
+        placedThisRun.clear();
+        pendingFluidReturns.clear();
+        placedFluidsThisRun.clear();
+        insertedTools.clear();
+        message = text == null ? "" : text;
+        problemItem = null;
+        cancelRequested = false;
+        status = Status.FAILED_IMPOSSIBLE;
+        phase = Phase.IDLE;
     }
 
     /** Requests cancel; items already in the machine are collected and returned on later ticks. */
@@ -320,6 +377,8 @@ public final class ProcessingEngine {
         runOutputTaken = 0L;
         pendingReturns.clear();
         placedThisRun.clear();
+        pendingFluidReturns.clear();
+        placedFluidsThisRun.clear();
         insertedTools.clear();
         message = "";
         problemItem = null;
@@ -394,13 +453,17 @@ public final class ProcessingEngine {
         while (true) {
             if (machine == null) {
                 boolean[] sawBusy = new boolean[1];
-                machine = pick(list, tried, sawBusy);
+                String[] refusal = new String[1];
+                machine = pick(list, tried, sawBusy, refusal);
                 if (machine == null) {
                     if (missingTool != null) {
                         beginStop(Status.FAILED_NO_TOOL, "Missing tool: " + describe(missingTool), missingTool);
                         tickStopping();
                     } else if (!tried.isEmpty()) {
                         status = Status.MACHINE_FULL;
+                    } else if (refusal[0] != null) {
+                        beginStop(Status.FAILED_IMPOSSIBLE, refusal[0], null);
+                        tickStopping();
                     } else {
                         status = sawBusy[0] ? Status.WAITING_BUSY : Status.WAITING_MACHINE;
                     }
@@ -459,6 +522,12 @@ public final class ProcessingEngine {
                 tickStopping();
                 return;
             }
+            if (prep.result == PrepResult.MISSING_FLUID) {
+                releaseMachine();
+                beginStop(Status.FAILED_MISSING_FLUID, prep.message, null);
+                tickStopping();
+                return;
+            }
             // STOPPED or unknown: clean up and fail clearly.
             releaseMachine();
             beginStop(
@@ -470,9 +539,10 @@ public final class ProcessingEngine {
         }
     }
 
-    private MachineTarget pick(List<MachineTarget> list, Set<MachineTarget> tried, boolean[] sawBusy) {
+    private MachineTarget pick(List<MachineTarget> list, Set<MachineTarget> tried, boolean[] sawBusy,
+        String[] refusal) {
         for (MachineTarget candidate : list) {
-            if (candidate == null || tried.contains(candidate) || !safeAvailable(candidate)) {
+            if (candidate == null || tried.contains(candidate)) {
                 continue;
             }
             if (!safeMatches(candidate)) {
@@ -482,8 +552,22 @@ public final class ProcessingEngine {
             if (current != null && current != owner) {
                 continue;
             }
+            if (!safeAvailable(candidate)) {
+                String unavailable = safeRefusal(candidate);
+                if (unavailable != null && refusal != null && refusal[0] == null) {
+                    refusal[0] = unavailable;
+                }
+                continue;
+            }
             if (safeBusy(candidate)) {
                 sawBusy[0] = true;
+                continue;
+            }
+            String rejected = safeRefusal(candidate);
+            if (rejected != null) {
+                if (refusal != null && refusal[0] == null) {
+                    refusal[0] = rejected;
+                }
                 continue;
             }
             if (!safeClaim(candidate)) {
@@ -492,6 +576,16 @@ public final class ProcessingEngine {
             return candidate;
         }
         return null;
+    }
+
+    private String safeRefusal(MachineTarget target) {
+        try {
+            String reason = target.refusal(recipe);
+            return reason == null || reason.trim()
+                .isEmpty() ? null : reason;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private Prep prepare(MachineTarget target) {
@@ -554,6 +648,33 @@ public final class ProcessingEngine {
                     "Needs " + describe(recipe.output()) + " as a seed");
             }
         }
+        Map<FluidKey, Long> insertedFluids = new LinkedHashMap<FluidKey, Long>();
+        for (RecipeFluid fluid : recipe.fluidIngredients()) {
+            FluidKey fluidKey = fluid.fluid();
+            int need = fluid.amount();
+            long drained = drainFluid(fluidKey, need);
+            if (drained < need) {
+                if (drained > 0L) {
+                    addPendingFluid(fluidKey, drained);
+                }
+                return Prep.missing(
+                    PrepResult.MISSING_FLUID,
+                    null,
+                    need - drained,
+                    "Missing fluid: " + describeFluid(fluidKey));
+            }
+            int acceptedFluid = safeInsertFluid(target, fluidKey, need);
+            if (acceptedFluid > 0) {
+                insertedFluids.put(fluidKey, Long.valueOf(acceptedFluid));
+            }
+            if (acceptedFluid < need) {
+                if (need - acceptedFluid > 0) {
+                    addPendingFluid(fluidKey, need - acceptedFluid);
+                }
+                rollbackFluidInserts(target, insertedFluids);
+                return Prep.of(PrepResult.FULL);
+            }
+        }
         Map<ItemKey, Long> consumed = recipe.consumedPerRun();
         Map<ItemKey, Long> inserted = new LinkedHashMap<ItemKey, Long>();
         for (Map.Entry<ItemKey, Long> entry : consumed.entrySet()) {
@@ -572,6 +693,7 @@ public final class ProcessingEngine {
                     addPending(key, moved);
                 }
                 rollbackInserts(target, inserted);
+                rollbackFluidInserts(target, insertedFluids);
                 if (recipe.selfConsuming() && key.equals(recipe.output())) {
                     return Prep.missing(PrepResult.NO_SEED, key, need - moved, "Needs " + describe(key) + " as a seed");
                 }
@@ -590,13 +712,32 @@ public final class ProcessingEngine {
                     addPending(key, moved - accepted);
                 }
                 rollbackInserts(target, inserted);
+                rollbackFluidInserts(target, insertedFluids);
                 return Prep.of(PrepResult.FULL);
             }
         }
         placedThisRun.clear();
         placedThisRun.putAll(inserted);
+        placedFluidsThisRun.clear();
+        placedFluidsThisRun.putAll(insertedFluids);
         runOutputTaken = 0L;
         return Prep.ok();
+    }
+
+    private void rollbackFluidInserts(MachineTarget target, Map<FluidKey, Long> inserted) {
+        for (Map.Entry<FluidKey, Long> entry : inserted.entrySet()) {
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            if (amount <= 0L) {
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, amount);
+            int back = safeTakeFluid(target, entry.getKey(), want);
+            if (back > 0) {
+                addPendingFluid(entry.getKey(), back);
+            }
+        }
     }
 
     private void rollbackInserts(MachineTarget target, Map<ItemKey, Long> inserted) {
@@ -654,6 +795,7 @@ public final class ProcessingEngine {
                     addPending(entry.getKey(), extra);
                 }
             }
+            collectOutputFluids(machine);
             phase = Phase.CLEANUP;
             status = Status.PULLING;
             tickCleanup();
@@ -702,6 +844,7 @@ public final class ProcessingEngine {
                 status = Status.RETURNING;
                 return;
             }
+            collectOutputFluids(machine);
             Set<ItemKey> keys = new LinkedHashSet<ItemKey>(placedThisRun.keySet());
             keys.addAll(
                 recipe.consumedPerRun()
@@ -722,6 +865,26 @@ public final class ProcessingEngine {
                     return;
                 }
             }
+            Set<FluidKey> fluidKeys = new LinkedHashSet<FluidKey>(placedFluidsThisRun.keySet());
+            for (RecipeFluid fluid : recipe.fluidIngredients()) {
+                fluidKeys.add(fluid.fluid());
+            }
+            for (FluidKey key : fluidKeys) {
+                int remaining = safeCountFluid(machine, key);
+                if (remaining <= 0) {
+                    continue;
+                }
+                int removed = safeTakeFluid(machine, key, remaining);
+                if (removed > 0) {
+                    addPendingFluid(key, removed);
+                }
+            }
+            for (FluidKey key : fluidKeys) {
+                if (safeCountFluid(machine, key) > 0) {
+                    status = Status.RETURNING;
+                    return;
+                }
+            }
         }
         if (!flushPending()) {
             status = Status.STORAGE_FULL;
@@ -736,6 +899,7 @@ public final class ProcessingEngine {
         delivered = recipe.selfConsuming() ? Math.max(0L, totalOutput - seedsTaken) : totalOutput;
         runOutputTaken = 0L;
         placedThisRun.clear();
+        placedFluidsThisRun.clear();
         if (runsDone >= runsPlanned) {
             releaseMachine();
             status = Status.DONE;
@@ -753,6 +917,9 @@ public final class ProcessingEngine {
             if (available && (safeBusy(machine) || safeRunning(machine))) {
                 status = stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
                 return;
+            }
+            if (available) {
+                collectOutputFluids(machine);
             }
             Map<ItemKey, Integer> outputs = safeOutputContents(machine);
             for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
@@ -797,6 +964,21 @@ public final class ProcessingEngine {
                     insertedTools.remove(key);
                 }
             }
+            Set<FluidKey> fluidKeys = new LinkedHashSet<FluidKey>(placedFluidsThisRun.keySet());
+            if (recipe != null) {
+                for (RecipeFluid fluid : recipe.fluidIngredients()) {
+                    fluidKeys.add(fluid.fluid());
+                }
+            }
+            for (FluidKey key : fluidKeys) {
+                int count = safeCountFluid(machine, key);
+                if (count > 0) {
+                    int taken = safeTakeFluid(machine, key, count);
+                    if (taken > 0) {
+                        addPendingFluid(key, taken);
+                    }
+                }
+            }
             if (safeAvailable(machine)) {
                 boolean remains = false;
                 Map<ItemKey, Integer> leftOutputs = safeOutputContents(machine);
@@ -809,6 +991,14 @@ public final class ProcessingEngine {
                 if (!remains) {
                     for (ItemKey key : inputKeys) {
                         if (safeCountIngredient(machine, key) > 0) {
+                            remains = true;
+                            break;
+                        }
+                    }
+                }
+                if (!remains) {
+                    for (FluidKey key : fluidKeys) {
+                        if (safeCountFluid(machine, key) > 0) {
                             remains = true;
                             break;
                         }
@@ -835,6 +1025,7 @@ public final class ProcessingEngine {
         }
         phase = Phase.IDLE;
         status = stopStatus;
+        placedFluidsThisRun.clear();
         if (status == Status.CANCELLED) {
             message = "";
             problemItem = null;
@@ -862,9 +1053,18 @@ public final class ProcessingEngine {
         pendingReturns.put(key, Long.valueOf(updated));
     }
 
-    /** Tries to put all pending items back into storage; false while something still remains. */
+    private void addPendingFluid(FluidKey key, long amount) {
+        if (key == null || amount <= 0L) {
+            return;
+        }
+        Long current = pendingFluidReturns.get(key);
+        long updated = (current == null ? 0L : current.longValue()) + amount;
+        pendingFluidReturns.put(key, Long.valueOf(updated));
+    }
+
+    /** Tries to put all pending items and fluids back into storage; false while something remains. */
     public boolean flushPending() {
-        if (pendingReturns.isEmpty()) {
+        if (pendingReturns.isEmpty() && pendingFluidReturns.isEmpty()) {
             return true;
         }
         List<ItemKey> keys = new ArrayList<ItemKey>(pendingReturns.keySet());
@@ -898,7 +1098,27 @@ public final class ProcessingEngine {
                 pendingReturns.remove(key);
             }
         }
-        return pendingReturns.isEmpty();
+        for (FluidKey key : new ArrayList<FluidKey>(pendingFluidReturns.keySet())) {
+            Long value = pendingFluidReturns.get(key);
+            long remaining = value == null ? 0L : value.longValue();
+            if (remaining <= 0L) {
+                pendingFluidReturns.remove(key);
+                continue;
+            }
+            try {
+                long filled = fluidStore.fill(key, remaining, false);
+                long moved = Math.max(0L, Math.min(remaining, filled));
+                remaining -= moved;
+            } catch (Throwable ignored) {
+                // storage unavailable: keep the rest for the next tick
+            }
+            if (remaining > 0L) {
+                pendingFluidReturns.put(key, Long.valueOf(remaining));
+            } else {
+                pendingFluidReturns.remove(key);
+            }
+        }
+        return pendingReturns.isEmpty() && pendingFluidReturns.isEmpty();
     }
 
     private ItemStack extractQuietly(ItemKey key, int amount) {
@@ -909,6 +1129,18 @@ public final class ProcessingEngine {
             return storage.extract(key, amount, false);
         } catch (Throwable ignored) {
             return null;
+        }
+    }
+
+    private long drainFluid(FluidKey key, int amount) {
+        if (key == null || amount <= 0) {
+            return 0L;
+        }
+        try {
+            long drained = fluidStore.drain(key, amount, false);
+            return Math.max(0L, Math.min(amount, drained));
+        } catch (Throwable ignored) {
+            return 0L;
         }
     }
 
@@ -941,6 +1173,8 @@ public final class ProcessingEngine {
         tag.setLong("runOutputTaken", runOutputTaken);
         tag.setTag("pendingReturns", RecipeNbt.writeMap(pendingReturns));
         tag.setTag("placedThisRun", RecipeNbt.writeMap(placedThisRun));
+        tag.setTag("pendingFluidReturns", RecipeNbt.writeFluidMap(pendingFluidReturns));
+        tag.setTag("placedFluidsThisRun", RecipeNbt.writeFluidMap(placedFluidsThisRun));
         NBTTagList tools = new NBTTagList();
         for (ItemKey key : insertedTools) {
             tools.appendTag(RecipeNbt.writeKey(key));
@@ -988,6 +1222,10 @@ public final class ProcessingEngine {
         pendingReturns.putAll(RecipeNbt.readMap(tag.getCompoundTag("pendingReturns")));
         placedThisRun.clear();
         placedThisRun.putAll(RecipeNbt.readMap(tag.getCompoundTag("placedThisRun")));
+        pendingFluidReturns.clear();
+        pendingFluidReturns.putAll(RecipeNbt.readFluidMap(tag.getCompoundTag("pendingFluidReturns")));
+        placedFluidsThisRun.clear();
+        placedFluidsThisRun.putAll(RecipeNbt.readFluidMap(tag.getCompoundTag("placedFluidsThisRun")));
         insertedTools.clear();
         NBTTagList tools = tag.getTagList("insertedTools", 10);
         for (int i = 0; i < tools.tagCount(); i++) {
@@ -1152,6 +1390,56 @@ public final class ProcessingEngine {
         }
     }
 
+    private int safeCountFluid(MachineTarget target, FluidKey key) {
+        try {
+            return Math.max(0, target.countFluid(key));
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    private int safeInsertFluid(MachineTarget target, FluidKey key, int amount) {
+        try {
+            return Math.max(0, Math.min(amount, target.insertFluid(key, amount)));
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    private int safeTakeFluid(MachineTarget target, FluidKey key, int amount) {
+        try {
+            return Math.max(0, Math.min(amount, target.takeFluid(key, amount)));
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    private void collectOutputFluids(MachineTarget target) {
+        if (target == null || recipe == null) {
+            return;
+        }
+        for (RecipeFluid fluid : recipe.fluidOutputs()) {
+            if (fluid == null) {
+                continue;
+            }
+            int got = safeTakeOutputFluid(target, fluid.fluid(), fluid.amount());
+            if (got > 0) {
+                addPendingFluid(fluid.fluid(), got);
+            }
+        }
+    }
+
+    private int safeTakeOutputFluid(MachineTarget target, FluidKey key, int amount) {
+        if (target == null || key == null || amount <= 0) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Math.min(amount, target.takeOutputFluid(key, amount)));
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
     private void releaseMachine() {
         if (machine == null) {
             return;
@@ -1170,6 +1458,7 @@ public final class ProcessingEngine {
             return;
         }
         try {
+            collectOutputFluids(target);
             Map<ItemKey, Integer> outputs = target.outputContents();
             if (outputs != null) {
                 for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
@@ -1215,7 +1504,29 @@ public final class ProcessingEngine {
                 }
             }
         }
+        Set<FluidKey> fluidKeys = new LinkedHashSet<FluidKey>(placedFluidsThisRun.keySet());
+        if (recipe != null) {
+            for (RecipeFluid fluid : recipe.fluidIngredients()) {
+                fluidKeys.add(fluid.fluid());
+            }
+        }
+        for (FluidKey key : fluidKeys) {
+            int count = safeCountFluid(target, key);
+            if (count > 0) {
+                int taken = safeTakeFluid(target, key, count);
+                if (taken > 0) {
+                    addPendingFluid(key, taken);
+                }
+            }
+        }
         flushPending();
+    }
+
+    private static String describeFluid(FluidKey key) {
+        if (key == null) {
+            return "unknown fluid";
+        }
+        return key.getName();
     }
 
     private static String describe(ItemKey key) {

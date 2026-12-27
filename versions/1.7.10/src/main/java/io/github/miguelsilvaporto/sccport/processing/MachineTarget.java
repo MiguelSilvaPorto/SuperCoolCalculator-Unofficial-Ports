@@ -7,9 +7,11 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
@@ -58,6 +60,67 @@ public interface MachineTarget {
 
     /** Removes up to {@code count} of {@code key} from the output slots only. */
     int takeOutput(ItemKey key, int count);
+
+    /** Amount of a fluid in the machine's input tanks, in mB. */
+    default int countFluid(FluidKey key) {
+        return 0;
+    }
+
+    /** Inserts up to {@code amount} mB of a fluid into input tanks; returns how much fit. */
+    default int insertFluid(FluidKey key, int amount) {
+        return 0;
+    }
+
+    /** Removes up to {@code amount} mB of a fluid from input tanks; returns how much was removed. */
+    default int takeFluid(FluidKey key, int amount) {
+        return 0;
+    }
+
+    /** Contents of the output tanks/hatches only. */
+    default Map<FluidKey, Integer> outputFluids() {
+        return Collections.emptyMap();
+    }
+
+    /** Removes up to {@code amount} mB of a fluid from output tanks/hatches. */
+    default int takeOutputFluid(FluidKey key, int amount) {
+        return 0;
+    }
+
+    /** True when this machine has any fluid tank/hatch to receive recipe fluids. */
+    default boolean acceptsFluids() {
+        return false;
+    }
+
+    /**
+     * Null when this target can run the recipe, otherwise a short player-facing reason it cannot.
+     * Structural problems (unformed multiblock, missing bus/hatch, maintenance) belong here so
+     * an impossible order is refused before anything is consumed.
+     */
+    default String refusal(TaughtRecipe recipe) {
+        return null;
+    }
+
+    /** Contents of the machine's input tanks keyed by fluid identity. */
+    default Map<FluidKey, Integer> inputFluids() {
+        return Collections.emptyMap();
+    }
+
+    /** True when the machine has a dedicated fuel slot (for example a furnace). */
+    default boolean hasFuelSlot() {
+        return false;
+    }
+
+    default int countFuelItems() {
+        return 0;
+    }
+
+    default boolean acceptsFuelItem(ItemKey key) {
+        return false;
+    }
+
+    default int insertFuelItem(ItemKey key, int count) {
+        return 0;
+    }
 
     /** Reservation owner, null when free. */
     Object owner();

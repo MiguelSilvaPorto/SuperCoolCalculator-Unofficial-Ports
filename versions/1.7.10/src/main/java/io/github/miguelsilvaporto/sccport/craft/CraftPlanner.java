@@ -410,6 +410,22 @@ public final class CraftPlanner {
                             stepContribution.merge(ingredientOutcome.contribution);
                         }
                     }
+                    if (!failed) {
+                        for (Map.Entry<FluidKey, Long> fluidEntry : recipe.getFluidInputs()
+                            .entrySet()) {
+                            FluidKey fluidKey = fluidEntry.getKey();
+                            long perRun = fluidEntry.getValue() == null ? 0L
+                                : fluidEntry.getValue()
+                                    .longValue();
+                            long need = Math.multiplyExact(perRun, times);
+                            long availableFluid = fluidAvailable(trial, fluidKey);
+                            long used = consumeFluid(trial, fluidKey, Math.min(need, availableFluid));
+                            stepContribution.addFluid(fluidKey, used);
+                            if (used < need) {
+                                addMissingFluid(trial, fluidKey, need - used);
+                            }
+                        }
+                    }
                     if (failed) {
                         continue;
                     }

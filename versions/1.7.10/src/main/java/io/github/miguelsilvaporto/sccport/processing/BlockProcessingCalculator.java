@@ -55,14 +55,20 @@ public class BlockProcessingCalculator extends BlockContainer implements Upgrada
     private final SccTier tier;
 
     public BlockProcessingCalculator(SccTier tier) {
+        this(tier, blockName(tier), true);
+    }
+
+    protected BlockProcessingCalculator(SccTier tier, String registryName, boolean registerInFamily) {
         super(Material.iron);
         this.tier = tier == null ? SccTier.BASIC : tier;
-        FAMILY.put(this.tier, this);
+        if (registerInFamily) {
+            FAMILY.put(this.tier, this);
+        }
         setHardness(2.0F);
         setResistance(6.0F);
         setStepSound(soundTypeMetal);
         setLightOpacity(0);
-        setBlockName(blockName(this.tier));
+        setBlockName(registryName);
         setBlockTextureName(SccPort.MODID + ":processing_calculator_" + this.tier.id() + "_side_l");
         setCreativeTab(SccPort.tabStorage);
     }
