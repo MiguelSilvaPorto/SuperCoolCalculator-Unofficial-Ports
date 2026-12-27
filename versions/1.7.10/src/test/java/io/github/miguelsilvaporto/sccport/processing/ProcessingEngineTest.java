@@ -1,0 +1,680 @@
+package io.github.miguelsilvaporto.sccport.processing;
+
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.item;
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.key;
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.stack;
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.tool;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Arrays;
+import java.util.List;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.FakeMachine;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
+class ProcessingEngineTest {
+
+    private static TaughtRecipe recipe(String id, String machine, ItemStack output, RecipeIngredient... inputs) {
+        return new TaughtRecipe(id, machine, ItemKey.of(output), output.stackSize, Arrays.asList(inputs));
+    }
+
+    private static void advance(ProcessingEngine engine, FakeMachine... machines) {
+        engine.tick(Arrays.asList(machines));
+    }
+
+    private static void runToEnd(ProcessingEngine engine, FakeMachine machine) {
+        for (int guard = 0; guard < 100 && !engine.isFinished(); guard++) {
+            advance(engine, machine);
+            if (engine.status() == ProcessingEngine.Status.WAITING_OUTPUT) {
+                machine.tick();
+            }
+        }
+    }
+
+    @Test
+    void slowMachineCountsOnlyAfterResultCameOutAndNothingStaysBehind() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TestStore store = new TestStore().put(iron, 2);
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        FakeMachine machine = new FakeMachine("m", "test:press").attach(recipe, 5);
+        ProcessingEngine engine = new ProcessingEngine(store);
+
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
+        assertEquals(1L, store.count(key(iron)));
+        assertEquals(1, machine.countIngredient(key(iron)));
+        assertEquals(0L, store.count(key(gear)));
+        assertEquals(0L, engine.delivered());
+        assertEquals(0L, engine.runsDone());
+
+        for (int i = 0; i < 4; i++) {
+            machine.tick();
+            advance(engine, machine);
+            assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
+            assertEquals(0L, store.count(key(gear)));
+            assertEquals(0L, engine.delivered());
+            assertFalse(engine.isFinished());
+        }
+        machine.tick();
+        assertTrue(machine.outputs.containsKey(key(gear)), "the machine put the result in its output slot");
+        assertEquals(0, machine.countIngredient(key(iron)), "the machine consumed the iron");
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertTrue(engine.isFinished());
+        assertEquals(1L, store.count(key(gear)));
+        assertEquals(1L, store.count(key(iron)));
+        assertEquals(1L, engine.delivered());
+        assertEquals(1L, engine.runsDone());
+        assertTrue(machine.inputs.isEmpty(), "nothing may stay behind in the machine");
+        assertTrue(machine.outputs.isEmpty(), "the output slot is empty after the step");
+        assertNull(machine.owner(), "the machine is released on completion");
+
+        advance(engine, machine);
+        advance(engine, machine);
+        assertEquals(1L, store.count(key(gear)), "extra ticks never craft twice");
+        assertEquals(1L, store.count(key(iron)));
+    }
+
+    @Test
+    void resultTakenWhileConsumedInputLingersCleansItBackAndDoesNotDoubleCount() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TestStore store = new TestStore().put(iron, 1);
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        FakeMachine machine = new FakeMachine("m", "test:press").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        assertEquals(1, machine.countIngredient(key(iron)));
+        // Report 182: the machine produced the result but left the consumed iron block behind.
+        machine.putOutput(stack(gear, 1));
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1L, store.count(key(gear)));
+        assertEquals(1L, store.count(key(iron)), "the leftover iron block comes back to storage");
+        assertTrue(machine.inputs.isEmpty(), "nothing may stay behind in the machine");
+        assertTrue(machine.outputs.isEmpty());
+        assertEquals(1L, engine.runsDone());
+    }
+
+    @Test
+    void toolIsNeverConsumedNeverSentTwiceAndInscriberPressIsNeverTheResult() {
+        Item press = tool("inscriber_press");
+        Item ironBlock = item("iron_block");
+        ItemKey pressKey = key(press);
+        ItemKey resultKey = pressKey;
+        TaughtRecipe pressRecipe = recipe(
+            "press",
+            "ae2:inscriber",
+            stack(press, 1),
+            RecipeIngredient.of(stack(ironBlock, 1), 1),
+            RecipeIngredient.tool(pressKey));
+        TestStore store = new TestStore().put(press, 2)
+            .put(ironBlock, 2);
+        FakeMachine machine = new FakeMachine("inscriber", "ae2:inscriber").attach(pressRecipe, 2);
+        ProcessingEngine engine = new ProcessingEngine(store);
+
+        assertTrue(engine.start(pressRecipe, 1));
+        advance(engine, machine);
+        assertEquals(1, machine.countTool(pressKey), "exactly one press goes in");
+        assertEquals(1L, store.count(pressKey), "the spare press stays in storage, never a second one");
+        assertEquals(1, machine.countIngredient(key(ironBlock)));
+
+        // The press sits in its tool slot. It is not the result, even before the inscription runs.
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
+        assertEquals(
+            1L,
+            store.count(resultKey),
+            "the spare press is untouched, the tool slot is never pulled as output");
+        assertEquals(1, machine.countTool(pressKey));
+
+        machine.tick();
+        machine.tick();
+        assertEquals(1, machine.outputs.get(resultKey), "the result is in the output slot only");
+        assertEquals(1, machine.countTool(pressKey), "the tool is still in the tool slot");
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(2L, store.count(resultKey), "the spare press plus the crafted one came out of the output slot");
+        assertEquals(1, machine.countTool(pressKey), "the press tool stays in the machine, not consumed");
+        assertEquals(0, machine.countIngredient(key(ironBlock)), "the iron block was consumed, nothing stays behind");
+
+        // A second order on the same machine must not send the press that is already inside.
+        int toolInserts = 0;
+        for (String event : machine.events) {
+            if (event.startsWith("insertTool:")) {
+                toolInserts++;
+            }
+        }
+        assertEquals(1, toolInserts);
+        assertTrue(engine.start(pressRecipe, 1));
+        advance(engine, machine);
+        assertEquals(1, toolInserts);
+        assertEquals(1, machine.countTool(pressKey), "still one press, never two");
+        machine.tick();
+        machine.tick();
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(3L, store.count(resultKey));
+        assertEquals(1, machine.countTool(pressKey));
+        assertEquals(0L, store.count(key(ironBlock)));
+    }
+
+    @Test
+    void extraPressAlreadyInTheMachineIsReducedToOneAndNotDuplicated() {
+        Item press = tool("press");
+        Item iron = item("iron");
+        Item plate = item("plate");
+        ItemKey pressKey = key(press);
+        TaughtRecipe recipe = recipe(
+            "plate",
+            "test:presser",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(pressKey));
+        TestStore store = new TestStore().put(iron, 1);
+        FakeMachine machine = new FakeMachine("m", "test:presser").attach(recipe, 1);
+        machine.putTool(stack(press, 2));
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        assertEquals(1, machine.countTool(pressKey), "never more than one tool in the machine");
+        assertEquals(1L, store.count(pressKey), "the surplus press was taken back to storage");
+        machine.tick();
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1, machine.countTool(pressKey));
+        assertEquals(1L, store.count(key(plate)));
+    }
+
+    @Test
+    void nextRecipeTakesTheOldToolBackFirstOnASingleMachine() {
+        Item toolA = tool("tool_a");
+        Item toolB = tool("tool_b");
+        Item iron = item("iron");
+        Item outA = item("out_a");
+        Item outB = item("out_b");
+        Item outC = item("out_c");
+        ItemKey keyA = key(toolA);
+        ItemKey keyB = key(toolB);
+        TaughtRecipe recipeA = recipe(
+            "a",
+            "test:machine",
+            stack(outA, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(keyA));
+        TaughtRecipe recipeB = recipe(
+            "b",
+            "test:machine",
+            stack(outB, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(keyB));
+        TaughtRecipe recipeC = recipe("c", "test:machine", stack(outC, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        TestStore store = new TestStore().put(toolA, 1)
+            .put(toolB, 1)
+            .put(iron, 3);
+        FakeMachine machine = new FakeMachine("only", "test:machine");
+        ProcessingEngine engine = new ProcessingEngine(store);
+
+        machine.attach(recipeA, 1);
+        assertTrue(engine.start(recipeA, 1));
+        runToEnd(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1, machine.countTool(keyA));
+        assertEquals(0L, store.count(keyA), "toolA is in the machine, not in storage");
+
+        machine.events.clear();
+        machine.attach(recipeB, 1);
+        assertTrue(engine.start(recipeB, 1));
+        advance(engine, machine);
+        assertEquals(1, machine.countTool(keyB));
+        assertEquals(0, machine.countTool(keyA));
+        assertEquals(1L, store.count(keyA), "old tool came back to storage");
+        int takeA = indexOfPrefix(machine.events, "takeTool:" + keyA);
+        int insertB = indexOfPrefix(machine.events, "insertTool:" + keyB);
+        assertTrue(takeA >= 0, "old tool was taken out");
+        assertTrue(insertB > takeA, "old tool was taken back before the new one went in: " + machine.events);
+        machine.tick();
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1, machine.countTool(keyB), "toolB is still in the machine");
+        assertEquals(0L, store.count(keyB));
+
+        machine.events.clear();
+        machine.attach(recipeC, 1);
+        assertTrue(engine.start(recipeC, 1));
+        advance(engine, machine);
+        assertTrue(
+            machine.heldTools()
+                .isEmpty(),
+            "a recipe with no tool takes the old tool back first");
+        assertEquals(1L, store.count(keyB));
+        int takeB = indexOfPrefix(machine.events, "takeTool:" + keyB);
+        int insertIron = indexOfPrefix(machine.events, "insertIngredient:");
+        assertTrue(takeB >= 0 && insertIron > takeB, "old tool taken back before inserting: " + machine.events);
+        machine.tick();
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1L, store.count(key(outC)));
+    }
+
+    private static int indexOfPrefix(List<String> events, String prefix) {
+        for (int i = 0; i < events.size(); i++) {
+            if (events.get(i)
+                .startsWith(prefix)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    @Test
+    void busyMachineReceivesNothingUntilItsPressIsDone() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TaughtRecipe recipe = recipe("gear", "ae2:inscriber", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        TestStore store = new TestStore().put(iron, 1);
+        FakeMachine machine = new FakeMachine("inscriber", "ae2:inscriber").attach(recipe, 1);
+        machine.busy = true;
+        ProcessingEngine engine = new ProcessingEngine(store);
+
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.WAITING_BUSY, engine.status());
+        assertEquals(1L, store.count(key(iron)), "nothing was taken from storage while pressing");
+        assertTrue(machine.inputs.isEmpty(), "nothing was inserted while pressing");
+        for (String event : machine.events) {
+            assertFalse(event.startsWith("insert"), "no insert call while busy: " + event);
+        }
+
+        machine.busy = false;
+        advance(engine, machine);
+        assertEquals(1, machine.countIngredient(key(iron)));
+        machine.tick();
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1L, store.count(key(gear)));
+    }
+
+    @Test
+    void toolAlreadyInTheMachineCountsAsAvailableAndNeedsNoToolInStorage() {
+        Item press = tool("press");
+        Item iron = item("iron");
+        Item plate = item("plate");
+        ItemKey pressKey = key(press);
+        TaughtRecipe recipe = recipe(
+            "plate",
+            "test:presser",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(pressKey));
+        TestStore store = new TestStore().put(iron, 1);
+        FakeMachine machine = new FakeMachine("m", "test:presser").attach(recipe, 1);
+        machine.putTool(stack(press, 1));
+        ProcessingEngine engine = new ProcessingEngine(store);
+
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        assertTrue(
+            engine.status() != ProcessingEngine.Status.FAILED_NO_TOOL,
+            "a tool held by the machine is available without one in storage: " + engine.message());
+        assertEquals(1, machine.countTool(pressKey));
+        machine.tick();
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1L, store.count(key(plate)));
+        assertEquals(1, machine.countTool(pressKey));
+    }
+
+    @Test
+    void missingToolFailsNamingTheToolAndReturnsWhatWasTaken() {
+        Item press = tool("press");
+        Item iron = item("iron");
+        Item plate = item("plate");
+        TaughtRecipe recipe = recipe(
+            "plate",
+            "test:presser",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(key(press)));
+        TestStore store = new TestStore().put(iron, 1);
+        FakeMachine machine = new FakeMachine("m", "test:presser").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        assertTrue(engine.isFinished());
+        assertEquals(ProcessingEngine.Status.FAILED_NO_TOOL, engine.status());
+        assertTrue(
+            engine.message()
+                .contains("scc_test_press"),
+            "the message names the missing tool: " + engine.message());
+        assertEquals(key(press), engine.problemItem());
+        assertEquals(1L, store.count(key(iron)), "ingredients are untouched");
+        assertTrue(machine.inputs.isEmpty());
+        assertTrue(
+            machine.heldTools()
+                .isEmpty());
+    }
+
+    @Test
+    void severalMachinesSkipsBusyOrRefusingOnesAndRollsBackRefusals() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        TestStore store = new TestStore().put(iron, 2);
+
+        FakeMachine busy = new FakeMachine("busy", "test:press").attach(recipe, 1);
+        busy.busy = true;
+        FakeMachine healthy = new FakeMachine("healthy", "test:press").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, busy, healthy);
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
+        assertTrue(busy.inputs.isEmpty());
+        assertEquals(1, healthy.countIngredient(key(iron)));
+        healthy.tick();
+        advance(engine, busy, healthy);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1L, store.count(key(gear)));
+        assertEquals(1L, store.count(key(iron)));
+
+        // Both machines now refuse the ingredient: storage must be exactly unchanged.
+        FakeMachine refuseA = new FakeMachine("a", "test:press").attach(recipe, 1);
+        FakeMachine refuseB = new FakeMachine("b", "test:press").attach(recipe, 1);
+        refuseA.refuseAll = true;
+        refuseB.refuseAll = true;
+        TestStore store2 = new TestStore().put(iron, 1);
+        ProcessingEngine engine2 = new ProcessingEngine(store2);
+        assertTrue(engine2.start(recipe, 1));
+        advance(engine2, refuseA, refuseB);
+        assertEquals(ProcessingEngine.Status.MACHINE_FULL, engine2.status());
+        assertEquals(1L, store2.count(key(iron)), "refused inserts leave stock unchanged");
+        assertTrue(refuseA.inputs.isEmpty());
+        assertTrue(refuseB.inputs.isEmpty());
+        assertTrue(engine2.pendingReturns() == false);
+
+        // Limited machine accepts only half a run: rollback and use the other machine.
+        FakeMachine small = new FakeMachine("small", "test:press").attach(recipe, 1);
+        small.inputCapacity = 0;
+        FakeMachine big = new FakeMachine("big", "test:press").attach(recipe, 1);
+        TestStore store3 = new TestStore().put(iron, 1);
+        ProcessingEngine engine3 = new ProcessingEngine(store3);
+        assertTrue(engine3.start(recipe, 1));
+        advance(engine3, small, big);
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine3.status());
+        assertEquals(1, big.countIngredient(key(iron)));
+        assertTrue(small.inputs.isEmpty());
+        assertEquals(0L, store3.count(key(iron)));
+    }
+
+    @Test
+    void noMatchingMachineWaitsWithoutTouchingStorage() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        TestStore store = new TestStore().put(iron, 1);
+        FakeMachine other = new FakeMachine("other", "test:other").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, other);
+        assertEquals(ProcessingEngine.Status.WAITING_MACHINE, engine.status());
+        assertEquals(1L, store.count(key(iron)));
+        assertTrue(other.inputs.isEmpty());
+    }
+
+    @Test
+    void cancelBeforeStartingReturnsEverythingAndReleasesTheMachine() {
+        Item press = tool("press");
+        Item iron = item("iron");
+        Item plate = item("plate");
+        TaughtRecipe recipe = recipe(
+            "plate",
+            "test:presser",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(key(press)));
+        TestStore store = new TestStore().put(iron, 1)
+            .put(press, 1);
+        FakeMachine machine = new FakeMachine("m", "test:presser").attach(recipe, 2);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        assertEquals(1, machine.countIngredient(key(iron)));
+        assertEquals(1, machine.countTool(key(press)));
+        assertNotNull(machine.owner());
+
+        assertTrue(engine.cancel());
+        advance(engine, machine);
+        assertTrue(engine.isFinished());
+        assertEquals(ProcessingEngine.Status.CANCELLED, engine.status());
+        assertEquals(1L, store.count(key(iron)), "the iron came back");
+        assertEquals(1L, store.count(key(press)), "the press came back");
+        assertTrue(machine.tools.isEmpty(), "no tool stays behind");
+        assertTrue(machine.inputs.isEmpty(), "no input stays behind");
+        assertNull(machine.owner());
+        assertEquals(0L, store.count(key(plate)));
+    }
+
+    @Test
+    void cancelDuringProcessingWaitsForTheMachineThenReturnsInputsOutputsAndTools() {
+        Item press = tool("press");
+        Item iron = item("iron");
+        Item plate = item("plate");
+        TaughtRecipe recipe = recipe(
+            "plate",
+            "test:presser",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(key(press)));
+        TestStore store = new TestStore().put(iron, 1)
+            .put(press, 1);
+        FakeMachine machine = new FakeMachine("m", "test:presser").attach(recipe, 3);
+        machine.autoStart = true;
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        machine.tick();
+        assertTrue(machine.running());
+        assertTrue(engine.cancel());
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.CANCELLING, engine.status(), "waits while the machine is working");
+        assertEquals(0L, store.count(key(plate)));
+        machine.tick();
+        machine.tick();
+        assertEquals(1, machine.outputs.get(key(plate)), "the run finished");
+        advance(engine, machine);
+        assertTrue(engine.isFinished());
+        assertEquals(ProcessingEngine.Status.CANCELLED, engine.status());
+        assertEquals(1L, store.count(key(plate)), "the finished output came back to storage");
+        assertEquals(1L, store.count(key(press)), "the press came back");
+        assertEquals(0L, store.count(key(iron)), "the consumed iron is part of the finished run");
+        assertTrue(machine.inputs.isEmpty());
+        assertTrue(machine.tools.isEmpty());
+        assertTrue(machine.outputs.isEmpty());
+        assertNull(machine.owner());
+    }
+
+    @Test
+    void machineDisappearingMidRunReturnsAccessibleItemsAndFails() {
+        Item press = tool("press");
+        Item iron = item("iron");
+        Item plate = item("plate");
+        TaughtRecipe recipe = recipe(
+            "plate",
+            "test:presser",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(key(press)));
+        TestStore store = new TestStore().put(iron, 1)
+            .put(press, 1);
+        FakeMachine machine = new FakeMachine("m", "test:presser").attach(recipe, 2);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        assertEquals(1, machine.countIngredient(key(iron)));
+        machine.available = false;
+        advance(engine, machine);
+        assertTrue(engine.isFinished());
+        assertEquals(ProcessingEngine.Status.FAILED_MACHINE_GONE, engine.status());
+        assertEquals(1L, store.count(key(iron)), "input recovered from the disappearing machine");
+        assertEquals(1L, store.count(key(press)), "tool recovered");
+        assertTrue(machine.inputs.isEmpty());
+        assertTrue(machine.tools.isEmpty());
+        assertNull(machine.owner());
+    }
+
+    @Test
+    void machineDisappearingWithFinishedOutputStillStoresItWithoutCountingAsDone() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        TestStore store = new TestStore().put(iron, 1);
+        FakeMachine machine = new FakeMachine("m", "test:press").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        machine.tick();
+        assertEquals(1, machine.outputs.get(key(gear)));
+        machine.available = false;
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.FAILED_MACHINE_GONE, engine.status());
+        assertEquals(1L, store.count(key(gear)), "nothing produced is lost");
+        assertTrue(machine.outputs.isEmpty());
+        assertEquals(0L, engine.delivered(), "the step is not marked done");
+    }
+
+    @Test
+    void wrongOutputIsStoredButNotCredited() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        Item dirt = item("dirt");
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        TestStore store = new TestStore().put(iron, 1);
+        FakeMachine machine = new FakeMachine("m", "test:press").attach(recipe, 1);
+        machine.extraOutputKey = key(dirt);
+        machine.extraOutputCount = 1;
+        // Make the machine produce only the wrong item by replacing its output expectations.
+        machine.putOutput(stack(dirt, 1));
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        advance(engine, machine);
+        assertEquals(0L, engine.delivered());
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
+        assertEquals(0L, store.count(key(gear)));
+        // The wrong item in the output slot was moved to storage, never counted as the result.
+        assertEquals(1L, store.count(key(dirt)));
+        assertTrue(machine.outputs.isEmpty() || !machine.outputs.containsKey(key(dirt)));
+    }
+
+    @Test
+    void refusingStorageFullLeavesItemsPendingWithoutLoss() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        final TestStore store = new TestStore().put(iron, 1);
+        final boolean[] refuse = { true };
+        io.github.miguelsilvaporto.sccport.storage.ItemStore flaky = new io.github.miguelsilvaporto.sccport.storage.ItemStore() {
+
+            @Override
+            public java.util.Map<ItemKey, Long> list() {
+                return store.list();
+            }
+
+            @Override
+            public long count(ItemKey key) {
+                return store.count(key);
+            }
+
+            @Override
+            public ItemStack insert(ItemStack input, boolean simulate) {
+                if (refuse[0]) {
+                    return input == null ? null : input.copy();
+                }
+                return store.insert(input, simulate);
+            }
+
+            @Override
+            public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+                return store.extract(key, amount, simulate);
+            }
+        };
+        FakeMachine machine = new FakeMachine("m", "test:press").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(flaky);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        machine.tick();
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.STORAGE_FULL, engine.status());
+        assertEquals(0L, engine.delivered(), "not delivered until storage accepted the result");
+        assertEquals(1, engine.pendingReturnCount());
+        refuse[0] = false;
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1L, store.count(key(gear)));
+    }
+
+    @Test
+    void cancellingWithFullStorageKeepsItemsPendingUntilTheyFit() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        final TestStore store = new TestStore().put(iron, 1);
+        final boolean[] refuse = { false };
+        io.github.miguelsilvaporto.sccport.storage.ItemStore flaky = new io.github.miguelsilvaporto.sccport.storage.ItemStore() {
+
+            @Override
+            public java.util.Map<ItemKey, Long> list() {
+                return store.list();
+            }
+
+            @Override
+            public long count(ItemKey key) {
+                return store.count(key);
+            }
+
+            @Override
+            public ItemStack insert(ItemStack input, boolean simulate) {
+                if (refuse[0]) {
+                    return input == null ? null : input.copy();
+                }
+                return store.insert(input, simulate);
+            }
+
+            @Override
+            public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+                return store.extract(key, amount, simulate);
+            }
+        };
+        FakeMachine machine = new FakeMachine("m", "test:press").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(flaky);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        refuse[0] = true;
+        machine.tick();
+        advance(engine, machine);
+        // machine finished; engine still holds output pending because storage is full
+        assertTrue(engine.pendingReturns());
+        assertTrue(engine.cancel());
+        advance(engine, machine);
+        refuse[0] = false;
+        advance(engine, machine);
+        assertTrue(engine.isFinished());
+        assertEquals(ProcessingEngine.Status.CANCELLED, engine.status());
+        assertEquals(1L, store.count(key(gear)), "output came back once storage had room");
+        assertEquals(0L, store.count(key(iron)));
+        assertTrue(machine.inputs.isEmpty() && machine.outputs.isEmpty());
+    }
+}

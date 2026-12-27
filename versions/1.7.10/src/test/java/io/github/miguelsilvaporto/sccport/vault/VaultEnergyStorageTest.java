@@ -232,14 +232,13 @@ class VaultEnergyStorageTest {
         assertEquals(16_000_000L, tile.capacityExact());
         assertEquals(1234, tile.receiveEnergy(1234, false));
         assertEquals(1234L, tile.storedExact());
-        // Without the CoFH API on the test classpath, no CoFH interface may be implemented.
-        assertFalse(RfEnergyBridge.rfAvailable());
+        // Other tests bring a part of the CoFH API: what is there is implemented, what is missing does no harm.
+        boolean implemented = false;
         for (Class<?> iface : tile.getClass()
             .getInterfaces()) {
-            assertFalse(
-                iface.getName()
-                    .startsWith("cofh.api.energy"),
-                "unexpected CoFH interface " + iface);
+            implemented |= iface.getName()
+                .startsWith("cofh.api.energy");
         }
+        assertEquals(RfEnergyBridge.rfAvailable(), implemented);
     }
 }

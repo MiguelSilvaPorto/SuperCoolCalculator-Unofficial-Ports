@@ -33,6 +33,9 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -310,10 +313,12 @@ public final class OrderServer {
         }
         final Map<ItemKey, Long> liveStock;
         final FluidStore liveFluids;
+        final NetworkMachines.Info machines;
         try {
             NetworkView network = NetworkCache.view(world, message.getX(), message.getY(), message.getZ());
             liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
+            machines = NetworkMachines.scan(world, network);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Could not list storage for order plan", e);
             sendPlan(
@@ -323,7 +328,9 @@ public final class OrderServer {
         }
         final ItemStack planTarget = targetStack.copy();
         planTarget.stackSize = 1;
-        final RecipeSource source = preparer;
+        final RecipeSource source = machines.source(preparer);
+        final Map<ItemKey, Long> seedStock = liveStock;
+        final Set<ItemKey> machineTools = machines.heldTools();
         final boolean maxRequest = message.isMaxRequest();
         final long epoch = EPOCH.get();
         worker().submit(new OrderWorker.Job<byte[]>() {
@@ -334,11 +341,19 @@ public final class OrderServer {
                     OrderPlanData answer;
                     if (maxRequest) {
                         OrderMaxPlanner.Result max = OrderMaxPlanner
-                            .evaluate(planTarget, liveStock, source, liveFluids, FluidOption.AUTO);
+                            .evaluate(planTarget, liveStock, preparer, liveFluids, FluidOption.AUTO);
                         answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
                     } else {
-                        answer = OrderPlanning
-                            .planAnswer(nonce, planTarget, amount, liveStock, source, liveFluids, FluidOption.AUTO);
+                        answer = OrderPlanning.planAnswer(
+                            nonce,
+                            planTarget,
+                            amount,
+                            liveStock,
+                            source,
+                            liveFluids,
+                            FluidOption.AUTO,
+                            seedStock,
+                            machineTools);
                     }
                     return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
                         .getData();
@@ -406,10 +421,12 @@ public final class OrderServer {
         final int z = message.getZ();
         final Map<ItemKey, Long> liveStock;
         final FluidStore liveFluids;
+        final NetworkMachines.Info machines;
         try {
             NetworkView network = NetworkCache.view(world, x, y, z);
             liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
+            machines = NetworkMachines.scan(world, network);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Could not list storage for order", e);
             sendResult(player, OrderResultData.executionFailed(targetKey, amount));
@@ -417,13 +434,23 @@ public final class OrderServer {
         }
         final ItemStack planTarget = targetStack.copy();
         planTarget.stackSize = 1;
-        final RecipeSource source = preparer;
+        final RecipeSource source = machines.source(preparer);
+        final Map<ItemKey, Long> seedStock = liveStock;
+        final Set<ItemKey> machineTools = machines.heldTools();
         final long epoch = EPOCH.get();
         worker().submit(new OrderWorker.Job<CraftPlan>() {
 
             @Override
             public CraftPlan run() {
-                return OrderPlanning.planCraft(planTarget, amount, liveStock, source, liveFluids, FluidOption.AUTO);
+                return OrderPlanning.planCraft(
+                    planTarget,
+                    amount,
+                    liveStock,
+                    source,
+                    liveFluids,
+                    FluidOption.AUTO,
+                    seedStock,
+                    machineTools);
             }
         }, new OrderWorker.Done<CraftPlan>() {
 
@@ -461,6 +488,27 @@ public final class OrderServer {
                     sendResult(player, OrderResultData.executionFailed(targetKey, amount));
                     return;
                 }
+                if (hasMachineStep(plan)) {
+                    ProcessingOrderJob job = ProcessingOrders.start(world, x, y, z, player, plan);
+                    if (job == null) {
+                        sendResult(player, OrderResultData.executionFailed(targetKey, amount));
+                        return;
+                    }
+                    refreshTerminal(player, network, x, y, z);
+                    long machineCrafts = 0L;
+                    for (CraftStep step : plan.getSteps()) {
+                        machineCrafts += step.getTimes();
+                    }
+                    sendResult(
+                        player,
+                        OrderResultData.ordered(
+                            targetKey,
+                            amount,
+                            plan.getSteps()
+                                .size(),
+                            machineCrafts));
+                    return;
+                }
                 ExecutionResult execution;
                 try {
                     IInventory main = new PlayerMainInventory(player.inventory);
@@ -495,6 +543,20 @@ public final class OrderServer {
                 sendResult(player, result);
             }
         });
+    }
+
+    private static boolean hasMachineStep(CraftPlan plan) {
+        if (plan == null) {
+            return false;
+        }
+        for (CraftStep step : plan.getSteps()) {
+            if (step != null && step.getRecipe() != null
+                && step.getRecipe()
+                    .isMachineRecipe()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void refreshTerminal(EntityPlayerMP player, NetworkView network, int x, int y, int z) {

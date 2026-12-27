@@ -52,7 +52,8 @@ public final class SccRecipes {
         REDSTONE_BLOCK("redstone_block"),
         ENDER_PEARL("ender_pearl"),
         ENDER_EYE("ender_eye"),
-        NETHER_STAR("nether_star");
+        NETHER_STAR("nether_star"),
+        COMPARATOR("comparator");
 
         private final String id;
 
@@ -86,6 +87,8 @@ public final class SccRecipes {
                     return Items.ender_eye;
                 case NETHER_STAR:
                     return Items.nether_star;
+                case COMPARATOR:
+                    return Items.comparator;
                 default:
                     throw new IllegalStateException("unknown vanilla ingredient " + this);
             }
@@ -275,6 +278,21 @@ public final class SccRecipes {
      */
     public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
         Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage) {
+        return definitions(
+            cableItem,
+            connectorItem,
+            terminalItem,
+            transferCalculatorItem,
+            itemStorage,
+            fluidStorage,
+            energyStorage,
+            null);
+    }
+
+    /** All blocks; a block that is null gets no recipe. */
+    public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage,
+        Item processingCalculatorItem) {
         if (cableItem == null || connectorItem == null) {
             throw new IllegalArgumentException("cable and connector items are required");
         }
@@ -409,6 +427,19 @@ public final class SccRecipes {
                 shaped("energy_storage", new ItemStack(energyStorage, 1), Arrays.asList("IGI", "GRG", "IGI"), key));
         }
 
+        if (processingCalculatorItem != null) {
+            Map<Character, Ingredient> processingKey = new LinkedHashMap<Character, Ingredient>();
+            processingKey.put('I', Ingredient.vanilla(Vanilla.IRON_INGOT));
+            processingKey.put('R', Ingredient.vanilla(Vanilla.REDSTONE));
+            processingKey.put('C', Ingredient.vanilla(Vanilla.COMPARATOR));
+            list.add(
+                shaped(
+                    "processing_calculator",
+                    new ItemStack(processingCalculatorItem, 1),
+                    Arrays.asList("IRI", "RCR", "III"),
+                    processingKey));
+        }
+
         return Collections.unmodifiableList(list);
     }
 
@@ -468,6 +499,22 @@ public final class SccRecipes {
     /** Registers the whole table, see {@link #definitions}. */
     public static void register(Configuration config, Item cableItem, Item connectorItem, Item terminalItem,
         Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage) {
+        register(
+            config,
+            cableItem,
+            connectorItem,
+            terminalItem,
+            transferCalculatorItem,
+            itemStorage,
+            fluidStorage,
+            energyStorage,
+            null);
+    }
+
+    /** All blocks; a block that is null gets no recipe. */
+    public static void register(Configuration config, Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage,
+        Item processingCalculatorItem) {
         List<Definition> all = definitions(
             cableItem,
             connectorItem,
@@ -475,7 +522,8 @@ public final class SccRecipes {
             transferCalculatorItem,
             itemStorage,
             fluidStorage,
-            energyStorage);
+            energyStorage,
+            processingCalculatorItem);
         for (Definition definition : enabled(config, all)) {
             registerDefinition(definition);
         }

@@ -158,6 +158,37 @@ The terminal recipe follows data/scc/recipe/terminal.json (iron, glass pane, red
   -> versions/1.7.10/src/main/resources/assets/scc_window/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_window/lang/pt_BR.lang
   header dragging, pin glyph and button rules)
+- network/ProcessingCalculatorBlockEntity.java, network/CustomProcessingCalculatorBlockEntity.java,
+  network/CustomRecipe.java, network/ProcessingCalculatorBlock.java, network/SideModes.java,
+  network/SccTier.java, network/SccPower.java, api/SccMachines.java, compat/ae2/Ae2Inscribers.java,
+  network/CraftJob.java (rules 1-7 and Stellar Distributor rules 8-12, processing engine)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/
+- client/screen/ProcessorConfigScreen.java (window layout and controls)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/ProcessingCalculatorScreen.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingCalculatorMenu.java
+- data/scc/recipe/processing_calculator.json (iron ingots, redstone, comparator)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tier/SccRecipes.java
+  -> versions/1.7.10/src/main/resources/assets/scc_processing/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_processing/lang/pt_BR.lang
+- assets/scc/textures/block/processing_calculator_*.png (all six tier front/back/side/top/bottom and active textures)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/processing_calculator_*.png
+- network/CraftJob.java, network/CraftOrders.java, client/screen/CraftSim.java (asynchronous jobs,
+  waiting for machines, visible progress, save/load, cancel and machine disappearance returning
+  everything, kept tools counted from the machine, self-consuming seed and net gain in planning)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingOrderJob.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingOrders.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingOrderHost.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingOrderStore.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/WorldOrderHost.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/VirtualItemStore.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/RecipeNbt.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/MachineRecipes.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/MachineRecipeSource.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/NetworkMachines.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/CraftPlanner.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/CraftRecipe.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanning.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderServer.java
 - client/screen/SccWindows.java (window position offsets, pinning and reset)
 - client/screen/SccGui.java (pin_big glyph)
 - network/FluidBuckets.java, network/TerminalMenu.java, network/TerminalItemPayload.java,

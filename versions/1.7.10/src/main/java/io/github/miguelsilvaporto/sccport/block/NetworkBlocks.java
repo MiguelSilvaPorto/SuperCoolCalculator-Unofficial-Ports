@@ -5,6 +5,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
+import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.terminal.BlockCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.BlockMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
@@ -38,6 +39,7 @@ public final class NetworkBlocks {
             || block instanceof BlockCraftingTerminal
             || block instanceof BlockTerminalPanel
             || block instanceof BlockTransferCalculator
+            || block instanceof BlockProcessingCalculator
             || block instanceof BlockCalculatorController
             || block instanceof BlockVaultStorage
             || block instanceof BlockNetworkAntenna

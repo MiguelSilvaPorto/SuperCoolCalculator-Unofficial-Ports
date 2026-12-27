@@ -1,0 +1,233 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Per-world manager of asynchronous processing order jobs. Jobs are stored in WorldSavedData
+ * (surviving save/load) and ticked once per server tick without blocking.
+ */
+package io.github.miguelsilvaporto.sccport.processing;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldSavedData;
+import net.minecraft.world.storage.MapStorage;
+
+import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+
+/** Server manager of processing order jobs (waiting for machines, progress, save/load). */
+public final class ProcessingOrders {
+
+    private static final String DATA_NAME = "scc_processing_orders";
+    private static final Map<World, Integer> MODIFY_COUNTERS = new WeakHashMap<World, Integer>();
+    private static volatile long nextId = System.currentTimeMillis();
+    private static volatile boolean gateChecked;
+    private static volatile boolean hasWork = true;
+
+    private ProcessingOrders() {}
+
+    /** WorldSavedData holding the job NBT so the jobs survive reload. */
+    public static final class SavedData extends WorldSavedData {
+
+        public final ProcessingOrderStore store = new ProcessingOrderStore();
+
+        public SavedData() {
+            super(DATA_NAME);
+        }
+
+        public SavedData(String name) {
+            super(name);
+        }
+
+        @Override
+        public void readFromNBT(NBTTagCompound tag) {
+            store.readFromNBT(tag);
+        }
+
+        @Override
+        public void writeToNBT(NBTTagCompound tag) {
+            NBTTagCompound written = store.writeToNBT();
+            for (Object key : written.func_150296_c()) {
+                String name = String.valueOf(key);
+                tag.setTag(name, written.getTag(name));
+            }
+        }
+    }
+
+    private static SavedData data(World world) {
+        if (world == null) {
+            return null;
+        }
+        MapStorage storage = world.mapStorage;
+        if (storage == null) {
+            return null;
+        }
+        SavedData data = (SavedData) storage.loadData(SavedData.class, DATA_NAME);
+        if (data == null) {
+            data = new SavedData(DATA_NAME);
+            storage.setData(DATA_NAME, data);
+            data.markDirty();
+        }
+        return data;
+    }
+
+    public static synchronized long allocateId() {
+        long id = ++nextId;
+        return id;
+    }
+
+    /**
+     * Starts a persistent order job for a plan that has machine steps. Extracts the plan's
+     * initial items atomically; returns null when that fails (nothing is taken then).
+     */
+    public static ProcessingOrderJob start(World world, int anchorX, int anchorY, int anchorZ, EntityPlayerMP player,
+        CraftPlan plan) {
+        if (world == null || world.isRemote || plan == null || !plan.isPossible()) {
+            return null;
+        }
+        SavedData data = data(world);
+        if (data == null) {
+            return null;
+        }
+        ProcessingOrderJob job = ProcessingOrderJob
+            .create(allocateId(), anchorX, anchorY, anchorZ, player == null ? "" : player.getCommandSenderName(), plan);
+        if (job == null) {
+            return null;
+        }
+        ProcessingOrderHost host = new WorldOrderHost(world, anchorX, anchorY, anchorZ);
+        if (!job.begin(host)) {
+            return null;
+        }
+        data.store.add(job);
+        data.markDirty();
+        hasWork = true;
+        gateChecked = false;
+        return job;
+    }
+
+    /** Resets the idle gate when a server session starts so persisted jobs are loaded once. */
+    public static void serverStarted() {
+        gateChecked = false;
+        hasWork = true;
+    }
+
+    public static void serverStopping() {
+        gateChecked = false;
+        hasWork = false;
+    }
+
+    /** Ticks every job of a world without blocking; returns the number of active jobs. */
+    public static int tickWorld(World world) {
+        if (world == null || world.isRemote) {
+            return 0;
+        }
+        SavedData data = data(world);
+        if (data == null) {
+            return 0;
+        }
+        List<ProcessingOrderJob> current = new ArrayList<ProcessingOrderJob>(data.store.jobs());
+        if (current.isEmpty()) {
+            return 0;
+        }
+        boolean removed = false;
+        for (ProcessingOrderJob job : current) {
+            ProcessingOrderHost jobHost = new WorldOrderHost(world, job.anchorX(), job.anchorY(), job.anchorZ());
+            job.tick(jobHost);
+            if (job.isFinished()) {
+                data.store.remove(job);
+                removed = true;
+            }
+        }
+        Integer ticks = MODIFY_COUNTERS.get(world);
+        int count = ticks == null ? 0 : ticks.intValue();
+        if (removed || !data.store.jobs()
+            .isEmpty() || (++count % 20) == 0) {
+            data.markDirty();
+        }
+        MODIFY_COUNTERS.put(world, Integer.valueOf(count));
+        return data.store.jobs()
+            .size();
+    }
+
+    /** Called from the server tick event; no work when no jobs exist. */
+    public static void tickServer() {
+        if (gateChecked && !hasWork) {
+            return;
+        }
+        MinecraftServer server = MinecraftServer.getServer();
+        if (server == null || server.worldServers == null) {
+            return;
+        }
+        boolean any = false;
+        for (World world : server.worldServers) {
+            try {
+                any |= tickWorld(world) > 0;
+            } catch (Throwable ignored) {
+                // a bad job must never stop the server tick
+            }
+        }
+        hasWork = any;
+        gateChecked = true;
+    }
+
+    /** Cancels every job whose active calculator is at this position (or all jobs of the world if all). */
+    public static boolean cancelAtCalculator(World world, int x, int y, int z) {
+        if (world == null || world.isRemote) {
+            return false;
+        }
+        SavedData data = data(world);
+        if (data == null) {
+            return false;
+        }
+        boolean changed = false;
+        for (ProcessingOrderJob job : new ArrayList<ProcessingOrderJob>(data.store.jobs())) {
+            if (job.touchesCalculator(x, y, z)) {
+                ProcessingOrderHost host = new WorldOrderHost(world, job.anchorX(), job.anchorY(), job.anchorZ());
+                if (job.cancel(host)) {
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            data.markDirty();
+        }
+        return changed;
+    }
+
+    /** Cancels all jobs of the world; jobs return their items on later ticks. */
+    public static boolean cancelAll(World world) {
+        if (world == null || world.isRemote) {
+            return false;
+        }
+        SavedData data = data(world);
+        if (data == null) {
+            return false;
+        }
+        boolean changed = false;
+        for (ProcessingOrderJob job : new ArrayList<ProcessingOrderJob>(data.store.jobs())) {
+            ProcessingOrderHost host = new WorldOrderHost(world, job.anchorX(), job.anchorY(), job.anchorZ());
+            if (job.cancel(host)) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            data.markDirty();
+        }
+        return changed;
+    }
+
+    public static List<ProcessingOrderJob> jobs(World world) {
+        SavedData data = data(world);
+        return data == null ? Collections.<ProcessingOrderJob>emptyList() : data.store.jobs();
+    }
+
+    /** Visible for tests: loads the saved data without a running server. */
+    public static SavedData savedDataForTests() {
+        return new SavedData(DATA_NAME);
+    }
+}
