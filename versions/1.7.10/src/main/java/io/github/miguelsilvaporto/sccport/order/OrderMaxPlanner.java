@@ -18,6 +18,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -84,10 +85,33 @@ public final class OrderMaxPlanner {
         return evaluate(target, liveStock, source, fluids, option, choices, null);
     }
 
+    /** Largest craftable amount using the machines and crafters on the network. */
+    public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, PlanEnvironment environment) {
+        return evaluate(target, liveStock, source, fluids, option, environment, null);
+    }
+
     /** Largest craftable amount with a cancellation check inside the probe and binary search. */
     public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option, BooleanSupplier cancellation) {
         return evaluate(target, liveStock, source, fluids, option, RecipeChoices.NONE, cancellation);
+    }
+
+    /** Largest craftable amount using the machines and crafters on the network. */
+    public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, PlanEnvironment environment, BooleanSupplier cancellation) {
+        return evaluate(
+            target,
+            liveStock,
+            source,
+            fluids,
+            option,
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<ItemKey>emptySet(),
+            Collections.<String>emptySet(),
+            RecipeChoices.NONE,
+            environment,
+            cancellation);
     }
 
     /** Largest craftable amount obeying fixed choices and checking cancellation between probes. */
@@ -130,6 +154,25 @@ public final class OrderMaxPlanner {
     public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         Set<String> freeCircuitTypes, RecipeChoices choices, BooleanSupplier cancellation) {
+        return evaluate(
+            target,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            PlanEnvironment.DEFAULT,
+            cancellation);
+    }
+
+    /** Full search with held tools, free-circuit types, choices, environment and cancellation. */
+    public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment,
+        BooleanSupplier cancellation) {
         checkCancelled(cancellation);
         if (target == null) {
             return new Result(0, OrderKeys.REASON_FAILED);
@@ -158,6 +201,7 @@ public final class OrderMaxPlanner {
             tools,
             freeCircuits,
             safeChoices,
+            environment,
             cancellation);
         if (!probe.isPossible()) {
             return new Result(0, OrderPlanData.reasonKeyFor(probe));
@@ -178,6 +222,7 @@ public final class OrderMaxPlanner {
                 tools,
                 freeCircuits,
                 safeChoices,
+                environment,
                 cancellation);
             if (plan.isPossible()) {
                 low = next;
@@ -203,6 +248,7 @@ public final class OrderMaxPlanner {
                 tools,
                 freeCircuits,
                 safeChoices,
+                environment,
                 cancellation);
             if (plan.isPossible()) {
                 low = mid;
@@ -215,7 +261,8 @@ public final class OrderMaxPlanner {
 
     private static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
-        Set<String> freeCircuitTypes, RecipeChoices choices, BooleanSupplier cancellation) {
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment,
+        BooleanSupplier cancellation) {
         return CraftPlanner.plan(
             target,
             amount,
@@ -228,6 +275,7 @@ public final class OrderMaxPlanner {
             machineTools,
             freeCircuitTypes,
             choices,
+            environment,
             cancellation);
     }
 

@@ -88,6 +88,31 @@ public final class GregTechMachineTarget extends InventoryMachineTarget {
         }
     }
 
+    @Override
+    public long voltage() {
+        try {
+            long value = EuMachine.Reflective.wrap(host)
+                .maxVoltage();
+            return value > 0L ? value : 32L;
+        } catch (Throwable ignored) {
+            return 32L;
+        }
+    }
+
+    @Override
+    public boolean powered() {
+        try {
+            EuMachine machine = EuMachine.Reflective.wrap(host);
+            long capacity = machine.capacityEu();
+            if (capacity <= 0L) {
+                return true;
+            }
+            return machine.storedEu() > 0L;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
     /** Returns null when the tile entity is not a recipe-driven GregTech single block machine. */
     public static GregTechMachineTarget wrap(Object tile, String id) {
         if (tile == null) {

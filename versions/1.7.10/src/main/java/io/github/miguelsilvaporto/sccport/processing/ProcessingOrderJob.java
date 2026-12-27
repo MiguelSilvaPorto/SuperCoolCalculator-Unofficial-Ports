@@ -105,6 +105,11 @@ public final class ProcessingOrderJob {
                     }
                 }
             }
+            for (CraftRecipe.ItemOutput extra : recipe.getChanceOutputs()) {
+                if (extra.getChance() >= RecipeByproduct.FULL_CHANCE) {
+                    addCount(outputs, extra.getItem(), (long) extra.getCount() * times);
+                }
+            }
             return new Step(false, "", null, times, outputKey, outputStack.stackSize, inputs, outputs);
         }
 

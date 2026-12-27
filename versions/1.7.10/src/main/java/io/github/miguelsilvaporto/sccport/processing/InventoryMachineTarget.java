@@ -65,6 +65,8 @@ public class InventoryMachineTarget implements MachineTarget {
     private RunningCheck runningCheck;
     private ToolsCheck toolsCheck;
     protected final ForgeDirection fluidSide;
+    protected long machineVoltage = 32L;
+    protected boolean machinePowered = true;
     private int fuelSlot = -1;
     private ISidedInventory sidedInventory;
     private int[] inputFaces;
@@ -117,6 +119,28 @@ public class InventoryMachineTarget implements MachineTarget {
     public InventoryMachineTarget fuelSlot(int slot) {
         this.fuelSlot = slot;
         return this;
+    }
+
+    /** Sets the machine voltage for planning; default is GregTech LV (32 EU/t). */
+    public InventoryMachineTarget voltage(long value) {
+        this.machineVoltage = Math.max(1L, value);
+        return this;
+    }
+
+    /** Sets whether the machine currently has power. */
+    public InventoryMachineTarget powered(boolean value) {
+        this.machinePowered = value;
+        return this;
+    }
+
+    @Override
+    public long voltage() {
+        return machineVoltage;
+    }
+
+    @Override
+    public boolean powered() {
+        return machinePowered;
     }
 
     /** Restricts item input/output slots by the routing module side modes. */

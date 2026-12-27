@@ -114,6 +114,31 @@ public class GregTechMultiTarget implements MachineTarget {
     }
 
     @Override
+    public long voltage() {
+        try {
+            long value = EuMachine.Reflective.wrap(tile)
+                .maxVoltage();
+            return value > 0L ? value : 32L;
+        } catch (Throwable ignored) {
+            return 32L;
+        }
+    }
+
+    @Override
+    public boolean powered() {
+        try {
+            EuMachine machine = EuMachine.Reflective.wrap(tile);
+            long capacity = machine.capacityEu();
+            if (capacity <= 0L) {
+                return true;
+            }
+            return machine.storedEu() > 0L;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    @Override
     public boolean available() {
         return controllerPresent() && formed();
     }

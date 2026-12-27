@@ -357,7 +357,7 @@ class CraftChoiceTest {
         CraftPlan automatic = planWithChoices(
             stack(out, 1),
             2L,
-            stock(stack(base, 2), stack(materialA, 1), stack(materialB, 1)),
+            stock(stack(base, 2), stack(materialA, 100), stack(materialB, 1)),
             source,
             RecipeChoices.NONE);
         assertTrue(automatic.isPossible(), "missing=" + automatic.getMissingItems());
@@ -367,7 +367,7 @@ class CraftChoiceTest {
         CraftPlan fixed = planWithChoices(
             stack(out, 1),
             2L,
-            stock(stack(base, 2), stack(materialA, 1), stack(materialB, 1)),
+            stock(stack(base, 2), stack(materialA, 100), stack(materialB, 1)),
             source,
             fixChosen);
         assertTrue(fixed.isPossible(), "missing=" + fixed.getMissingItems());
@@ -475,10 +475,10 @@ class CraftChoiceTest {
                 .getMaxAmount(),
             "the fixed machine recipe limits the maximum to its own material");
         assertEquals(
-            4,
+            6,
             OrderMaxPlanner.evaluate(target, live, source, FluidStore.empty(), FluidOption.AUTO)
                 .getMaxAmount(),
-            "without the fixed choice the table recipe makes four");
+            "without the fixed choice both recipes can be mixed to make six");
     }
 
     @Test
