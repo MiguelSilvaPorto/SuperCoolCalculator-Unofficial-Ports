@@ -1,0 +1,67 @@
+package io.github.miguelsilvaporto.sccport.gear;
+
+import net.minecraft.item.Item;
+import net.minecraftforge.common.MinecraftForge;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.registry.EntityRegistry;
+import cpw.mods.fml.common.registry.GameRegistry;
+import io.github.miguelsilvaporto.sccport.SccPort;
+
+/** Registration entry point of the Stellar Gear package. */
+public final class Gear {
+
+    private Gear() {}
+
+    public static GearCreativeTab TAB;
+    public static Item DRILL;
+    public static Item BLADE;
+    public static Item BOW;
+    public static Item EXO_HELMET;
+    public static Item EXO_CHEST;
+    public static Item EXO_LEGS;
+    public static Item EXO_BOOTS;
+
+    private static boolean initialized;
+
+    public static synchronized void init() {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
+        GearLang.register();
+        TAB = new GearCreativeTab();
+        DRILL = register(new StellarDrillItem(), "stellar_drill");
+        BLADE = register(new StellarBladeItem(), "stellar_blade");
+        BOW = register(new StellarBowItem(), "stellar_bow");
+        EXO_HELMET = register(new StellarExoItem(GearEffect.Kind.EXO_HELMET), "stellar_exo_helmet");
+        EXO_CHEST = register(new StellarExoItem(GearEffect.Kind.EXO_CHEST), "stellar_exo_chestplate");
+        EXO_LEGS = register(new StellarExoItem(GearEffect.Kind.EXO_LEGS), "stellar_exo_leggings");
+        EXO_BOOTS = register(new StellarExoItem(GearEffect.Kind.EXO_BOOTS), "stellar_exo_boots");
+        for (StellarModule module : StellarModule.values()) {
+            Item item = register(new StellarModuleItem(module), "stellar_module_" + module.id);
+            GearModules.ITEMS.put(module, item);
+        }
+        GearEvents events = new GearEvents();
+        ExoEvents exo = new ExoEvents();
+        ModuleEvents modules = new ModuleEvents();
+        MinecraftForge.EVENT_BUS.register(events);
+        MinecraftForge.EVENT_BUS.register(exo);
+        MinecraftForge.EVENT_BUS.register(modules);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(exo);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(modules);
+        if (SccPort.instance != null) {
+            EntityRegistry.registerModEntity(StarArrowEntity.class, "star_arrow", 0, SccPort.instance, 64, 1, true);
+        }
+    }
+
+    private static Item register(Item item, String name) {
+        item.setCreativeTab(TAB);
+        GameRegistry.registerItem(item, name);
+        return item;
+    }
+}

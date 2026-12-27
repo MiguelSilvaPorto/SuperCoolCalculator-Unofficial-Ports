@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.proxy;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidNetwork;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
@@ -27,6 +28,7 @@ public class CommonProxy {
     public void openController(World world, int x, int y, int z) {}
 
     public void preInit() {
+        Gear.init();
         TerminalFluidNetwork.register();
     }
 }
