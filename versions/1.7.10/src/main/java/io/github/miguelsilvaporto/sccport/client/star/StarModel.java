@@ -16,7 +16,10 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.util.IIcon;
+
+import org.lwjgl.opengl.GL11;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -96,6 +99,32 @@ public final class StarModel {
             tessellator.setBrightness(0xF000F0);
             emit(tessellator, part, true, tintRgb, alpha, tintAll);
             tessellator.draw();
+        }
+    }
+
+    /**
+     * Draws a part of an assembled structure as the original does (entityCutoutNoCull): every face gets the light of
+     * its direction, and the picture stays sharp from afar. Expects the game's own two lights, which are set while
+     * tile entities are drawn; they have the directions and strengths of the original's.
+     */
+    public static void drawLit(String name, int tintRgb, int brightness) {
+        bindAtlas();
+        TextureUtil.func_152777_a(false, false, 1.0F);
+        GL11.glEnable(GL11.GL_LIGHTING);
+        GL11.glEnable(GL11.GL_LIGHT0);
+        GL11.glEnable(GL11.GL_LIGHT1);
+        GL11.glEnable(GL11.GL_COLOR_MATERIAL);
+        GL11.glColorMaterial(GL11.GL_FRONT_AND_BACK, GL11.GL_AMBIENT_AND_DIFFUSE);
+        // The matrix may be scaled; the light must not get weaker or stronger by it.
+        GL11.glEnable(GL11.GL_NORMALIZE);
+        try {
+            draw(name, tintRgb, brightness, 1.0F, false);
+        } finally {
+            GL11.glDisable(GL11.GL_NORMALIZE);
+            GL11.glDisable(GL11.GL_COLOR_MATERIAL);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            bindAtlas();
+            TextureUtil.func_147945_b();
         }
     }
 

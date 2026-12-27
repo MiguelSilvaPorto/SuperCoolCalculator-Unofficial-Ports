@@ -184,8 +184,7 @@ public final class GreatHarvesterRenderer {
     }
 
     private static void model(String name, int tint, int light) {
-        StarModel.bindAtlas();
-        StarModel.draw(name, tint, light, 1.0F, false);
+        StarModel.drawLit(name, tint, light);
     }
 
     private static void glow(ResourceLocation texture) {

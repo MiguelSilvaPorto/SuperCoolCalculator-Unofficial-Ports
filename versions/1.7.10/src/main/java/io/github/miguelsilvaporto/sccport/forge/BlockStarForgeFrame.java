@@ -13,6 +13,11 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
+import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
+import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
+import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
+import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;
 
 /**
  * One of the eight Star Forge Frame blocks around the core, adapted from Super Cool Calculator
@@ -31,6 +36,18 @@ public class BlockStarForgeFrame extends Block {
         setLightOpacity(0);
         setBlockName("star_forge_frame");
         setBlockTextureName(SccPort.MODID + ":star_forge/plate");
+    }
+
+    /**
+     * A formed frame shows a cable port toward a cable or another part of a network, as {@code linked} of the
+     * original; never toward its own frames and pylons or toward another structure.
+     */
+    public static boolean hasPortTo(Block neighbour) {
+        return NetworkBlocks.isNetworkBlock(neighbour) && !(neighbour instanceof BlockSkyHarvester)
+            && !(neighbour instanceof BlockStarQuarry)
+            && !(neighbour instanceof BlockCalculationCrafter)
+            && !(neighbour instanceof BlockCrafterLattice)
+            && !(neighbour instanceof BlockCrafterSpire);
     }
 
     public static boolean isFormed(int metadata) {

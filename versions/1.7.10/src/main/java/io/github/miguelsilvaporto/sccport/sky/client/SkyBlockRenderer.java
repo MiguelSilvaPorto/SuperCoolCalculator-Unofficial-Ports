@@ -19,6 +19,7 @@ import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.star.StarModel;
+import io.github.miguelsilvaporto.sccport.forge.BlockStarForgeFrame;
 import io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMast;
 import io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMirror;
 import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
@@ -26,7 +27,7 @@ import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
 /**
  * ISBRH of the Sky Harvester blocks. Formed cores and formed masts emit no quads (their parts
  * are drawn by the tile entity renderers); formed mirrors switch from their standalone model to
- * the dish deck model plus frame ports toward linked neighbours, like the original blockstate.
+ * the dish deck model plus frame ports toward cables and other network parts, like the original blockstate.
  */
 @SideOnly(Side.CLIENT)
 public class SkyBlockRenderer implements ISimpleBlockRenderingHandler {
@@ -109,7 +110,7 @@ public class SkyBlockRenderer implements ISimpleBlockRenderingHandler {
                                 link[2]);
                         }
                     }
-                    if (exists(world, x, y + 1, z) && world.getBlock(x, y + 1, z) instanceof BlockHarvesterMast) {
+                    if (linked(world, x, y + 1, z)) {
                         StarModel
                             .emitWorld(tessellator, "star_forge/frame_port_up", 0xFFFFFF, brightness, x, y, z, true);
                     }
@@ -129,8 +130,7 @@ public class SkyBlockRenderer implements ISimpleBlockRenderingHandler {
         if (!exists(world, x, y, z)) {
             return false;
         }
-        Block neighbor = world.getBlock(x, y, z);
-        return neighbor instanceof BlockHarvesterMirror || neighbor instanceof BlockHarvesterMast;
+        return BlockStarForgeFrame.hasPortTo(world.getBlock(x, y, z));
     }
 
     @Override

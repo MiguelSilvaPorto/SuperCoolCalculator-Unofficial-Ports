@@ -28,7 +28,7 @@ import io.github.miguelsilvaporto.sccport.forge.ForgeBlockIcons;
 /**
  * ISBRH of the Star Anvil and the Star Forge blocks. Formed forge cores and pylons emit no quads
  * (hidden blockstate; their geometry is drawn by the tile entity renderer); formed frames emit
- * the original frame port models toward linked neighbours.
+ * the original frame port models only toward a cable or another part of a network.
  */
 @SideOnly(Side.CLIENT)
 public class ForgeRenderer implements ISimpleBlockRenderingHandler {
@@ -104,8 +104,7 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
                                 link[2]);
                         }
                     }
-                    if (exists(world, x, y + 1, z) && (world.getBlock(x, y + 1, z) instanceof BlockFocusPylon
-                        || world.getBlock(x, y + 1, z) instanceof BlockStarForgeFrame)) {
+                    if (linked(world, x, y + 1, z)) {
                         StarModel
                             .emitWorld(tessellator, "star_forge/frame_port_up", 0xFFFFFF, brightness, x, y, z, true);
                     }
@@ -132,8 +131,7 @@ public class ForgeRenderer implements ISimpleBlockRenderingHandler {
         if (!exists(world, x, y, z)) {
             return false;
         }
-        Block neighbor = world.getBlock(x, y, z);
-        return neighbor instanceof BlockStarForgeFrame || neighbor instanceof BlockFocusPylon;
+        return BlockStarForgeFrame.hasPortTo(world.getBlock(x, y, z));
     }
 
     @Override

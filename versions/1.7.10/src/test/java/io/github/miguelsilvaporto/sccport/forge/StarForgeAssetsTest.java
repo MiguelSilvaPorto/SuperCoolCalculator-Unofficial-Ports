@@ -27,6 +27,23 @@ import com.google.gson.JsonParser;
 
 class StarForgeAssetsTest {
 
+    /** Films beside the original showed ports between all frames; there they are only where a cable arrives. */
+    @Test
+    void formedFrameShowsPortsOnlyTowardCablesAndNetworkParts() {
+        assertTrue(
+            BlockStarForgeFrame.hasPortTo(new io.github.miguelsilvaporto.sccport.block.BlockCable()),
+            "a cable gets its port");
+        assertFalse(BlockStarForgeFrame.hasPortTo(null));
+        for (Block own : new Block[] { new BlockStarForgeFrame(), new BlockFocusPylon(), new BlockStarForge(),
+            new io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMirror(),
+            new io.github.miguelsilvaporto.sccport.sky.BlockHarvesterMast() }) {
+            assertFalse(
+                BlockStarForgeFrame.hasPortTo(own),
+                own.getClass()
+                    .getSimpleName() + " belongs to the structure itself");
+        }
+    }
+
     @Test
     void blockPropertiesMatchTheOriginalStarForge() {
         BlockStarForge core = new BlockStarForge();
