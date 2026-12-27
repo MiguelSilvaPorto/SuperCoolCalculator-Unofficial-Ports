@@ -854,7 +854,10 @@ public class InventoryMachineTarget implements MachineTarget {
     }
 
     protected FluidStack fluidStack(FluidKey key, int amount) {
-        return key.toFluidStack(amount);
+        if (key == null || amount <= 0) {
+            return null;
+        }
+        return FluidStacks.create(key, amount);
     }
 
     private static boolean sameTag(FluidStack stack, FluidKey key) {

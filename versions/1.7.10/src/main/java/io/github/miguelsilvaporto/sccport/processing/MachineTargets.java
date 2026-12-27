@@ -14,6 +14,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityFurnace;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.IFluidHandler;
 
 /** Factory from a live tile entity to a {@link MachineTarget}. */
 public final class MachineTargets {
@@ -122,6 +123,9 @@ public final class MachineTargets {
                 String type = typeFor(blockName, meta);
                 return new InventoryMachineTarget(tile, id, type, inventory, inputs, new int[0], outputs, side);
             }
+        }
+        if (tile instanceof IFluidHandler) {
+            return new FluidOnlyMachineTarget(tile, id, typeFor(blockName, meta), side);
         }
         return null;
     }

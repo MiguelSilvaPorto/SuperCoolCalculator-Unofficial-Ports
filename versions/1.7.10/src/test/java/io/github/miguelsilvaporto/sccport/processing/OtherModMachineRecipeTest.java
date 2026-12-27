@@ -25,6 +25,8 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidTankInfo;
+import net.minecraftforge.fluids.IFluidHandler;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -358,6 +360,33 @@ class OtherModMachineRecipeTest {
     }
 
     @Test
+    void fluidOnlyMachineIsRecognizedThroughItsTanks() {
+        Fluid fluid = new Fluid("scc_distillery_water");
+        FluidNames.nameOf(fluid);
+        FluidOnlyTile tile = new FluidOnlyTile();
+        MachineTarget target = MachineTargets
+            .wrap(tile, "distillery-1", "modernindustrialization:distillery", ForgeDirection.UP);
+        assertNotNull(target);
+        assertEquals("modernindustrialization:distillery@0", target.machineType());
+        assertTrue(target.acceptsFluids());
+        FluidKey key = FluidKey.of(fluid, null);
+        assertEquals(1000, target.insertFluid(key, 1000));
+        assertEquals(1000, target.countFluid(key));
+        assertEquals(
+            Integer.valueOf(1000),
+            target.inputFluids()
+                .get(key));
+        assertEquals(400, target.takeFluid(key, 400));
+        assertEquals(600, target.countFluid(key));
+        assertTrue(
+            target.outputContents()
+                .isEmpty());
+        assertTrue(
+            target.inputContents()
+                .isEmpty());
+    }
+
+    @Test
     void taughtMachineTypesIncludeMetadataButOldNamesKeepMatching() {
         Item input = item("type_in");
         Item output = item("type_out");
@@ -381,6 +410,74 @@ class OtherModMachineRecipeTest {
         assertFalse(newRecipe.matchesMachine("forestry:bee_machine"));
         assertEquals("forestry:bee_machine@3", MachineTargets.typeFor("forestry:bee_machine", 3));
         assertEquals(TaughtRecipe.ANY_MACHINE, MachineTargets.typeFor("", 3));
+    }
+
+    private static final class FluidOnlyTile extends TileEntity implements IFluidHandler {
+
+        private FluidStack stored;
+
+        @Override
+        public int fill(ForgeDirection from, FluidStack resource, boolean doFill) {
+            if (resource == null || resource.getFluid() == null) {
+                return 0;
+            }
+            if (stored != null && stored.getFluid() != resource.getFluid()) {
+                return 0;
+            }
+            int space = 16000 - (stored == null ? 0 : stored.amount);
+            int add = Math.min(space, resource.amount);
+            if (add > 0 && doFill) {
+                if (stored == null) {
+                    stored = fluidStack(resource.getFluid(), add);
+                } else {
+                    stored.amount += add;
+                }
+            }
+            return add;
+        }
+
+        @Override
+        public FluidStack drain(ForgeDirection from, FluidStack resource, boolean doDrain) {
+            if (resource == null || stored == null || resource.getFluid() != stored.getFluid()) {
+                return null;
+            }
+            return drain(from, Math.min(resource.amount, stored.amount), doDrain);
+        }
+
+        @Override
+        public FluidStack drain(ForgeDirection from, int maxDrain, boolean doDrain) {
+            if (stored == null || maxDrain <= 0) {
+                return null;
+            }
+            int take = Math.min(maxDrain, stored.amount);
+            if (take <= 0) {
+                return null;
+            }
+            FluidStack out = fluidStack(stored.getFluid(), take);
+            if (doDrain) {
+                stored.amount -= take;
+                if (stored.amount <= 0) {
+                    stored = null;
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public boolean canFill(ForgeDirection from, Fluid fluid) {
+            return stored == null || stored.getFluid() == fluid;
+        }
+
+        @Override
+        public boolean canDrain(ForgeDirection from, Fluid fluid) {
+            return stored == null || stored.getFluid() == fluid;
+        }
+
+        @Override
+        public FluidTankInfo[] getTankInfo(ForgeDirection from) {
+            return new FluidTankInfo[] {
+                new FluidTankInfo(stored == null ? null : fluidStack(stored.getFluid(), stored.amount), 16000) };
+        }
     }
 
     /** Minimal inventory host for target tests; mode can be switched to test refusal. */
