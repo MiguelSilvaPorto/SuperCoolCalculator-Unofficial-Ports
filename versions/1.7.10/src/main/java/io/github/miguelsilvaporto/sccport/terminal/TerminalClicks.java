@@ -16,6 +16,32 @@ import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
  */
 public final class TerminalClicks {
 
+    public enum Sound {
+        NONE,
+        STORED,
+        TAKEN
+    }
+
+    /** New cursor stack and the storage sound caused by a click. */
+    public static final class Result {
+
+        private final ItemStack cursor;
+        private final Sound sound;
+
+        private Result(ItemStack cursor, Sound sound) {
+            this.cursor = cursor;
+            this.sound = sound;
+        }
+
+        public ItemStack getCursor() {
+            return cursor;
+        }
+
+        public Sound getSound() {
+            return sound;
+        }
+    }
+
     private TerminalClicks() {}
 
     public static ItemStack normalize(ItemStack stack) {
@@ -31,31 +57,43 @@ public final class TerminalClicks {
      */
     public static ItemStack apply(List<IInventory> storage, IInventory playerMain, ItemStack cursor,
         TerminalClick click) {
+        return applyWithSound(storage, playerMain, cursor, click).getCursor();
+    }
+
+    /** Applies one click and also reports whether the storage took or gave items. */
+    public static Result applyWithSound(List<IInventory> storage, IInventory playerMain, ItemStack cursor,
+        TerminalClick click) {
         ItemStack currentCursor = normalize(cursor);
         if (click == null || storage == null || playerMain == null) {
-            return currentCursor;
+            return new Result(currentCursor, Sound.NONE);
         }
+        Sound[] sound = new Sound[] { Sound.NONE };
         ItemStack result;
         if (click.getArea() == TerminalClick.AREA_STORAGE) {
-            result = applyStorage(storage, playerMain, currentCursor, click);
+            result = applyStorage(storage, playerMain, currentCursor, click, sound);
         } else if (click.getArea() == TerminalClick.AREA_PLAYER) {
-            result = applyPlayer(storage, playerMain, currentCursor, click);
+            result = applyPlayer(storage, playerMain, currentCursor, click, sound);
         } else {
-            return currentCursor;
+            return new Result(currentCursor, Sound.NONE);
         }
         playerMain.markDirty();
-        return normalize(result);
+        return new Result(normalize(result), sound[0]);
     }
 
     private static ItemStack applyStorage(List<IInventory> storage, IInventory playerMain, ItemStack cursor,
-        TerminalClick click) {
+        TerminalClick click, Sound[] sound) {
         int button = click.getButton();
         if (button != TerminalClick.BUTTON_LEFT && button != TerminalClick.BUTTON_RIGHT) {
             return cursor;
         }
         if (cursor != null) {
             if (button == TerminalClick.BUTTON_LEFT) {
-                return StorageLogic.insert(storage, cursor, false);
+                int before = cursor.stackSize;
+                ItemStack remainder = StorageLogic.insert(storage, cursor, false);
+                if (before > (remainder == null ? 0 : remainder.stackSize)) {
+                    sound[0] = Sound.STORED;
+                }
+                return remainder;
             }
             ItemStack one = cursor.copy();
             one.stackSize = 1;
@@ -63,6 +101,7 @@ public final class TerminalClicks {
             if (remainder != null) {
                 return cursor;
             }
+            sound[0] = Sound.STORED;
             if (cursor.stackSize <= 1) {
                 return null;
             }
@@ -76,8 +115,8 @@ public final class TerminalClicks {
             return null;
         }
         if (click.isShift()) {
-            if (button == TerminalClick.BUTTON_LEFT) {
-                moveStorageToPlayer(storage, playerMain, target);
+            if (button == TerminalClick.BUTTON_LEFT && moveStorageToPlayer(storage, playerMain, target)) {
+                sound[0] = Sound.TAKEN;
             }
             return null;
         }
@@ -87,7 +126,11 @@ public final class TerminalClicks {
             if (maxTake <= 0) {
                 return null;
             }
-            return StorageLogic.extract(storage, prototype, maxTake, false);
+            ItemStack taken = StorageLogic.extract(storage, prototype, maxTake, false);
+            if (taken != null) {
+                sound[0] = Sound.TAKEN;
+            }
+            return taken;
         }
 
         ItemStack prototype = target.toStack(1);
@@ -103,7 +146,11 @@ public final class TerminalClicks {
         if (amount <= 0) {
             return null;
         }
-        return StorageLogic.extract(storage, prototype, amount, false);
+        ItemStack taken = StorageLogic.extract(storage, prototype, amount, false);
+        if (taken != null) {
+            sound[0] = Sound.TAKEN;
+        }
+        return taken;
     }
 
     /**
@@ -130,11 +177,11 @@ public final class TerminalClicks {
         return total;
     }
 
-    private static void moveStorageToPlayer(List<IInventory> storage, IInventory playerMain, ItemKey target) {
+    private static boolean moveStorageToPlayer(List<IInventory> storage, IInventory playerMain, ItemKey target) {
         ItemStack prototype = target.toStack(1);
         int maxStack = prototype.getMaxStackSize();
         if (maxStack <= 0) {
-            return;
+            return false;
         }
         ItemStack wanted = prototype.copy();
         wanted.stackSize = maxStack;
@@ -142,21 +189,23 @@ public final class TerminalClicks {
         ItemStack simulated = StorageLogic.insert(playerInventories, wanted, true);
         int fits = maxStack - (simulated == null ? 0 : simulated.stackSize);
         if (fits <= 0) {
-            return;
+            return false;
         }
         ItemStack extracted = StorageLogic.extract(storage, prototype, fits, false);
         if (extracted == null) {
-            return;
+            return false;
         }
+        int extractedSize = extracted.stackSize;
         ItemStack remainder = StorageLogic.insert(playerInventories, extracted, false);
         if (remainder != null) {
             // The simulation fits, so this should not happen. Put any leftover back to stay safe.
             StorageLogic.insert(storage, remainder, false);
         }
+        return extractedSize > (remainder == null ? 0 : remainder.stackSize);
     }
 
     private static ItemStack applyPlayer(List<IInventory> storage, IInventory playerMain, ItemStack cursor,
-        TerminalClick click) {
+        TerminalClick click, Sound[] sound) {
         int slot = click.getSlot();
         if (slot < 0 || slot >= playerMain.getSizeInventory()) {
             return cursor;
@@ -170,7 +219,11 @@ public final class TerminalClicks {
             if (stored == null) {
                 return cursor;
             }
+            int before = stored.stackSize;
             ItemStack remainder = StorageLogic.insert(storage, stored, false);
+            if (before > (remainder == null ? 0 : remainder.stackSize)) {
+                sound[0] = Sound.STORED;
+            }
             playerMain.setInventorySlotContents(slot, remainder);
             return cursor;
         }

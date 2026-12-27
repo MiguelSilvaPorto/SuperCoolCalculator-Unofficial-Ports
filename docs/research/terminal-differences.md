@@ -5,9 +5,10 @@ original 1.7.3 terminal. Everything the port could take over (colours, frame,
 wells, slot background, raised buttons, scroll bar, title, count size and place,
 tooltip count and stack breakdown, sort modes, category rules, category menu,
 rail buttons, mod filter window and texts, opening fade, moving frame light,
-empty-state stars, tooltip colours, button/open/close sounds, resize grip and
-window size formulas, block shape and textures, recipe) comes from 1.7.3. Nothing
-from 2.0.0 or later was used.
+empty-state stars, tooltip colours, button/open/close/item sounds, resize grip,
+window size formulas, pinned items row, search history, window dragging/pinning,
+title shrink, block shape and textures, recipe) comes from 1.7.3. Nothing from
+2.0.0 or later was used.
 
 ## Not present in the 1.7.3 reference files
 
@@ -15,8 +16,9 @@ from 2.0.0 or later was used.
   drawn procedurally by `client/screen/SccGui.java` with rectangles, gradients
   and text. The port does the same, so no GUI texture was copied. The six block
   textures `terminal_front`, `terminal_back`, `terminal_side_l`, `terminal_side_r`,
-  `terminal_top` and `terminal_bottom` were copied. The three interface sounds
-  `terminal_open.ogg`, `terminal_close.ogg` and `ui_click.ogg` were copied.
+  `terminal_top` and `terminal_bottom` were copied. The five interface sounds
+  `terminal_open.ogg`, `terminal_close.ogg`, `ui_click.ogg`, `item_stored.ogg`
+  and `item_taken.ogg` were copied.
 - The model `terminal.json` maps the bottom face to `terminal_back`; the port
   keeps that mapping. `terminal_bottom.png` is copied as part of the block
   texture set but is not used by that model.
@@ -35,16 +37,13 @@ from 2.0.0 or later was used.
 - Wireless terminal, the radio/More entries for Keep in inventory, magnet,
   controller and middle-click picking, wall terminal, storage monitor, security
   terminal, network tool, recently ordered row, hidden items, black hole and
-  SCC settings screen. Window dragging/pinning (header drag, pin glyph, saved
-  position) and the generic GUI-scale grip of other windows are also not in the
-  port; every SCC window is centred and the terminal grip changes its own
-  columns and rows instead.
+  SCC settings screen. The generic GUI-scale grip of other windows is still not
+  in the port; the terminal grip changes its own columns and rows instead.
 - Search syntax the original has but the port never implemented (`#tag`, `&id`,
-  `$tooltip`, `-exclude`, `|`) and the search history (up/down arrows, 20
-  entries). The search tooltip only lists the syntax the port understands.
-- Storage Warnings / asleep area markers, the terminal's item-stored and
-  item-taken sounds (the server click path has no sound hook yet) and the
-  original item-family/recent-order rows.
+  `$tooltip`, `-exclude`, `|`). The search tooltip lists the syntax the port
+  understands plus the history line.
+- Storage Warnings / asleep area markers, the original item-family/recent-order
+  rows and job/order pins of the pinned row (only manual item pins exist here).
 
 ## Rail of buttons
 
@@ -166,8 +165,54 @@ Both are now in `client/WindowFade.java` and `client/StarFx.java`, with the exac
   - Enter unfocuses a focused field.
 - The old 4987970 behaviour of always drawing the accent border and caret and of
   E typing into an unfocused search was replaced. Clicking inside the text moves
-  the cursor to the end (there is no character-precise click cursor yet) and
-  search history is not implemented.
+  the cursor to the end (there is no character-precise click cursor yet).
+- Search history follows 1.7.3 `SearchBox`: up/down (`KEY_UP`/`KEY_DOWN` in
+  1.7.10) walk up to 20 stored searches while focused, remembering the current
+  text first; down returns to the typed text; the same value is skipped when
+  browsing starts. Typing waits 1500 ms before remembering; blur (Return,
+  Escape, clicking outside) remembers at once; closing remembers too. Entries
+  are trimmed, newest first, without doubles, and persisted in the client
+  config. The search tooltip includes `search.tip8`.
+
+## Pinned items row
+
+- Shift + right-click a grid item (empty cursor) pins it to the top row; doing
+  it again unpins it. Right-click a pinned slot with an empty cursor unpins it
+  (with or without Shift). Pinned items are stored client-side like original
+  `PinStore` (persisted in `config/scc_unofficial-client.properties`), max 18,
+  new pins appended at the end and the oldest dropped when full.
+- The row shows the last `cols` pins in stored order (as `PinRow.rebuildView`
+  does); the storage grid then starts one row lower (`listRows = max(1, rows-1)`),
+  and the row stays visible even when an item's stock is 0 (dimmed icon, count
+  `0` shown; a single stack hides `1` as in the original grid).
+- Clicks on a pinned slot work like the list: left click takes a stack, right
+  click takes half, Shift+left moves to the inventory; with a cursor stack left
+  inserts all and right inserts one; the click goes through the same server
+  validated `TerminalClickMessage`. The tooltip is the original manual-pin tip:
+  item name, `In storage: N`, take hint and `Right click unpins it`; grid item
+  tooltips carry `Shift + right click pins it to the top row` / `... unpins it`.
+
+## Window dragging, pin and saved position
+
+- The header can be dragged in 7 px steps/snap to the centre, left/right edge
+  and clamped to the screen (including the 13 px rail gutter). The top-right
+  13x13 `pin_big` glyph toggles pinned state (Accent when pinned, text on hover,
+  muted only while hovering the header), with hover wash and the original
+  `scc.gui.window.pin/unpin` tooltip. Right-click the header resets the saved
+  position and pin. The chrome uses the original `ROW_HOVER` drag wash and
+  `ROW_ALT` header hover wash.
+- The offset from the centred position is saved per window key in the client
+  config on drag release / pin / reset and restored on open. `applySavedWindowPosition`
+  uses the original centre + offset then clamps to the current screen, so the
+  window stays on screen after a resize or GUI scale change. Slots, the rail,
+  filter button, grid hit tests and tooltips all read `guiLeft/guiTop` and move
+  with it. The generic GUI-scale grip of other windows remains unimplemented.
+
+## Title
+
+- `SccContainerScreen.drawTitle` now shrinks the title font down to 0.7 when it
+  is wider than `imageWidth - titleLabelX*2` (reserving the frame badge width),
+  and only falls back to `...` when still too wide at 0.7, as 1.7.3 does.
 
 ## Resize grip and window size
 
@@ -218,12 +263,15 @@ Both are now in `client/WindowFade.java` and `client/StarFx.java`, with the exac
   the original 200 px limit, stay inside the screen and draw with shadow; the
   base class overrides `drawHoveringText` so vanilla slot tooltips in SCC
   windows use the same colours. Depth testing is disabled while tooltips draw.
-- **Sounds**: copied `ui_click.ogg`, `terminal_open.ogg` and `terminal_close.ogg`
-  from 1.7.3 with the original subtitles. Rail and shared `SccButton` clicks
-  play `ui_click` (volume 0.7, pitch 1.0); opening the terminal plays
-  `terminal_open` once (0.55, 1.0); closing plays `terminal_close` (0.5, 1.0).
-  The `sounds` client property can switch all of them off. The server-side
-  item-stored/item-taken sounds are not wired yet.
+- **Sounds**: copied `ui_click.ogg`, `terminal_open.ogg`, `terminal_close.ogg`,
+  `item_stored.ogg` and `item_taken.ogg` from 1.7.3 with the original
+  subtitles. Rail and shared `SccButton` clicks play `ui_click` (volume 0.7,
+  pitch 1.0); opening the terminal plays `terminal_open` once (0.55, 1.0);
+  closing plays `terminal_close` (0.5, 1.0). The server sends
+  `scc_unofficial:item_taken` / `item_stored` (0.5, 1.0) to the player when a
+  click takes from or stores into the network, throttled to at most once per
+  5 ticks per player (shared between both sounds). The `sounds` client property
+  switches all SCC sounds off, including server-sent ones via `SccSoundGate`.
 
 ## Draw call comparison
 
@@ -235,14 +283,14 @@ system that does not exist in the port yet.
 
 | # | Original 1.7.3 call | Port call | Status | Why |
 |---|---|---|---|---|
-| 1 | `SccContainerScreen.drawTitle`: title in `ACCENT`, shrinks font down to 0.7 when too wide, reserves frame badge width | `SccContainerScreen.drawTitle` -> `SccGui.clippedText` | Different | Port trims with `.` instead of shrinking; title is short in both languages and there is no tier badge yet. Base reserves badge width. |
+| 1 | `SccContainerScreen.drawTitle`: title in `ACCENT`, shrinks font down to 0.7 when too wide, reserves frame badge width | `SccContainerScreen.drawTitle` -> `TerminalLayout.titleScale/titleTrimWidth` | Same | Shrinks to 0.7 with the original translate/scale baseline, reserves badge width and only appends `...` when still too wide at 0.7. |
 | 2 | `SccContainerScreen.renderBackground`: `StarFx.frame(left, top, width, height, frameRgb)` | `SccContainerScreen.drawWindowChrome` -> `StarFx.frame` | Same | Exact 24 px/s light, 20 px glow, 0.45 line, 0.6 corners; `SccGui.frame` delegates to `StarFx.frame`. |
 | 3 | `SccContainerScreen.renderBackground`: `StarFx.badge(frameBadge())` | `SccContainerScreen.drawWindowChrome` -> `StarFx.badge` | Missing (hook present) | Terminal has no tier/badge; `frameBadge()` returns null for the terminal and the base hook is ready for future windows. |
 | 4 | `SccContainerScreen.renderBackground`: `SccGui.rail` 22 px panel + `SccButton.renderAll(rail)` when `hasRail()` | `SccContainerScreen.drawWindowChrome`: `SccGui.panel` + `SccButton.renderAll(railButtons)` | Same (base) | Port base offers the generic rail panel/buttons for Storage Connector and controller; the terminal uses its own `TerminalBar` exactly like the original terminal, which did not enable the base rail. |
 | 5 | `WindowFade.render(window)` 160 ms 8 bands + 420 ms sweep after 80 ms | `SccContainerScreen.drawOpeningFade` -> `WindowFade.render` | Same | Exact constants, curve, accents and order after tooltips; controlled by `windowFade`. |
 | 6 | `WindowFade.render(rail)` for base rail | `SccContainerScreen.drawOpeningFade` -> `WindowFade.render` using `TerminalBar.fadeBounds()` | Different (added by task) | Original terminal bar sat outside `railHeight()`, so it did not fade; task asks for the rail of buttons too, so the terminal rail gets its own fade band. |
 | 7 | `SccGui.rail` / `TerminalBar` rail tabs: 14x14 chassis at x -13, step 15, `tab(selected, hover)`, `GLYPH`/`GLYPH_ON`/`GLYPH_OFF`, glyph/name | `TerminalBar.render` -> `SccGui.tab` + `SccGui.glyph` | Same | Same geometry, six original tabs, same free craftable/available/jobs slots and glyph colours. Alert pulse exists in `SccButton` but no terminal entry uses it. |
-| 8 | `SccContainerScreen.renderChrome`: header hover/drag wash, pin glyph/hover/tooltip | none | Missing | Window dragging/pinning and saved window positions are not in the port; the base task list did not include them. |
+| 8 | `SccContainerScreen.renderChrome`: header hover/drag wash, pin glyph/hover/tooltip | `SccContainerScreen.drawWindowChromeOverlay/drawWindowChromeTooltip/handleWindowChromeClick/dragWindow` | Same | Header wash (`ROW_HOVER`/`ROW_ALT`), 13x13 `pin_big`, hover box, accent/text/muted colours, pin/unpin tooltip, 7 px snap, right-click reset, saved offset clamped after resize/scale; base also supports `leftGutter`. |
 | 9 | `SccContainerScreen.renderSizeGrip` generic GUI-scale grip (other windows) | none for terminal; `SccContainerScreen` grip helpers exist | Different | Terminal uses its own rows/columns grip (rows 10-17 below); the generic GUI-scale grip of other windows is not implemented yet. |
 | 10 | `TerminalScreen.renderBg`: `SccGui.panel(BG)` full window | `GuiTerminal.drawWindowBackground` -> `SccGui.panel` | Same | Same `BG`, border, inner highlights. |
 | 11 | `TerminalScreen.renderBg`: `SccGui.header` 14 px + edge + 48 px accent line | `GuiTerminal.drawWindowBackground` -> `SccGui.header` | Same | Dynamic width; accent line stays 48 px. |
@@ -250,8 +298,8 @@ system that does not exist in the port yet.
 | 13 | `TerminalScreen.renderBg`: player `well` + `slotsAround` 9x3 and 9x1 at `invX(cols)` and `145+shift` | `GuiTerminal.drawWindowBackground` -> `SccGui.well` + `slotsAround` | Same | Uses the original centring and vertical shift formulas; slots re-laid out on resize. |
 | 14 | `StarFx.section` line above the player inventory | `GuiTerminal.drawWindowBackground` -> `SccGui.section` | Same | Same accent 0.35/0.7 line at inventoryTop - 9. |
 | 15 | `NetworkTerminalScreen.renderGrip`: 3 dots (2x2 px) at lower-right, `BORDER`/`ACCENT`, size preview + `cols x rows` label | `GuiTerminal.drawGrip` -> `SccContainerScreen.renderGripDots/renderSizePreview` | Same | Exact dot geometry, hover/active colouring, preview outline and label; dynamic rows/columns. |
-| 16 | `NetworkTerminalScreen.renderCommon`: `search.renderInto`: `lightInset`, accent outline only focused, hint only empty+unfocused, caret only focused+blink, `SEARCH_SEL`/`SEARCH_SEL_TEXT`/`LIGHT_TEXT` | `GuiTerminal.drawGuiContainerForegroundLayer` + `TerminalSearchField` | Same (cursor click/history left out) | Behaviour restored: unfocused open, dark border, grey hint, focus on click/typing, E closes while unfocused; selection colours match. Click-to-cursor and search history are not implemented. |
-| 17 | `SearchBox.remember`/history up-down and 1500 ms settle | none | Missing | Search history was not implemented in the port; Remember search stores the current field text only. |
+| 16 | `NetworkTerminalScreen.renderCommon`: `search.renderInto`: `lightInset`, accent outline only focused, hint only empty+unfocused, caret only focused+blink, `SEARCH_SEL`/`SEARCH_SEL_TEXT`/`LIGHT_TEXT` | `GuiTerminal.drawGuiContainerForegroundLayer` + `TerminalSearchField` | Same (cursor click left out) | Behaviour restored: unfocused open, dark border, grey hint, focus on click/typing, E closes while unfocused; selection colours match. Click-to-cursor still missing. |
+| 17 | `SearchBox.remember`/history up-down and 1500 ms settle | `TerminalSearchField` history (`KEY_UP`/`KEY_DOWN`, 20 entries, 1500 ms, client config) | Same | Up/down walk newest-first, remembers typed text first, skips same entry, trims/no doubles/max 20, remembers on blur/close, persisted immediately. |
 | 18 | `renderWorldSearch`: 14x15 beams button, selected/disabled state, tooltip, locate payload | none | Missing | World locate search belongs to the locate/JEI feature outside this port's scope. |
 | 19 | `renderFilterButton`: raised 14x15 `SccButton`, funnel glyph, hover/selected edge, tooltip title/summary/tip, gold summary when active | `SccButton` filter in `SccContainerScreen.buttons` + `GuiTerminal.updateFilterButton` | Same | Original `raised` colours, hover/selected variants, accent edge, funnel glyph and the same three tooltip lines; moves with the dynamic column count. |
 | 20 | `renderNoNetwork`: centred `MUTED` text after a 500 ms delay, no plate | `GuiTerminal.drawPlateText` centered `MUTED` text on `PLATE_BG`/`BORDER` | Different | Port only draws after the first sync, so it does not need the 500 ms hide delay; keeps the dark plate from the earlier port as documented below. |
@@ -264,8 +312,8 @@ system that does not exist in the port yet.
 | 27 | `renderGrid`: search/filter/category empty message wrapped in a plate (`font.split`) | `GuiTerminal.drawPlateText` multi-line plate/text | Same | Wraps with `listFormattedStringToWidth`, centers each line, sizes plate; `MUTED` text, `PLATE_BG`/`BORDER`. |
 | 28 | `renderGrid`: search progress pill (`Reading tags...`, `Searching tooltips...`) | none | Missing | Port filtering is synchronous and cached; there is no tag/tooltip scanner. |
 | 29 | `renderGrid`: recent orders row (slots, amounts, hover, underline, click) | none | Missing | Recent-orders system is not ported. |
-| 30 | `renderGrid`: pinned items row | none | Missing | Pin-row system is not ported. |
-| 31 | `SccGui.verticalScrollbar(x, listY, listRows*18, count, cols, rows, scroll)` | `SccGui.verticalScrollbar(scrollX(), GRID_Y, gridH(), ...)` | Same | Same track/thumb/accent widths, min thumb 12 px and scroll fraction. |
+| 30 | `renderGrid`: pinned items row | `TerminalPinRow` + `TerminalPins` in `GuiTerminal` | Same (+ count 0) | Manual pins only (no job/order pins): shift+right in grid, right-click unpin, last `cols` in stored order, max 18, dark slot row, dimmed zero icon with count `0` shown, accent line, original manual-pin tooltip, list-like clicks through the server click path. |
+| 31 | `SccGui.verticalScrollbar(x, listY, listRows*18, count, cols, rows, scroll)` | `SccGui.verticalScrollbar(scrollX(), listY(), listRows()*18, ...)` | Same | Same track/thumb/accent widths, min thumb 12 px and scroll fraction; list geometry shrinks by the pin row. |
 | 32 | `SccGui.renderItemGrid` returns hovered stack for tooltips | `GuiTerminal.getHoveredEntry` | Same | Cached view index; no per-frame linear lookup (port performance improvement already present). |
 | 33 | `renderCommonTooltips`: hole, jobs, order, pin, recent, job-strip, storage-warning, source tooltips | none | Missing | Those systems are outside the port; base tooltip helper is shared. |
 | 34 | `renderCommonTooltips`: `overGrip` -> `scc.gui.terminal.resize.tip` | `GuiTerminal.drawOverlay` overGrip -> `drawTooltip` | Same | Same text key, now drawn with the original tooltip colours; suppressed while resizing (preview shown instead). |
@@ -273,14 +321,14 @@ system that does not exist in the port yet.
 | 36 | `CategoryMenu.render`: 134 px panel/list, row hover/selected, icons, labels, checkmark | `CategoryMenu` via `GuiTerminal.drawOverlay` | Same | Earlier port already followed 1.7.3; tooltips now use `SccTooltipColors`. |
 | 37 | `TerminalFilters.render`: 156 px filter window, rows, scroll, selected/hover, reset button | `FilterWindow` via `GuiTerminal.drawOverlay` | Same | Earlier port already followed 1.7.3; original chips for craftable/fluids/chemicals left out. |
 | 38 | `SccButton.renderTooltips(worldSearch, filterButton)` | `SccContainerScreen.drawButtonTooltip` | Same for funnel; world missing | Shared `SccButton` tooltip handling; world-search button absent. |
-| 39 | Search-area tooltip: `search.tip` + `search.tip1..tip8` (aqua title, gray lines) | `GuiTerminal.searchTooltipLines` + `drawTooltip` | Different | Port lists only the syntax it understands (`tip1`, `tip2`, `tip7`); no tag/id/tooltip/exclude/or/history lines because those features are absent. Colours same (aqua title, gray lines). |
-| 40 | Hovered item tooltip: `itemTooltip` + stored line (gray) + reserved/free/locked lines + pin/blocked/locate/order/why lines + StockChart | `GuiTerminal.itemTooltip` + `drawTooltip` | Different | Port keeps the vanilla item tooltip at line 0, adds `Stored: N (stacks...)` in gray and the two take/move hints in dark gray; missing lines belong to absent systems. |
+| 39 | Search-area tooltip: `search.tip` + `search.tip1..tip8` (aqua title, gray lines) | `GuiTerminal.searchTooltipLines` + `drawTooltip` | Different | Port lists only the syntax it understands (`tip1`, `tip2`, `tip7`) plus the history line (`tip8`); no tag/id/tooltip/exclude/or lines because those features are absent. Colours same (aqua title, gray lines). |
+| 40 | Hovered item tooltip: `itemTooltip` + stored line (gray) + reserved/free/locked lines + pin/blocked/locate/order/why lines + StockChart | `GuiTerminal.itemTooltip` + `drawTooltip` | Different | Port keeps the vanilla item tooltip at line 0, adds `Stored: N (stacks...)`, the two take/move hints and the pin/unpin hint (`scc.gui.pin.tip[.off]`); missing lines belong to absent systems. |
 | 41 | Hovered player inventory stack tooltip: `itemTooltip` + reserved/pin/blocked/order lines | `SccContainerScreen.drawHoveringText` via vanilla `GuiContainer` slot tooltip, custom colours | Different | Base override gives the original tooltip colours; extra system lines are absent with the systems. |
 | 42 | Tooltip colours via `SccTooltipColors` `RenderTooltipEvent.Color` (`BG_TOP -200009180`, `BG_BOTTOM -200601834`, `BORDER_TOP -1067464200`, `BORDER_BOTTOM -2144124838`) | `SccTooltipColors` constants + `SccGui.tooltip` gradient renderer + base `drawHoveringText` override | Same | Exact ARGB values (`#F4141A24`, `#F40B0F16`, `#C05FC9F8`, `#8033405A`), 200 px wrap, screen clamping, shadow text, depth test off. |
 | 43 | Tooltip image (`TooltipComponent`) and broken-tooltip fallback name + dark gray message | Item tooltip plain lines; `try/catch RuntimeException` around `stack.getTooltip` | Different | 1.7.10 has no tooltip image/component pipeline; port catches crashing tooltips and falls back to display name. |
 | 44 | `SccButton.clickSound` / `TerminalBar` clicks -> `SccSounds.UI_CLICK` 0.7/1.0, gated by config `sounds` | `SccButton.clickSound` / `SccGui.clickSound` -> `SccSounds.uiClick()` (same resource, extra safety catch) | Same | Copied `ui_click.ogg`, `sounds.json`, subtitles and `sounds` config/More switch; no sound if MC/sound handler absent. |
 | 45 | `NetworkTerminalScreen.init` -> `TERMINAL_OPEN` 0.55/1.0 once; `onClose` -> `TERMINAL_CLOSE` 0.5/1.0 | `GuiTerminal.initGui` once + `onGuiClosed` once -> `SccSounds.terminalOpen/terminalClose` | Same | Copied both `.ogg` files and subtitles; guarded so `initGui` layout changes do not replay the open sound. |
-| 46 | Server `TerminalMenu`/`TerminalItemPayload`: `ITEM_TAKEN` / `ITEM_STORED` throttled 5 ticks to player | none | Missing | The port has no server-side throttled UI sound helper yet; requested button/open/close sounds are present. |
+| 46 | Server `TerminalMenu`/`TerminalItemPayload`: `ITEM_TAKEN` / `ITEM_STORED` throttled 5 ticks to player | `TerminalClicks.applyWithSound` -> `TerminalSounds.itemTaken/itemStored` + `TerminalSoundThrottle` | Same | Server sends `S29PacketSoundEffect` only to the clicking player at 0.5/1.0, max once per 5 ticks per player shared by both sounds; outcome reported only when items really moved. |
 | 47 | `TerminalScreen.renderGrid` count changes: original terminal does not flash counts (only monitor renderers use `FLASH_TO` + `countFlash.note(700)`); `StorageMonitorRenderer` mixes slot/count with `FLASH_TO` at 0.85 strength over 700 ms | `TerminalFlashes` + slot overlay + `count(... blended color)` | Different (added by task) | Added per task: 700 ms decay, 0.85 strength from the original monitor, first list excluded; overlay uses white 0.35 * strength and count blends to white. |
 | 48 | Popup/modal veil and drag/drop targets (`MODAL_VEIL`, `SccGui.dropTargets`) | none | Missing | Port uses vanilla `drawDefaultBackground` behind the window and has no drag-and-drop target overlay system. |
 | 49 | Category/filter/menu rendering uses `glPushAttrib`/depth off and tooltip z-order | `GuiTerminal.beginOverlay` + `SccGui.tooltip` depth off | Same | Popups and tooltips draw without depth test and restore GL attributes. |
@@ -288,12 +336,14 @@ system that does not exist in the port yet.
 ## Choices kept on the client
 
 Sort mode, category, mod filter, NEI sync, Remember search, the remembered
-search text, the pinned rail entries, Windows fade in (`windowFade`) and All SCC
+search text, the pinned rail entries, the search history, the pinned storage
+items, window positions/pin state, Windows fade in (`windowFade`) and All SCC
 sounds (`sounds`) are stored for the player in the client config folder at
 `config/scc_unofficial-client.properties`. Changing the search text only marks
-the remembered text dirty; the file is written on a button/filter choice or when
-the screen closes, never at each key press. A broken or unknown value falls back
-to the default instead of failing.
+the remembered text dirty; history and pins are saved when remembered/toggled,
+window position on drag release/pin/reset, and the remembered text on a
+button/filter choice or close, never at each key press. A broken or unknown
+value falls back to the default instead of failing.
 
 ## Search field and redraw cost
 
@@ -301,8 +351,9 @@ to the default instead of failing.
   view model caches the result, so drawing frames and hovering items do not
   filter or sort again; the old per-frame linear hover lookup is gone too.
   A test covers 20,000 entries and the cached view.
-- Search focus/key state is in `TerminalSearchField`, and the resize/slot
-  formulas are in `TerminalLayout`, so both are unit tested without OpenGL.
+- Search focus/key state, history timing/recall and the pin list are in
+  `TerminalSearchField`/`TerminalPins`, and the resize/slot/window formulas are
+  in `TerminalLayout`, so they are unit tested without OpenGL.
 
 ## Drawing and OpenGL
 
@@ -324,7 +375,8 @@ Storage Connector and the controller windows: it owns `StarFx.frame`/badge and
 frame RGB, `WindowFade` on window and rail, the 22 px generic rail with
 `SccButton` entries and gap support, generic free `SccButton`s, hover/click/
 tooltip delegation, `SccGui.tooltip` with `SccTooltipColors`,
-`drawHoveringText` override, resize grip dot/preview helpers and title drawing.
+`drawHoveringText` override, resize grip dot/preview helpers, title shrink,
+header drag/pin/saved position helpers and pin glyph.
 `GuiTerminal` implements only the terminal background and uses that base plus
 the terminal-specific `TerminalBar` for its own rail.
 
@@ -332,11 +384,16 @@ the terminal-specific `TerminalBar` for its own rail.
 
 - **Window state**: the terminal is resizable from 9 to 18 columns and 3 to 18
   rows, includes the original grip, and remembers columns/rows in player NBT
-  (default 194 x 228, 9 x 6); other SCC windows are not draggable/pinnable yet
-  and always open centred at the default size.
+  (default 194 x 228, 9 x 6); its dragged/pinned offset is client-side like the
+  original `SccWindows`, saved per window key and clamped to the screen after
+  screen or GUI scale changes. Other SCC windows get the shared base header
+  drag/pin helpers but are not wired yet.
 - **Title**: the window title is the original `Network Terminal`
   (`Terminal de Rede` in pt_BR) even though the block item is still called
-  Storage Terminal. It trims with `.` rather than shrinking the font.
+  Storage Terminal; it shrinks to 0.7 then ellipses like 1.7.3.
+- **Pinned row count**: the manual pinned row shows `0` for an empty item as the
+  task asks (the original hides counts `<= 1`); all other pinned row rules follow
+  1.7.3 and job/order pins are absent.
 - **Empty texts**: original texts are used (`No network found.`,
   `Nothing matches this search.`, `Nothing stored yet.`,
   `Nothing matches the filters (%s).`, `Nothing under %s. Pick another category
@@ -357,22 +414,22 @@ the terminal-specific `TerminalBar` for its own rail.
   string over 64 KB) is left out of both full lists and deltas, and logged once
   per item key instead of failing the whole list every tick.
 - **Search field**: opens unfocused with the original hint/border/caret rules
-  and E/Escape behaviour; right-click clears and focuses; click-to-cursor and
-  search history are not implemented.
+  and E/Escape behaviour; right-click clears and focuses; search history uses
+  the original rules; click-to-cursor is still missing.
 - **Number display**: the original `shortNumber` (truncating K/M/B, no
   decimals), grouped comma counts in the tooltip and stack breakdown are used
   in the screen. The older `ItemCountText` formatter and its tests from commit
   4987970 were kept untouched.
 - **Tooltip**: the item's normal 1.7.10 tooltip is shown, followed by the
-  original `Stored: N  (stacks x size + rest)` line and two compact take/move
-  hints. 1.7.3's pin, blocked, locate, order, reserved/free and stock-chart lines
-  are absent with those systems; the colours and 200 px wrap are the original
-  `SccTooltipColors` ones.
+  original `Stored: N  (stacks x size + rest)` line, two compact take/move
+  hints and the pin/unpin hint. 1.7.3's blocked, locate, order, reserved/free
+  and stock-chart lines are absent with those systems; the colours and 200 px
+  wrap are the original `SccTooltipColors` ones.
 - **Cache of unencodable keys**: the server remembers keys that failed once, so
   they are skipped without retrying; the client simply never receives them.
 - **Amount flashes** are a task addition on top of 1.7.3's terminal (the
   constants come from its storage monitor); **rail fade** is a task addition
   (the original faded only the generic base rail).
-- **Sound assets**: only `ui_click.ogg`, `terminal_open.ogg` and
-  `terminal_close.ogg` are copied; item stored/taken and the other 1.7.3 sound
-  files are not used because those systems/sounds are not wired in the port.
+- **Sound assets**: `ui_click.ogg`, `terminal_open.ogg`, `terminal_close.ogg`,
+  `item_stored.ogg` and `item_taken.ogg` are copied; the other 1.7.3 sound
+  files are not used because those systems are not wired in the port.

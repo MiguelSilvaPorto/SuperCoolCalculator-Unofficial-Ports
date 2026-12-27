@@ -16,5 +16,17 @@
     "sounds": [
       "scc_unofficial:ui_click"
     ]
+  },
+  "item_stored": {
+    "subtitle": "subtitles.scc.item_stored",
+    "sounds": [
+      "scc_unofficial:item_stored"
+    ]
+  },
+  "item_taken": {
+    "subtitle": "subtitles.scc.item_taken",
+    "sounds": [
+      "scc_unofficial:item_taken"
+    ]
   }
 }

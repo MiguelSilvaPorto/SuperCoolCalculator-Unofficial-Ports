@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.proxy;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
 
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.relauncher.Side;
@@ -10,6 +11,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.TerminalBlockRenderer;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
@@ -32,6 +34,7 @@ public class ClientProxy extends CommonProxy {
         int renderId = RenderingRegistry.getNextAvailableRenderId();
         BlockStorageTerminal.renderId = renderId;
         RenderingRegistry.registerBlockHandler(new TerminalBlockRenderer(renderId));
+        MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
     }
 
     @Override

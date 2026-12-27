@@ -29,15 +29,33 @@ Code adapted (header in each file):
   and frame and section helpers in SccGui.java
 - client/screen/WindowFade.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/WindowFade.java
-- client/screen/SccContainerScreen.java (window chrome, rail, grip, fade, tooltip and button rules)
+- client/screen/SccContainerScreen.java (window chrome, rail, grip, fade, tooltip, title shrink,
+  header dragging, pin glyph and button rules)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccContainerScreen.java
+- client/screen/SccWindows.java (window position offsets, pinning and reset)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccContainerScreen.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+- client/PinStore.java, client/screen/PinRow.java (pinned item order, limits, view and row rules;
+  job/order/autocrafting pins left out)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPins.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/TerminalPinRow.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
 - client/screen/SccButton.java (alert pulse and button rendering rules)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccButton.java
 - client/SccTooltipColors.java (tooltip background and border colours)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccTooltipColors.java
-- network/SccSounds.java, client/SccSoundGate.java, client/screen/SccButton.java (sound names and volumes)
+- network/SccSounds.java, client/SccSoundGate.java, client/screen/SccButton.java (sound names, volumes,
+  player throttle and sound switch)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccSounds.java
-- client/screen/SearchBox.java (unfocused hint, caret, border and key rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccSoundGate.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalSounds.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalSoundThrottle.java
+- network/TerminalItemPayload.java, network/TerminalMenu.java (item taken/stored sound triggers)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalClicks.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/network/TerminalClickHandler.java
+- client/SccConfig.java (searchHistory, windowPos and windowPinned keys)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+- client/screen/SearchBox.java (unfocused hint, caret, border, keys and search history)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalSearchField.java
 - client/screen/NetworkTerminalScreen.java, network/TerminalMenu.java (resize grip, window size formulas and layout rules)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalLayout.java
@@ -75,8 +93,10 @@ Assets copied (renamed to the port namespace scc_unofficial):
 - assets/scc/textures/block/terminal_bottom.png   -> assets/scc_unofficial/textures/blocks/terminal_bottom.png
 - assets/scc/sounds/ui_click.ogg                  -> assets/scc_unofficial/sounds/ui_click.ogg
 - assets/scc/sounds/terminal_open.ogg             -> assets/scc_unofficial/sounds/terminal_open.ogg
-- assets/scc/sounds/terminal_close.ogg            -> assets/scc_unofficial/sounds/terminal_close.ogg
-- assets/scc/sounds.json (terminal_open, terminal_close and ui_click entries)
+- assets/scc/sounds/terminal_close.ogg             -> assets/scc_unofficial/sounds/terminal_close.ogg
+- assets/scc/sounds/item_stored.ogg                -> assets/scc_unofficial/sounds/item_stored.ogg
+- assets/scc/sounds/item_taken.ogg                 -> assets/scc_unofficial/sounds/item_taken.ogg
+- assets/scc/sounds.json (terminal_open, terminal_close, ui_click, item_stored and item_taken entries)
   -> assets/scc_unofficial/sounds.json
 
 Texts adapted from assets/scc/lang/en_us.json and pt_br.json into
@@ -84,3 +104,5 @@ versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang and pt_
 The terminal recipe follows data/scc/recipe/terminal.json (iron, glass pane, redstone, diamond).
 - number format helpers of client/screen/SccGui.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalNumbers.java
+- client/screen/SccGui.java (pin_big glyph)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java

@@ -29,6 +29,7 @@ public final class TerminalLayout {
     public static final int FILTER_H = 15;
     public static final int MAIN_INVENTORY_WIDTH = 9 * CELL;
     public static final int GRIP_SIZE = 6;
+    public static final int WINDOW_SNAP = 7;
 
     private TerminalLayout() {}
 
@@ -103,6 +104,54 @@ public final class TerminalLayout {
     public static int maxColumnsForScreen(int screenWidth) {
         int extra = (screenWidth - windowWidth(DEFAULT_COLUMNS) - 4) / CELL;
         return clampColumns(DEFAULT_COLUMNS + extra);
+    }
+
+    /** Centred window position of the original layout. */
+    public static int windowCenterX(int windowWidth, int screenWidth) {
+        return (screenWidth - windowWidth) / 2;
+    }
+
+    public static int windowCenterY(int windowHeight, int screenHeight) {
+        return (screenHeight - windowHeight) / 2;
+    }
+
+    /** Snaps a dragged window to the centre, left or right edge, as the original 7 px snap. */
+    public static int snapWindow(int position, int centered, int maxPosition) {
+        if (Math.abs(position - centered) <= WINDOW_SNAP) {
+            return centered;
+        }
+        if (position <= WINDOW_SNAP) {
+            return 0;
+        }
+        if (position >= maxPosition - WINDOW_SNAP) {
+            return maxPosition;
+        }
+        return position;
+    }
+
+    /** Keeps the window, including its left gutter/rail, on the screen after size or scale changes. */
+    public static int clampWindowX(int x, int windowWidth, int screenWidth, int leftGutter) {
+        int min = Math.min(leftGutter, Math.max(0, screenWidth - windowWidth));
+        int max = Math.max(min, screenWidth - windowWidth);
+        return Math.max(min, Math.min(max, x));
+    }
+
+    public static int clampWindowY(int y, int windowHeight, int screenHeight) {
+        int max = Math.max(0, screenHeight - windowHeight);
+        return Math.max(0, Math.min(max, y));
+    }
+
+    /** Window title scale: shrink down to 0.7 before falling back to an ellipsis. */
+    public static float titleScale(int maxWidth, int titleWidth) {
+        if (titleWidth <= 0 || maxWidth >= titleWidth) {
+            return 1.0F;
+        }
+        return Math.max(0.7F, (float) maxWidth / titleWidth);
+    }
+
+    /** Width available after scaling the title by {@code scale}. */
+    public static int titleTrimWidth(int maxWidth, float scale) {
+        return scale <= 0.0F ? maxWidth : (int) (maxWidth / scale);
     }
 
     /** Three 2x2 dots of the lower-right resize grip, as in the original window. */

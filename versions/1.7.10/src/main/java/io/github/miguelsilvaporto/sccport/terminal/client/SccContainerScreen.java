@@ -7,11 +7,13 @@
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.inventory.Container;
 
 import org.lwjgl.opengl.GL11;
@@ -19,6 +21,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalLayout;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
 
 /**
  * Base class of the mod's container windows. It owns the shared chrome: moving frame light and
@@ -34,10 +37,15 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     protected static final int RAIL_STEP = 18;
     protected static final int RAIL_W = 22;
     protected static final int RAIL_GAP = 2;
+    protected static final int HEADER_H = 15;
+    protected static final int PIN = 13;
 
     protected int titleLabelX = 8;
     protected int titleLabelY = 4;
     protected long openedAt;
+    private boolean windowDragging;
+    private double windowGrabX;
+    private double windowGrabY;
 
     protected final List<SccButton> buttons = new ArrayList<SccButton>();
     private final List<SccButton> railButtons = new ArrayList<SccButton>();
@@ -155,6 +163,7 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     public void initGui() {
         super.initGui();
         openedAt = System.currentTimeMillis();
+        applySavedWindowPosition();
     }
 
     protected void drawTitle() {
@@ -162,12 +171,27 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
         if (title == null || title.isEmpty() || fontRendererObj == null) {
             return;
         }
-        int maxWidth = xSize - titleLabelX * 2;
+        int maxWidth = Math.max(0, xSize - titleLabelX * 2);
         String badge = starFrame() ? frameBadge() : null;
         if (badge != null && !badge.isEmpty()) {
-            maxWidth -= fontRendererObj.getStringWidth(badge) + 6;
+            maxWidth = Math.max(0, maxWidth - fontRendererObj.getStringWidth(badge) - 6);
         }
-        SccGui.clippedText(fontRendererObj, title, titleLabelX, titleLabelY, Math.max(0, maxWidth), SccGui.ACCENT);
+        int titleWidth = fontRendererObj.getStringWidth(title);
+        if (titleWidth <= maxWidth) {
+            fontRendererObj.drawString(title, titleLabelX, titleLabelY, SccGui.ACCENT, false);
+            return;
+        }
+        float scale = TerminalLayout.titleScale(maxWidth, titleWidth);
+        int trimWidth = TerminalLayout.titleTrimWidth(maxWidth, scale);
+        if (fontRendererObj.getStringWidth(title) > trimWidth) {
+            int ellipsis = fontRendererObj.getStringWidth("...");
+            title = fontRendererObj.trimStringToWidth(title, Math.max(0, trimWidth - ellipsis)) + "...";
+        }
+        GL11.glPushMatrix();
+        GL11.glTranslatef(titleLabelX, titleLabelY + 9.0F * (1.0F - scale), 0.0F);
+        GL11.glScalef(scale, scale, 1.0F);
+        fontRendererObj.drawString(title, 0, 0, SccGui.ACCENT, false);
+        GL11.glPopMatrix();
     }
 
     @Override
@@ -202,6 +226,159 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
             SccButton.renderAll(railButtons, fontRendererObj, mouseX, mouseY);
         }
         renderButtons(mouseX, mouseY);
+        drawWindowChromeOverlay(mouseX, mouseY);
+    }
+
+    /** Header hover/drag wash and the pin glyph of the original window chrome. */
+    protected void drawWindowChromeOverlay(int mouseX, int mouseY) {
+        boolean overHeader = overHeader(mouseX, mouseY);
+        if (windowDragging || overHeader) {
+            SccGui.rect(
+                guiLeft + 1,
+                guiTop + 1,
+                guiLeft + xSize - 1,
+                guiTop + HEADER_H - 1,
+                windowDragging ? SccGui.ROW_HOVER : SccGui.ROW_ALT);
+        }
+        boolean pinned = TerminalClientConfig.get()
+            .isWindowPinned(windowKey());
+        boolean overPin = overPin(mouseX, mouseY);
+        if (pinned || windowDragging || overHeader) {
+            if (overPin) {
+                SccGui.rect(pinX() - 1, pinY() - 1, pinX() + PIN + 1, pinY() + PIN + 1, SccGui.ROW_HOVER);
+            }
+            int color = pinned ? SccGui.ACCENT : (overPin ? SccGui.TEXT : SccGui.MUTED);
+            SccGui.glyph("pin_big", pinX(), pinY(), PIN, PIN, color);
+        }
+    }
+
+    protected boolean drawWindowChromeTooltip(int mouseX, int mouseY) {
+        boolean pinned = TerminalClientConfig.get()
+            .isWindowPinned(windowKey());
+        if (overPin(mouseX, mouseY) && (pinned || windowDragging || overHeader(mouseX, mouseY))) {
+            drawTooltip(
+                Collections.singletonList(I18n.format(pinned ? "scc.gui.window.unpin" : "scc.gui.window.pin")),
+                mouseX,
+                mouseY);
+            return true;
+        }
+        return false;
+    }
+
+    protected boolean overHeader(double mouseX, double mouseY) {
+        return mouseX >= guiLeft && mouseX < guiLeft + xSize && mouseY >= guiTop && mouseY < guiTop + HEADER_H;
+    }
+
+    protected int pinX() {
+        return guiLeft + xSize - PIN - 2;
+    }
+
+    protected int pinY() {
+        return guiTop + 1;
+    }
+
+    protected boolean overPin(double mouseX, double mouseY) {
+        return mouseX >= pinX() && mouseX < pinX() + PIN && mouseY >= pinY() && mouseY < pinY() + PIN;
+    }
+
+    /** Places the window centred, applying its saved offset when pinned and clamping it on screen. */
+    protected void applySavedWindowPosition() {
+        TerminalPreferences preferences = TerminalClientConfig.get();
+        int centerX = TerminalLayout.windowCenterX(xSize, width);
+        int centerY = TerminalLayout.windowCenterY(ySize, height);
+        int x = centerX;
+        int y = centerY;
+        if (preferences.isWindowPinned(windowKey())) {
+            int[] offset = preferences.getWindowOffset(windowKey());
+            x += offset[0];
+            y += offset[1];
+        }
+        guiLeft = TerminalLayout.clampWindowX(x, xSize, width, leftGutter());
+        guiTop = TerminalLayout.clampWindowY(y, ySize, height);
+    }
+
+    protected void onWindowMoved() {}
+
+    protected void toggleWindowPin() {
+        SccButton.clickSound();
+        TerminalPreferences preferences = TerminalClientConfig.get();
+        preferences.setWindowPinned(windowKey(), !preferences.isWindowPinned(windowKey()));
+        applySavedWindowPosition();
+        onWindowMoved();
+        TerminalClientConfig.save();
+    }
+
+    protected void resetWindow() {
+        SccButton.clickSound();
+        TerminalClientConfig.get()
+            .resetWindow(windowKey());
+        applySavedWindowPosition();
+        onWindowMoved();
+        TerminalClientConfig.save();
+    }
+
+    /** Handles the pin glyph, the header drag start and the header right-click reset. */
+    protected boolean handleWindowChromeClick(int mouseX, int mouseY, int mouseButton) {
+        if (mouseButton == 0 && overPin(mouseX, mouseY)) {
+            toggleWindowPin();
+            return true;
+        }
+        if (overHeader(mouseX, mouseY)) {
+            if (mouseButton == 1) {
+                resetWindow();
+                return true;
+            }
+            if (mouseButton == 0) {
+                windowDragging = true;
+                windowGrabX = mouseX - guiLeft;
+                windowGrabY = mouseY - guiTop;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    protected boolean dragWindow(int mouseX, int mouseY, int mouseButton) {
+        if (!windowDragging || mouseButton != 0) {
+            return false;
+        }
+        moveWindowTo(mouseX - windowGrabX, mouseY - windowGrabY);
+        return true;
+    }
+
+    protected boolean releaseWindowDrag(int mouseX, int mouseY, int state) {
+        if (!windowDragging || state != 0) {
+            return false;
+        }
+        windowDragging = false;
+        TerminalClientConfig.save();
+        return true;
+    }
+
+    private void moveWindowTo(double targetX, double targetY) {
+        TerminalPreferences preferences = TerminalClientConfig.get();
+        int centerX = TerminalLayout.windowCenterX(xSize, width);
+        int centerY = TerminalLayout.windowCenterY(ySize, height);
+        int maxX = Math.max(0, width - xSize);
+        int maxY = Math.max(0, height - ySize);
+        int x = TerminalLayout.clampWindowX(
+            TerminalLayout.snapWindow((int) Math.round(targetX), centerX, maxX),
+            xSize,
+            width,
+            leftGutter());
+        int y = TerminalLayout
+            .clampWindowY(TerminalLayout.snapWindow((int) Math.round(targetY), centerY, maxY), ySize, height);
+        int[] stored = preferences.getWindowOffset(windowKey());
+        if (guiLeft != x || guiTop != y
+            || stored[0] != x - centerX
+            || stored[1] != y - centerY
+            || !preferences.isWindowPinned(windowKey())) {
+            guiLeft = x;
+            guiTop = y;
+            preferences.setWindowOffset(windowKey(), x - centerX, y - centerY);
+            preferences.setWindowPinned(windowKey(), true);
+            onWindowMoved();
+        }
     }
 
     @Override
@@ -295,7 +472,8 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        if (clickRail(mouseX, mouseY, mouseButton) || clickButtons(mouseX, mouseY, mouseButton)) {
+        if (clickRail(mouseX, mouseY, mouseButton) || clickButtons(mouseX, mouseY, mouseButton)
+            || handleWindowChromeClick(mouseX, mouseY, mouseButton)) {
             return;
         }
         super.mouseClicked(mouseX, mouseY, mouseButton);

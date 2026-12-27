@@ -23,6 +23,8 @@ public final class SccSounds {
     public static final ResourceLocation UI_CLICK = new ResourceLocation(SccPort.MODID, "ui_click");
     public static final ResourceLocation TERMINAL_OPEN = new ResourceLocation(SccPort.MODID, "terminal_open");
     public static final ResourceLocation TERMINAL_CLOSE = new ResourceLocation(SccPort.MODID, "terminal_close");
+    public static final ResourceLocation ITEM_STORED = new ResourceLocation(SccPort.MODID, "item_stored");
+    public static final ResourceLocation ITEM_TAKEN = new ResourceLocation(SccPort.MODID, "item_taken");
 
     private SccSounds() {}
 

@@ -9,8 +9,13 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
 /** Client-side choices of the terminal, stored in the client config folder. */
 public final class TerminalPreferences {
@@ -26,6 +31,10 @@ public final class TerminalPreferences {
     private static final String KEY_PINNED_BAR = "terminalBar";
     private static final String KEY_WINDOW_FADE = "windowFade";
     private static final String KEY_SOUNDS = "sounds";
+    private static final String KEY_SEARCH_HISTORY = "searchHistory";
+    private static final String KEY_PINNED_ITEMS = "pinnedItems";
+    private static final String KEY_WINDOW_POS = "windowPos";
+    private static final String KEY_WINDOW_PINNED = "windowPinned";
 
     private TerminalSearch.SortMode sortMode = TerminalSearch.SortMode.COUNT;
     private TerminalCategory category = TerminalCategory.ALL;
@@ -36,6 +45,10 @@ public final class TerminalPreferences {
     private List<String> pinnedBar;
     private boolean windowFade = true;
     private boolean sounds = true;
+    private List<String> searchHistory = new ArrayList<String>();
+    private List<String> pinnedItems = new ArrayList<String>();
+    private Map<String, String> windowPos = new LinkedHashMap<String, String>();
+    private List<String> windowPinned = new ArrayList<String>();
 
     /** Default bar of the original 1.7.3 terminal. */
     public static List<String> defaultPinnedBar() {
@@ -108,6 +121,81 @@ public final class TerminalPreferences {
         this.sounds = sounds;
     }
 
+    /** Search history of the terminal, newest first. */
+    public List<String> getSearchHistory() {
+        return new ArrayList<String>(searchHistory);
+    }
+
+    public void setSearchHistory(List<String> searchHistory) {
+        this.searchHistory = normalizeTextList(searchHistory, TerminalSearchField.HISTORY_MAX);
+    }
+
+    /** Encoded keys of the pinned storage items, in PinStore order. */
+    public List<String> getPinnedItems() {
+        return new ArrayList<String>(pinnedItems);
+    }
+
+    public void setPinnedItems(List<String> pinnedItems) {
+        this.pinnedItems = normalizeEncodedList(pinnedItems, TerminalPins.MAX);
+    }
+
+    public boolean isWindowPinned(String windowKey) {
+        return windowKey != null && !windowKey.isEmpty() && windowPinned.contains(windowKey);
+    }
+
+    public void setWindowPinned(String windowKey, boolean pinned) {
+        if (windowKey == null || windowKey.isEmpty()) {
+            return;
+        }
+        if (!pinned) {
+            windowPinned.remove(windowKey);
+        } else if (!windowPinned.contains(windowKey)) {
+            windowPinned.add(windowKey);
+        }
+    }
+
+    /** Saved offset from the centred position of a window, or {0, 0}. */
+    public int[] getWindowOffset(String windowKey) {
+        if (windowKey != null && !windowKey.isEmpty()) {
+            String value = windowPos.get(windowKey);
+            if (value != null) {
+                int comma = value.indexOf(',');
+                if (comma > 0) {
+                    try {
+                        return new int[] { Integer.parseInt(
+                            value.substring(0, comma)
+                                .trim()),
+                            Integer.parseInt(
+                                value.substring(comma + 1)
+                                    .trim()) };
+                    } catch (NumberFormatException ignored) {
+                        // A broken entry means the original centred position.
+                    }
+                }
+            }
+        }
+        return new int[] { 0, 0 };
+    }
+
+    public void setWindowOffset(String windowKey, int x, int y) {
+        if (windowKey == null || windowKey.isEmpty()) {
+            return;
+        }
+        if (x == 0 && y == 0) {
+            windowPos.remove(windowKey);
+        } else {
+            windowPos.put(windowKey, x + "," + y);
+        }
+    }
+
+    public void resetWindow(String windowKey) {
+        if (windowKey == null || windowKey.isEmpty()) {
+            return;
+        }
+        windowPos.remove(windowKey);
+        windowPinned.remove(windowKey);
+    }
+
     /** Pinned button ids in their resolved order; the default is used until it is changed. */
     public List<String> getPinnedBar() {
         return pinnedBar == null ? defaultPinnedBar() : new ArrayList<String>(pinnedBar);
@@ -155,6 +243,10 @@ public final class TerminalPreferences {
         lastSearch = TerminalSearchInput.sanitize(properties.getProperty(KEY_LAST_SEARCH), MAX_QUERY_LENGTH);
         windowFade = readBoolean(properties, KEY_WINDOW_FADE, true);
         sounds = readBoolean(properties, KEY_SOUNDS, true);
+        searchHistory = decodeSearchHistory(properties.getProperty(KEY_SEARCH_HISTORY));
+        pinnedItems = normalizeEncodedList(splitComma(properties.getProperty(KEY_PINNED_ITEMS)), TerminalPins.MAX);
+        windowPos = decodeWindowPos(properties.getProperty(KEY_WINDOW_POS));
+        windowPinned = normalizeTextList(splitComma(properties.getProperty(KEY_WINDOW_PINNED)), Integer.MAX_VALUE);
         String pinned = properties.getProperty(KEY_PINNED_BAR);
         if (pinned == null) {
             pinnedBar = null;
@@ -184,6 +276,10 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_LAST_SEARCH, TerminalSearchInput.sanitize(lastSearch, MAX_QUERY_LENGTH));
         properties.setProperty(KEY_WINDOW_FADE, Boolean.toString(windowFade));
         properties.setProperty(KEY_SOUNDS, Boolean.toString(sounds));
+        properties.setProperty(KEY_SEARCH_HISTORY, encodeSearchHistory());
+        properties.setProperty(KEY_PINNED_ITEMS, joinList(pinnedItems));
+        properties.setProperty(KEY_WINDOW_POS, encodeWindowPos());
+        properties.setProperty(KEY_WINDOW_PINNED, joinList(windowPinned));
         if (pinnedBar != null) {
             StringBuilder builder = new StringBuilder();
             for (String id : pinnedBar) {
@@ -234,6 +330,179 @@ public final class TerminalPreferences {
         pinnedBar = null;
         windowFade = true;
         sounds = true;
+        searchHistory = new ArrayList<String>();
+        pinnedItems = new ArrayList<String>();
+        windowPos = new LinkedHashMap<String, String>();
+        windowPinned = new ArrayList<String>();
+    }
+
+    private String encodeSearchHistory() {
+        StringBuilder builder = new StringBuilder();
+        for (String value : searchHistory) {
+            if (value == null || value.isEmpty()) {
+                continue;
+            }
+            if (builder.length() > 0) {
+                builder.append(',');
+            }
+            builder.append(
+                Base64.getUrlEncoder()
+                    .withoutPadding()
+                    .encodeToString(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        }
+        return builder.toString();
+    }
+
+    private static List<String> decodeSearchHistory(String raw) {
+        List<String> result = new ArrayList<String>();
+        if (raw == null) {
+            return result;
+        }
+        for (String token : raw.split(",", -1)) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                String decoded = new String(
+                    Base64.getUrlDecoder()
+                        .decode(trimmed),
+                    java.nio.charset.StandardCharsets.UTF_8);
+                addNormalized(result, decoded, TerminalSearchField.HISTORY_MAX);
+            } catch (IllegalArgumentException ignored) {
+                // A broken history entry is skipped instead of failing the whole file.
+            }
+        }
+        return result;
+    }
+
+    private String encodeWindowPos() {
+        StringBuilder builder = new StringBuilder();
+        for (Map.Entry<String, String> entry : windowPos.entrySet()) {
+            if (entry.getKey() == null || entry.getKey()
+                .isEmpty() || entry.getValue() == null) {
+                continue;
+            }
+            if (builder.length() > 0) {
+                builder.append(';');
+            }
+            builder.append(entry.getKey())
+                .append(':')
+                .append(entry.getValue());
+        }
+        return builder.toString();
+    }
+
+    private static Map<String, String> decodeWindowPos(String raw) {
+        Map<String, String> result = new LinkedHashMap<String, String>();
+        if (raw == null) {
+            return result;
+        }
+        for (String token : raw.split(";", -1)) {
+            String trimmed = token.trim();
+            int colon = trimmed.indexOf(':');
+            if (colon <= 0 || colon == trimmed.length() - 1) {
+                continue;
+            }
+            String key = trimmed.substring(0, colon)
+                .trim();
+            String value = trimmed.substring(colon + 1)
+                .trim();
+            int comma = value.indexOf(',');
+            if (key.isEmpty() || comma <= 0) {
+                continue;
+            }
+            try {
+                Integer.parseInt(
+                    value.substring(0, comma)
+                        .trim());
+                Integer.parseInt(
+                    value.substring(comma + 1)
+                        .trim());
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            result.put(key, value);
+        }
+        return result;
+    }
+
+    private static String joinList(List<String> values) {
+        StringBuilder builder = new StringBuilder();
+        if (values == null) {
+            return "";
+        }
+        for (String value : values) {
+            if (value == null || value.isEmpty()) {
+                continue;
+            }
+            if (builder.length() > 0) {
+                builder.append(',');
+            }
+            builder.append(value);
+        }
+        return builder.toString();
+    }
+
+    private static List<String> splitComma(String raw) {
+        List<String> result = new ArrayList<String>();
+        if (raw == null) {
+            return result;
+        }
+        for (String token : raw.split(",", -1)) {
+            result.add(token);
+        }
+        return result;
+    }
+
+    private static List<String> normalizeTextList(List<String> values, int max) {
+        List<String> result = new ArrayList<String>();
+        if (values == null || max <= 0) {
+            return result;
+        }
+        Set<String> seen = new LinkedHashSet<String>();
+        for (String value : values) {
+            if (value == null) {
+                continue;
+            }
+            String normalized = TerminalSearchInput.sanitize(value, MAX_QUERY_LENGTH)
+                .trim();
+            if (!normalized.isEmpty() && seen.add(normalized) && result.size() < max) {
+                result.add(normalized);
+            }
+        }
+        return result;
+    }
+
+    /** Keeps an entry inside the search history limit while loading. */
+    private static List<String> normalizeEncodedList(List<String> values, int max) {
+        List<String> result = new ArrayList<String>();
+        if (values == null || max <= 0) {
+            return result;
+        }
+        Set<String> seen = new LinkedHashSet<String>();
+        for (String value : values) {
+            if (value == null) {
+                continue;
+            }
+            String trimmed = value.trim();
+            if (!trimmed.isEmpty() && seen.add(trimmed) && result.size() < max) {
+                result.add(trimmed);
+            }
+        }
+        return result;
+    }
+
+    /** Keeps an entry inside the search history limit while loading. */
+    private static void addNormalized(List<String> result, String value, int max) {
+        if (result.size() >= max || value == null) {
+            return;
+        }
+        String normalized = TerminalSearchInput.sanitize(value, MAX_QUERY_LENGTH)
+            .trim();
+        if (!normalized.isEmpty() && !result.contains(normalized)) {
+            result.add(normalized);
+        }
     }
 
     private static String clean(String value) {

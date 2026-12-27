@@ -53,13 +53,59 @@ class SccBasePartsTest {
         assertEquals("ui_click", SccSounds.UI_CLICK.getResourcePath());
         assertEquals("terminal_open", SccSounds.TERMINAL_OPEN.getResourcePath());
         assertEquals("terminal_close", SccSounds.TERMINAL_CLOSE.getResourcePath());
+        assertEquals("item_stored", SccSounds.ITEM_STORED.getResourcePath());
+        assertEquals("item_taken", SccSounds.ITEM_TAKEN.getResourcePath());
         ClassLoader loader = SccSounds.class.getClassLoader();
         assertTrue(hasResource(loader, "assets/scc_unofficial/sounds/ui_click.ogg"));
         assertTrue(hasResource(loader, "assets/scc_unofficial/sounds/terminal_open.ogg"));
         assertTrue(hasResource(loader, "assets/scc_unofficial/sounds/terminal_close.ogg"));
+        assertTrue(hasResource(loader, "assets/scc_unofficial/sounds/item_stored.ogg"));
+        assertTrue(hasResource(loader, "assets/scc_unofficial/sounds/item_taken.ogg"));
         InputStream sounds = loader.getResourceAsStream("assets/scc_unofficial/sounds.json");
         assertTrue(sounds != null, "sounds.json must be present");
+        String json = new String(readAll(sounds), java.nio.charset.StandardCharsets.UTF_8);
         sounds.close();
+        assertTrue(json.contains("\"item_stored\""));
+        assertTrue(json.contains("\"item_taken\""));
+        assertTrue(json.contains("subtitles.scc.item_stored"));
+        assertTrue(json.contains("subtitles.scc.item_taken"));
+    }
+
+    @Test
+    void titleShrinksDownToSeventyPercentBeforeEllipsis() {
+        assertEquals(1.0F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(160, 160));
+        assertEquals(1.0F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(160, 120));
+        assertEquals(100.0F / 120.0F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(100, 120));
+        assertEquals(0.7F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(100, 200));
+        assertEquals(0.7F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(100, 1000));
+        assertEquals(142, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleTrimWidth(100, 0.7F));
+        assertEquals(100, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleTrimWidth(100, 0.0F));
+        assertEquals(0.7F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(0, 20));
+    }
+
+    @Test
+    void windowPinGlyphAndSoundGateRulesArePresent() {
+        assertTrue(SccGui.hasGlyph("pin_big"));
+        assertEquals(13, SccGui.glyphWidth("pin_big"));
+        assertTrue(
+            SccSoundGate.shouldSilence(new net.minecraft.util.ResourceLocation(SccPort.MODID, "item_taken"), false));
+        assertTrue(
+            SccSoundGate.shouldSilence(new net.minecraft.util.ResourceLocation(SccPort.MODID, "ui_click"), false));
+        assertFalse(
+            SccSoundGate.shouldSilence(new net.minecraft.util.ResourceLocation(SccPort.MODID, "item_taken"), true));
+        assertFalse(
+            SccSoundGate.shouldSilence(new net.minecraft.util.ResourceLocation("minecraft", "random.click"), false));
+        assertFalse(SccSoundGate.shouldSilence(null, false));
+    }
+
+    private static byte[] readAll(InputStream stream) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buffer = new byte[1024];
+        int read;
+        while ((read = stream.read(buffer)) >= 0) {
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
     }
 
     private static void assertDot(int[] dot, int x, int y) {

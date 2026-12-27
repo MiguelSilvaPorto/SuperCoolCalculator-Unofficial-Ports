@@ -6,6 +6,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -343,6 +344,75 @@ public final class TerminalItemCodec {
             offset += length;
         }
         return chunks;
+    }
+
+    /** Encodes one item identity as URL-safe Base64 text, or null when it cannot be encoded. */
+    public static String encodeKey(ItemKey key) {
+        return encodeKey(key, REGISTRY);
+    }
+
+    public static String encodeKey(ItemKey key, ItemNameResolver resolver) {
+        if (key == null || resolver == null) {
+            return null;
+        }
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            DataOutputStream out = new DataOutputStream(bytes);
+            String name = resolver.idOf(key.getItem());
+            if (name == null) {
+                return null;
+            }
+            out.writeUTF(name);
+            out.writeInt(key.getDamage());
+            NBTTagCompound tag = key.getTag();
+            out.writeBoolean(tag != null);
+            if (tag != null) {
+                CompressedStreamTools.write(tag, out);
+            }
+            out.flush();
+            return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(bytes.toByteArray());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Decodes one item identity written by {@link #encodeKey}; malformed input returns null. */
+    public static ItemKey decodeKey(String encoded) {
+        return decodeKey(encoded, REGISTRY);
+    }
+
+    public static ItemKey decodeKey(String encoded, ItemNameResolver resolver) {
+        if (encoded == null || encoded.isEmpty() || resolver == null || encoded.length() > 65536) {
+            return null;
+        }
+        try {
+            byte[] data = Base64.getUrlDecoder()
+                .decode(encoded);
+            if (data.length == 0) {
+                return null;
+            }
+            DataInputStream in = new DataInputStream(new ByteArrayInputStream(data));
+            String name = in.readUTF();
+            Item item = resolver.itemFor(name);
+            if (item == null) {
+                return null;
+            }
+            int damage = in.readInt();
+            boolean hasTag = in.readBoolean();
+            NBTTagCompound tag = hasTag ? CompressedStreamTools.read(in) : null;
+            if (in.read() != -1) {
+                return null;
+            }
+            ItemStack stack = new ItemStack(item, 1, damage);
+            if (tag != null) {
+                stack.stackTagCompound = tag;
+            }
+            return ItemKey.of(stack);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public static byte[] join(List<byte[]> chunks) {

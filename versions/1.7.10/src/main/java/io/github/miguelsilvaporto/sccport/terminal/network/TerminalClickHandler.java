@@ -18,6 +18,7 @@ import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.PlayerMainInventory;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClick;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClicks;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalSounds;
 
 /** Server side click handler. Everything is validated again on the server. */
 public final class TerminalClickHandler implements IMessageHandler<TerminalClickMessage, IMessage> {
@@ -78,8 +79,14 @@ public final class TerminalClickHandler implements IMessageHandler<TerminalClick
                 .findWithStatus(world, container.getX(), container.getY(), container.getZ());
             List<IInventory> inventories = result.getInventories();
             ItemStack cursor = player.inventory.getItemStack();
-            ItemStack newCursor = TerminalClicks.apply(inventories, container.getPlayerMainInventory(), cursor, click);
-            player.inventory.setItemStack(newCursor);
+            TerminalClicks.Result outcome = TerminalClicks
+                .applyWithSound(inventories, container.getPlayerMainInventory(), cursor, click);
+            player.inventory.setItemStack(outcome.getCursor());
+            if (outcome.getSound() == TerminalClicks.Sound.STORED) {
+                TerminalSounds.itemStored(player);
+            } else if (outcome.getSound() == TerminalClicks.Sound.TAKEN) {
+                TerminalSounds.itemTaken(player);
+            }
             container.onNetworkChanged(result);
             container.detectAndSendChanges();
             player.updateHeldItem();

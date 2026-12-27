@@ -58,7 +58,17 @@ class TerminalLangTest {
         "scc.gui.terminal.fade.tip",
         "scc.settings.sounds",
         "scc.gui.terminal.sound.tip",
-        "scc.gui.terminal.resize.tip");
+        "scc.gui.terminal.resize.tip",
+        "gui.scc_unofficial.terminal.search.tip8",
+        "scc.gui.pin.stock",
+        "scc.gui.pin.take",
+        "scc.gui.pin.tip",
+        "scc.gui.pin.tip.off",
+        "scc.gui.pin.unpin",
+        "scc.gui.window.pin",
+        "scc.gui.window.unpin",
+        "subtitles.scc.item_stored",
+        "subtitles.scc.item_taken");
 
     @Test
     void englishAndPortugueseHaveEveryRailAndFilterText() throws Exception {
