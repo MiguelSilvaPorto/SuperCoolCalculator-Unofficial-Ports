@@ -181,7 +181,25 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
 
     @Override
     public void setInventorySlotContents(int slot, ItemStack stack) {
-        itemStore().setInventorySlotContents(slot, stack);
+        // Written as a difference to what was shown: a pile may be larger than one stack can say.
+        VaultItemStore items = itemStore();
+        ItemStack shown = items.getStackInSlot(slot);
+        ItemKey shownKey = ItemKey.of(shown);
+        ItemKey wantedKey = stack == null || stack.stackSize <= 0 ? null : ItemKey.of(stack);
+        long wanted = wantedKey == null ? 0L : stack.stackSize;
+        if (shownKey != null && shownKey.equals(wantedKey)) {
+            long more = wanted - shown.stackSize;
+            if (more > 0L) {
+                items.insertKey(wantedKey, more, false);
+            } else {
+                items.extractKey(wantedKey, -more, false);
+            }
+            return;
+        }
+        if (shownKey != null) {
+            items.extractKey(shownKey, shown.stackSize, false);
+        }
+        items.insertKey(wantedKey, wanted, false);
     }
 
     @Override
@@ -216,7 +234,13 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
 
     @Override
     public boolean isItemValidForSlot(int slot, ItemStack stack) {
-        return itemStore().isItemValidForSlot(slot, stack);
+        // Hoppers and many pipes raise the stack they were shown and never write it back, which deleted the items.
+        // So others may only put into the empty slot at the end; the item joins its own kind by itself.
+        VaultItemStore items = itemStore();
+        return stack != null && stack.getItem() != null
+            && stack.stackSize > 0
+            && slot == items.types()
+            && items.room() >= stack.stackSize;
     }
 
     // Helpers used by tests/drops ------------------------------------------------------------

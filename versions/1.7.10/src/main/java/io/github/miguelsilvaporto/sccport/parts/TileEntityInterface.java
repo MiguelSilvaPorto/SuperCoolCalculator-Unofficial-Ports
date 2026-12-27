@@ -314,13 +314,13 @@ public class TileEntityInterface extends TileEntity
 
     @Override
     public void setInventorySlotContents(int slot, ItemStack stack) {
-        if (slot < 0 || slot >= SLOTS || stack == null || stack.getItem() == null || stack.stackSize <= 0) {
+        if (slot < 0 || slot > INPUT || stack == null || stack.getItem() == null || stack.stackSize <= 0) {
             return;
         }
         prepareNetwork();
         ItemStack remainder = InterfaceNetwork.insert(engine, networkView(), stack.copy(), false);
         if (remainder != null && remainder.stackSize > 0) {
-            int added = engine.addToBufferDirect(slot, remainder);
+            int added = slot == INPUT ? 0 : engine.addToBufferDirect(slot, remainder);
             if (added < remainder.stackSize) {
                 ItemStack loose = remainder.copy();
                 loose.stackSize = remainder.stackSize - added;
@@ -361,7 +361,8 @@ public class TileEntityInterface extends TileEntity
 
     @Override
     public boolean isItemValidForSlot(int slot, ItemStack stack) {
-        if (slot < 0 || slot >= SLOTS || stack == null || stack.getItem() == null || stack.stackSize <= 0) {
+        // A shown stack that a hopper raises, or a pipe writes back larger, would lose or double items.
+        if (slot != INPUT || stack == null || stack.getItem() == null || stack.stackSize <= 0) {
             return false;
         }
         prepareNetwork();
@@ -375,7 +376,7 @@ public class TileEntityInterface extends TileEntity
 
     @Override
     public int[] getAccessibleSlotsFromSide(int side) {
-        return side < 0 || side > 5 ? new int[0] : new int[] { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+        return side < 0 || side > 5 ? new int[0] : new int[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, INPUT };
     }
 
     @Override

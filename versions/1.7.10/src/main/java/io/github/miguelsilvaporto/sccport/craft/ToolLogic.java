@@ -60,6 +60,21 @@ final class ToolLogic {
         }
     }
 
+    /**
+     * An item its owner would miss: enchanted, renamed or with other items inside. A recipe that does not name such
+     * data itself never gets one out of the storage.
+     */
+    public static boolean precious(ItemStack template, NBTTagCompound tag) {
+        if (tag == null || template != null && template.stackTagCompound != null) {
+            return false;
+        }
+        return tag.hasKey("ench") || tag.hasKey("StoredEnchantments")
+            || tag.getCompoundTag("display")
+                .hasKey("Name")
+            || tag.getTagList("Items", 10)
+                .tagCount() > 0;
+    }
+
     static boolean regularMatch(ItemStack template, ItemStack candidate) {
         if (!isValid(template) || !isValid(candidate)) {
             return false;
