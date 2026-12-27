@@ -30,8 +30,15 @@ public final class StorageNetworkFinder {
     private StorageNetworkFinder() {}
 
     public static List<IInventory> find(World world, int x, int y, int z) {
+        if (world == null) {
+            return new ArrayList<IInventory>();
+        }
+        return find(new WorldStorageWorld(world), x, y, z);
+    }
+
+    static List<IInventory> find(StorageWorld world, int x, int y, int z) {
         List<IInventory> inventories = new ArrayList<IInventory>();
-        if (world == null || !world.blockExists(x, y, z)) {
+        if (world == null || !world.isLoaded(x, y, z)) {
             return inventories;
         }
 
@@ -47,15 +54,14 @@ public final class StorageNetworkFinder {
                 int nx = current.x + offset[0];
                 int ny = current.y + offset[1];
                 int nz = current.z + offset[2];
-                if (!world.blockExists(nx, ny, nz)) {
+                if (!world.isLoaded(nx, ny, nz)) {
                     continue;
                 }
                 Position next = new Position(nx, ny, nz);
                 if (visited.contains(next)) {
                     continue;
                 }
-                Block block = world.getBlock(nx, ny, nz);
-                if (block instanceof BlockStorageHub) {
+                if (world.isHub(nx, ny, nz)) {
                     if (visited.size() >= MAX_NETWORK_BLOCKS) {
                         return inventories;
                     }
@@ -71,16 +77,18 @@ public final class StorageNetworkFinder {
 
                 if (tileEntity instanceof TileEntityChest) {
                     TileEntityChest chest = (TileEntityChest) tileEntity;
-                    TileEntityChest adjacent = findAdjacentChest(world, block, chest);
+                    Integer chestType = world.getChestType(nx, ny, nz);
+                    AdjacentChest adjacent = chestType == null ? null
+                        : findAdjacentChest(world, chestType.intValue(), nx, ny, nz, chest);
                     if (adjacent != null) {
-                        Position adjacentPosition = new Position(adjacent.xCoord, adjacent.yCoord, adjacent.zCoord);
+                        Position adjacentPosition = adjacent.position;
                         if (!visited.contains(adjacentPosition)) {
                             if (visited.size() + 2 > MAX_NETWORK_BLOCKS) {
                                 return inventories;
                             }
                             visited.add(next);
                             visited.add(adjacentPosition);
-                            inventories.add(new InventoryLargeChest("container.chestDouble", chest, adjacent));
+                            inventories.add(new InventoryLargeChest("container.chestDouble", chest, adjacent.chest));
                             queue.add(next);
                             queue.add(adjacentPosition);
                             continue;
@@ -109,30 +117,68 @@ public final class StorageNetworkFinder {
         return tileEntity instanceof IInventory && !(tileEntity instanceof ISidedInventory);
     }
 
-    private static TileEntityChest findAdjacentChest(World world, Block block, TileEntityChest chest) {
-        if (!(block instanceof BlockChest)) {
-            return null;
-        }
-        int chestType = ((BlockChest) block).field_149956_a;
+    private static AdjacentChest findAdjacentChest(StorageWorld world, int chestType, int x, int y, int z,
+        TileEntityChest chest) {
         for (int[] offset : HORIZONTAL_OFFSETS) {
-            int nx = chest.xCoord + offset[0];
-            int nz = chest.zCoord + offset[1];
-            if (!world.blockExists(nx, chest.yCoord, nz)) {
+            int nx = x + offset[0];
+            int nz = z + offset[1];
+            if (!world.isLoaded(nx, y, nz)) {
                 continue;
             }
-            Block neighbourBlock = world.getBlock(nx, chest.yCoord, nz);
-            if (!(neighbourBlock instanceof BlockChest)) {
+            Integer neighbourType = world.getChestType(nx, y, nz);
+            if (neighbourType == null || neighbourType.intValue() != chestType) {
                 continue;
             }
-            if (((BlockChest) neighbourBlock).field_149956_a != chestType) {
-                continue;
-            }
-            TileEntity neighbour = world.getTileEntity(nx, chest.yCoord, nz);
+            TileEntity neighbour = world.getTileEntity(nx, y, nz);
             if (neighbour instanceof TileEntityChest && neighbour != chest) {
-                return (TileEntityChest) neighbour;
+                return new AdjacentChest(new Position(nx, y, nz), (TileEntityChest) neighbour);
             }
         }
         return null;
+    }
+
+    private static final class WorldStorageWorld implements StorageWorld {
+
+        private final World world;
+
+        private WorldStorageWorld(World world) {
+            this.world = world;
+        }
+
+        @Override
+        public boolean isLoaded(int x, int y, int z) {
+            return world.blockExists(x, y, z);
+        }
+
+        @Override
+        public boolean isHub(int x, int y, int z) {
+            return world.getBlock(x, y, z) instanceof BlockStorageHub;
+        }
+
+        @Override
+        public TileEntity getTileEntity(int x, int y, int z) {
+            return world.getTileEntity(x, y, z);
+        }
+
+        @Override
+        public Integer getChestType(int x, int y, int z) {
+            Block block = world.getBlock(x, y, z);
+            if (!(block instanceof BlockChest)) {
+                return null;
+            }
+            return Integer.valueOf(((BlockChest) block).field_149956_a);
+        }
+    }
+
+    private static final class AdjacentChest {
+
+        private final Position position;
+        private final TileEntityChest chest;
+
+        private AdjacentChest(Position position, TileEntityChest chest) {
+            this.position = position;
+            this.chest = chest;
+        }
     }
 
     private static final class Position {
