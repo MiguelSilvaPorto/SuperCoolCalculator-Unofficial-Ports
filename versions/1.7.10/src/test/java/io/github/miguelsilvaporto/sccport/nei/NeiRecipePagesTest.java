@@ -555,7 +555,7 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(216, order.length);
+        assertEquals(217, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
         assertEquals(3, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {

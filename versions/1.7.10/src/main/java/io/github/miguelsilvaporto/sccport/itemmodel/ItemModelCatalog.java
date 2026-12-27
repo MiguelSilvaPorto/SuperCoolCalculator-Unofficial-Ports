@@ -17,7 +17,8 @@ public final class ItemModelCatalog {
         SETTINGS_CARD,
         DRILL,
         BLADE,
-        BOW
+        BOW,
+        GUIDE
     }
 
     public static final class Entry {
@@ -56,9 +57,10 @@ public final class ItemModelCatalog {
     public static final Entry DRILL = new Entry("stellar_drill", "item/stellar_drill", true, Kind.DRILL);
     public static final Entry BLADE = new Entry("stellar_blade", "item/stellar_blade", true, Kind.BLADE);
     public static final Entry BOW = new Entry("stellar_bow", "item/stellar_bow", true, Kind.BOW);
+    public static final Entry GUIDE = new Entry("guide", "item/guide", false, Kind.GUIDE);
 
     public static final Entry[] ALL = { WIRELESS_TERMINAL, WIRELESS_CRAFTING_TERMINAL, WRENCH, NETWORK_TOOL,
-        SETTINGS_CARD, DRILL, BLADE, BOW };
+        SETTINGS_CARD, DRILL, BLADE, BOW, GUIDE };
 
     private ItemModelCatalog() {}
 

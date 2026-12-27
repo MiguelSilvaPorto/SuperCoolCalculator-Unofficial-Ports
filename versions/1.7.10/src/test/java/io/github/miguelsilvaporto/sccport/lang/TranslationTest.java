@@ -45,7 +45,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 class TranslationTest {
 
     private static final String[] EXPECTED_DOMAINS = { "scc_breaking/lang", "scc_crafters/lang", "scc_deco/lang",
-        "scc_forge/lang", "scc_order/lang", "scc_parts/lang", "scc_processing/lang", "scc_sky/lang",
+        "scc_forge/lang", "scc_guide/lang", "scc_order/lang", "scc_parts/lang", "scc_processing/lang", "scc_sky/lang",
         "scc_terminals/lang", "scc_transfer/lang", "scc_unofficial/lang", "scc_unofficial/gear_lang",
         "scc_unofficial/terminal_fluid/lang", "scc_vault/lang", "scc_window/lang" };
 
@@ -99,6 +99,12 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.gui.breaking.rate", "unit format");
         ALLOWED_EQUAL.put("scc.gui.breaking.rate.od", "unit format");
         ALLOWED_EQUAL.put("scc.gui.breaking.overdrive", "original term Overdrive");
+        ALLOWED_EQUAL.put("scc.guide.cell.fe", "unit FE");
+        ALLOWED_EQUAL.put("scc.guide.cell.fe_t", "unit FE/t");
+        ALLOWED_EQUAL.put("scc.guide.cell.base", "table header Base");
+        ALLOWED_EQUAL.put("scc.guide.cell.ticks", "Minecraft technical term Ticks");
+        ALLOWED_EQUAL.put("scc.guide.storage.interface", "proper name Interface");
+        ALLOWED_EQUAL.put("key.categories.scc", "abbreviation of the mod name");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */
