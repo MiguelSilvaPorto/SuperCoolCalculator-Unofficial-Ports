@@ -32,7 +32,8 @@ import io.github.miguelsilvaporto.sccport.structure.StructureStyle;
 public final class StarRender {
 
     private static final RenderBlocks BLOCK_RENDERER = new RenderBlocks();
-    private static final FloatBuffer COLOR_SCRATCH = BufferUtils.createFloatBuffer(4);
+    /** LWJGL demands room for 16 values, however few the state has. */
+    private static final FloatBuffer COLOR_SCRATCH = BufferUtils.createFloatBuffer(16);
 
     private StarRender() {}
 
