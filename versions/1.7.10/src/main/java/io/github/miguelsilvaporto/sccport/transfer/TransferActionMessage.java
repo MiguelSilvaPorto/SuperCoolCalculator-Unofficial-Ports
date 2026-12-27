@@ -40,6 +40,7 @@ public final class TransferActionMessage implements IMessage {
     public static final int CYCLE_ALL_SIDES = 13;
     public static final int SIDES_OFF = 14;
     public static final int SIDES_AUTO = 15;
+    public static final int TOGGLE_FLUID = 16;
 
     private int x;
     private int y;
@@ -195,6 +196,16 @@ public final class TransferActionMessage implements IMessage {
                 boolean before = list.isDenied(b);
                 list.toggleDeny(b);
                 changed = list.isDenied(b) != before;
+                break;
+            }
+            case TOGGLE_FLUID: {
+                FilterList list = listOf(settings, a);
+                if (list == null || b < 0 || b >= FilterList.SLOTS || list.getFilter(b) == null) {
+                    return false;
+                }
+                boolean before = list.isFluid(b);
+                list.toggleFluid(b);
+                changed = list.isFluid(b) != before;
                 break;
             }
             case ADJUST_KEEP: {

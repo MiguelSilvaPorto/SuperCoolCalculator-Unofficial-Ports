@@ -22,14 +22,23 @@ import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.IFluidHandler;
 
+import io.github.miguelsilvaporto.sccport.fluid.FluidSide;
+import io.github.miguelsilvaporto.sccport.fluid.ForgeFluidSide;
+import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageAccess;
 import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
+import io.github.miguelsilvaporto.sccport.transfer.SideModes;
+import io.github.miguelsilvaporto.sccport.transfer.TransferEnergy;
+import io.github.miguelsilvaporto.sccport.transfer.TransferEnergyInlet;
 import io.github.miguelsilvaporto.sccport.transfer.TransferMode;
+import io.github.miguelsilvaporto.sccport.transfer.TransferOrders;
 import io.github.miguelsilvaporto.sccport.transfer.TransferSettings;
 import io.github.miguelsilvaporto.sccport.transfer.TransferTier;
 import io.github.miguelsilvaporto.sccport.transfer.TransferWorker;
@@ -46,11 +55,13 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
 
     private final TransferSettings settings = new TransferSettings();
     private final TransferWorker worker = new TransferWorker(settings, TransferTier.BASIC);
+    private final TransferEnergyInlet inlet = new TransferEnergyInlet(settings, TransferTier.BASIC);
     private SccTier tier = SccTier.BASIC;
     private int syncRevision;
     private NetworkView cachedView;
     private List<IInventory> cachedNetwork;
     private TransferMode cachedMode;
+    private TransferCalculatorOrders orderBackend;
 
     public TileEntityTransferCalculator() {
         this(SccTier.BASIC);
@@ -83,6 +94,7 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
         }
         tier = value;
         worker.setTier(transferTier(value));
+        inlet.setTier(transferTier(value));
     }
 
     public int syncRevision() {
@@ -174,6 +186,8 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
             if (!(block instanceof BlockTransferCalculator)) {
                 return;
             }
+            TransferOrders.tickShared();
+            inlet.beginTick();
             worker.tick(this);
         } catch (Throwable ignored) {
             // A foreign container must never stop the server tick.
@@ -249,17 +263,23 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
         return chest;
     }
 
+    private NetworkView currentView() {
+        if (worldObj == null) {
+            return null;
+        }
+        try {
+            return NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     @Override
     public List<IInventory> networkInventories() {
         if (worldObj == null) {
             return null;
         }
-        NetworkView view;
-        try {
-            view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        NetworkView view = currentView();
         if (view == null) {
             return null;
         }
@@ -344,6 +364,188 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
         }
     }
 
+    @Override
+    public FluidSide fluidSide(int face) {
+        if (worldObj == null || face < 0 || face >= SideModes.FACES) {
+            return null;
+        }
+        int tx = targetX();
+        int ty = targetY();
+        int tz = targetZ();
+        try {
+            if (!worldObj.blockExists(tx, ty, tz)) {
+                return null;
+            }
+            TileEntity tile = worldObj.getTileEntity(tx, ty, tz);
+            if (tile instanceof IFluidHandler) {
+                return new ForgeFluidSide((IFluidHandler) tile, ForgeDirection.getOrientation(face));
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    @Override
+    public TerminalFluids networkFluids() {
+        NetworkView view = currentView();
+        return view == null ? null : new NetworkFluids(view);
+    }
+
+    @Override
+    public boolean hasNetworkSystem() {
+        NetworkView view = currentView();
+        if (view == null) {
+            return false;
+        }
+        if (!view.storages()
+            .isEmpty()) {
+            return true;
+        }
+        for (NetworkView.Site site : view.sites()) {
+            try {
+                if (!view.world()
+                    .isLoaded(site.x(), site.y(), site.z())) {
+                    continue;
+                }
+                if (view.world()
+                    .getTileEntity(
+                        site.x(),
+                        site.y(),
+                        site.z()) instanceof io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // An unreadable site is not a storage.
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public TransferOrders orderService() {
+        return TransferCalculatorOrders.service(worldObj);
+    }
+
+    @Override
+    public TransferEnergy.Node energyTarget() {
+        if (worldObj == null || !settings.energyMode()) {
+            return null;
+        }
+        return TransferCalculatorEnergy.target(worldObj, targetX(), targetY(), targetZ(), touchedFace());
+    }
+
+    @Override
+    public TransferEnergy.Node networkEnergy() {
+        if (worldObj == null) {
+            return null;
+        }
+        NetworkView view = currentView();
+        return TransferCalculatorEnergy.network(view);
+    }
+
+    @Override
+    public boolean energyFedRecently() {
+        return inlet.fedRecently();
+    }
+
+    /** RF/FE input 1:1 on the front face, exposed directly like the original capability. */
+    public int receiveEnergy(int maxReceive, boolean simulate) {
+        return receiveEnergy(null, maxReceive, simulate);
+    }
+
+    public int receiveEnergy(ForgeDirection side, int maxReceive, boolean simulate) {
+        if (worldObj == null || worldObj.isRemote || !settings.energyMode()) {
+            return 0;
+        }
+        if (side != null && side != ForgeDirection.UNKNOWN && side.ordinal() != facing()) {
+            return 0;
+        }
+        NetworkView view = currentView();
+        if (view == null) {
+            return 0;
+        }
+        TransferEnergy.Node network = TransferCalculatorEnergy.network(view);
+        if (network == null) {
+            return 0;
+        }
+        int accepted = inlet.receive(network, maxReceive, simulate);
+        if (accepted > 0 && !simulate) {
+            worker.inletFed(this);
+            markDirty();
+        }
+        return accepted;
+    }
+
+    public int extractEnergy(int maxExtract, boolean simulate) {
+        return 0;
+    }
+
+    public int extractEnergy(ForgeDirection side, int maxExtract, boolean simulate) {
+        return 0;
+    }
+
+    public int getEnergyStored() {
+        return getEnergyStored(null);
+    }
+
+    public int getEnergyStored(ForgeDirection side) {
+        if (worldObj == null || !settings.energyMode()) {
+            return 0;
+        }
+        if (side != null && side != ForgeDirection.UNKNOWN && side.ordinal() != facing()) {
+            return 0;
+        }
+        NetworkView view = currentView();
+        TransferEnergy.Node network = view == null ? null : TransferCalculatorEnergy.network(view);
+        if (network == null) {
+            return 0;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, network.stored()));
+    }
+
+    public int getMaxEnergyStored() {
+        return getMaxEnergyStored(null);
+    }
+
+    public int getMaxEnergyStored(ForgeDirection side) {
+        if (worldObj == null || !settings.energyMode()) {
+            return 0;
+        }
+        if (side != null && side != ForgeDirection.UNKNOWN && side.ordinal() != facing()) {
+            return 0;
+        }
+        NetworkView view = currentView();
+        TransferEnergy.Node network = view == null ? null : TransferCalculatorEnergy.network(view);
+        if (network == null) {
+            return 0;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, network.capacity()));
+    }
+
+    public boolean canExtract() {
+        return false;
+    }
+
+    public boolean canReceive() {
+        return settings.energyMode();
+    }
+
+    public boolean canConnectEnergy(ForgeDirection side) {
+        return settings.energyMode() && (side == null || side == ForgeDirection.UNKNOWN || side.ordinal() == facing());
+    }
+
+    @Override
+    public TransferOrders.Backend orderBackend() {
+        if (worldObj == null || worldObj.isRemote) {
+            return null;
+        }
+        if (orderBackend == null) {
+            orderBackend = new TransferCalculatorOrders(this);
+        }
+        return orderBackend;
+    }
+
     public void wake() {
         worker.wake();
     }
@@ -352,6 +554,7 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
     public void markSettingsChanged() {
         worker.wake();
         worker.clearStatus();
+        inlet.reset();
         cachedNetwork = null;
         cachedView = null;
         syncRevision++;
@@ -385,6 +588,7 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
         worker.engine()
             .resetCursors();
         worker.clearStatus();
+        inlet.reset();
         cachedNetwork = null;
         cachedView = null;
         syncRevision++;
@@ -400,6 +604,7 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
 
     public void readState(NBTTagCompound tag) {
         worker.readState(tag);
+        inlet.reset();
         cachedNetwork = null;
         cachedView = null;
         syncRevision++;

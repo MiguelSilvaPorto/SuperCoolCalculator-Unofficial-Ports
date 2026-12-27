@@ -42,5 +42,6 @@ public class CommonProxy {
     public void preInit() {
         Gear.init();
         TerminalFluidNetwork.register();
+        io.github.miguelsilvaporto.sccport.block.TransferBootstrap.register();
     }
 }

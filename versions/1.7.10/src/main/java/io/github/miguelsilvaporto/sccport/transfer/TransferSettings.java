@@ -218,9 +218,10 @@ public final class TransferSettings {
             String filterTag = entry.hasKey("tag", 8) ? entry.getString("tag") : null;
             boolean isExact = isNumeric(entry, "exact") && entry.getBoolean("exact");
             boolean isDeny = isNumeric(entry, "deny") && entry.getBoolean("deny");
+            boolean isFluid = isNumeric(entry, "fluid") && entry.getBoolean("fluid");
             int keep = isNumeric(entry, "keep") ? entry.getInteger("keep") : 0;
             FilterList target = listId == 0 ? importList : exportList;
-            target.loadEntry(slot, stack, filterTag, isExact, isDeny, keep);
+            target.loadEntry(slot, stack, filterTag, isExact, isDeny, keep, isFluid);
         }
         importList.recountDeny();
         exportList.recountDeny();
@@ -258,6 +259,9 @@ public final class TransferSettings {
                 entry.setTag("stack", stackTag);
             } catch (Throwable ignored) {
                 // The readable id/damage pair still lets the entry survive when ItemStack NBT fails.
+            }
+            if (list.isFluid(slot)) {
+                entry.setBoolean("fluid", true);
             }
             if (list.isExact(slot)) {
                 entry.setBoolean("exact", true);
