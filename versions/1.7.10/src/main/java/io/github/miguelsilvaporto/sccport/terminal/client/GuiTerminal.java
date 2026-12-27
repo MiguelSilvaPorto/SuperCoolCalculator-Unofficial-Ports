@@ -1,0 +1,1469 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Screen layout, 1.7.3 colours, rail, categories, filters, tooltips and texts adapted from
+ * Super Cool Calculator 1.7.3 by XxRonaldxX (MIT):
+ * client/screen/NetworkTerminalScreen.java, TerminalScreen.java, SccGui.java, SearchBox.java,
+ * TerminalBar.java, TerminalFilters.java, TerminalCategory.java, CategoryMenu.java, SortMode.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.terminal.client;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Slot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
+
+import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalClick;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalEntry;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalFilters;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalFlashes;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalLayout;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalListAssembler;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalListState;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalPins;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalRecency;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalSearch;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalSearchField;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalViewModel;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
+
+/** Client-only screen of the storage terminal, styled like the original 1.7.3 terminal. */
+@SideOnly(Side.CLIENT)
+public final class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
+
+    private static final int SEARCH_X = TerminalLayout.SEARCH_X;
+    private static final int SEARCH_Y = TerminalLayout.SEARCH_Y;
+    private static final int SEARCH_H = TerminalLayout.SEARCH_H;
+    private static final int FILTER_Y = TerminalLayout.SEARCH_Y;
+    private static final int FILTER_W = TerminalLayout.FILTER_W;
+    private static final int FILTER_H = TerminalLayout.FILTER_H;
+
+    private static final int RAIL_X = -13;
+    private static final int RAIL_Y = 32;
+    private static final int CELL = TerminalLayout.CELL;
+
+    private static final long NEI_SYNC_DELAY_MS = 250L;
+
+    private final ContainerTerminal container;
+    private final int terminalX;
+    private final int terminalY;
+    private final int terminalZ;
+    private final TerminalListAssembler assembler = new TerminalListAssembler();
+    private final TerminalListState listState = new TerminalListState();
+    private final TerminalRecency recency = new TerminalRecency();
+    private final TerminalFlashes flashes = new TerminalFlashes();
+    private final TerminalViewModel viewModel = new TerminalViewModel();
+    private final TerminalSearchField searchField = new TerminalSearchField(TerminalPreferences.MAX_QUERY_LENGTH);
+    private final TerminalPreferences preferences = TerminalClientConfig.get();
+    private final TerminalBar bar = new TerminalBar();
+    private final CategoryMenu categoryMenu = new CategoryMenu();
+    private final FilterWindow filterWindow = new FilterWindow();
+    private final SccButton filterButton;
+    private final TerminalPins pins;
+    private final TerminalPinRow pinRow = new TerminalPinRow();
+
+    private List<TerminalEntry> allEntries = Collections.emptyList();
+    private Map<ItemKey, Long> stock = Collections.emptyMap();
+    private boolean hasNetwork;
+    private boolean limitReached;
+    private boolean synced;
+    private boolean awaitingFull;
+    private TerminalSearch.SortMode sortMode;
+    private TerminalCategory category;
+    private String filterMod;
+    private int scrollRow;
+    private boolean draggingScrollbar;
+    private long neiSyncAt;
+    private boolean lastSearchDirty;
+    private boolean openSound;
+    private boolean closeSound;
+    private boolean initialized;
+
+    private boolean resizing;
+    private int resizeFromRows;
+    private int resizeWantRows;
+    private int resizeFromCols;
+    private int resizeWantCols;
+    private double resizeX;
+    private double resizeY;
+
+    public GuiTerminal(EntityPlayer player, int x, int y, int z) {
+        super(new ContainerTerminal(player, x, y, z));
+        this.container = (ContainerTerminal) this.inventorySlots;
+        this.terminalX = x;
+        this.terminalY = y;
+        this.terminalZ = z;
+        this.xSize = TerminalLayout.windowWidth(container.getColumns());
+        this.ySize = TerminalLayout.windowHeight(container.getRows());
+        this.sortMode = preferences.getSortMode();
+        this.category = preferences.getCategory();
+        this.filterMod = preferences.getFilterMod();
+        this.pins = new TerminalPins();
+        this.pins.setEncoded(preferences.getPinnedItems());
+        this.searchField.setHistory(preferences.getSearchHistory());
+        if (preferences.isRememberSearch()) {
+            this.searchField.setText(preferences.getLastSearch());
+        }
+        this.searchField.enableHistory();
+        this.searchField.setHistoryListener(new Runnable() {
+
+            @Override
+            public void run() {
+                preferences.setSearchHistory(searchField.getHistory());
+                TerminalClientConfig.save();
+            }
+        });
+        this.viewModel.setSortMode(sortMode);
+        this.viewModel.setCategory(category);
+        this.viewModel.setFilterMod(filterMod);
+        this.viewModel.setQuery(searchField.getText());
+        this.viewModel.setRecency(recency);
+        this.filterButton = new SccButton("", new Runnable() {
+
+            @Override
+            public void run() {
+                openFilters();
+            }
+        }).glyph("funnel");
+        addButton(filterButton);
+    }
+
+    @Override
+    public void initGui() {
+        super.initGui();
+        if (!initialized) {
+            initialized = true;
+            searchField.blur();
+        }
+        if (!openSound) {
+            openSound = true;
+            SccSounds.terminalOpen();
+        }
+        buildTabs();
+        updateFilterButton();
+        rebuildView();
+        if (preferences.isNeiSync() && NeiSearch.available()) {
+            neiSyncAt = System.currentTimeMillis() + NEI_SYNC_DELAY_MS;
+        }
+    }
+
+    @Override
+    protected int leftGutter() {
+        return -RAIL_X;
+    }
+
+    @Override
+    protected boolean ownGrip() {
+        return true;
+    }
+
+    @Override
+    protected boolean modalOpen() {
+        return categoryMenu.isOpen() || filterWindow.isOpen() || bar.isOpen();
+    }
+
+    @Override
+    protected void onWindowMoved() {
+        updateFilterButton();
+        buildTabs();
+    }
+
+    @Override
+    protected String windowTitle() {
+        return I18n.format("gui.scc_unofficial.terminal.title");
+    }
+
+    @Override
+    protected int[] railFadeBounds() {
+        int[] bounds = bar.fadeBounds();
+        if (bounds == null) {
+            return new int[] { guiLeft + RAIL_X, guiTop + RAIL_Y, 14, 104 };
+        }
+        return bounds;
+    }
+
+    public boolean matchesTerminal(int x, int y, int z) {
+        return terminalX == x && terminalY == y && terminalZ == z;
+    }
+
+    public void handleLayoutMessage(TerminalLayoutSyncMessage message) {
+        if (message == null || !message.isValid()) {
+            return;
+        }
+        int columns = TerminalLayout.clampColumns(message.getColumns());
+        int rows = TerminalLayout.clampRows(message.getRows());
+        if (columns != cols() || rows != rows()) {
+            container.applyLayout(columns, rows);
+        }
+        updateWindowState();
+    }
+
+    private void updateWindowState() {
+        this.xSize = TerminalLayout.windowWidth(cols());
+        this.ySize = TerminalLayout.windowHeight(rows());
+        applySavedWindowPosition();
+        updateFilterButton();
+        rebuildView();
+        buildTabs();
+    }
+
+    private void updateFilterButton() {
+        filterButton.bounds(guiLeft + filterX(), guiTop + FILTER_Y, FILTER_W, FILTER_H);
+        filterButton.selected(TerminalFilters.any(filterMod));
+        filterButton.tipLines(filterTooltipLines());
+    }
+
+    public void handleListMessage(TerminalListMessage message) {
+        if (message == null || !message.isValid()) {
+            return;
+        }
+        TerminalListAssembler.Complete complete = assembler.accept(
+            message.getSequence(),
+            message.getChunkIndex(),
+            message.getChunkCount(),
+            message.hasNetwork(),
+            message.isLimitReached(),
+            message.getData());
+        if (complete == null) {
+            return;
+        }
+        try {
+            boolean wasSynced = synced;
+            Map<ItemKey, Long> previous = wasSynced ? listState.snapshot() : null;
+            byte[] raw = TerminalItemCodec.decompress(complete.getData());
+            Map<ItemKey, Long> decoded = TerminalItemCodec.decode(raw);
+            listState.applyFull(complete.getSequence(), decoded);
+            if (wasSynced) {
+                recency.markDiff(previous, decoded);
+                flashes.recordFull(previous, decoded, System.currentTimeMillis());
+            }
+            hasNetwork = complete.hasNetwork();
+            limitReached = complete.isLimitReached();
+            synced = true;
+            awaitingFull = false;
+            rebuildFromState();
+        } catch (IllegalArgumentException e) {
+            SccPort.LOG.warn("Ignoring invalid terminal item list", e);
+        }
+    }
+
+    public void handleDeltaMessage(TerminalDeltaMessage message) {
+        if (message == null || !message.isValid() || !synced || awaitingFull) {
+            return;
+        }
+        try {
+            Map<ItemKey, Long> changes = TerminalItemCodec.decodeDelta(message.getData());
+            TerminalListState.ApplyResult result = listState
+                .applyDelta(message.getBaseVersion(), message.getVersion(), changes);
+            if (result == TerminalListState.ApplyResult.GAP) {
+                requestResync();
+                return;
+            }
+            recency.markChanges(changes);
+            flashes.recordChanges(changes, System.currentTimeMillis());
+            hasNetwork = message.hasNetwork();
+            limitReached = message.isLimitReached();
+            rebuildFromState();
+        } catch (IllegalArgumentException e) {
+            SccPort.LOG.warn("Ignoring invalid terminal delta", e);
+            requestResync();
+        }
+    }
+
+    private void requestResync() {
+        if (awaitingFull) {
+            return;
+        }
+        awaitingFull = true;
+        SccPort.network.sendToServer(new TerminalResyncMessage(terminalX, terminalY, terminalZ));
+    }
+
+    private void rebuildFromState() {
+        stock = listState.snapshot();
+        allEntries = TerminalSearch.entries(stock);
+        viewModel.setEntries(allEntries);
+        if (filterWindow.isOpen()) {
+            filterWindow.updateEntries(allEntries, filterMod);
+        }
+        rebuildView();
+    }
+
+    private void syncModel() {
+        viewModel.setQuery(searchField.getText());
+        viewModel.setSortMode(sortMode);
+        viewModel.setCategory(category);
+        viewModel.setFilterMod(filterMod);
+    }
+
+    private void rebuildView() {
+        syncModel();
+        pinRow.update(pins, cols());
+        int max = maxScrollRow();
+        if (scrollRow > max) {
+            scrollRow = max;
+        }
+        if (scrollRow < 0) {
+            scrollRow = 0;
+        }
+    }
+
+    private List<TerminalEntry> view() {
+        return viewModel.getView();
+    }
+
+    private int cols() {
+        return container.getColumns();
+    }
+
+    private int rows() {
+        return container.getRows();
+    }
+
+    private int gridW() {
+        return TerminalLayout.gridWidth(cols());
+    }
+
+    private int searchWidth() {
+        return TerminalLayout.searchFieldWidth(cols());
+    }
+
+    private int filterX() {
+        return TerminalLayout.filterX(cols());
+    }
+
+    private int filterAnchorX() {
+        return TerminalLayout.filterAnchorX(cols());
+    }
+
+    private int inventoryX() {
+        return container.getInventoryX();
+    }
+
+    private int inventoryY() {
+        return container.getPlayerMainY();
+    }
+
+    private int hotbarY() {
+        return container.getPlayerHotbarY();
+    }
+
+    private int scrollX() {
+        return TerminalLayout.scrollX(cols());
+    }
+
+    private int pinRows() {
+        return !pinRow.isEmpty() && rows() >= 3 ? 1 : 0;
+    }
+
+    private int listY() {
+        return TerminalLayout.GRID_Y + pinRows() * CELL;
+    }
+
+    private int listRows() {
+        return Math.max(1, rows() - pinRows());
+    }
+
+    private int maxScrollRow() {
+        int rowCount = (view().size() + cols() - 1) / cols();
+        return Math.max(0, rowCount - listRows());
+    }
+
+    private TerminalEntry entryAt(int row, int col) {
+        int index = (scrollRow + row) * cols() + col;
+        if (col < 0 || col >= cols() || row < 0 || row >= listRows() || index < 0 || index >= view().size()) {
+            return null;
+        }
+        return view().get(index);
+    }
+
+    private int hoveredIndex(int mouseX, int mouseY) {
+        if (!synced || !hasNetwork) {
+            return -1;
+        }
+        int localX = mouseX - guiLeft;
+        int localY = mouseY - guiTop;
+        if (!isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
+            return -1;
+        }
+        int col = (localX - TerminalLayout.GRID_X) / CELL;
+        int row = (localY - listY()) / CELL;
+        if (col < 0 || col >= cols() || row < 0 || row >= listRows()) {
+            return -1;
+        }
+        int index = (scrollRow + row) * cols() + col;
+        return index >= 0 && index < view().size() ? index : -1;
+    }
+
+    private long stockFor(ItemKey key) {
+        if (key == null || stock == null) {
+            return 0L;
+        }
+        return stock.getOrDefault(key, Long.valueOf(0L));
+    }
+
+    private TerminalEntry getHoveredEntry(int mouseX, int mouseY) {
+        int index = hoveredIndex(mouseX, mouseY);
+        return index < 0 ? null : view().get(index);
+    }
+
+    private Slot findPlayerSlot(int mouseX, int mouseY) {
+        for (int i = 0; i < inventorySlots.inventorySlots.size(); i++) {
+            Slot slot = (Slot) inventorySlots.inventorySlots.get(i);
+            int x = guiLeft + slot.xDisplayPosition;
+            int y = guiTop + slot.yDisplayPosition;
+            if (mouseX >= x - 1 && mouseX < x + 17 && mouseY >= y - 1 && mouseY < y + 17) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isInside(int x, int y, int left, int top, int width, int height) {
+        return x >= left && x < left + width && y >= top && y < top + height;
+    }
+
+    private void togglePin(ItemKey key) {
+        if (key == null) {
+            return;
+        }
+        pins.toggle(key);
+        savePins();
+    }
+
+    private void unpin(ItemKey key) {
+        if (key == null || !pins.remove(key)) {
+            return;
+        }
+        savePins();
+    }
+
+    private void savePins() {
+        preferences.setPinnedItems(pins.getEncoded());
+        TerminalClientConfig.save();
+        rebuildView();
+    }
+
+    private boolean cursorEmpty() {
+        return mc == null || mc.thePlayer == null || mc.thePlayer.inventory.getItemStack() == null;
+    }
+
+    private void sendStorageClick(int mouseButton, ItemStack target) {
+        SccPort.network.sendToServer(
+            new TerminalClickMessage(
+                terminalX,
+                terminalY,
+                terminalZ,
+                TerminalClick.AREA_STORAGE,
+                mouseButton,
+                GuiScreen.isShiftKeyDown(),
+                -1,
+                target));
+    }
+
+    private void buildTabs() {
+        if (fontRendererObj == null) {
+            return;
+        }
+        List<TerminalBar.Entry> entries = new ArrayList<TerminalBar.Entry>();
+        entries.add(TerminalBar.entry("sort", "sort", I18n.format("scc.gui.terminal.bar.sort"), new Runnable() {
+
+            @Override
+            public void run() {
+                sortMode = sortMode.next();
+                preferences.setSortMode(sortMode);
+                TerminalClientConfig.save();
+                scrollRow = 0;
+                rebuildView();
+            }
+        })
+            .state(I18n.format(sortMode.labelKey()))
+            .help(I18n.format("scc.sort.tip"))
+            .keepOpen());
+        entries.add(
+            TerminalBar.entry("category", "category", I18n.format("scc.gui.terminal.bar.category"), new Runnable() {
+
+                @Override
+                public void run() {
+                    filterWindow.close();
+                    categoryMenu.open(guiLeft + 2, guiTop + 20, category, new CategoryMenu.Pick() {
+
+                        @Override
+                        public void picked(TerminalCategory picked) {
+                            category = picked;
+                            preferences.setCategory(picked);
+                            TerminalClientConfig.save();
+                            scrollRow = 0;
+                            rebuildView();
+                            buildTabs();
+                        }
+                    });
+                }
+            })
+                .state(category == TerminalCategory.ALL ? null : I18n.format(category.labelKey()))
+                .selected(category != TerminalCategory.ALL)
+                .help(I18n.format("scc.gui.terminal.category.tip")));
+        entries.add(TerminalBar.reserved("craftable"));
+        entries.add(TerminalBar.reserved("available"));
+        if (NeiSearch.available()) {
+            entries.add(
+                TerminalBar
+                    .entry("jeisync", "search", I18n.format("scc.gui.terminal.bar.jeisync", "NEI"), new Runnable() {
+
+                        @Override
+                        public void run() {
+                            boolean next = !preferences.isNeiSync();
+                            preferences.setNeiSync(next);
+                            TerminalClientConfig.save();
+                            if (next) {
+                                neiSyncAt = 0L;
+                                NeiSearch.sync(searchField.getText());
+                            } else {
+                                neiSyncAt = 0L;
+                            }
+                        }
+                    })
+                    .state(TerminalBar.onOff(preferences.isNeiSync()))
+                    .selected(preferences.isNeiSync())
+                    .help(I18n.format("scc.jeisync.tip"))
+                    .keepOpen());
+        } else {
+            entries.add(TerminalBar.reserved("jeisync"));
+        }
+        entries.add(TerminalBar.entry("remember", "pin", I18n.format("scc.gui.terminal.bar.remember"), new Runnable() {
+
+            @Override
+            public void run() {
+                boolean next = !preferences.isRememberSearch();
+                preferences.setRememberSearch(next);
+                if (next) {
+                    preferences.setLastSearch(searchField.getText());
+                } else {
+                    preferences.setLastSearch("");
+                }
+                lastSearchDirty = false;
+                TerminalClientConfig.save();
+            }
+        })
+            .state(TerminalBar.onOff(preferences.isRememberSearch()))
+            .selected(preferences.isRememberSearch())
+            .help(I18n.format("scc.gui.terminal.remember.tip"))
+            .keepOpen());
+        entries.add(TerminalBar.entry("fade", "fade", I18n.format("scc.settings.windowFade"), new Runnable() {
+
+            @Override
+            public void run() {
+                preferences.setWindowFade(!preferences.isWindowFade());
+                TerminalClientConfig.save();
+            }
+        })
+            .state(TerminalBar.onOff(preferences.isWindowFade()))
+            .selected(preferences.isWindowFade())
+            .help(I18n.format("scc.gui.terminal.fade.tip"))
+            .keepOpen());
+        entries.add(TerminalBar.entry("sound", "sound", I18n.format("scc.settings.sounds"), new Runnable() {
+
+            @Override
+            public void run() {
+                preferences.setSounds(!preferences.isSounds());
+                TerminalClientConfig.save();
+            }
+        })
+            .state(TerminalBar.onOff(preferences.isSounds()))
+            .selected(preferences.isSounds())
+            .help(I18n.format("scc.gui.terminal.sound.tip"))
+            .keepOpen());
+        final int storedScale = preferences.getWindowGuiScale(windowKey());
+        entries.add(TerminalBar.entry("scale", "scale", I18n.format("scc.gui.terminal.bar.scale"), new Runnable() {
+
+            @Override
+            public void run() {
+                int next = SccGuiScale.nextStoredScale(preferences.getWindowGuiScale(windowKey()), SccGuiScale.max());
+                preferences.setWindowGuiScale(windowKey(), next);
+                TerminalClientConfig.save();
+            }
+        })
+            .state(storedScale <= 0 ? I18n.format("scc.gui.terminal.bar.scale.auto") : "x" + storedScale)
+            .selected(storedScale > 0)
+            .help(I18n.format("scc.gui.terminal.bar.scale.tip"))
+            .keepOpen());
+        entries.add(TerminalBar.reserved("jobs"));
+        bar.layout(
+            entries,
+            fontRendererObj,
+            guiLeft + RAIL_X,
+            guiTop + RAIL_Y,
+            guiTop + ySize,
+            width,
+            height,
+            new Runnable() {
+
+                @Override
+                public void run() {
+                    buildTabs();
+                }
+            },
+            new TerminalBar.PinHandler() {
+
+                @Override
+                public List<String> pinnedIds() {
+                    return preferences.getPinnedBar();
+                }
+
+                @Override
+                public void togglePinned(String id) {
+                    preferences.togglePinned(id);
+                    TerminalClientConfig.save();
+                }
+            });
+    }
+
+    private void onQueryChanged() {
+        syncModel();
+        int max = maxScrollRow();
+        if (scrollRow > max) {
+            scrollRow = max;
+        }
+        if (scrollRow < 0) {
+            scrollRow = 0;
+        }
+        if (preferences.isRememberSearch()) {
+            preferences.setLastSearch(searchField.getText());
+            lastSearchDirty = true;
+        }
+        if (preferences.isNeiSync() && NeiSearch.available()) {
+            neiSyncAt = System.currentTimeMillis() + NEI_SYNC_DELAY_MS;
+        }
+    }
+
+    private String filterSummary() {
+        if (TerminalFilters.any(filterMod)) {
+            return I18n.format("scc.gui.terminal.filter.mod.one", FilterWindow.modDisplayName(filterMod));
+        }
+        return I18n.format("scc.gui.terminal.filter.none");
+    }
+
+    private void openFilters() {
+        if (filterWindow.isOpen()) {
+            filterWindow.close();
+            return;
+        }
+        categoryMenu.close();
+        filterWindow.open(guiLeft + filterAnchorX(), guiTop + 32, allEntries, filterMod, new FilterWindow.ModChange() {
+
+            @Override
+            public void picked(String modId) {
+                filterMod = modId == null ? "" : modId;
+                preferences.setFilterMod(filterMod);
+                TerminalClientConfig.save();
+                filterWindow.setSelectedMod(filterMod);
+                scrollRow = 0;
+                rebuildView();
+                updateFilterButton();
+            }
+        });
+    }
+
+    @Override
+    public void handleMouseInput() {
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0) {
+            int mouseX = Mouse.getEventX() * this.width / this.mc.displayWidth;
+            int mouseY = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
+            if (!filterWindow.mouseScrolled(mouseX, mouseY, wheel) && !categoryMenu.isOpen()
+                && !bar.isOpen()
+                && mouseX >= guiLeft
+                && mouseX < guiLeft + xSize
+                && mouseY >= guiTop
+                && mouseY < guiTop + ySize) {
+                scrollBy(wheel > 0 ? -1 : 1);
+            }
+        }
+        super.handleMouseInput();
+    }
+
+    private int minRows() {
+        return TerminalLayout.MIN_ROWS;
+    }
+
+    private int maxRows() {
+        return TerminalLayout.MAX_ROWS;
+    }
+
+    private int minCols() {
+        return TerminalLayout.MIN_COLUMNS;
+    }
+
+    private int maxCols() {
+        return TerminalLayout.MAX_COLUMNS;
+    }
+
+    private int fitRows() {
+        int fit = TerminalLayout.maxRowsForScreen(this.height);
+        return Math.max(minRows(), Math.min(maxRows(), fit));
+    }
+
+    private int fitCols() {
+        int fit = TerminalLayout.maxColumnsForScreen(this.width);
+        return Math.max(minCols(), Math.min(maxCols(), fit));
+    }
+
+    private void beginResize(int mouseX, int mouseY) {
+        resizing = true;
+        resizeFromRows = rows();
+        resizeWantRows = rows();
+        resizeFromCols = cols();
+        resizeWantCols = cols();
+        resizeX = mouseX;
+        resizeY = mouseY;
+    }
+
+    private void updateResize(int mouseX, int mouseY) {
+        int deltaRows = (int) Math.round((mouseY - resizeY) / 18.0D);
+        int deltaCols = (int) Math.round((mouseX - resizeX) / 18.0D);
+        resizeWantRows = Math.min(fitRows(), TerminalLayout.resizedRows(resizeFromRows, deltaRows, this.height));
+        resizeWantCols = Math.min(fitCols(), TerminalLayout.resizedColumns(resizeFromCols, deltaCols, this.width));
+    }
+
+    private void finishResize() {
+        resizing = false;
+        if (resizeWantRows != rows() || resizeWantCols != cols()) {
+            int chosenCols = resizeWantCols;
+            int chosenRows = resizeWantRows;
+            SccButton.clickSound();
+            container.applyLayout(chosenCols, chosenRows);
+            updateWindowState();
+            SccPort.network
+                .sendToServer(new TerminalLayoutMessage(terminalX, terminalY, terminalZ, chosenCols, chosenRows));
+        }
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        if (mouseButton != 0 && mouseButton != 1) {
+            return;
+        }
+        int localX = mouseX - guiLeft;
+        int localY = mouseY - guiTop;
+        boolean overSearch = isInside(localX, localY, SEARCH_X, SEARCH_Y, searchWidth(), SEARCH_H);
+        if (!overSearch) {
+            searchField.clickOutside();
+        }
+        if (categoryMenu.isOpen()) {
+            categoryMenu.mouseClicked(mouseX, mouseY, mouseButton);
+            return;
+        }
+        if (filterWindow.isOpen()) {
+            filterWindow.mouseClicked(mouseX, mouseY, mouseButton);
+            return;
+        }
+        if (bar.isOpen()) {
+            bar.mouseClicked(mouseX, mouseY, mouseButton);
+            return;
+        }
+        if (bar.mouseClicked(mouseX, mouseY, mouseButton)) {
+            return;
+        }
+        if (clickButtons(mouseX, mouseY, mouseButton)) {
+            return;
+        }
+        if (handleWindowChromeClick(mouseX, mouseY, mouseButton)) {
+            return;
+        }
+        if (mouseButton == 0 && slotUnderMouse(mouseX, mouseY) == null && overGrip(mouseX, mouseY)) {
+            if (GuiScreen.isCtrlKeyDown()) {
+                beginSizing(mouseX, mouseY);
+            } else {
+                beginResize(mouseX, mouseY);
+            }
+            return;
+        }
+        if (overSearch) {
+            searchField.click();
+            if (mouseButton == 1 && searchField.clear()) {
+                onQueryChanged();
+            }
+            return;
+        }
+        int pinIndex = pinRow.indexAt(mouseX, mouseY, guiLeft + TerminalLayout.GRID_X, guiTop + TerminalLayout.GRID_Y);
+        if (pinIndex >= 0) {
+            ItemKey pinned = pinRow.keyAt(pinIndex);
+            if (pinned != null) {
+                if (mouseButton == 1 && cursorEmpty()) {
+                    unpin(pinned);
+                    return;
+                }
+                sendStorageClick(mouseButton, pinned.toStack(1));
+            }
+            return;
+        }
+        if (mouseButton == 0 && SccGui.onScrollbar(localX, localY, scrollX(), listY(), listRows() * CELL)) {
+            draggingScrollbar = true;
+            scrollToMouse(mouseY);
+            return;
+        }
+        if (isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
+            int col = (localX - TerminalLayout.GRID_X) / CELL;
+            int row = (localY - listY()) / CELL;
+            TerminalEntry entry = entryAt(row, col);
+            if (mouseButton == 1 && GuiScreen.isShiftKeyDown() && cursorEmpty() && entry != null) {
+                togglePin(entry.getKey());
+                return;
+            }
+            ItemStack target = entry == null ? null
+                : entry.getKey()
+                    .toStack(1);
+            sendStorageClick(mouseButton, target);
+            return;
+        }
+        Slot slot = findPlayerSlot(mouseX, mouseY);
+        if (slot != null) {
+            if (GuiScreen.isShiftKeyDown()) {
+                SccPort.network.sendToServer(
+                    new TerminalClickMessage(
+                        terminalX,
+                        terminalY,
+                        terminalZ,
+                        TerminalClick.AREA_PLAYER,
+                        mouseButton,
+                        true,
+                        slot.getSlotIndex(),
+                        null));
+                return;
+            }
+            super.mouseClicked(mouseX, mouseY, mouseButton);
+            return;
+        }
+        boolean outside = mouseX < guiLeft || mouseY < guiTop || mouseX >= guiLeft + xSize || mouseY >= guiTop + ySize;
+        if (outside && mc.thePlayer.inventory.getItemStack() != null) {
+            super.mouseClicked(mouseX, mouseY, mouseButton);
+            return;
+        }
+        if (outside) {
+            NeiWindowGap.mouseClicked(this, mouseX, mouseY, mouseButton);
+        }
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
+        if (resizing) {
+            if (clickedMouseButton == 0) {
+                updateResize(mouseX, mouseY);
+            }
+            return;
+        }
+        if (draggingScrollbar) {
+            if (clickedMouseButton == 0) {
+                scrollToMouse(mouseY);
+            }
+            return;
+        }
+        if (dragSizing(mouseX, mouseY, clickedMouseButton)) {
+            return;
+        }
+        if (dragWindow(mouseX, mouseY, clickedMouseButton)) {
+            return;
+        }
+        super.mouseClickMove(mouseX, mouseY, clickedMouseButton, timeSinceLastClick);
+    }
+
+    @Override
+    protected void mouseMovedOrUp(int mouseX, int mouseY, int state) {
+        if (resizing) {
+            if (state == 0) {
+                finishResize();
+            }
+            return;
+        }
+        if (draggingScrollbar) {
+            if (state == 0) {
+                draggingScrollbar = false;
+            }
+            return;
+        }
+        if (releaseSizing(state)) {
+            return;
+        }
+        if (releaseWindowDrag(mouseX, mouseY, state)) {
+            return;
+        }
+        super.mouseMovedOrUp(mouseX, mouseY, state);
+    }
+
+    private void scrollBy(int delta) {
+        int max = maxScrollRow();
+        int next = scrollRow + delta;
+        if (next < 0) {
+            next = 0;
+        }
+        if (next > max) {
+            next = max;
+        }
+        scrollRow = next;
+    }
+
+    private void scrollToMouse(int mouseY) {
+        scrollRow = SccGui
+            .scrollFromMouse(mouseY, guiTop + listY(), listRows() * CELL, view().size(), cols(), listRows());
+        int max = maxScrollRow();
+        if (scrollRow > max) {
+            scrollRow = max;
+        }
+        if (scrollRow < 0) {
+            scrollRow = 0;
+        }
+    }
+
+    private void closeWindow() {
+        if (mc == null) {
+            return;
+        }
+        if (mc.thePlayer != null) {
+            mc.thePlayer.closeScreen();
+        } else {
+            mc.displayGuiScreen(null);
+        }
+    }
+
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) {
+        if (keyCode == TerminalSearchField.KEY_ESCAPE) {
+            if (categoryMenu.isOpen()) {
+                categoryMenu.close();
+                return;
+            }
+            if (filterWindow.isOpen()) {
+                filterWindow.close();
+                return;
+            }
+            if (bar.isOpen()) {
+                bar.close();
+                return;
+            }
+        }
+        TerminalSearchField.Result result = searchField
+            .pressKey(keyCode, typedChar, GuiScreen.isCtrlKeyDown(), GuiScreen.getClipboardString());
+        switch (result) {
+            case CHANGED:
+                onQueryChanged();
+                return;
+            case HANDLED:
+                return;
+            case CLOSE_WINDOW:
+                closeWindow();
+                return;
+            default:
+                if (!searchField.isFocused()) {
+                    super.keyTyped(typedChar, keyCode);
+                }
+                return;
+        }
+    }
+
+    @Override
+    public void updateScreen() {
+        super.updateScreen();
+        searchField.settle(System.currentTimeMillis());
+        if (neiSyncAt > 0L && System.currentTimeMillis() >= neiSyncAt) {
+            neiSyncAt = 0L;
+            if (preferences.isNeiSync() && NeiSearch.available()) {
+                NeiSearch.sync(searchField.getText());
+            }
+        }
+    }
+
+    @Override
+    public void onGuiClosed() {
+        searchField.remember();
+        if (lastSearchDirty) {
+            if (preferences.isRememberSearch()) {
+                preferences.setLastSearch(searchField.getText());
+            }
+            TerminalClientConfig.save();
+            lastSearchDirty = false;
+        }
+        if (!closeSound) {
+            closeSound = true;
+            SccSounds.terminalClose();
+        }
+        super.onGuiClosed();
+    }
+
+    private static void beginOverlay() {
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_TEXTURE_BIT);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private static void endOverlay() {
+        GL11.glPopAttrib();
+    }
+
+    private List<String> filterTooltipLines() {
+        List<String> lines = new ArrayList<String>(3);
+        lines.add(EnumChatFormatting.WHITE + I18n.format("scc.gui.terminal.filter.title"));
+        lines.add(
+            (TerminalFilters.any(filterMod) ? EnumChatFormatting.GOLD : EnumChatFormatting.AQUA) + filterSummary());
+        lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.terminal.filter.tip"));
+        return lines;
+    }
+
+    private List<String> searchTooltipLines() {
+        List<String> lines = new ArrayList<String>();
+        lines.add(EnumChatFormatting.AQUA + I18n.format("gui.scc_unofficial.terminal.search.tip"));
+        lines.add(EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.search.tip1"));
+        lines.add(EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.search.tip2"));
+        lines.add(EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.search.tip7"));
+        lines.add(EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.search.tip8"));
+        return lines;
+    }
+
+    private List<String> pinTooltipLines(ItemKey key) {
+        List<String> lines = new ArrayList<String>(5);
+        ItemStack stack = key.toStack(1);
+        String name;
+        try {
+            name = stack.getDisplayName();
+        } catch (RuntimeException e) {
+            name = "";
+        }
+        lines.add(name);
+        lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.pin.stock", TerminalNumbers.grouped(stockFor(key))));
+        lines.add("");
+        lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.pin.take"));
+        lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.unpin"));
+        return lines;
+    }
+
+    private void drawGrip(int mouseX, int mouseY) {
+        boolean scaleSizing = isSizing();
+        renderGripDots(resizing || scaleSizing || !modalOpen() && overGrip(mouseX, mouseY));
+        if (scaleSizing) {
+            float factor = (float) sizeWant() / Math.max(1, SccGuiScale.current());
+            renderSizePreview(
+                guiLeft,
+                guiTop,
+                Math.round(xSize * factor),
+                Math.round(ySize * factor),
+                "x" + sizeWant());
+        } else if (resizing) {
+            renderSizePreview(
+                guiLeft,
+                guiTop,
+                TerminalLayout.windowWidth(resizeWantCols),
+                TerminalLayout.windowHeight(resizeWantRows),
+                resizeWantCols + " x " + resizeWantRows);
+        }
+    }
+
+    @Override
+    protected void drawOverlay(int mouseX, int mouseY) {
+        drawGrip(mouseX, mouseY);
+        if (categoryMenu.isOpen()) {
+            beginOverlay();
+            try {
+                categoryMenu.render(mouseX, mouseY, fontRendererObj);
+            } finally {
+                endOverlay();
+            }
+            return;
+        }
+        if (filterWindow.isOpen()) {
+            beginOverlay();
+            try {
+                filterWindow.render(mouseX, mouseY, fontRendererObj);
+            } finally {
+                endOverlay();
+            }
+            List<String> filterTip = filterWindow.tooltipLines(mouseX, mouseY);
+            if (filterTip != null) {
+                drawTooltip(filterTip, mouseX, mouseY);
+            }
+            return;
+        }
+        if (bar.isOpen()) {
+            beginOverlay();
+            try {
+                bar.renderMenu(mouseX, mouseY);
+            } finally {
+                endOverlay();
+            }
+            List<String> menuTip = bar.menuTooltipLines(mouseX, mouseY);
+            if (menuTip != null) {
+                drawTooltip(menuTip, mouseX, mouseY);
+            }
+            return;
+        }
+        if (resizing || isSizing()) {
+            return;
+        }
+        if (overGrip(mouseX, mouseY)) {
+            if (GuiScreen.isCtrlKeyDown()) {
+                drawTooltip(
+                    Collections.singletonList(
+                        I18n.format(
+                            "scc.gui.window.size",
+                            Integer.valueOf(SccGuiScale.current()),
+                            Integer.valueOf(SccGuiScale.max()))),
+                    mouseX,
+                    mouseY);
+            } else {
+                drawTooltip(Collections.singletonList(I18n.format("scc.gui.terminal.resize.tip")), mouseX, mouseY);
+            }
+            return;
+        }
+        List<String> barTip = bar.tooltipLines(mouseX, mouseY);
+        if (barTip != null) {
+            drawTooltip(barTip, mouseX, mouseY);
+            return;
+        }
+        if (drawButtonTooltip(mouseX, mouseY)) {
+            return;
+        }
+        int localX = mouseX - guiLeft;
+        int localY = mouseY - guiTop;
+        if (isInside(localX, localY, SEARCH_X, SEARCH_Y, searchWidth(), SEARCH_H)) {
+            drawTooltip(searchTooltipLines(), mouseX, mouseY);
+            return;
+        }
+        int pinIndex = pinRow.indexAt(mouseX, mouseY, guiLeft + TerminalLayout.GRID_X, guiTop + TerminalLayout.GRID_Y);
+        if (pinIndex >= 0) {
+            ItemKey pinned = pinRow.keyAt(pinIndex);
+            if (pinned != null) {
+                drawTooltip(pinTooltipLines(pinned), mouseX, mouseY);
+                return;
+            }
+        }
+        TerminalEntry hovered = getHoveredEntry(mouseX, mouseY);
+        if (hovered != null) {
+            drawTooltip(itemTooltip(hovered), mouseX, mouseY);
+        }
+    }
+
+    private List<String> itemTooltip(TerminalEntry entry) {
+        ItemStack stack = entry.getIcon();
+        List<String> lines = new ArrayList<String>();
+        try {
+            lines.addAll(stack.getTooltip(mc.thePlayer, mc.gameSettings.advancedItemTooltips));
+        } catch (RuntimeException e) {
+            lines.add(stack.getDisplayName());
+        }
+        if (lines.isEmpty()) {
+            lines.add(stack.getDisplayName());
+        } else {
+            lines.set(0, stack.getRarity().rarityColor + lines.get(0));
+        }
+        String stacks = TerminalNumbers.stacks(entry.getCount(), stack.getMaxStackSize());
+        String count = TerminalNumbers.grouped(entry.getCount()) + (stacks.isEmpty() ? "" : "  (" + stacks + ")");
+        lines.add(1, EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.stock.total", count));
+        lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint"));
+        lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint2"));
+        lines.add(
+            EnumChatFormatting.DARK_GRAY
+                + I18n.format(pins.contains(entry.getKey()) ? "scc.gui.pin.tip.off" : "scc.gui.pin.tip"));
+        return lines;
+    }
+
+    @Override
+    protected void drawWindowBackground(float partialTicks, int mouseX, int mouseY) {
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        int left = guiLeft;
+        int top = guiTop;
+        SccGui.panel(left, top, xSize, ySize, SccGui.BG);
+        SccGui.header(left + 1, top + 1, xSize - 2, 14);
+
+        SccGui.well(left + TerminalLayout.GRID_X, top + TerminalLayout.GRID_Y, cols(), rows());
+        SccGui.slotGridLight(left + TerminalLayout.GRID_X, top + TerminalLayout.GRID_Y, cols(), rows());
+        if (pinRows() > 0) {
+            pinRow.renderBackground(left + TerminalLayout.GRID_X, top + TerminalLayout.GRID_Y);
+        }
+
+        int inventoryLeft = left + inventoryX();
+        int inventoryTop = top + inventoryY();
+        SccGui.well(inventoryLeft - 1, inventoryTop - 1, 9, 3);
+        SccGui.slotsAround(inventoryLeft, inventoryTop, 9, 3);
+        SccGui.well(inventoryLeft - 1, top + hotbarY() - 1, 9, 1);
+        SccGui.slotsAround(inventoryLeft, top + hotbarY(), 9, 1);
+        SccGui.section(left + 7, top + inventoryY() - 9, left + xSize - 7, SccGui.ACCENT & 0xFFFFFF);
+
+        bar.render(mouseX, mouseY);
+        updateFilterButton();
+
+        int hoveredIndex = hoveredIndex(mouseX, mouseY);
+        if (hoveredIndex >= 0 && !categoryMenu.isOpen() && !filterWindow.isOpen() && !bar.isOpen()) {
+            int col = hoveredIndex % cols();
+            int row = hoveredIndex / cols() - scrollRow;
+            int slotX = left + TerminalLayout.GRID_X + col * CELL;
+            int slotY = top + listY() + row * CELL;
+            SccGui.rect(slotX + 1, slotY + 1, slotX + 17, slotY + 17, SccGui.GRID_HOVER);
+        }
+    }
+
+    private void drawPlateText(String text, int centerX, int centerY, int color) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        int maxWidth = gridW() - 16;
+        List<String> lines = fontRendererObj.listFormattedStringToWidth(text, Math.max(40, maxWidth));
+        if (lines == null || lines.isEmpty()) {
+            lines = Collections.singletonList(text);
+        }
+        int width = 0;
+        for (String line : lines) {
+            width = Math.max(width, fontRendererObj.getStringWidth(line));
+        }
+        int top = centerY - (lines.size() - 1) * 5;
+        SccGui.rect(
+            centerX - width / 2 - 4,
+            top - 4,
+            centerX + width / 2 + 4,
+            top + lines.size() * 10 + 2,
+            SccGui.PLATE_BG);
+        SccGui.outline(centerX - width / 2 - 4, top - 4, width + 8, lines.size() * 10 + 6, SccGui.BORDER);
+        int textY = top;
+        for (String line : lines) {
+            fontRendererObj.drawString(line, centerX - fontRendererObj.getStringWidth(line) / 2, textY, color);
+            textY += 10;
+        }
+    }
+
+    @Override
+    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
+        super.drawGuiContainerForegroundLayer(mouseX, mouseY);
+
+        int searchW = searchWidth();
+        SccGui.lightInset(SEARCH_X, SEARCH_Y, searchW, SEARCH_H);
+        if (searchField.drawsAccentBorder()) {
+            SccGui.outline(SEARCH_X, SEARCH_Y, searchW, SEARCH_H, SccGui.ACCENT);
+        }
+        int searchTextX = SEARCH_X + 4;
+        int searchTextY = SEARCH_Y + (SEARCH_H - 8) / 2;
+        int searchTextW = searchW - 8;
+        String fullQuery = searchField.getText();
+        if (searchField.showsHint()) {
+            fontRendererObj.drawString(
+                fontRendererObj.trimStringToWidth(I18n.format("gui.scc_unofficial.terminal.search"), searchTextW),
+                searchTextX,
+                searchTextY,
+                SccGui.HINT_TEXT);
+        } else {
+            int visibleStart = 0;
+            while (visibleStart < fullQuery.length()
+                && fontRendererObj.getStringWidth(fullQuery.substring(visibleStart)) > searchTextW) {
+                visibleStart++;
+            }
+            String visibleQuery = fullQuery.substring(visibleStart);
+            int selectedFrom = -1;
+            int selectedTo = -1;
+            int selectedX = 0;
+            if (searchField.hasSelection()) {
+                int selectionStart = Math.max(searchField.getSelectionStart(), visibleStart) - visibleStart;
+                int selectionEnd = Math.max(searchField.getSelectionEnd(), visibleStart) - visibleStart;
+                selectionStart = Math.min(selectionStart, visibleQuery.length());
+                selectionEnd = Math.min(selectionEnd, visibleQuery.length());
+                if (selectionEnd > selectionStart) {
+                    int x1 = searchTextX + fontRendererObj.getStringWidth(visibleQuery.substring(0, selectionStart));
+                    int x2 = searchTextX + fontRendererObj.getStringWidth(visibleQuery.substring(0, selectionEnd));
+                    SccGui.rect(x1, searchTextY - 1, x2, searchTextY + 9, SccGui.SEARCH_SEL);
+                    selectedFrom = selectionStart;
+                    selectedTo = selectionEnd;
+                    selectedX = x1;
+                }
+            }
+            fontRendererObj.drawString(visibleQuery, searchTextX, searchTextY, SccGui.LIGHT_TEXT);
+            if (selectedFrom >= 0) {
+                fontRendererObj.drawString(
+                    visibleQuery.substring(selectedFrom, selectedTo),
+                    selectedX,
+                    searchTextY,
+                    SccGui.SEARCH_SEL_TEXT);
+            }
+            if (searchField.showsCaret(System.currentTimeMillis())) {
+                int caretX = searchTextX + fontRendererObj.getStringWidth(visibleQuery);
+                if (caretX > searchTextX + searchTextW) {
+                    caretX = searchTextX + searchTextW;
+                }
+                SccGui.rect(caretX, searchTextY - 1, caretX + 1, searchTextY + 9, SccGui.LIGHT_TEXT);
+            }
+        }
+
+        int width = gridW();
+        int listTop = listY();
+        int height = listRows() * CELL;
+        int gridCenter = TerminalLayout.GRID_X + width / 2;
+        if (synced && !hasNetwork) {
+            drawPlateText(
+                I18n.format("gui.scc_unofficial.terminal.nonetwork"),
+                gridCenter,
+                listTop + height / 2 - 5,
+                SccGui.MUTED);
+        } else if (synced && hasNetwork && view().isEmpty()) {
+            String message;
+            boolean storageEmpty = !TerminalFilters.any(filterMod) && category == TerminalCategory.ALL
+                && fullQuery.trim()
+                    .isEmpty();
+            if (TerminalFilters.any(filterMod)) {
+                message = I18n.format("scc.gui.terminal.empty.filter", filterSummary());
+            } else if (category != TerminalCategory.ALL) {
+                message = I18n.format("scc.gui.terminal.empty.category", I18n.format(category.labelKey()));
+            } else if (!fullQuery.trim()
+                .isEmpty()) {
+                    message = I18n.format("gui.scc_unofficial.terminal.empty.search");
+                } else {
+                    message = I18n.format("gui.scc_unofficial.terminal.empty.storage");
+                }
+            if (storageEmpty && height >= 90) {
+                SccGui.rect(
+                    TerminalLayout.GRID_X,
+                    listTop,
+                    TerminalLayout.GRID_X + width,
+                    listTop + height,
+                    SccGui.PLATE_BG);
+                SccGui.outline(TerminalLayout.GRID_X, listTop, width, height, SccGui.BORDER);
+                StarFx.emptyState(
+                    fontRendererObj,
+                    TerminalLayout.GRID_X,
+                    listTop,
+                    width,
+                    height,
+                    message,
+                    SccGui.ACCENT & 0xFFFFFF);
+            } else {
+                drawPlateText(message, gridCenter, listTop + height / 2 - 5, SccGui.MUTED);
+            }
+        }
+        if (synced && limitReached) {
+            String line1 = I18n.format("gui.scc_unofficial.terminal.limit.line1");
+            String line2 = I18n.format("gui.scc_unofficial.terminal.limit.line2");
+            int lineWidth = Math.max(fontRendererObj.getStringWidth(line1), fontRendererObj.getStringWidth(line2));
+            int top = listTop + height - 26;
+            SccGui.rect(
+                gridCenter - lineWidth / 2 - 4,
+                top - 4,
+                gridCenter + lineWidth / 2 + 4,
+                top + 16,
+                SccGui.PLATE_BG);
+            SccGui.outline(gridCenter - lineWidth / 2 - 4, top - 4, lineWidth + 8, 20, SccGui.BORDER);
+            fontRendererObj.drawString(line1, gridCenter - fontRendererObj.getStringWidth(line1) / 2, top, SccGui.WARN);
+            fontRendererObj
+                .drawString(line2, gridCenter - fontRendererObj.getStringWidth(line2) / 2, top + 10, SccGui.WARN);
+        }
+
+        int columns = cols();
+        int rowCount = listRows();
+        int visibleSlots = columns * rowCount;
+        boolean drawGrid = synced && hasNetwork && !view().isEmpty();
+        boolean drawPins = pinRows() > 0;
+        if (drawGrid || drawPins) {
+            boolean depthWasEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+            RenderHelper.enableGUIStandardItemLighting();
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
+            this.zLevel = 200.0F;
+            itemRender.zLevel = 200.0F;
+            if (drawPins) {
+                pinRow.renderItems(
+                    fontRendererObj,
+                    itemRender,
+                    mc.getTextureManager(),
+                    TerminalLayout.GRID_X,
+                    TerminalLayout.GRID_Y);
+            }
+            if (drawGrid) {
+                for (int i = 0; i < visibleSlots; i++) {
+                    int index = scrollRow * columns + i;
+                    if (index >= view().size()) {
+                        break;
+                    }
+                    TerminalEntry entry = view().get(index);
+                    int col = i % columns;
+                    int row = i / columns;
+                    int x = TerminalLayout.GRID_X + col * CELL + 1;
+                    int y = listTop + row * CELL + 1;
+                    itemRender
+                        .renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), entry.getIcon(), x, y);
+                }
+            }
+            this.zLevel = 0.0F;
+            itemRender.zLevel = 0.0F;
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderHelper.disableStandardItemLighting();
+            // Everything drawn over the items needs the depth test off.
+            if (depthWasEnabled) {
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+            }
+            long now = System.currentTimeMillis();
+            int localMouseX = mouseX - guiLeft;
+            int localMouseY = mouseY - guiTop;
+            if (drawPins) {
+                pinRow.renderOverlay(
+                    fontRendererObj,
+                    TerminalLayout.GRID_X,
+                    TerminalLayout.GRID_Y,
+                    stock,
+                    localMouseX,
+                    localMouseY);
+            }
+            if (drawGrid) {
+                for (int i = 0; i < visibleSlots; i++) {
+                    int index = scrollRow * columns + i;
+                    if (index >= view().size()) {
+                        break;
+                    }
+                    TerminalEntry entry = view().get(index);
+                    int col = i % columns;
+                    int row = i / columns;
+                    int x = TerminalLayout.GRID_X + col * CELL;
+                    int y = listTop + row * CELL;
+                    float flash = flashes.intensity(entry.getKey(), now);
+                    if (flash > 0.0F) {
+                        SccGui.rect(
+                            x + 1,
+                            y + 1,
+                            x + 17,
+                            y + 17,
+                            SccGui.argb(0xFFFFFF, 0.35F * TerminalFlashes.STRENGTH * flash));
+                    }
+                    if (entry.getCount() > 1L) {
+                        int color = SccGui.blend(SccGui.COUNT_TEXT, SccGui.FLASH_TO, TerminalFlashes.STRENGTH * flash);
+                        SccGui.count(fontRendererObj, x, y, TerminalNumbers.shortNumber(entry.getCount()), true, color);
+                    }
+                }
+            }
+            if (depthWasEnabled) {
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
+            }
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+        SccGui.verticalScrollbar(scrollX(), listTop, height, view().size(), columns, rowCount, scrollRow);
+    }
+}

@@ -1,0 +1,4 @@
+scc.gui.window.size=Arraste para redimensionar  (escala da interface %s de %s)
+scc.gui.terminal.bar.scale=Escala da janela
+scc.gui.terminal.bar.scale.auto=Como definido
+scc.gui.terminal.bar.scale.tip=Alterna a escala da interface que este terminal usa enquanto está aberto - o mesmo que Ctrl + arrastar o canto

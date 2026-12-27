@@ -1,0 +1,273 @@
+package io.github.miguelsilvaporto.sccport.client;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.Gui;
+
+import org.lwjgl.opengl.GL11;
+
+/**
+ * Drawing helpers and dark theme colours of the original SCC screens, reduced to what the
+ * Storage Connector window needs. Colours and frames come from SccGui/SccTheme of Super Cool
+ * Calculator 1.7.3 (MIT, XxRonaldxX), de/scc/calculator/client/screen/SccGui.java and SccTheme.java.
+ */
+public final class SccGui extends Gui {
+
+    public static final int BG = -15855079;
+    public static final int PANEL = -15328217;
+    public static final int BORDER = -13418406;
+    public static final int TEXT = -1511947;
+    public static final int MUTED = -7497813;
+    public static final int ACCENT = -10499592;
+    public static final int GOOD = -8660849;
+    public static final int WARN = -868018;
+    public static final int BAD = -1019528;
+    public static final int PANEL_SHADOW = -16184303;
+    public static final int PANEL_INNER_HI = -14472389;
+    public static final int PANEL_INNER_LO = -15986923;
+    public static final int HEADER_TOP = -14406082;
+    public static final int HEADER_BOT = -15064528;
+    public static final int HEADER_EDGE = -14142906;
+    public static final int HEADER_LINE = -14011578;
+    public static final int INSET_BG = -15920616;
+    public static final int SLOT_BG = -15328219;
+    public static final int SLOT_HI = -13616567;
+    public static final int SLOT_LO = -15986665;
+    public static final int SLOT_FACE = -13024946;
+    public static final int SLOT_EDGE_HI = -11642777;
+    public static final int SLOT_EDGE_LO = -14670290;
+    public static final int BTN_TOP = -14011579;
+    public static final int BTN_BOT = -14999248;
+    public static final int BTN_HOVER_TOP = -13287334;
+    public static final int BTN_HOVER_BOT = -14472646;
+    public static final int BTN_SEL_TOP = -12944219;
+    public static final int BTN_SEL_BOT = -14462613;
+    public static final int BTN_SEL_HOVER_TOP = -12086850;
+    public static final int BTN_SEL_HOVER_BOT = -13868665;
+    public static final int BTN_SEL_TEXT = -1;
+    public static final int RAISED_SHADOW = -15723492;
+    public static final int ITEM_SHADE = -671088640;
+    public static final int LIGHT_BG = -16118252;
+    public static final int LIGHT_HI = -13418406;
+    public static final int LIGHT_LO = -16447733;
+    public static final int LIGHT_TEXT = -1511947;
+    public static final int HINT_TEXT = -8550502;
+    public static final int BAR_TIGHT = -2594214;
+    public static final int STAGE_HINT = -6310968;
+
+    private static final Map<String, String[]> GLYPHS = new HashMap<String, String[]>();
+
+    static {
+        GLYPHS.put(
+            "flow_in",
+            new String[] { "........", "...##...", "...##...", ".######.", "..####..", "...##...", "........",
+                "..####.." });
+        GLYPHS.put(
+            "flow_out",
+            new String[] { "..####..", "........", "...##...", "..####..", ".######.", "...##...", "...##...",
+                "........" });
+        GLYPHS.put(
+            "flow_both",
+            new String[] { "...##...", "..####..", ".##..##.", "...##...", "...##...", ".##..##.", "..####..",
+                "...##..." });
+        GLYPHS.put(
+            "list",
+            new String[] { "........", "##.#####", "........", "##.#####", "........", "##.#####", "........",
+                "........" });
+        GLYPHS.put(
+            "hidden",
+            new String[] { ".......#", "..#####.", ".#...##.", "#..##..#", "#..##..#", ".##...#.", ".#####..",
+                "#......." });
+    }
+
+    private SccGui() {}
+
+    public static void rect(int x1, int y1, int x2, int y2, int color) {
+        drawRect(x1, y1, x2, y2, color);
+    }
+
+    public static void panel(int x, int y, int w, int h, int fill) {
+        rect(x, y, x + w, y + h, fill);
+        rect(x, y, x + w, y + 1, BORDER);
+        rect(x, y + h - 1, x + w, y + h, PANEL_SHADOW);
+        rect(x, y, x + 1, y + h, BORDER);
+        rect(x + w - 1, y, x + w, y + h, PANEL_SHADOW);
+        if (w > 4 && h > 4) {
+            rect(x + 1, y + 1, x + w - 1, y + 2, PANEL_INNER_HI);
+            rect(x + 1, y + 1, x + 2, y + h - 1, PANEL_INNER_HI);
+            rect(x + 1, y + h - 2, x + w - 1, y + h - 1, PANEL_INNER_LO);
+            rect(x + w - 2, y + 1, x + w - 1, y + h - 1, PANEL_INNER_LO);
+        }
+    }
+
+    public static void rail(int x, int y, int w, int h) {
+        panel(x, y, w, h, BG);
+    }
+
+    public static void header(int x, int y, int w, int h) {
+        for (int row = 0; row < h; row++) {
+            float t = h <= 1 ? 0.0F : (float) row / (h - 1);
+            rect(x, y + row, x + w, y + row + 1, blend(HEADER_TOP, HEADER_BOT, t));
+        }
+        rect(x, y, x + w, y + 1, HEADER_EDGE);
+        rect(x, y + h - 1, x + w, y + h, HEADER_LINE);
+        rect(x, y + h - 1, x + Math.min(w, 48), y + h, ACCENT);
+    }
+
+    public static void raised(int x, int y, int w, int h, int top, int bottom, int border) {
+        boolean rounded = w >= 4 && h >= 4;
+        for (int row = 0; row < h; row++) {
+            int inset = !rounded || row != 0 && row != h - 1 ? 0 : 1;
+            float t = h <= 1 ? 0.0F : (float) row / (h - 1);
+            rect(x + inset, y + row, x + w - inset, y + row + 1, blend(top, bottom, t));
+        }
+        int inset = rounded ? 1 : 0;
+        rect(x + inset, y, x + w - inset, y + 1, border);
+        rect(x + inset, y + h - 1, x + w - inset, y + h, RAISED_SHADOW);
+        rect(x, y + inset, x + 1, y + h - inset, border);
+        rect(x + w - 1, y + inset, x + w, y + h - inset, RAISED_SHADOW);
+        rect(x + 1, y + 1, x + w - 1, y + 2, lighten(top, 0.25F));
+    }
+
+    public static void inset(int x, int y, int w, int h) {
+        rect(x, y, x + w, y + h, INSET_BG);
+        rect(x, y, x + w, y + 1, SLOT_LO);
+        rect(x, y, x + 1, y + h, SLOT_LO);
+        rect(x, y + h - 1, x + w, y + h, SLOT_HI);
+        rect(x + w - 1, y, x + w, y + h, SLOT_HI);
+    }
+
+    public static void slot(int x, int y) {
+        rect(x, y, x + 18, y + 18, SLOT_BG);
+        rect(x, y, x + 18, y + 1, SLOT_LO);
+        rect(x, y, x + 1, y + 18, SLOT_LO);
+        rect(x, y + 17, x + 18, y + 18, SLOT_HI);
+        rect(x + 17, y, x + 18, y + 18, SLOT_HI);
+    }
+
+    public static void slotGrid(int x, int y, int cols, int rows) {
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < cols; col++) {
+                slot(x + col * 18, y + row * 18);
+            }
+        }
+    }
+
+    public static void slotLight(int x, int y) {
+        rect(x, y, x + 18, y + 18, SLOT_FACE);
+        rect(x, y, x + 18, y + 1, SLOT_EDGE_LO);
+        rect(x, y, x + 1, y + 18, SLOT_EDGE_LO);
+        rect(x, y + 17, x + 18, y + 18, SLOT_EDGE_HI);
+        rect(x + 17, y, x + 18, y + 18, SLOT_EDGE_HI);
+    }
+
+    public static void slotGridLight(int x, int y, int cols, int rows) {
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < cols; col++) {
+                slotLight(x + col * 18, y + row * 18);
+            }
+        }
+    }
+
+    public static void slotsAround(int x, int y, int cols, int rows) {
+        slotGridLight(x - 1, y - 1, cols, rows);
+    }
+
+    public static void textField(int x, int y, int w, int h, boolean focused) {
+        rect(x, y, x + w, y + h, LIGHT_BG);
+        rect(x, y, x + w, y + 1, LIGHT_LO);
+        rect(x, y, x + 1, y + h, LIGHT_LO);
+        rect(x, y + h - 1, x + w, y + h, LIGHT_HI);
+        rect(x + w - 1, y, x + w, y + h, LIGHT_HI);
+        if (focused) {
+            rect(x, y, x + w, y + 1, ACCENT);
+            rect(x, y + h - 1, x + w, y + h, ACCENT);
+            rect(x, y, x + 1, y + h, ACCENT);
+            rect(x + w - 1, y, x + w, y + h, ACCENT);
+        }
+    }
+
+    public static void denyMark(int x, int y) {
+        rect(x, y, x + 18, y + 1, BAD);
+        rect(x, y + 17, x + 18, y + 18, BAD);
+        rect(x, y, x + 1, y + 18, BAD);
+        rect(x + 17, y, x + 18, y + 18, BAD);
+        for (int i = 0; i < 14; i++) {
+            rect(x + 2 + i, y + 15 - i, x + 4 + i, y + 17 - i, BAD & 0xffffff | 0xc0000000);
+        }
+    }
+
+    public static String num(long value) {
+        return String.format(java.util.Locale.ROOT, "%,d", Long.valueOf(value));
+    }
+
+    /** Shrinks a text down to three quarters before it is cut, as the original does. */
+    public static void fitted(FontRenderer font, String text, int x, int y, int maxWidth, int color) {
+        int width = font.getStringWidth(text);
+        if (width <= maxWidth) {
+            font.drawString(text, x, y, color, false);
+            return;
+        }
+        float scale = Math.max(0.75F, (float) maxWidth / width);
+        GL11.glPushMatrix();
+        GL11.glTranslatef(x, y + (1.0F - scale) * 4.0F, 0.0F);
+        GL11.glScalef(scale, scale, 1.0F);
+        clipped(font, text, 0, 0, (int) (maxWidth / scale), color);
+        GL11.glPopMatrix();
+    }
+
+    public static boolean clipped(FontRenderer font, String text, int x, int y, int width, int color) {
+        if (text == null) {
+            return false;
+        }
+        if (font.getStringWidth(text) <= width) {
+            font.drawString(text, x, y, color);
+            return false;
+        }
+        String cut = font.trimStringToWidth(text, Math.max(0, width - font.getStringWidth(".")));
+        font.drawString(cut + ".", x, y, color);
+        return true;
+    }
+
+    public static boolean hasGlyph(String glyph) {
+        return glyph != null && GLYPHS.containsKey(glyph);
+    }
+
+    public static void glyph(String glyph, int x, int y, int w, int h, int color) {
+        String[] rows = GLYPHS.get(glyph);
+        if (rows == null || rows.length == 0) {
+            return;
+        }
+        int startX = x + (w - rows[0].length()) / 2;
+        int startY = y + (h - rows.length) / 2;
+        for (int row = 0; row < rows.length; row++) {
+            String line = rows[row];
+            for (int col = 0; col < line.length(); col++) {
+                if (line.charAt(col) == '#') {
+                    rect(startX + col, startY + row, startX + col + 1, startY + row + 1, color);
+                }
+            }
+        }
+    }
+
+    public static int blend(int a, int b, float t) {
+        int result = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+            int ca = a >> shift & 0xff;
+            int cb = b >> shift & 0xff;
+            result |= (int) (ca + (cb - ca) * t) << shift;
+        }
+        return result;
+    }
+
+    private static int lighten(int color, float amount) {
+        int result = color & 0xff000000;
+        for (int shift = 0; shift < 24; shift += 8) {
+            int c = color >> shift & 0xff;
+            result |= Math.min(255, (int) (c + (255 - c) * amount)) << shift;
+        }
+        return result;
+    }
+}

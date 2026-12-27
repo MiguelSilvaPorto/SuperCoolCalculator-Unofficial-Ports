@@ -1,0 +1,415 @@
+package io.github.miguelsilvaporto.sccport.terminal;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.Slot;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+
+/** Container of the storage terminal; owns the server side list snapshot and polling. */
+public final class ContainerTerminal extends Container {
+
+    public static final int GRID_COLUMNS = TerminalLayout.DEFAULT_COLUMNS;
+    public static final int GRID_ROWS = TerminalLayout.DEFAULT_ROWS;
+    public static final int VISIBLE_SLOTS = GRID_COLUMNS * GRID_ROWS;
+    public static final int WINDOW_WIDTH = TerminalLayout.windowWidth(GRID_COLUMNS);
+    public static final int WINDOW_HEIGHT = TerminalLayout.windowHeight(GRID_ROWS);
+    public static final int GRID_Y = TerminalLayout.GRID_Y;
+    public static final int PLAYER_MAIN_Y = TerminalLayout.playerMainY(GRID_ROWS);
+    public static final int PLAYER_HOTBAR_Y = TerminalLayout.playerHotbarY(GRID_ROWS);
+    public static final int SLOT_X = TerminalLayout.GRID_X;
+    public static final int SLOT_STEP = TerminalLayout.CELL;
+
+    /** At most two network checks per second while the screen is open. */
+    public static final long POLL_INTERVAL_TICKS = 10L;
+
+    /** Shortest time between two full lists a client asks for. */
+    public static final long FULL_LIST_INTERVAL_TICKS = 20L;
+
+    private long nextFullListTime;
+    private boolean fullListWanted;
+
+    private final EntityPlayer player;
+    private final World world;
+    private final int x;
+    private final int y;
+    private final int z;
+    private final boolean serverSide;
+    private final PlayerMainInventory playerMain;
+    private final TerminalDeltaTracker tracker = new TerminalDeltaTracker();
+    private final Set<ItemKey> unencodable = new HashSet<ItemKey>();
+
+    private boolean lastHasNetwork;
+    private boolean lastLimitReached;
+    private boolean initialized;
+    private long lastPollWorldTime;
+    private int columns = TerminalLayout.DEFAULT_COLUMNS;
+    private int rows = TerminalLayout.DEFAULT_ROWS;
+    private boolean layoutSent;
+
+    public ContainerTerminal(EntityPlayer player, World world, int x, int y, int z, boolean serverSide) {
+        if (player == null) {
+            throw new IllegalArgumentException("player");
+        }
+        this.player = player;
+        this.world = world;
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.serverSide = serverSide;
+        this.playerMain = new PlayerMainInventory(player.inventory);
+        if (serverSide) {
+            int[] saved = TerminalPlayerData.readLayout(playerData(player));
+            this.columns = TerminalLayout.clampColumns(saved[0]);
+            this.rows = TerminalLayout.clampRows(saved[1]);
+        }
+        addPlayerSlots(player.inventory);
+    }
+
+    public ContainerTerminal(EntityPlayer player, int x, int y, int z) {
+        this(player, null, x, y, z, false);
+    }
+
+    private void addPlayerSlots(InventoryPlayer inventory) {
+        int slotX = TerminalLayout.inventoryX(columns);
+        int mainY = TerminalLayout.playerMainY(rows);
+        int hotbarY = TerminalLayout.playerHotbarY(rows);
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlotToContainer(
+                    new Slot(inventory, col + row * 9 + 9, slotX + col * SLOT_STEP, mainY + row * SLOT_STEP));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            addSlotToContainer(new Slot(inventory, col, slotX + col * SLOT_STEP, hotbarY));
+        }
+    }
+
+    private void layoutPlayerSlots() {
+        int slotX = TerminalLayout.inventoryX(columns);
+        int mainY = TerminalLayout.playerMainY(rows);
+        int hotbarY = TerminalLayout.playerHotbarY(rows);
+        for (int i = 0; i < inventorySlots.size(); i++) {
+            Slot slot = inventorySlots.get(i);
+            if (i < 27) {
+                slot.xDisplayPosition = slotX + (i % 9) * SLOT_STEP;
+                slot.yDisplayPosition = mainY + (i / 9) * SLOT_STEP;
+            } else if (i < 36) {
+                slot.xDisplayPosition = slotX + (i - 27) * SLOT_STEP;
+                slot.yDisplayPosition = hotbarY;
+            }
+        }
+    }
+
+    public int getColumns() {
+        return columns;
+    }
+
+    public int getRows() {
+        return rows;
+    }
+
+    public int getWindowWidth() {
+        return TerminalLayout.windowWidth(columns);
+    }
+
+    public int getWindowHeight() {
+        return TerminalLayout.windowHeight(rows);
+    }
+
+    public int getInventoryX() {
+        return TerminalLayout.inventoryX(columns);
+    }
+
+    public int getPlayerMainY() {
+        return TerminalLayout.playerMainY(rows);
+    }
+
+    public int getPlayerHotbarY() {
+        return TerminalLayout.playerHotbarY(rows);
+    }
+
+    /** Changes the client container's slot positions and window size. */
+    public void applyLayout(int columns, int rows) {
+        this.columns = TerminalLayout.clampColumns(columns);
+        this.rows = TerminalLayout.clampRows(rows);
+        layoutPlayerSlots();
+    }
+
+    /** Server side layout change requested by the client: clamps, persists and echoes back. */
+    public void applyLayoutFromClient(int requestedColumns, int requestedRows) {
+        applyLayout(requestedColumns, requestedRows);
+        if (serverSide && player != null) {
+            TerminalPlayerData.writeLayout(playerData(player), columns, rows);
+            sendLayoutSync();
+        }
+    }
+
+    public void sendLayoutSync() {
+        if (!serverSide || !(player instanceof EntityPlayerMP)) {
+            return;
+        }
+        layoutSent = true;
+        SccPort.network.sendTo(new TerminalLayoutSyncMessage(x, y, z, columns, rows), (EntityPlayerMP) player);
+    }
+
+    private static NBTTagCompound playerData(EntityPlayer player) {
+        if (player == null) {
+            return null;
+        }
+        try {
+            return player.getEntityData();
+        } catch (Throwable ignored) {
+            // A fake player without persistent data still gets the layout for this session.
+            return null;
+        }
+    }
+
+    @Override
+    public boolean canInteractWith(EntityPlayer p) {
+        if (!serverSide) {
+            return true;
+        }
+        if (p != player || world == null || p.worldObj != world) {
+            return false;
+        }
+        if (!(world.getTileEntity(x, y, z) instanceof TileEntityStorageTerminal)) {
+            return false;
+        }
+        return p.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) <= 64.0D;
+    }
+
+    @Override
+    public ItemStack slotClick(int slotId, int clickedButton, int mode, EntityPlayer p) {
+        if (serverSide) {
+            if (p != player || !canInteractWith(p)) {
+                return null;
+            }
+            if (mode < 0 || mode > 6) {
+                return null;
+            }
+            if (slotId < -999 || slotId >= inventorySlots.size()) {
+                return null;
+            }
+            if (slotId < 0 && slotId != -999 && slotId != -1) {
+                return null;
+            }
+            if (mode == 2 && (slotId < 0 || clickedButton < 0 || clickedButton > 8)) {
+                return null;
+            }
+            if (mode == 5) {
+                if (slotId != -999 && slotId < 0) {
+                    return null;
+                }
+                if (slotId == -999 && (clickedButton & 3) == 1) {
+                    return null;
+                }
+            }
+        }
+        return super.slotClick(slotId, clickedButton, mode, p);
+    }
+
+    @Override
+    public ItemStack transferStackInSlot(EntityPlayer p, int index) {
+        // Shift-clicks on the terminal screen use TerminalClickMessage. Vanilla transfer packets do nothing.
+        return null;
+    }
+
+    @Override
+    public void detectAndSendChanges() {
+        super.detectAndSendChanges();
+        if (!serverSide || world == null || world.isRemote) {
+            return;
+        }
+        if (!layoutSent || world.getTotalWorldTime() % 100L == 0L) {
+            sendLayoutSync();
+        }
+        long now = world.getTotalWorldTime();
+        if (!initialized) {
+            initialized = true;
+            lastPollWorldTime = now;
+            syncFrom(NetworkCache.view(world, x, y, z), true);
+        } else if (fullListWanted && now >= nextFullListTime) {
+            sendFullList();
+        } else if (now - lastPollWorldTime >= POLL_INTERVAL_TICKS) {
+            lastPollWorldTime = now;
+            syncFrom(NetworkCache.view(world, x, y, z), false);
+        }
+    }
+
+    /** Called by the click handler after it already searched the network and applied a click. */
+    public void onNetworkChanged(NetworkView network) {
+        if (!serverSide || world == null) {
+            return;
+        }
+        initialized = true;
+        lastPollWorldTime = world.getTotalWorldTime();
+        syncFrom(network, false);
+    }
+
+    /** Forces a compressed full list, e.g. because the client noticed a gap. */
+    public void sendFullList() {
+        if (!serverSide || world == null || world.isRemote) {
+            return;
+        }
+        long now = world.getTotalWorldTime();
+        if (now < nextFullListTime) {
+            // A client may ask as often as it likes; the full list goes out at most once a second.
+            fullListWanted = true;
+            return;
+        }
+        nextFullListTime = now + FULL_LIST_INTERVAL_TICKS;
+        fullListWanted = false;
+        initialized = true;
+        lastPollWorldTime = now;
+        syncFrom(NetworkCache.view(world, x, y, z), true);
+    }
+
+    private void syncFrom(NetworkView network, boolean forceFull) {
+        if (!(player instanceof EntityPlayerMP)) {
+            return;
+        }
+        Map<ItemKey, Long> current = network.list();
+        for (ItemKey key : unencodable) {
+            current.remove(key);
+        }
+        boolean hasNetwork = !network.storages()
+            .isEmpty();
+        boolean limitReached = network.truncated();
+        boolean flagsChanged = hasNetwork != lastHasNetwork || limitReached != lastLimitReached;
+        if (tracker.isStarted() && !forceFull && !flagsChanged && tracker.matches(current)) {
+            return;
+        }
+        TerminalDeltaTracker.Update update = tracker.next(current, forceFull || flagsChanged);
+        if (update.getKind() == TerminalDeltaTracker.Kind.NONE) {
+            lastHasNetwork = hasNetwork;
+            lastLimitReached = limitReached;
+            return;
+        }
+        if (update.getKind() == TerminalDeltaTracker.Kind.FULL) {
+            Map<ItemKey, Long> full = update.getEntries();
+            sendFull(update.getVersion(), full, hasNetwork, limitReached);
+            return;
+        }
+        Map<ItemKey, Long> changes = update.getEntries();
+        if (changes.size() > Math.max(
+            64,
+            tracker.snapshot()
+                .size() / 2)) {
+            sendFull(update.getVersion(), tracker.snapshot(), hasNetwork, limitReached);
+            return;
+        }
+        TerminalItemCodec.EncodeResult encoded = TerminalItemCodec
+            .encodeResult(changes, TerminalItemCodec.REGISTRY, true, unencodable);
+        logEncodingFailures(encoded);
+        excludeFailed(encoded);
+        lastHasNetwork = hasNetwork;
+        lastLimitReached = limitReached;
+        if (encoded.getData().length > TerminalDeltaMessage.MAX_DATA_BYTES) {
+            sendFull(update.getVersion(), tracker.snapshot(), hasNetwork, limitReached);
+            return;
+        }
+        SccPort.network.sendTo(
+            new TerminalDeltaMessage(
+                x,
+                y,
+                z,
+                update.getBaseVersion(),
+                update.getVersion(),
+                hasNetwork,
+                limitReached,
+                encoded.getData()),
+            (EntityPlayerMP) player);
+    }
+
+    private void sendFull(int version, Map<ItemKey, Long> items, boolean hasNetwork, boolean limitReached) {
+        TerminalItemCodec.EncodeResult encoded = TerminalItemCodec
+            .encodeResult(items, TerminalItemCodec.REGISTRY, false, unencodable);
+        logEncodingFailures(encoded);
+        excludeFailed(encoded);
+        lastHasNetwork = hasNetwork;
+        lastLimitReached = limitReached;
+        byte[] compressed;
+        try {
+            compressed = TerminalItemCodec.compress(encoded.getData());
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not compress terminal item list", e);
+            return;
+        }
+        List<byte[]> chunks = TerminalItemCodec.split(compressed, TerminalItemCodec.MAX_CHUNK_BYTES);
+        EntityPlayerMP playerMP = (EntityPlayerMP) player;
+        for (int i = 0; i < chunks.size(); i++) {
+            SccPort.network.sendTo(
+                new TerminalListMessage(x, y, z, version, i, chunks.size(), hasNetwork, limitReached, chunks.get(i)),
+                playerMP);
+        }
+    }
+
+    private void logEncodingFailures(TerminalItemCodec.EncodeResult encoded) {
+        for (TerminalItemCodec.FailedEntry failure : encoded.getFailures()) {
+            ItemKey key = failure.getKey();
+            String name = key.getItem() == null ? "?"
+                : String.valueOf(Item.itemRegistry.getNameForObject(key.getItem()));
+            SccPort.LOG.warn(
+                "Leaving out terminal item that cannot be encoded: {} meta {} ({})",
+                name,
+                Integer.valueOf(key.getDamage()),
+                failure.getError()
+                    .toString());
+        }
+    }
+
+    private void excludeFailed(TerminalItemCodec.EncodeResult encoded) {
+        if (encoded.getFailures()
+            .isEmpty()) {
+            return;
+        }
+        Set<ItemKey> failed = new HashSet<ItemKey>();
+        for (TerminalItemCodec.FailedEntry failure : encoded.getFailures()) {
+            failed.add(failure.getKey());
+        }
+        tracker.exclude(failed);
+    }
+
+    public boolean isServerSide() {
+        return serverSide;
+    }
+
+    public World getWorld() {
+        return world;
+    }
+
+    public int getX() {
+        return x;
+    }
+
+    public int getY() {
+        return y;
+    }
+
+    public int getZ() {
+        return z;
+    }
+
+    public PlayerMainInventory getPlayerMainInventory() {
+        return playerMain;
+    }
+}

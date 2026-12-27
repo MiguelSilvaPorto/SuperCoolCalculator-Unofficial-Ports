@@ -1,0 +1,4 @@
+scc.gui.window.size=Drag to resize  (GUI scale %s of %s)
+scc.gui.terminal.bar.scale=Window scale
+scc.gui.terminal.bar.scale.auto=As set
+scc.gui.terminal.bar.scale.tip=Steps through the GUI scale this terminal uses while it is open - the same as Ctrl + dragging the corner grip
