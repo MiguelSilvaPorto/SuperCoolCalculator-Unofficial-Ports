@@ -53,6 +53,7 @@ public final class Gear {
         ModuleEvents modules = new ModuleEvents();
         TimeStop timeStop = new TimeStop();
         ShieldEvents shield = new ShieldEvents();
+        GearWirelessEvents wireless = new GearWirelessEvents();
         MinecraftForge.EVENT_BUS.register(events);
         MinecraftForge.EVENT_BUS.register(exo);
         MinecraftForge.EVENT_BUS.register(modules);
@@ -67,6 +68,9 @@ public final class Gear {
         FMLCommonHandler.instance()
             .bus()
             .register(modules);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(wireless);
         GearNetwork.init();
         if (SccPort.instance != null) {
             EntityRegistry.registerModEntity(StarArrowEntity.class, "star_arrow", 0, SccPort.instance, 64, 1, true);
