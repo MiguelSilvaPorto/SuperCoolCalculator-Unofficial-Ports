@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -58,11 +59,49 @@ public final class OrderServer {
 
     private static final OrderRateLimit PLAN_LIMIT = new OrderRateLimit();
     private static final OrderRequestQueue REQUESTS = new OrderRequestQueue();
+    private static final OrderPlanTracker PLAN_TRACKER = new OrderPlanTracker();
     private static final AtomicLong EPOCH = new AtomicLong();
     private static volatile OrderWorker worker;
     private static final Map<EntityPlayerMP, Boolean> OPENED = new WeakHashMap<EntityPlayerMP, Boolean>();
     private static final Set<EntityPlayerMP> WAITING = Collections
         .newSetFromMap(new WeakHashMap<EntityPlayerMP, Boolean>());
+    private static final Map<EntityPlayerMP, PlanSignature> LAST_PLAN = new WeakHashMap<EntityPlayerMP, PlanSignature>();
+    private static final Map<EntityPlayerMP, Long> LAST_PLAN_TICK = new WeakHashMap<EntityPlayerMP, Long>();
+
+    private static final class PlanSignature {
+
+        final int x;
+        final int y;
+        final int z;
+        final ItemKey target;
+
+        PlanSignature(int x, int y, int z, ItemKey target) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.target = target;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof PlanSignature)) {
+                return false;
+            }
+            PlanSignature other = (PlanSignature) obj;
+            return x == other.x && y == other.y && z == other.z && target.equals(other.target);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = 31 * x + y;
+            result = 31 * result + z;
+            return 31 * result + target.hashCode();
+        }
+    }
+
     private static final CraftableSync CRAFTABLE_SYNC = new CraftableSync();
     private static RecipeCache craftableCache;
     private static CraftableSync.Payload craftablePayload;
@@ -97,9 +136,12 @@ public final class OrderServer {
             old = worker;
             worker = null;
             REQUESTS.clear();
+            PLAN_TRACKER.clear();
             PLAN_LIMIT.clear();
             OPENED.clear();
             WAITING.clear();
+            LAST_PLAN.clear();
+            LAST_PLAN_TICK.clear();
             CRAFTABLE_SYNC.clear();
             craftableCache = null;
             craftablePayload = null;
@@ -330,10 +372,20 @@ public final class OrderServer {
         int amount = message.getAmount();
         int nonce = message.getNonce();
         long now = player.worldObj == null ? 0L : player.worldObj.getTotalWorldTime();
-        if (!PLAN_LIMIT.allow(player, now)) {
+        PlanSignature signature = new PlanSignature(message.getX(), message.getY(), message.getZ(), targetKey);
+        PlanSignature last = LAST_PLAN.get(player);
+        Long lastTick = LAST_PLAN_TICK.get(player);
+        boolean revision = last != null && last.equals(signature)
+            && lastTick != null
+            && now >= lastTick.longValue()
+            && now - lastTick.longValue() < OrderLimits.PLAN_WINDOW_TICKS;
+        OrderPlanTracker.Search running = PLAN_TRACKER.current(player);
+        if (!revision && running == null && !PLAN_LIMIT.allow(player, now)) {
             sendPlan(player, encodeBoundedOrFallback(OrderPlanData.busy(nonce, targetKey, amount)));
             return;
         }
+        LAST_PLAN.put(player, signature);
+        LAST_PLAN_TICK.put(player, Long.valueOf(now));
         RecipePreparer preparer = RecipePreparer.current();
         String stateKey = OrderKeys.stateKey(preparer);
         if (stateKey != null || preparer == null) {
@@ -366,44 +418,67 @@ public final class OrderServer {
         final Set<ItemKey> machineTools = machines.heldTools();
         final boolean maxRequest = message.isMaxRequest();
         final long epoch = EPOCH.get();
+        final OrderPlanTracker.Search search = PLAN_TRACKER
+            .begin(player, message.getX(), message.getY(), message.getZ());
         worker().submit(new OrderWorker.Job<byte[]>() {
 
             @Override
             public byte[] run() {
+                search.lock.lock();
                 try {
-                    OrderPlanData answer;
-                    if (maxRequest) {
-                        OrderMaxPlanner.Result max = OrderMaxPlanner
-                            .evaluate(planTarget, liveStock, preparer, liveFluids, FluidOption.AUTO);
-                        answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
-                    } else {
-                        answer = OrderPlanning.planAnswer(
-                            nonce,
-                            planTarget,
-                            amount,
-                            liveStock,
-                            source,
-                            liveFluids,
-                            FluidOption.AUTO,
-                            seedStock,
-                            machineTools);
+                    if (search.isCancelled() || !PLAN_TRACKER.isCurrent(search)) {
+                        return null;
                     }
-                    return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
-                        .getData();
-                } catch (Throwable e) {
-                    SccPort.LOG.warn("Order plan failed", e);
-                    OrderPlanData answer = maxRequest
-                        ? OrderPlanData.maxAnswer(nonce, targetKey, 0, OrderKeys.REASON_FAILED)
-                        : OrderPlanData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
-                    return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
-                        .getData();
+                    try {
+                        OrderPlanData answer;
+                        if (maxRequest) {
+                            OrderMaxPlanner.Result max = OrderMaxPlanner.evaluate(
+                                planTarget,
+                                liveStock,
+                                preparer,
+                                liveFluids,
+                                FluidOption.AUTO,
+                                search::isCancelled);
+                            answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
+                        } else {
+                            answer = OrderPlanning.planAnswer(
+                                nonce,
+                                planTarget,
+                                amount,
+                                liveStock,
+                                source,
+                                liveFluids,
+                                FluidOption.AUTO,
+                                seedStock,
+                                machineTools,
+                                search::isCancelled);
+                        }
+                        return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
+                            .getData();
+                    } catch (CancellationException cancelled) {
+                        return null;
+                    } catch (Throwable e) {
+                        if (search.isCancelled()) {
+                            return null;
+                        }
+                        SccPort.LOG.warn("Order plan failed", e);
+                        OrderPlanData answer = maxRequest
+                            ? OrderPlanData.maxAnswer(nonce, targetKey, 0, OrderKeys.REASON_FAILED)
+                            : OrderPlanData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
+                        return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
+                            .getData();
+                    }
+                } finally {
+                    search.lock.unlock();
                 }
             }
         }, new OrderWorker.Done<byte[]>() {
 
             @Override
             public void done(byte[] result, Throwable error) {
-                if (EPOCH.get() != epoch || !isOnline(player)) {
+                boolean current = PLAN_TRACKER.isCurrent(search);
+                PLAN_TRACKER.finish(search);
+                if (EPOCH.get() != epoch || !current || !isOnline(player)) {
                     return;
                 }
                 byte[] data = result;

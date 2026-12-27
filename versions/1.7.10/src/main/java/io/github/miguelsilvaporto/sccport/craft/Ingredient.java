@@ -36,6 +36,11 @@ public final class Ingredient {
         return new Ingredient(accepted);
     }
 
+    /** Read-only view for trusted planner code; callers must not mutate the stacks. */
+    List<ItemStack> accepted() {
+        return accepted;
+    }
+
     /** Returns copies of every accepted item stack. */
     public List<ItemStack> getAccepted() {
         List<ItemStack> copies = new ArrayList<ItemStack>(accepted.size());

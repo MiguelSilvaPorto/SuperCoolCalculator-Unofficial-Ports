@@ -190,6 +190,55 @@ class OrderDialogModelTest {
     }
 
     @Test
+    void twentyQuickAmountChangesSendOnlyTheLatestPlanAndShowCheckingUntilItArrives() {
+        Recorder actions = new Recorder();
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 0L, 1000L, 427, 240);
+        model.tick(1250L);
+        model.onPlan(possible(key, 1, actions.lastNonce));
+        assertNotNull(model.getPlan(), "the first amount has a visible plan");
+        actions.calls.clear();
+        for (int value = 2; value <= 21; value++) {
+            model.paste(String.valueOf(value));
+            assertTrue(model.isWaitingForPlan(), "editing clears the old plan and shows checking ...");
+            assertNull(model.getPlan());
+        }
+        model.tick(1000L);
+        assertTrue(actions.calls.isEmpty(), "still inside the preview delay");
+        model.tick(1249L);
+        assertTrue(actions.calls.isEmpty());
+        model.tick(1250L);
+        assertEquals(single("plan"), actions.calls);
+        assertEquals(21, actions.lastAmount);
+        int nonce = actions.lastNonce;
+        // An old answer that is still travelling must never become the plan of the new amount.
+        model.onPlan(possible(key, 2, nonce - 1));
+        assertNull(model.getPlan());
+        assertTrue(model.isWaitingForPlan());
+        model.onPlan(possible(key, 21, nonce));
+        assertNotNull(model.getPlan());
+        assertEquals(21, model.previewAmount());
+        assertEquals(
+            21,
+            model.getPlan()
+                .getAmount());
+        assertFalse(model.isWaitingForPlan());
+    }
+
+    @Test
+    void staleMaxAnswerAfterEditingIsIgnored() {
+        Recorder actions = new Recorder();
+        OrderDialogModel model = new OrderDialogModel(actions);
+        model.open(key, 0L, 1000L, 427, 240);
+        model.pressButton("max");
+        int maxNonce = actions.lastNonce;
+        model.typeChar('7');
+        model.onPlan(OrderPlanData.maxAnswer(maxNonce, key, 64, null));
+        assertEquals("7", model.getAmountText(), "the old max answer must not replace the edited amount");
+        assertNull(model.getMaxErrorKey());
+    }
+
+    @Test
     void keyboardAmountEntryAndWheelStepsFollowTheOriginal() {
         Recorder actions = new Recorder();
         OrderDialogModel model = new OrderDialogModel(actions);

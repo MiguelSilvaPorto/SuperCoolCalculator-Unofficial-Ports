@@ -182,9 +182,11 @@ class CraftPlannerTest {
         assertFalse(missing.isPossible());
         assertCount(missing.getMissingItems(), stack(impossible, 1), 1L);
         assertEquals(0L, count(missing.getMissingItems(), stack(rarer, 1)));
-        assertTrue(
+        assertEquals(
+            1,
             missing.getSteps()
-                .isEmpty());
+                .size(),
+            "the missing plan keeps the step it planned");
     }
 
     @Test
@@ -245,14 +247,15 @@ class CraftPlannerTest {
 
         CraftPlan noStockBlock = CraftPlanner.plan(stack(block, 1), 1L, stock(), source);
         assertFalse(noStockBlock.isPossible());
-        assertCount(noStockBlock.getMissingItems(), stack(ingot, 1), 9L);
+        assertCount(noStockBlock.getMissingItems(), stack(block, 1), 1L);
         assertTrue(
             noStockBlock.getSteps()
-                .isEmpty());
+                .isEmpty(),
+            "a loop-only recipe is not a step");
 
         CraftPlan noStockIngot = CraftPlanner.plan(stack(ingot, 9), 1L, stock(), source);
         assertFalse(noStockIngot.isPossible());
-        assertCount(noStockIngot.getMissingItems(), stack(block, 1), 1L);
+        assertCount(noStockIngot.getMissingItems(), stack(ingot, 1), 1L);
 
         CraftPlan stockBlockTooFew = CraftPlanner.plan(stack(block, 1), 2L, stock(stack(block, 1)), source);
         assertFalse(stockBlockTooFew.isPossible());
@@ -347,9 +350,16 @@ class CraftPlannerTest {
             2,
             plan.getMissingItems()
                 .size());
-        assertTrue(
+        assertEquals(
+            1,
             plan.getSteps()
-                .isEmpty());
+                .size());
+        assertEquals(
+            1L,
+            plan.getSteps()
+                .get(0)
+                .getTimes());
+        assertCount(plan.getItemsTaken(), stack(a, 1), 1L);
     }
 
     @Test
@@ -371,9 +381,11 @@ class CraftPlannerTest {
             1,
             plan.getMissingItems()
                 .size());
-        assertTrue(
+        assertEquals(
+            2,
             plan.getSteps()
-                .isEmpty());
+                .size(),
+            "planks and sticks steps are kept for the missing logs");
 
         CraftPlan partial = CraftPlanner.plan(stack(stick, 1), 10L, stock(stack(log, 1)), source);
         assertFalse(partial.isPossible());
@@ -506,7 +518,7 @@ class CraftPlannerTest {
     }
 
     @Test
-    void aSearchThatIsTooLargeStillTellsWhatIsMissing() {
+    void aSearchThatIsTooLargeReportsTheLimitInsteadOfMissingMaterials() {
         TestRecipeSource source = new TestRecipeSource();
         Item flint = TestItems.item();
         Item[] level = new Item[30];
@@ -525,11 +537,12 @@ class CraftPlannerTest {
 
         CraftPlan plan = CraftPlanner.plan(stack(chest, 1), 1, stock(), source);
         assertFalse(plan.isPossible());
-        assertFalse(plan.isLimitReached());
-        assertTrue(plan.hasMissing());
+        assertTrue(plan.isLimitReached(), "a limit is never reported as missing materials");
+        assertTrue(plan.getProblem() == PlanProblem.VISITED_LIMIT || plan.getProblem() == PlanProblem.DEPTH_LIMIT);
+        assertFalse(plan.hasMissing());
         assertTrue(
-            plan.getMissingItems()
-                .containsKey(ItemKey.of(stack(flint, 1))));
+            plan.getSteps()
+                .isEmpty());
     }
 
     @Test
@@ -594,8 +607,9 @@ class CraftPlannerTest {
         }
         CraftPlan plan = CraftPlanner.plan(stack(items[0], 1), 1L, stock(), source);
         assertFalse(plan.isPossible());
-        assertTrue(plan.hasMissing());
-        assertFalse(plan.isLimitReached());
+        assertFalse(plan.hasMissing(), "a depth limit is reported as a limit");
+        assertTrue(plan.isLimitReached());
+        assertEquals(PlanProblem.DEPTH_LIMIT, plan.getProblem());
         assertTrue(
             plan.getSteps()
                 .isEmpty());

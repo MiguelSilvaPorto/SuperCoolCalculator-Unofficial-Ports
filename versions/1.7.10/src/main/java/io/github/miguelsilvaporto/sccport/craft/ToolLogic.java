@@ -96,7 +96,7 @@ final class ToolLogic {
     }
 
     static boolean isToolStack(ItemStack stack) {
-        if (!isValid(stack) || isFilledFluidContainer(stack)) {
+        if (!isValid(stack) || isFilledFluidContainer(stack) || stack.getItem() instanceof IFluidContainerItem) {
             return false;
         }
         ItemStack original = copySingle(stack);
@@ -113,12 +113,35 @@ final class ToolLogic {
             return false;
         }
         // Compare against a snapshot: a container item may mutate the stack it receives.
-        return !sameStack(original, result);
+        if (sameStack(original, result)) {
+            // A container that returns itself is a kept, reusable tool (electric tools,
+            // catalysts). Fluid containers were excluded above.
+            return true;
+        }
+        return true;
     }
 
+    /**
+     * Describes a concrete stack that is known to be held by a player or produced by a
+     * recipe. A container callback returning nothing is then a real one-use tool.
+     */
+    static ToolKind describeKnown(ItemStack template) {
+        return describe(template, true);
+    }
+
+    /**
+     * Describes an ingredient template. A template that only exists in a recipe and whose
+     * container callback returns nothing is not called a one-use tool: an oredict saw without
+     * material NBT is a placeholder, not something a player can hold or break.
+     */
     static ToolKind describe(ItemStack template) {
+        return describe(template, false);
+    }
+
+    private static ToolKind describe(ItemStack template, boolean trusted) {
         if (!isValid(template) || template.getItemDamage() == OreDictionary.WILDCARD_VALUE
-            || isFilledFluidContainer(template)) {
+            || isFilledFluidContainer(template)
+            || template.getItem() instanceof IFluidContainerItem) {
             return null;
         }
         ItemStack original = copySingle(template);
@@ -129,18 +152,23 @@ final class ToolLogic {
         }
         ItemStack result = item.getContainerItem(probe);
         if (!isValid(result)) {
-            return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.ONE_USE, template);
+            if (!trusted) {
+                return null;
+            }
+            return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.ONE_USE, original);
         }
         if (result.getItem() != item) {
             return null;
         }
         if (sameStack(original, result)) {
-            return null;
+            // Reusable kept tool: its container call reports no wear (for example an electric
+            // tool whose charge is not part of the crafting callback).
+            return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.REUSABLE, original);
         }
         if (result.getItemDamage() != original.getItemDamage()) {
-            return new ToolKind(item, -1, ToolKind.WearMode.DAMAGE_WEAR, template);
+            return new ToolKind(item, -1, ToolKind.WearMode.DAMAGE_WEAR, original);
         }
-        return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.NBT_WEAR, template);
+        return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.NBT_WEAR, original);
     }
 
     static boolean compatible(ToolKind kind, ItemStack stack) {
@@ -155,6 +183,7 @@ final class ToolLogic {
                 return true;
             case NBT_WEAR:
             case ONE_USE:
+            case REUSABLE:
                 return stack.getItemDamage() == kind.getTypeDamage();
             default:
                 return false;
@@ -174,6 +203,9 @@ final class ToolLogic {
         if (!isValid(current) || current.getItem() != kind.getItem()) {
             return null;
         }
+        if (kind.getMode() == ToolKind.WearMode.REUSABLE) {
+            return copySingle(current);
+        }
         ItemStack next = containerItem(current);
         if (next == null || next.getItem() != kind.getItem()) {
             return null;
@@ -186,6 +218,12 @@ final class ToolLogic {
      * or -1 when the wear cannot be compared within the probe limit.
      */
     static long remainingUses(ItemStack stack, ToolKind kind) {
+        if (kind == null) {
+            return -1L;
+        }
+        if (kind.getMode() == ToolKind.WearMode.REUSABLE) {
+            return Long.MAX_VALUE;
+        }
         ItemStack current = copySingle(stack);
         for (long uses = 1; uses <= MAX_WEAR_COMPARE_USES; uses++) {
             ItemStack next = useTool(current, kind);

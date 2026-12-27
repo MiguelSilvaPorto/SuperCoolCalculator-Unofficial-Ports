@@ -50,12 +50,13 @@ class CraftRandomTest {
                     missingFluidPlans++;
                 }
                 assertFalse(plan.isPossible());
-                assertTrue(
-                    plan.getSteps()
-                        .isEmpty(),
-                    "impossible plan has steps at case " + caseIndex);
                 if (plan.getProblem() == PlanProblem.NONE) {
                     assertTrue(plan.hasMissing(), "impossible without missing or problem at case " + caseIndex);
+                } else {
+                    assertTrue(
+                        plan.getSteps()
+                            .isEmpty(),
+                        "a limit plan has no partial steps at case " + caseIndex);
                 }
                 TestInventory inventory = scenario.inventory();
                 Map<ItemKey, Long> beforeItems = contents(inventory);

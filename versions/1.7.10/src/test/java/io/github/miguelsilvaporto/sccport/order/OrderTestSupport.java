@@ -67,7 +67,10 @@ final class OrderTestSupport {
         private int nextFluid = 1;
 
         Item item() {
-            Item item = new Item().setMaxStackSize(64);
+            return register(new Item().setMaxStackSize(64));
+        }
+
+        Item register(Item item) {
             int id = nextItem++;
             ids.put(item, Integer.valueOf(id));
             items.put(Integer.valueOf(id), item);
@@ -228,6 +231,20 @@ final class OrderTestSupport {
         public List<CraftRecipe> recipesFor(ItemKey output) {
             List<CraftRecipe> list = recipes.get(output);
             return list == null ? Collections.<CraftRecipe>emptyList() : Collections.unmodifiableList(list);
+        }
+
+        @Override
+        public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+            List<CraftRecipe> result = new ArrayList<CraftRecipe>();
+            if (pattern == null || pattern.getItem() == null) {
+                return result;
+            }
+            for (ItemKey key : recipes.keySet()) {
+                if (RecipeSource.patternMatches(pattern, key)) {
+                    result.addAll(recipes.get(key));
+                }
+            }
+            return result;
         }
     }
 

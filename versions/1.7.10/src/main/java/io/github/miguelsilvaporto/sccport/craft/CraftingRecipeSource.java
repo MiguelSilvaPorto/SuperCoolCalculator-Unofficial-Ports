@@ -55,6 +55,16 @@ public final class CraftingRecipeSource implements RecipeSource {
         return cache().recipesFor(output);
     }
 
+    @Override
+    public List<CraftRecipe> recipesMatchingOutput(net.minecraft.item.ItemStack pattern) {
+        RecipeCache built = cache;
+        if (built == null) {
+            built = buildIndex();
+            cache = built;
+        }
+        return built.recipesMatchingOutput(pattern);
+    }
+
     private synchronized RecipeCache buildIndex() {
         if (cache != null) {
             return cache;

@@ -826,6 +826,15 @@ public final class RecipePreparer implements RecipeSource {
         return currentCache.recipesFor(output);
     }
 
+    @Override
+    public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+        RecipeCache currentCache = cache;
+        if (currentCache == null || state != State.READY) {
+            return Collections.emptyList();
+        }
+        return currentCache.recipesMatchingOutput(pattern);
+    }
+
     /** Waits for preparation; returns whether it became ready in time. Caller must keep ticking. */
     public boolean awaitReady(long timeoutMillis) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, timeoutMillis));

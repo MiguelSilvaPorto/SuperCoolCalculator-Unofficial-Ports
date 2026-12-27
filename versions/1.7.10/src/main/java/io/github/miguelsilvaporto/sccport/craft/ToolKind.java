@@ -12,7 +12,9 @@ public final class ToolKind {
         /** Wear is stored in NBT; the damage value is the tool type and part of the kind. */
         NBT_WEAR,
         /** The tool has only one use left and breaks on the next container request. */
-        ONE_USE
+        ONE_USE,
+        /** A kept tool that returns itself unchanged, such as an electric tool or a catalyst. */
+        REUSABLE
     }
 
     private final Item item;

@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
 
+import net.minecraft.item.ItemStack;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -500,6 +502,22 @@ public final class RecipeCache implements RecipeSource {
         }
         List<CraftRecipe> recipes = index.get(output);
         return recipes == null ? Collections.<CraftRecipe>emptyList() : recipes;
+    }
+
+    @Override
+    public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+        if (pattern == null || pattern.getItem() == null) {
+            return Collections.emptyList();
+        }
+        List<CraftRecipe> result = new ArrayList<CraftRecipe>();
+        for (Map.Entry<ItemKey, List<CraftRecipe>> entry : index.entrySet()) {
+            ItemKey key = entry.getKey();
+            if (!RecipeSource.patternMatches(pattern, key)) {
+                continue;
+            }
+            result.addAll(entry.getValue());
+        }
+        return result;
     }
 
     /** All item keys produced by at least one usable recipe. The view is immutable. */
