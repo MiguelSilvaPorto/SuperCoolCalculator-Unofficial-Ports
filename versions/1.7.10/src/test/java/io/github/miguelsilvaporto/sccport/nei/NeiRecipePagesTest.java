@@ -598,6 +598,10 @@ class NeiRecipePagesTest {
                 covered.add(id.substring(0, id.length() - "_dyeing".length()));
             }
         }
+        for (ForgeCrafting.Definition definition : io.github.miguelsilvaporto.sccport.gravity.GravityRecipes
+            .definitions(io.github.miguelsilvaporto.sccport.gravity.GravityRecipes.GameItems.dummy())) {
+            covered.add(definition.id());
+        }
         for (PartsRecipes.Definition definition : PartsRecipes.definitions()) {
             covered.add(definition.id());
         }

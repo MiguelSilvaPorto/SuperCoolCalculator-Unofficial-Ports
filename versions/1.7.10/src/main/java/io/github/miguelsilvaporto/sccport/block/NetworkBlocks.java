@@ -65,6 +65,7 @@ public final class NetworkBlocks {
             || block instanceof BlockCrafterSpire
             || block instanceof BlockSkyHarvester
             || block instanceof BlockStarQuarry
-            || block instanceof BlockStellarDistributor;
+            || block instanceof BlockStellarDistributor
+            || block instanceof io.github.miguelsilvaporto.sccport.gravity.BlockGravityLift;
     }
 }

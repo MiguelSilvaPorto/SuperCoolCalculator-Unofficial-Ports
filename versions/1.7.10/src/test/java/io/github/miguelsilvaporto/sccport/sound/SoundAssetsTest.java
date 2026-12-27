@@ -44,6 +44,7 @@ class SoundAssetsTest {
             "random.bow",
             "random.bowhit",
             "random.anvil_use",
+            "portal.trigger",
             "mob.endermen.portal",
             "mob.enderdragon.wings",
             "mob.irongolem.hit",

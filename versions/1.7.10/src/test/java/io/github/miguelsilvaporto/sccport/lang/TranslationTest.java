@@ -45,7 +45,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 class TranslationTest {
 
     private static final String[] EXPECTED_DOMAINS = { "scc_breaking/lang", "scc_crafters/lang", "scc_deco/lang",
-        "scc_forge/lang", "scc_order/lang", "scc_parts/lang", "scc_processing/lang", "scc_sky/lang",
+        "scc_forge/lang", "scc_gravity/lang", "scc_order/lang", "scc_parts/lang", "scc_processing/lang", "scc_sky/lang",
         "scc_terminals/lang", "scc_transfer/lang", "scc_unofficial/lang", "scc_unofficial/gear_lang",
         "scc_unofficial/terminal_fluid/lang", "scc_vault/lang", "scc_window/lang" };
 
