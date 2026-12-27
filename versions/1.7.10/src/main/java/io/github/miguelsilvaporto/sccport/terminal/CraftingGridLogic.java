@@ -11,7 +11,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
@@ -30,12 +33,72 @@ public final class CraftingGridLogic {
     public static final int BUTTON_RIGHT = 1;
     public static final int MAX_SHIFT_CRAFTS = 4096;
 
-    /** Seam for the recipe lookup: production uses {@link VanillaRecipeFinder}. */
+    /** Budget for the one-by-one fallback of a shift click in one server tick. */
+    public static final long SHIFT_CRAFT_BUDGET_NANOS = 2_000_000L;
+
+    /** Seam for the recipe lookup: production uses {@link VanillaCraftingRecipes}. */
     public interface RecipeFinder {
 
         /** Result for the 9 grid stacks, or null when there is no recipe. */
         ItemStack result(ItemStack[] grid);
+
+        /**
+         * Optional richer lookup that remembers the found recipe so a shift click does not scan
+         * the whole recipe list again. A finder that returns null keeps the legacy one-by-one loop.
+         */
+        default RecipeMatch match(ItemStack[] grid) {
+            return null;
+        }
     }
+
+    /** One recipe remembered for a grid; {@code matches} asks only that recipe. */
+    public interface RecipeMatch {
+
+        boolean matches(ItemStack[] grid);
+
+        ItemStack result(ItemStack[] grid);
+
+        /** True when the result is constant and the recipe is safe to apply in a batch. */
+        boolean repeatable();
+    }
+
+    /** Receives the crafting events of the grid without depending on a game or event bus. */
+    public interface CraftListener {
+
+        /** Called once per craft, before ingredients are consumed, with the live grid matrix. */
+        void crafted(ItemStack result, IInventory matrix);
+
+        /** Called when a container tool breaks on its last use. */
+        default void itemDestroyed(ItemStack stack) {}
+    }
+
+    /** The listener used outside a player's window (pure tests and internal calls). */
+    public static final CraftListener NO_LISTENER = new CraftListener() {
+
+        @Override
+        public void crafted(ItemStack result, IInventory matrix) {}
+
+        @Override
+        public void itemDestroyed(ItemStack stack) {}
+    };
+
+    private static final Container MATRIX_CONTAINER = new Container() {
+
+        @Override
+        public boolean canInteractWith(EntityPlayer player) {
+            return false;
+        }
+
+        @Override
+        public ItemStack transferStackInSlot(EntityPlayer player, int index) {
+            return null;
+        }
+
+        @Override
+        public void onCraftMatrixChanged(IInventory inventory) {
+            // The terminal owns the grid revision; an InventoryCrafting change is not a window refresh.
+        }
+    };
 
     private CraftingGridLogic() {}
 
@@ -56,6 +119,44 @@ public final class CraftingGridLogic {
         return Math.max(0, stack.getMaxStackSize());
     }
 
+    /** Builds a real InventoryCrafting from nine grid stacks, copying each stack once. */
+    static InventoryCrafting matrixOf(ItemStack[] grid) {
+        InventoryCrafting matrix = new InventoryCrafting(MATRIX_CONTAINER, 3, 3);
+        for (int i = 0; i < CraftingGridState.SLOTS; i++) {
+            ItemStack stack = grid == null || i >= grid.length ? null : normalize(grid[i]);
+            if (stack != null) {
+                matrix.setInventorySlotContents(i, stack.copy());
+            }
+        }
+        return matrix;
+    }
+
+    /** Nine live slot references of a matrix, without copying NBT. */
+    static ItemStack[] liveStacksOf(InventoryCrafting matrix) {
+        ItemStack[] stacks = new ItemStack[CraftingGridState.SLOTS];
+        for (int i = 0; i < stacks.length; i++) {
+            stacks[i] = normalize(matrix.getStackInSlot(i));
+        }
+        return stacks;
+    }
+
+    /** Nine copies of the matrix contents, used for recipe lookups that expect a snapshot. */
+    static ItemStack[] snapshotOf(InventoryCrafting matrix) {
+        ItemStack[] stacks = new ItemStack[CraftingGridState.SLOTS];
+        for (int i = 0; i < stacks.length; i++) {
+            ItemStack stack = normalize(matrix.getStackInSlot(i));
+            stacks[i] = stack == null ? null : stack.copy();
+        }
+        return stacks;
+    }
+
+    static void writeMatrixToState(CraftingGridState state, InventoryCrafting matrix) {
+        if (state == null || matrix == null) {
+            return;
+        }
+        state.replaceGrid(liveStacksOf(matrix));
+    }
+
     private static ItemStack addToPlayer(IInventory playerMain, ItemStack stack) {
         if (playerMain == null || stack == null) {
             return stack;
@@ -72,8 +173,8 @@ public final class CraftingGridLogic {
     }
 
     /** Puts a leftover into the player inventory, then the network, then any empty grid slot. */
-    private static void preserve(CraftingGridState state, IInventory playerMain, ItemStore network, ItemStack leftover,
-        List<ItemStack> homeless) {
+    private static void preserveMatrix(InventoryCrafting matrix, IInventory playerMain, ItemStore network,
+        ItemStack leftover, List<ItemStack> homeless) {
         ItemStack rest = normalize(leftover);
         if (rest == null) {
             return;
@@ -87,7 +188,7 @@ public final class CraftingGridLogic {
             return;
         }
         for (int slot = 0; slot < CraftingGridState.SLOTS && rest != null; slot++) {
-            if (state.stack(slot) != null) {
+            if (matrix.getStackInSlot(slot) != null) {
                 continue;
             }
             int limit = maxStack(rest);
@@ -97,7 +198,7 @@ public final class CraftingGridLogic {
             }
             ItemStack placed = rest.copy();
             placed.stackSize = amount;
-            state.setStack(slot, placed);
+            matrix.setInventorySlotContents(slot, placed);
             if (amount >= rest.stackSize) {
                 rest = null;
             } else {
@@ -105,47 +206,61 @@ public final class CraftingGridLogic {
             }
         }
         if (rest != null && homeless != null) {
-            homeless.add(rest);
+            homeless.add(rest.copy());
         }
     }
 
     /**
-     * Consumes one ingredient from every non-empty slot and keeps container items (buckets, tools)
-     * following {@code SlotCrafting.onPickupFromSlot}: an empty slot receives its container item;
-     * other leftovers go to the player inventory, the network or an empty grid slot.
+     * Consumes one ingredient from every non-empty matrix slot and keeps container items (buckets,
+     * tools) following {@code SlotCrafting.onPickupFromSlot}: an empty slot receives its container
+     * item; other leftovers go to the player inventory, the network or an empty grid slot.
      */
-    private static void consumeOnce(CraftingGridState state, IInventory playerMain, ItemStore network,
-        List<ItemStack> homeless) {
+    static void consumeOnce(InventoryCrafting matrix, CraftingGridState state, IInventory playerMain, ItemStore network,
+        List<ItemStack> homeless, CraftListener listener) {
         for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
-            ItemStack input = state.stack(slot);
+            ItemStack input = normalize(matrix.getStackInSlot(slot));
             if (input == null) {
                 continue;
             }
             Item item = input.getItem();
             if (input.stackSize <= 1) {
-                state.setStack(slot, null);
+                matrix.setInventorySlotContents(slot, null);
             } else {
                 ItemStack rest = input.copy();
                 rest.stackSize = input.stackSize - 1;
-                state.setStack(slot, rest);
+                matrix.setInventorySlotContents(slot, rest);
             }
             if (item == null || !item.hasContainerItem(input)) {
                 continue;
             }
-            ItemStack container = item.getContainerItem(input);
+            ItemStack container;
+            try {
+                container = normalize(item.getContainerItem(input.copy()));
+            } catch (RuntimeException e) {
+                container = null;
+            }
             if (container == null || container.getItem() == null || container.stackSize <= 0) {
                 continue;
             }
             if (container.isItemStackDamageable() && container.getItemDamage() > container.getMaxDamage()) {
                 // Standard crafting destroys a tool whose last use broke it.
+                if (listener != null) {
+                    listener.itemDestroyed(container.copy());
+                }
                 continue;
             }
-            if (!item.doesContainerItemLeaveCraftingGrid(input)) {
+            boolean leaves;
+            try {
+                leaves = item.doesContainerItemLeaveCraftingGrid(input);
+            } catch (RuntimeException e) {
+                leaves = true;
+            }
+            if (!leaves) {
                 // Tools and alike stay in the crafting grid when the slot became empty.
-                if (state.stack(slot) == null) {
-                    state.setStack(slot, container.copy());
+                if (matrix.getStackInSlot(slot) == null) {
+                    matrix.setInventorySlotContents(slot, container.copy());
                 } else {
-                    preserve(state, playerMain, network, container, homeless);
+                    preserveMatrix(matrix, playerMain, network, container, homeless);
                 }
             } else {
                 // Buckets and alike go to the player first, then back into the emptied slot,
@@ -154,12 +269,34 @@ public final class CraftingGridLogic {
                 if (outside == null) {
                     continue;
                 }
-                if (state.stack(slot) == null) {
-                    state.setStack(slot, outside.copy());
+                if (matrix.getStackInSlot(slot) == null) {
+                    matrix.setInventorySlotContents(slot, outside.copy());
                 } else {
-                    preserve(state, playerMain, network, outside, homeless);
+                    preserveMatrix(matrix, playerMain, network, outside, homeless);
                 }
             }
+        }
+    }
+
+    static void refillMatrix(InventoryCrafting matrix, CraftingGridState state, ItemStore network) {
+        if (matrix == null || state == null || network == null) {
+            return;
+        }
+        for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
+            if (matrix.getStackInSlot(slot) != null) {
+                continue;
+            }
+            ItemKey patternKey = state.patternKey(slot);
+            if (patternKey == null) {
+                continue;
+            }
+            ItemStack taken = network.extract(patternKey, 1, false);
+            if (taken == null || taken.stackSize <= 0 || taken.getItem() == null) {
+                continue;
+            }
+            ItemStack one = taken.copy();
+            one.stackSize = 1;
+            matrix.setInventorySlotContents(slot, one);
         }
     }
 
@@ -279,11 +416,19 @@ public final class CraftingGridLogic {
      */
     public static ItemStack clickResult(CraftingGridState state, RecipeFinder finder, ItemStack cursor, boolean shift,
         IInventory playerMain, ItemStore network, List<ItemStack> homeless) {
+        return clickResult(state, finder, cursor, shift, playerMain, network, homeless, null);
+    }
+
+    /** Same as the plain call, with the crafting event/statistics listener of the player window. */
+    public static ItemStack clickResult(CraftingGridState state, RecipeFinder finder, ItemStack cursor, boolean shift,
+        IInventory playerMain, ItemStore network, List<ItemStack> homeless, CraftListener listener) {
         if (state == null || finder == null) {
             return normalize(cursor);
         }
         if (!shift) {
-            ItemStack result = normalize(finder.result(state.snapshotGrid()));
+            ItemStack[] grid = state.snapshotGrid();
+            RecipeMatch match = finder.match(grid);
+            ItemStack result = normalize(match != null ? match.result(grid) : finder.result(grid));
             if (result == null) {
                 return normalize(cursor);
             }
@@ -296,37 +441,30 @@ public final class CraftingGridLogic {
                     return held;
                 }
             }
-            consumeOnce(state, playerMain, network, homeless);
-            refillFromNetwork(state, network);
+            InventoryCrafting matrix = matrixOf(grid);
+            if (listener != null) {
+                listener.crafted(result.copy(), matrix);
+            }
+            consumeOnce(matrix, state, playerMain, network, homeless, listener);
+            refillMatrix(matrix, state, network);
+            writeMatrixToState(state, matrix);
             ItemStack next = held == null ? result.copy() : held.copy();
             if (held != null) {
                 next.stackSize = held.stackSize + result.stackSize;
             }
             return normalize(next);
         }
-        int crafts = 0;
-        while (crafts < MAX_SHIFT_CRAFTS) {
-            ItemStack result = normalize(finder.result(state.snapshotGrid()));
-            if (result == null) {
-                break;
-            }
-            if (playerMain == null) {
-                break;
-            }
-            ItemStack simulated = StorageLogic.insert(Collections.singletonList(playerMain), result.copy(), true);
-            int simulatedLeft = simulated == null ? 0 : simulated.stackSize;
-            if (simulatedLeft > 0) {
-                break;
-            }
-            consumeOnce(state, playerMain, network, homeless);
-            refillFromNetwork(state, network);
-            ItemStack leftover = StorageLogic.insert(Collections.singletonList(playerMain), result.copy(), false);
-            if (leftover != null && leftover.stackSize > 0 && homeless != null) {
-                homeless.add(leftover.copy());
-            }
-            crafts++;
+        ShiftCraftSession session = startShiftCraft(state, finder, playerMain, network, homeless, listener);
+        while (!session.isDone()) {
+            session.step(Long.MAX_VALUE);
         }
         return normalize(cursor);
+    }
+
+    /** Starts a shift-crafting session; the server window ticks it with a 2 ms budget each tick. */
+    public static ShiftCraftSession startShiftCraft(CraftingGridState state, RecipeFinder finder,
+        IInventory playerMain, ItemStore network, List<ItemStack> homeless, CraftListener listener) {
+        return new ShiftCraftSession(state, finder, playerMain, network, homeless, listener);
     }
 
     /**
@@ -351,7 +489,9 @@ public final class CraftingGridLogic {
                 if (state.stack(slot) == null) {
                     state.setStack(slot, rest);
                 } else {
-                    preserve(state, playerMain, network, rest, homeless);
+                    InventoryCrafting matrix = matrixOf(state.snapshotGrid());
+                    preserveMatrix(matrix, playerMain, network, rest, homeless);
+                    writeMatrixToState(state, matrix);
                 }
             }
         }

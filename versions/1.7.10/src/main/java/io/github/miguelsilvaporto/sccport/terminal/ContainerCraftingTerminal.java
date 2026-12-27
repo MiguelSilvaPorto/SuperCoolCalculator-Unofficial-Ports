@@ -28,6 +28,9 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
 
     private final CraftingGridAccess access;
     private final CraftingGridLogic.RecipeFinder finder;
+    private final CraftingGridLogic.CraftListener craftListener;
+    private ShiftCraftSession pendingShift;
+    private final List<ItemStack> pendingHomeless = new ArrayList<ItemStack>();
     private long lastSentRevision = Long.MIN_VALUE;
     private boolean closed;
 
@@ -39,6 +42,7 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         }
         this.access = serverSide ? access : null;
         this.finder = serverSide && world != null ? new VanillaCraftingRecipes(world) : null;
+        this.craftListener = serverSide ? new PlayerCraftListener(player, world) : null;
     }
 
     /** Factory for the standalone Crafting Terminal block. */
@@ -130,9 +134,66 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         if (state == null) {
             return;
         }
+        if (pendingShift != null) {
+            if (!canInteractWith(terminalPlayer())) {
+                cancelPendingShift();
+            } else {
+                long before = state.revision();
+                pendingShift.step(System.nanoTime() + CraftingGridLogic.SHIFT_CRAFT_BUDGET_NANOS);
+                if (pendingShift.isDone()) {
+                    pendingShift = null;
+                }
+                deliverHomeless(drainPendingHomeless());
+                if (state.revision() != before) {
+                    ItemStore network = terminalWorld() == null ? null
+                        : NetworkCache.view(terminalWorld(), getX(), getY(), getZ());
+                    if (network instanceof NetworkView) {
+                        onNetworkChanged((NetworkView) network);
+                    }
+                    markTerminalDirty();
+                    sendGridSync(true);
+                }
+            }
+        }
         if (state.revision() != lastSentRevision) {
             sendGridSync(true);
         }
+    }
+
+    private void cancelPendingShift() {
+        if (pendingShift != null) {
+            pendingShift.cancel();
+            pendingShift = null;
+        }
+        deliverHomeless(drainPendingHomeless());
+    }
+
+    private List<ItemStack> drainPendingHomeless() {
+        if (pendingHomeless.isEmpty()) {
+            return new ArrayList<ItemStack>();
+        }
+        List<ItemStack> drained = new ArrayList<ItemStack>(pendingHomeless);
+        pendingHomeless.clear();
+        return drained;
+    }
+
+    private void deliverHomeless(List<ItemStack> stacks) {
+        if (stacks == null || stacks.isEmpty() || terminalPlayer() == null) {
+            return;
+        }
+        for (ItemStack stack : stacks) {
+            if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
+                continue;
+            }
+            if (!terminalPlayer().inventory.addItemStackToInventory(stack.copy())) {
+                terminalPlayer().dropPlayerItemWithRandomChoice(stack.copy(), false);
+            }
+        }
+    }
+
+    /** True while a budgeted shift-crafting job still has crafts for later ticks. */
+    public boolean hasPendingShiftCraft() {
+        return pendingShift != null && !pendingShift.isDone();
     }
 
     public void sendGridSync(boolean force) {
@@ -166,12 +227,27 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         IInventory playerMain = getPlayerMainInventory();
         InventoryPlayer inventory = terminalPlayer().inventory;
         ItemStack cursor = inventory.getItemStack();
-        if (action == CraftingActionMessage.ACTION_GRID) {
-            cursor = CraftingGridLogic.clickGridSlot(state, cursor, slot, button, shift, playerMain, network);
-        } else if (action == CraftingActionMessage.ACTION_RESULT) {
-            cursor = CraftingGridLogic.clickResult(state, finder, cursor, shift, playerMain, network, homeless);
-        } else if (action == CraftingActionMessage.ACTION_CLEAR) {
-            CraftingGridLogic.clearToNetwork(state, network, playerMain, homeless);
+        if (action == CraftingActionMessage.ACTION_RESULT && shift) {
+            if (pendingShift == null) {
+                pendingHomeless.clear();
+                pendingShift = CraftingGridLogic
+                    .startShiftCraft(state, finder, playerMain, network, pendingHomeless, craftListener);
+                pendingShift.step(System.nanoTime() + CraftingGridLogic.SHIFT_CRAFT_BUDGET_NANOS);
+                if (pendingShift.isDone()) {
+                    pendingShift = null;
+                }
+                homeless.addAll(drainPendingHomeless());
+            }
+        } else {
+            cancelPendingShift();
+            if (action == CraftingActionMessage.ACTION_GRID) {
+                cursor = CraftingGridLogic.clickGridSlot(state, cursor, slot, button, shift, playerMain, network);
+            } else if (action == CraftingActionMessage.ACTION_RESULT) {
+                cursor = CraftingGridLogic
+                    .clickResult(state, finder, cursor, false, playerMain, network, homeless, craftListener);
+            } else if (action == CraftingActionMessage.ACTION_CLEAR) {
+                CraftingGridLogic.clearToNetwork(state, network, playerMain, homeless);
+            }
         }
         inventory.setItemStack(cursor);
         if (network instanceof NetworkView) {
@@ -188,6 +264,7 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         if (!isServerSide() || state == null) {
             return homeless;
         }
+        cancelPendingShift();
         World world = terminalWorld();
         ItemStore network = world == null ? null : NetworkCache.view(world, getX(), getY(), getZ());
         IInventory playerMain = getPlayerMainInventory();
@@ -202,6 +279,8 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
 
     @Override
     public void onContainerClosed(EntityPlayer player) {
+        cancelPendingShift();
+        deliverHomeless(drainPendingHomeless());
         super.onContainerClosed(player);
         closed = true;
         if (isServerSide() && access != null) {
