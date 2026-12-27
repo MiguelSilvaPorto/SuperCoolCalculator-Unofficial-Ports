@@ -9,10 +9,12 @@ package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.resources.I18n;
@@ -113,6 +115,7 @@ public final class TerminalBar {
     private final Map<Button, String> groupOf = new IdentityHashMap<Button, String>();
     private final Map<String, Button> buttonOf = new HashMap<String, Button>();
     private final List<Entry> moreMenu = new ArrayList<Entry>();
+    private final Set<String> overflow = new HashSet<String>();
     private String open;
     private Runnable rebuild = new Runnable() {
 
@@ -152,6 +155,7 @@ public final class TerminalBar {
         groupOf.clear();
         buttonOf.clear();
         moreMenu.clear();
+        overflow.clear();
 
         LinkedHashMap<String, Entry> byId = new LinkedHashMap<String, Entry>();
         for (Entry entry : entries) {
@@ -179,6 +183,7 @@ public final class TerminalBar {
         while (pinned.size() > maxButtons) {
             Entry overflowed = pinned.remove(pinned.size() - 1);
             if (!overflowed.reserved) {
+                overflow.add(overflowed.id);
                 moreMenu.add(0, overflowed);
             }
         }
@@ -208,6 +213,24 @@ public final class TerminalBar {
 
     public boolean isOpen() {
         return open != null;
+    }
+
+    /** Screen rectangle covered by the rail buttons, used for the opening fade. */
+    public int[] fadeBounds() {
+        if (buttons.isEmpty()) {
+            return null;
+        }
+        int left = Integer.MAX_VALUE;
+        int top = Integer.MAX_VALUE;
+        int right = Integer.MIN_VALUE;
+        int bottom = Integer.MIN_VALUE;
+        for (Button button : buttons) {
+            left = Math.min(left, button.x);
+            top = Math.min(top, button.y);
+            right = Math.max(right, button.x + button.width);
+            bottom = Math.max(bottom, button.y + button.height);
+        }
+        return new int[] { left, top, right - left, bottom - top };
     }
 
     public void close() {
@@ -338,6 +361,9 @@ public final class TerminalBar {
                     entry.selected ? SccGui.ACCENT : SccGui.MUTED,
                     false);
             }
+            if (overflow.contains(entry.id)) {
+                SccGui.rect(menuX + 2, rowY + 6, menuX + 4, rowY + 8, SccGui.ACCENT);
+            }
         }
         int footer = menuY + 2 + list.size() * MENU_ROW + 1;
         SccGui.rect(menuX + 3, footer, menuX + menuWidth - 3, footer + 1, SccGui.BORDER);
@@ -383,9 +409,10 @@ public final class TerminalBar {
         if (entry.help != null && !entry.help.isEmpty()) {
             lines.add(EnumChatFormatting.GRAY + entry.help);
         }
+        boolean canUnpin = pinned || overflow.contains(entry.id);
         lines.add(
             EnumChatFormatting.DARK_GRAY
-                + I18n.format(pinned ? "scc.gui.terminal.bar.unpinhint" : "scc.gui.terminal.bar.pinhint"));
+                + I18n.format(canUnpin ? "scc.gui.terminal.bar.unpinhint" : "scc.gui.terminal.bar.pinhint"));
         return lines;
     }
 

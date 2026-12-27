@@ -13,6 +13,7 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
@@ -21,21 +22,24 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 import io.github.miguelsilvaporto.sccport.storage.StorageNetworkFinder;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 
 /** Container of the storage terminal; owns the server side list snapshot and polling. */
 public final class ContainerTerminal extends Container {
 
-    public static final int GRID_COLUMNS = 9;
-    public static final int GRID_ROWS = 6;
+    public static final int GRID_COLUMNS = TerminalLayout.DEFAULT_COLUMNS;
+    public static final int GRID_ROWS = TerminalLayout.DEFAULT_ROWS;
     public static final int VISIBLE_SLOTS = GRID_COLUMNS * GRID_ROWS;
-    public static final int WINDOW_WIDTH = 194;
-    public static final int WINDOW_HEIGHT = 228;
-    public static final int GRID_Y = 32;
-    public static final int PLAYER_MAIN_Y = 146;
-    public static final int PLAYER_HOTBAR_Y = 204;
-    public static final int SLOT_X = 8;
-    public static final int SLOT_STEP = 18;
+    public static final int WINDOW_WIDTH = TerminalLayout.windowWidth(GRID_COLUMNS);
+    public static final int WINDOW_HEIGHT = TerminalLayout.windowHeight(GRID_ROWS);
+    public static final int GRID_Y = TerminalLayout.GRID_Y;
+    public static final int PLAYER_MAIN_Y = TerminalLayout.playerMainY(GRID_ROWS);
+    public static final int PLAYER_HOTBAR_Y = TerminalLayout.playerHotbarY(GRID_ROWS);
+    public static final int SLOT_X = TerminalLayout.GRID_X;
+    public static final int SLOT_STEP = TerminalLayout.CELL;
+    private static final String KEY_COLUMNS = "scc_unofficial_terminal_cols";
+    private static final String KEY_ROWS = "scc_unofficial_terminal_rows";
 
     /** At most two network checks per second while the screen is open. */
     public static final long POLL_INTERVAL_TICKS = 10L;
@@ -60,6 +64,9 @@ public final class ContainerTerminal extends Container {
     private boolean lastLimitReached;
     private boolean initialized;
     private long lastPollWorldTime;
+    private int columns = TerminalLayout.DEFAULT_COLUMNS;
+    private int rows = TerminalLayout.DEFAULT_ROWS;
+    private boolean layoutSent;
 
     public ContainerTerminal(EntityPlayer player, World world, int x, int y, int z, boolean serverSide) {
         if (player == null) {
@@ -72,6 +79,11 @@ public final class ContainerTerminal extends Container {
         this.z = z;
         this.serverSide = serverSide;
         this.playerMain = new PlayerMainInventory(player.inventory);
+        if (serverSide) {
+            this.columns = TerminalLayout
+                .clampColumns(readPersisted(player, KEY_COLUMNS, TerminalLayout.DEFAULT_COLUMNS));
+            this.rows = TerminalLayout.clampRows(readPersisted(player, KEY_ROWS, TerminalLayout.DEFAULT_ROWS));
+        }
         addPlayerSlots(player.inventory);
     }
 
@@ -80,14 +92,106 @@ public final class ContainerTerminal extends Container {
     }
 
     private void addPlayerSlots(InventoryPlayer inventory) {
+        int slotX = TerminalLayout.inventoryX(columns);
+        int mainY = TerminalLayout.playerMainY(rows);
+        int hotbarY = TerminalLayout.playerHotbarY(rows);
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlotToContainer(
-                    new Slot(inventory, col + row * 9 + 9, SLOT_X + col * SLOT_STEP, PLAYER_MAIN_Y + row * SLOT_STEP));
+                    new Slot(inventory, col + row * 9 + 9, slotX + col * SLOT_STEP, mainY + row * SLOT_STEP));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlotToContainer(new Slot(inventory, col, SLOT_X + col * SLOT_STEP, PLAYER_HOTBAR_Y));
+            addSlotToContainer(new Slot(inventory, col, slotX + col * SLOT_STEP, hotbarY));
+        }
+    }
+
+    private void layoutPlayerSlots() {
+        int slotX = TerminalLayout.inventoryX(columns);
+        int mainY = TerminalLayout.playerMainY(rows);
+        int hotbarY = TerminalLayout.playerHotbarY(rows);
+        for (int i = 0; i < inventorySlots.size(); i++) {
+            Slot slot = inventorySlots.get(i);
+            if (i < 27) {
+                slot.xDisplayPosition = slotX + (i % 9) * SLOT_STEP;
+                slot.yDisplayPosition = mainY + (i / 9) * SLOT_STEP;
+            } else if (i < 36) {
+                slot.xDisplayPosition = slotX + (i - 27) * SLOT_STEP;
+                slot.yDisplayPosition = hotbarY;
+            }
+        }
+    }
+
+    public int getColumns() {
+        return columns;
+    }
+
+    public int getRows() {
+        return rows;
+    }
+
+    public int getWindowWidth() {
+        return TerminalLayout.windowWidth(columns);
+    }
+
+    public int getWindowHeight() {
+        return TerminalLayout.windowHeight(rows);
+    }
+
+    public int getInventoryX() {
+        return TerminalLayout.inventoryX(columns);
+    }
+
+    public int getPlayerMainY() {
+        return TerminalLayout.playerMainY(rows);
+    }
+
+    public int getPlayerHotbarY() {
+        return TerminalLayout.playerHotbarY(rows);
+    }
+
+    /** Changes the client container's slot positions and window size. */
+    public void applyLayout(int columns, int rows) {
+        this.columns = TerminalLayout.clampColumns(columns);
+        this.rows = TerminalLayout.clampRows(rows);
+        layoutPlayerSlots();
+    }
+
+    /** Server side layout change requested by the client: clamps, persists and echoes back. */
+    public void applyLayoutFromClient(int requestedColumns, int requestedRows) {
+        applyLayout(requestedColumns, requestedRows);
+        if (serverSide && player != null) {
+            NBTTagCompound data = null;
+            try {
+                data = player.getEntityData();
+            } catch (Throwable ignored) {
+                // A fake player without persistent data still gets the layout for this session.
+            }
+            if (data != null) {
+                data.setInteger(KEY_COLUMNS, columns);
+                data.setInteger(KEY_ROWS, rows);
+            }
+            sendLayoutSync();
+        }
+    }
+
+    public void sendLayoutSync() {
+        if (!serverSide || !(player instanceof EntityPlayerMP)) {
+            return;
+        }
+        layoutSent = true;
+        SccPort.network.sendTo(new TerminalLayoutSyncMessage(x, y, z, columns, rows), (EntityPlayerMP) player);
+    }
+
+    private static int readPersisted(EntityPlayer player, String key, int fallback) {
+        if (player == null) {
+            return fallback;
+        }
+        try {
+            NBTTagCompound data = player.getEntityData();
+            return data != null && data.hasKey(key) ? data.getInteger(key) : fallback;
+        } catch (Throwable ignored) {
+            return fallback;
         }
     }
 
@@ -146,6 +250,9 @@ public final class ContainerTerminal extends Container {
         super.detectAndSendChanges();
         if (!serverSide || world == null || world.isRemote) {
             return;
+        }
+        if (!layoutSent) {
+            sendLayoutSync();
         }
         long now = world.getTotalWorldTime();
         if (!initialized) {

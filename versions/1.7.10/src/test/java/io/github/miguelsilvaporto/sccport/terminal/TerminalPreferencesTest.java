@@ -20,12 +20,16 @@ class TerminalPreferencesTest {
     @Test
     void defaultsMatchTheOriginalTerminal(@TempDir Path directory) {
         TerminalPreferences preferences = new TerminalPreferences();
+        assertTrue(preferences.isWindowFade());
+        assertTrue(preferences.isSounds());
         assertFalse(preferences.load(directory.resolve("missing.properties")));
         assertEquals(TerminalSearch.SortMode.COUNT, preferences.getSortMode());
         assertEquals(TerminalCategory.ALL, preferences.getCategory());
         assertEquals("", preferences.getFilterMod());
         assertFalse(preferences.isNeiSync());
         assertFalse(preferences.isRememberSearch());
+        assertTrue(preferences.isWindowFade());
+        assertTrue(preferences.isSounds());
         assertEquals("", preferences.getLastSearch());
         assertEquals(
             Arrays.asList("sort", "category", "craftable", "available", "jeisync", "jobs"),
@@ -41,6 +45,8 @@ class TerminalPreferencesTest {
         preferences.setFilterMod("gregtech");
         preferences.setNeiSync(true);
         preferences.setRememberSearch(true);
+        preferences.setWindowFade(false);
+        preferences.setSounds(false);
         preferences.setLastSearch("iron block");
         preferences.togglePinned("sort");
         preferences.togglePinned("remember");
@@ -55,6 +61,8 @@ class TerminalPreferencesTest {
         assertEquals("gregtech", loaded.getFilterMod());
         assertTrue(loaded.isNeiSync());
         assertTrue(loaded.isRememberSearch());
+        assertFalse(loaded.isWindowFade());
+        assertFalse(loaded.isSounds());
         assertEquals("iron block", loaded.getLastSearch());
         List<String> pinned = loaded.getPinnedBar();
         assertFalse(pinned.contains("sort"));
@@ -66,8 +74,8 @@ class TerminalPreferencesTest {
         Path file = directory.resolve("broken.properties");
         Files.write(
             file,
-            "terminalSort=no-such-sort\nterminalCategory=no-such-category\nneiSearchSync=maybe\n"
-                .getBytes(StandardCharsets.UTF_8));
+            ("terminalSort=no-such-sort\nterminalCategory=no-such-category\nneiSearchSync=maybe\n"
+                + "windowFade=maybe\nsounds=maybe\n").getBytes(StandardCharsets.UTF_8));
         TerminalPreferences preferences = new TerminalPreferences();
         preferences.setSortMode(TerminalSearch.SortMode.NAME);
         preferences.setCategory(TerminalCategory.FOOD);
@@ -75,6 +83,8 @@ class TerminalPreferencesTest {
         assertEquals(TerminalSearch.SortMode.COUNT, preferences.getSortMode());
         assertEquals(TerminalCategory.ALL, preferences.getCategory());
         assertFalse(preferences.isNeiSync());
+        assertTrue(preferences.isWindowFade());
+        assertTrue(preferences.isSounds());
         assertEquals("", preferences.getLastSearch());
 
         Path garbage = directory.resolve("garbage.properties");

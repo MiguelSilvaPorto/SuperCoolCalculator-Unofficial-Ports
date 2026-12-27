@@ -25,7 +25,26 @@ Files of Super Cool Calculator 1.7.3 used by the 1.7.10 port
 
 Code adapted (header in each file):
 - client/screen/SccGui.java  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java
-- client/screen/StarFx.java  -> frame and section helpers in the same SccGui.java
+- client/screen/StarFx.java  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/StarFx.java
+  and frame and section helpers in SccGui.java
+- client/screen/WindowFade.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/WindowFade.java
+- client/screen/SccContainerScreen.java (window chrome, rail, grip, fade, tooltip and button rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccContainerScreen.java
+- client/screen/SccButton.java (alert pulse and button rendering rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccButton.java
+- client/SccTooltipColors.java (tooltip background and border colours)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccTooltipColors.java
+- network/SccSounds.java, client/SccSoundGate.java, client/screen/SccButton.java (sound names and volumes)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccSounds.java
+- client/screen/SearchBox.java (unfocused hint, caret, border and key rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalSearchField.java
+- client/screen/NetworkTerminalScreen.java, network/TerminalMenu.java (resize grip, window size formulas and layout rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalLayout.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/ContainerTerminal.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
+- client/StorageMonitorRenderer.java (count flash duration 700 ms and strength 0.85)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalFlashes.java
 - client/screen/NetworkTerminalScreen.java, TerminalScreen.java, SearchBox.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
 - client/screen/TerminalBar.java, SccButton.java, SccIcons.java (button, tab, pin,
@@ -54,6 +73,11 @@ Assets copied (renamed to the port namespace scc_unofficial):
 - assets/scc/textures/block/terminal_side_r.png   -> assets/scc_unofficial/textures/blocks/terminal_side_r.png
 - assets/scc/textures/block/terminal_top.png      -> assets/scc_unofficial/textures/blocks/terminal_top.png
 - assets/scc/textures/block/terminal_bottom.png   -> assets/scc_unofficial/textures/blocks/terminal_bottom.png
+- assets/scc/sounds/ui_click.ogg                  -> assets/scc_unofficial/sounds/ui_click.ogg
+- assets/scc/sounds/terminal_open.ogg             -> assets/scc_unofficial/sounds/terminal_open.ogg
+- assets/scc/sounds/terminal_close.ogg            -> assets/scc_unofficial/sounds/terminal_close.ogg
+- assets/scc/sounds.json (terminal_open, terminal_close and ui_click entries)
+  -> assets/scc_unofficial/sounds.json
 
 Texts adapted from assets/scc/lang/en_us.json and pt_br.json into
 versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang and pt_BR.lang.

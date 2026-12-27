@@ -12,6 +12,7 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.TerminalBlockRenderer;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 
 /** Client side GUI factory, block renderer and terminal message bridge. */
@@ -46,6 +47,14 @@ public class ClientProxy extends CommonProxy {
         GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
         if (gui != null) {
             gui.handleDeltaMessage(message);
+        }
+    }
+
+    @Override
+    public void handleTerminalLayout(TerminalLayoutSyncMessage message) {
+        GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
+        if (gui != null) {
+            gui.handleLayoutMessage(message);
         }
     }
 

@@ -1,0 +1,20 @@
+{
+  "terminal_open": {
+    "subtitle": "subtitles.scc.terminal_open",
+    "sounds": [
+      "scc_unofficial:terminal_open"
+    ]
+  },
+  "terminal_close": {
+    "subtitle": "subtitles.scc.terminal_close",
+    "sounds": [
+      "scc_unofficial:terminal_close"
+    ]
+  },
+  "ui_click": {
+    "subtitle": "subtitles.scc.ui_click",
+    "sounds": [
+      "scc_unofficial:ui_click"
+    ]
+  }
+}

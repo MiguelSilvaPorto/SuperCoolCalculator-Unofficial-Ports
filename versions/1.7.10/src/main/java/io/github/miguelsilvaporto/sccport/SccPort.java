@@ -26,6 +26,10 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutHandler;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncHandler;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncHandler;
@@ -62,6 +66,8 @@ public class SccPort {
         network.registerMessage(TerminalListHandler.class, TerminalListMessage.class, 1, Side.CLIENT);
         network.registerMessage(TerminalDeltaHandler.class, TerminalDeltaMessage.class, 2, Side.CLIENT);
         network.registerMessage(TerminalResyncHandler.class, TerminalResyncMessage.class, 3, Side.SERVER);
+        network.registerMessage(TerminalLayoutHandler.class, TerminalLayoutMessage.class, 4, Side.SERVER);
+        network.registerMessage(TerminalLayoutSyncHandler.class, TerminalLayoutSyncMessage.class, 5, Side.CLIENT);
 
         storageHub = new BlockStorageHub();
         GameRegistry.registerBlock(storageHub, "storage_hub");

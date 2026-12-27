@@ -53,7 +53,12 @@ class TerminalLangTest {
         "scc.gui.terminal.filter.reset",
         "scc.gui.terminal.filter.reset.tip",
         "scc.gui.terminal.empty.filter",
-        "scc.gui.terminal.empty.category");
+        "scc.gui.terminal.empty.category",
+        "scc.settings.windowFade",
+        "scc.gui.terminal.fade.tip",
+        "scc.settings.sounds",
+        "scc.gui.terminal.sound.tip",
+        "scc.gui.terminal.resize.tip");
 
     @Test
     void englishAndPortugueseHaveEveryRailAndFilterText() throws Exception {

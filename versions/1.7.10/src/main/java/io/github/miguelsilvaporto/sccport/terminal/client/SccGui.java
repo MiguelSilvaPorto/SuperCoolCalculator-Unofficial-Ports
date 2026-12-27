@@ -1,20 +1,21 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
  * Contains code adapted from Super Cool Calculator 1.7.3 by XxRonaldxX (MIT),
- * files client/screen/SccGui.java, StarFx.java and SccButton.java.
+ * files client/screen/SccGui.java, StarFx.java, SccButton.java, SccTooltipColors.java
+ * and SearchBox.java.
  * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.client.renderer.Tessellator;
 
 import org.lwjgl.opengl.GL11;
 
@@ -265,30 +266,121 @@ public final class SccGui {
     }
 
     public static void frame(int x, int y, int width, int height, int rgb) {
-        rect(x + 1, y + 15, x + width - 1, y + 16, argb(rgb, 0.45F));
-        float time = (System.currentTimeMillis() % 3600000L) / 50.0F;
-        int span = width - 2;
-        int start = x + 1 + (int) (time * 1.2F % (span + 40)) - 20;
-        for (int i = 0; i < 20; i++) {
-            int pixel = start + i;
-            if (pixel > x && pixel < x + width - 1) {
-                float glow = 1.0F - Math.abs(i - 10) / 10.0F;
-                rect(pixel, y + 15, pixel + 1, y + 16, argb(0xFFFFFF, 0.55F * glow));
-            }
-        }
-        int color = argb(rgb, 0.6F);
-        corners(x + 2, y + 2, width - 4, height - 4, 5, color);
+        StarFx.frame(x, y, width, height, rgb);
     }
 
-    private static void corners(int x, int y, int width, int height, int length, int color) {
-        rect(x, y, x + length, y + 1, color);
-        rect(x, y, x + 1, y + length, color);
-        rect(x + width - length, y, x + width, y + 1, color);
-        rect(x + width - 1, y, x + width, y + length, color);
-        rect(x, y + height - 1, x + length, y + height, color);
-        rect(x, y + height - length, x + 1, y + height, color);
-        rect(x + width - length, y + height - 1, x + width, y + height, color);
-        rect(x + width - 1, y + height - length, x + width, y + height, color);
+    /** Draws a vertical gradient with the tooltip colours, saving and restoring the GL state. */
+    public static void gradient(int left, int top, int right, int bottom, int topColor, int bottomColor) {
+        float topAlpha = (topColor >>> 24) / 255.0F;
+        float topRed = (topColor >> 16 & 255) / 255.0F;
+        float topGreen = (topColor >> 8 & 255) / 255.0F;
+        float topBlue = (topColor & 255) / 255.0F;
+        float bottomAlpha = (bottomColor >>> 24) / 255.0F;
+        float bottomRed = (bottomColor >> 16 & 255) / 255.0F;
+        float bottomGreen = (bottomColor >> 8 & 255) / 255.0F;
+        float bottomBlue = (bottomColor & 255) / 255.0F;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glDisable(GL11.GL_ALPHA_TEST);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glShadeModel(GL11.GL_SMOOTH);
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        tessellator.setColorRGBA_F(topRed, topGreen, topBlue, topAlpha);
+        tessellator.addVertex(right, top, 0.0D);
+        tessellator.addVertex(left, top, 0.0D);
+        tessellator.setColorRGBA_F(bottomRed, bottomGreen, bottomBlue, bottomAlpha);
+        tessellator.addVertex(left, bottom, 0.0D);
+        tessellator.addVertex(right, bottom, 0.0D);
+        tessellator.draw();
+        GL11.glShadeModel(GL11.GL_FLAT);
+        GL11.glPopAttrib();
+    }
+
+    /**
+     * Draws a tooltip with the original SccTooltipColors background and border. Lines are
+     * wrapped to the original 200 px limit and kept inside the screen.
+     */
+    public static void tooltip(FontRenderer font, List<String> lines, int mouseX, int mouseY, int screenWidth,
+        int screenHeight) {
+        if (font == null || lines == null || lines.isEmpty()) {
+            return;
+        }
+        int maxWidth = Math.max(120, Math.min(200, screenWidth / 2 - 16));
+        List<String> wrapped = new ArrayList<String>();
+        for (String line : lines) {
+            if (line == null) {
+                continue;
+            }
+            List<String> parts = font.listFormattedStringToWidth(line, maxWidth);
+            if (parts == null || parts.isEmpty()) {
+                wrapped.add("");
+            } else {
+                wrapped.addAll(parts);
+            }
+        }
+        if (wrapped.isEmpty()) {
+            return;
+        }
+        int width = 0;
+        for (String line : wrapped) {
+            width = Math.max(width, font.getStringWidth(line));
+        }
+        int height = wrapped.size() * 10;
+        int left = mouseX + 12;
+        int top = mouseY - 12;
+        if (left + width + 6 > screenWidth) {
+            left = mouseX - width - 12;
+        }
+        if (left < 2) {
+            left = 2;
+        }
+        if (top + height + 6 > screenHeight) {
+            top = screenHeight - height - 6;
+        }
+        if (top < 2) {
+            top = 2;
+        }
+        int bgLeft = left - 3;
+        int bgTop = top - 4;
+        int bgRight = left + width + 3;
+        int bgBottom = top + height + 4;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        try {
+            gradient(bgLeft, bgTop, bgRight, bgBottom, SccTooltipColors.BG_TOP, SccTooltipColors.BG_BOTTOM);
+            gradient(bgLeft, bgTop, bgRight, bgTop + 1, SccTooltipColors.BORDER_TOP, SccTooltipColors.BORDER_TOP);
+            gradient(
+                bgLeft,
+                bgBottom - 1,
+                bgRight,
+                bgBottom,
+                SccTooltipColors.BORDER_BOTTOM,
+                SccTooltipColors.BORDER_BOTTOM);
+            gradient(
+                bgLeft,
+                bgTop + 1,
+                bgLeft + 1,
+                bgBottom - 1,
+                SccTooltipColors.BORDER_TOP,
+                SccTooltipColors.BORDER_BOTTOM);
+            gradient(
+                bgRight - 1,
+                bgTop + 1,
+                bgRight,
+                bgBottom - 1,
+                SccTooltipColors.BORDER_TOP,
+                SccTooltipColors.BORDER_BOTTOM);
+            int textY = top;
+            for (String line : wrapped) {
+                font.drawStringWithShadow(line, left, textY, 0xFFFFFF);
+                textY += 10;
+            }
+        } finally {
+            GL11.glPopAttrib();
+        }
     }
 
     public static void section(int x, int y, int right, int rgb) {
@@ -311,6 +403,10 @@ public final class SccGui {
     }
 
     public static void count(FontRenderer font, int x, int y, String text, boolean background) {
+        count(font, x, y, text, background, COUNT_TEXT);
+    }
+
+    public static void count(FontRenderer font, int x, int y, String text, boolean background, int color) {
         if (text == null || text.isEmpty()) {
             return;
         }
@@ -329,7 +425,7 @@ public final class SccGui {
         GL11.glPushMatrix();
         GL11.glTranslatef(textX, textY, 0.0F);
         GL11.glScalef(scale, scale, 1.0F);
-        font.drawString(text, 0, 0, COUNT_TEXT, false);
+        font.drawString(text, 0, 0, color, false);
         GL11.glPopMatrix();
     }
 
@@ -429,11 +525,7 @@ public final class SccGui {
     }
 
     public static void clickSound() {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (mc != null && mc.getSoundHandler() != null) {
-            mc.getSoundHandler()
-                .playSound(PositionedSoundRecord.func_147674_a(new ResourceLocation("gui.button.press"), 1.0F));
-        }
+        SccSounds.uiClick();
     }
 
     private static Map<String, String[]> glyphs() {
@@ -473,6 +565,14 @@ public final class SccGui {
             map.put(
                 "cross",
                 new String[] { "........", ".#....#.", "..#..#..", "...##...", "...##...", "..#..#..", ".#....#.",
+                    "........" });
+            map.put(
+                "fade",
+                new String[] { "########", "#......#", "#.#..#.#", "#......#", "#.#..#.#", "#......#", "########",
+                    "........" });
+            map.put(
+                "sound",
+                new String[] { "...#....", "..###...", ".#####..", "..###...", "........", ".##.##..", ".##.##..",
                     "........" });
             return map;
         }
