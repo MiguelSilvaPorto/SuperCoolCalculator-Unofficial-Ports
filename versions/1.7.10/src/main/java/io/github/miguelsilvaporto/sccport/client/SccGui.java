@@ -6,6 +6,8 @@ import java.util.Map;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 
+import org.lwjgl.opengl.GL11;
+
 /**
  * Drawing helpers and dark theme colours of the original SCC screens, reduced to what the
  * Storage Connector window needs. Colours and frames come from SccGui/SccTheme of Super Cool
@@ -199,6 +201,21 @@ public final class SccGui extends Gui {
 
     public static String num(long value) {
         return String.format(java.util.Locale.ROOT, "%,d", Long.valueOf(value));
+    }
+
+    /** Shrinks a text down to three quarters before it is cut, as the original does. */
+    public static void fitted(FontRenderer font, String text, int x, int y, int maxWidth, int color) {
+        int width = font.getStringWidth(text);
+        if (width <= maxWidth) {
+            font.drawString(text, x, y, color, false);
+            return;
+        }
+        float scale = Math.max(0.75F, (float) maxWidth / width);
+        GL11.glPushMatrix();
+        GL11.glTranslatef(x, y + (1.0F - scale) * 4.0F, 0.0F);
+        GL11.glScalef(scale, scale, 1.0F);
+        clipped(font, text, 0, 0, (int) (maxWidth / scale), color);
+        GL11.glPopMatrix();
     }
 
     public static boolean clipped(FontRenderer font, String text, int x, int y, int width, int color) {

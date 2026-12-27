@@ -6,6 +6,8 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
@@ -36,20 +38,53 @@ public class ItemCable extends ItemBlock {
         }
         Block clicked = world.getBlock(x, y, z);
         if (clicked instanceof BlockStorageConnector) {
-            if (!world.isRemote && addCableToStandalone(world, x, y, z)) {
+            if (world.isRemote) {
+                showCable(world, x, y, z);
+            } else if (addCableToStandalone(world, x, y, z)) {
                 playPlaceSound(world, x, y, z);
                 consume(player, stack);
             }
             return true;
         }
         if (clicked instanceof BlockCable && !BlockCable.hasCable(world.getBlockMetadata(x, y, z))) {
-            if (!world.isRemote && addCableToHost(world, x, y, z)) {
+            if (world.isRemote) {
+                showCable(world, x, y, z);
+            } else if (addCableToHost(world, x, y, z)) {
                 playPlaceSound(world, x, y, z);
                 consume(player, stack);
             }
             return true;
         }
         return super.onItemUse(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
+    }
+
+    /** Shows the cable on the client at once; {@link PlacementGuess} restores the old block if the server refuses. */
+    private static void showCable(final World world, final int x, final int y, final int z) {
+        final Block oldBlock = world.getBlock(x, y, z);
+        final int oldMeta = world.getBlockMetadata(x, y, z);
+        TileEntity old = world.getTileEntity(x, y, z);
+        if (old == null) {
+            return;
+        }
+        final NBTTagCompound oldData = new NBTTagCompound();
+        old.writeToNBT(oldData);
+        boolean shown = oldBlock instanceof BlockStorageConnector ? addCableToStandalone(world, x, y, z)
+            : addCableToHost(world, x, y, z);
+        if (!shown) {
+            return;
+        }
+        PlacementGuess.add(world, x, y, z, System.currentTimeMillis(), new Runnable() {
+
+            @Override
+            public void run() {
+                world.setBlock(x, y, z, oldBlock, oldMeta, 3);
+                TileEntity restored = world.getTileEntity(x, y, z);
+                if (restored != null) {
+                    restored.readFromNBT(oldData);
+                }
+                world.markBlockRangeForRenderUpdate(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
+            }
+        });
     }
 
     private static boolean addCableToHost(World world, int x, int y, int z) {
@@ -60,8 +95,10 @@ public class ItemCable extends ItemBlock {
         cable.setHasCable(true);
         world.setBlockMetadataWithNotify(x, y, z, BlockCable.META_CABLE, 2);
         cable.markPartChanged();
-        world.notifyBlocksOfNeighborChange(x, y, z, SccPort.cable);
-        NetworkCache.invalidate(world);
+        if (!world.isRemote) {
+            world.notifyBlocksOfNeighborChange(x, y, z, SccPort.cable);
+            NetworkCache.invalidate(world);
+        }
         return true;
     }
 
@@ -86,8 +123,10 @@ public class ItemCable extends ItemBlock {
         cable.setHasCable(true);
         cable.addPart(facing, state);
         cable.markPartChanged();
-        world.notifyBlocksOfNeighborChange(x, y, z, SccPort.cable);
-        NetworkCache.invalidate(world);
+        if (!world.isRemote) {
+            world.notifyBlocksOfNeighborChange(x, y, z, SccPort.cable);
+            NetworkCache.invalidate(world);
+        }
         return true;
     }
 

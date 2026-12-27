@@ -411,10 +411,10 @@ public class GuiConnector extends GuiContainer {
     }
 
     private void drawStageLabels(ConnectorState state) {
-        SccGui.clipped(fontRendererObj, tankText(), TEXT_X, STAGE_TEXT_Y, TEXT_W, SccGui.STAGE_HINT);
-        SccGui.clipped(fontRendererObj, lockText(), TEXT_X, STAGE_TEXT_Y + 12, TEXT_W, SccGui.STAGE_HINT);
+        SccGui.fitted(fontRendererObj, tankText(), TEXT_X, STAGE_TEXT_Y, TEXT_W, SccGui.STAGE_HINT);
+        SccGui.fitted(fontRendererObj, lockText(), TEXT_X, STAGE_TEXT_Y + 12, TEXT_W, SccGui.STAGE_HINT);
         String flow = flowLabel(state == null ? ConnectorState.Flow.BOTH : state.flow());
-        SccGui.clipped(fontRendererObj, flow, TEXT_X, STAGE_FLOW_Y, TEXT_W, SccGui.STAGE_HINT);
+        SccGui.fitted(fontRendererObj, flow, TEXT_X, STAGE_FLOW_Y, TEXT_W, SccGui.STAGE_HINT);
     }
 
     private static String blockName(String key) {
