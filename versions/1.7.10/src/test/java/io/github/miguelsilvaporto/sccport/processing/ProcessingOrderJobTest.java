@@ -1,0 +1,379 @@
+package io.github.miguelsilvaporto.sccport.processing;
+
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.item;
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.key;
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.stack;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
+import io.github.miguelsilvaporto.sccport.craft.FluidOption;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.FakeMachine;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+
+/** Asynchronous processing orders: waiting, progress, cancel, machine gone, save/load. */
+class ProcessingOrderJobTest {
+
+    private static final class FakeHost implements ProcessingOrderHost {
+
+        final TestStore storage = new TestStore();
+        final List<MachineSlot> slots = new ArrayList<MachineSlot>();
+        final List<String> progressLog = new ArrayList<String>();
+        boolean working;
+        String status = "";
+        String message = "";
+        long delivered;
+        long target;
+        long runsDone;
+        long runsPlanned;
+        int clearCalls;
+
+        @Override
+        public int anchorX() {
+            return 10;
+        }
+
+        @Override
+        public int anchorY() {
+            return 64;
+        }
+
+        @Override
+        public int anchorZ() {
+            return 0;
+        }
+
+        @Override
+        public ItemStore storage() {
+            return storage;
+        }
+
+        @Override
+        public List<MachineSlot> machines() {
+            return new ArrayList<MachineSlot>(slots);
+        }
+
+        @Override
+        public void progress(int x, int y, int z, boolean working, String status, String message, long delivered,
+            long target, long runsDone, long runsPlanned) {
+            this.working = working;
+            this.status = status == null ? "" : status;
+            this.message = message == null ? "" : message;
+            this.delivered = delivered;
+            this.target = target;
+            this.runsDone = runsDone;
+            this.runsPlanned = runsPlanned;
+            progressLog.add(x + "," + y + "," + z + ":" + status + ":" + delivered + "/" + target);
+        }
+
+        @Override
+        public void clearProgress(int x, int y, int z) {
+            clearCalls++;
+            working = false;
+        }
+    }
+
+    private static TaughtRecipe pressRecipe(Item ingot, Item plate) {
+        return new TaughtRecipe(
+            "press",
+            "test:press",
+            key(plate),
+            1,
+            Collections.singletonList(new RecipeIngredient(key(ingot), 1, false)));
+    }
+
+    private static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, TaughtRecipe recipe) {
+        MachineRecipeSource source = new MachineRecipeSource(RecipeSource.empty(), Collections.singletonList(recipe));
+        CraftPlan plan = CraftPlanner.plan(target, amount, stock, source, FluidStore.empty(), FluidOption.AUTO);
+        assertTrue(plan.isPossible(), "plan must be possible, missing=" + plan.getMissingItems());
+        return plan;
+    }
+
+    private static void advance(FakeHost host, FakeMachine machine, ProcessingOrderJob job, int steps) {
+        for (int i = 0; i < steps && !job.isFinished(); i++) {
+            job.tick(host);
+            if (machine != null) {
+                machine.tick();
+            }
+        }
+    }
+
+    @Test
+    void orderWaitsForMachineWithoutBlockingThenCompletesWithVisibleProgress() {
+        Item ingot = item("ingot");
+        Item plate = item("plate");
+        TaughtRecipe recipe = pressRecipe(ingot, plate);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 2L);
+        CraftPlan plan = plan(stack(plate, 1), 1, stock, recipe);
+
+        FakeHost host = new FakeHost();
+        host.storage.put(ingot, 2);
+        ProcessingOrderJob job = ProcessingOrderJob.create(1L, 10, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        assertEquals(1L, host.storage.count(key(ingot)));
+        assertEquals(
+            1L,
+            job.stock()
+                .count(key(ingot)));
+
+        // No machine yet: the order waits, nothing is lost or consumed.
+        job.tick(host);
+        job.tick(host);
+        assertEquals(ProcessingOrderJob.State.RUNNING, job.state());
+        assertTrue(job.isWaitingForMachine());
+        assertTrue(
+            job.stock()
+                .hasAll(Collections.singletonMap(key(ingot), 1L)));
+        assertEquals(1L, host.storage.count(key(ingot)));
+
+        FakeMachine machine = new FakeMachine("m1", "test:press").attach(recipe, 2);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+        advance(host, machine, job, 20);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state());
+        assertTrue(
+            job.stock()
+                .isEmpty());
+        assertEquals(1L, host.storage.count(key(plate)));
+        assertEquals(1L, host.storage.count(key(ingot)), "unused stock stays in storage");
+        assertFalse(host.progressLog.isEmpty(), "progress is visible in the calculator window");
+        assertTrue(
+            host.progressLog.get(0)
+                .contains("1,2,3"));
+        assertTrue(host.clearCalls > 0);
+    }
+
+    @Test
+    void runningOrderSurvivesSaveAndLoadInTheMiddleOfAMachineRun() {
+        Item ingot = item("ingot");
+        Item plate = item("plate");
+        TaughtRecipe recipe = pressRecipe(ingot, plate);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 2L);
+        CraftPlan plan = plan(stack(plate, 1), 1, stock, recipe);
+
+        FakeHost host = new FakeHost();
+        host.storage.put(ingot, 2);
+        FakeMachine machine = new FakeMachine("m1", "test:press").attach(recipe, 5);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+        ProcessingOrderJob job = ProcessingOrderJob.create(2L, 10, 64, 0, "player", plan);
+        assertTrue(job.begin(host));
+        for (int i = 0; i < 3; i++) {
+            job.tick(host);
+            machine.tick();
+        }
+        assertEquals(1, machine.countIngredient(key(ingot)), "ingredient is sitting in the machine");
+        assertEquals(ProcessingOrderJob.State.RUNNING, job.state());
+
+        ProcessingOrderStore store = new ProcessingOrderStore();
+        store.add(job);
+        net.minecraft.nbt.NBTTagCompound saved = store.writeToNBT();
+        ProcessingOrderStore loadedStore = new ProcessingOrderStore();
+        loadedStore.readFromNBT(saved);
+        assertEquals(
+            1,
+            loadedStore.jobs()
+                .size());
+        ProcessingOrderJob loaded = loadedStore.jobs()
+            .get(0);
+        assertEquals(ProcessingOrderJob.State.RUNNING, loaded.state());
+        assertEquals(
+            key(ingot),
+            loaded.steps()
+                .get(0).recipe.ingredients()
+                    .get(0)
+                    .item());
+
+        for (int i = 0; i < 30 && !loaded.isFinished(); i++) {
+            loaded.tick(host);
+            machine.tick();
+        }
+        assertEquals(ProcessingOrderJob.State.DONE, loaded.state(), "loaded job continues: " + loaded.message());
+        assertEquals(1L, host.storage.count(key(plate)));
+        assertEquals(1L, host.storage.count(key(ingot)));
+        assertTrue(machine.inputs.isEmpty());
+    }
+
+    @Test
+    void cancelReturnsEverythingToStorageAndClearsTheMachine() {
+        Item ingot = item("ingot");
+        Item plate = item("plate");
+        TaughtRecipe recipe = pressRecipe(ingot, plate);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 2L);
+        CraftPlan plan = plan(stack(plate, 1), 1, stock, recipe);
+        FakeHost host = new FakeHost();
+        host.storage.put(ingot, 2);
+        FakeMachine machine = new FakeMachine("m1", "test:press").attach(recipe, 100);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+        ProcessingOrderJob job = ProcessingOrderJob.create(3L, 10, 64, 0, "player", plan);
+        assertTrue(job.begin(host));
+        for (int i = 0; i < 5; i++) {
+            job.tick(host);
+            machine.tick();
+        }
+        assertEquals(1, machine.countIngredient(key(ingot)));
+        assertTrue(job.cancel(host));
+        machine.running = false;
+        for (int i = 0; i < 20 && !job.isFinished(); i++) {
+            job.tick(host);
+        }
+        assertEquals(ProcessingOrderJob.State.CANCELLED, job.state(), "message=" + job.message());
+        assertEquals(2L, host.storage.count(key(ingot)), "all items are back");
+        assertEquals(0L, host.storage.count(key(plate)));
+        assertTrue(machine.inputs.isEmpty());
+        assertTrue(
+            job.stock()
+                .isEmpty());
+    }
+
+    @Test
+    void machineDisappearingReturnsEverythingInsteadOfLosingIt() {
+        Item ingot = item("ingot");
+        Item plate = item("plate");
+        TaughtRecipe recipe = pressRecipe(ingot, plate);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 2L);
+        CraftPlan plan = plan(stack(plate, 1), 1, stock, recipe);
+        FakeHost host = new FakeHost();
+        host.storage.put(ingot, 2);
+        FakeMachine machine = new FakeMachine("m1", "test:press").attach(recipe, 100);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+        ProcessingOrderJob job = ProcessingOrderJob.create(4L, 10, 64, 0, "player", plan);
+        assertTrue(job.begin(host));
+        for (int i = 0; i < 5; i++) {
+            job.tick(host);
+            machine.tick();
+        }
+        assertEquals(1, machine.countIngredient(key(ingot)));
+        machine.available = false;
+        for (int i = 0; i < 20 && !job.isFinished(); i++) {
+            job.tick(host);
+        }
+        assertEquals(ProcessingOrderJob.State.FAILED, job.state());
+        assertEquals(2L, host.storage.count(key(ingot)), "input and tool come back when the machine disappears");
+        assertEquals(0L, host.storage.count(key(plate)));
+        assertTrue(machine.inputs.isEmpty());
+        assertTrue(
+            job.stock()
+                .isEmpty());
+    }
+
+    @Test
+    void selfConsumingOrderPullsTheSeedFromLiveStockAndDeliversNetGain() {
+        Item potato = item("potato");
+        Item poison = item("poison");
+        TaughtRecipe self = new TaughtRecipe(
+            "self",
+            "test:potato",
+            key(potato),
+            4,
+            Arrays.asList(new RecipeIngredient(key(potato), 1, false), new RecipeIngredient(key(poison), 1, false)));
+        MachineRecipeSource source = new MachineRecipeSource(RecipeSource.empty(), Collections.singletonList(self));
+        Map<ItemKey, Long> planning = new LinkedHashMap<ItemKey, Long>();
+        planning.put(key(poison), 1L);
+        Map<ItemKey, Long> seeds = new LinkedHashMap<ItemKey, Long>();
+        seeds.put(key(potato), 1L);
+        CraftPlan plan = CraftPlanner.plan(
+            stack(potato, 1),
+            3,
+            planning,
+            source,
+            FluidStore.empty(),
+            FluidOption.AUTO,
+            Collections.<ItemKey>emptyList(),
+            seeds,
+            Collections.<ItemKey>emptySet());
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        Map<ItemKey, Long> initialTake = new LinkedHashMap<ItemKey, Long>();
+        initialTake.put(key(poison), 1L);
+
+        FakeHost host = new FakeHost();
+        host.storage.put(poison, 1);
+        host.storage.put(potato, 1);
+        FakeMachine machine = new FakeMachine("m1", "test:potato").attach(self, 2);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+        ProcessingOrderJob job = ProcessingOrderJob.create(5L, 10, 64, 0, "player", plan);
+        assertTrue(job.begin(host, initialTake));
+        advance(host, machine, job, 30);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), "message=" + job.message());
+        assertEquals(4L, host.storage.count(key(potato)), "one seed became four: net gain 3");
+        assertEquals(0L, host.storage.count(key(poison)));
+        assertTrue(
+            job.stock()
+                .isEmpty());
+    }
+
+    @Test
+    void mixedTableAndMachineOrderRunsTableStepThenMachineStep() {
+        Item log = item("log");
+        Item plank = item("plank");
+        Item ingot = item("ingot");
+        Item machineOut = item("machine_out");
+        RecipeSource table = new RecipeSource() {
+
+            @Override
+            public java.util.List<io.github.miguelsilvaporto.sccport.craft.CraftRecipe> recipesFor(ItemKey output) {
+                if (key(plank).equals(output)) {
+                    return Collections.singletonList(
+                        io.github.miguelsilvaporto.sccport.craft.CraftRecipe.of(
+                            stack(plank, 2),
+                            io.github.miguelsilvaporto.sccport.craft.Ingredient.of(stack(log, 1))));
+                }
+                return Collections.emptyList();
+            }
+        };
+        TaughtRecipe machineRecipe = new TaughtRecipe(
+            "combine",
+            "test:assembler",
+            key(machineOut),
+            1,
+            Arrays.asList(new RecipeIngredient(key(ingot), 1, false), new RecipeIngredient(key(plank), 2, false)));
+        MachineRecipeSource source = new MachineRecipeSource(table, Collections.singletonList(machineRecipe));
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(log), 1L);
+        stock.put(key(ingot), 1L);
+        CraftPlan plan = CraftPlanner
+            .plan(stack(machineOut, 1), 1, stock, source, FluidStore.empty(), FluidOption.AUTO);
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        assertEquals(
+            2,
+            plan.getSteps()
+                .size());
+
+        FakeHost host = new FakeHost();
+        host.storage.put(log, 1);
+        host.storage.put(ingot, 1);
+        FakeMachine machine = new FakeMachine("m1", "test:assembler").attach(machineRecipe, 2);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+        ProcessingOrderJob job = ProcessingOrderJob.create(6L, 10, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        advance(host, machine, job, 40);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), "message=" + job.message());
+        assertEquals(1L, host.storage.count(key(machineOut)));
+        assertEquals(0L, host.storage.count(key(log)));
+        assertEquals(0L, host.storage.count(key(ingot)));
+        assertEquals(0L, host.storage.count(key(plank)));
+    }
+}

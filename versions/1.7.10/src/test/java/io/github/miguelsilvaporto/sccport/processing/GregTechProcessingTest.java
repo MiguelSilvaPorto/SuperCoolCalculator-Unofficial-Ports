@@ -3,7 +3,6 @@ package io.github.miguelsilvaporto.sccport.processing;
 import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.item;
 import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.key;
 import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.stack;
-import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.tool;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -20,6 +19,12 @@ import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
+import io.github.miguelsilvaporto.sccport.craft.FluidOption;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import sun.misc.Unsafe;
@@ -70,11 +75,54 @@ class GregTechProcessingTest {
         assertEquals(1, taught.consumedPerRun(key(ingot)), "steel ingot is consumed");
         assertEquals(0L, taught.consumedPerRun(key(shape)), "shape is a tool, never consumed");
         assertEquals(0L, taught.consumedPerRun(key(circuit)), "circuit with size 0 is a tool");
-        assertTrue(taught.toolKeys()
-            .contains(key(shape)));
-        assertTrue(taught.toolKeys()
-            .contains(key(circuit)));
+        assertTrue(
+            taught.toolKeys()
+                .contains(key(shape)));
+        assertTrue(
+            taught.toolKeys()
+                .contains(key(circuit)));
         assertEquals(Arrays.asList(key(shape), key(circuit)), taught.toolKeys());
+
+        // The real GT recipe also reaches the order planner as a machine recipe with tools.
+        CraftRecipe plannerRecipe = MachineRecipes.toCraftRecipe(taught);
+        assertNotNull(plannerRecipe);
+        assertTrue(plannerRecipe.isMachineRecipe());
+        assertEquals("gregtech:gt.recipe.extruder", plannerRecipe.getMachineType());
+        assertEquals(
+            2,
+            plannerRecipe.getTools()
+                .size());
+        MachineRecipeSource source = new MachineRecipeSource(
+            RecipeSource.empty(),
+            java.util.Collections.singletonList(taught));
+        java.util.Map<ItemKey, Long> stock = new java.util.LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 1L);
+        stock.put(key(shape), 1L);
+        stock.put(key(circuit), 1L);
+        CraftPlan plan = CraftPlanner.plan(stack(plate, 1), 1L, stock, source, FluidStore.empty(), FluidOption.AUTO);
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        assertEquals(
+            1,
+            plan.getSteps()
+                .size());
+        assertEquals(
+            1L,
+            plan.getItemsTaken()
+                .get(key(ingot))
+                .longValue());
+        assertFalse(
+            plan.getItemsTaken()
+                .containsKey(key(shape)),
+            "shape tool not consumed");
+        assertFalse(
+            plan.getItemsTaken()
+                .containsKey(key(circuit)),
+            "circuit tool not consumed");
+        assertEquals(
+            1L,
+            plan.getItemsLeft()
+                .get(key(plate))
+                .longValue());
 
         // A chance output must not be promised to the planner.
         set(recipe, "mOutputChances", new int[] { 5000 });
@@ -227,9 +275,7 @@ class GregTechProcessingTest {
             target.machineType(),
             key(plate),
             1,
-            Arrays.asList(
-                new RecipeIngredient(key(ingot), 1, false),
-                new RecipeIngredient(key(shape), 1, true)));
+            Arrays.asList(new RecipeIngredient(key(ingot), 1, false), new RecipeIngredient(key(shape), 1, true)));
         TestStore store = new TestStore().put(ingot, 1)
             .put(shape, 1);
         ProcessingEngine engine = new ProcessingEngine(store);
@@ -263,9 +309,7 @@ class GregTechProcessingTest {
             target.machineType(),
             key(output),
             1,
-            Arrays.asList(
-                new RecipeIngredient(key(ingot), 1, false),
-                new RecipeIngredient(key(mould), 1, true)));
+            Arrays.asList(new RecipeIngredient(key(ingot), 1, false), new RecipeIngredient(key(mould), 1, true)));
         store.put(ingot, 1)
             .put(mould, 1);
         machineReset(tile);

@@ -11,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.item.Item;
@@ -89,6 +88,28 @@ class ProcessingEngineTest {
     }
 
     @Test
+    void resultTakenWhileConsumedInputLingersCleansItBackAndDoesNotDoubleCount() {
+        Item iron = item("iron");
+        Item gear = item("gear");
+        TestStore store = new TestStore().put(iron, 1);
+        TaughtRecipe recipe = recipe("gear", "test:press", stack(gear, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        FakeMachine machine = new FakeMachine("m", "test:press").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        assertEquals(1, machine.countIngredient(key(iron)));
+        // Report 182: the machine produced the result but left the consumed iron block behind.
+        machine.putOutput(stack(gear, 1));
+        advance(engine, machine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        assertEquals(1L, store.count(key(gear)));
+        assertEquals(1L, store.count(key(iron)), "the leftover iron block comes back to storage");
+        assertTrue(machine.inputs.isEmpty(), "nothing may stay behind in the machine");
+        assertTrue(machine.outputs.isEmpty());
+        assertEquals(1L, engine.runsDone());
+    }
+
+    @Test
     void toolIsNeverConsumedNeverSentTwiceAndInscriberPressIsNeverTheResult() {
         Item press = tool("inscriber_press");
         Item ironBlock = item("iron_block");
@@ -114,7 +135,10 @@ class ProcessingEngineTest {
         // The press sits in its tool slot. It is not the result, even before the inscription runs.
         advance(engine, machine);
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
-        assertEquals(1L, store.count(resultKey), "the spare press is untouched, the tool slot is never pulled as output");
+        assertEquals(
+            1L,
+            store.count(resultKey),
+            "the spare press is untouched, the tool slot is never pulled as output");
         assertEquals(1, machine.countTool(pressKey));
 
         machine.tick();
@@ -232,8 +256,10 @@ class ProcessingEngineTest {
         machine.attach(recipeC, 1);
         assertTrue(engine.start(recipeC, 1));
         advance(engine, machine);
-        assertTrue(machine.heldTools()
-            .isEmpty(), "a recipe with no tool takes the old tool back first");
+        assertTrue(
+            machine.heldTools()
+                .isEmpty(),
+            "a recipe with no tool takes the old tool back first");
         assertEquals(1L, store.count(keyB));
         int takeB = indexOfPrefix(machine.events, "takeTool:" + keyB);
         int insertIron = indexOfPrefix(machine.events, "insertIngredient:");
@@ -330,13 +356,16 @@ class ProcessingEngineTest {
         advance(engine, machine);
         assertTrue(engine.isFinished());
         assertEquals(ProcessingEngine.Status.FAILED_NO_TOOL, engine.status());
-        assertTrue(engine.message()
-            .contains("scc_test_press"), "the message names the missing tool: " + engine.message());
+        assertTrue(
+            engine.message()
+                .contains("scc_test_press"),
+            "the message names the missing tool: " + engine.message());
         assertEquals(key(press), engine.problemItem());
         assertEquals(1L, store.count(key(iron)), "ingredients are untouched");
         assertTrue(machine.inputs.isEmpty());
-        assertTrue(machine.heldTools()
-            .isEmpty());
+        assertTrue(
+            machine.heldTools()
+                .isEmpty());
     }
 
     @Test
