@@ -167,7 +167,7 @@ public class ProvaCliente {
         Item[] mao = { Gear.DRILL, Gear.BLADE, Gear.BOW, Gear.SHIELD };
         for (int n : new int[] { 0, 3, 5 }) for (int q = 0; q < (n == 5 ? 4 : 1); q++) { final int nivel = n; final Item item = mao[q]; final String nome = "n" + n + "-" + q;
             s(() -> { Item[] a = { Gear.EXO_BOOTS, Gear.EXO_LEGS, Gear.EXO_CHEST, Gear.EXO_HELMET }; for (int i = 0; i < 4; i++) sp().inventory.armorInventory[i] = cheio(a[i], nivel); sp().inventory.currentItem = 0; sp().inventory.mainInventory[0] = cheio(item, nivel); sp().inventoryContainer.detectAndSendChanges(); });
-            c(20, () -> { tiraCamera(); mc().gameSettings.thirdPersonView = 0; }); c(8, () -> foto("ang-" + nome + "-mao"));
+            c(20, () -> { tiraCamera(); mc().gameSettings.thirdPersonView = 0; mc().gameSettings.hideGUI = false; }); c(30, () -> foto("ang-" + nome + "-mao")); c(1, () -> mc().gameSettings.hideGUI = true);
             for (int g = 0; g < 360; g += 45) { final int graus = g; c(3, () -> camera(graus, 0.2)); c(3, () -> foto("ang-" + nome + "-" + graus)); }
             c(3, () -> camera(30, 2.2)); c(3, () -> foto("ang-" + nome + "-cima")); c(3, () -> camera(30, -1.0)); c(3, () -> foto("ang-" + nome + "-baixo")); }
         c(5, () -> { tiraCamera(); mc().gameSettings.hideGUI = false; diz("CERTO fotos de todos os angulos feitas"); });
@@ -176,7 +176,7 @@ public class ProvaCliente {
     static net.minecraft.entity.EntityLivingBase olho;
     /** A camera of its own: an unseen entity that looks at the player from any side. */
     static void camera(int graus, double alto) {
-        double r = 2.6, w = Math.toRadians(graus); net.minecraft.entity.player.EntityPlayer p = mc().thePlayer; double cx = p.posX - Math.sin(w) * r, cz = p.posZ + Math.cos(w) * r, meio = p.boundingBox.minY + 1.0, cy = meio + alto;
+        double r = 2.1, w = Math.toRadians(graus); net.minecraft.entity.player.EntityPlayer p = mc().thePlayer; double cx = p.posX - Math.sin(w) * r, cz = p.posZ + Math.cos(w) * r, meio = p.boundingBox.minY + 1.0, cy = meio + alto;
         if (olho == null) olho = new net.minecraft.entity.passive.EntityBat(mc().theWorld); olho.setPosition(cx, cy - olho.getEyeHeight(), cz); float yaw = (float) Math.toDegrees(Math.atan2(-(p.posX - cx), p.posZ - cz)), pitch = (float) -Math.toDegrees(Math.atan2(meio - cy, r));
         olho.prevPosX = olho.lastTickPosX = olho.posX; olho.prevPosY = olho.lastTickPosY = olho.posY; olho.prevPosZ = olho.lastTickPosZ = olho.posZ; olho.rotationYaw = olho.prevRotationYaw = olho.rotationYawHead = olho.prevRotationYawHead = yaw; olho.rotationPitch = olho.prevRotationPitch = pitch; p.renderYawOffset = p.prevRenderYawOffset = p.rotationYaw = p.prevRotationYaw = p.rotationYawHead = p.prevRotationYawHead = 0F; p.rotationPitch = p.prevRotationPitch = 0F; mc().gameSettings.thirdPersonView = 0; mc().renderViewEntity = olho;
     }
