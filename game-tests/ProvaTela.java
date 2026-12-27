@@ -68,7 +68,7 @@ public class ProvaCliente {
         if (e.phase != TickEvent.Phase.END) return;
         if (++vida > 20 * 900) { diz("FIM por tempo no passo " + passo + " falhas=" + (falhas + 1)); FMLCommonHandler.instance().exitJava(3, true); }
         if (!lancado) {
-            if (!(mc().currentScreen instanceof GuiMainMenu)) { if (vida % 100 == 0) diz("INFO esperando o menu, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName())); if (vida > 400 && mc().theWorld == null) mc().displayGuiScreen(new GuiMainMenu()); return; }
+            if (!(mc().currentScreen instanceof GuiMainMenu) && !(mc().currentScreen != null && mc().currentScreen.getClass().getName().contains("custommainmenu"))) { if (vida % 100 == 0) diz("INFO esperando o menu, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName())); if (vida > 400 && mc().theWorld == null) mc().displayGuiScreen(new GuiMainMenu()); return; }
             if (++noMenu < 60) return;
             lancado = true;
             mc().gameSettings.pauseOnLostFocus = false; mc().gameSettings.language = "pt_BR"; mc().getLanguageManager().setCurrentLanguage(new net.minecraft.client.resources.Language("pt_BR", "BR", "Portugues", false)); mc().refreshResources();
