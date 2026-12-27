@@ -253,7 +253,11 @@ public final class FilterList {
             ItemKey actual = ItemKey.of(stack);
             return expected != null && expected.equals(actual);
         }
-        return filters[slot].getItem() == stack.getItem();
+        if (filters[slot].getItem() != stack.getItem()) {
+            return false;
+        }
+        return !filters[slot].getItem()
+            .getHasSubtypes() || filters[slot].getItemDamage() == stack.getItemDamage();
     }
 
     public boolean vetoed(ItemStack stack) {

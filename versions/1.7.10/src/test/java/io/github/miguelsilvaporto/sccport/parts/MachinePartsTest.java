@@ -122,6 +122,37 @@ public class MachinePartsTest {
     }
 
     @Test
+    public void itemFilterRespectsDamageOfSubtypeItemsAndOldEntriesStillMatch() {
+        Item variant = item();
+        variant.setHasSubtypes(true);
+        String legacy = "i:" + registryName(variant);
+        ItemFilter filter = new ItemFilter();
+        filter.set(0, legacy);
+        assertTrue(filter.accepts(new ItemStack(variant, 1, 0)));
+        assertTrue(filter.accepts(new ItemStack(variant, 1, 7)), "old damage-less entries keep matching all sub types");
+        assertEquals(0, ItemFilter.stackOfEntry(legacy).getItemDamage());
+
+        String entry = ItemFilter.entryFor(new ItemStack(variant, 1, 7));
+        assertEquals(legacy + "|7", entry);
+        assertEquals(7, ItemFilter.stackOfEntry(entry).getItemDamage());
+        assertEquals(7, ItemFilter.keyOfEntry(entry).getDamage());
+        filter.set(0, entry);
+        assertFalse(filter.accepts(new ItemStack(variant, 1, 3)));
+        assertTrue(filter.accepts(new ItemStack(variant, 1, 7)));
+        filter.set(0, null);
+        filter.set(1, "!" + entry);
+        assertFalse(filter.accepts(new ItemStack(variant, 1, 7)));
+        assertTrue(filter.accepts(new ItemStack(variant, 1, 3)), "a denied sub type does not veto other variants");
+
+        NBTTagCompound tag = new NBTTagCompound();
+        filter.save(tag);
+        ItemFilter loaded = new ItemFilter();
+        loaded.load(tag);
+        assertEquals("!" + entry, loaded.entry(1));
+        assertTrue(loaded.accepts(new ItemStack(variant, 1, 3)));
+    }
+
+    @Test
     public void failedConstructorPlacementsReturnItemsToStoreOrSink() {
         Item a = item();
         ItemKey key = ItemKey.of(new ItemStack(a, 1, 0));

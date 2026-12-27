@@ -366,6 +366,38 @@ class TransferEngineTest {
     }
 
     @Test
+    void nonExactFilterMatchesDamageOnlyForItemsWithSubtypes() {
+        Item variant = stackable();
+        variant.setHasSubtypes(true);
+        Item plain = stackable();
+        TransferSettings settings = new TransferSettings();
+        settings.setMode(TransferMode.EXPORT);
+        settings.exportList()
+            .setFilter(0, stack(variant, 1, 2));
+        TransferTestInventory container = new TransferTestInventory(6);
+        TransferTestInventory net = new TransferTestInventory(6);
+        net.put(0, stack(variant, 3, 1));
+        net.put(1, stack(variant, 4, 2));
+        net.put(2, stack(variant, 5, 3));
+        new TransferEngine(settings).work(network(net), container, 0, false);
+        assertStackEquals(stack(variant, 4, 2), container.snapshot()[0]);
+        assertStackEquals(stack(variant, 3, 1), net.snapshot()[0]);
+        assertStackEquals(stack(variant, 5, 3), net.snapshot()[2]);
+        assertEquals(4, items(container));
+
+        // Items without sub types keep the loose item match.
+        settings.exportList()
+            .clear();
+        settings.exportList()
+            .setFilter(0, stack(plain, 1, 2));
+        container = new TransferTestInventory(6);
+        net = new TransferTestInventory(6);
+        net.put(0, stack(plain, 7, 5));
+        new TransferEngine(settings).work(network(net), container, 0, false);
+        assertEquals(7, items(container));
+    }
+
+    @Test
     void exportDenyExactAndOreDictionaryRules() {
         Item a = stackable();
         Item b = stackable();

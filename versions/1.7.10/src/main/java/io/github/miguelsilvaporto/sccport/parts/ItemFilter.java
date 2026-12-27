@@ -88,13 +88,17 @@ public final class ItemFilter {
     }
 
     public boolean accepts(ItemStack stack) {
-        return stack != null && stack.getItem() != null && stack.stackSize > 0 && acceptsItem(stack.getItem());
+        if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
+            return false;
+        }
+        return accepts(stack.getItem(), Integer.valueOf(stack.getItemDamage()));
     }
 
     public boolean acceptsItem(Item item) {
-        if (item == null) {
-            return false;
-        }
+        return item != null && accepts(item, null);
+    }
+
+    private boolean accepts(Item item, Integer damage) {
         if (isEmpty()) {
             return true;
         }
@@ -111,15 +115,15 @@ public final class ItemFilter {
             if (rule == null) {
                 continue;
             }
-            if (deny) {
-                if (rule == item) {
+            if (rule == item && matchesDamage(body, damage)) {
+                if (deny) {
                     denyHit = true;
-                }
-            } else {
-                anyAllow = true;
-                if (rule == item) {
+                } else {
                     allowHit = true;
                 }
+            }
+            if (!deny) {
+                anyAllow = true;
             }
         }
         if (denyHit) {
@@ -129,15 +133,59 @@ public final class ItemFilter {
         return blacklist != accepted;
     }
 
+    /**
+     * 1.7.10 has no item tags: entries name items by registry id and append {@code |damage} for
+     * items with sub types. Old entries without damage keep matching every sub type.
+     */
     public static String entryFor(ItemStack stack) {
         if (stack == null || stack.getItem() == null) {
             return null;
         }
         String name = Item.itemRegistry.getNameForObject(stack.getItem());
-        return name == null ? null : "i:" + name;
+        if (name == null) {
+            return null;
+        }
+        if (stack.getItem()
+            .getHasSubtypes()) {
+            return "i:" + name + "|" + stack.getItemDamage();
+        }
+        return "i:" + name;
     }
 
     public static Item itemOfEntry(String entry) {
+        String id = entryId(entry);
+        if (id == null) {
+            return null;
+        }
+        if (id.indexOf(':') < 0) {
+            return null;
+        }
+        try {
+            Object object = Item.itemRegistry.getObject(id);
+            return object instanceof Item ? (Item) object : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static ItemStack stackOfEntry(String entry) {
+        Item item = itemOfEntry(entry);
+        if (item == null) {
+            return null;
+        }
+        Integer damage = damageOfEntry(entry);
+        return new ItemStack(item, 1, damage == null ? 0 : damage.intValue());
+    }
+
+    private static boolean matchesDamage(String body, Integer stackDamage) {
+        if (stackDamage == null) {
+            return true;
+        }
+        Integer ruleDamage = damageOfEntry(body);
+        return ruleDamage == null || ruleDamage.equals(stackDamage);
+    }
+
+    private static String entryId(String entry) {
         if (entry == null) {
             return null;
         }
@@ -148,20 +196,33 @@ public final class ItemFilter {
         if (body.startsWith("i:")) {
             body = body.substring(2);
         }
-        if (body.isEmpty() || body.indexOf(':') < 0) {
+        int bar = body.lastIndexOf('|');
+        if (bar >= 0) {
+            body = body.substring(0, bar);
+        }
+        return body.isEmpty() ? null : body;
+    }
+
+    private static Integer damageOfEntry(String entry) {
+        if (entry == null) {
+            return null;
+        }
+        String body = entry.trim();
+        if (body.startsWith("!")) {
+            body = body.substring(1);
+        }
+        if (!body.startsWith("i:")) {
+            return null;
+        }
+        int bar = body.lastIndexOf('|');
+        if (bar < 0 || bar == body.length() - 1) {
             return null;
         }
         try {
-            Object object = Item.itemRegistry.getObject(body);
-            return object instanceof Item ? (Item) object : null;
-        } catch (Throwable ignored) {
+            return Integer.valueOf(body.substring(bar + 1));
+        } catch (NumberFormatException ignored) {
             return null;
         }
-    }
-
-    public static ItemStack stackOfEntry(String entry) {
-        Item item = itemOfEntry(entry);
-        return item == null ? null : new ItemStack(item, 1, 0);
     }
 
     public static ItemKey keyOfEntry(String entry) {
