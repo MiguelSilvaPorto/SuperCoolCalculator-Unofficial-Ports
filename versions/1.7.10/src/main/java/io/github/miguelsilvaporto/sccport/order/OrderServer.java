@@ -355,7 +355,7 @@ public final class OrderServer {
 
             @Override
             public void done(byte[] result, Throwable error) {
-                if (EPOCH.get() != epoch) {
+                if (EPOCH.get() != epoch || !isOnline(player)) {
                     return;
                 }
                 byte[] data = result;
@@ -429,7 +429,7 @@ public final class OrderServer {
 
             @Override
             public void done(CraftPlan plan, Throwable error) {
-                if (EPOCH.get() != epoch) {
+                if (EPOCH.get() != epoch || !isOnline(player)) {
                     return;
                 }
                 if (error != null) {
