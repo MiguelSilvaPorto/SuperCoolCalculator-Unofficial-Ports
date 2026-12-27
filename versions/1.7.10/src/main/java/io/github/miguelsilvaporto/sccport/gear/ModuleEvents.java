@@ -297,8 +297,10 @@ public class ModuleEvents {
         ItemStack boots = worn(player, StellarModule.WATER_WALK);
         boolean active = boots != null && GearModules.level(boots, StellarModule.WATER_WALK, player) > 0;
         int x = MathHelper.floor_double(player.posX);
-        int belowY = MathHelper.floor_double(player.posY - 0.05D);
-        int aboveY = MathHelper.floor_double(player.posY + 0.05D);
+        // posY is the height of the eyes in the player's own game, but that of the feet on the server
+        double feet = player.boundingBox.minY;
+        int belowY = MathHelper.floor_double(feet - 0.05D);
+        int aboveY = MathHelper.floor_double(feet + 0.05D);
         int z = MathHelper.floor_double(player.posZ);
         World world = player.worldObj;
         Block below = world.getBlock(x, belowY, z);
@@ -306,7 +308,7 @@ public class ModuleEvents {
             && below.getCollisionBoundingBoxFromPool(world, x, belowY, z) == null;
         boolean aboveWater = world.getBlock(x, aboveY, z)
             .getMaterial() == Material.water;
-        int eyeY = MathHelper.floor_double(player.posY + player.getEyeHeight());
+        int eyeY = MathHelper.floor_double(feet + 1.62D);
         boolean eyeInWater = world.getBlock(x, eyeY, z)
             .getMaterial() == Material.water;
         double surfaceTop = (double) belowY + 1.0D;
@@ -319,14 +321,14 @@ public class ModuleEvents {
             belowWater,
             aboveWater,
             player.motionY,
-            player.posY,
+            feet,
             surfaceTop);
         if (!active) {
             return;
         }
         player.motionY = step.motionY;
         if (step.snap) {
-            player.setPosition(player.posX, step.snapY, player.posZ);
+            player.setPosition(player.posX, step.snapY + (player.posY - feet), player.posZ);
         }
         if (step.onGround) {
             player.onGround = true;

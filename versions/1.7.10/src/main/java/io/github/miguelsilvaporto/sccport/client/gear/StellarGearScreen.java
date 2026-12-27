@@ -9,8 +9,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
-import org.lwjgl.opengl.GL11;
-
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.gear.GearNetwork;
 import io.github.miguelsilvaporto.sccport.gear.GearScreens;
@@ -125,13 +123,17 @@ public final class StellarGearScreen extends GuiScreen {
         String energy = StellarGear.fe(StellarGear.energy(stack)) + " FE";
         fontRendererObj
             .drawString(energy, barX + barW - fontRendererObj.getStringWidth(energy), barY - 10, SccGui.MUTED, false);
-        GL11.glPushMatrix();
-        GL11.glTranslatef(left, top, 0.0F);
-        panel.render(fontRendererObj, mouseX - left, mouseY - top);
-        GL11.glPopMatrix();
+        // the panel was laid out at its real place on the screen already
+        panel.render(fontRendererObj, mouseX, mouseY);
         List<String> tip = panel.tooltip(mouseX, mouseY);
         if (tip != null && !tip.isEmpty()) {
-            drawHoveringText(tip, mouseX, mouseY, fontRendererObj);
+            List<String> wrapped = new java.util.ArrayList<String>();
+            for (String line : tip) {
+                for (Object part : fontRendererObj.listFormattedStringToWidth(line, Math.min(200, width / 2 - 24))) {
+                    wrapped.add((String) part);
+                }
+            }
+            drawHoveringText(wrapped, mouseX, mouseY, fontRendererObj);
         } else if (!StellarGear.isGear(stack)) {
             close();
         }
