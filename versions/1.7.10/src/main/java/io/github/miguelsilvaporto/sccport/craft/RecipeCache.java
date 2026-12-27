@@ -1,13 +1,13 @@
 package io.github.miguelsilvaporto.sccport.craft;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -17,6 +17,7 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 /**
  * Immutable prepared recipe index. It is produced either from scratch or by reusing per-recipe
  * entries from the cache file; only recipes whose content fingerprint changed are confirmed again.
+ * Analysis and cache file IO are extras: failures there never discard a working recipe index.
  */
 public final class RecipeCache implements RecipeSource {
 
@@ -29,15 +30,57 @@ public final class RecipeCache implements RecipeSource {
     private final RecipeAnalysis analysis;
     private final byte[] fingerprint;
     private final int recipeCount;
+    private final int usableRecipeCount;
+    private final int unknownCount;
+    private final int refusedCount;
+    private final int failedCount;
+    private final Map<String, Integer> unknownKinds;
+    private final Throwable firstFailure;
     private final String report;
 
     private RecipeCache(Map<ItemKey, List<CraftRecipe>> index, RecipeAnalysis analysis, byte[] fingerprint,
-        int recipeCount, String report) {
+        int recipeCount, int usableRecipeCount, int unknownCount, int refusedCount, int failedCount,
+        Map<String, Integer> unknownKinds, Throwable firstFailure, String report) {
         this.index = index;
         this.analysis = analysis;
         this.fingerprint = fingerprint == null ? null : fingerprint.clone();
         this.recipeCount = recipeCount;
+        this.usableRecipeCount = usableRecipeCount;
+        this.unknownCount = unknownCount;
+        this.refusedCount = refusedCount;
+        this.failedCount = failedCount;
+        this.unknownKinds = Collections.unmodifiableMap(new LinkedHashMap<String, Integer>(unknownKinds));
+        this.firstFailure = firstFailure;
         this.report = report;
+    }
+
+    static final class LoadPlan {
+
+        final Map<RecipeKey, PreparedRecipe> reused;
+        final List<RawRecipe> pending;
+        final int reusedCount;
+        final int preparedCount;
+        final boolean cacheEnabled;
+        final boolean cacheValid;
+        final boolean cacheUnchanged;
+        final boolean analysisLoaded;
+        final boolean entryFailure;
+        final String cacheProblem;
+
+        LoadPlan(Map<RecipeKey, PreparedRecipe> reused, List<RawRecipe> pending, boolean cacheEnabled,
+            boolean cacheValid, boolean cacheUnchanged, boolean analysisLoaded, boolean entryFailure,
+            String cacheProblem) {
+            this.reused = reused;
+            this.pending = pending;
+            this.reusedCount = reused.size();
+            this.preparedCount = pending.size();
+            this.cacheEnabled = cacheEnabled;
+            this.cacheValid = cacheValid;
+            this.cacheUnchanged = cacheUnchanged;
+            this.analysisLoaded = analysisLoaded;
+            this.entryFailure = entryFailure;
+            this.cacheProblem = cacheProblem;
+        }
     }
 
     static RecipeCache prepareInMemory(RecipeSnapshot snapshot, ItemNames names) {
@@ -49,11 +92,58 @@ public final class RecipeCache implements RecipeSource {
         ItemNames itemNames = names == null ? ItemNames.registry() : names;
         Logger log = logger == null ? DEFAULT_LOGGER : logger;
 
+        LoadPlan plan = loadPlan(snapshot, cacheFile, itemNames);
+        Map<RecipeKey, PreparedRecipe> prepared = new LinkedHashMap<RecipeKey, PreparedRecipe>(plan.reused);
+        Throwable firstConversionError = null;
+        for (RawRecipe raw : plan.pending) {
+            PreparedRecipe result = convertSafely(raw);
+            if (result.isFailed() && firstConversionError == null) {
+                firstConversionError = result.error;
+            }
+            if (raw.fingerprint != null) {
+                prepared.put(new RecipeKey(raw.fingerprint), result);
+            }
+        }
+        RecipeCache cache = finish(snapshot, prepared, plan, cacheFile, itemNames, firstConversionError, started);
+        if (logger != null) {
+            log.info(cache.report);
+        }
+        return cache;
+    }
+
+    static PreparedRecipe convertSafely(RawRecipe raw) {
+        if (raw == null) {
+            return PreparedRecipe.failed(new IllegalArgumentException("missing recipe"));
+        }
+        if (raw.captureFailed || raw.fingerprint == null) {
+            return PreparedRecipe
+                .failed(raw.failure == null ? new IllegalStateException("recipe capture failed") : raw.failure);
+        }
+        try {
+            return RecipeConverter.prepare(raw);
+        } catch (Throwable e) {
+            return PreparedRecipe.failed(e);
+        }
+    }
+
+    /**
+     * Reads what can be reused from the cache file and lists the recipes that still need
+     * confirmation on the main thread. Pure data operations only: safe on a worker thread.
+     */
+    static LoadPlan loadPlan(RecipeSnapshot snapshot, File cacheFile, ItemNames names) {
+        ItemNames itemNames = names == null ? ItemNames.registry() : names;
         Map<RecipeKey, RawRecipe> unique = new LinkedHashMap<RecipeKey, RawRecipe>();
         for (RawRecipe raw : snapshot.recipes) {
-            RecipeKey key = new RecipeKey(raw.fingerprint);
-            if (!unique.containsKey(key)) {
-                unique.put(key, raw);
+            if (raw == null || raw.captureFailed || raw.fingerprint == null) {
+                continue;
+            }
+            try {
+                RecipeKey key = new RecipeKey(raw.fingerprint);
+                if (!unique.containsKey(key)) {
+                    unique.put(key, raw);
+                }
+            } catch (Throwable ignored) {
+                // This recipe is left out by the caller as a failed recipe.
             }
         }
 
@@ -61,32 +151,32 @@ public final class RecipeCache implements RecipeSource {
         if (cacheFile != null) {
             try {
                 loaded = RecipeCacheFile.load(cacheFile, itemNames);
-            } catch (RuntimeException e) {
-                loaded = RecipeCacheFile.Loaded.invalid("cache file could not be read");
-            } catch (LinkageError e) {
+            } catch (Throwable e) {
                 loaded = RecipeCacheFile.Loaded.invalid("cache file could not be read");
             }
         }
-
-        boolean unchanged = loaded != null && loaded.valid
+        boolean cacheEnabled = cacheFile != null;
+        boolean cacheValid = loaded != null && loaded.valid;
+        boolean unchanged = cacheValid && snapshot.globalFingerprint != null
             && Arrays.equals(loaded.globalFingerprint, snapshot.globalFingerprint);
+        boolean analysisLoaded = cacheValid && loaded.analysis != null;
         boolean entryFailure = false;
-        int reused = 0;
-        int preparedCount = 0;
-        Map<RecipeKey, PreparedRecipe> prepared = new LinkedHashMap<RecipeKey, PreparedRecipe>();
+
+        Map<RecipeKey, PreparedRecipe> reused = new LinkedHashMap<RecipeKey, PreparedRecipe>();
+        List<RawRecipe> pending = new ArrayList<RawRecipe>();
         for (Map.Entry<RecipeKey, RawRecipe> entry : unique.entrySet()) {
+            if (Thread.currentThread()
+                .isInterrupted()) {
+                throw new CancellationException("recipe preparation cancelled");
+            }
             RecipeKey key = entry.getKey();
             PreparedRecipe result = null;
-            if (loaded != null && loaded.valid) {
+            if (cacheValid) {
                 byte[] payload = loaded.entryPayloads.get(key);
                 if (payload != null) {
                     try {
                         result = RecipeCacheFile.decodeEntry(payload, itemNames);
-                    } catch (IOException e) {
-                        result = null;
-                    } catch (RuntimeException e) {
-                        result = null;
-                    } catch (LinkageError e) {
+                    } catch (Throwable e) {
                         result = null;
                     }
                     if (result == null) {
@@ -96,51 +186,147 @@ public final class RecipeCache implements RecipeSource {
                     entryFailure = true;
                 }
             }
-            if (result == null) {
-                result = RecipeConverter.prepare(entry.getValue());
-                preparedCount++;
+            if (result != null) {
+                reused.put(key, result);
             } else {
-                reused++;
+                pending.add(entry.getValue());
             }
-            prepared.put(key, result);
+        }
+        String problem = null;
+        if (loaded != null && !loaded.valid) {
+            problem = loaded.problem;
+        } else if (cacheFile != null && loaded == null) {
+            problem = "cache file could not be read";
+        }
+        return new LoadPlan(
+            reused,
+            pending,
+            cacheEnabled,
+            cacheValid,
+            unchanged,
+            analysisLoaded,
+            entryFailure,
+            problem);
+    }
+
+    /**
+     * Builds the immutable index, computes the optional analysis and writes the optional cache
+     * file. Only captured/produced data is touched here, so this can run on the worker thread.
+     */
+    static RecipeCache finish(RecipeSnapshot snapshot, Map<RecipeKey, PreparedRecipe> preparedInput, LoadPlan plan,
+        File cacheFile, ItemNames names, Throwable firstConversionError, long startedNanos) {
+        ItemNames itemNames = names == null ? ItemNames.registry() : names;
+        Map<RecipeKey, PreparedRecipe> cacheEntries = preparedInput;
+        Map<ItemKey, List<CraftRecipe>> mutableIndex = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
+        int usable = 0;
+        int unknownCount = 0;
+        int refusedCount = 0;
+        int failedCount = 0;
+        Map<String, Integer> unknownKinds = new LinkedHashMap<String, Integer>();
+        Throwable firstFailure = snapshot.firstFailure != null ? snapshot.firstFailure : firstConversionError;
+        boolean cacheEntriesChanged = false;
+
+        for (RawRecipe raw : snapshot.recipes) {
+            if (Thread.currentThread()
+                .isInterrupted()) {
+                throw new CancellationException("recipe preparation cancelled");
+            }
+            if (raw == null) {
+                continue;
+            }
+            if (raw.captureFailed || raw.fingerprint == null) {
+                failedCount++;
+                if (firstFailure == null) {
+                    firstFailure = raw.failure;
+                }
+                continue;
+            }
+            RecipeKey key;
+            try {
+                key = new RecipeKey(raw.fingerprint);
+            } catch (Throwable e) {
+                failedCount++;
+                if (firstFailure == null) {
+                    firstFailure = e;
+                }
+                continue;
+            }
+            if (raw.kind == RawRecipe.Kind.UNSUPPORTED) {
+                unknownCount++;
+                String kind = raw.recipeClass == null || raw.recipeClass.isEmpty() ? "unknown" : raw.recipeClass;
+                Integer current = unknownKinds.get(kind);
+                unknownKinds.put(kind, Integer.valueOf(current == null ? 1 : current.intValue() + 1));
+                continue;
+            }
+            PreparedRecipe entry = preparedInput.get(key);
+            if (entry == null) {
+                failedCount++;
+                if (firstFailure == null) {
+                    firstFailure = new IllegalStateException("recipe was not prepared: " + raw.recipeClass);
+                }
+                continue;
+            }
+            if (entry.isFailed()) {
+                failedCount++;
+                if (firstFailure == null) {
+                    firstFailure = entry.error;
+                }
+                cacheEntries.put(key, PreparedRecipe.failed(entry.error));
+                continue;
+            }
+            if (entry.isSkipped()) {
+                refusedCount++;
+                continue;
+            }
+            try {
+                validateRecipe(entry.recipe);
+                ItemKey output = entry.recipe.getOutputKey();
+                if (output == null) {
+                    throw new IllegalStateException("recipe has no output item key");
+                }
+                List<CraftRecipe> list = mutableIndex.get(output);
+                if (list == null) {
+                    list = new ArrayList<CraftRecipe>();
+                    mutableIndex.put(output, list);
+                }
+                list.add(entry.recipe);
+                usable++;
+            } catch (Throwable e) {
+                failedCount++;
+                if (firstFailure == null) {
+                    firstFailure = e;
+                }
+                cacheEntries.put(key, PreparedRecipe.failed(e));
+                cacheEntriesChanged = true;
+            }
         }
 
-        Map<ItemKey, List<CraftRecipe>> mutableIndex = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
-        for (RawRecipe raw : snapshot.recipes) {
-            PreparedRecipe entry = prepared.get(new RecipeKey(raw.fingerprint));
-            if (entry == null || entry.isSkipped()) {
-                continue;
-            }
-            ItemKey output = entry.recipe.getOutputKey();
-            if (output == null) {
-                continue;
-            }
-            List<CraftRecipe> list = mutableIndex.get(output);
-            if (list == null) {
-                list = new ArrayList<CraftRecipe>();
-                mutableIndex.put(output, list);
-            }
-            list.add(entry.recipe);
-        }
         Map<ItemKey, List<CraftRecipe>> immutableIndex = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
         for (Map.Entry<ItemKey, List<CraftRecipe>> entry : mutableIndex.entrySet()) {
             immutableIndex.put(entry.getKey(), Collections.unmodifiableList(entry.getValue()));
         }
         Map<ItemKey, List<CraftRecipe>> index = Collections.unmodifiableMap(immutableIndex);
 
-        boolean analysisLoaded = loaded != null && loaded.valid && loaded.analysis != null;
-        boolean allReused = loaded != null && loaded.valid
-            && !entryFailure
-            && preparedCount == 0
-            && reused == unique.size();
-        boolean used = loaded != null && loaded.valid && unchanged && allReused && analysisLoaded;
-        RecipeAnalysis finalAnalysis;
-        if (analysisLoaded && unchanged && allReused) {
-            finalAnalysis = loaded.analysis;
-        } else {
-            finalAnalysis = RecipeAnalysis.compute(index, snapshot.recipes.size(), itemNames);
+        RecipeAnalysis analysis;
+        String analysisProblem = null;
+        try {
+            if (index.isEmpty()) {
+                analysis = RecipeAnalysis.empty(snapshot.recipes.size());
+            } else {
+                analysis = RecipeAnalysis.compute(index, snapshot.recipes.size(), itemNames);
+            }
+        } catch (Throwable e) {
+            analysis = RecipeAnalysis.empty(snapshot.recipes.size());
+            analysisProblem = safeMessage(e);
         }
 
+        boolean allReused = plan.cacheValid && !plan.entryFailure && plan.pending.isEmpty();
+        boolean used = plan.cacheValid && plan.cacheUnchanged
+            && allReused
+            && plan.analysisLoaded
+            && analysisProblem == null
+            && usable > 0
+            && !cacheEntriesChanged;
         String status;
         String why;
         if (used) {
@@ -148,45 +334,132 @@ public final class RecipeCache implements RecipeSource {
             why = "unchanged";
         } else {
             status = "rebuilt";
-            if (loaded == null) {
+            if (!plan.cacheEnabled) {
                 why = "in-memory preparation";
-            } else if (!loaded.valid) {
-                why = loaded.problem;
-            } else if (!unchanged) {
-                why = "recipes changed (" + preparedCount + " prepared, " + reused + " reused)";
-            } else if (!analysisLoaded) {
-                why = "cache analysis incomplete (" + preparedCount + " prepared, " + reused + " reused)";
+            } else if (!plan.cacheValid) {
+                why = plan.cacheProblem == null ? "cache file could not be read" : plan.cacheProblem;
+            } else if (!plan.cacheUnchanged) {
+                why = "recipes changed (" + plan.preparedCount + " prepared, " + plan.reusedCount + " reused)";
+            } else if (!plan.analysisLoaded) {
+                why = "cache analysis incomplete (" + plan.preparedCount
+                    + " prepared, "
+                    + plan.reusedCount
+                    + " reused)";
             } else {
-                why = "cache entries incomplete (" + preparedCount + " prepared, " + reused + " reused)";
+                why = "cache entries incomplete (" + plan.preparedCount + " prepared, " + plan.reusedCount + " reused)";
             }
         }
 
         if (cacheFile != null && !used) {
             try {
-                RecipeCacheFile.write(cacheFile, snapshot.globalFingerprint, prepared, finalAnalysis, itemNames);
-            } catch (IOException e) {
-                why = why + "; cache not saved: " + safeMessage(e);
-            } catch (RuntimeException e) {
+                RecipeCacheFile.write(cacheFile, snapshot.globalFingerprint, cacheEntries, analysis, itemNames);
+            } catch (Throwable e) {
                 why = why + "; cache not saved: " + safeMessage(e);
             }
         }
-
-        long elapsed = (System.nanoTime() - started) / 1_000_000L;
-        String report = "Recipe cache " + status
-            + ": "
-            + why
-            + ", "
-            + snapshot.recipes.size()
-            + " recipes, "
-            + elapsed
-            + " ms";
-        if (logger != null) {
-            log.info(report);
+        if (analysisProblem != null) {
+            why = why + "; analysis incomplete: " + analysisProblem;
         }
-        return new RecipeCache(index, finalAnalysis, snapshot.globalFingerprint, snapshot.recipes.size(), report);
+
+        long elapsed = Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
+        int leftOut = Math.max(0, snapshot.recipes.size() - usable);
+        StringBuilder reportBuilder = new StringBuilder();
+        reportBuilder.append("Recipe cache ")
+            .append(status)
+            .append(": ")
+            .append(why)
+            .append(", ")
+            .append(snapshot.recipes.size())
+            .append(" recipes, ")
+            .append(usable)
+            .append(" ready, ")
+            .append(leftOut)
+            .append(" left out (unknown ")
+            .append(unknownCount)
+            .append(", refused ")
+            .append(refusedCount)
+            .append(", failed ")
+            .append(failedCount)
+            .append(")");
+        if (!unknownKinds.isEmpty()) {
+            reportBuilder.append(" unknown kinds [");
+            List<Map.Entry<String, Integer>> kinds = new ArrayList<Map.Entry<String, Integer>>(unknownKinds.entrySet());
+            kinds.sort((first, second) -> {
+                int compare = Integer.compare(
+                    second.getValue()
+                        .intValue(),
+                    first.getValue()
+                        .intValue());
+                if (compare != 0) {
+                    return compare;
+                }
+                return first.getKey()
+                    .compareTo(second.getKey());
+            });
+            int limit = Math.min(8, kinds.size());
+            for (int i = 0; i < limit; i++) {
+                if (i > 0) {
+                    reportBuilder.append(", ");
+                }
+                Map.Entry<String, Integer> kind = kinds.get(i);
+                reportBuilder.append(kind.getKey())
+                    .append('=')
+                    .append(kind.getValue());
+            }
+            if (kinds.size() > limit) {
+                reportBuilder.append(", +")
+                    .append(kinds.size() - limit)
+                    .append(" more");
+            }
+            reportBuilder.append(']');
+        }
+        reportBuilder.append(", ")
+            .append(elapsed)
+            .append(" ms");
+        String report = reportBuilder.toString();
+        return new RecipeCache(
+            index,
+            analysis,
+            snapshot.globalFingerprint,
+            snapshot.recipes.size(),
+            usable,
+            unknownCount,
+            refusedCount,
+            failedCount,
+            unknownKinds,
+            firstFailure,
+            report);
+    }
+
+    private static void validateRecipe(CraftRecipe recipe) {
+        if (recipe == null) {
+            throw new IllegalStateException("prepared recipe is missing");
+        }
+        validateKey(recipe.getOutputKey());
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            for (net.minecraft.item.ItemStack stack : ingredient.getAccepted()) {
+                validateKey(ItemKey.of(stack));
+            }
+        }
+        for (net.minecraft.item.ItemStack leftover : recipe.getLeftovers()) {
+            validateKey(ItemKey.of(leftover));
+        }
+    }
+
+    private static void validateKey(ItemKey key) {
+        if (key == null || key.getItem() == null) {
+            throw new IllegalStateException("item key cannot be built");
+        }
+        if (key.getTag() != null) {
+            NbtCodec.encode(key.getTag());
+        }
+        key.hashCode();
     }
 
     private static String safeMessage(Throwable error) {
+        if (error == null) {
+            return "unknown error";
+        }
         String message = error.getMessage();
         if (message == null) {
             return error.getClass()
@@ -213,6 +486,34 @@ public final class RecipeCache implements RecipeSource {
         return recipeCount;
     }
 
+    public int getUsableRecipeCount() {
+        return usableRecipeCount;
+    }
+
+    public int getLeftOutCount() {
+        return Math.max(0, recipeCount - usableRecipeCount);
+    }
+
+    public int getUnknownCount() {
+        return unknownCount;
+    }
+
+    public int getRefusedCount() {
+        return refusedCount;
+    }
+
+    public int getFailedCount() {
+        return failedCount;
+    }
+
+    public Map<String, Integer> getUnknownKinds() {
+        return unknownKinds;
+    }
+
+    public Throwable getFirstFailure() {
+        return firstFailure;
+    }
+
     public byte[] getFingerprint() {
         return fingerprint == null ? null : fingerprint.clone();
     }
@@ -220,5 +521,22 @@ public final class RecipeCache implements RecipeSource {
     /** One-line summary used for the startup log. */
     public String getReport() {
         return report;
+    }
+
+    static String safeMessageForLog(Throwable error) {
+        if (error == null) {
+            return "unknown error";
+        }
+        String message = error.getMessage();
+        String text = error.getClass()
+            .getName()
+            + (message == null ? ""
+                : ": " + message.replace('\n', ' ')
+                    .replace('\r', ' '));
+        StackTraceElement[] trace = error.getStackTrace();
+        if (trace != null && trace.length > 0) {
+            text = text + " at " + trace[0].toString();
+        }
+        return text;
     }
 }

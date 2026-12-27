@@ -34,6 +34,14 @@ public final class RecipeAnalysis {
         this.depthOrder = Collections.unmodifiableList(new ArrayList<ItemKey>(depthOrder));
     }
 
+    static RecipeAnalysis empty(int recipeCount) {
+        return new RecipeAnalysis(
+            recipeCount,
+            Collections.<ItemKey, Integer>emptyMap(),
+            Collections.<ItemKey>emptySet(),
+            Collections.<ItemKey>emptyList());
+    }
+
     public int getRecipeCount() {
         return recipeCount;
     }
@@ -65,15 +73,20 @@ public final class RecipeAnalysis {
         Map<ItemKey, Set<ItemKey>> dependencies = new LinkedHashMap<ItemKey, Set<ItemKey>>();
         for (Map.Entry<ItemKey, List<CraftRecipe>> entry : index.entrySet()) {
             ItemKey output = entry.getKey();
-            allKeys.add(output);
+            if (!addKey(allKeys, output)) {
+                continue;
+            }
             Set<ItemKey> deps = new LinkedHashSet<ItemKey>();
             for (CraftRecipe recipe : entry.getValue()) {
                 for (Ingredient ingredient : recipe.getIngredients()) {
                     for (ItemStack stack : ingredient.getAccepted()) {
-                        ItemKey key = ItemKey.of(stack);
-                        if (key != null) {
-                            deps.add(key);
-                            allKeys.add(key);
+                        try {
+                            ItemKey key = ItemKey.of(stack);
+                            if (key != null && addKey(allKeys, key)) {
+                                deps.add(key);
+                            }
+                        } catch (Throwable ignored) {
+                            // A single unencodable ingredient key must not take the analysis down.
                         }
                     }
                 }
@@ -118,10 +131,24 @@ public final class RecipeAnalysis {
                 }
                 return Integer.compare(firstDepth, secondDepth);
             }
-            return keyTexts.get(first)
-                .compareTo(keyTexts.get(second));
+            String firstText = keyTexts.get(first);
+            String secondText = keyTexts.get(second);
+            return (firstText == null ? "" : firstText).compareTo(secondText == null ? "" : secondText);
         });
         return new RecipeAnalysis(recipeCount, depths, cycleItems, order);
+    }
+
+    private static boolean addKey(Set<ItemKey> keys, ItemKey key) {
+        if (key == null) {
+            return false;
+        }
+        try {
+            key.hashCode();
+            keys.add(key);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static Set<ItemKey> findCycleItems(Set<ItemKey> nodes, Map<ItemKey, List<ItemKey>> graph,
@@ -242,13 +269,24 @@ public final class RecipeAnalysis {
         if (key == null || key.getItem() == null) {
             return "";
         }
-        String name = names.nameOf(key.getItem());
+        String name;
+        try {
+            name = names.nameOf(key.getItem());
+        } catch (Throwable ignored) {
+            name = "";
+        }
         StringBuilder builder = new StringBuilder(name == null ? "" : name);
         builder.append('\u0000')
             .append(key.getDamage())
             .append('\u0000');
-        if (key.getTag() != null) {
-            builder.append(RecipeSnapshot.hex(NbtCodec.encode(key.getTag())));
+        try {
+            if (key.getTag() != null) {
+                builder.append(RecipeSnapshot.hex(NbtCodec.encode(key.getTag())));
+            }
+        } catch (Throwable ignored) {
+            // Keep the key sortable even if its NBT cannot be encoded; the recipe using it is
+            // handled separately and this only affects tie-breaking in the analysis order.
+            builder.append("invalid-nbt");
         }
         return builder.toString();
     }

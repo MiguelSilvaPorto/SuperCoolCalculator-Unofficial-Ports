@@ -8,10 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.util.Collections;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
@@ -30,47 +29,60 @@ class RecipePreparerTest {
     @TempDir
     File tempDir;
 
+    private static final class RecordingNames implements ItemNames {
+
+        private final RecipeCacheTestSupport.Names delegate = new RecipeCacheTestSupport.Names();
+        final Set<Thread> nameThreads = Collections.synchronizedSet(new LinkedHashSet<Thread>());
+
+        Item item(String name) {
+            return delegate.item(name);
+        }
+
+        @Override
+        public String nameOf(Item item) {
+            nameThreads.add(Thread.currentThread());
+            return delegate.nameOf(item);
+        }
+
+        @Override
+        public Item itemOf(String name) {
+            nameThreads.add(Thread.currentThread());
+            return delegate.itemOf(name);
+        }
+    }
+
     @Test
-    void preparationRunsOnceOffMainThreadAndOrdersSayNotReadyUntilDone() throws Exception {
-        RecipeCacheTestSupport.Names names = new RecipeCacheTestSupport.Names();
+    void preparationRunsOnceInStepsAndForeignCallsStayOnTheCallingThread() throws Exception {
+        RecordingNames names = new RecordingNames();
         Item base = names.item("test:base");
         Item out = names.item("test:out");
-        CountDownLatch entered = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
         AtomicInteger matches = new AtomicInteger();
         AtomicInteger results = new AtomicInteger();
-        AtomicReference<Thread> workerThread = new AtomicReference<Thread>();
+        Set<Thread> matchThreads = Collections.synchronizedSet(new LinkedHashSet<Thread>());
+        Set<Thread> resultThreads = Collections.synchronizedSet(new LinkedHashSet<Thread>());
+        Thread callingThread = Thread.currentThread();
 
-        IRecipe blockingRecipe = new ShapedRecipes(1, 1, new ItemStack[] { stack(base, 1) }, stack(out, 1)) {
+        IRecipe recipe = new ShapedRecipes(1, 1, new ItemStack[] { stack(base, 1) }, stack(out, 1)) {
 
             @Override
             public boolean matches(InventoryCrafting inventory, World world) {
                 matches.incrementAndGet();
-                workerThread.set(Thread.currentThread());
-                entered.countDown();
-                try {
-                    if (!release.await(10, TimeUnit.SECONDS)) {
-                        throw new AssertionError("release latch timed out");
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread()
-                        .interrupt();
-                    throw new AssertionError(e);
-                }
+                matchThreads.add(Thread.currentThread());
                 return super.matches(inventory, world);
             }
 
             @Override
             public ItemStack getCraftingResult(InventoryCrafting inventory) {
                 results.incrementAndGet();
+                resultThreads.add(Thread.currentThread());
                 return super.getCraftingResult(inventory);
             }
         };
-        RecipeSnapshot snapshot = RecipeSnapshot
-            .read(Collections.singletonList(blockingRecipe), names, OreEntries.none());
-        RecipePreparer preparer = new RecipePreparer(snapshot, new File(tempDir, "async.cache"), names, null).start();
-        assertTrue(entered.await(5, TimeUnit.SECONDS), "worker never reached recipe confirmation");
-        assertTrue(preparer.getState() == RecipePreparer.State.PREPARING);
+        TestRecipeInput input = new TestRecipeInput();
+        input.recipes.add(recipe);
+        RecipePreparer preparer = new RecipePreparer(input, new File(tempDir, "async.cache"), names, null, 0, 20);
+        preparer.start();
+        assertEquals(RecipePreparer.State.PREPARING, preparer.getState());
         assertFalse(preparer.isReady());
         assertNotNull(preparer.getNotReadyReason());
         assertTrue(
@@ -79,36 +91,47 @@ class RecipePreparerTest {
                 .contains("prepar"),
             preparer.getNotReadyReason());
         assertTrue(
-            !Thread.currentThread()
-                .equals(workerThread.get()),
-            "confirmation must run off the main thread");
-        assertTrue(
             preparer.recipesFor(ItemKey.of(stack(out, 1)))
                 .isEmpty());
 
         CraftPlan whilePreparing = CraftPlanner.plan(stack(out, 1), 1L, CraftTestUtil.stock(stack(base, 1)), preparer);
         assertFalse(whilePreparing.isPossible());
         assertEquals(PlanProblem.RECIPES_NOT_READY, whilePreparing.getProblem());
+        assertNotNull(whilePreparing.getProblemMessage());
+        assertTrue(
+            whilePreparing.getProblemMessage()
+                .toLowerCase()
+                .contains("prepar"),
+            whilePreparing.getProblemMessage());
         assertTrue(
             whilePreparing.getSteps()
                 .isEmpty());
 
-        // A second start call must not run the work again.
+        // A second start call must not prepare again.
         preparer.start();
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(250L);
-        while (matches.get() == 1 && System.nanoTime() < deadline) {
-            Thread.sleep(5L);
-        }
-        assertEquals(1, matches.get(), "second start must not confirm again");
-        release.countDown();
-        assertTrue(preparer.awaitReady(10_000L), "preparation did not finish");
+        TestRecipeInput.runToDone(preparer, 5000);
         assertTrue(preparer.isReady());
         assertEquals(1, matches.get(), "recipe must be confirmed once");
         assertEquals(1, results.get());
-        assertTrue(
-            preparer.getReport()
-                .contains("rebuilt"),
-            preparer.getReport());
+        assertEquals(
+            Collections.singleton(callingThread),
+            matchThreads,
+            "IRecipe.matches must run only on the calling/main thread");
+        assertEquals(
+            Collections.singleton(callingThread),
+            resultThreads,
+            "getCraftingResult must run only on the calling/main thread");
+        boolean backgroundSeen = false;
+        for (Thread thread : names.nameThreads) {
+            if (thread != callingThread) {
+                backgroundSeen = true;
+                break;
+            }
+        }
+        assertTrue(backgroundSeen, "hashing/analysis/cache IO must run on the background worker");
+        String report = preparer.getReport();
+        assertNotNull(report);
+        assertTrue(report.contains("rebuilt"), report);
         assertEquals(
             1,
             preparer.recipesFor(ItemKey.of(stack(out, 1)))
@@ -120,12 +143,63 @@ class RecipePreparerTest {
             afterReady.getSteps()
                 .size());
 
-        // Starting again after ready is still a no-op.
         RecipeCache readyCache = preparer.getCache();
         String readyReport = preparer.getReport();
         preparer.start();
+        preparer.tick();
         assertEquals(1, matches.get());
         assertTrue(readyCache == preparer.getCache(), "second start must not prepare again");
         assertEquals(readyReport, preparer.getReport());
+    }
+
+    private static final class RecordingContainerItem extends Item {
+
+        final Set<Thread> containerThreads = Collections.synchronizedSet(new LinkedHashSet<Thread>());
+        private final Item empty;
+
+        RecordingContainerItem(Item empty) {
+            this.empty = empty;
+        }
+
+        @Override
+        public boolean hasContainerItem(ItemStack stack) {
+            return true;
+        }
+
+        @Override
+        public ItemStack getContainerItem(ItemStack stack) {
+            containerThreads.add(Thread.currentThread());
+            return new ItemStack(empty, 1);
+        }
+    }
+
+    @Test
+    void containerItemCallbackAlsoRunsOnTheCallingThread() throws Exception {
+        RecordingNames names = new RecordingNames();
+        Item empty = names.item("test:empty");
+        Item container = new RecordingContainerItem(empty);
+        Item output = names.item("test:out");
+        IRecipe recipe = new ShapedRecipes(1, 1, new ItemStack[] { stack(container, 1) }, stack(output, 1));
+        TestRecipeInput input = new TestRecipeInput();
+        input.recipes.add(recipe);
+        RecipePreparer preparer = new RecipePreparer(input, new File(tempDir, "container.cache"), names, null, 0, 20);
+        preparer.start();
+        TestRecipeInput.runToDone(preparer, 5000);
+        assertTrue(preparer.isReady(), String.valueOf(preparer.getNotReadyReason()));
+        assertEquals(
+            Collections.singleton(Thread.currentThread()),
+            ((RecordingContainerItem) container).containerThreads,
+            "getContainerItem must run only on the calling/main thread");
+        assertEquals(
+            1,
+            preparer.recipesFor(ItemKey.of(stack(output, 1)))
+                .size());
+        assertEquals(
+            ItemKey.of(stack(empty, 1)),
+            ItemKey.of(
+                preparer.recipesFor(ItemKey.of(stack(output, 1)))
+                    .get(0)
+                    .getLeftovers()
+                    .get(0)));
     }
 }

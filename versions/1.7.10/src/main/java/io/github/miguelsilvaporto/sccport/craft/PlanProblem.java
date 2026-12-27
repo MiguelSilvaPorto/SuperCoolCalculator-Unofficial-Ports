@@ -9,6 +9,9 @@ public enum PlanProblem {
     VISITED_LIMIT,
     ARITHMETIC_OVERFLOW,
     RECIPE_LOOP,
-    /** Recipes are still being prepared; the order can be retried once ready. */
+    /**
+     * Recipes are not ready yet: they are still being prepared, or preparation failed. See
+     * {@code CraftPlan.getProblemMessage()} and {@code RecipeSource.getNotReadyReason()}.
+     */
     RECIPES_NOT_READY
 }

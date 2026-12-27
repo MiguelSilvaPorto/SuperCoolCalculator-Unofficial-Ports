@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.craft;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
@@ -21,19 +23,25 @@ import net.minecraftforge.oredict.ShapedOreRecipe;
 import net.minecraftforge.oredict.ShapelessOreRecipe;
 
 /**
- * Phase a of recipe preparation: reads the recipe list on the main thread, snapshots every recipe
- * and the ore dictionary entries it uses, and computes order-independent content fingerprints.
+ * Phase a of recipe preparation: captures the recipe list and the ore dictionary entries it uses,
+ * and computes order-independent content fingerprints. Capture and fingerprinting are separated so
+ * the incremental preparer can read in small main-thread pieces and hash on a background thread.
  */
 final class RecipeSnapshot {
 
     final List<RawRecipe> recipes;
     final byte[] globalFingerprint;
     final Map<String, byte[]> oreEntryHashes;
+    final int preparationFailures;
+    final Throwable firstFailure;
 
-    private RecipeSnapshot(List<RawRecipe> recipes, byte[] globalFingerprint, Map<String, byte[]> oreEntryHashes) {
+    private RecipeSnapshot(List<RawRecipe> recipes, byte[] globalFingerprint, Map<String, byte[]> oreEntryHashes,
+        int preparationFailures, Throwable firstFailure) {
         this.recipes = Collections.unmodifiableList(recipes);
         this.globalFingerprint = globalFingerprint;
-        this.oreEntryHashes = Collections.unmodifiableMap(oreEntryHashes);
+        this.oreEntryHashes = Collections.unmodifiableMap(new LinkedHashMap<String, byte[]>(oreEntryHashes));
+        this.preparationFailures = preparationFailures;
+        this.firstFailure = firstFailure;
     }
 
     static RecipeSnapshot readCraftingManager(ItemNames names, OreEntries ores) {
@@ -54,9 +62,8 @@ final class RecipeSnapshot {
 
     static RecipeSnapshot read(List<IRecipe> recipeList, ItemNames names, OreEntries ores) {
         ItemNames itemNames = names == null ? ItemNames.registry() : names;
-        OreContext oreContext = new OreContext(
-            ores == null ? Collections.<String, List<ItemStack>>emptyMap() : ores.snapshot(),
-            itemNames);
+        List<Throwable> oreErrors = new ArrayList<Throwable>();
+        CapturedOres capturedOres = captureAllOres(ores, itemNames, oreErrors);
 
         List<RawRecipe> rawRecipes = new ArrayList<RawRecipe>();
         if (recipeList != null) {
@@ -64,50 +71,125 @@ final class RecipeSnapshot {
                 if (recipe == null) {
                     continue;
                 }
-                RawRecipe raw;
-                try {
-                    raw = readRecipe(recipe, itemNames, oreContext);
-                } catch (RuntimeException e) {
-                    raw = fallback(recipe);
-                } catch (LinkageError e) {
-                    raw = fallback(recipe);
+                rawRecipes.add(captureRecipeSafe(recipe, itemNames, capturedOres));
+            }
+        }
+        return finishCapture(rawRecipes, capturedOres, itemNames);
+    }
+
+    static CapturedOres captureAllOres(OreEntries ores, ItemNames names, List<Throwable> errors) {
+        Map<String, List<StackData>> byName = new LinkedHashMap<String, List<StackData>>();
+        IdentityHashMap<Object, List<String>> namesByIdentity = new IdentityHashMap<Object, List<String>>();
+        if (ores != null) {
+            String[] oreNames;
+            try {
+                oreNames = ores.oreNames();
+            } catch (Throwable e) {
+                recordError(errors, e);
+                oreNames = new String[0];
+            }
+            if (oreNames != null) {
+                for (String name : oreNames) {
+                    if (name == null) {
+                        continue;
+                    }
+                    List<ItemStack> live = null;
+                    try {
+                        live = ores.ores(name);
+                    } catch (Throwable e) {
+                        recordError(errors, e);
+                        continue;
+                    }
+                    List<StackData> captured = captureOreList(live, names, errors);
+                    byName.put(name, captured);
+                    if (live != null) {
+                        List<String> identityNames = namesByIdentity.get(live);
+                        if (identityNames == null) {
+                            identityNames = new ArrayList<String>();
+                            namesByIdentity.put(live, identityNames);
+                        }
+                        identityNames.add(name);
+                    }
                 }
-                rawRecipes.add(raw);
             }
         }
+        return new CapturedOres(byName, namesByIdentity);
+    }
 
-        MessageDigest digest = sha256();
-        List<byte[]> recipeFingerprints = new ArrayList<byte[]>(rawRecipes.size());
-        for (RawRecipe raw : rawRecipes) {
-            byte[] canonical = raw.canonicalBytes(oreContext.hashes);
-            digest.reset();
-            raw.fingerprint = digest.digest(canonical);
-            recipeFingerprints.add(raw.fingerprint);
+    static List<StackData> captureOreList(List<ItemStack> live, ItemNames names, List<Throwable> errors) {
+        List<StackData> captured = new ArrayList<StackData>();
+        if (live == null) {
+            return captured;
         }
-        RawInput.sortUnsigned(recipeFingerprints);
-
-        try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            DataOutputStream out = new DataOutputStream(bytes);
-            out.writeInt(RecipeCache.FORMAT_VERSION);
-            out.writeInt(rawRecipes.size());
-            for (byte[] fingerprint : recipeFingerprints) {
-                out.writeInt(fingerprint.length);
-                out.write(fingerprint);
+        for (ItemStack stack : live) {
+            if (stack == null) {
+                continue;
             }
-            out.flush();
-            digest.reset();
-            byte[] global = digest.digest(bytes.toByteArray());
-            return new RecipeSnapshot(rawRecipes, global, oreContext.hashes);
-        } catch (IOException e) {
-            throw new IllegalStateException("could not build recipe fingerprint", e);
+            try {
+                StackData data = StackData.capture(stack, names);
+                if (data != null) {
+                    captured.add(data);
+                }
+            } catch (Throwable e) {
+                recordError(errors, e);
+            }
+        }
+        return captured;
+    }
+
+    private static void recordError(List<Throwable> errors, Throwable error) {
+        if (errors != null && errors.isEmpty()) {
+            errors.add(error);
         }
     }
 
-    private static RawRecipe readRecipe(IRecipe recipe, ItemNames names, OreContext ores) {
-        String className = recipe.getClass()
-            .getName();
-        StackData output = captureOutput(recipe, names);
+    static RawRecipe captureRecipeSafe(IRecipe recipe, ItemNames names, CapturedOres ores) {
+        String className = safeClassName(recipe);
+        try {
+            return captureRecipe(recipe, className, names, ores);
+        } catch (Throwable e) {
+            return new RawRecipe(
+                recipe,
+                RawRecipe.Kind.UNSUPPORTED,
+                -1,
+                -1,
+                Collections.<RawInput>emptyList(),
+                null,
+                className,
+                Collections.<String>emptyList(),
+                true,
+                e);
+        }
+    }
+
+    private static RawRecipe captureRecipe(IRecipe recipe, String className, ItemNames names, CapturedOres ores) {
+        if (OptionalRecipeKinds.isKnownUnsafe(className)) {
+            return new RawRecipe(
+                recipe,
+                RawRecipe.Kind.UNSUPPORTED,
+                -1,
+                -1,
+                Collections.<RawInput>emptyList(),
+                null,
+                className,
+                Collections.<String>emptyList());
+        }
+        StackData output = StackData.capture(recipe.getRecipeOutput(), names);
+        if (OptionalRecipeKinds.isOptional(className)) {
+            RawRecipe optional = OptionalRecipeKinds.capture(recipe, className, output, names, ores);
+            if (optional != null) {
+                return optional;
+            }
+            return new RawRecipe(
+                recipe,
+                RawRecipe.Kind.UNSUPPORTED,
+                -1,
+                -1,
+                Collections.<RawInput>emptyList(),
+                output,
+                className,
+                Collections.<String>emptyList());
+        }
 
         if (recipe instanceof ShapedOreRecipe) {
             ShapedOreRecipe shapedOre = (ShapedOreRecipe) recipe;
@@ -116,8 +198,7 @@ final class RecipeSnapshot {
             List<String> usedOres = new ArrayList<String>();
             if (input != null) {
                 for (Object entry : input) {
-                    RawInput captured = captureInput(entry, names, ores, usedOres);
-                    inputs.add(captured);
+                    inputs.add(captureInput(entry, names, ores, usedOres));
                 }
             }
             return new RawRecipe(
@@ -188,20 +269,10 @@ final class RecipeSnapshot {
             Collections.<String>emptyList());
     }
 
-    private static StackData captureOutput(IRecipe recipe, ItemNames names) {
-        try {
-            return StackData.capture(recipe.getRecipeOutput(), names);
-        } catch (RuntimeException e) {
-            return null;
-        } catch (LinkageError e) {
-            return null;
-        }
-    }
-
-    private static RawInput captureInput(Object entry, ItemNames names, OreContext ores, List<String> usedOres) {
+    private static RawInput captureInput(Object entry, ItemNames names, CapturedOres ores, List<String> usedOres) {
         RawInput captured = RawInput.capture(entry, names);
         if (captured.kind == RawInput.Kind.LIST) {
-            List<String> oreNames = ores.namesFor(entry, captured);
+            List<String> oreNames = ores == null ? Collections.<String>emptyList() : ores.namesForIdentity(entry);
             captured.setOreNames(oreNames);
             if (usedOres != null) {
                 usedOres.addAll(oreNames);
@@ -210,23 +281,133 @@ final class RecipeSnapshot {
         return captured;
     }
 
-    private static RawRecipe fallback(IRecipe recipe) {
-        String className;
-        try {
-            className = recipe.getClass()
-                .getName();
-        } catch (RuntimeException e) {
-            className = "unknown";
+    static String safeClassName(IRecipe recipe) {
+        if (recipe == null) {
+            return "unknown";
         }
-        return new RawRecipe(
-            recipe,
-            RawRecipe.Kind.UNSUPPORTED,
-            -1,
-            -1,
-            Collections.<RawInput>emptyList(),
-            null,
-            className,
-            Collections.<String>emptyList());
+        try {
+            String name = recipe.getClass()
+                .getName();
+            return name == null ? "unknown" : name;
+        } catch (RuntimeException e) {
+            return "unknown";
+        } catch (LinkageError e) {
+            return "unknown";
+        }
+    }
+
+    /**
+     * Background-friendly part of phase a: hashes the captured ore entries, resolves ore names
+     * that were not matched by list identity, fingerprints every recipe independently and builds
+     * the order-independent global fingerprint. A recipe whose canonical data cannot be encoded is
+     * marked failed and left out without affecting the rest.
+     */
+    static RecipeSnapshot finishCapture(List<RawRecipe> rawRecipes, CapturedOres capturedOres, ItemNames names) {
+        OreIndex oreIndex = new OreIndex(capturedOres == null ? CapturedOres.empty() : capturedOres);
+        Throwable firstFailure = null;
+        int failures = 0;
+        List<RawRecipe> recipes = new ArrayList<RawRecipe>(rawRecipes == null ? 0 : rawRecipes.size());
+        if (rawRecipes != null) {
+            for (RawRecipe raw : rawRecipes) {
+                if (Thread.currentThread()
+                    .isInterrupted()) {
+                    throw new CancellationException("recipe preparation cancelled");
+                }
+                if (raw == null) {
+                    continue;
+                }
+                recipes.add(raw);
+                if (raw.captureFailed) {
+                    failures++;
+                    if (firstFailure == null) {
+                        firstFailure = raw.failure;
+                    }
+                    raw.fingerprint = null;
+                    continue;
+                }
+                try {
+                    resolveContentOreNames(raw, raw.inputs, oreIndex);
+                    byte[] canonical = raw.canonicalBytes(oreIndex.hashes);
+                    MessageDigest digest = sha256();
+                    raw.fingerprint = digest.digest(canonical);
+                } catch (Throwable e) {
+                    raw.fingerprint = null;
+                    raw.captureFailed = true;
+                    if (raw.failure == null) {
+                        raw.failure = e;
+                    }
+                    failures++;
+                    if (firstFailure == null) {
+                        firstFailure = e;
+                    }
+                }
+            }
+        }
+
+        List<byte[]> fingerprints = new ArrayList<byte[]>();
+        for (RawRecipe raw : recipes) {
+            if (raw.fingerprint != null) {
+                fingerprints.add(raw.fingerprint);
+            } else {
+                String marker = "invalid:" + RecipeCache.FORMAT_VERSION + ":" + raw.kind.name() + ":" + raw.recipeClass;
+                fingerprints.add(sha256().digest(marker.getBytes(StandardCharsets.UTF_8)));
+            }
+        }
+        RawInput.sortUnsigned(fingerprints);
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            DataOutputStream out = new DataOutputStream(bytes);
+            out.writeInt(RecipeCache.FORMAT_VERSION);
+            out.writeInt(fingerprints.size());
+            for (byte[] fingerprint : fingerprints) {
+                out.writeInt(fingerprint.length);
+                out.write(fingerprint);
+            }
+            out.flush();
+            byte[] global = sha256().digest(bytes.toByteArray());
+            return new RecipeSnapshot(recipes, global, oreIndex.hashes, failures, firstFailure);
+        } catch (IOException e) {
+            throw new IllegalStateException("could not build recipe fingerprint", e);
+        }
+    }
+
+    private static void resolveContentOreNames(RawRecipe raw, List<RawInput> inputs, OreIndex oreIndex) {
+        if (inputs == null) {
+            return;
+        }
+        for (RawInput input : inputs) {
+            if (input == null) {
+                continue;
+            }
+            if (input.kind == RawInput.Kind.LIST) {
+                if (input.getOreNames()
+                    .isEmpty()) {
+                    List<StackData> stacks = stackElements(input);
+                    if (stacks != null && !stacks.isEmpty()) {
+                        List<String> names = oreIndex.namesForStacks(stacks);
+                        if (!names.isEmpty()) {
+                            input.setOreNames(names);
+                            raw.addUsedOres(names);
+                        }
+                    }
+                }
+                resolveContentOreNames(raw, input.elements, oreIndex);
+            }
+        }
+    }
+
+    private static List<StackData> stackElements(RawInput input) {
+        if (input.elements == null) {
+            return null;
+        }
+        List<StackData> stacks = new ArrayList<StackData>(input.elements.size());
+        for (RawInput element : input.elements) {
+            if (element == null || element.kind != RawInput.Kind.STACK || element.stack == null) {
+                return null;
+            }
+            stacks.add(element.stack);
+        }
+        return stacks;
     }
 
     static MessageDigest sha256() {
@@ -246,27 +427,27 @@ final class RecipeSnapshot {
         return builder.toString();
     }
 
-    private static final class OreContext {
+    private static final class OreIndex {
 
-        final Map<Object, List<String>> namesByIdentity = new IdentityHashMap<Object, List<String>>();
-        final Map<String, List<String>> namesByContent = new LinkedHashMap<String, List<String>>();
         final Map<String, byte[]> hashes = new LinkedHashMap<String, byte[]>();
+        final Map<String, List<String>> namesByContent = new LinkedHashMap<String, List<String>>();
 
-        OreContext(Map<String, List<ItemStack>> oreMap, ItemNames names) {
+        OreIndex(CapturedOres captured) {
             MessageDigest digest = sha256();
-            for (Map.Entry<String, List<ItemStack>> entry : oreMap.entrySet()) {
+            for (Map.Entry<String, List<StackData>> entry : captured.byName.entrySet()) {
                 String name = entry.getKey();
-                List<ItemStack> stacks = entry.getValue();
-                if (name == null || stacks == null) {
+                if (name == null) {
                     continue;
                 }
-                List<StackData> captured = new ArrayList<StackData>();
-                for (ItemStack stack : stacks) {
-                    if (stack != null) {
-                        captured.add(StackData.capture(stack, names));
-                    }
+                byte[] hash;
+                try {
+                    hash = hashStacks(entry.getValue(), digest);
+                } catch (Throwable e) {
+                    hash = null;
                 }
-                byte[] hash = hashStacks(captured, digest);
+                if (hash == null) {
+                    continue;
+                }
                 hashes.put(name, hash);
                 String key = hex(hash);
                 List<String> contentNames = namesByContent.get(key);
@@ -275,39 +456,25 @@ final class RecipeSnapshot {
                     namesByContent.put(key, contentNames);
                 }
                 contentNames.add(name);
-                List<String> identityNames = namesByIdentity.get(stacks);
-                if (identityNames == null) {
-                    identityNames = new ArrayList<String>();
-                    namesByIdentity.put(stacks, identityNames);
-                }
-                identityNames.add(name);
             }
         }
 
-        List<String> namesFor(Object originalList, RawInput captured) {
-            if (originalList != null) {
-                List<String> direct = namesByIdentity.get(originalList);
-                if (direct != null) {
-                    return direct;
-                }
-            }
-            if (namesByContent.isEmpty()) {
+        List<String> namesForStacks(List<StackData> stacks) {
+            try {
+                String key = hex(hashStacks(stacks, sha256()));
+                List<String> found = namesByContent.get(key);
+                return found == null ? Collections.<String>emptyList() : found;
+            } catch (Throwable e) {
                 return Collections.emptyList();
             }
-            List<StackData> stacks = new ArrayList<StackData>();
-            for (RawInput element : captured.elements) {
-                if (element != null && element.kind == RawInput.Kind.STACK && element.stack != null) {
-                    stacks.add(element.stack);
-                }
-            }
-            byte[] hash = hashStacks(stacks, sha256());
-            List<String> found = namesByContent.get(hex(hash));
-            return found == null ? Collections.<String>emptyList() : found;
         }
 
         private static byte[] hashStacks(List<StackData> stacks, MessageDigest digest) {
             List<byte[]> encoded = new ArrayList<byte[]>(stacks.size());
             for (StackData stack : stacks) {
+                if (stack == null) {
+                    continue;
+                }
                 encoded.add(stack.canonicalBytes());
             }
             RawInput.sortUnsigned(encoded);

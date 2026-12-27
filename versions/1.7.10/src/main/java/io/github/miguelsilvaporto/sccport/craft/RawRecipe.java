@@ -30,11 +30,18 @@ final class RawRecipe {
     final List<RawInput> inputs;
     final StackData output;
     final String recipeClass;
-    final List<String> usedOres;
+    List<String> usedOres;
     byte[] fingerprint;
+    boolean captureFailed;
+    Throwable failure;
 
     RawRecipe(IRecipe recipe, Kind kind, int width, int height, List<RawInput> inputs, StackData output,
         String recipeClass, List<String> usedOres) {
+        this(recipe, kind, width, height, inputs, output, recipeClass, usedOres, false, null);
+    }
+
+    RawRecipe(IRecipe recipe, Kind kind, int width, int height, List<RawInput> inputs, StackData output,
+        String recipeClass, List<String> usedOres, boolean captureFailed, Throwable failure) {
         this.recipe = recipe;
         this.kind = kind;
         this.width = width;
@@ -42,10 +49,25 @@ final class RawRecipe {
         this.inputs = Collections.unmodifiableList(new ArrayList<RawInput>(inputs));
         this.output = output;
         this.recipeClass = recipeClass == null ? "" : recipeClass;
-        Set<String> distinct = new LinkedHashSet<String>(usedOres == null ? Collections.<String>emptyList() : usedOres);
+        this.usedOres = normalizeOres(usedOres);
+        this.captureFailed = captureFailed;
+        this.failure = failure;
+    }
+
+    void addUsedOres(List<String> extra) {
+        if (extra == null || extra.isEmpty()) {
+            return;
+        }
+        List<String> combined = new ArrayList<String>(usedOres);
+        combined.addAll(extra);
+        this.usedOres = normalizeOres(combined);
+    }
+
+    private static List<String> normalizeOres(List<String> ores) {
+        Set<String> distinct = new LinkedHashSet<String>(ores == null ? Collections.<String>emptyList() : ores);
         List<String> sorted = new ArrayList<String>(distinct);
         Collections.sort(sorted);
-        this.usedOres = Collections.unmodifiableList(sorted);
+        return Collections.unmodifiableList(sorted);
     }
 
     byte[] canonicalBytes(Map<String, byte[]> oreHashes) {

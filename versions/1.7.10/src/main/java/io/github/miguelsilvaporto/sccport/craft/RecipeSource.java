@@ -13,12 +13,12 @@ public interface RecipeSource {
     /** Returns all recipes whose output has the given key (item, damage and NBT; count ignored). */
     List<CraftRecipe> recipesFor(ItemKey output);
 
-    /** False while recipes are still being prepared off the main thread. */
+    /** False while recipes are still being prepared or after preparation failed. */
     default boolean isReady() {
         return true;
     }
 
-    /** Short text to show to an order while {@link #isReady()} is false. */
+    /** Clear one-line text to show to an order while {@link #isReady()} is false. */
     default String getNotReadyReason() {
         return null;
     }

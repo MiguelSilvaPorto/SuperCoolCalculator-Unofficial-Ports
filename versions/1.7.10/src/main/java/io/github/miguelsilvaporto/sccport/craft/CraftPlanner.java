@@ -71,6 +71,7 @@ public final class CraftPlanner {
                 targetKey,
                 amount,
                 PlanProblem.RECIPES_NOT_READY,
+                source.getNotReadyReason(),
                 Collections.<ItemKey, Long>emptyMap(),
                 Collections.<FluidKey, Long>emptyMap());
         }
@@ -222,11 +223,17 @@ public final class CraftPlanner {
 
     private static CraftPlan impossible(ItemKey targetKey, long amount, PlanProblem problem,
         Map<ItemKey, Long> missingItems, Map<FluidKey, Long> missingFluids) {
+        return impossible(targetKey, amount, problem, null, missingItems, missingFluids);
+    }
+
+    private static CraftPlan impossible(ItemKey targetKey, long amount, PlanProblem problem, String problemMessage,
+        Map<ItemKey, Long> missingItems, Map<FluidKey, Long> missingFluids) {
         return new CraftPlan(
             targetKey,
             amount,
             false,
             problem,
+            problemMessage,
             Collections.<CraftStep>emptyList(),
             Collections.<ItemKey, Long>emptyMap(),
             Collections.<ItemKey, Long>emptyMap(),

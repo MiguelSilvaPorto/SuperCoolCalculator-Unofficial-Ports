@@ -34,6 +34,14 @@ final class RawInput {
         this.other = other;
     }
 
+    static RawInput stack(StackData stack) {
+        return new RawInput(Kind.STACK, stack, null, null);
+    }
+
+    static RawInput list(List<RawInput> elements) {
+        return new RawInput(Kind.LIST, null, elements, null);
+    }
+
     static RawInput capture(Object value, ItemNames names) {
         if (value == null) {
             return NULL;
@@ -67,6 +75,15 @@ final class RawInput {
             Collections.sort(copy);
             this.oreNames = Collections.unmodifiableList(copy);
         }
+    }
+
+    void addOreNames(List<String> names) {
+        if (names == null || names.isEmpty()) {
+            return;
+        }
+        List<String> combined = new ArrayList<String>(oreNames);
+        combined.addAll(names);
+        setOreNames(combined);
     }
 
     List<String> getOreNames() {

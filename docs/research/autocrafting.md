@@ -274,6 +274,11 @@ which failure to avoid. "Affected" means the same kind of defect could exist in 
   requester, or shared-pool storage exists in this port yet; those rows in the report table
   are marked out of scope or "not affected because the subsystem is absent".
 - The `CraftingRecipeSource` reads `CraftingManager` lazily on first query and confirms each
-  recipe with its own `matches`/`getCraftingResult`; mod recipes implemented as custom
-  `IRecipe` classes outside the four Forge/vanilla classes are skipped by design (the port
-  only claims vanilla/Forge shaped + shapeless recipes).
+  recipe with its own `matches`/`getCraftingResult`. Mod recipes implemented as custom
+  `IRecipe` classes outside the four Forge/vanilla classes are left out, except optional
+  reflection-only adapters for Applied Energistics shaped/shapeless recipes, DreamMaster
+  `ShapelessUniversalRecipe` and `ScriptEFR.ShulkerNBTRecipe`; every adapted recipe is still
+  confirmed by its own `matches`/`getCraftingResult`, and all those mods stay optional.
+  Recipe preparation runs in small main/server-thread slices from `ServerTickEvent` once the
+  server is running and the recipe list is stable, re-prepares when the list changes later,
+  and keeps hashing, analysis and cache file IO on a daemon worker thread.

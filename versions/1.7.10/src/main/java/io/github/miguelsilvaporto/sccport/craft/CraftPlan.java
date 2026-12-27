@@ -15,6 +15,7 @@ public final class CraftPlan {
     private final long targetAmount;
     private final boolean possible;
     private final PlanProblem problem;
+    private final String problemMessage;
     private final List<CraftStep> steps;
     private final Map<ItemKey, Long> itemsTaken;
     private final Map<ItemKey, Long> itemsLeft;
@@ -27,10 +28,30 @@ public final class CraftPlan {
     CraftPlan(ItemKey targetKey, long targetAmount, boolean possible, PlanProblem problem, List<CraftStep> steps,
         Map<ItemKey, Long> itemsTaken, Map<ItemKey, Long> itemsLeft, Map<FluidKey, Long> fluidUsed,
         Map<ItemKey, Long> missingItems, Map<FluidKey, Long> missingFluids, List<ToolSummary> tools) {
+        this(
+            targetKey,
+            targetAmount,
+            possible,
+            problem,
+            null,
+            steps,
+            itemsTaken,
+            itemsLeft,
+            fluidUsed,
+            missingItems,
+            missingFluids,
+            tools);
+    }
+
+    CraftPlan(ItemKey targetKey, long targetAmount, boolean possible, PlanProblem problem, String problemMessage,
+        List<CraftStep> steps, Map<ItemKey, Long> itemsTaken, Map<ItemKey, Long> itemsLeft,
+        Map<FluidKey, Long> fluidUsed, Map<ItemKey, Long> missingItems, Map<FluidKey, Long> missingFluids,
+        List<ToolSummary> tools) {
         this.targetKey = targetKey;
         this.targetAmount = targetAmount;
         this.possible = possible;
         this.problem = problem == null ? PlanProblem.NONE : problem;
+        this.problemMessage = problemMessage;
         this.steps = Collections.unmodifiableList(new ArrayList<CraftStep>(steps));
         this.itemsTaken = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(itemsTaken));
         this.itemsLeft = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(itemsLeft));
@@ -67,6 +88,11 @@ public final class CraftPlan {
 
     public PlanProblem getProblem() {
         return problem;
+    }
+
+    /** Optional human-readable reason for a failed problem, such as why recipes are not ready. */
+    public String getProblemMessage() {
+        return problemMessage;
     }
 
     public boolean isLimitReached() {

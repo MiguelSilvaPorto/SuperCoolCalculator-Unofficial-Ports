@@ -10,9 +10,14 @@ import net.minecraft.item.ItemStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
-import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.event.FMLServerStartedEvent;
+import cpw.mods.fml.common.event.FMLServerStoppedEvent;
+import cpw.mods.fml.common.event.FMLServerStoppingEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageHub;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageHub;
@@ -49,12 +54,36 @@ public class SccPort {
 
         GameRegistry
             .addRecipe(new ItemStack(storageHub), "###", "#C#", "###", '#', Blocks.cobblestone, 'C', Blocks.chest);
+
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
+    }
+
+    private File recipeCacheFile() {
+        return configDirectory == null ? new File("scc_unofficial_recipes.cache")
+            : new File(configDirectory, "scc_unofficial_recipes.cache");
     }
 
     @Mod.EventHandler
-    public void postInit(FMLPostInitializationEvent event) {
-        File cache = configDirectory == null ? new File("scc_unofficial_recipes.cache")
-            : new File(configDirectory, "scc_unofficial_recipes.cache");
-        RecipePreparer.startOnce(cache);
+    public void serverStarted(FMLServerStartedEvent event) {
+        RecipePreparer.serverStarted(recipeCacheFile());
+    }
+
+    @Mod.EventHandler
+    public void serverStopping(FMLServerStoppingEvent event) {
+        RecipePreparer.serverStopping();
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        RecipePreparer.serverStopping();
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            RecipePreparer.tickServer();
+        }
     }
 }

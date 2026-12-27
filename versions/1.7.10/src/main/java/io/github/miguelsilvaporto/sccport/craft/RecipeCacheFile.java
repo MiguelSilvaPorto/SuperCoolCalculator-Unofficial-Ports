@@ -266,6 +266,10 @@ final class RecipeCacheFile {
         Collections.sort(keys);
         out.writeInt(keys.size());
         for (RecipeKey key : keys) {
+            if (Thread.currentThread()
+                .isInterrupted()) {
+                throw new IOException("cache write cancelled");
+            }
             byte[] entry = encodeEntry(entries.get(key), names);
             out.write(key.bytes);
             out.writeInt(entry.length);

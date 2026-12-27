@@ -14,40 +14,82 @@ interface OreEntries {
     /** Returns live ore-entry lists by name; the lists are copied while reading recipes. */
     Map<String, List<ItemStack>> snapshot();
 
+    /** Names of the ore entries, used for incremental capture. */
+    default String[] oreNames() {
+        Map<String, List<ItemStack>> all = snapshot();
+        if (all == null || all.isEmpty()) {
+            return new String[0];
+        }
+        return all.keySet()
+            .toArray(new String[all.size()]);
+    }
+
+    /** Live list for one ore entry; empty when the entry does not exist. */
+    default List<ItemStack> ores(String name) {
+        if (name == null) {
+            return Collections.emptyList();
+        }
+        Map<String, List<ItemStack>> all = snapshot();
+        if (all == null) {
+            return Collections.emptyList();
+        }
+        List<ItemStack> stacks = all.get(name);
+        return stacks == null ? Collections.<ItemStack>emptyList() : stacks;
+    }
+
     static OreEntries none() {
         return Collections::emptyMap;
     }
 
     static OreEntries oreDictionary() {
-        return OreDictionaryEntries::read;
+        return new OreDictionaryEntries();
     }
 
-    final class OreDictionaryEntries {
+    final class OreDictionaryEntries implements OreEntries {
 
         private OreDictionaryEntries() {}
 
-        static Map<String, List<ItemStack>> read() {
+        @Override
+        public Map<String, List<ItemStack>> snapshot() {
+            Map<String, List<ItemStack>> result = new LinkedHashMap<String, List<ItemStack>>();
+            String[] names = oreNames();
+            for (String name : names) {
+                if (name == null) {
+                    continue;
+                }
+                List<ItemStack> stacks = ores(name);
+                if (stacks != null) {
+                    result.put(name, stacks);
+                }
+            }
+            return result;
+        }
+
+        @Override
+        public String[] oreNames() {
             try {
                 String[] names = OreDictionary.getOreNames();
-                if (names == null || names.length == 0) {
-                    return Collections.emptyMap();
-                }
-                Map<String, List<ItemStack>> result = new LinkedHashMap<String, List<ItemStack>>();
-                for (String name : names) {
-                    if (name == null) {
-                        continue;
-                    }
-                    List<ItemStack> ores = OreDictionary.getOres(name);
-                    if (ores != null) {
-                        result.put(name, ores);
-                    }
-                }
-                return result;
+                return names == null ? new String[0] : names;
             } catch (LinkageError e) {
                 // Unit tests run without the Forge/vanilla bootstrap; the live game never takes this path.
-                return Collections.emptyMap();
+                return new String[0];
             } catch (RuntimeException e) {
-                return Collections.emptyMap();
+                return new String[0];
+            }
+        }
+
+        @Override
+        public List<ItemStack> ores(String name) {
+            if (name == null) {
+                return Collections.emptyList();
+            }
+            try {
+                List<ItemStack> stacks = OreDictionary.getOres(name, false);
+                return stacks == null ? Collections.<ItemStack>emptyList() : stacks;
+            } catch (LinkageError e) {
+                return Collections.emptyList();
+            } catch (RuntimeException e) {
+                return Collections.emptyList();
             }
         }
     }

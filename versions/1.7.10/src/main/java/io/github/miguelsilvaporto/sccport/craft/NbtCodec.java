@@ -36,9 +36,23 @@ final class NbtCodec {
     private static final int MAX_ARRAY_LENGTH = 64 * 1024 * 1024;
     private static final int MAX_STRING_BYTES = 16 * 1024 * 1024;
 
-    private static final Field TAG_LIST = findField(NBTTagList.class, "tagList");
+    private static final String TAG_LIST_DEV_NAME = "tagList";
+    private static final String TAG_LIST_SRG_NAME = "field_74747_a";
+    private static final Field TAG_LIST = resolveTagListField(NBTTagList.class);
 
     private NbtCodec() {}
+
+    /**
+     * Resolves {@code NBTTagList.tagList} in both the development environment (MCP name) and the
+     * obfuscated production runtime (SRG name). Package-visible so a test can prove the fallback.
+     */
+    static Field resolveTagListField(Class<?> type) {
+        Field field = findField(type, TAG_LIST_DEV_NAME);
+        if (field != null) {
+            return field;
+        }
+        return findField(type, TAG_LIST_SRG_NAME);
+    }
 
     private static Field findField(Class<?> type, String name) {
         try {
@@ -61,6 +75,8 @@ final class NbtCodec {
             out.flush();
             return bytes.toByteArray();
         } catch (IOException e) {
+            throw new IllegalStateException("could not encode NBT", e);
+        } catch (RuntimeException e) {
             throw new IllegalStateException("could not encode NBT", e);
         }
     }

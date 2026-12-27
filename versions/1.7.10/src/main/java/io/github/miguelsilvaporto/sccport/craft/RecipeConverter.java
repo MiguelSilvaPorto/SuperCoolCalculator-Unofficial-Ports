@@ -25,6 +25,8 @@ final class RecipeConverter {
         }
     };
 
+    // ShapedOreRecipe is a Forge class, so these field names are not SRG-obfuscated in
+    // production (unlike vanilla fields, which must be looked up by both names).
     private static final Field SHAPED_ORE_WIDTH = findField(ShapedOreRecipe.class, "width");
     private static final Field SHAPED_ORE_HEIGHT = findField(ShapedOreRecipe.class, "height");
 
@@ -63,8 +65,14 @@ final class RecipeConverter {
     }
 
     static PreparedRecipe prepare(RawRecipe raw) {
-        if (raw == null || raw.recipe == null || raw.kind == RawRecipe.Kind.UNSUPPORTED) {
+        if (raw == null || raw.kind == RawRecipe.Kind.UNSUPPORTED) {
             return PreparedRecipe.SKIPPED;
+        }
+        if (raw.captureFailed) {
+            return PreparedRecipe.failed(raw.failure);
+        }
+        if (raw.recipe == null) {
+            return PreparedRecipe.failed(new IllegalArgumentException("recipe instance is missing"));
         }
         try {
             CraftRecipe converted;
@@ -86,10 +94,10 @@ final class RecipeConverter {
                     break;
             }
             return converted == null ? PreparedRecipe.SKIPPED : new PreparedRecipe(converted);
-        } catch (RuntimeException e) {
-            return PreparedRecipe.SKIPPED;
-        } catch (LinkageError e) {
-            return PreparedRecipe.SKIPPED;
+        } catch (Throwable e) {
+            // One bad recipe must never take the others with it. Its own error is kept so the
+            // preparation can log the cause if every recipe ends up failing.
+            return PreparedRecipe.failed(e);
         }
     }
 
@@ -245,41 +253,35 @@ final class RecipeConverter {
     }
 
     private static CraftRecipe confirm(IRecipe recipe, List<Ingredient> ingredients, Ingredient[][] layout) {
-        try {
-            InventoryCrafting probe = new InventoryCrafting(DUMMY_CONTAINER, 3, 3);
-            if (layout != null) {
-                for (int y = 0; y < 3; y++) {
-                    for (int x = 0; x < 3; x++) {
-                        Ingredient ingredient = layout[y][x];
-                        if (ingredient != null) {
-                            probe.setInventorySlotContents(
-                                x + y * 3,
-                                ingredient.getAccepted()
-                                    .get(0));
-                        }
+        InventoryCrafting probe = new InventoryCrafting(DUMMY_CONTAINER, 3, 3);
+        if (layout != null) {
+            for (int y = 0; y < 3; y++) {
+                for (int x = 0; x < 3; x++) {
+                    Ingredient ingredient = layout[y][x];
+                    if (ingredient != null) {
+                        probe.setInventorySlotContents(
+                            x + y * 3,
+                            ingredient.getAccepted()
+                                .get(0));
                     }
                 }
-            } else {
-                for (int i = 0; i < ingredients.size() && i < 9; i++) {
-                    probe.setInventorySlotContents(
-                        i,
-                        ingredients.get(i)
-                            .getAccepted()
-                            .get(0));
-                }
             }
-            if (!recipe.matches(probe, null)) {
-                return null;
+        } else {
+            for (int i = 0; i < ingredients.size() && i < 9; i++) {
+                probe.setInventorySlotContents(
+                    i,
+                    ingredients.get(i)
+                        .getAccepted()
+                        .get(0));
             }
-            ItemStack result = recipe.getCraftingResult(probe);
-            if (!ToolLogic.isValid(result)) {
-                return null;
-            }
-            return CraftRecipe.of(result.copy(), ingredients);
-        } catch (RuntimeException e) {
-            return null;
-        } catch (LinkageError e) {
+        }
+        if (!recipe.matches(probe, null)) {
             return null;
         }
+        ItemStack result = recipe.getCraftingResult(probe);
+        if (!ToolLogic.isValid(result)) {
+            return null;
+        }
+        return CraftRecipe.of(result.copy(), ingredients);
     }
 }
