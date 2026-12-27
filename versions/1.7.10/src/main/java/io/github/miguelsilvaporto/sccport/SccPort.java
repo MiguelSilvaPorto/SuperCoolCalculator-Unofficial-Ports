@@ -42,6 +42,7 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfigFile;
+import io.github.miguelsilvaporto.sccport.controller.ControllerJoin;
 import io.github.miguelsilvaporto.sccport.controller.ControllerNetwork;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
@@ -62,6 +63,7 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage
 import io.github.miguelsilvaporto.sccport.tier.SccRecipes;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
+import io.github.miguelsilvaporto.sccport.transfer.TransferCalculatorNetwork;
 
 /** Unofficial 1.7.10 port of Super Cool Calculator by XxRonaldxX, based on version 1.7.3. */
 @Mod(modid = SccPort.MODID, version = Tags.VERSION, name = SccPort.NAME, acceptedMinecraftVersions = "[1.7.10]")
@@ -81,7 +83,8 @@ public class SccPort {
     public static BlockStorageConnector storageConnector;
     public static BlockStorageTerminal storageTerminal;
     public static BlockTransferCalculator transferCalculator;
-    public static final BlockTransferCalculator[] transferCalculators = new BlockTransferCalculator[SccTier.values().length];
+    public static final BlockTransferCalculator[] transferCalculators = new BlockTransferCalculator[SccTier
+        .values().length];
     public static BlockCalculatorController calculatorController;
     public static CreativeTabs tabStorage;
     public static SimpleNetworkWrapper network;
@@ -154,6 +157,7 @@ public class SccPort {
         calculatorController.setCreativeTab(tabStorage);
 
         TierItems.registerAll(tabStorage);
+        ControllerJoin.register();
 
         GameRegistry.addRecipe(
             new ItemStack(calculatorController),
@@ -182,6 +186,7 @@ public class SccPort {
 
         NetworkRegistry.INSTANCE.registerGuiHandler(instance, new GuiHandler());
         ModNetwork.init();
+        TransferCalculatorNetwork.init();
         MinecraftForge.EVENT_BUS.register(new NetworkEvents());
         proxy.preInit();
         FMLCommonHandler.instance()

@@ -51,7 +51,10 @@ class TransferEngineBothTest {
 
         assertEquals(9, result.getMoved());
         assertEquals(TransferStatus.WORKING, result.getStatus());
-        assertEquals(Long.valueOf(7L), counts(container).get(stoneKey), "container keeps its stone, gets the network stone");
+        assertEquals(
+            Long.valueOf(7L),
+            counts(container).get(stoneKey),
+            "container keeps its stone, gets the network stone");
         assertNull(counts(container).get(dirtKey), "everything except stone goes into the network");
         assertEquals(Long.valueOf(5L), counts(net).get(dirtKey));
         assertNull(counts(net).get(stoneKey), "stone leaves the network into the container");

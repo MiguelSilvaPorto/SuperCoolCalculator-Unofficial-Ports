@@ -263,7 +263,7 @@ The original 1.7.3 sources used for this port are:
   (tier ticks, parallel jobs, energy rates and batch values)
 - de/scc/calculator/client/screen/TransferCalculatorScreen.java and
   de/scc/calculator/client/screen/SccContainerScreen.java / SccGui.java
-  (study and screen plan; screen code is not copied by this task)
+  (layout, drawing and icon rules adapted for task 26; the port file is listed below)
 - de/scc/calculator/network/InterfaceBlock.java
   (placement, facing, menu opening, security check and drop on remove)
 - de/scc/calculator/network/InterfaceBlockEntity.java
@@ -307,6 +307,7 @@ Java (code, shapes, layout, colours or semantics adapted):
     -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferActionMessage.java
     -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferSyncMessage.java
     -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferClientState.java
+    -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferCalculatorNetwork.java
     -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java (glyphs)
   x/assets/scc/models/block/transfer_calculator*.json
     -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/TransferCalculatorRenderer.java

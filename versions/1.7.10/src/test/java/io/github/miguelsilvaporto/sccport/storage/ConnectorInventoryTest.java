@@ -22,8 +22,10 @@ class ConnectorInventoryTest {
         TileEntityChest chest = new TileEntityChest();
         FakeStorageWorld world = new FakeStorageWorld().chest(1, 0, 0, 0, chest);
         NetworkView view = world.connected();
-        assertEquals(1, view.storages()
-            .size());
+        assertEquals(
+            1,
+            view.storages()
+                .size());
         ConnectorRef ref = view.storages()
             .get(0);
         ConnectorInventory inventory = new ConnectorInventory(ref);

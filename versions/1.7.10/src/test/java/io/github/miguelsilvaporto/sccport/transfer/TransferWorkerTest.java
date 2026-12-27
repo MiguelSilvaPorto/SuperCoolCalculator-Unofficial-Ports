@@ -14,7 +14,6 @@ import java.util.List;
 
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import org.junit.jupiter.api.Test;
@@ -248,7 +247,9 @@ class TransferWorkerTest {
         for (TransferTestInventory container : containers) {
             containerReads += container.reads;
         }
-        assertTrue(containerReads <= 200L * 4L * 9L, "each block reads its container only on its passes: " + containerReads);
+        assertTrue(
+            containerReads <= 200L * 4L * 9L,
+            "each block reads its container only on its passes: " + containerReads);
         assertTrue(elapsedMillis < 5000L, "200 blocks for 56 ticks took " + elapsedMillis + " ms");
     }
 
@@ -275,7 +276,10 @@ class TransferWorkerTest {
         assertEquals("notarget", loaded.status());
         assertEquals(TransferMode.EXPORT, loadedSettings.mode());
         assertEquals(RedstoneMode.LOW, loadedSettings.redstone());
-        assertEquals(12, loadedSettings.exportList().getKeep(2));
+        assertEquals(
+            12,
+            loadedSettings.exportList()
+                .getKeep(2));
         assertEquals(0, loaded.cooldown());
         assertEquals(0, loaded.idleRuns());
         assertFalse(loaded.isActive());

@@ -21,7 +21,6 @@ import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
@@ -126,7 +125,8 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
                 .manual(kind)) {
                 for (int face = 0; face < 6; face++) {
                     boolean used = list == 1 ? settings.sides()
-                        .input(kind, face) : settings.sides()
+                        .input(kind, face)
+                        : settings.sides()
                             .output(kind, face);
                     if (used) {
                         return true;
@@ -146,7 +146,8 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
                 .manual(kind)) {
                 for (int face = 0; face < 6; face++) {
                     boolean used = list == 1 ? settings.sides()
-                        .input(kind, face) : settings.sides()
+                        .input(kind, face)
+                        : settings.sides()
                             .output(kind, face);
                     if (used) {
                         return true;
@@ -466,7 +467,8 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
         }
         readState(pkt.func_148857_g());
         if (worldObj != null && worldObj.isRemote) {
-            worldObj.markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
+            worldObj
+                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }
     }
 

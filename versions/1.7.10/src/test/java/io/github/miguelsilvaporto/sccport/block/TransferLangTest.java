@@ -106,7 +106,14 @@ class TransferLangTest {
         "scc.side.east",
         "scc.gui.connector.filter.clear",
         "scc.gui.connector.filter.deny",
-        "scc.gui.connector.filter.deny.tip");
+        "scc.gui.connector.filter.deny.tip",
+        "scc.gui.filter.title",
+        "scc.gui.redstone.title",
+        "scc.gui.redstone.state.0",
+        "scc.gui.redstone.state.1",
+        "scc.gui.redstone.state.2",
+        "scc.gui.state.on",
+        "scc.gui.state.off");
 
     @Test
     void englishAndPortugueseHaveEveryTransferTextAndTheSameKeys() throws Exception {

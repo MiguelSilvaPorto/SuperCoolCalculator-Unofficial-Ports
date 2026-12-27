@@ -26,9 +26,12 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 class TileEntityTransferCalculatorTest {
 
     static {
-        net.minecraft.tileentity.TileEntity.addMapping(
-            TileEntityTransferCalculator.class,
-            "scc_test_transfer_calculator");
+        try {
+            net.minecraft.tileentity.TileEntity
+                .addMapping(TileEntityTransferCalculator.class, "scc_test_transfer_calculator");
+        } catch (IllegalArgumentException alreadyMapped) {
+            // Another test class registered the same test mapping first.
+        }
     }
 
     @Test
@@ -42,8 +45,12 @@ class TileEntityTransferCalculatorTest {
             assertTrue(BlockTransferCalculator.isActive(active));
         }
         assertEquals(2, BlockTransferCalculator.facingOf(10));
-        assertEquals(net.minecraftforge.common.util.ForgeDirection.NORTH.ordinal(), BlockTransferCalculator.facingOf(7));
-        assertEquals(net.minecraftforge.common.util.ForgeDirection.NORTH.ordinal(), BlockTransferCalculator.facingOf(15));
+        assertEquals(
+            net.minecraftforge.common.util.ForgeDirection.NORTH.ordinal(),
+            BlockTransferCalculator.facingOf(7));
+        assertEquals(
+            net.minecraftforge.common.util.ForgeDirection.NORTH.ordinal(),
+            BlockTransferCalculator.facingOf(15));
         assertEquals(
             net.minecraftforge.common.util.ForgeDirection.NORTH.ordinal(),
             BlockTransferCalculator.metadata(-1, false));
@@ -114,16 +121,20 @@ class TileEntityTransferCalculatorTest {
         assertTrue(tag.getBoolean("craftExports"));
         assertTrue(tag.getBoolean("orderLoud"));
         assertTrue(tag.getBoolean("energy"));
-        assertEquals(4, tag.getTagList("filters", 10)
-            .tagCount());
+        assertEquals(
+            4,
+            tag.getTagList("filters", 10)
+                .tagCount());
         tag.setString("state", "working");
 
         TileEntityTransferCalculator loaded = new TileEntityTransferCalculator(SccTier.YELLOW_STAR);
         loaded.readFromNBT(tag);
         TransferSettings out = loaded.settings();
         assertEquals(SccTier.YELLOW_STAR, loaded.tier());
-        assertEquals(TransferTier.YELLOW_STAR, loaded.worker()
-            .tier());
+        assertEquals(
+            TransferTier.YELLOW_STAR,
+            loaded.worker()
+                .tier());
         assertEquals(128, loaded.batch());
         assertEquals("working", loaded.status());
         assertEquals(TransferMode.BOTH, out.mode());
@@ -132,40 +143,58 @@ class TileEntityTransferCalculatorTest {
         assertTrue(out.craftExports());
         assertTrue(out.orderLoud());
         assertTrue(out.energyMode());
-        assertEquals(SideModes.OUT, out.sides()
-            .get(SideModes.ITEMS, 2));
-        assertEquals(SideModes.BOTH, out.sides()
-            .get(SideModes.FLUIDS, 1));
+        assertEquals(
+            SideModes.OUT,
+            out.sides()
+                .get(SideModes.ITEMS, 2));
+        assertEquals(
+            SideModes.BOTH,
+            out.sides()
+                .get(SideModes.FLUIDS, 1));
         assertEquals(
             ItemKey.of(stack(item, 1)),
-            ItemKey.of(out.importList()
-                .getFilter(0)));
-        assertEquals("ingot*", out.importList()
-            .getTag(0));
+            ItemKey.of(
+                out.importList()
+                    .getFilter(0)));
+        assertEquals(
+            "ingot*",
+            out.importList()
+                .getTag(0));
         assertEquals(
             ItemKey.of(tagged(stack(second, 1, 2), "kind", "x")),
-            ItemKey.of(out.importList()
-                .getFilter(1)));
-        assertTrue(out.importList()
-            .isExact(1));
-        assertTrue(out.importList()
-            .isDenied(2));
-        assertEquals(4321, out.importList()
-            .getKeep(2));
-        assertEquals(9999, out.exportList()
-            .getKeep(5));
+            ItemKey.of(
+                out.importList()
+                    .getFilter(1)));
+        assertTrue(
+            out.importList()
+                .isExact(1));
+        assertTrue(
+            out.importList()
+                .isDenied(2));
+        assertEquals(
+            4321,
+            out.importList()
+                .getKeep(2));
+        assertEquals(
+            9999,
+            out.exportList()
+                .getKeep(5));
 
         // readFromNBT replaces all settings, including removed filters and sides.
         TileEntityTransferCalculator fresh = new TileEntityTransferCalculator(SccTier.BASIC);
         fresh.readFromNBT(new NBTTagCompound());
-        assertEquals(TransferMode.IMPORT, fresh.settings()
-            .mode());
-        assertNull(fresh.settings()
-            .exportList()
-            .getFilter(5));
-        assertFalse(fresh.settings()
-            .sides()
-            .manual(SideModes.ITEMS));
+        assertEquals(
+            TransferMode.IMPORT,
+            fresh.settings()
+                .mode());
+        assertNull(
+            fresh.settings()
+                .exportList()
+                .getFilter(5));
+        assertFalse(
+            fresh.settings()
+                .sides()
+                .manual(SideModes.ITEMS));
         assertEquals("", fresh.status());
     }
 
@@ -189,15 +218,19 @@ class TileEntityTransferCalculatorTest {
         TransferSettings loaded = new TransferSettings();
         ItemTransferCalculator.readSettings(dropped, loaded);
         assertEquals(TransferMode.EXPORT, loaded.mode());
-        assertEquals(10, loaded.exportList()
-            .getKeep(3));
-        assertNotNull(loaded.exportList()
-            .getFilter(3));
+        assertEquals(
+            10,
+            loaded.exportList()
+                .getKeep(3));
+        assertNotNull(
+            loaded.exportList()
+                .getFilter(3));
         // Placing a fresh item resets old settings.
         ItemTransferCalculator.readSettings(new ItemStack(holder.item), changed);
         assertEquals(TransferMode.IMPORT, changed.mode());
-        assertNull(changed.exportList()
-            .getFilter(3));
+        assertNull(
+            changed.exportList()
+                .getFilter(3));
     }
 
     private static final class ItemBlockHolder {
@@ -210,22 +243,27 @@ class TileEntityTransferCalculatorTest {
         Item item = stackable();
         TileEntityTransferCalculator tile = new TileEntityTransferCalculator(SccTier.BASIC);
         assertTrue(tile.addFilter(0, stack(item, 5)));
-        assertNotNull(tile.settings()
-            .importList()
-            .getFilter(0));
-        assertEquals(1, tile.settings()
-            .importList()
-            .getFilter(0).stackSize);
+        assertNotNull(
+            tile.settings()
+                .importList()
+                .getFilter(0));
+        assertEquals(
+            1,
+            tile.settings()
+                .importList()
+                .getFilter(0).stackSize);
         assertFalse(tile.addFilter(0, stack(item, 1)), "duplicate filter is refused");
-        assertNull(tile.settings()
-            .importList()
-            .getFilter(1));
+        assertNull(
+            tile.settings()
+                .importList()
+                .getFilter(1));
         assertFalse(tile.addFilter(0, null));
         Item other = stackable();
         assertTrue(tile.addFilter(1, stack(other, 1)));
-        assertNotNull(tile.settings()
-            .exportList()
-            .getFilter(0));
+        assertNotNull(
+            tile.settings()
+                .exportList()
+                .getFilter(0));
     }
 
     @Test
@@ -247,7 +285,8 @@ class TileEntityTransferCalculatorTest {
         settings.sides()
             .set(SideModes.ITEMS, 2, SideModes.OUT);
         assertTrue(TileEntityTransferCalculator.listUsed(settings, 0));
-        assertNull(settings.importList()
-            .getFilter(3));
+        assertNull(
+            settings.importList()
+                .getFilter(3));
     }
 }

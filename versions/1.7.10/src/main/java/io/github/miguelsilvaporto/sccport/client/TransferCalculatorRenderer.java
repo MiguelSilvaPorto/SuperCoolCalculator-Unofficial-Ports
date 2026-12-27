@@ -181,17 +181,7 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
                     }
                 }
                 tessellator.setColorOpaque_F(shade, shade, shade);
-                addFace(
-                    tessellator,
-                    icon,
-                    face,
-                    box,
-                    direction,
-                    facing,
-                    originX,
-                    originY,
-                    originZ,
-                    scale);
+                addFace(tessellator, icon, face, box, direction, facing, originX, originY, originZ, scale);
             }
         }
     }

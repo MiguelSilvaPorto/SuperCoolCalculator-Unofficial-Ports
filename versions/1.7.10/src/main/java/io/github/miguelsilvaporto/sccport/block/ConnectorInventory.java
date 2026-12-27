@@ -136,8 +136,7 @@ public final class ConnectorInventory extends BulkInventory implements TransferN
     @Override
     public long extract(int slot, ItemStack prototype, long amount, boolean simulate) {
         BulkStorage storage = active();
-        if (storage == null || prototype == null || prototype.getItem() == null || amount <= 0L
-            || !canExportFrom()) {
+        if (storage == null || prototype == null || prototype.getItem() == null || amount <= 0L || !canExportFrom()) {
             return 0L;
         }
         ItemKey key = ItemKey.of(prototype);
@@ -218,10 +217,9 @@ public final class ConnectorInventory extends BulkInventory implements TransferN
             return;
         }
         if (targetCount > currentCount) {
-            if (!canImportInto()
-                || !connector.state()
-                    .filter()
-                    .accepts(target)) {
+            if (!canImportInto() || !connector.state()
+                .filter()
+                .accepts(target)) {
                 return;
             }
             ItemStack added = target.copy();
@@ -240,7 +238,10 @@ public final class ConnectorInventory extends BulkInventory implements TransferN
         if (!ok) {
             // A silent refusal of a foreign storage must roll the whole transfer back, never lose items.
             throw new IllegalStateException(
-                "storage did not keep the planned stack at " + slot + ": expected " + targetCount + ", got "
+                "storage did not keep the planned stack at " + slot
+                    + ": expected "
+                    + targetCount
+                    + ", got "
                     + afterCount);
         }
         storage.markDirty();
