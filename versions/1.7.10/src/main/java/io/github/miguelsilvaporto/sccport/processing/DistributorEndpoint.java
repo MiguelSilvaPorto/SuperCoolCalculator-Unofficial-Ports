@@ -8,6 +8,8 @@ public final class DistributorEndpoint {
     public final String blockKey;
     public final String typeKey;
     public final String modKey;
+    /** Key used for player/pack classification rules; usually the block type, not one position. */
+    public final String ruleBlockKey;
     public final EnergyEndpoint endpoint;
     public final EnergyInfo info;
     public final int loss;
@@ -32,6 +34,11 @@ public final class DistributorEndpoint {
 
     public DistributorEndpoint(String blockKey, String typeKey, String modKey, EnergyEndpoint endpoint,
         EnergyInfo info, boolean linked, int loss, boolean networkSource) {
+        this(blockKey, typeKey, modKey, null, endpoint, info, linked, loss, networkSource);
+    }
+
+    public DistributorEndpoint(String blockKey, String typeKey, String modKey, String ruleBlockKey,
+        EnergyEndpoint endpoint, EnergyInfo info, boolean linked, int loss, boolean networkSource) {
         if (endpoint == null) {
             throw new IllegalArgumentException("endpoint");
         }
@@ -54,6 +61,7 @@ public final class DistributorEndpoint {
                 : "type:" + this.info.className;
         }
         this.typeKey = type;
+        this.ruleBlockKey = ruleBlockKey == null || ruleBlockKey.isEmpty() ? this.blockKey : ruleBlockKey;
         String mod = modKey;
         if (mod == null || mod.isEmpty()) {
             mod = modFromBlockId(this.info.blockId);

@@ -257,7 +257,7 @@ public final class DistributorEngine {
             boolean canReceive = endpoint.info.canReceive;
             boolean canExtract = endpoint.info.canExtract;
             boolean linked = endpoint.linked;
-            EnergyPolicy.FeedMode mode = policy.feedMode(endpoint.blockKey, endpoint.typeKey);
+            EnergyPolicy.FeedMode mode = policy.feedMode(endpoint.ruleBlockKey, endpoint.typeKey);
             if (kind == DistributorClassifier.Kind.NEVER || kind == DistributorClassifier.Kind.IGNORED) {
                 entry.source = false;
                 entry.feed = false;
@@ -566,10 +566,6 @@ public final class DistributorEngine {
     }
 
     private long returnToSources(List<Entry> sources, long[] drawnPerSource) {
-        long remaining = 0L;
-        for (long each : drawnPerSource) {
-            remaining += each;
-        }
         return returnExcess(sources, drawnPerSource, 0L);
     }
 

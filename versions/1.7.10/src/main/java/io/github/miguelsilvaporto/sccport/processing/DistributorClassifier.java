@@ -91,7 +91,7 @@ public final class DistributorClassifier {
         if (isIgnoredName(info)) {
             return Kind.IGNORED;
         }
-        EnergyPolicy.ClassRule rule = rules.classRule(entry.blockKey, entry.typeKey, entry.modKey);
+        EnergyPolicy.ClassRule rule = rules.classRule(entry.ruleBlockKey, entry.typeKey, entry.modKey);
         if (rule == EnergyPolicy.ClassRule.NEVER) {
             return Kind.NEVER;
         }
@@ -101,7 +101,7 @@ public final class DistributorClassifier {
         if (rule == EnergyPolicy.ClassRule.BATTERY) {
             return Kind.BATTERY;
         }
-        EnergyPolicy.BatteryChoice choice = rules.batteryChoice(entry.blockKey, entry.typeKey);
+        EnergyPolicy.BatteryChoice choice = rules.batteryChoice(entry.ruleBlockKey, entry.typeKey);
         if (choice == EnergyPolicy.BatteryChoice.YES) {
             return Kind.BATTERY;
         }
@@ -255,6 +255,9 @@ public final class DistributorClassifier {
         if (entry == null) {
             return "unknown";
         }
+        if (entry.networkSource) {
+            return "network source";
+        }
         EnergyPolicy rules = policy == null ? new EnergyPolicy() : policy;
         EnergyInfo info = entry.info;
         if (hasTag(info, TAG_NEVER)) {
@@ -269,7 +272,7 @@ public final class DistributorClassifier {
         if (isIgnoredName(info)) {
             return "other network - never supplied";
         }
-        EnergyPolicy.ClassRule rule = rules.classRule(entry.blockKey, entry.typeKey, entry.modKey);
+        EnergyPolicy.ClassRule rule = rules.classRule(entry.ruleBlockKey, entry.typeKey, entry.modKey);
         if (rule == EnergyPolicy.ClassRule.NEVER) {
             return "player chose never - left alone";
         }
@@ -291,8 +294,8 @@ public final class DistributorClassifier {
             }
             return "player chose always machine";
         }
-        EnergyPolicy.BatteryChoice battery = rules.batteryChoice(entry.blockKey, entry.typeKey);
-        EnergyPolicy.FeedMode feedMode = rules.feedMode(entry.blockKey, entry.typeKey);
+        EnergyPolicy.BatteryChoice battery = rules.batteryChoice(entry.ruleBlockKey, entry.typeKey);
+        EnergyPolicy.FeedMode feedMode = rules.feedMode(entry.ruleBlockKey, entry.typeKey);
         if (entry.linked && feed) {
             if (entry.networkSource) {
                 return "network source";

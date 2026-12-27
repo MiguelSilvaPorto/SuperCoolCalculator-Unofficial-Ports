@@ -36,7 +36,7 @@ class ForgeRecipesTest {
     @Test
     void forgingTableHasAllFiftyOneImplementedReactions() {
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(61, recipes.size());
+        assertEquals(66, recipes.size());
         Set<String> ids = new HashSet<String>();
         for (ForgeRecipe recipe : recipes) {
             assertTrue(ids.add(recipe.id()), "duplicate id " + recipe.id());

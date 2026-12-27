@@ -342,3 +342,50 @@ machine; otherwise a battery if it can extract and is named storage. 1.7.10 pack
    the SCC Controller/Energy Storage/Star Quarry and check that EU turns into FE at 3.6
    (360 per 100 EU) with no loss. Break/restart/unload chunks and confirm links, modules and
    settings survive and the distributor never loads a chunk.
+
+## 13. What was built in the 1.7.10 port
+
+- **Package.** `io.github.miguelsilvaporto.sccport.distributor`, registered by its own
+  `DistributorMod` (`scc_distributor`, GUI id 0, own packet channel and own config file
+  `config/scc_distributor.cfg`). `BlockStellarDistributor` (six tiers), `TileEntityStellarDistributor`,
+  `DistributorItems` (FE, Source, Charging modules), `DistributorContainer`,
+  `client/GuiStellarDistributor`, `client/DistributorRenderer` and
+  `client/DistributorOverlay`; shared edits are limited to `NetworkBlocks`,
+  `ControllerHooks.rawCost`, `ForgeRecipes` (Star Forge tiers), `ItemNetworkTool` (binding)
+  and the license file.
+- **Engine and GT.** `DistributorEngine` / `DistributorClassifier` implement the rules and
+  fixes in section 9. `EuEnergyEndpoint` offers exactly `getInputVoltage()` and at most
+  `getInputAmperage()` per tick through reflection on `injectEnergyUnits`, trusts the
+  returned amperes and charges `ceil(EU * mEUtoRF / 100)`; `EuStorageEndpoint` caps output
+  per tick and restores its output allowance when the next target refuses a packet;
+  `GregTechPower` reads `GregTechAPI.mEUtoRF` reflectively (360 without GT).
+  `RfEnergyEndpoint` tries every side that accepts power and reads storage from the side
+  that answers. `TileEntityStellarDistributor` draws from the SCC network through
+  `SkyPower.draw` and uses `NetworkBlocks`/`NetworkCache` to join the cable graph.
+- **Scanner and tick.** Scans loaded chunks every 100 ticks (`ChunkProviderServer.chunkExists`
+  + chunk tile maps; never calls a loading lookup), separates area and linked modes, applies
+  exclusions, limits and distance loss, and keeps the list in a 200-row synced view.
+  Delivery runs every tick; full/refusing targets are skipped with a hashed stagger of at
+  most 7 ticks, so 500 full targets cost a small fraction of the endpoint calls per tick.
+  State changes update block metadata (active textures and light 7/3).
+- **Window, overlay and tool.** The 176 x 222 window follows the layout in section 7 with
+  rail buttons for Area/Linked, Include batteries, Keep reserve, Show range, Show links,
+  Clear and Classification (click cycles block rule, Shift-click cycles mod rule; saved to
+  the config file). The world overlay draws gold/dim-gold/violet beams and the breathing
+  orange range cube. The Network Tool binds with shift-right-click (`SccDistributor` NBT),
+  toggles links or exclusions on blocks and unbinds on shift-right-click air.
+- **Deliberate port limits.** Ars Nouveau does not exist in 1.7.10 GTNH: the Source Module
+  item/slot and texts remain (tooltip says it requires Ars Nouveau) but there is no recipe
+  and no Source targets (status 7 is unused). Tank refill with the Charging Module is not
+  implemented (button and its text are omitted); Charging Module charges Stellar Gear of
+  players in range (6 single items per pass, every 5 ticks). Block tags are replaced by the
+  `classify.rules` config list and the window rule button. The distributor's own cost
+  (base + 0.1 FE/t per supplied block) is billed by the Controller through
+  `ControllerHooks.rawCost`, as in the original `SccPower.rawCost`.
+- **Tests.** `DistributorEngineTest` (rules, GT voltages ULV..MAX / 1,2,4,16 A / losses,
+  pack names, performance, mutations), `GregTechReceivingTest` (Controller/Energy
+  Storage/Star Quarry `IEnergyReceiver`, long Singularity storage, GT conversion),
+  `DistributorContentTest` (blocks/items/modules/NBT/container/drop/config/recipes/
+  network tool/action bytes), `DistributorScanTest` (fake loaded-chunk world: nearest
+  limit, exclusions, loss, linked reasons, rule cycles, client sync) and
+  `DistributorIntegrationTest` (window actions and Network Tool in a fake world).

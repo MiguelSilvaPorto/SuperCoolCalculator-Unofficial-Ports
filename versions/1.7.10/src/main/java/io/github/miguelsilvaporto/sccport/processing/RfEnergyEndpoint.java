@@ -214,26 +214,41 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
 
     @Override
     public long stored() {
-        if (stored == null) {
-            return 0L;
-        }
-        Object value = sideInStored ? invoke(tile, stored, side) : invoke(tile, stored);
-        if (!(value instanceof Number)) {
-            return 0L;
-        }
-        return Math.max(0L, ((Number) value).longValue());
+        return readLong(stored, sideInStored);
     }
 
     @Override
     public long capacity() {
-        if (capacity == null) {
+        return readLong(capacity, sideInCapacity);
+    }
+
+    /** Reads a storage getter, trying every connectable side when the preferred one answers 0. */
+    private long readLong(Method getter, boolean directional) {
+        if (getter == null) {
             return 0L;
         }
-        Object value = sideInCapacity ? invoke(tile, capacity, side) : invoke(tile, capacity);
-        if (!(value instanceof Number)) {
-            return 0L;
+        if (!directional) {
+            Object value = invoke(tile, getter);
+            return value instanceof Number ? Math.max(0L, ((Number) value).longValue()) : 0L;
         }
-        return Math.max(0L, ((Number) value).longValue());
+        long best = 0L;
+        if (sides != null) {
+            for (ForgeDirection direction : sides) {
+                Object value = invoke(tile, getter, direction);
+                if (value instanceof Number) {
+                    long number = Math.max(0L, ((Number) value).longValue());
+                    if (number > 0L) {
+                        return number;
+                    }
+                    best = Math.max(best, number);
+                }
+            }
+        }
+        Object value = invoke(tile, getter, side);
+        if (value instanceof Number) {
+            best = Math.max(best, Math.max(0L, ((Number) value).longValue()));
+        }
+        return best;
     }
 
     @Override
