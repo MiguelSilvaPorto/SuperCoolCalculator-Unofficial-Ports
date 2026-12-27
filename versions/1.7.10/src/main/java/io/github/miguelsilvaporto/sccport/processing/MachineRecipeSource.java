@@ -1,11 +1,13 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * Recipe source for machine orders: table recipes plus taught recipes, furnace recipes and
- * GregTech single-block recipes already translated to {@link TaughtRecipe}.
+ * Recipe source for machine orders: table recipes plus taught recipes, furnace recipes, AE2
+ * Inscriber recipes and GregTech single-block recipes, all read through output indexes so a
+ * planner never walks the full recipe list for every item.
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,11 +19,14 @@ import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
-/** Combines crafting-table recipes with taught machine recipes, furnace and GT recipes. */
+/** Combines crafting-table recipes with indexed machine recipes (taught, furnace, AE2, GT). */
 public final class MachineRecipeSource implements RecipeSource {
 
     private final RecipeSource base;
     private final List<TaughtRecipe> machineRecipes;
+    private final MachineRecipeIndex directIndex;
+    private volatile MachineRecipeIndex taughtIndex;
+    private final String[] lazyMachineTypes;
 
     public MachineRecipeSource(RecipeSource base, List<TaughtRecipe> machineRecipes) {
         this.base = base;
@@ -34,6 +39,53 @@ public final class MachineRecipeSource implements RecipeSource {
             }
         }
         this.machineRecipes = Collections.unmodifiableList(copy);
+        this.directIndex = MachineRecipeIndex.of(copy);
+        this.taughtIndex = MachineRecipeIndex.empty();
+        this.lazyMachineTypes = new String[0];
+    }
+
+    /** Direct constructor with an already-built index (used by tests and caches). */
+    public MachineRecipeSource(RecipeSource base, MachineRecipeIndex index) {
+        this.base = base;
+        this.machineRecipes = Collections.emptyList();
+        this.directIndex = index == null ? MachineRecipeIndex.empty() : index;
+        this.taughtIndex = MachineRecipeIndex.empty();
+        this.lazyMachineTypes = new String[0];
+    }
+
+    private MachineRecipeSource(RecipeSource base, List<String> machineTypes, List<TaughtRecipe> taught) {
+        this.base = base;
+        List<TaughtRecipe> copy = new ArrayList<TaughtRecipe>();
+        if (taught != null) {
+            for (TaughtRecipe recipe : taught) {
+                if (recipe != null) {
+                    copy.add(recipe);
+                }
+            }
+        }
+        this.machineRecipes = Collections.unmodifiableList(copy);
+        this.directIndex = MachineRecipeIndex.empty();
+        this.taughtIndex = null;
+        List<String> types = new ArrayList<String>();
+        if (machineTypes != null) {
+            for (String type : machineTypes) {
+                if (type != null && !type.isEmpty() && !types.contains(type)) {
+                    types.add(type);
+                }
+            }
+        }
+        this.lazyMachineTypes = types.toArray(new String[types.size()]);
+    }
+
+    /**
+     * Recipe source whose heavy machine-type indexes are resolved on first use (on worker
+     * threads), never during network scanning or the server tick.
+     */
+    public static MachineRecipeSource lazy(RecipeSource base, Collection<String> machineTypes,
+        List<TaughtRecipe> taught) {
+        List<String> types = machineTypes == null ? Collections.<String>emptyList()
+            : new ArrayList<String>(machineTypes);
+        return new MachineRecipeSource(base, types, taught);
     }
 
     @Override
@@ -45,19 +97,34 @@ public final class MachineRecipeSource implements RecipeSource {
                 result.addAll(table);
             }
         }
-        for (TaughtRecipe taught : machineRecipes) {
-            if (teachMatches(taught, output)) {
-                CraftRecipe converted = MachineRecipes.toCraftRecipe(taught);
-                if (converted != null) {
-                    result.add(converted);
+        addAll(result, directIndex.recipesFor(output));
+        MachineRecipeIndex taught = taughtIndex;
+        if (taught == null && !machineRecipes.isEmpty()) {
+            synchronized (this) {
+                if (taughtIndex == null) {
+                    taughtIndex = MachineRecipeIndex.of(machineRecipes);
                 }
+                taught = taughtIndex;
             }
+        }
+        if (taught != null) {
+            addAll(result, taught.recipesFor(output));
+        }
+        for (String type : lazyMachineTypes) {
+            addAll(result, MachineRecipeCatalog.indexFor(type).recipesFor(output));
         }
         return result;
     }
 
-    private static boolean teachMatches(TaughtRecipe recipe, ItemKey output) {
-        return recipe != null && recipe.usable() && output != null && output.equals(recipe.output());
+    private static void addAll(List<CraftRecipe> target, List<CraftRecipe> source) {
+        if (source == null || source.isEmpty()) {
+            return;
+        }
+        for (CraftRecipe recipe : source) {
+            if (recipe != null) {
+                target.add(recipe);
+            }
+        }
     }
 
     @Override
@@ -119,7 +186,7 @@ public final class MachineRecipeSource implements RecipeSource {
         return result;
     }
 
-    /** All deterministic item-only GregTech recipes for the given machine types. */
+    /** All deterministic item-only GregTech recipes for the given machine types (uncached helper). */
     public static List<TaughtRecipe> gregTechRecipes(java.util.Set<String> machineTypes) {
         if (machineTypes == null || machineTypes.isEmpty()) {
             return Collections.emptyList();

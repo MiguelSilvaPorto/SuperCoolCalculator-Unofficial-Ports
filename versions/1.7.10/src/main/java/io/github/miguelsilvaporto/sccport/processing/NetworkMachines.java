@@ -58,7 +58,7 @@ public final class NetworkMachines {
         }
 
         public RecipeSource source(RecipeSource base) {
-            return source(base, Ae2InscriberRecipes.recipes());
+            return MachineRecipeSource.lazy(base, machineTypes, taught);
         }
 
         RecipeSource source(RecipeSource base, List<TaughtRecipe> inscriberRecipes) {
