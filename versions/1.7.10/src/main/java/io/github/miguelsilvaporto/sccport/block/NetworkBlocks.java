@@ -8,6 +8,7 @@ import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
+import io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;
@@ -61,6 +62,7 @@ public final class NetworkBlocks {
             || block instanceof BlockCrafterLattice
             || block instanceof BlockCrafterSpire
             || block instanceof BlockSkyHarvester
-            || block instanceof BlockStarQuarry;
+            || block instanceof BlockStarQuarry
+            || block instanceof BlockStellarDistributor;
     }
 }

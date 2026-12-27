@@ -17,6 +17,7 @@ import net.minecraftforge.common.config.Configuration;
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterBlocks;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNames;
+import io.github.miguelsilvaporto.sccport.distributor.DistributorBlocks;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
@@ -684,6 +685,7 @@ public final class ForgeRecipes {
                 SccTier.SINGULARITY,
                 ForgeRecipe.Event.COLLAPSE));
 
+        appendDistributorForging(list);
         appendCrafterForging(list);
         appendMachineTierForging(list);
         return list;
@@ -751,6 +753,35 @@ public final class ForgeRecipes {
             FALLBACK_CRAFTERS.put(key, fallback);
         }
         return fallback;
+    }
+
+    private static void appendDistributorForging(List<ForgeRecipe> list) {
+        SccTier[] targets = { SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT, SccTier.NEUTRON_STAR,
+            SccTier.SINGULARITY };
+        SccTier[] inputs = { SccTier.BASIC, SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT,
+            SccTier.NEUTRON_STAR };
+        Item[] matters = { ForgeMaterials.RED_DWARF_EMBER, ForgeMaterials.SUN_CORE, ForgeMaterials.BLUE_PLASMA,
+            ForgeMaterials.NEUTRONIUM, ForgeMaterials.DARK_MATTER };
+        int[] matterCounts = { 2, 2, 2, 2, 4 };
+        long[] energies = { 20000L, 80000L, 320000L, 1280000L, 5120000L };
+        ForgeRecipe.Event[] events = { ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL, ForgeRecipe.Event.NORMAL,
+            ForgeRecipe.Event.SUPERNOVA, ForgeRecipe.Event.COLLAPSE };
+        for (int i = 0; i < targets.length; i++) {
+            String inputName = "stellar_distributor" + (inputs[i] == SccTier.BASIC ? "" : "_" + inputs[i].id());
+            Item input = DistributorBlocks.item(inputs[i]);
+            Item output = DistributorBlocks.item(targets[i]);
+            list.add(
+                recipe(
+                    "stellar_distributor_" + targets[i].id(),
+                    our(inputName, input),
+                    1,
+                    matter(matters[i]),
+                    matterCounts[i],
+                    new ItemStack(output, 1),
+                    energies[i],
+                    targets[i],
+                    events[i]));
+        }
     }
 
     private static void appendCrafterForging(List<ForgeRecipe> list) {

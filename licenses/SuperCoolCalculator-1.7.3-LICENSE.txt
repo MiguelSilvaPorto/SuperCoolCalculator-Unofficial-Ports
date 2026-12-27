@@ -1023,3 +1023,34 @@ Available craftables filter (task available-items; 1.7.10 port):
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java (check glyph)
   -> versions/1.7.10/src/main/resources/assets/scc_order/lang/en_US.lang and pt_BR.lang
      (scc.gui.terminal.bar.available and scc.gui.terminal.available.tip)
+
+Stellar Distributor (distributor task):
+- de/scc/calculator/network/StellarDistributorBlock.java, StellarDistributorBlockEntity.java,
+  DistributorScan.java, DistributorLinks.java, network/NetworkToolItem.java,
+  network/SccPower.java (distributor cost), network/SccEnergyStore.java (int getter rule),
+  client/screen/StellarDistributorScreen.java, client/DistributorOverlay.java,
+  ItemCharging loss math and SccServerConfig distributor defaults
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/distributor/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/ItemNetworkTool.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/DistributorClassifier.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/DistributorEngine.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/RfEnergyEndpoint.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/EuEnergyEndpoint.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/EuStorageEndpoint.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/distributor/DistributorConfig.java
+  (reviewed and extended; see docs/research/distributor.md)
+- x/data/scc/recipe/stellar_distributor.json, fe_module.json, charging_module.json,
+  recipe/forging/stellar_distributor_{red_dwarf,yellow_star,blue_giant,neutron_star,singularity}.json
+  (recipes and Star Forge tiers)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/distributor/DistributorRecipes.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeRecipes.java
+- x/assets/scc/textures/block/stellar_distributor_*.png and .mcmeta
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/textures/blocks/
+- x/assets/scc/textures/item/fe_module.png, source_module.png, charging_module.png
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/textures/items/
+- Stellar Distributor, module, window, chat, guide, advancement and JEI/Jade texts adapted from
+  x/assets/scc/lang/en_us.json and pt_br.json (with port notes for Ars Nouveau, Refill tanks and
+  config rules instead of block tags)
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/pt_BR.lang
+  -> docs/research/distributor.md (study, GregTech findings and port decisions)
