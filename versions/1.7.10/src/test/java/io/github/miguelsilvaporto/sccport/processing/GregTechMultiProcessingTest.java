@@ -30,6 +30,7 @@ import gregtech.test.FakeMultiTile.FakeMultiMeta;
 import gregtech.test.TestMultiTarget;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
@@ -114,19 +115,19 @@ class GregTechMultiProcessingTest {
         assertTrue(
             target.refusal(itemRecipe)
                 .toLowerCase()
-                .contains("input bus"),
+                .contains("refusal.no_input_bus"),
             "no input bus");
         meta.mInputBusses.add(new FakeBus(2));
         assertTrue(
             target.refusal(itemRecipe)
                 .toLowerCase()
-                .contains("output bus"),
+                .contains("refusal.no_output_bus"),
             "no output bus");
         meta.mOutputBusses.add(new FakeBus(2));
         assertTrue(
             target.refusal(itemRecipe)
                 .toLowerCase()
-                .contains("energy hatch"),
+                .contains("refusal.no_energy_hatch"),
             "no energy hatch");
         meta.mEnergyHatches.add(new Object());
         assertNull(target.refusal(itemRecipe));
@@ -153,7 +154,7 @@ class GregTechMultiProcessingTest {
         assertTrue(
             target.refusal(itemRecipe)
                 .toLowerCase()
-                .contains("output bus is full"));
+                .contains("refusal.output_bus_full"));
         for (int slot = 0; slot < outputBus.getSizeInventory(); slot++) {
             outputBus.setInventorySlotContents(slot, null);
         }
@@ -164,13 +165,13 @@ class GregTechMultiProcessingTest {
         assertTrue(
             target.refusal(fluid)
                 .toLowerCase()
-                .contains("input hatch"),
+                .contains("refusal.no_input_hatch"),
             "no input hatch");
         meta.mInputHatches.add(new FakeHatch(8000));
         assertTrue(
             target.refusal(fluid)
                 .toLowerCase()
-                .contains("output hatch"),
+                .contains("refusal.no_output_hatch"),
             "no output hatch");
         meta.mOutputHatches.add(new FakeHatch(8000));
         assertNull(target.refusal(fluid));
@@ -179,17 +180,17 @@ class GregTechMultiProcessingTest {
         assertTrue(
             target.refusal(fluid)
                 .toLowerCase()
-                .contains("output hatch is full"));
+                .contains("refusal.output_hatch_full"));
     }
 
     @Test
     void windowSnapshotCarriesTheImpossibleReason() {
         TileEntityProcessingCalculator tile = new TileEntityProcessingCalculator(SccTier.BASIC);
         tile.engine()
-            .fail("GregTech multiblock is not formed");
+            .fail(Localized.key("scc_processing.refusal.not_formed"));
         NBTTagCompound sync = tile.syncTag();
         assertEquals("FAILED_IMPOSSIBLE", sync.getString("status"));
-        assertEquals("GregTech multiblock is not formed", sync.getString("message"));
+        assertEquals(Localized.key("scc_processing.refusal.not_formed"), sync.getString("message"));
     }
 
     @Test
@@ -212,7 +213,7 @@ class GregTechMultiProcessingTest {
         assertTrue(
             engine.message()
                 .toLowerCase()
-                .contains("formed"));
+                .contains("refusal.not_formed"));
         assertEquals(2L, store.count(key(in)));
         assertEquals(0L, store.count(key(out)));
         assertTrue(

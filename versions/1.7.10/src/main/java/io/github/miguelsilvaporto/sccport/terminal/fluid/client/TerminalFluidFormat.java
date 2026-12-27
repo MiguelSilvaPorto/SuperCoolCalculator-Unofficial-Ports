@@ -10,6 +10,7 @@ package io.github.miguelsilvaporto.sccport.terminal.fluid.client;
 import java.util.ArrayList;
 import java.util.List;
 
+import io.github.miguelsilvaporto.sccport.terminal.MonitorTerminalText;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
@@ -20,6 +21,7 @@ public final class TerminalFluidFormat {
     public static final String TANK_KEY = "scc.gui.terminal.fluid.tank";
     public static final String ORDER_KEY = "scc.gui.terminal.fluid.order";
     public static final String EMPTY_KEY = "scc.gui.terminal.fluid.empty";
+    public static final String AMOUNT_KEY = "scc.gui.terminal.fluid.amount";
 
     public static final String GRAY = "\u00a77";
     public static final String AQUA = "\u00a7b";
@@ -34,7 +36,11 @@ public final class TerminalFluidFormat {
 
     /** Tooltip amount line, as the original: "1,000 mB (1 x bucket)". */
     public static String detailAmount(long amount) {
-        return ClientLanguage.grouped(amount) + " mB  (" + ClientLanguage.grouped(amount / 1000L) + " x bucket)";
+        return MonitorTerminalText.translate(
+            AMOUNT_KEY,
+            "%s mB  (%s x bucket)",
+            ClientLanguage.grouped(amount),
+            ClientLanguage.grouped(amount / 1000L));
     }
 
     public static List<String> tooltipLines(String name, long amount, String tip, String tank, String order,

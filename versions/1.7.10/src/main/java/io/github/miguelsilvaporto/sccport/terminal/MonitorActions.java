@@ -235,7 +235,6 @@ public final class MonitorActions {
         tell(
             player,
             "scc.msg.monitor.calculator_report",
-            "Network report: %s network blocks, %s connectors, %s calculators, %s asleep.",
             Integer.valueOf(nodes),
             Integer.valueOf(connectors),
             Integer.valueOf(entries.size()),
@@ -244,7 +243,6 @@ public final class MonitorActions {
             tell(
                 player,
                 "scc.msg.monitor.calculator_entry",
-                "%s at %s - %s, load %s%%, tier %s",
                 entry.machine()
                     .isEmpty() ? entry.block() : entry.machine(),
                 entry.where(),

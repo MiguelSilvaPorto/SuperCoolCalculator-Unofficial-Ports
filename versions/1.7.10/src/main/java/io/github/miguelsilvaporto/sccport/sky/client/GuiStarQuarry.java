@@ -883,7 +883,8 @@ public class GuiStarQuarry extends SccContainerScreen<ContainerStarQuarry> {
             lines.add(EnumChatFormatting.GOLD + SkyText.tr("scc.gui.quarry.fill", "Fill"));
             Item fill = core.fillItem();
             lines.add(
-                EnumChatFormatting.WHITE + (fill == null ? "Cobblestone" : new ItemStack(fill, 1, 0).getDisplayName()));
+                EnumChatFormatting.WHITE + (fill == null ? SkyText.tr("scc.gui.quarry.fill.default", "Cobblestone")
+                    : new ItemStack(fill, 1, 0).getDisplayName()));
             lines.add(
                 EnumChatFormatting.GRAY
                     + SkyText.tr("scc.gui.quarry.fill.tip", "Put a full block here to choose it as filler."));

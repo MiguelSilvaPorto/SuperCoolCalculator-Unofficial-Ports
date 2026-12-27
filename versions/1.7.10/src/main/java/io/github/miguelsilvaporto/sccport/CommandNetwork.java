@@ -7,7 +7,9 @@ import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
@@ -40,11 +42,15 @@ public class CommandNetwork extends CommandBase {
             .handle(ControllerConfig.get(), args, sender.canCommandSenderUseCommand(2, "scc"));
         if (handled.handled()) {
             SccPort.saveControllerConfig();
-            sender.addChatMessage(new ChatComponentText(handled.message()));
+            if (handled.key() != null) {
+                sender.addChatMessage(new ChatComponentTranslation(handled.key(), handled.keyArgs()));
+            } else {
+                sender.addChatMessage(new ChatComponentText(handled.message()));
+            }
             return;
         }
         if (args.length < 1 || !"network".equalsIgnoreCase(args[0])) {
-            sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
+            sender.addChatMessage(new ChatComponentTranslation("scc.cmd.network.usage"));
             return;
         }
         World world;
@@ -63,7 +69,7 @@ public class CommandNetwork extends CommandBase {
             if (server == null || server.worldServers == null
                 || server.worldServers.length == 0
                 || server.worldServers[0] == null) {
-                sender.addChatMessage(new ChatComponentText("No world loaded."));
+                sender.addChatMessage(new ChatComponentTranslation("scc.cmd.network.noworld"));
                 return;
             }
             world = server.worldServers[0];
@@ -77,46 +83,43 @@ public class CommandNetwork extends CommandBase {
                 y = Integer.parseInt(args[2]);
                 z = Integer.parseInt(args[3]);
             } catch (NumberFormatException exception) {
-                sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
+                sender.addChatMessage(new ChatComponentTranslation("scc.cmd.network.usage"));
                 return;
             }
         }
         NetworkView view = NetworkCache.view(world, x, y, z);
         if (view == null) {
-            sender.addChatMessage(new ChatComponentText("No network at " + x + ", " + y + ", " + z + "."));
+            sender.addChatMessage(
+                new ChatComponentTranslation(
+                    "scc.cmd.network.none",
+                    Integer.valueOf(x),
+                    Integer.valueOf(y),
+                    Integer.valueOf(z)));
             return;
         }
-        StringBuilder message = new StringBuilder();
-        message.append("Network at ")
-            .append(x)
-            .append(", ")
-            .append(y)
-            .append(", ")
-            .append(z)
-            .append(": ")
-            .append(view.nodeCount())
-            .append(" blocks, ")
-            .append(
+        IChatComponent message = new ChatComponentTranslation(
+            "scc.cmd.network.report",
+            Integer.valueOf(x),
+            Integer.valueOf(y),
+            Integer.valueOf(z),
+            Integer.valueOf(view.nodeCount()),
+            Integer.valueOf(
                 view.storages()
-                    .size())
-            .append(" connectors");
+                    .size()));
         if (view.truncated()) {
-            message.append(" (truncated at ")
-                .append(NetworkScanner.MAX_NODES)
-                .append(" blocks)");
+            message.appendSibling(
+                new ChatComponentTranslation("scc.cmd.network.truncated", Integer.valueOf(NetworkScanner.MAX_NODES)));
         }
         List<NetworkView.Asleep> asleep = view.asleep();
         if (!asleep.isEmpty()) {
-            message.append("\nAsleep (")
-                .append(asleep.size())
-                .append(" unloaded neighbours): ");
+            StringBuilder spots = new StringBuilder();
             int shown = Math.min(asleep.size(), 8);
             for (int i = 0; i < shown; i++) {
                 if (i > 0) {
-                    message.append(", ");
+                    spots.append(", ");
                 }
                 NetworkView.Asleep spot = asleep.get(i);
-                message.append("(")
+                spots.append("(")
                     .append(spot.x())
                     .append(", ")
                     .append(spot.y())
@@ -125,9 +128,15 @@ public class CommandNetwork extends CommandBase {
                     .append(")");
             }
             if (asleep.size() > shown) {
-                message.append(", ...");
+                spots.append(", ...");
             }
+            message.appendSibling(new ChatComponentText("\n"));
+            message.appendSibling(
+                new ChatComponentTranslation(
+                    "scc.cmd.network.asleep",
+                    Integer.valueOf(asleep.size()),
+                    spots.toString()));
         }
-        sender.addChatMessage(new ChatComponentText(message.toString()));
+        sender.addChatMessage(message);
     }
 }
