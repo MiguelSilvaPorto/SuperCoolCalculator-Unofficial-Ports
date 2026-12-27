@@ -30,6 +30,11 @@ public final class CraftingTerminalLayout {
         return TerminalLayout.GRID_Y + TerminalLayout.clampRows(rows) * TerminalLayout.CELL + 4;
     }
 
+    /** Nine pixels above the first slot; the line itself is drawn four pixels lower. */
+    public static int sectionY(int rows) {
+        return gridY(rows) + 1 - 9;
+    }
+
     public static int resultX(int columns) {
         return gridX(columns) + RESULT_OFFSET_X;
     }

@@ -123,6 +123,12 @@ public class GuiCraftingTerminal extends GuiTerminal {
         SccGui.outline(cx, cy, 12, 12, clearHover ? SccGui.BAD : SccGui.BORDER);
     }
 
+    /** Above the crafting grid as in the original, not behind it. */
+    @Override
+    protected int sectionY() {
+        return CraftingTerminalLayout.sectionY(rows());
+    }
+
     private static void drawArrow(int x, int y, boolean ready) {
         int color = ready ? SccGui.ACCENT : SccGui.MUTED;
         SccGui.rect(x, y + 4, x + 12, y + 5, color);

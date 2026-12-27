@@ -1508,7 +1508,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         SccGui.slotsAround(inventoryLeft, inventoryTop, 9, 3);
         SccGui.well(inventoryLeft - 1, top + hotbarY() - 1, 9, 1);
         SccGui.slotsAround(inventoryLeft, top + hotbarY(), 9, 1);
-        SccGui.section(left + 7, top + inventoryY() - 9, left + xSize - 7, SccGui.ACCENT & 0xFFFFFF);
+        SccGui.section(left + 7, top + sectionY(), left + xSize - 7, SccGui.ACCENT & 0xFFFFFF);
 
         bar.render(mouseX, mouseY);
         updateFilterButton();
@@ -1521,6 +1521,11 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             int slotY = top + listY() + row * CELL;
             SccGui.rect(slotX + 1, slotY + 1, slotX + 17, slotY + 17, SccGui.GRID_HOVER);
         }
+    }
+
+    /** The line between the network and what is below it. */
+    protected int sectionY() {
+        return inventoryY() - 9;
     }
 
     private void drawPlateText(String text, int centerX, int centerY, int color) {
