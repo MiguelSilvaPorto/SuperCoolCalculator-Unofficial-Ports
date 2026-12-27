@@ -64,12 +64,12 @@ public class TileEntityEnergyVault extends TileEntityVaultStorage {
 
     @Override
     protected void recomputeFill() {
-        if (store == null) {
-            return;
-        }
         long total = tier().total(StorageTier.Kind.ENERGY);
-        fillUsed = store.storedExact();
         fillTotal = total < 0L ? 0L : total;
+        // the store is only made when it is first used; until then the size of the tier is known already
+        if (store != null) {
+            fillUsed = store.storedExact();
+        }
     }
 
     @Override

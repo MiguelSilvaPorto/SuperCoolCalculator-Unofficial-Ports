@@ -66,12 +66,12 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
 
     @Override
     protected void recomputeFill() {
-        if (store == null) {
-            return;
-        }
         long total = tier().total(StorageTier.Kind.ITEM);
-        fillUsed = store.stored();
         fillTotal = total < 0L ? 0L : total;
+        // the store is only made when it is first used; until then the size of the tier is known already
+        if (store != null) {
+            fillUsed = store.stored();
+        }
     }
 
     @Override
