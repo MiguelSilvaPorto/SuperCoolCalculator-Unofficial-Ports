@@ -72,6 +72,8 @@ public final class ItemFilter {
     private Map<Item, Boolean> preferred = new IdentityHashMap<Item, Boolean>();
     private List<Rule> rules;
     private Set<Item> exactItems;
+    private boolean oreRulesKnown;
+    private boolean hasOreRules;
     private int stamp;
 
     public ItemFilter() {
@@ -145,7 +147,27 @@ public final class ItemFilter {
         preferred = new IdentityHashMap<Item, Boolean>();
         rules = null;
         exactItems = null;
+        oreRulesKnown = false;
+        hasOreRules = false;
         stamp++;
+    }
+
+    private boolean oreRulesPresent() {
+        if (!oreRulesKnown) {
+            if (rules == null) {
+                rules = compile();
+            }
+            boolean found = false;
+            for (Rule rule : rules) {
+                if (rule.orePattern != null) {
+                    found = true;
+                    break;
+                }
+            }
+            hasOreRules = found;
+            oreRulesKnown = true;
+        }
+        return hasOreRules;
     }
 
     public int stamp() {
@@ -164,7 +186,7 @@ public final class ItemFilter {
             return true;
         }
         Item item = stack.getItem();
-        if (exactFor(item)) {
+        if (exactFor(item) || oreRulesPresent()) {
             return decide(item, stack);
         }
         Boolean cached = cache.get(item);
@@ -221,7 +243,8 @@ public final class ItemFilter {
             }
             return false;
         }
-        Boolean cached = preferred.get(item);
+        boolean variable = oreRulesPresent();
+        Boolean cached = variable ? null : preferred.get(item);
         if (cached != null) {
             return cached.booleanValue();
         }
@@ -235,7 +258,9 @@ public final class ItemFilter {
                 break;
             }
         }
-        preferred.put(item, Boolean.valueOf(result));
+        if (!variable) {
+            preferred.put(item, Boolean.valueOf(result));
+        }
         return result;
     }
 

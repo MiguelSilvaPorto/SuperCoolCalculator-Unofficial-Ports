@@ -1,5 +1,7 @@
 package io.github.miguelsilvaporto.sccport.storage;
 
+import java.util.Set;
+
 import net.minecraft.item.ItemStack;
 
 /** Adapts a single-item storage of arbitrary size to {@link BulkStorage}. */
@@ -7,6 +9,7 @@ final class SingleItemBulkStorage extends BulkInventory implements GuardedStorag
 
     private final SingleItemStorageAccess access;
     private final FailureTracker failures;
+    private boolean hidden;
 
     SingleItemBulkStorage(SingleItemStorageAccess access) {
         this.access = access;
@@ -16,6 +19,27 @@ final class SingleItemBulkStorage extends BulkInventory implements GuardedStorag
                     .getName());
     }
 
+    void countOnce(Set<Object> seen, StorageAccess.ItemVisibility visibility) {
+        hidden = false;
+        if (seen == null) {
+            return;
+        }
+        ItemStack prototype = getPrototype(0);
+        if (prototype != null && visibility != null && visibility.hidden(prototype)) {
+            hidden = true;
+            return;
+        }
+        Object identity = getStorageIdentity();
+        if (identity != null && !seen.add(identity)) {
+            hidden = true;
+        }
+    }
+
+    @Override
+    public boolean isSlotHidden(int slot) {
+        return slot == 0 && hidden;
+    }
+
     @Override
     public int getSlotCount() {
         return 1;
@@ -23,7 +47,7 @@ final class SingleItemBulkStorage extends BulkInventory implements GuardedStorag
 
     @Override
     public ItemStack getPrototype(int slot) {
-        if (slot != 0 || failures.hasFailure()) {
+        if (slot != 0 || hidden || failures.hasFailure()) {
             return null;
         }
         try {
@@ -47,7 +71,7 @@ final class SingleItemBulkStorage extends BulkInventory implements GuardedStorag
 
     @Override
     public long getCount(int slot) {
-        if (slot != 0 || failures.hasFailure()) {
+        if (slot != 0 || hidden || failures.hasFailure()) {
             return 0L;
         }
         try {
@@ -66,12 +90,16 @@ final class SingleItemBulkStorage extends BulkInventory implements GuardedStorag
 
     @Override
     public boolean isOccupied(int slot) {
-        return slot == 0 && getPrototype(0) != null;
+        return slot == 0 && !hidden && getPrototype(0) != null;
     }
 
     @Override
     public boolean canInsert(int slot, ItemStack stack) {
-        if (slot != 0 || failures.hasFailure() || stack == null || stack.getItem() == null || stack.stackSize <= 0) {
+        if (slot != 0 || hidden
+            || failures.hasFailure()
+            || stack == null
+            || stack.getItem() == null
+            || stack.stackSize <= 0) {
             return false;
         }
         try {

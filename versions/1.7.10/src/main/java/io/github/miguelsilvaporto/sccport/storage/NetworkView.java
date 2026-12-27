@@ -152,28 +152,41 @@ public final class NetworkView implements ItemStore {
     }
 
     public void addAsleep(int x, int y, int z, String kind) {
-        if (asleep.size() >= 64) {
+        long chunk = chunkKey(x >> 4, z >> 4);
+        if (!asleepChunks.add(Long.valueOf(chunk))) {
             return;
         }
-        long chunk = ((long) (x >> 4) << 32) ^ (z >> 4 & 0xffffffffL);
-        if (asleepChunks.add(Long.valueOf(chunk))) {
+        if (asleep.size() < 64) {
             asleep.add(new Asleep(x, y, z, kind));
         }
     }
 
-    void addConnector(ConnectorRef connector) {
-        int priority = connector.state()
-            .priority();
-        int index = storages.size();
-        for (int i = 0; i < storages.size(); i++) {
-            if (storages.get(i)
-                .state()
-                .priority() < priority) {
-                index = i;
-                break;
+    /** True when this view has a site or an unloaded neighbour in the chunk. */
+    boolean touchesChunk(int chunkX, int chunkZ) {
+        for (Site site : sites) {
+            if ((site.x() >> 4) == chunkX && (site.z() >> 4) == chunkZ) {
+                return true;
             }
         }
-        storages.add(index, connector);
+        return asleepChunks.contains(Long.valueOf(chunkKey(chunkX, chunkZ)));
+    }
+
+    private static long chunkKey(int chunkX, int chunkZ) {
+        return ((long) chunkX << 32) ^ (chunkZ & 0xffffffffL);
+    }
+
+    void addConnector(ConnectorRef connector) {
+        storages.add(connector);
+    }
+
+    /** Stable sort by store priority, highest first; one sort instead of insertion per connector. */
+    void sortConnectors() {
+        storages.sort(
+            (a, b) -> Integer.compare(
+                b.state()
+                    .priority(),
+                a.state()
+                    .priority()));
     }
 
     /** All connectors on this network, highest store priority first (equal priorities keep scan order). */
@@ -235,7 +248,7 @@ public final class NetworkView implements ItemStore {
     public Map<ItemKey, Long> list() {
         Map<ItemKey, Long> totals = new LinkedHashMap<ItemKey, Long>();
         Set<Object> seen = StorageAccess.newSeen();
-        for (ConnectorRef connector : counted()) {
+        for (ConnectorRef connector : storages) {
             connector.collect(totals, seen);
         }
         return totals;
@@ -245,7 +258,7 @@ public final class NetworkView implements ItemStore {
     public long count(ItemKey key) {
         long total = 0L;
         Set<Object> seen = StorageAccess.newSeen();
-        for (ConnectorRef connector : counted()) {
+        for (ConnectorRef connector : storages) {
             total += connector.count(key, seen);
         }
         return total;
@@ -255,7 +268,7 @@ public final class NetworkView implements ItemStore {
         long used = 0L;
         long slots = 0L;
         Set<Object> seen = StorageAccess.newSeen();
-        for (ConnectorRef connector : counted()) {
+        for (ConnectorRef connector : storages) {
             long[] usage = connector.slotUsage(seen);
             used += usage[0];
             slots += usage[1];
@@ -314,9 +327,49 @@ public final class NetworkView implements ItemStore {
         return order;
     }
 
+    /** One connector that accepted part of an insert, kept so a failed operation can withdraw it. */
+    public static final class InsertPart {
+
+        private final ConnectorRef connector;
+        private final int amount;
+
+        private InsertPart(ConnectorRef connector, int amount) {
+            this.connector = connector;
+            this.amount = amount;
+        }
+
+        public ConnectorRef connector() {
+            return connector;
+        }
+
+        public int amount() {
+            return amount;
+        }
+    }
+
     /** Inserts into connectors in priority order. Returns the remainder, or null when everything fit. */
     @Override
     public ItemStack insert(ItemStack input, boolean simulate) {
+        return insertInternal(input, simulate, null, false);
+    }
+
+    /**
+     * Like {@link #insert(ItemStack, boolean)}, and records into {@code parts} which connectors
+     * really accepted how much, so a caller can withdraw that output again if a later step fails.
+     */
+    public ItemStack insert(ItemStack input, boolean simulate, List<InsertPart> parts) {
+        return insertInternal(input, simulate, parts, false);
+    }
+
+    /**
+     * Puts an item back only into connectors the network can read again, so rollback never hides
+     * it in an export-only storage.
+     */
+    public ItemStack insertReadable(ItemStack input, boolean simulate) {
+        return insertInternal(input, simulate, null, true);
+    }
+
+    private ItemStack insertInternal(ItemStack input, boolean simulate, List<InsertPart> parts, boolean readableOnly) {
         if (input == null || input.stackSize <= 0 || input.getItem() == null) {
             return null;
         }
@@ -328,7 +381,15 @@ public final class NetworkView implements ItemStore {
             if (!connector.alive()) {
                 continue;
             }
+            if (readableOnly && !connector.reads()) {
+                continue;
+            }
+            int before = remaining.stackSize;
             remaining = connector.insert(remaining, simulate);
+            int after = remaining == null ? 0 : remaining.stackSize;
+            if (!simulate && parts != null && before > after) {
+                parts.add(new InsertPart(connector, before - after));
+            }
         }
         if (remaining != null && remaining.stackSize <= 0) {
             return null;

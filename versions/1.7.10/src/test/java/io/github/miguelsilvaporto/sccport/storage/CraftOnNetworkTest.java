@@ -10,6 +10,7 @@ import java.util.List;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntityChest;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.jupiter.api.Test;
 
@@ -91,6 +92,74 @@ class CraftOnNetworkTest {
                 .isEmpty());
         assertEquals(1000L, network.count(logs));
         assertEquals(0L, network.count(planks));
+    }
+
+    @Test
+    void failedOutputIntoAnExportOnlyChestIsNotLeftBehindWhileInputsReturn() {
+        Item raw = TestItems.item(64);
+        Item leftover = TestItems.item(64);
+        Item plank = TestItems.item(64);
+        raw.setContainerItem(leftover);
+        ItemStack rawStack = new ItemStack(raw, 1);
+        ItemStack plankStack = new ItemStack(plank, 1);
+        final CraftRecipe recipe = CraftRecipe.of(plankStack, Ingredient.of(rawStack));
+        final ItemKey plankKey = ItemKey.of(plankStack);
+        RecipeSource source = new RecipeSource() {
+
+            @Override
+            public boolean isReady() {
+                return true;
+            }
+
+            @Override
+            public String getNotReadyReason() {
+                return null;
+            }
+
+            @Override
+            public List<CraftRecipe> recipesFor(ItemKey output) {
+                return output.equals(plankKey) ? Collections.singletonList(recipe)
+                    : Collections.<CraftRecipe>emptyList();
+            }
+        };
+        CraftPlan plan = CraftPlanner
+            .plan(plankStack, 1L, Collections.singletonMap(ItemKey.of(rawStack), Long.valueOf(1L)), source);
+        assertTrue(plan.isPossible(), String.valueOf(plan.getProblem()));
+        assertEquals(
+            2,
+            plan.getItemsLeft()
+                .size());
+
+        TileEntityChest input = new TileEntityChest();
+        input.setInventorySlotContents(0, rawStack.copy());
+        TileEntityChest output = new TileEntityChest();
+        Item filler = TestItems.item(64);
+        for (int slot = 0; slot < 26; slot++) {
+            output.setInventorySlotContents(slot, new ItemStack(filler, 64));
+        }
+        FakeStorageWorld world = new FakeStorageWorld().cable(0, 0, 0)
+            .chest(1, 0, 0, 0, input)
+            .chest(-1, 0, 0, 0, output);
+        ItemFilter inputFilter = new ItemFilter(27, TestItems.lookup(), TestItems.oreLookup());
+        inputFilter.set(0, "i:" + TestItems.id(raw));
+        ConnectorState inputState = new ConnectorState(inputFilter);
+        ConnectorState outputState = new ConnectorState();
+        outputState.setFlow(ConnectorState.Flow.EXPORT);
+        outputState.setPriority(10);
+        world.getCable(0, 0, 0)
+            .addPart(ForgeDirection.EAST.ordinal(), inputState);
+        world.getCable(0, 0, 0)
+            .addPart(ForgeDirection.WEST.ordinal(), outputState);
+        NetworkView network = NetworkScanner.scan(world, 0, 0, 0);
+        assertEquals(1L, network.count(ItemKey.of(rawStack)));
+
+        ExecutionResult result = CraftExecutor.execute(plan, network, FluidStore.empty());
+
+        assertFalse(result.isSuccess());
+        assertEquals(1L, network.count(ItemKey.of(rawStack)), "the input must be returned");
+        assertTrue(
+            output.getStackInSlot(26) == null,
+            "a failed craft must not leave a produced or returned item in the export-only chest");
     }
 
     @Test

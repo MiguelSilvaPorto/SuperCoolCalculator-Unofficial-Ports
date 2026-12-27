@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -110,6 +113,65 @@ class NetworkCacheChunkTest {
         NetworkView rescanned = NetworkCache.view(world, 16, 0, 0);
         assertNotSame(view, rescanned);
         assertSame(rescanned, NetworkCache.peek(world, 15, 0, 0));
+    }
+
+    @Test
+    void chunksBeyondTheDisplayedAsleepListStillInvalidateTheView() {
+        FakeStorageWorld world = new FakeStorageWorld();
+        int chunks = 70;
+        for (int x = 0; x < chunks * 16; x++) {
+            world.cable(x, 0, 0);
+        }
+        NetworkView view = NetworkCache.view(world, 0, 0, 0);
+        assertEquals(chunks * 16, view.nodeCount());
+        assertEquals(
+            64,
+            view.asleep()
+                .size());
+
+        NetworkCache.invalidateChunk(world, 60, -1);
+        assertNull(NetworkCache.peek(world, 0, 0, 0), "chunk 60,-1 is adjacent to the cable line");
+    }
+
+    @Test
+    void unloadedNeighbourChunkOfAConnectorDropsTheViewWhenItLoads() {
+        FakeStorageWorld world = new FakeStorageWorld();
+        world.putConnector(15, 0, 0, 5);
+        world.chest(14, 0, 0, 0, new net.minecraft.tileentity.TileEntityChest())
+            .chest(15, 1, 0, 0, new net.minecraft.tileentity.TileEntityChest())
+            .chest(15, -1, 0, 0, new net.minecraft.tileentity.TileEntityChest())
+            .chest(15, 0, 1, 0, new net.minecraft.tileentity.TileEntityChest())
+            .chest(15, 0, -1, 0, new net.minecraft.tileentity.TileEntityChest());
+        world.cable(16, 0, 0);
+        world.unload(16, 0, 0);
+
+        NetworkView before = NetworkCache.view(world, 15, 0, 0);
+        assertEquals(1, before.nodeCount());
+        NetworkCache.invalidateChunk(world, 1, 0);
+        assertNull(NetworkCache.peek(world, 15, 0, 0), "loading the cable's chunk must drop the old view");
+
+        world.cable(16, 0, 0);
+        NetworkView after = NetworkCache.view(world, 15, 0, 0);
+        assertEquals(2, after.nodeCount(), "the loaded cable must appear after the rescan");
+        assertSame(after, NetworkCache.peek(world, 16, 0, 0));
+    }
+
+    @Test
+    void invalidatingAnUnrelatedChunkOnALargeNetworkStaysLinear() {
+        FakeStorageWorld world = new FakeStorageWorld();
+        int count = 3000;
+        for (int i = 0; i < count; i++) {
+            world.cable(i, 0, 0);
+        }
+        NetworkView view = NetworkCache.view(world, 0, 0, 0);
+        assertEquals(count, view.nodeCount());
+
+        assertTimeoutPreemptively(Duration.ofMillis(400), () -> {
+            for (int i = 0; i < 30; i++) {
+                NetworkCache.invalidateChunk(world, 2000 + i, 2000 - i);
+                assertSame(view, NetworkCache.peek(world, 0, 0, 0));
+            }
+        });
     }
 
     @Test

@@ -457,7 +457,7 @@ public class TileEntityCalculatorController extends TileEntity {
         if (player == null || action == null || worldObj == null || worldObj.isRemote) {
             return false;
         }
-        if (player.getDistanceSq(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D) > 64.0D * 64.0D) {
+        if (player.getDistanceSq(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D) > 64.0D) {
             return false;
         }
         NetworkView view = networkView();

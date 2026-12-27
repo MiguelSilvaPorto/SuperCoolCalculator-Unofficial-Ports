@@ -54,9 +54,14 @@ final class StorageAdapters {
     }
 
     static IInventory wrapKnownStorage(Object tileEntity, Set<Object> seenDrawers) {
+        return wrapKnownStorage(tileEntity, seenDrawers, null);
+    }
+
+    static IInventory wrapKnownStorage(Object tileEntity, Set<Object> seenDrawers,
+        StorageAccess.ItemVisibility visibility) {
         try {
             if (HAS_DRAWERS && DrawerCompat.isDrawer(tileEntity)) {
-                return DrawerCompat.wrap(tileEntity, seenDrawers);
+                return DrawerCompat.wrap(tileEntity, seenDrawers, visibility);
             }
             if (HAS_DEEP_STORAGE && DeepStorageCompat.isDeepStorage(tileEntity)) {
                 return DeepStorageCompat.wrap(tileEntity);
