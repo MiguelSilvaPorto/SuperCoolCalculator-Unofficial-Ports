@@ -128,8 +128,8 @@ public class ProvaCliente {
     static int achar(Item it) { List<TerminalEntry> v = vista(); for (int i = 0; i < v.size(); i++) if (v.get(i).getKey().getItem() == it) return i; return -1; }
     static void mouse(int x, int y, int b) {
         try {
-            Method m = GuiTerminal.class.getDeclaredMethod("mouseClicked", int.class, int.class, int.class); m.setAccessible(true); m.invoke(mc().currentScreen, x, y, b);
-            m = GuiTerminal.class.getDeclaredMethod("mouseMovedOrUp", int.class, int.class, int.class); m.setAccessible(true); m.invoke(mc().currentScreen, x, y, b);
+            Method m = metodo(); m.setAccessible(true); m.invoke(mc().currentScreen, x, y, b);
+            m = solta(); m.setAccessible(true); m.invoke(mc().currentScreen, x, y, b);
         } catch (Exception e) { throw new RuntimeException(e); }
     }
     static void clicaItem(Item it, int b) {
@@ -177,6 +177,8 @@ public class ProvaCliente {
     static final List<net.minecraft.block.Block> blocos = Collections.synchronizedList(new ArrayList<net.minecraft.block.Block>()); static volatile int vez, fase; static int janelas;
     static boolean vigiando; static Thread cl; static int avisosSom;
     public static class VigiaSom { @SubscribeEvent public void som(net.minecraftforge.client.event.sound.PlaySoundEvent17 e) { StackTraceElement[] t = Thread.currentThread().getStackTrace(); boolean dentro = false; for (StackTraceElement q : t) if (q.getMethodName().equals("updateAllSounds") || q.getMethodName().equals("func_148605_d")) dentro = true; if ((Thread.currentThread() != cl || dentro) && avisosSom++ < 12) { StringBuilder b = new StringBuilder(); for (int i = 2; i < Math.min(t.length, 26); i++) b.append("\n      ").append(t[i]); diz("SOM fora do lugar " + e.name + " linha " + Thread.currentThread().getName() + b); } } }
+    static java.lang.reflect.Method metodo() throws Exception { try { return GuiTerminal.class.getDeclaredMethod("mouseClicked", int.class, int.class, int.class); } catch (NoSuchMethodException e) { return GuiTerminal.class.getDeclaredMethod("func_73864_a", int.class, int.class, int.class); } }
+    static java.lang.reflect.Method solta() throws Exception { try { return GuiTerminal.class.getDeclaredMethod("mouseMovedOrUp", int.class, int.class, int.class); } catch (NoSuchMethodException e) { return GuiTerminal.class.getDeclaredMethod("func_146286_b", int.class, int.class, int.class); } }
     static int preso;
     static String tela() { return mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getSimpleName(); }
     static void fecha() { if (mc().currentScreen != null) mc().thePlayer.closeScreen(); }

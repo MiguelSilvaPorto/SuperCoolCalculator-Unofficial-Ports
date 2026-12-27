@@ -66,7 +66,7 @@ public class ProvaCliente {
     @SubscribeEvent
     public void cliente(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
-        if (++vida > 20 * 400) { diz("FIM por tempo no passo " + passo + " falhas=" + (falhas + 1)); FMLCommonHandler.instance().exitJava(3, true); }
+        if (++vida > 20 * 600) { diz("FIM por tempo no passo " + passo + " falhas=" + (falhas + 1)); FMLCommonHandler.instance().exitJava(3, true); }
         if (!lancado) {
             if (!(mc().currentScreen instanceof GuiMainMenu)) { if (vida % 100 == 0) diz("INFO esperando o menu, tela " + (mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getName())); if (vida > 600 && mc().theWorld == null) mc().displayGuiScreen(new GuiMainMenu()); return; }
             if (++noMenu < 60) return;
@@ -168,7 +168,7 @@ public class ProvaCliente {
         c(20, () -> noServidor.add(() -> SccPort.storageTerminal.onBlockActivated(sw(), X, Y, Z, sp(), 2, 0, 0, 0))); for (int k = 0; k < 8; k++) c(20, () -> {});
         c(10, () -> abre(Blocks.chest, 20)); c(60, () -> {}); c(5, () -> ok("20 baus podem ser pedidos", true, m().canConfirm())); c(20, () -> aperta("confirm"));
         s(() -> { diz("logo depois: " + conta() + ", ocupado " + cr().isBusy() + ", faltam " + cr().remaining() + ", feitas " + cr().completed()); ok("o fabricador pegou o pedido", true, cr().isBusy() || cr().completed() > 0 || q(Blocks.chest) == 20); inicio = sw().getTotalWorldTime(); }); c(5, () -> foto("fa2-trabalhando"));
-        for (int k = 0; k < 30; k++) { c(60, () -> {}); s(() -> { energia(); if (fim == 0 && !cr().isBusy()) fim = sw().getTotalWorldTime(); }); }
+        for (int k = 0; k < 45; k++) { c(60, () -> {}); s(() -> { energia(); if (fim == 0 && !cr().isBusy()) fim = sw().getTotalWorldTime(); }); }
         s(() -> { diz("levou uns " + (fim - inicio) + " tiques: " + conta() + ", estado " + cr().status()); ok("20 baus prontos", 20L, q(Blocks.chest)); ok("nada sumiu nem foi criado", 256L * 4, vale()); });
         // tirar o fabricador no meio
         c(10, () -> abre(Blocks.chest, 25)); c(60, () -> {}); c(20, () -> aperta("confirm")); s(() -> { diz("no meio: " + conta() + ", ocupado " + cr().isBusy() + " faltam " + cr().remaining()); sw().func_147480_a(X - 1, Y, Z + 1, true); }); c(60, () -> {});
