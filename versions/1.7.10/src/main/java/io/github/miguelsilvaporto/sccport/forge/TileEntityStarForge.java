@@ -708,6 +708,9 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
         }
         ItemStack stack = slots[index];
         slots[index] = null;
+        if (stack != null) {
+            markDirty();
+        }
         return stack;
     }
 
@@ -770,7 +773,8 @@ public class TileEntityStarForge extends TileEntity implements IInventory, ISide
         if (worldObj == null || player == null) {
             return false;
         }
-        return worldObj.getBlock(xCoord, yCoord, zCoord) == ForgeBlocks.STAR_FORGE
+        return worldObj.getTileEntity(xCoord, yCoord, zCoord) == this
+            && worldObj.getBlock(xCoord, yCoord, zCoord) == ForgeBlocks.STAR_FORGE
             && player.getDistanceSq(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D) <= 64.0D;
     }
 

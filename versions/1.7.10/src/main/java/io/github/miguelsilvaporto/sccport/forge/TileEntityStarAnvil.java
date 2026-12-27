@@ -54,6 +54,9 @@ public class TileEntityStarAnvil extends TileEntity implements IInventory {
         }
         ItemStack stack = slots[index];
         slots[index] = null;
+        if (stack != null) {
+            markDirty();
+        }
         return stack;
     }
 
