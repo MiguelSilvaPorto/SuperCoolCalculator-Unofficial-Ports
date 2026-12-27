@@ -613,7 +613,7 @@ public final class SccSkyRenderer extends IRenderHandler {
     /** Explicit snapshot of the GL state this pass changes, restored in finally even after an exception. */
     private static final class GlState {
 
-        private final FloatBuffer colorBuffer = BufferUtils.createFloatBuffer(4);
+        private final FloatBuffer colorBuffer = BufferUtils.createFloatBuffer(16); // LWJGL refuses less than 16
         boolean blend;
         boolean cull;
         boolean fog;
