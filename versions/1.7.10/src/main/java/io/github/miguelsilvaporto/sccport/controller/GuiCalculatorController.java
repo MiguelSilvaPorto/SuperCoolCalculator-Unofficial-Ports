@@ -19,6 +19,8 @@ import org.lwjgl.opengl.GL12;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
+import io.github.miguelsilvaporto.sccport.window.TextFit;
+import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 /**
  * Calculator Controller window in the SCC 1.7.3 look: Blocks tab, Power tab, the five-tab strip
@@ -611,6 +613,23 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         }
     }
 
+    private static String detailText(TileEntityCalculatorController te) {
+        if (te.previewBlocks() <= 0) {
+            return ControllerText.tr(
+                "scc.gui.upgrade.confirm.nostones",
+                "Not a single block can be upgraded completely with the stones in storage and what the network can craft.");
+        }
+        if (te.previewBlocks() < te.previewOf()) {
+            return ControllerText.tr(
+                "scc.gui.upgrade.confirm.limited",
+                "There are stones for %s of %s blocks. Exactly those are upgraded, then the controller stops - the rest keeps its tier.",
+                Integer.valueOf(te.previewBlocks()),
+                Integer.valueOf(te.previewOf()));
+        }
+        return ControllerText
+            .tr("scc.gui.upgrade.confirm.ready", "Everything is available - missing stones are crafted automatically.");
+    }
+
     private void drawConfirm(TileEntityCalculatorController te, int mouseX, int mouseY) {
         ControllerTier target = ControllerTier.byId(te.previewTier());
         if (target == null) {
@@ -639,28 +658,25 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         int summaryColour = te.previewMax() <= 0 ? SccGui.BAD
             : (te.previewMax() >= te.previewOf() ? SccGui.GOOD : SccGui.WARN);
         SccGui.fitted(fontRendererObj, summary, dx + 8, dy + 18, dw - 16, summaryColour);
-        String detail;
-        if (te.previewBlocks() <= 0) {
-            detail = ControllerText.tr(
-                "scc.gui.upgrade.confirm.nostones",
-                "Not a single block can be upgraded completely with the stones in storage and what the network can craft.");
-        } else if (te.previewBlocks() < te.previewOf()) {
-            detail = ControllerText.tr(
-                "scc.gui.upgrade.confirm.limited",
-                "There are stones for %s of %s blocks. Exactly those are upgraded, then the controller stops - the rest keeps its tier.",
-                Integer.valueOf(te.previewBlocks()),
-                Integer.valueOf(te.previewOf()));
-        } else {
-            detail = ControllerText.tr(
-                "scc.gui.upgrade.confirm.ready",
-                "Everything is available - missing stones are crafted automatically.");
-        }
+        String detail = detailText(te);
         int detailColour = te.previewBlocks() <= 0 ? SccGui.BAD
             : (te.previewBlocks() < te.previewOf() ? SccGui.WARN : SccGui.GOOD);
-        SccGui.fitted(fontRendererObj, detail, dx + 8, dy + 31, dw - 16, detailColour);
+        TextFit.Wrapped detailWrap = ControllerConfirmLayout.wrapDetail(ClientFont.width(fontRendererObj), detail, dw);
+        int detailY = dy + ControllerConfirmLayout.DETAIL_Y;
+        for (String line : detailWrap.lines) {
+            fontRendererObj.drawString(line, dx + ControllerConfirmLayout.DETAIL_X, detailY, detailColour);
+            detailY += ControllerConfirmLayout.DETAIL_LINE;
+        }
+        if (detailWrap.cut && mouseX >= dx + 8
+            && mouseX < dx + dw - 8
+            && mouseY >= dy + 31
+            && mouseY < dy + 31 + detailWrap.lines.size() * ControllerConfirmLayout.DETAIL_LINE) {
+            drawHoveringText(fontRendererObj.listFormattedStringToWidth(detail, 190), mouseX, mouseY, fontRendererObj);
+        }
 
         List<String[]> rows = previewRows(te);
-        int rowY = dy + 46;
+        int rowY = dy + ControllerConfirmLayout.ROW_TOP
+            + Math.max(0, detailWrap.lines.size() - 1) * ControllerConfirmLayout.DETAIL_LINE;
         if (rows.isEmpty()) {
             fontRendererObj.drawString(
                 ControllerText.tr("scc.gui.controller.upgrade.nothing", "Nothing to do at this tier."),
@@ -1105,7 +1121,13 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
 
     private int[] dialogLayout(TileEntityCalculatorController te) {
         int rows = previewRows(te).size();
-        int dh = 46 + Math.max(1, rows) * 24 + 28;
+        int extra = 0;
+        if (fontRendererObj != null) {
+            TextFit.Wrapped wrapped = ControllerConfirmLayout
+                .wrapDetail(ClientFont.width(fontRendererObj), detailText(te), W);
+            extra = Math.max(0, wrapped.lines.size() - 1) * ControllerConfirmLayout.DETAIL_LINE;
+        }
+        int dh = 46 + extra + Math.max(1, rows) * 24 + 28;
         int dx = (width - W) / 2;
         int dy = Math.max(4, (height - dh) / 2);
         return new int[] { dx, dy, W, dh };

@@ -10,6 +10,7 @@ package io.github.miguelsilvaporto.sccport.terminal;
 public final class CraftingTerminalLayout {
 
     public static final int EXTRA_HEIGHT = 58;
+    public static final int DEFAULT_ROWS = 3;
     public static final int GRID_SIZE = 3;
     public static final int GRID_PIXELS = GRID_SIZE * TerminalLayout.CELL;
     public static final int RESULT_OFFSET_X = 90;

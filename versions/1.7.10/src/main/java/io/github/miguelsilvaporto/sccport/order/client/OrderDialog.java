@@ -32,6 +32,8 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.WindowFade;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
+import io.github.miguelsilvaporto.sccport.window.client.FittedDraw;
 
 /** Order dialog drawn over the terminal; uses {@link OrderDialogModel} for all rules. */
 @SideOnly(Side.CLIENT)
@@ -45,6 +47,7 @@ public final class OrderDialog {
     private final OrderClientState.Listener listener;
     private final List<SccButton> buttons = new ArrayList<SccButton>();
     private long builtRevision = Long.MIN_VALUE;
+    private FittedDraw fitted;
 
     public OrderDialog(int terminalX, int terminalY, int terminalZ) {
         this.terminalX = terminalX;
@@ -199,6 +202,10 @@ public final class OrderDialog {
         }
         long now = System.currentTimeMillis();
         model.layout(screenWidth, screenHeight);
+        if (fitted == null || fitted.font() != font) {
+            fitted = new FittedDraw(font);
+        }
+        fitted.reset();
         if (builtRevision != model.getRevision()) {
             rebuildButtons();
             builtRevision = model.getRevision();
@@ -220,7 +227,7 @@ public final class OrderDialog {
         renderItem(font, icon, x + 6, y + 17);
         endItems();
         String name = icon.getDisplayName();
-        SccGui.clippedText(font, name, x + 26, y + 21, Math.max(20, width - 34), SccGui.TEXT);
+        fitted.text(name, x + 26, y + 21, Math.max(20, width - 34), SccGui.TEXT);
 
         drawAmountRow(font, x, y, width);
         SccGui.rect(x + 8, y + 94, x + width - 8, y + 95, SccGui.BORDER);
@@ -230,13 +237,22 @@ public final class OrderDialog {
         SccButton.renderAll(buttons, font, mouseX, mouseY);
         WindowFade.render(model.getOpenedAt(), x, y, width, height);
         drawTooltips(font, x, y, width, mouseX, mouseY, screenWidth, screenHeight);
+        String cut = fitted.cutTooltipAt(mouseX, mouseY);
+        if (cut != null) {
+            SccGui.tooltip(font, Collections.singletonList("\u00a7f" + cut), mouseX, mouseY, screenWidth, screenHeight);
+        }
     }
 
     private void drawAmountRow(FontRenderer font, int x, int y, int width) {
         int fieldX = x + OrderDialogModel.AMOUNT_X;
         int fieldY = y + OrderDialogModel.AMOUNT_Y;
         int fieldW = Math.max(20, width - OrderDialogModel.AMOUNT_X - 8);
-        font.drawString(I18n.format("scc.gui.order.amount"), x + 8, fieldY + 3, SccGui.MUTED);
+        fitted.text(
+            I18n.format("scc.gui.order.amount"),
+            x + 8,
+            fieldY - 9,
+            Math.max(24, OrderDialogModel.AMOUNT_X - 10),
+            SccGui.MUTED);
         SccGui.lightInset(fieldX, fieldY, fieldW, OrderDialogModel.AMOUNT_H);
         if (model.isFocused()) {
             SccGui.outline(fieldX, fieldY, fieldW, OrderDialogModel.AMOUNT_H, SccGui.ACCENT);
@@ -254,7 +270,7 @@ public final class OrderDialog {
                 hint = I18n.format(
                     evaluated > OrderDialogModel.MAX_AMOUNT ? "scc.gui.amount.math.capped"
                         : "scc.gui.amount.math.result",
-                    TerminalNumbers.grouped(value));
+                    ClientLanguage.grouped(value));
                 hintColor = SccGui.ACCENT;
             }
         }
@@ -263,7 +279,7 @@ public final class OrderDialog {
         if (text.isEmpty()) {
             font.drawString("1", fieldX + 4, fieldY + 3, SccGui.HINT_TEXT);
         } else {
-            SccGui.clippedText(font, text, fieldX + 4, fieldY + 3, textMax, SccGui.LIGHT_TEXT);
+            fitted.text(text, fieldX + 4, fieldY + 3, textMax, SccGui.LIGHT_TEXT);
         }
         if (hint != null) {
             font.drawString(hint, fieldX + fieldW - hintW + 2, fieldY + 3, hintColor);
@@ -278,20 +294,14 @@ public final class OrderDialog {
         int top = y + 99;
         OrderPlanData plan = model.getPlan();
         if (model.getMaxErrorKey() != null) {
-            SccGui.clippedText(font, I18n.format(model.getMaxErrorKey()), x + 8, top, width - 16, SccGui.BAD);
+            fitted.text(I18n.format(model.getMaxErrorKey()), x + 8, top, width - 16, SccGui.BAD);
             return;
         }
         if (plan == null) {
             if (model.previewAmount() > 0) {
-                font.drawString(I18n.format("scc.gui.order.preview.wait"), x + 8, top, SccGui.MUTED);
+                fitted.text(I18n.format("scc.gui.order.preview.wait"), x + 8, top, width - 16, SccGui.MUTED);
                 if (model.isConfirmWhenReady()) {
-                    SccGui.clippedText(
-                        font,
-                        I18n.format("scc.gui.order.confirm.wait"),
-                        x + 8,
-                        top + 10,
-                        width - 16,
-                        SccGui.ACCENT);
+                    fitted.text(I18n.format("scc.gui.order.confirm.wait"), x + 8, top + 10, width - 16, SccGui.ACCENT);
                 }
             }
             return;
@@ -299,7 +309,7 @@ public final class OrderDialog {
         if (plan.getKind() != OrderPlanData.Kind.PLAN) {
             String key = plan.getReasonKey();
             if (key != null) {
-                SccGui.clippedText(font, I18n.format(key), x + 8, top, width - 16, SccGui.BAD);
+                fitted.text(I18n.format(key), x + 8, top, width - 16, SccGui.BAD);
             }
             return;
         }
@@ -315,14 +325,13 @@ public final class OrderDialog {
                 Integer.valueOf(steps));
             String craftsText = I18n.format(
                 crafts == 1L ? "scc.gui.order.preview.craft.one" : "scc.gui.order.preview.craft.many",
-                TerminalNumbers.grouped(crafts));
+                ClientLanguage.grouped(crafts));
             String line = I18n.format("scc.gui.order.preview.line", stepsText, craftsText);
-            SccGui.clippedText(font, line, x + 8, top, width - 16, SccGui.TEXT);
+            fitted.text(line, x + 8, top, width - 16, SccGui.TEXT);
             int line2 = top + 10;
             if (!plan.getTools()
                 .isEmpty()) {
-                SccGui.clippedText(
-                    font,
+                fitted.text(
                     I18n.format(
                         "scc.gui.order.preview.tools",
                         Integer.valueOf(
@@ -334,8 +343,7 @@ public final class OrderDialog {
                     SccGui.MUTED);
             } else if (!plan.getFluidsUsed()
                 .isEmpty()) {
-                    SccGui.clippedText(
-                        font,
+                    fitted.text(
                         I18n.format(
                             "scc.gui.order.preview.fluids",
                             Integer.valueOf(
@@ -350,7 +358,7 @@ public final class OrderDialog {
         }
         String reason = model.getReasonKey();
         if (reason != null) {
-            SccGui.clippedText(font, I18n.format(reason), x + 8, top, width - 16, SccGui.BAD);
+            fitted.text(I18n.format(reason), x + 8, top, width - 16, SccGui.BAD);
         }
         StringBuilder names = new StringBuilder();
         int total = 0;
@@ -360,7 +368,7 @@ public final class OrderDialog {
                 if (names.length() > 0) {
                     names.append(", ");
                 }
-                names.append(TerminalNumbers.grouped(missing.getAmount()))
+                names.append(ClientLanguage.grouped(missing.getAmount()))
                     .append("x ")
                     .append(
                         missing.getItem()
@@ -375,7 +383,7 @@ public final class OrderDialog {
                 if (names.length() > 0) {
                     names.append(", ");
                 }
-                names.append(TerminalNumbers.grouped(missing.getAmount()))
+                names.append(ClientLanguage.grouped(missing.getAmount()))
                     .append(" mB ")
                     .append(
                         missing.getFluid()
@@ -385,18 +393,17 @@ public final class OrderDialog {
         total += plan.getOmitted(OrderPlanData.LIST_MISSING_FLUIDS);
         if (names.length() > 0) {
             String text = I18n.format("scc.gui.order.missing.names", names.toString());
-            SccGui.clippedText(font, text, x + 8, top + 10, width - 16, SccGui.BAD);
+            fitted.wrapped(text, x + 8, top + 10, width - 16, 2, SccGui.BAD, 9);
             if (total > 2) {
-                SccGui.clippedText(
-                    font,
+                fitted.text(
                     I18n.format("scc.gui.order.missing.more", Integer.valueOf(total - 2)),
                     x + 8,
-                    top + 20,
+                    top + 30,
                     width - 16,
                     SccGui.MUTED);
             }
         } else if (reason == null) {
-            SccGui.clippedText(font, I18n.format("scc.gui.order.preview.none"), x + 8, top, width - 16, SccGui.MUTED);
+            fitted.text(I18n.format("scc.gui.order.preview.none"), x + 8, top, width - 16, SccGui.MUTED);
         }
     }
 
@@ -483,17 +490,17 @@ public final class OrderDialog {
                 if (material.getStored() > 0L) {
                     lines.add(
                         EnumChatFormatting.WHITE
-                            + I18n.format("scc.gui.order.cost.stored", TerminalNumbers.grouped(material.getStored())));
+                            + I18n.format("scc.gui.order.cost.stored", ClientLanguage.grouped(material.getStored())));
                 }
                 if (material.getCrafted() > 0L) {
                     lines.add(
-                        EnumChatFormatting.YELLOW + I18n
-                            .format("scc.gui.order.cost.crafted", TerminalNumbers.grouped(material.getCrafted())));
+                        EnumChatFormatting.YELLOW
+                            + I18n.format("scc.gui.order.cost.crafted", ClientLanguage.grouped(material.getCrafted())));
                 }
                 if (material.getMissing() > 0L) {
                     lines.add(
-                        EnumChatFormatting.RED + I18n
-                            .format("scc.gui.order.cost.missing", TerminalNumbers.grouped(material.getMissing())));
+                        EnumChatFormatting.RED
+                            + I18n.format("scc.gui.order.cost.missing", ClientLanguage.grouped(material.getMissing())));
                 }
                 SccGui.tooltip(font, lines, mouseX, mouseY, screenWidth, screenHeight);
                 return;

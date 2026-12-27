@@ -105,7 +105,7 @@ public class GuiGreatCrafter extends SccContainerScreen<ContainerGreatCrafter> {
                 Integer.valueOf(tile.spireMissing()));
             stateColor = SccGui.WARN;
         }
-        fontRendererObj.drawString(state, 8, 21, stateColor);
+        text().text(state, 8, 20, xSize - 16, stateColor);
 
         List<CrafterJobView> views = tile.views();
         int maxScroll = Math.max(0, views.size() - VISIBLE_ROWS);
@@ -115,11 +115,7 @@ public class GuiGreatCrafter extends SccContainerScreen<ContainerGreatCrafter> {
         if (views.isEmpty()) {
             String empty = tile.isComplete() ? CrafterText.tr("scc.gui.greatcrafter.empty", "No jobs running")
                 : CrafterText.tr("scc.gui.greatcrafter.build", "Build the multiblock to craft");
-            fontRendererObj.drawString(
-                empty,
-                LIST_X + (LIST_W - fontRendererObj.getStringWidth(empty)) / 2,
-                LIST_Y + 33,
-                SccGui.MUTED);
+            text().centered(empty, LIST_X, LIST_Y + 33, LIST_W, SccGui.MUTED);
         } else {
             for (int row = 0; row < VISIBLE_ROWS; row++) {
                 int index = scroll + row;
@@ -148,7 +144,7 @@ public class GuiGreatCrafter extends SccContainerScreen<ContainerGreatCrafter> {
                 String name = view.result() == null ? "?"
                     : view.result()
                         .getDisplayName();
-                SccGui.clippedText(fontRendererObj, name, LIST_X + 22, y + 4, 92, SccGui.TEXT);
+                text().text(name, LIST_X + 22, y + 4, 92, SccGui.TEXT);
                 String count = "x" + view.remainingCrafts();
                 fontRendererObj
                     .drawString(count, LIST_X + LIST_W - 6 - fontRendererObj.getStringWidth(count), y + 4, SccGui.TEXT);
@@ -158,10 +154,9 @@ public class GuiGreatCrafter extends SccContainerScreen<ContainerGreatCrafter> {
             }
         }
         String busyText = tile.busySlots() + " / " + tile.fullCapacity();
-        fontRendererObj
-            .drawString(busyText, xSize - 8 - fontRendererObj.getStringWidth(busyText), ySize - 15, SccGui.MUTED);
+        text().right(busyText, xSize - 8, ySize - 15, xSize - 16, SccGui.MUTED);
         String unitsText = CrafterText.trf("scc.gui.greatcrafter.units", "%s units", Integer.valueOf(tile.units()));
-        fontRendererObj.drawString(unitsText, 8, ySize - 15, SccGui.MUTED);
+        text().text(unitsText, 8, ySize - 15, xSize - 16 - 40, SccGui.MUTED);
     }
 
     @Override

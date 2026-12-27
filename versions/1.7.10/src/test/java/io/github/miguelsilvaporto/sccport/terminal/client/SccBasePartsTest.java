@@ -76,11 +76,11 @@ class SccBasePartsTest {
         assertEquals(1.0F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(160, 160));
         assertEquals(1.0F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(160, 120));
         assertEquals(100.0F / 120.0F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(100, 120));
-        assertEquals(0.7F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(100, 200));
-        assertEquals(0.7F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(100, 1000));
-        assertEquals(142, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleTrimWidth(100, 0.7F));
+        assertEquals(0.75F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(100, 200));
+        assertEquals(0.75F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(100, 1000));
+        assertEquals(133, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleTrimWidth(100, 0.75F));
         assertEquals(100, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleTrimWidth(100, 0.0F));
-        assertEquals(0.7F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(0, 20));
+        assertEquals(0.75F, io.github.miguelsilvaporto.sccport.terminal.TerminalLayout.titleScale(0, 20));
     }
 
     @Test

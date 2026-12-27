@@ -6,7 +6,9 @@ import java.util.Map;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 
-import org.lwjgl.opengl.GL11;
+import io.github.miguelsilvaporto.sccport.window.TextFit;
+import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /**
  * Drawing helpers and dark theme colours of the original SCC screens, reduced to what the
@@ -200,35 +202,35 @@ public final class SccGui extends Gui {
     }
 
     public static String num(long value) {
-        return String.format(java.util.Locale.ROOT, "%,d", Long.valueOf(value));
+        return ClientLanguage.grouped(value);
+    }
+
+    public static TextFit.Width widthOf(FontRenderer font) {
+        return ClientFont.width(font);
     }
 
     /** Shrinks a text down to three quarters before it is cut, as the original does. */
     public static void fitted(FontRenderer font, String text, int x, int y, int maxWidth, int color) {
-        int width = font.getStringWidth(text);
-        if (width <= maxWidth) {
-            font.drawString(text, x, y, color, false);
-            return;
+        fittedResult(font, text, x, y, maxWidth, color);
+    }
+
+    /** Same as {@link #fitted} and says whether the text had to be cut (show the full text in a tooltip). */
+    public static boolean fittedResult(FontRenderer font, String text, int x, int y, int maxWidth, int color) {
+        if (font == null) {
+            return false;
         }
-        float scale = Math.max(0.75F, (float) maxWidth / width);
-        GL11.glPushMatrix();
-        GL11.glTranslatef(x, y + (1.0F - scale) * 4.0F, 0.0F);
-        GL11.glScalef(scale, scale, 1.0F);
-        clipped(font, text, 0, 0, (int) (maxWidth / scale), color);
-        GL11.glPopMatrix();
+        TextFit.Fit fit = TextFit.single(text, maxWidth, widthOf(font), true);
+        ClientFont.draw(font, fit, x, y, color, false);
+        return fit.cut;
     }
 
     public static boolean clipped(FontRenderer font, String text, int x, int y, int width, int color) {
-        if (text == null) {
+        if (font == null || text == null) {
             return false;
         }
-        if (font.getStringWidth(text) <= width) {
-            font.drawString(text, x, y, color);
-            return false;
-        }
-        String cut = font.trimStringToWidth(text, Math.max(0, width - font.getStringWidth(".")));
-        font.drawString(cut + ".", x, y, color);
-        return true;
+        TextFit.Fit fit = TextFit.clip(text, width, widthOf(font));
+        font.drawString(fit.shown, x, y, color);
+        return fit.cut;
     }
 
     public static boolean hasGlyph(String glyph) {

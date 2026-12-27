@@ -68,6 +68,7 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutMessage
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /** Client-only screen of the storage terminal, styled like the original 1.7.3 terminal. */
 @SideOnly(Side.CLIENT)
@@ -1250,7 +1251,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             name = "";
         }
         lines.add(name);
-        lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.pin.stock", TerminalNumbers.grouped(stockFor(key))));
+        lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.pin.stock", ClientLanguage.grouped(stockFor(key))));
         lines.add("");
         lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.pin.take"));
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.pin.unpin"));
@@ -1420,7 +1421,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             return lines;
         }
         String stacks = TerminalNumbers.stacks(entry.getCount(), stack.getMaxStackSize());
-        String count = TerminalNumbers.grouped(entry.getCount()) + (stacks.isEmpty() ? "" : "  (" + stacks + ")");
+        String count = ClientLanguage.grouped(entry.getCount()) + (stacks.isEmpty() ? "" : "  (" + stacks + ")");
         lines.add(1, EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.stock.total", count));
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint"));
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint2"));

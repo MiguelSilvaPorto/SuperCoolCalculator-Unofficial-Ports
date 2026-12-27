@@ -197,12 +197,12 @@ public final class TerminalLayout {
         return Math.max(0, Math.min(max, y));
     }
 
-    /** Window title scale: shrink down to 0.7 before falling back to an ellipsis. */
+    /** Window title scale: shrink down to three quarters before falling back to an ellipsis. */
     public static float titleScale(int maxWidth, int titleWidth) {
         if (titleWidth <= 0 || maxWidth >= titleWidth) {
             return 1.0F;
         }
-        return Math.max(0.7F, (float) maxWidth / titleWidth);
+        return Math.max(0.75F, (float) maxWidth / titleWidth);
     }
 
     /** Width available after scaling the title by {@code scale}. */

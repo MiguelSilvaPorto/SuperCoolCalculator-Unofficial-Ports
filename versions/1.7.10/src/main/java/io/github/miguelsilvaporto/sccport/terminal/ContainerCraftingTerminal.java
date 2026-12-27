@@ -34,6 +34,9 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
     public ContainerCraftingTerminal(EntityPlayer player, World world, int x, int y, int z, CraftingGridAccess access,
         boolean serverSide) {
         super(player, world, x, y, z, serverSide);
+        if (!isServerSide()) {
+            applyLayout(getColumns(), CraftingTerminalLayout.DEFAULT_ROWS);
+        }
         this.access = serverSide ? access : null;
         this.finder = serverSide && world != null ? new VanillaCraftingRecipes(world) : null;
     }
@@ -58,6 +61,16 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         CraftingGridAccess access = serverSide && player != null ? new WirelessCraftingGridAccess(player, x, y, z)
             : null;
         return new ContainerCraftingTerminal(player, world, x, y, z, access, serverSide);
+    }
+
+    @Override
+    protected int[] readLayout(EntityPlayer player) {
+        return TerminalPlayerData.readCraftingLayout(layoutTag(player));
+    }
+
+    @Override
+    protected void writeLayout(EntityPlayer player) {
+        TerminalPlayerData.writeCraftingLayout(layoutTag(player), getColumns(), getRows());
     }
 
     @Override

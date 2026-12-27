@@ -32,6 +32,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 @SideOnly(Side.CLIENT)
 public class GuiRequester extends SccContainerScreen<RequesterMenu> {
@@ -309,7 +310,7 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
                 y + 2,
                 AMOUNT_W,
                 10,
-                typingThis ? amountInput.text() + "_" : TerminalNumbers.grouped(row.amount),
+                typingThis ? amountInput.text() + "_" : ClientLanguage.grouped(row.amount),
                 typingThis ? SccGui.ACCENT : SccGui.TEXT,
                 overAmount(mouseX, mouseY, i));
             drawField(
@@ -320,7 +321,7 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
                 row.intervalSeconds() + "s",
                 SccGui.TEXT,
                 overInterval(mouseX, mouseY, i));
-            String batchText = row.batch <= 0 ? "-" : TerminalNumbers.grouped(row.batch);
+            String batchText = row.batch <= 0 ? "-" : ClientLanguage.grouped(row.batch);
             drawField(left + BATCH_X, y + 2, BATCH_W, 10, batchText, SccGui.TEXT, overBatch(mouseX, mouseY, i));
         }
 
@@ -358,20 +359,14 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
         return tile != null ? tile.row(index) : new RequesterRow();
     }
 
-    private static void drawField(int x, int y, int w, int h, String text, int color, boolean hover) {
+    private void drawField(int x, int y, int w, int h, String fieldText, int color, boolean hover) {
         SccGui.rect(x, y, x + w, y + h, hover ? SccGui.ROW_HOVER : SccGui.INSET_BG);
         SccGui.rect(x, y, x + w, y + 1, SccGui.BORDER);
         SccGui.rect(x, y + h - 1, x + w, y + h, SccGui.BORDER);
         SccGui.rect(x, y, x + 1, y + h, SccGui.BORDER);
         SccGui.rect(x + w - 1, y, x + w, y + h, SccGui.BORDER);
-        net.minecraft.client.gui.FontRenderer font = net.minecraft.client.Minecraft.getMinecraft().fontRenderer;
-        if (font != null && text != null) {
-            String shown = text;
-            if (font.getStringWidth(shown) > w - 4) {
-                shown = font.trimStringToWidth(shown, w - 4);
-            }
-            int tx = x + Math.max(2, (w - font.getStringWidth(shown)) / 2);
-            font.drawString(shown, tx, y + 1, color, false);
+        if (fieldText != null) {
+            text().centered(fieldText, x, y + 1, w, color);
         }
     }
 
@@ -432,11 +427,11 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
         lines.add(
             EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                 "scc.gui.requester.stock",
-                TerminalNumbers.grouped(row.have),
-                TerminalNumbers.grouped(row.amount)));
+                ClientLanguage.grouped(row.have),
+                ClientLanguage.grouped(row.amount)));
         lines.add(
             EnumChatFormatting.GRAY + StatCollector
-                .translateToLocalFormatted("scc.gui.requester.target", TerminalNumbers.grouped(row.amount)));
+                .translateToLocalFormatted("scc.gui.requester.target", ClientLanguage.grouped(row.amount)));
         lines.add(EnumChatFormatting.GOLD + StatCollector.translateToLocal("scc.gui.requester.state." + row.state));
         if (row.lastFail != null && !row.lastFail.isEmpty()) {
             lines.add(EnumChatFormatting.RED + row.lastFail);

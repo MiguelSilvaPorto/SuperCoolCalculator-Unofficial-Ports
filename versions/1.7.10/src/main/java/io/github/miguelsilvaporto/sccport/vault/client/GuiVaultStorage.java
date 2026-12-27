@@ -3,7 +3,6 @@ package io.github.miguelsilvaporto.sccport.vault.client;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.StatCollector;
@@ -23,6 +22,8 @@ import io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage;
 import io.github.miguelsilvaporto.sccport.vault.TileEntityVaultStorage;
 import io.github.miguelsilvaporto.sccport.vault.VaultKind;
 import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
+import io.github.miguelsilvaporto.sccport.window.TextFit;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /**
  * Storage window of an own Item/Fluid/Energy Storage block. It is the connector window (flow,
@@ -147,9 +148,9 @@ public class GuiVaultStorage extends GuiConnector {
             badge = null;
         }
         int titleWidth = badge == null ? IMAGE_W - 18 : IMAGE_W - 18 - fontRendererObj.getStringWidth(badge) - 6;
-        SccGui.fitted(fontRendererObj, title, 8, 4, titleWidth, SccGui.ACCENT);
+        text().text(title, 8, 4, titleWidth, SccGui.ACCENT);
         if (badge != null) {
-            fontRendererObj.drawString(badge, IMAGE_W - 8 - fontRendererObj.getStringWidth(badge), 4, frameRgb);
+            text().right(badge, IMAGE_W - 8, 4, Math.max(1, fontRendererObj.getStringWidth(badge)), frameRgb);
         }
         // Cover the connector stage labels drawn by the parent window.
         StarFx.stage(STAGE_X, STAGE_Y, STAGE_W, STAGE_H, frameRgb, (long) vaultX * 31L + vaultZ * 17L + vaultY);
@@ -163,39 +164,36 @@ public class GuiVaultStorage extends GuiConnector {
         } else {
             ratio = Math.min(1.0F, (float) used / (float) total);
         }
-        int barX = STAGE_X + 8;
+        int barX = STAGE_X + 6;
         int barY = STAGE_Y + 12;
-        int barW = 46;
+        int barW = 30;
         int barH = 7;
         StarFx.glow(barX + barW / 2, barY + barH / 2, 20, kindRgb, ratio > 0.0F ? 0.45F : 0.15F);
         StarFx.glassBar(barX, barY, barW, barH, ratio, kindRgb);
         if (!unlimited) {
             String percent = (int) Math.floor(ratio * 100.0F) + "%";
-            fontRendererObj.drawString(
-                percent,
-                barX + (barW - fontRendererObj.getStringWidth(percent)) / 2,
-                barY - 11,
-                SccGui.STAGE_HINT);
+            text().centered(percent, barX, barY - 11, barW, SccGui.STAGE_HINT);
         }
-        int textX = STAGE_X + 66;
+        int textX = STAGE_X + 40;
         int right = STAGE_X + STAGE_W - 4;
+        String language = ClientLanguage.code();
         drawLine(
             "scc.gui.connector.core.stored",
-            VaultStorage.unitText(kind, used),
+            VaultStorage.unitText(kind, used, language),
             textX,
             right,
             STAGE_Y + 5,
             used > 0L ? 0xFF000000 | kindRgb : SccGui.TEXT);
         drawLine(
             "scc.gui.connector.core.capacity",
-            unlimited ? "\u221e" : VaultStorage.unitText(kind, total),
+            unlimited ? "\u221e" : VaultStorage.unitText(kind, total, language),
             textX,
             right,
             STAGE_Y + 17,
             SccGui.TEXT);
         drawLine(
             "scc.gui.connector.core.free",
-            unlimited ? "\u221e" : VaultStorage.unitText(kind, Math.max(0L, total - used)),
+            unlimited ? "\u221e" : VaultStorage.unitText(kind, Math.max(0L, total - used), language),
             textX,
             right,
             STAGE_Y + 29,
@@ -203,15 +201,10 @@ public class GuiVaultStorage extends GuiConnector {
     }
 
     private void drawLine(String labelKey, String value, int x, int right, int y, int color) {
-        FontRenderer font = fontRendererObj;
         String label = StatCollector.translateToLocal(labelKey);
-        font.drawString(label, x, y, SccGui.MUTED);
-        int maxValueWidth = Math.max(24, right - x - font.getStringWidth(label) - 4);
-        String shown = value;
-        if (font.getStringWidth(shown) > maxValueWidth) {
-            shown = font.trimStringToWidth(shown, maxValueWidth);
-        }
-        font.drawString(shown, right - font.getStringWidth(shown), y, color);
+        TextFit.Fit labelFit = text().text(label, x, y, right - x - 24, SccGui.MUTED);
+        int maxValueWidth = Math.max(12, right - x - labelFit.width(text().metrics()) - 3);
+        text().right(value, right, y, maxValueWidth, color);
     }
 
     @Override

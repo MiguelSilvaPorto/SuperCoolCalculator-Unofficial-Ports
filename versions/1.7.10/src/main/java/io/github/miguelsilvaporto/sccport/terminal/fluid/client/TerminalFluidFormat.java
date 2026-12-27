@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /** Pure fluid drawing texts: slot amount, tooltip lines and empty state. */
 public final class TerminalFluidFormat {
@@ -33,7 +34,7 @@ public final class TerminalFluidFormat {
 
     /** Tooltip amount line, as the original: "1,000 mB (1 x bucket)". */
     public static String detailAmount(long amount) {
-        return TerminalNumbers.grouped(amount) + " mB  (" + TerminalNumbers.grouped(amount / 1000L) + " x bucket)";
+        return ClientLanguage.grouped(amount) + " mB  (" + ClientLanguage.grouped(amount / 1000L) + " x bucket)";
     }
 
     public static List<String> tooltipLines(String name, long amount, String tip, String tank, String order,

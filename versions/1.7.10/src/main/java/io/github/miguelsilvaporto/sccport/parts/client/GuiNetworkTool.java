@@ -139,13 +139,7 @@ public class GuiNetworkTool extends SccContainerScreen<NetworkToolMenu> {
         int y = top + TOP_PAD;
         for (int i = scroll; i < rows.size() && i < scroll + visible; i++) {
             NetworkReport.Row row = rows.get(i);
-            SccGui.clippedText(
-                fontRendererObj,
-                row.text,
-                left + 8,
-                y + (i - scroll) * LINE,
-                xSize - 22,
-                colorOf(row.tone));
+            text().text(row.text, left + 8, y + (i - scroll) * LINE, xSize - 22, colorOf(row.tone));
         }
         if (maxScroll() > 0) {
             SccGui.verticalScrollbar(
@@ -159,8 +153,7 @@ public class GuiNetworkTool extends SccContainerScreen<NetworkToolMenu> {
         }
         SccButton.renderAll(controls, fontRendererObj, mouseX, mouseY);
         if (copied) {
-            SccGui.clippedText(
-                fontRendererObj,
+            text().text(
                 StatCollector.translateToLocal("scc.gui.report.copied"),
                 left + 100,
                 top + ySize - 17,

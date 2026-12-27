@@ -16,8 +16,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.terminal.MonitorNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.MonitorTerminalText;
 import io.github.miguelsilvaporto.sccport.terminal.StorageMonitorState;
-import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /** Draws one Storage Monitor face on top of the block model. */
 @SideOnly(Side.CLIENT)
@@ -86,10 +86,10 @@ public final class StorageMonitorRenderer {
                 .note(count, MonitorDraw.COUNT_FLASH) * MonitorDraw.FLASH_STRENGTH;
             color = MonitorDraw.mix(color, MonitorDraw.FLASH_TO, flash);
         }
-        MonitorDraw.small(font, TerminalNumbers.grouped(shown), 32.0F, reserved > 0L ? 41.0F : 44.0F, color, 0.7F);
+        MonitorDraw.small(font, ClientLanguage.grouped(shown), 32.0F, reserved > 0L ? 41.0F : 44.0F, color, 0.7F);
         if (reserved > 0L) {
             String text = MonitorTerminalText
-                .translate("scc.monitor.reserved", "%s reserved", TerminalNumbers.grouped(reserved));
+                .translate("scc.monitor.reserved", "%s reserved", ClientLanguage.grouped(reserved));
             MonitorDraw.small(font, text, 32.0F, 48.5F, RESERVED, 0.4F);
         }
         drawRate(state, font, false);
@@ -116,7 +116,7 @@ public final class StorageMonitorRenderer {
             return;
         }
         long rate = state.rate();
-        String amount = fluid ? MonitorNumbers.fluidAmount(Math.abs(rate)) : TerminalNumbers.grouped(Math.abs(rate));
+        String amount = fluid ? MonitorNumbers.fluidAmount(Math.abs(rate)) : ClientLanguage.grouped(Math.abs(rate));
         String text = MonitorTerminalText.translate(
             rate > 0L ? "scc.monitor.rate.up" : "scc.monitor.rate.down",
             rate > 0L ? "+%s / min" : "-%s / min",

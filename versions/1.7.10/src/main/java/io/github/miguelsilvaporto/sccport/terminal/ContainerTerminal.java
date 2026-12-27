@@ -93,7 +93,7 @@ public class ContainerTerminal extends Container {
         this.serverSide = serverSide;
         this.playerMain = new PlayerMainInventory(player.inventory);
         if (serverSide) {
-            int[] saved = TerminalPlayerData.readLayout(playerData(player));
+            int[] saved = readLayout(player);
             this.columns = TerminalLayout.clampColumns(saved[0]);
             this.rows = TerminalLayout.clampRows(saved[1]);
             if (player instanceof EntityPlayerMP) {
@@ -105,6 +105,20 @@ public class ContainerTerminal extends Container {
 
     public ContainerTerminal(EntityPlayer player, int x, int y, int z) {
         this(player, null, x, y, z, false);
+    }
+
+    /** Server side initial layout of this terminal; the crafting terminal overrides its default. */
+    protected int[] readLayout(EntityPlayer player) {
+        return TerminalPlayerData.readLayout(layoutTag(player));
+    }
+
+    /** Stores the layout of this terminal for the player. */
+    protected void writeLayout(EntityPlayer player) {
+        TerminalPlayerData.writeLayout(layoutTag(player), columns, rows);
+    }
+
+    protected NBTTagCompound layoutTag(EntityPlayer player) {
+        return playerData(player);
     }
 
     protected int windowHeightFor(int rowCount) {
@@ -201,7 +215,7 @@ public class ContainerTerminal extends Container {
     public void applyLayoutFromClient(int requestedColumns, int requestedRows) {
         applyLayout(requestedColumns, requestedRows);
         if (serverSide && player != null) {
-            TerminalPlayerData.writeLayout(playerData(player), columns, rows);
+            writeLayout(player);
             sendLayoutSync();
         }
     }

@@ -102,7 +102,7 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
                         monitorContainer.getSide());
                 }
             });
-        reportButton.bounds(guiLeft + xSize - 116, guiTop + 2, 96, 12)
+        reportButton.bounds(guiLeft + xSize - 104, guiTop + ySize - 20, 96, 16)
             .icon("chart")
             .tipLines(
                 Collections.singletonList(
@@ -177,7 +177,7 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
             if (busy > 0) {
                 StarFx.glow(guiLeft + 8, guiTop + 20, 5, dot, 0.35F);
             }
-            fontRendererObj.drawString(
+            text().text(
                 MonitorTerminalText.translate(
                     "scc.gui.monitor.summary",
                     "%s calculators, %s busy",
@@ -185,8 +185,8 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
                     Integer.valueOf(busy)),
                 guiLeft + 18,
                 guiTop + 18,
-                SccGui.MUTED,
-                false);
+                xSize - 26,
+                SccGui.MUTED);
             for (int i = 0; i < ROWS; i++) {
                 int index = scroll + i;
                 if (index >= rows.size()) {
@@ -199,12 +199,12 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
             }
         }
         SccGui.section(guiLeft + 6, guiTop + LIST_Y + LIST_H + 6 - 7, guiLeft + xSize - 10, frameRgb());
-        fontRendererObj.drawString(
+        text().text(
             MonitorTerminalText.translate("scc.gui.monitor.clean", "Nothing unusual about this network."),
             guiLeft + 10,
             guiTop + LIST_Y + LIST_H + 9,
-            SccGui.MUTED,
-            false);
+            xSize - 20,
+            SccGui.MUTED);
     }
 
     private void drawRow(Row row, int displayedRow) {
@@ -226,7 +226,7 @@ public class GuiCalculatorMonitor extends SccContainerScreen<ContainerCalculator
         int percentX = percentRight - fontRendererObj.getStringWidth(load);
         int barX = guiLeft + 152;
         int nameWidth = Math.max(20, barX - (guiLeft + 32) - 4);
-        SccGui.clippedText(fontRendererObj, row.name, guiLeft + 32, rowY + 5, nameWidth, nameColor);
+        text().text(row.name, guiLeft + 32, rowY + 5, nameWidth, nameColor);
         StarFx.glassBar(
             barX,
             rowY + 4,

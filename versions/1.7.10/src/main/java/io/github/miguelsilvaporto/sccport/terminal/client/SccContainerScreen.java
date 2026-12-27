@@ -23,6 +23,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalLayout;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
+import io.github.miguelsilvaporto.sccport.window.client.FittedDraw;
 
 /**
  * Base class of the mod's container windows. It owns the shared chrome: moving frame light and
@@ -44,6 +45,8 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     protected int titleLabelX = 8;
     protected int titleLabelY = 4;
     protected long openedAt;
+    private FittedDraw fittedText;
+    private boolean tooltipShown;
     private boolean windowDragging;
     private double windowGrabX;
     private double windowGrabY;
@@ -189,10 +192,19 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     @Override
     public void initGui() {
         super.initGui();
+        fittedText = new FittedDraw(fontRendererObj);
         if (openedAt <= 0L) {
             openedAt = System.currentTimeMillis();
         }
         applySavedWindowPosition();
+    }
+
+    /** Shared fitted-text drawer; cut texts keep their full wording for tooltips. */
+    protected FittedDraw text() {
+        if (fittedText == null || fittedText.font() != fontRendererObj) {
+            fittedText = new FittedDraw(fontRendererObj);
+        }
+        return fittedText;
     }
 
     protected void drawTitle() {
@@ -205,22 +217,7 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
         if (badge != null && !badge.isEmpty()) {
             maxWidth = Math.max(0, maxWidth - fontRendererObj.getStringWidth(badge) - 6);
         }
-        int titleWidth = fontRendererObj.getStringWidth(title);
-        if (titleWidth <= maxWidth) {
-            fontRendererObj.drawString(title, titleLabelX, titleLabelY, SccGui.ACCENT, false);
-            return;
-        }
-        float scale = TerminalLayout.titleScale(maxWidth, titleWidth);
-        int trimWidth = TerminalLayout.titleTrimWidth(maxWidth, scale);
-        if (fontRendererObj.getStringWidth(title) > trimWidth) {
-            int ellipsis = fontRendererObj.getStringWidth("...");
-            title = fontRendererObj.trimStringToWidth(title, Math.max(0, trimWidth - ellipsis)) + "...";
-        }
-        GL11.glPushMatrix();
-        GL11.glTranslatef(titleLabelX, titleLabelY + 9.0F * (1.0F - scale), 0.0F);
-        GL11.glScalef(scale, scale, 1.0F);
-        fontRendererObj.drawString(title, 0, 0, SccGui.ACCENT, false);
-        GL11.glPopMatrix();
+        text().text(title, titleLabelX, titleLabelY, maxWidth, SccGui.ACCENT);
     }
 
     @Override
@@ -417,12 +414,20 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         try {
+            text().reset();
+            tooltipShown = false;
             super.drawScreen(mouseX, mouseY, partialTicks);
             // GuiContainer ends with the item light switched on, which darkens every text and rectangle drawn after it.
             RenderHelper.disableStandardItemLighting();
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             drawOverlay(mouseX, mouseY);
+            if (!modalOpen() && !tooltipShown) {
+                String cut = text().cutTooltipAt(mouseX, mouseY);
+                if (cut != null) {
+                    drawTooltip(Collections.singletonList("\u00a7f" + cut), mouseX, mouseY);
+                }
+            }
             if (!ownGrip()) {
                 drawSizeGrip(mouseX, mouseY);
             }
@@ -495,6 +500,7 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     }
 
     protected void drawTooltip(List<String> lines, int mouseX, int mouseY) {
+        tooltipShown = true;
         SccGui.tooltip(fontRendererObj, lines, mouseX, mouseY, width, height);
     }
 

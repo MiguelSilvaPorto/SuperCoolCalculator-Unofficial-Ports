@@ -33,6 +33,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 @SideOnly(Side.CLIENT)
 public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
@@ -224,15 +225,13 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
         if (set > 0 && good < set) {
             StarFx.glow(left + 12, top + 66, 6, dot & 0xFFFFFF, 0.35F);
         }
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(
             StatCollector.translateToLocal("scc.gui.interface.templates"),
             left + 20,
             top + 21,
             IMAGE_W - 28,
             SccGui.MUTED);
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(
             StatCollector.translateToLocal("scc.gui.interface.slots"),
             left + 20,
             top + 65,
@@ -290,7 +289,7 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
                 lines.add(
                     EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                         "scc.gui.interface.amount.have",
-                        TerminalNumbers.grouped(
+                        ClientLanguage.grouped(
                             tile.engine()
                                 .held(buffer))));
                 SccGui.tooltip(fontRendererObj, lines, mouseX, mouseY, width, height);
@@ -348,7 +347,7 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
             lines.add(
                 EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                     "scc.gui.interface.amount.have",
-                    TerminalNumbers.grouped(engine.held(slot))));
+                    ClientLanguage.grouped(engine.held(slot))));
             lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gui.interface.amount.tip"));
         }
         SccGui.tooltip(fontRendererObj, lines, mouseX, mouseY, width, height);
