@@ -177,6 +177,11 @@ public final class ItemFilter {
         return new ItemStack(item, 1, damage == null ? 0 : damage.intValue());
     }
 
+    /** True when the entry means this damage; an entry without one means every damage. */
+    static boolean entryMeansDamage(String entry, int damage) {
+        return matchesDamage(entry, Integer.valueOf(damage));
+    }
+
     private static boolean matchesDamage(String body, Integer stackDamage) {
         if (stackDamage == null) {
             return true;

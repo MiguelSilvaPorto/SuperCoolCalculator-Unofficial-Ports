@@ -298,7 +298,9 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
                 .entrySet()) {
                 ItemKey key = stock.getKey();
                 Long amount = stock.getValue();
-                if (key != null && amount != null && amount.longValue() > 0L && key.getItem() == item) {
+                if (key != null && amount != null && amount.longValue() > 0L
+                    && key.getItem() == item
+                    && ItemFilter.entryMeansDamage(entry, key.getDamage())) {
                     return key;
                 }
             }
