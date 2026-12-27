@@ -22,7 +22,8 @@ public final class FurnaceMachineTarget extends InventoryMachineTarget {
 
             @Override
             public boolean running() {
-                return furnace.furnaceCookTime > 0 || furnace.isBurning();
+                // A fire without anything to cook is no work: a cancelled order would wait until the fuel is gone.
+                return furnace.furnaceCookTime > 0 || furnace.isBurning() && furnace.getStackInSlot(0) != null;
             }
         });
     }
