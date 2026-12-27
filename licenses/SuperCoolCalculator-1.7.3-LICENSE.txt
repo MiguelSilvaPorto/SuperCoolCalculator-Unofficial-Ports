@@ -60,3 +60,43 @@ Java (code, shapes, layout, colours or semantics adapted):
   x/assets/scc/models/block/cable_core.json, cable_arm.json, cable_item.json,
   x/assets/scc/models/block/storage_connector.json, part_neck_3.json
   x/assets/scc/lang/en_us.json, pt_br.json (block names, tooltips and GUI texts)
+
+Textures added by task 22 (copied from x/assets/scc/textures/item/):
+  x/assets/scc/textures/item/upgrade_basic_to_red_dwarf.png
+  x/assets/scc/textures/item/upgrade_red_dwarf_to_yellow_star.png
+  x/assets/scc/textures/item/upgrade_yellow_star_to_blue_giant.png
+  x/assets/scc/textures/item/upgrade_blue_giant_to_neutron_star.png
+  x/assets/scc/textures/item/upgrade_neutron_star_to_singularity.png
+  x/assets/scc/textures/item/upgrade_basic_to_yellow_star.png
+  x/assets/scc/textures/item/upgrade_basic_to_blue_giant.png
+  x/assets/scc/textures/item/upgrade_basic_to_neutron_star.png
+  x/assets/scc/textures/item/upgrade_basic_to_singularity.png
+  x/assets/scc/textures/item/range_upgrade.png
+  x/assets/scc/textures/item/infinite_range_upgrade.png
+  x/assets/scc/textures/item/dimensional_upgrade.png
+  x/assets/scc/textures/item/omni_mining_upgrade.png
+
+Java and texts added by task 22 (adapted from the 1.7.3 sources):
+  de/scc/calculator/network/SccTier.java
+  de/scc/calculator/network/StorageTier.java
+  de/scc/calculator/network/BreakingGrade.java
+  de/scc/calculator/network/MachineTier.java (stone selection and multiblock multiplier rules)
+  de/scc/calculator/network/TierUpgradeItem.java
+  de/scc/calculator/network/TierUpgrades.java
+  de/scc/calculator/network/UpgradeEffect.java
+  de/scc/calculator/network/NetworkAntennaBlock.java
+  de/scc/calculator/network/NetworkAntennaBlockEntity.java
+  de/scc/calculator/network/WirelessTransmitterBlock.java
+  de/scc/calculator/network/WirelessTransmitterBlockEntity.java
+  de/scc/calculator/network/StellarDistributorBlockEntity.java
+  de/scc/calculator/gear/StellarGear.java
+  de/scc/calculator/gear/StarAnvilMenu.java
+  de/scc/calculator/gear/StarCoreItem.java
+  de/scc/calculator/gear/GearEffect.java
+  de/scc/calculator/gear/OmniMiningUpgradeItem.java
+  de/scc/calculator/star/SkyHarvesterBlockEntity.java (progression research only)
+  de/scc/calculator/star/StarForgeBlockEntity.java (progression research only)
+  de/scc/calculator/star/StarForgingRecipe.java
+  de/scc/calculator/star/StellarCradleBlockEntity.java
+  x/assets/scc/lang/en_us.json, pt_br.json (tier item names, controller name, tier names,
+  upgrade/range/omni tooltips and upgrade messages)

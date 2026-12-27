@@ -1,11 +1,9 @@
 package io.github.miguelsilvaporto.sccport;
 
 import net.minecraft.creativetab.CreativeTabs;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.config.Configuration;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -22,6 +20,8 @@ import io.github.miguelsilvaporto.sccport.block.ItemCable;
 import io.github.miguelsilvaporto.sccport.block.ItemStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
+import io.github.miguelsilvaporto.sccport.tier.SccRecipes;
+import io.github.miguelsilvaporto.sccport.tier.TierItems;
 
 /** Unofficial 1.7.10 port of Super Cool Calculator by XxRonaldxX, based on version 1.7.3. */
 @Mod(modid = SccPort.MODID, version = Tags.VERSION, name = SccPort.NAME, acceptedMinecraftVersions = "[1.7.10]")
@@ -63,29 +63,17 @@ public class SccPort {
         cable.setCreativeTab(tabStorage);
         storageConnector.setCreativeTab(tabStorage);
 
-        // 1.7.10 has no iron nuggets; iron ingots are the closest item (noted in the port report).
-        GameRegistry.addRecipe(
-            new ItemStack(cable, 8),
-            "III",
-            "RGR",
-            "III",
-            'I',
-            Items.iron_ingot,
-            'R',
-            Items.redstone,
-            'G',
-            Blocks.glass);
-        GameRegistry.addRecipe(
-            new ItemStack(storageConnector, 1),
-            "IRI",
-            "ICI",
-            "III",
-            'I',
-            Items.iron_ingot,
-            'R',
-            Items.redstone,
-            'C',
-            Blocks.chest);
+        TierItems.registerAll(tabStorage);
+
+        Configuration config = new Configuration(event.getSuggestedConfigurationFile());
+        config.load();
+        config.setCategoryComment(
+            SccRecipes.CATEGORY,
+            "Enable or disable individual crafting-table recipes added by the port.");
+        SccRecipes.register(config, Item.getItemFromBlock(cable), Item.getItemFromBlock(storageConnector));
+        if (config.hasChanged()) {
+            config.save();
+        }
 
         NetworkRegistry.INSTANCE.registerGuiHandler(instance, new GuiHandler());
         ModNetwork.init();
