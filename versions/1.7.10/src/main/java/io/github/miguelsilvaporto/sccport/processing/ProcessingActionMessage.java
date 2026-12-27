@@ -1,0 +1,247 @@
+/*
+ * Client to server window actions of the Processing Calculator, following the button actions
+ * of Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), ProcessorConfigMenu/ProcessorConfigScreen.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.processing;
+
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
+
+import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
+import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.netty.buffer.ByteBuf;
+
+/** One action from the Processing Calculator window; validated again on the server. */
+public final class ProcessingActionMessage implements IMessage {
+
+    public static final int TOGGLE_AUTO_PULL = 1;
+    public static final int TOGGLE_AUTO_DRAIN = 2;
+    public static final int CYCLE_LOCK = 3;
+    public static final int TOGGLE_REVERSE = 4;
+    public static final int ADJUST_BATCH = 5;
+    public static final int ADJUST_PRIORITY = 6;
+    public static final int ADJUST_FUEL_KEEP = 7;
+    public static final int ADJUST_FUEL_FLUID = 8;
+    public static final int REMOVE_RECIPE = 9;
+    public static final int START_RECIPE = 10;
+    public static final int CANCEL_TASK = 11;
+
+    private int x;
+    private int y;
+    private int z;
+    private int action;
+    private int a;
+    private int b;
+    private int c;
+    private boolean valid = true;
+
+    public ProcessingActionMessage() {}
+
+    public ProcessingActionMessage(int x, int y, int z, int action, int a, int b, int c) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.action = action;
+        this.a = a;
+        this.b = b;
+        this.c = c;
+    }
+
+    @Override
+    public void fromBytes(ByteBuf buf) {
+        try {
+            x = buf.readInt();
+            y = buf.readInt();
+            z = buf.readInt();
+            action = buf.readByte();
+            a = buf.readInt();
+            b = buf.readInt();
+            c = buf.readInt();
+        } catch (RuntimeException e) {
+            valid = false;
+        }
+    }
+
+    @Override
+    public void toBytes(ByteBuf buf) {
+        buf.writeInt(x);
+        buf.writeInt(y);
+        buf.writeInt(z);
+        buf.writeByte(action);
+        buf.writeInt(a);
+        buf.writeInt(b);
+        buf.writeInt(c);
+    }
+
+    public boolean isValid() {
+        return valid;
+    }
+
+    public int x() {
+        return x;
+    }
+
+    public int y() {
+        return y;
+    }
+
+    public int z() {
+        return z;
+    }
+
+    public int action() {
+        return action;
+    }
+
+    public int a() {
+        return a;
+    }
+
+    public int b() {
+        return b;
+    }
+
+    public int c() {
+        return c;
+    }
+
+    /**
+     * Applies one validated window action to the tile. Returns true only when something really
+     * changed; range checks never trust the client values.
+     */
+    public boolean applyTo(TileEntityProcessingCalculator tile) {
+        if (tile == null) {
+            return false;
+        }
+        ProcessingSettings settings = tile.settings();
+        boolean changed = false;
+        switch (action) {
+            case TOGGLE_AUTO_PULL:
+                settings.setAutoPull(!settings.autoPull());
+                changed = true;
+                break;
+            case TOGGLE_AUTO_DRAIN:
+                settings.setAutoDrain(!settings.autoDrain());
+                changed = true;
+                break;
+            case CYCLE_LOCK:
+                settings.cycleLockMode();
+                changed = true;
+                break;
+            case TOGGLE_REVERSE:
+                settings.setReverseInsert(!settings.reverseInsert());
+                changed = true;
+                break;
+            case ADJUST_BATCH: {
+                int before = settings.batchMultiplier();
+                long next = (long) before + clampStep(c);
+                settings.setBatchMultiplier(
+                    (int) Math.max(ProcessingSettings.BATCH_MIN, Math.min(ProcessingSettings.BATCH_MAX, next)));
+                changed = settings.batchMultiplier() != before;
+                break;
+            }
+            case ADJUST_PRIORITY: {
+                int before = settings.priority();
+                long next = (long) before + clampStep(c);
+                settings.setPriority(
+                    (int) Math.max(ProcessingSettings.PRIORITY_MIN, Math.min(ProcessingSettings.PRIORITY_MAX, next)));
+                changed = settings.priority() != before;
+                break;
+            }
+            case ADJUST_FUEL_KEEP: {
+                int before = settings.fuelKeep();
+                long next = (long) before + clampStep(c);
+                settings.setFuelKeep(
+                    (int) Math.max(ProcessingSettings.FUEL_KEEP_MIN, Math.min(ProcessingSettings.FUEL_KEEP_MAX, next)));
+                changed = settings.fuelKeep() != before;
+                break;
+            }
+            case ADJUST_FUEL_FLUID: {
+                int before = settings.fuelFluidKeep();
+                long next = (long) before + (long) c * 250L;
+                settings.setFuelFluidKeep(
+                    (int) Math.max(
+                        ProcessingSettings.FUEL_FLUID_KEEP_MIN,
+                        Math.min(ProcessingSettings.FUEL_FLUID_KEEP_MAX, next)));
+                changed = settings.fuelFluidKeep() != before;
+                break;
+            }
+            case REMOVE_RECIPE:
+                changed = tile.forgetRecipe(a);
+                break;
+            case START_RECIPE: {
+                if (a < 0 || a >= RecipeBook.slotsFor(tile.tier()) || b <= 0) {
+                    return false;
+                }
+                changed = tile.startRecipe(a, b);
+                break;
+            }
+            case CANCEL_TASK:
+                changed = tile.cancelTask();
+                break;
+            default:
+                return false;
+        }
+        if (changed && action != REMOVE_RECIPE && action != START_RECIPE && action != CANCEL_TASK) {
+            tile.markSettingsChanged();
+        }
+        return changed;
+    }
+
+    private static int clampStep(int c) {
+        if (c > 1) {
+            return 1;
+        }
+        if (c < -1) {
+            return -1;
+        }
+        return c;
+    }
+
+    public static final class Handler implements IMessageHandler<ProcessingActionMessage, IMessage> {
+
+        @Override
+        public IMessage onMessage(ProcessingActionMessage message, MessageContext ctx) {
+            try {
+                if (message == null || !message.valid || ctx == null || ctx.getServerHandler() == null) {
+                    return null;
+                }
+                EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+                if (player == null || player.worldObj == null) {
+                    return null;
+                }
+                World world = player.worldObj;
+                if (!world.blockExists(message.x, message.y, message.z)) {
+                    return null;
+                }
+                if (player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D) > 64.0D) {
+                    return null;
+                }
+                if (!(world.getBlock(message.x, message.y, message.z) instanceof BlockProcessingCalculator)) {
+                    return null;
+                }
+                TileEntity tile = world.getTileEntity(message.x, message.y, message.z);
+                if (!(tile instanceof TileEntityProcessingCalculator)) {
+                    return null;
+                }
+                TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;
+                boolean changed;
+                if (message.action == CANCEL_TASK && calculator.hasExternalTask()) {
+                    changed = ProcessingOrders.cancelAtCalculator(world, message.x, message.y, message.z);
+                    message.applyTo(calculator);
+                } else {
+                    changed = message.applyTo(calculator);
+                }
+                if (changed) {
+                    ProcessingNetwork.sendSync(player, calculator);
+                }
+            } catch (Throwable ignored) {
+                // forged or broken window actions must never disconnect or crash the player
+            }
+            return null;
+        }
+    }
+}

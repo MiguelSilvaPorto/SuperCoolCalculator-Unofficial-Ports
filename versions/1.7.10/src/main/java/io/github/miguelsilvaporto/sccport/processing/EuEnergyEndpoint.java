@@ -22,9 +22,8 @@ public final class EuEnergyEndpoint implements EnergyEndpoint {
             throw new IllegalArgumentException("machine");
         }
         this.machine = machine;
-        this.id = id == null ? "eu:"
-            + machine.getClass()
-                .getName() : id;
+        this.id = id == null ? "eu:" + machine.getClass()
+            .getName() : id;
     }
 
     public EuMachine machine() {

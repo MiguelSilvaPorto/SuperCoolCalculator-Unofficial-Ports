@@ -48,6 +48,11 @@ import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorControl
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
+import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.processing.ItemProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
+import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
 import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickHandler;
@@ -78,6 +83,7 @@ public class SccPort {
     /** Ids 0 to 6 belong to the connector, see {@link GuiHandler}. */
     public static final int GUI_TERMINAL = 7;
     public static final int GUI_TRANSFER = 8;
+    public static final int GUI_PROCESSING = 9;
 
     @Mod.Instance(MODID)
     public static SccPort instance;
@@ -86,6 +92,9 @@ public class SccPort {
     public static BlockStorageTerminal storageTerminal;
     public static BlockTransferCalculator transferCalculator;
     public static final BlockTransferCalculator[] transferCalculators = new BlockTransferCalculator[SccTier
+        .values().length];
+    public static BlockProcessingCalculator processingCalculator;
+    public static final BlockProcessingCalculator[] processingCalculators = new BlockProcessingCalculator[SccTier
         .values().length];
     public static BlockCalculatorController calculatorController;
     public static CreativeTabs tabStorage;
@@ -148,6 +157,17 @@ public class SccPort {
             }
         }
         GameRegistry.registerTileEntity(TileEntityTransferCalculator.class, MODID + ":transfer_calculator");
+        for (SccTier tier : SccTier.values()) {
+            BlockProcessingCalculator block = new BlockProcessingCalculator(tier);
+            block.setCreativeTab(tabStorage);
+            GameRegistry
+                .registerBlock(block, ItemProcessingCalculator.class, BlockProcessingCalculator.blockName(tier));
+            processingCalculators[tier.ordinal()] = block;
+            if (tier == SccTier.BASIC) {
+                processingCalculator = block;
+            }
+        }
+        GameRegistry.registerTileEntity(TileEntityProcessingCalculator.class, MODID + ":processing_calculator");
         controllerFile = new File(configDirectory, MODID + "_controller.cfg");
         ControllerConfig.setGlobal(ControllerConfigFile.load(controllerFile));
         saveControllerConfig();
@@ -190,6 +210,7 @@ public class SccPort {
         ModNetwork.init();
         OrderNetwork.init();
         TransferCalculatorNetwork.init();
+        ProcessingNetwork.init();
         MinecraftForge.EVENT_BUS.register(new NetworkEvents());
         proxy.preInit();
         FMLCommonHandler.instance()
@@ -213,7 +234,8 @@ public class SccPort {
             Item.getItemFromBlock(cable),
             Item.getItemFromBlock(storageConnector),
             Item.getItemFromBlock(storageTerminal),
-            Item.getItemFromBlock(transferCalculator));
+            Item.getItemFromBlock(transferCalculator),
+            Item.getItemFromBlock(processingCalculator));
         if (config.hasChanged()) {
             config.save();
         }
@@ -254,6 +276,7 @@ public class SccPort {
         if (event.phase == TickEvent.Phase.END) {
             RecipePreparer.tickServer();
             OrderServer.tickServer();
+            ProcessingOrders.tickServer();
         }
     }
 }

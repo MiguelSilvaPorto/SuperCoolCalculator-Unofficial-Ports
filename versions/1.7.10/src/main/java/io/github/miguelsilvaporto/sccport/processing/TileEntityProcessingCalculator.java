@@ -1,0 +1,700 @@
+/*
+ * Tile entity of the Processing Calculator, adapted from Super Cool Calculator 1.7.3 (MIT,
+ * XxRonaldxX), network/ProcessingCalculatorBlockEntity.java and
+ * network/CustomProcessingCalculatorBlockEntity.java.
+ * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
+ */
+package io.github.miguelsilvaporto.sccport.processing;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockChest;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.InventoryLargeChest;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
+import net.minecraftforge.common.util.ForgeDirection;
+
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
+
+/**
+ * One Processing Calculator block. It keeps the six-tier recipe book (all 30 slots persisted so an
+ * upgrade reveals hidden recipes again) and every setting, detects the machine in front, and
+ * drives the world-free {@link ProcessingEngine} with items from the cable network. Nothing here
+ * loads a chunk or runs when the calculator is idle and has no active task.
+ */
+public class TileEntityProcessingCalculator extends TileEntity {
+
+    private static final int[][] HORIZONTAL = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+
+    private final RecipeBook book = new RecipeBook();
+    private final ProcessingSettings settings = new ProcessingSettings();
+    private final ItemStore networkStore = new NetworkStore();
+    private final ProcessingEngine engine = new ProcessingEngine(networkStore);
+
+    private SccTier tier = SccTier.BASIC;
+    private int syncRevision;
+    private int engineCooldown;
+    private int activeSlot = -1;
+    private long lastRunsDone = -1L;
+    private ProcessingEngine.Status lastStatus = ProcessingEngine.Status.IDLE;
+    private boolean worked;
+    private boolean externalActive;
+    private String externalStatus = "";
+    private String externalMessage = "";
+    private long externalDelivered;
+    private long externalTarget;
+    private long externalRunsDone;
+    private long externalRunsPlanned;
+
+    public TileEntityProcessingCalculator() {
+        this(SccTier.BASIC);
+    }
+
+    public TileEntityProcessingCalculator(SccTier tier) {
+        this.tier = tier == null ? SccTier.BASIC : tier;
+    }
+
+    public SccTier tier() {
+        return tier;
+    }
+
+    public void setTier(SccTier value) {
+        if (value != null) {
+            tier = value;
+        }
+    }
+
+    public RecipeBook recipeBook() {
+        return book;
+    }
+
+    public ProcessingSettings settings() {
+        return settings;
+    }
+
+    public ProcessingEngine engine() {
+        return engine;
+    }
+
+    public int activeSlot() {
+        return activeSlot;
+    }
+
+    public int syncRevision() {
+        return syncRevision;
+    }
+
+    public boolean isWorking() {
+        return engine.isActive() || externalActive;
+    }
+
+    public boolean hasExternalTask() {
+        return externalActive;
+    }
+
+    /** Progress of an asynchronous order job driving the machine in front of this block. */
+    public void setExternalTask(boolean working, String status, String message, long delivered, long target,
+        long runsDone, long runsPlanned) {
+        boolean changed = !externalActive || externalDelivered != delivered
+            || externalTarget != target
+            || externalRunsDone != runsDone
+            || externalRunsPlanned != runsPlanned
+            || !String.valueOf(status)
+                .equals(externalStatus)
+            || !String.valueOf(message)
+                .equals(externalMessage);
+        // Ownership stays true while an order job waits for a machine or works, so the window
+        // shows progress and its Cancel button remains usable.
+        externalActive = true;
+        externalStatus = status == null ? "" : status;
+        externalMessage = message == null ? "" : message;
+        externalDelivered = delivered;
+        externalTarget = target;
+        externalRunsDone = runsDone;
+        externalRunsPlanned = runsPlanned;
+        if (changed) {
+            syncRevision++;
+            markDirty();
+            if (working && !engine.isActive()) {
+                setBlockActive(true);
+            }
+        }
+    }
+
+    public void clearExternalTask() {
+        if (!externalActive && externalStatus.isEmpty() && externalMessage.isEmpty()) {
+            return;
+        }
+        externalActive = false;
+        externalStatus = "";
+        externalMessage = "";
+        externalDelivered = 0L;
+        externalTarget = 0L;
+        externalRunsDone = 0L;
+        externalRunsPlanned = 0L;
+        syncRevision++;
+        markDirty();
+        if (!engine.isActive()) {
+            setBlockActive(false);
+        }
+    }
+
+    /** True when at least one task ran since the last block-state reset. */
+    public boolean worked() {
+        return worked;
+    }
+
+    public int facing() {
+        if (worldObj == null) {
+            return ForgeDirection.NORTH.ordinal();
+        }
+        return BlockProcessingCalculator.facingOf(worldObj.getBlockMetadata(xCoord, yCoord, zCoord));
+    }
+
+    public int targetX() {
+        ForgeDirection direction = ForgeDirection.getOrientation(facing());
+        return xCoord + direction.offsetX;
+    }
+
+    public int targetY() {
+        ForgeDirection direction = ForgeDirection.getOrientation(facing());
+        return yCoord + direction.offsetY;
+    }
+
+    public int targetZ() {
+        ForgeDirection direction = ForgeDirection.getOrientation(facing());
+        return zCoord + direction.offsetZ;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Machine in front and network storage
+    // ---------------------------------------------------------------------------------------------
+
+    private final class NetworkStore implements ItemStore {
+
+        private NetworkView view() {
+            if (worldObj == null || worldObj.isRemote) {
+                return null;
+            }
+            try {
+                return NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+
+        @Override
+        public Map<ItemKey, Long> list() {
+            NetworkView current = view();
+            return current == null ? Collections.<ItemKey, Long>emptyMap() : current.list();
+        }
+
+        @Override
+        public long count(ItemKey key) {
+            NetworkView current = view();
+            return current == null || key == null ? 0L : current.count(key);
+        }
+
+        @Override
+        public ItemStack insert(ItemStack input, boolean simulate) {
+            NetworkView current = view();
+            return current == null ? input : current.insert(input, simulate);
+        }
+
+        @Override
+        public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+            NetworkView current = view();
+            return current == null ? null : current.extract(key, amount, simulate);
+        }
+    }
+
+    public String targetBlockName() {
+        if (worldObj == null) {
+            return "";
+        }
+        int tx = targetX();
+        int ty = targetY();
+        int tz = targetZ();
+        try {
+            if (!worldObj.blockExists(xCoord, yCoord, zCoord) || !worldObj.blockExists(tx, ty, tz)) {
+                return "";
+            }
+            Block block = worldObj.getBlock(tx, ty, tz);
+            if (block == null || block.getMaterial() == net.minecraft.block.material.Material.air) {
+                return "";
+            }
+            String name = Block.blockRegistry.getNameForObject(block);
+            return name == null ? "" : name;
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    /** Builds the adapter for the block in front, or null when there is no usable machine. */
+    public MachineTarget machineInFront() {
+        if (worldObj == null) {
+            return null;
+        }
+        int tx = targetX();
+        int ty = targetY();
+        int tz = targetZ();
+        if (!worldObj.blockExists(xCoord, yCoord, zCoord) || !worldObj.blockExists(tx, ty, tz)) {
+            return null;
+        }
+        try {
+            Block block = worldObj.getBlock(tx, ty, tz);
+            if (block == null || block.getMaterial() == net.minecraft.block.material.Material.air) {
+                return null;
+            }
+            TileEntity tile = worldObj.getTileEntity(tx, ty, tz);
+            if (tile == null) {
+                return null;
+            }
+            String blockName = Block.blockRegistry.getNameForObject(block);
+            String id = "calculator:" + xCoord + "," + yCoord + "," + zCoord + ":" + blockName;
+            if (tile instanceof TileEntityChest && block instanceof BlockChest) {
+                IInventory inventory = chestContainer(tx, ty, tz, (TileEntityChest) tile, (BlockChest) block);
+                int size = inventory.getSizeInventory();
+                if (size < 2) {
+                    return null;
+                }
+                int[] inputs = new int[size - 1];
+                for (int i = 0; i < inputs.length; i++) {
+                    inputs[i] = i;
+                }
+                String type = blockName == null || blockName.isEmpty() ? TaughtRecipe.ANY_MACHINE : blockName;
+                return new InventoryMachineTarget(
+                    tile,
+                    id,
+                    type,
+                    inventory,
+                    inputs,
+                    new int[0],
+                    new int[] { size - 1 });
+            }
+            return MachineTargets.wrap(tile, id, blockName);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private IInventory chestContainer(int tx, int ty, int tz, TileEntityChest chest, BlockChest block) {
+        int type = block.field_149956_a;
+        for (int[] offset : HORIZONTAL) {
+            int nx = tx + offset[0];
+            int nz = tz + offset[1];
+            if (!worldObj.blockExists(nx, ty, nz)) {
+                continue;
+            }
+            Block neighbour = worldObj.getBlock(nx, ty, nz);
+            if (!(neighbour instanceof BlockChest) || ((BlockChest) neighbour).field_149956_a != type) {
+                continue;
+            }
+            TileEntity otherTile = worldObj.getTileEntity(nx, ty, nz);
+            if (!(otherTile instanceof TileEntityChest) || otherTile == chest) {
+                continue;
+            }
+            TileEntityChest other = (TileEntityChest) otherTile;
+            boolean otherFirst = offset[0] + offset[1] < 0;
+            TileEntityChest first = otherFirst ? other : chest;
+            TileEntityChest second = otherFirst ? chest : other;
+            return new InventoryLargeChest("container.chestDouble", first, second);
+        }
+        return chest;
+    }
+
+    private List<MachineTarget> machinesForFront() {
+        MachineTarget target = machineInFront();
+        if (target == null) {
+            return Collections.emptyList();
+        }
+        List<MachineTarget> list = new ArrayList<MachineTarget>(1);
+        list.add(target);
+        return list;
+    }
+
+    public String targetMachineType() {
+        MachineTarget target = machineInFront();
+        if (target == null) {
+            return "";
+        }
+        try {
+            String type = target.machineType();
+            return type == null ? "" : type;
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Task control
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Starts the recipe in {@code slot} for {@code amount} net items (amount &lt;= 0 uses the batch
+     * setting). Returns true only when the engine accepted the recipe.
+     */
+    public boolean startRecipe(int slot, long amount) {
+        if (engine.isActive() || externalActive) {
+            return false;
+        }
+        TaughtRecipe recipe = book.get(slot);
+        if (recipe == null || slot >= RecipeBook.slotsFor(tier)) {
+            return false;
+        }
+        if (amount <= 0L) {
+            amount = Math.max(1, settings.batchMultiplier());
+        }
+        engine.reset();
+        activeSlot = slot;
+        boolean started = engine.start(recipe, amount);
+        engineCooldown = 0;
+        worked = started || engine.status() != ProcessingEngine.Status.IDLE;
+        if (started) {
+            setBlockActive(true);
+        }
+        syncRevision++;
+        markDirty();
+        return started;
+    }
+
+    public boolean cancelTask() {
+        boolean changed = engine.cancel();
+        if (changed) {
+            syncRevision++;
+            wake();
+            markDirty();
+        }
+        return changed;
+    }
+
+    public boolean forgetRecipe(int slot) {
+        if (!book.remove(tier, slot)) {
+            return false;
+        }
+        if (activeSlot == slot && !engine.isActive()) {
+            activeSlot = -1;
+        }
+        syncRevision++;
+        wake();
+        markDirty();
+        return true;
+    }
+
+    public void markRecipesChanged() {
+        syncRevision++;
+        wake();
+        markDirty();
+    }
+
+    public void markSettingsChanged() {
+        syncRevision++;
+        wake();
+        markDirty();
+    }
+
+    public void wake() {
+        engineCooldown = 0;
+    }
+
+    private void setBlockActive(boolean active) {
+        if (worldObj != null && !worldObj.isRemote) {
+            BlockProcessingCalculator.setActive(worldObj, xCoord, yCoord, zCoord, active);
+        }
+    }
+
+    private int cooldownTicks() {
+        if (engine.status() == ProcessingEngine.Status.WAITING_OUTPUT) {
+            return 1;
+        }
+        int ticks = tier.ticksPerOperation();
+        return Math.max(1, (ticks + 5) / 10);
+    }
+
+    @Override
+    public void updateEntity() {
+        if (worldObj == null || worldObj.isRemote) {
+            return;
+        }
+        Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
+        if (!(block instanceof BlockProcessingCalculator)) {
+            return;
+        }
+        SccTier blockTier = ((BlockProcessingCalculator) block).tier();
+        if (blockTier != null && blockTier != tier) {
+            setTier(blockTier);
+        }
+        if (!engine.isActive()) {
+            return;
+        }
+        if (engineCooldown > 0) {
+            engineCooldown--;
+            return;
+        }
+        engineCooldown = Math.max(0, cooldownTicks() - 1);
+        try {
+            engine.tick(machinesForFront());
+        } catch (Throwable ignored) {
+            // a foreign machine must never stop the server tick
+        }
+        boolean progressChanged = engine.runsDone() != lastRunsDone || engine.status() != lastStatus;
+        lastRunsDone = engine.runsDone();
+        lastStatus = engine.status();
+        if (!engine.isActive()) {
+            worked = true;
+            setBlockActive(false);
+            syncRevision++;
+            markDirty();
+            // make sure the finished/cancelled block state keeps its active flag correct
+            syncActiveState();
+        } else {
+            setBlockActive(true);
+            if (progressChanged) {
+                syncRevision++;
+                markDirty();
+            }
+        }
+    }
+
+    private void syncActiveState() {
+        if (worldObj != null && !worldObj.isRemote) {
+            Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
+            if (block instanceof BlockProcessingCalculator) {
+                BlockProcessingCalculator.setActive(worldObj, xCoord, yCoord, zCoord, engine.isActive());
+                worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+            }
+        }
+    }
+
+    /** Called by the block before it is removed: cancel and return what can be returned now. */
+    public void onBroken() {
+        if (!engine.isActive()) {
+            return;
+        }
+        engine.cancel();
+        List<MachineTarget> machines = machinesForFront();
+        for (int i = 0; i < 64 && engine.isActive(); i++) {
+            try {
+                engine.tick(machines);
+            } catch (Throwable ignored) {
+                break;
+            }
+        }
+        if (engine.pendingReturns()) {
+            engine.flushPending();
+        }
+        if (engine.pendingReturns() && worldObj != null && !worldObj.isRemote) {
+            Map<ItemKey, Long> remaining = engine.pendingItems();
+            for (Map.Entry<ItemKey, Long> entry : remaining.entrySet()) {
+                long count = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
+                while (count > 0L) {
+                    int chunk = (int) Math.min(64L, count);
+                    ItemStack stack = entry.getKey()
+                        .toStack(chunk);
+                    worldObj.spawnEntityInWorld(
+                        new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack));
+                    count -= chunk;
+                }
+            }
+            engine.clearPendingReturns();
+        }
+        syncRevision++;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // NBT and window sync
+    // ---------------------------------------------------------------------------------------------
+
+    /** Writes settings and all 30 recipe slots; used for tile NBT, item drops and upgrades. */
+    public NBTTagCompound captureState() {
+        NBTTagCompound tag = new NBTTagCompound();
+        NBTTagCompound settingsTag = new NBTTagCompound();
+        settings.writeToNBT(settingsTag);
+        tag.setTag("settings", settingsTag);
+        book.writeToNBT(tag);
+        tag.setInteger("activeSlot", activeSlot);
+        return tag;
+    }
+
+    /** Reads settings and recipes from a captured state (tile NBT or item stack). */
+    public void applyState(NBTTagCompound tag) {
+        if (tag == null) {
+            settings.reset();
+            book.clear();
+            activeSlot = -1;
+            return;
+        }
+        if (tag.hasKey("settings", 10)) {
+            settings.readFromNBT(tag.getCompoundTag("settings"));
+        } else {
+            settings.readFromNBT(null);
+        }
+        if (tag.hasKey("recipes", 9)) {
+            book.readFromNBT(tag);
+        } else {
+            book.clear();
+        }
+        activeSlot = tag.hasKey("activeSlot") ? tag.getInteger("activeSlot") : -1;
+        syncRevision++;
+        markDirty();
+    }
+
+    public void readSettingsFromStack(ItemStack stack) {
+        applyState(stack == null || !stack.hasTagCompound() ? null : stack.getTagCompound());
+    }
+
+    @Override
+    public void writeToNBT(NBTTagCompound tag) {
+        super.writeToNBT(tag);
+        NBTTagCompound state = captureState();
+        tag.setTag("settings", state.getCompoundTag("settings"));
+        if (state.hasKey("recipes", 9)) {
+            tag.setTag("recipes", state.getTag("recipes"));
+        }
+        tag.setInteger("activeSlot", activeSlot);
+        if (engine.isActive() || engine.recipe() != null) {
+            tag.setTag("engine", engine.writeToNBT());
+        }
+    }
+
+    @Override
+    public void readFromNBT(NBTTagCompound tag) {
+        super.readFromNBT(tag);
+        applyState(tag);
+        if (tag != null && tag.hasKey("engine", 10)) {
+            engine.readFromNBT(tag.getCompoundTag("engine"));
+            if (engine.isActive()) {
+                worked = true;
+            }
+            syncRevision++;
+        }
+    }
+
+    /** Server-to-window snapshot: settings, tier, machine, visible recipes and task progress. */
+    public NBTTagCompound syncTag() {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setString("tier", tier.id());
+        tag.setInteger("facing", facing());
+        tag.setString("targetBlock", targetBlockName());
+        String machineType = targetMachineType();
+        tag.setString("machineType", machineType == null ? "" : machineType);
+        NBTTagCompound settingsTag = new NBTTagCompound();
+        settings.writeToNBT(settingsTag);
+        tag.setTag("settings", settingsTag);
+        // Visible recipes only: a lower tier never shows recipes it cannot use.
+        int limit = RecipeBook.slotsFor(tier);
+        RecipeBook visible = new RecipeBook();
+        for (int slot = 0; slot < limit; slot++) {
+            TaughtRecipe recipe = book.get(slot);
+            if (recipe != null) {
+                visible.set(SccTier.SINGULARITY, slot, recipe);
+            }
+        }
+        NBTTagCompound visibleTag = new NBTTagCompound();
+        visible.writeToNBT(visibleTag);
+        tag.setTag("recipes", visibleTag.getTagList("recipes", 10));
+        boolean external = externalActive && !engine.isActive();
+        tag.setInteger("activeSlot", external ? -1 : activeSlot);
+        tag.setBoolean("working", isWorking());
+        if (external) {
+            tag.setString("status", externalStatus);
+            tag.setString("message", externalMessage);
+            tag.setLong("target", externalTarget);
+            tag.setLong("delivered", externalDelivered);
+            tag.setLong("runsPlanned", externalRunsPlanned);
+            tag.setLong("runsDone", externalRunsDone);
+            tag.setString("recipeId", "");
+            tag.setString("problemItem", "");
+        } else {
+            tag.setString(
+                "status",
+                engine.status()
+                    .name());
+            String message = engine.message();
+            tag.setString("message", message == null ? "" : message);
+            tag.setString(
+                "problemItem",
+                engine.problemItem() == null ? ""
+                    : engine.problemItem()
+                        .toString());
+            tag.setLong("target", engine.targetAmount());
+            tag.setLong("delivered", engine.delivered());
+            tag.setLong("runsPlanned", engine.runsPlanned());
+            tag.setLong("runsDone", engine.runsDone());
+            tag.setString(
+                "recipeId",
+                engine.recipe() == null ? ""
+                    : engine.recipe()
+                        .id());
+        }
+        tag.setInteger("revision", syncRevision);
+        return tag;
+    }
+
+    @Override
+    public net.minecraft.network.Packet getDescriptionPacket() {
+        NBTTagCompound tag = new NBTTagCompound();
+        writeToNBT(tag);
+        tag.setInteger("syncRevision", syncRevision);
+        return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, tag);
+    }
+
+    @Override
+    public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity pkt) {
+        if (pkt == null) {
+            return;
+        }
+        NBTTagCompound tag = pkt.func_148857_g();
+        if (tag != null) {
+            readFromNBT(tag);
+            if (worldObj != null && worldObj.isRemote) {
+                worldObj.markBlockRangeForRenderUpdate(
+                    xCoord - 1,
+                    yCoord - 1,
+                    zCoord - 1,
+                    xCoord + 1,
+                    yCoord + 1,
+                    zCoord + 1);
+            }
+        }
+    }
+
+    @Override
+    public void validate() {
+        super.validate();
+        if (worldObj == null) {
+            return;
+        }
+        Block block = worldObj.getBlock(xCoord, yCoord, zCoord);
+        if (block instanceof BlockProcessingCalculator) {
+            setTier(((BlockProcessingCalculator) block).tier());
+            if (!worldObj.isRemote && worldObj.blockExists(xCoord, yCoord, zCoord)) {
+                NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
+            }
+        }
+    }
+
+    @Override
+    public void invalidate() {
+        super.invalidate();
+        if (worldObj != null && !worldObj.isRemote) {
+            NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
+        }
+    }
+}

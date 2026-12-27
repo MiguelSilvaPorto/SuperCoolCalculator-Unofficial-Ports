@@ -37,10 +37,10 @@ public final class DistributorClassifier {
         "justdirethings", "ftbstuffnthings", "machineenergystorage", "energystoragecomponent", "tileentitymachine" };
 
     private static final String[] STORAGE_WORDS = { "battery", "batteries", "batterybox", "batterybuffer", "cell",
-        "powercell", "energycell", "capacitor", "capacitorbank", "capbank", "accumulator", "energycube",
-        "energy_cube", "induction", "flux_storage", "fluxstorage", "energystorage", "energy_storage",
-        "powerstorage", "power_storage", "energycore", "energy_core", "energypylon", "energy_pylon", "powerbank",
-        "power_bank", "energybank", "energy_bank", "lapotronic", "supercapacitor" };
+        "powercell", "energycell", "capacitor", "capacitorbank", "capbank", "accumulator", "energycube", "energy_cube",
+        "induction", "flux_storage", "fluxstorage", "energystorage", "energy_storage", "powerstorage", "power_storage",
+        "energycore", "energy_core", "energypylon", "energy_pylon", "powerbank", "power_bank", "energybank",
+        "energy_bank", "lapotronic", "supercapacitor" };
 
     private DistributorClassifier() {}
 

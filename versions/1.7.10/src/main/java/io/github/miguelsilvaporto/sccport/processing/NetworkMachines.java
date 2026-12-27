@@ -1,0 +1,154 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Scans a cable network for Processing Calculators, their machines, taught recipes and tools
+ * already held by machines (rule 6 / report 422).
+ */
+package io.github.miguelsilvaporto.sccport.processing;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+
+/** Available machines of one network and the recipes/tools they provide. */
+public final class NetworkMachines {
+
+    public static final class Position {
+
+        public final int x;
+        public final int y;
+        public final int z;
+
+        Position(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+    }
+
+    public static final class Info {
+
+        private final List<Position> calculators = new ArrayList<Position>();
+        private final Set<String> machineTypes = new LinkedHashSet<String>();
+        private final Set<ItemKey> heldTools = new LinkedHashSet<ItemKey>();
+        private final List<TaughtRecipe> taught = new ArrayList<TaughtRecipe>();
+
+        public List<Position> calculators() {
+            return Collections.unmodifiableList(calculators);
+        }
+
+        public Set<String> machineTypes() {
+            return Collections.unmodifiableSet(machineTypes);
+        }
+
+        public Set<ItemKey> heldTools() {
+            return Collections.unmodifiableSet(heldTools);
+        }
+
+        public List<TaughtRecipe> taught() {
+            return Collections.unmodifiableList(taught);
+        }
+
+        public RecipeSource source(RecipeSource base) {
+            List<TaughtRecipe> all = new ArrayList<TaughtRecipe>(taught);
+            if (machineTypes.contains(FurnaceMachineTarget.TYPE)) {
+                all.addAll(MachineRecipeSource.furnaceRecipes());
+            }
+            Set<String> greg = new LinkedHashSet<String>();
+            for (String type : machineTypes) {
+                if (type != null && type.startsWith("gregtech:")) {
+                    greg.add(type);
+                }
+            }
+            if (!greg.isEmpty()) {
+                all.addAll(MachineRecipeSource.gregTechRecipes(greg));
+            }
+            return new MachineRecipeSource(base, all);
+        }
+    }
+
+    private NetworkMachines() {}
+
+    /**
+     * Only the calculators and their front machines, without copying taught recipes; used on
+     * active order ticks.
+     */
+    public static List<ProcessingOrderHost.MachineSlot> machineSlots(World world, NetworkView view) {
+        if (world == null || view == null) {
+            return Collections.emptyList();
+        }
+        List<ProcessingOrderHost.MachineSlot> slots = new ArrayList<ProcessingOrderHost.MachineSlot>();
+        for (NetworkView.Site site : view.sites()) {
+            try {
+                if (!world.blockExists(site.x(), site.y(), site.z())) {
+                    continue;
+                }
+                TileEntity tile = world.getTileEntity(site.x(), site.y(), site.z());
+                if (!(tile instanceof TileEntityProcessingCalculator)) {
+                    continue;
+                }
+                MachineTarget target = ((TileEntityProcessingCalculator) tile).machineInFront();
+                if (target != null) {
+                    slots.add(new ProcessingOrderHost.MachineSlot(site.x(), site.y(), site.z(), target));
+                }
+            } catch (Throwable ignored) {
+                // foreign tile
+            }
+        }
+        return slots;
+    }
+
+    public static Info scan(World world, NetworkView view) {
+        Info info = new Info();
+        if (world == null || view == null) {
+            return info;
+        }
+        for (NetworkView.Site site : view.sites()) {
+            try {
+                if (!world.blockExists(site.x(), site.y(), site.z())) {
+                    continue;
+                }
+                TileEntity tile = world.getTileEntity(site.x(), site.y(), site.z());
+                if (!(tile instanceof TileEntityProcessingCalculator)) {
+                    continue;
+                }
+                TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;
+                info.calculators.add(new Position(site.x(), site.y(), site.z()));
+                for (TaughtRecipe recipe : calculator.recipeBook()
+                    .all(calculator.tier())) {
+                    if (recipe != null) {
+                        info.taught.add(recipe);
+                    }
+                }
+                MachineTarget target = calculator.machineInFront();
+                if (target != null) {
+                    try {
+                        if (target.available()) {
+                            String type = target.machineType();
+                            if (type != null && !type.isEmpty()) {
+                                info.machineTypes.add(type);
+                            }
+                            List<ItemKey> tools = target.heldTools();
+                            if (tools != null) {
+                                info.heldTools.addAll(tools);
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                        // foreign machine adapter must never break the scan
+                    }
+                }
+            } catch (Throwable ignored) {
+                // foreign tile must never break the scan
+            }
+        }
+        return info;
+    }
+}

@@ -67,4 +67,13 @@ public interface MachineTarget {
 
     /** Releases the reservation if held by {@code owner}. */
     void release(Object owner);
+
+    /**
+     * Whether items still visible on an unavailable target may be taken back. Real tile
+     * entities that were removed already dropped their contents, so taking them again would
+     * duplicate items; invented/world-free targets admit salvage (report 182 / rule 4).
+     */
+    default boolean salvageAfterGone() {
+        return true;
+    }
 }

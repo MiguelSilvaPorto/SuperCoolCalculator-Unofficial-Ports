@@ -50,7 +50,8 @@ public final class SccRecipes {
         HOPPER("hopper"),
         ENDER_PEARL("ender_pearl"),
         ENDER_EYE("ender_eye"),
-        NETHER_STAR("nether_star");
+        NETHER_STAR("nether_star"),
+        COMPARATOR("comparator");
 
         private final String id;
 
@@ -80,6 +81,8 @@ public final class SccRecipes {
                     return Items.ender_eye;
                 case NETHER_STAR:
                     return Items.nether_star;
+                case COMPARATOR:
+                    return Items.comparator;
                 default:
                     throw new IllegalStateException("unknown vanilla ingredient " + this);
             }
@@ -260,6 +263,16 @@ public final class SccRecipes {
      */
     public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
         Item transferCalculatorItem) {
+        return definitions(cableItem, connectorItem, terminalItem, transferCalculatorItem, null);
+    }
+
+    /**
+     * Like the four-item overload, with the Processing Calculator recipe
+     * {@code IRI / RCR / III} (iron ingot, redstone, comparator) from SCC 1.7.3
+     * {@code processing_calculator.json} when {@code processingCalculatorItem} is given.
+     */
+    public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem, Item processingCalculatorItem) {
         if (cableItem == null || connectorItem == null) {
             throw new IllegalArgumentException("cable and connector items are required");
         }
@@ -369,6 +382,19 @@ public final class SccRecipes {
                     transferKey));
         }
 
+        if (processingCalculatorItem != null) {
+            Map<Character, Ingredient> processingKey = new LinkedHashMap<Character, Ingredient>();
+            processingKey.put('I', Ingredient.vanilla(Vanilla.IRON_INGOT));
+            processingKey.put('R', Ingredient.vanilla(Vanilla.REDSTONE));
+            processingKey.put('C', Ingredient.vanilla(Vanilla.COMPARATOR));
+            list.add(
+                shaped(
+                    "processing_calculator",
+                    new ItemStack(processingCalculatorItem, 1),
+                    Arrays.asList("IRI", "RCR", "III"),
+                    processingKey));
+        }
+
         return Collections.unmodifiableList(list);
     }
 
@@ -428,7 +454,18 @@ public final class SccRecipes {
     /** Registers the table recipes, including the Transfer Calculator when both items are given. */
     public static void register(Configuration config, Item cableItem, Item connectorItem, Item terminalItem,
         Item transferCalculatorItem) {
-        List<Definition> all = definitions(cableItem, connectorItem, terminalItem, transferCalculatorItem);
+        register(config, cableItem, connectorItem, terminalItem, transferCalculatorItem, null);
+    }
+
+    /** Registers the table recipes, including the Processing Calculator when its item is given. */
+    public static void register(Configuration config, Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem, Item processingCalculatorItem) {
+        List<Definition> all = definitions(
+            cableItem,
+            connectorItem,
+            terminalItem,
+            transferCalculatorItem,
+            processingCalculatorItem);
         for (Definition definition : enabled(config, all)) {
             registerDefinition(definition);
         }

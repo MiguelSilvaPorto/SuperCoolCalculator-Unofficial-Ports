@@ -145,8 +145,7 @@ public final class DistributorEngine {
             }
             DistributorClassifier.Kind kind = DistributorClassifier.classify(endpoint, policy);
             EnergyPolicy.FeedMode mode = policy.feedMode(endpoint.blockKey, endpoint.typeKey);
-            boolean forcedFeed = kind != DistributorClassifier.Kind.NEVER
-                && kind != DistributorClassifier.Kind.IGNORED
+            boolean forcedFeed = kind != DistributorClassifier.Kind.NEVER && kind != DistributorClassifier.Kind.IGNORED
                 && endpoint.info.canReceive
                 && (endpoint.linked || mode == EnergyPolicy.FeedMode.ALWAYS);
             boolean source = false;

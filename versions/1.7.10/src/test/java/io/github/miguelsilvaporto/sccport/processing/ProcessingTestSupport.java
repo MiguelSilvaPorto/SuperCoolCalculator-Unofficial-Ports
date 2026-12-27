@@ -240,8 +240,11 @@ final class ProcessingTestSupport {
             events.add("machine:finish");
             for (Map.Entry<ItemKey, Long> entry : activeRecipe.consumedPerRun()
                 .entrySet()) {
-                remove(inputs, entry.getKey(), entry.getValue()
-                    .intValue());
+                remove(
+                    inputs,
+                    entry.getKey(),
+                    entry.getValue()
+                        .intValue());
             }
             add(outputs, activeRecipe.output(), activeRecipe.outputCount());
             if (extraOutputKey != null && extraOutputCount > 0) {

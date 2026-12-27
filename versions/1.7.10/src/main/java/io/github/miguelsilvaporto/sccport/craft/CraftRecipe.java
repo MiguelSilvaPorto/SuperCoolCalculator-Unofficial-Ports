@@ -13,18 +13,29 @@ import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
-/** Immutable crafting table recipe: one output count, ingredient slots and leftovers. */
+/**
+ * Immutable recipe: one output count, ingredient slots and leftovers. A recipe is either a
+ * crafting-table recipe or a machine recipe ({@code machineType}, plus kept tools that are
+ * never consumed). Adapted from SCC 1.7.3 {@code CustomRecipe}/{@code CraftStep}.
+ */
 public final class CraftRecipe {
 
     private final ItemStack output;
     private final List<Ingredient> ingredients;
+    private final List<Ingredient> tools;
     private final List<ItemStack> leftovers;
+    private final String machineType;
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients) {
-        this(output, ingredients, null);
+        this(output, ingredients, null, null, null);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers) {
+        this(output, ingredients, storedLeftovers, null, null);
+    }
+
+    private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
+        String machineType, List<Ingredient> tools) {
         if (!ToolLogic.isValid(output)) {
             throw new IllegalArgumentException("recipe output must be a non-empty item stack");
         }
@@ -38,8 +49,20 @@ public final class CraftRecipe {
             }
             ingredientCopies.add(ingredient);
         }
+        List<Ingredient> toolCopies = new ArrayList<Ingredient>();
+        if (tools != null) {
+            for (Ingredient tool : tools) {
+                if (tool == null) {
+                    throw new IllegalArgumentException("recipe tool must not be null");
+                }
+                toolCopies.add(tool);
+            }
+        }
         this.output = output.copy();
         this.ingredients = Collections.unmodifiableList(ingredientCopies);
+        this.tools = Collections.unmodifiableList(toolCopies);
+        this.machineType = machineType == null || machineType.trim()
+            .isEmpty() ? null : machineType.trim();
         if (storedLeftovers == null) {
             this.leftovers = Collections.unmodifiableList(findLeftovers(ingredientCopies));
         } else {
@@ -65,6 +88,16 @@ public final class CraftRecipe {
 
     public static CraftRecipe of(ItemStack output, List<Ingredient> ingredients) {
         return new CraftRecipe(output, ingredients);
+    }
+
+    /** Machine recipe (furnace, Inscriber, GT or taught machine) with kept tools. */
+    public static CraftRecipe machine(ItemStack output, String machineType, List<Ingredient> tools,
+        List<Ingredient> ingredients) {
+        if (machineType == null || machineType.trim()
+            .isEmpty()) {
+            throw new IllegalArgumentException("machine type");
+        }
+        return new CraftRecipe(output, ingredients, null, machineType, tools);
     }
 
     private static List<ItemStack> findLeftovers(List<Ingredient> ingredients) {
@@ -126,6 +159,48 @@ public final class CraftRecipe {
 
     public List<Ingredient> getIngredients() {
         return ingredients;
+    }
+
+    /** Machine type of a machine recipe ({@link #isMachineRecipe()}); null for table recipes. */
+    public String getMachineType() {
+        return machineType;
+    }
+
+    public boolean isMachineRecipe() {
+        return machineType != null;
+    }
+
+    /** Tools kept by the machine: required once, never consumed, not counted as ingredients. */
+    public List<Ingredient> getTools() {
+        return tools;
+    }
+
+    /** True when one of the consumed ingredients is the output item itself (rule 7). */
+    public boolean isSelfConsuming() {
+        return selfConsumedPerRun() > 0L;
+    }
+
+    /** Number of own-output items consumed per run (each matching ingredient slot is one). */
+    public long selfConsumedPerRun() {
+        ItemKey key = ItemKey.of(output);
+        if (key == null) {
+            return 0L;
+        }
+        long count = 0L;
+        for (Ingredient ingredient : ingredients) {
+            for (ItemStack accepted : ingredient.getAccepted()) {
+                if (key.equals(ItemKey.of(accepted))) {
+                    count++;
+                    break;
+                }
+            }
+        }
+        return count;
+    }
+
+    /** New items per run after feeding own output back in; normal recipes gain the full output. */
+    public long netGainPerRun() {
+        return (long) output.stackSize - selfConsumedPerRun();
     }
 
     /** Returns copies of the static non-tool leftovers, such as empty buckets, one per craft. */

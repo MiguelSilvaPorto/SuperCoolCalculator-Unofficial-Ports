@@ -123,6 +123,18 @@ public class InventoryMachineTarget implements MachineTarget {
     }
 
     @Override
+    public boolean salvageAfterGone() {
+        if (host instanceof TileEntity) {
+            try {
+                return !((TileEntity) host).isInvalid();
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
     public boolean busy() {
         if (busyCheck != null) {
             try {

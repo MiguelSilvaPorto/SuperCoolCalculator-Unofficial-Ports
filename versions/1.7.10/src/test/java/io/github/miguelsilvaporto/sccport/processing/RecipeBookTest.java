@@ -24,12 +24,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 class RecipeBookTest {
 
     private static TaughtRecipe recipe(Item out, Item in) {
-        return new TaughtRecipe(
-            "r",
-            "test:machine",
-            key(out),
-            1,
-            Arrays.asList(RecipeIngredient.of(stack(in, 1), 1)));
+        return new TaughtRecipe("r", "test:machine", key(out), 1, Arrays.asList(RecipeIngredient.of(stack(in, 1), 1)));
     }
 
     @Test
@@ -85,9 +80,7 @@ class RecipeBookTest {
             "minecraft:furnace",
             key(out),
             2,
-            Arrays.asList(
-                new RecipeIngredient(ItemKey.of(taggedIn), 3, false),
-                RecipeIngredient.tool(key(press))));
+            Arrays.asList(new RecipeIngredient(ItemKey.of(taggedIn), 3, false), RecipeIngredient.tool(key(press))));
         RecipeBook book = new RecipeBook();
         assertTrue(book.set(SccTier.BASIC, 2, recipe));
         NBTTagCompound tag = new NBTTagCompound();
@@ -101,26 +94,38 @@ class RecipeBookTest {
         assertEquals("minecraft:furnace", got.machineType());
         assertEquals(key(out), got.output());
         assertEquals(2, got.outputCount());
-        assertEquals(2, got.ingredients()
-            .size());
-        assertEquals(ItemKey.of(taggedIn), got.ingredients()
-            .get(0)
-            .item());
-        assertEquals(3, got.ingredients()
-            .get(0)
-            .count());
-        assertFalse(got.ingredients()
-            .get(0)
-            .isTool());
-        assertEquals(key(press), got.ingredients()
-            .get(1)
-            .item());
-        assertTrue(got.ingredients()
-            .get(1)
-            .isTool());
-        assertEquals(1, got.ingredients()
-            .get(1)
-            .count());
+        assertEquals(
+            2,
+            got.ingredients()
+                .size());
+        assertEquals(
+            ItemKey.of(taggedIn),
+            got.ingredients()
+                .get(0)
+                .item());
+        assertEquals(
+            3,
+            got.ingredients()
+                .get(0)
+                .count());
+        assertFalse(
+            got.ingredients()
+                .get(0)
+                .isTool());
+        assertEquals(
+            key(press),
+            got.ingredients()
+                .get(1)
+                .item());
+        assertTrue(
+            got.ingredients()
+                .get(1)
+                .isTool());
+        assertEquals(
+            1,
+            got.ingredients()
+                .get(1)
+                .count());
 
         // Damaged input slots are skipped without losing valid recipes.
         NBTTagCompound broken = new NBTTagCompound();
@@ -165,17 +170,28 @@ class RecipeBookTest {
         assertTrue(book.set(SccTier.BASIC, 1, any));
         assertTrue(book.set(SccTier.BASIC, 2, otherOut));
 
-        assertEquals(2, book.recipesFor(SccTier.BASIC, "minecraft:furnace", key(out))
-            .size());
-        assertEquals(1, book.recipesFor(SccTier.BASIC, "gregtech:extruder", key(out))
-            .size());
-        assertEquals(1, book.recipesFor(SccTier.BASIC, "minecraft:furnace", key(other))
-            .size());
-        assertEquals(0, book.recipesFor(SccTier.BASIC, "gregtech:extruder", key(other))
-            .size());
-        assertTrue(book.recipesFor(SccTier.RED_DWARF, "minecraft:furnace", key(out))
-            .contains(specific));
-        assertEquals(3, book.recipesFor(SccTier.RED_DWARF, null, null)
-            .size());
+        assertEquals(
+            2,
+            book.recipesFor(SccTier.BASIC, "minecraft:furnace", key(out))
+                .size());
+        assertEquals(
+            1,
+            book.recipesFor(SccTier.BASIC, "gregtech:extruder", key(out))
+                .size());
+        assertEquals(
+            1,
+            book.recipesFor(SccTier.BASIC, "minecraft:furnace", key(other))
+                .size());
+        assertEquals(
+            0,
+            book.recipesFor(SccTier.BASIC, "gregtech:extruder", key(other))
+                .size());
+        assertTrue(
+            book.recipesFor(SccTier.RED_DWARF, "minecraft:furnace", key(out))
+                .contains(specific));
+        assertEquals(
+            3,
+            book.recipesFor(SccTier.RED_DWARF, null, null)
+                .size());
     }
 }

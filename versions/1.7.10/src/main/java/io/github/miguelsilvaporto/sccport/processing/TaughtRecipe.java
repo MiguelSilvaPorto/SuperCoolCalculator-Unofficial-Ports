@@ -38,7 +38,8 @@ public final class TaughtRecipe {
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients) {
-        if (id == null || id.trim().isEmpty()) {
+        if (id == null || id.trim()
+            .isEmpty()) {
             id = "recipe";
         }
         if (output == null || output.getItem() == null) {
@@ -58,7 +59,8 @@ public final class TaughtRecipe {
             copy.add(ingredient);
         }
         this.id = id;
-        this.machineType = machineType == null || machineType.trim().isEmpty() ? ANY_MACHINE : machineType.trim();
+        this.machineType = machineType == null || machineType.trim()
+            .isEmpty() ? ANY_MACHINE : machineType.trim();
         this.ingredients = Collections.unmodifiableList(copy);
         this.output = output;
         this.outputCount = outputCount;
@@ -68,12 +70,7 @@ public final class TaughtRecipe {
         if (output == null || output.stackSize <= 0) {
             throw new IllegalArgumentException("recipe output");
         }
-        return new TaughtRecipe(
-            id,
-            machineType,
-            ItemKey.of(output),
-            output.stackSize,
-            ingredients);
+        return new TaughtRecipe(id, machineType, ItemKey.of(output), output.stackSize, ingredients);
     }
 
     public String id() {
@@ -129,8 +126,7 @@ public final class TaughtRecipe {
         if (key == null) {
             return 0L;
         }
-        Long value = consumedPerRun()
-            .get(key);
+        Long value = consumedPerRun().get(key);
         return value == null ? 0L : value.longValue();
     }
 

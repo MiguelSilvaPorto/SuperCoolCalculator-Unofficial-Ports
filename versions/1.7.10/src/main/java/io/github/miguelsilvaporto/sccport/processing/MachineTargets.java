@@ -71,14 +71,7 @@ public final class MachineTargets {
             }
             String type = blockName == null || blockName.trim()
                 .isEmpty() ? TaughtRecipe.ANY_MACHINE : blockName;
-            return new InventoryMachineTarget(
-                tile,
-                id,
-                type,
-                inventory,
-                inputs,
-                new int[0],
-                new int[] { size - 1 });
+            return new InventoryMachineTarget(tile, id, type, inventory, inputs, new int[0], new int[] { size - 1 });
         }
         return null;
     }

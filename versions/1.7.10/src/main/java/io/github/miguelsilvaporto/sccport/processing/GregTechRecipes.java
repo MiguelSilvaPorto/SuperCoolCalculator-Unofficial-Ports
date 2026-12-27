@@ -65,7 +65,8 @@ public final class GregTechRecipes {
         }
         if (name != null) {
             String lower = name.toLowerCase(Locale.ROOT);
-            if (lower.contains("shape") || lower.contains("mold") || lower.contains("mould")
+            if (lower.contains("shape") || lower.contains("mold")
+                || lower.contains("mould")
                 || lower.contains("cast")) {
                 return true;
             }
@@ -136,7 +137,8 @@ public final class GregTechRecipes {
             return null;
         }
         try {
-            if (boolField(recipe, "mFakeRecipe") || boolField(recipe, "mHidden") || !boolFieldDefaultTrue(recipe, "mEnabled")) {
+            if (boolField(recipe, "mFakeRecipe") || boolField(recipe, "mHidden")
+                || !boolFieldDefaultTrue(recipe, "mEnabled")) {
                 return null;
             }
             if (hasFluid(recipe, "mFluidInputs") || hasFluid(recipe, "mFluidOutputs")) {
@@ -207,7 +209,11 @@ public final class GregTechRecipes {
             if (!consumed || ingredients.isEmpty()) {
                 return null;
             }
-            String id = "gt:" + mapName + ":" + Integer.toHexString(System.identityHashCode(recipe)) + ":" + outputIndex;
+            String id = "gt:" + mapName
+                + ":"
+                + Integer.toHexString(System.identityHashCode(recipe))
+                + ":"
+                + outputIndex;
             return new TaughtRecipe(id, machineType, ItemKey.of(output), output.stackSize, ingredients);
         } catch (Throwable ignored) {
             return null;
@@ -242,8 +248,8 @@ public final class GregTechRecipes {
                 }
             } else if (value != null && !value.getClass()
                 .isArray()) {
-                return true;
-            }
+                    return true;
+                }
         }
         return false;
     }

@@ -17,8 +17,17 @@ public final class DistributorEndpoint {
             throw new IllegalArgumentException("endpoint");
         }
         this.endpoint = endpoint;
-        this.info = info == null ? new EnergyInfo("", "", endpoint.getClass()
-            .getName(), true, true, false, false, false, null) : info;
+        this.info = info == null ? new EnergyInfo(
+            "",
+            "",
+            endpoint.getClass()
+                .getName(),
+            true,
+            true,
+            false,
+            false,
+            false,
+            null) : info;
         this.blockKey = blockKey == null || blockKey.isEmpty() ? "block:" + endpoint.id() : blockKey;
         String type = typeKey;
         if (type == null || type.isEmpty()) {

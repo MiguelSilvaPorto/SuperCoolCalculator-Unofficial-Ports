@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -127,6 +129,7 @@ public final class ProcessingEngine {
     private String message = "";
     private ItemKey problemItem;
     private MachineTarget machine;
+    private String restoredMachineId = "";
     private boolean cancelRequested;
     private long runOutputTaken;
     private final Map<ItemKey, Long> pendingReturns = new LinkedHashMap<ItemKey, Long>();
@@ -218,6 +221,16 @@ public final class ProcessingEngine {
         return !pendingReturns.isEmpty();
     }
 
+    /** Copy of items waiting to go back to storage (used when a block drops them instead). */
+    public Map<ItemKey, Long> pendingItems() {
+        return new LinkedHashMap<ItemKey, Long>(pendingReturns);
+    }
+
+    /** Clears pending returns after the caller took responsibility for dropping them. */
+    public void clearPendingReturns() {
+        pendingReturns.clear();
+    }
+
     public int pendingReturnCount() {
         int count = 0;
         for (Long value : pendingReturns.values()) {
@@ -293,6 +306,7 @@ public final class ProcessingEngine {
         if (phase != Phase.IDLE) {
             return;
         }
+        restoredMachineId = "";
         if (machine != null) {
             releaseMachine();
         }
@@ -323,8 +337,30 @@ public final class ProcessingEngine {
             return;
         }
         List<MachineTarget> list = machines == null ? Collections.<MachineTarget>emptyList() : machines;
+        if (machine == null && !restoredMachineId.isEmpty()) {
+            MachineTarget rebound = null;
+            for (MachineTarget candidate : list) {
+                if (candidate != null && safeAvailable(candidate) && restoredMachineId.equals(safeId(candidate))) {
+                    rebound = candidate;
+                    break;
+                }
+            }
+            if (rebound != null) {
+                machine = rebound;
+                restoredMachineId = "";
+            } else if (phase != Phase.STOPPING && phase != Phase.PREPARE) {
+                restoredMachineId = "";
+                beginStop(Status.FAILED_MACHINE_GONE, "Machine is gone: " + recipe.machineType(), null);
+                tickStopping();
+                return;
+            } else if (phase == Phase.STOPPING) {
+                restoredMachineId = "";
+            }
+        }
         if (machine != null && !safeAvailable(machine)) {
-            salvage(machine);
+            if (safeSalvageAfterGone(machine)) {
+                salvage(machine);
+            }
             releaseMachine();
             beginStop(Status.FAILED_MACHINE_GONE, "Machine is gone: " + recipe.machineType(), null);
             tickStopping();
@@ -361,10 +397,7 @@ public final class ProcessingEngine {
                 machine = pick(list, tried, sawBusy);
                 if (machine == null) {
                     if (missingTool != null) {
-                        beginStop(
-                            Status.FAILED_NO_TOOL,
-                            "Missing tool: " + describe(missingTool),
-                            missingTool);
+                        beginStop(Status.FAILED_NO_TOOL, "Missing tool: " + describe(missingTool), missingTool);
                         tickStopping();
                     } else if (!tried.isEmpty()) {
                         status = Status.MACHINE_FULL;
@@ -428,7 +461,10 @@ public final class ProcessingEngine {
             }
             // STOPPED or unknown: clean up and fail clearly.
             releaseMachine();
-            beginStop(Status.FAILED, prep.message == null || prep.message.isEmpty() ? "Machine refused the recipe" : prep.message, prep.item);
+            beginStop(
+                Status.FAILED,
+                prep.message == null || prep.message.isEmpty() ? "Machine refused the recipe" : prep.message,
+                prep.item);
             tickStopping();
             return;
         }
@@ -480,11 +516,7 @@ public final class ProcessingEngine {
                 }
                 if (safeCountTool(target, key) > keep) {
                     // Old tool cannot be taken back, so a different tool must not go in yet (rule 2).
-                    return Prep.missing(
-                        PrepResult.MISSING_TOOL,
-                        key,
-                        1L,
-                        "Cannot take tool back: " + describe(key));
+                    return Prep.missing(PrepResult.MISSING_TOOL, key, 1L, "Cannot take tool back: " + describe(key));
                 }
             }
         }
@@ -526,7 +558,9 @@ public final class ProcessingEngine {
         Map<ItemKey, Long> inserted = new LinkedHashMap<ItemKey, Long>();
         for (Map.Entry<ItemKey, Long> entry : consumed.entrySet()) {
             ItemKey key = entry.getKey();
-            long needLong = entry.getValue() == null ? 0L : entry.getValue().longValue();
+            long needLong = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
             if (needLong <= 0L) {
                 continue;
             }
@@ -539,11 +573,7 @@ public final class ProcessingEngine {
                 }
                 rollbackInserts(target, inserted);
                 if (recipe.selfConsuming() && key.equals(recipe.output())) {
-                    return Prep.missing(
-                        PrepResult.NO_SEED,
-                        key,
-                        need - moved,
-                        "Needs " + describe(key) + " as a seed");
+                    return Prep.missing(PrepResult.NO_SEED, key, need - moved, "Needs " + describe(key) + " as a seed");
                 }
                 return Prep.missing(
                     PrepResult.MISSING_INGREDIENT,
@@ -571,7 +601,9 @@ public final class ProcessingEngine {
 
     private void rollbackInserts(MachineTarget target, Map<ItemKey, Long> inserted) {
         for (Map.Entry<ItemKey, Long> entry : inserted.entrySet()) {
-            long amount = entry.getValue() == null ? 0L : entry.getValue().longValue();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
             if (amount <= 0L) {
                 continue;
             }
@@ -607,12 +639,17 @@ public final class ProcessingEngine {
             Map<ItemKey, Integer> extras = safeOutputContents(machine);
             for (Map.Entry<ItemKey, Integer> entry : extras.entrySet()) {
                 if (entry.getKey() == null || entry.getKey()
-                    .equals(recipe.output()) || entry.getValue() == null || entry.getValue()
+                    .equals(recipe.output())
+                    || entry.getValue() == null
+                    || entry.getValue()
                         .intValue() <= 0) {
                     continue;
                 }
-                int extra = safeTakeOutput(machine, entry.getKey(), entry.getValue()
-                    .intValue());
+                int extra = safeTakeOutput(
+                    machine,
+                    entry.getKey(),
+                    entry.getValue()
+                        .intValue());
                 if (extra > 0) {
                     addPending(entry.getKey(), extra);
                 }
@@ -634,8 +671,9 @@ public final class ProcessingEngine {
                 .equals(recipe.output())) {
                 continue;
             }
-            int count = entry.getValue() == null ? 0 : entry.getValue()
-                .intValue();
+            int count = entry.getValue() == null ? 0
+                : entry.getValue()
+                    .intValue();
             if (count <= 0) {
                 continue;
             }
@@ -665,8 +703,9 @@ public final class ProcessingEngine {
                 return;
             }
             Set<ItemKey> keys = new LinkedHashSet<ItemKey>(placedThisRun.keySet());
-            keys.addAll(recipe.consumedPerRun()
-                .keySet());
+            keys.addAll(
+                recipe.consumedPerRun()
+                    .keySet());
             for (ItemKey key : keys) {
                 int remaining = safeCountIngredient(machine, key);
                 if (remaining <= 0) {
@@ -717,19 +756,24 @@ public final class ProcessingEngine {
             }
             Map<ItemKey, Integer> outputs = safeOutputContents(machine);
             for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
-                if (entry.getKey() == null || entry.getValue() == null || entry.getValue()
-                    .intValue() <= 0) {
+                if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue()
+                        .intValue() <= 0) {
                     continue;
                 }
-                int taken = safeTakeOutput(machine, entry.getKey(), entry.getValue()
-                    .intValue());
+                int taken = safeTakeOutput(
+                    machine,
+                    entry.getKey(),
+                    entry.getValue()
+                        .intValue());
                 if (taken > 0) {
                     addPending(entry.getKey(), taken);
                 }
             }
             Set<ItemKey> inputKeys = new LinkedHashSet<ItemKey>(placedThisRun.keySet());
-            inputKeys.addAll(recipe.consumedPerRun()
-                .keySet());
+            inputKeys.addAll(
+                recipe.consumedPerRun()
+                    .keySet());
             for (ItemKey key : inputKeys) {
                 int count = safeCountIngredient(machine, key);
                 if (count > 0) {
@@ -819,7 +863,7 @@ public final class ProcessingEngine {
     }
 
     /** Tries to put all pending items back into storage; false while something still remains. */
-    private boolean flushPending() {
+    public boolean flushPending() {
         if (pendingReturns.isEmpty()) {
             return true;
         }
@@ -876,6 +920,99 @@ public final class ProcessingEngine {
             return Math.max(0L, storage.count(key));
         } catch (Throwable ignored) {
             return 0L;
+        }
+    }
+
+    public NBTTagCompound writeToNBT() {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setTag("recipe", recipe == null ? new NBTTagCompound() : RecipeNbt.writeRecipe(recipe));
+        tag.setLong("targetAmount", targetAmount);
+        tag.setLong("runsPlanned", runsPlanned);
+        tag.setLong("runsDone", runsDone);
+        tag.setLong("totalOutput", totalOutput);
+        tag.setLong("seedsTaken", seedsTaken);
+        tag.setLong("delivered", delivered);
+        tag.setString("status", status == null ? Status.IDLE.name() : status.name());
+        tag.setString("phase", phase == null ? Phase.IDLE.name() : phase.name());
+        tag.setString("stopStatus", stopStatus == null ? Status.IDLE.name() : stopStatus.name());
+        tag.setString("message", message == null ? "" : message);
+        tag.setTag("problemItem", problemItem == null ? new NBTTagCompound() : RecipeNbt.writeKey(problemItem));
+        tag.setBoolean("cancelRequested", cancelRequested);
+        tag.setLong("runOutputTaken", runOutputTaken);
+        tag.setTag("pendingReturns", RecipeNbt.writeMap(pendingReturns));
+        tag.setTag("placedThisRun", RecipeNbt.writeMap(placedThisRun));
+        NBTTagList tools = new NBTTagList();
+        for (ItemKey key : insertedTools) {
+            tools.appendTag(RecipeNbt.writeKey(key));
+        }
+        tag.setTag("insertedTools", tools);
+        String id = machine == null ? restoredMachineId : safeId(machine);
+        tag.setString("machineId", id == null ? "" : id);
+        return tag;
+    }
+
+    public void readFromNBT(NBTTagCompound tag) {
+        reset();
+        if (tag == null) {
+            status = Status.IDLE;
+            phase = Phase.IDLE;
+            return;
+        }
+        recipe = RecipeNbt.readRecipe(tag.getCompoundTag("recipe"));
+        targetAmount = tag.getLong("targetAmount");
+        runsPlanned = tag.getLong("runsPlanned");
+        runsDone = tag.getLong("runsDone");
+        totalOutput = tag.getLong("totalOutput");
+        seedsTaken = tag.getLong("seedsTaken");
+        delivered = tag.getLong("delivered");
+        try {
+            status = Status.valueOf(tag.getString("status"));
+        } catch (RuntimeException ignored) {
+            status = Status.IDLE;
+        }
+        try {
+            phase = Phase.valueOf(tag.getString("phase"));
+        } catch (RuntimeException ignored) {
+            phase = Phase.IDLE;
+        }
+        try {
+            stopStatus = Status.valueOf(tag.getString("stopStatus"));
+        } catch (RuntimeException ignored) {
+            stopStatus = Status.IDLE;
+        }
+        message = tag.getString("message");
+        problemItem = RecipeNbt.readKey(tag.getCompoundTag("problemItem"));
+        cancelRequested = tag.getBoolean("cancelRequested");
+        runOutputTaken = tag.getLong("runOutputTaken");
+        pendingReturns.clear();
+        pendingReturns.putAll(RecipeNbt.readMap(tag.getCompoundTag("pendingReturns")));
+        placedThisRun.clear();
+        placedThisRun.putAll(RecipeNbt.readMap(tag.getCompoundTag("placedThisRun")));
+        insertedTools.clear();
+        NBTTagList tools = tag.getTagList("insertedTools", 10);
+        for (int i = 0; i < tools.tagCount(); i++) {
+            ItemKey key = RecipeNbt.readKey(tools.getCompoundTagAt(i));
+            if (key != null) {
+                insertedTools.add(key);
+            }
+        }
+        restoredMachineId = tag.getString("machineId");
+        machine = null;
+    }
+
+    private static String safeId(MachineTarget target) {
+        try {
+            return target.id() == null ? "" : target.id();
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private static boolean safeSalvageAfterGone(MachineTarget target) {
+        try {
+            return target.salvageAfterGone();
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 
@@ -1036,12 +1173,16 @@ public final class ProcessingEngine {
             Map<ItemKey, Integer> outputs = target.outputContents();
             if (outputs != null) {
                 for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
-                    if (entry.getKey() == null || entry.getValue() == null || entry.getValue()
-                        .intValue() <= 0) {
+                    if (entry.getKey() == null || entry.getValue() == null
+                        || entry.getValue()
+                            .intValue() <= 0) {
                         continue;
                     }
-                    int taken = safeTakeOutput(target, entry.getKey(), entry.getValue()
-                        .intValue());
+                    int taken = safeTakeOutput(
+                        target,
+                        entry.getKey(),
+                        entry.getValue()
+                            .intValue());
                     if (taken > 0) {
                         addPending(entry.getKey(), taken);
                     }
@@ -1052,8 +1193,9 @@ public final class ProcessingEngine {
         }
         Set<ItemKey> keys = new LinkedHashSet<ItemKey>(placedThisRun.keySet());
         if (recipe != null) {
-            keys.addAll(recipe.consumedPerRun()
-                .keySet());
+            keys.addAll(
+                recipe.consumedPerRun()
+                    .keySet());
         }
         for (ItemKey key : keys) {
             int count = safeCountIngredient(target, key);

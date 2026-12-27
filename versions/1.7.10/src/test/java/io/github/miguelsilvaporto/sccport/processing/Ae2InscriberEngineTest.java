@@ -71,17 +71,16 @@ class Ae2InscriberEngineTest {
         IInventory inv = tile.getInternalInventory();
         inv.setInventorySlotContents(0, stack(press, 1));
         assertEquals(1, target.countTool(pressKey));
-        assertTrue(target.heldTools()
-            .contains(pressKey));
+        assertTrue(
+            target.heldTools()
+                .contains(pressKey));
 
         TaughtRecipe recipe = new TaughtRecipe(
             "press",
             Ae2InscriberTarget.MACHINE_TYPE,
             pressKey,
             1,
-            Arrays.asList(
-                new RecipeIngredient(key(iron), 1, false),
-                new RecipeIngredient(pressKey, 1, true)));
+            Arrays.asList(new RecipeIngredient(key(iron), 1, false), new RecipeIngredient(pressKey, 1, true)));
         TestStore store = new TestStore().put(iron, 1);
         ProcessingEngine engine = new ProcessingEngine(store);
         assertTrue(engine.start(recipe, 1));
@@ -107,8 +106,7 @@ class Ae2InscriberEngineTest {
         assertEquals(ProcessingEngine.Status.DONE, engine.status());
         assertEquals(1L, store.count(key(press)), "the result comes from slot 3, only one press was credited");
         assertEquals(1, target.countTool(pressKey), "the press in slot 0 is never pulled as the result");
-        assertEquals(1, inv.getStackInSlot(0)
-            .stackSize);
+        assertEquals(1, inv.getStackInSlot(0).stackSize);
         assertNull(inv.getStackInSlot(3), "the output slot is empty after the step");
         assertEquals(0L, store.count(key(iron)));
     }
@@ -185,7 +183,8 @@ class Ae2InscriberEngineTest {
         TaughtRecipe simple = Ae2InscriberRecipes.convert(plain, "ae2:2");
         assertNotNull(simple);
         assertEquals(1, simple.consumedPerRun(key(input)));
-        assertTrue(simple.toolKeys()
-            .isEmpty());
+        assertTrue(
+            simple.toolKeys()
+                .isEmpty());
     }
 }

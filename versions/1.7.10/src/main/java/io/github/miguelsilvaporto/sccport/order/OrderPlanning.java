@@ -50,24 +50,72 @@ public final class OrderPlanning {
     /** Plans new items for the target amount on a copy of the stock without the target key. */
     public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option) {
+        return planCraft(
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<ItemKey>emptySet());
+    }
+
+    /** Plans with seeds and held machine tools for taught machine recipes (rules 6 and 7). */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, java.util.Set<ItemKey> machineTools) {
         if (target == null) {
             throw new IllegalArgumentException("target");
         }
         ItemKey targetKey = ItemKey.of(target);
         Map<ItemKey, Long> planning = planningStock(liveStock, targetKey);
-        return CraftPlanner.plan(target, amount, planning, source, fluids, option);
+        return CraftPlanner.plan(
+            target,
+            amount,
+            planning,
+            source,
+            fluids,
+            option,
+            Collections.<ItemKey>emptyList(),
+            seedStock,
+            machineTools);
     }
 
     /** Builds the full plan answer (with live stock amounts) for a plan request. */
     public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, FluidOption option) {
+        return planAnswer(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<ItemKey>emptySet());
+    }
+
+    /** Plan answer with seed stock and machine-held tools for taught machine recipes. */
+    public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
+        java.util.Set<ItemKey> machineTools) {
         ItemKey targetKey = target == null ? null : ItemKey.of(target);
         Map<ItemKey, Long> live = liveStock == null ? Collections.<ItemKey, Long>emptyMap() : liveStock;
         if (target == null || targetKey == null) {
             return OrderPlanData.failed(nonce, null, amount, OrderKeys.REASON_FAILED);
         }
         Map<ItemKey, Long> planning = planningStock(live, targetKey);
-        CraftPlan plan = CraftPlanner.plan(target, amount, planning, source, fluids, option);
+        CraftPlan plan = CraftPlanner.plan(
+            target,
+            amount,
+            planning,
+            source,
+            fluids,
+            option,
+            Collections.<ItemKey>emptyList(),
+            seedStock,
+            machineTools);
         return OrderPlanData.fromPlan(plan, live, planning, targetKey, amount, nonce);
     }
 }

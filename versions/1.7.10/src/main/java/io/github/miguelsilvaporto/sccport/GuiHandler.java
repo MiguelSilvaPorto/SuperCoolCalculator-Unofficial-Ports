@@ -7,7 +7,10 @@ import cpw.mods.fml.common.network.IGuiHandler;
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.client.GuiConnector;
+import io.github.miguelsilvaporto.sccport.client.ProcessingCalculatorScreen;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorScreen;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorMenu;
+import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalGuiHandler;
 import io.github.miguelsilvaporto.sccport.transfer.TransferCalculatorMenu;
@@ -38,6 +41,15 @@ public class GuiHandler implements IGuiHandler {
             }
             return new TransferCalculatorMenu(player, world, x, y, z);
         }
+        if (id == SccPort.GUI_PROCESSING) {
+            if (player == null || world == null || world.isRemote) {
+                return null;
+            }
+            if (!(world.getTileEntity(x, y, z) instanceof TileEntityProcessingCalculator)) {
+                return null;
+            }
+            return new ProcessingCalculatorMenu(player, world, x, y, z);
+        }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
             return null;
         }
@@ -60,6 +72,13 @@ public class GuiHandler implements IGuiHandler {
             }
             TransferCalculatorMenu menu = new TransferCalculatorMenu(player, world, x, y, z);
             return new TransferCalculatorScreen(menu, player.inventory);
+        }
+        if (id == SccPort.GUI_PROCESSING) {
+            if (player == null || world == null) {
+                return null;
+            }
+            ProcessingCalculatorMenu menu = new ProcessingCalculatorMenu(player, world, x, y, z);
+            return new ProcessingCalculatorScreen(menu, player.inventory);
         }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
             return null;

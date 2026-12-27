@@ -121,10 +121,8 @@ public final class RfEnergyEndpoint implements EnergyEndpoint {
             if (canConnect != null && !Boolean.TRUE.equals(invoke(tile, canConnect, direction))) {
                 continue;
             }
-            boolean hasReceive = receive.getParameterTypes().length == 3
-                || receive.getParameterTypes().length == 2;
-            boolean hasExtract = extract.getParameterTypes().length == 3
-                || extract.getParameterTypes().length == 2;
+            boolean hasReceive = receive.getParameterTypes().length == 3 || receive.getParameterTypes().length == 2;
+            boolean hasExtract = extract.getParameterTypes().length == 3 || extract.getParameterTypes().length == 2;
             if (hasReceive && hasExtract) {
                 return true;
             }

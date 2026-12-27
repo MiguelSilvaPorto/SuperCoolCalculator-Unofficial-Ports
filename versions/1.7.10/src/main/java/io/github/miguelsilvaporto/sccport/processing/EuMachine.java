@@ -67,11 +67,7 @@ public interface EuMachine {
             }
             try {
                 java.lang.reflect.Method method = tile.getClass()
-                    .getMethod(
-                        "injectEnergyUnits",
-                        ForgeDirection.class,
-                        long.class,
-                        long.class);
+                    .getMethod("injectEnergyUnits", ForgeDirection.class, long.class, long.class);
                 method.setAccessible(true);
                 Object value = method.invoke(tile, side, Long.valueOf(safeVoltage), Long.valueOf(safeAmps));
                 if (value instanceof Number) {

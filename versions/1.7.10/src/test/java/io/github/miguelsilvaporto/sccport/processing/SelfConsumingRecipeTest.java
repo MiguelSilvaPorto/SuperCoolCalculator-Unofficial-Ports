@@ -2,7 +2,6 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.item;
 import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.key;
-import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.stack;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,9 +55,7 @@ class SelfConsumingRecipeTest {
             "test:crafting",
             out,
             1,
-            Arrays.asList(
-                new RecipeIngredient(key(potato), 8, false),
-                new RecipeIngredient(out, 1, false)));
+            Arrays.asList(new RecipeIngredient(key(potato), 8, false), new RecipeIngredient(out, 1, false)));
         TaughtRecipe loss = new TaughtRecipe(
             "loss",
             "test:crafting",
