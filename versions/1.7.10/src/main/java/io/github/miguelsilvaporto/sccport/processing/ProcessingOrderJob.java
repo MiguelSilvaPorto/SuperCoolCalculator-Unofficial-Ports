@@ -1278,6 +1278,8 @@ public final class ProcessingOrderJob {
                 return;
             case FAILED_IMPOSSIBLE:
             case FAILED_NO_TOOL:
+            case FAILED_MISSING_FLUID:
+                // everything is back; the runs that are left are tried again later or in another machine
                 if (!use.machineId.isEmpty()) {
                     skipUntil.put(use.machineId, Long.valueOf(now + SKIP_TICKS));
                 }

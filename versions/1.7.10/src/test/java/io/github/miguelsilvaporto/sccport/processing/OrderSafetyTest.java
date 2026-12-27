@@ -526,6 +526,55 @@ class OrderSafetyTest {
 
     // --- defect 8: two fluids, the second one short
 
+    @Test
+    void aShortSecondFluidRollsTheRunBackAndTheOrderWaitsForMore() {
+        Item ingot = item("two_fluid_ingot");
+        Item plate = item("two_fluid_plate");
+        Fluid water = new Fluid("two_fluid_water");
+        Fluid acid = new Fluid("two_fluid_acid");
+        FluidNames.nameOf(water);
+        FluidNames.nameOf(acid);
+        FluidKey waterKey = FluidKey.of(water, null);
+        FluidKey acidKey = FluidKey.of(acid, null);
+        TaughtRecipe recipe = new TaughtRecipe(
+            "two_fluid",
+            "test:two_fluid",
+            key(plate),
+            1,
+            Collections.singletonList(RecipeIngredient.of(stack(ingot, 1), 1)),
+            Arrays.asList(new RecipeFluid(waterKey, 100), new RecipeFluid(acidKey, 100)),
+            null,
+            Collections.<RecipeFluid>emptyList(),
+            false);
+        OrderSafetyWorld world = new OrderSafetyWorld();
+        FakeNetwork network = world.network("two_fluid_net", 0, 64, 0);
+        network.rawStorage.put(ingot, 2);
+        network.rawFluids.put(waterKey, 200);
+        network.rawFluids.put(acidKey, 200);
+        FakeMachine machine = machine(world, network, "test:two_fluid", 2, 64, 1, recipe);
+        calculator(world, network, 2, 64, 0, machine);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 2L);
+        CraftPlan plan = planWithFluids(stack(plate, 1), 2, stock, network.rawFluids, recipe);
+        ProcessingOrderJob job = ProcessingOrderJob.create(30L, 0, 64, 0, "player", plan);
+        FakeHost host = network.host();
+        assertTrue(job.begin(host));
+        tick(world, host, job);
+        // somebody else empties the second tank while the first run is working
+        assertEquals(100L, network.rawFluids.drain(acidKey, 100, false));
+        for (int i = 0; i < 60; i++) {
+            tick(world, host, job);
+        }
+        assertEquals(ProcessingOrderJob.State.RUNNING, job.state(), "the order waits: " + job.message());
+        assertEquals(0, machine.tile.state.totalFluids(), "nothing half loaded stays in the machine");
+        assertEquals(100L, network.rawFluids.getAmount(waterKey), "the first fluid came back");
+        network.rawFluids.put(acidKey, 100);
+        runUntilFinished(world, host, job, 100);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(2L, network.rawStorage.count(key(plate)));
+        assertEquals(0L, world.totalFluids());
+    }
+
     // --- defect 1, between two orders
 
     /** Each order parks its mould first; then it needs the mould, or the machine, that the other one holds. */

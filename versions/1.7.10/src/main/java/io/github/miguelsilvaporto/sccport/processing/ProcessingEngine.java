@@ -1381,6 +1381,7 @@ public final class ProcessingEngine {
                     if (drained > 0L) {
                         addPendingFluid(fluidKey, drained);
                     }
+                    rollbackRun(target, runItems, runFluids);
                     runFailure = Prep.missing(
                         PrepResult.MISSING_FLUID,
                         null,
@@ -2850,7 +2851,9 @@ public final class ProcessingEngine {
                     status = stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
                     return;
                 }
-                collectOutputs(machine, false);
+                // Only a cancel throws the count away. After every other stop the order may go on elsewhere, and a run
+                // that is not counted would be made twice, with ingredients the order does not have.
+                collectOutputs(machine, stopStatus != Status.CANCELLED);
                 if (!recoverOwnedAndCheckEmpty(machine)) {
                     status = stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
                     return;
