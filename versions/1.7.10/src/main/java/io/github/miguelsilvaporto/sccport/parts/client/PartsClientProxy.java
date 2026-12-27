@@ -11,8 +11,11 @@ import net.minecraft.world.World;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.parts.ConstructorMenu;
+import io.github.miguelsilvaporto.sccport.parts.DestructorMenu;
 import io.github.miguelsilvaporto.sccport.parts.EmitterMenu;
 import io.github.miguelsilvaporto.sccport.parts.InterfaceMenu;
+import io.github.miguelsilvaporto.sccport.parts.ItemCollectorMenu;
 import io.github.miguelsilvaporto.sccport.parts.PartsCommonProxy;
 import io.github.miguelsilvaporto.sccport.parts.PartsMod;
 import io.github.miguelsilvaporto.sccport.parts.PartsRendererIds;
@@ -49,6 +52,15 @@ public class PartsClientProxy extends PartsCommonProxy {
         }
         if (id == PartsMod.GUI_EMITTER) {
             return new GuiRedstoneEmitter(new EmitterMenu(player, world, x, y, z), player.inventory);
+        }
+        if (id == PartsMod.GUI_COLLECTOR) {
+            return new GuiItemCollector(new ItemCollectorMenu(player, world, x, y, z), player.inventory);
+        }
+        if (id == PartsMod.GUI_CONSTRUCTOR) {
+            return new GuiConstructor(new ConstructorMenu(player, world, x, y, z), player.inventory);
+        }
+        if (id == PartsMod.GUI_DESTRUCTOR) {
+            return new GuiDestructor(new DestructorMenu(player, world, x, y, z), player.inventory);
         }
         return null;
     }

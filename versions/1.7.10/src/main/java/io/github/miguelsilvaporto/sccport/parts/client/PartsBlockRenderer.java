@@ -19,6 +19,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.CableBoxes;
 import io.github.miguelsilvaporto.sccport.block.CableWiring;
+import io.github.miguelsilvaporto.sccport.parts.BlockItemCollector;
 import io.github.miguelsilvaporto.sccport.parts.BlockRedstoneEmitter;
 import io.github.miguelsilvaporto.sccport.parts.BlockToggleBus;
 import io.github.miguelsilvaporto.sccport.parts.BlockWallRedstoneEmitter;
@@ -46,7 +47,8 @@ public final class PartsBlockRenderer implements ISimpleBlockRenderingHandler {
 
     @Override
     public void renderInventoryBlock(Block block, int metadata, int modelId, RenderBlocks renderer) {
-        if (!(block instanceof BlockRedstoneEmitter) && !(block instanceof BlockToggleBus)) {
+        if (!(block instanceof BlockRedstoneEmitter) && !(block instanceof BlockToggleBus)
+            && !(block instanceof BlockItemCollector)) {
             return;
         }
         GL11.glPushMatrix();
@@ -58,6 +60,15 @@ public final class PartsBlockRenderer implements ISimpleBlockRenderingHandler {
             if (block instanceof BlockToggleBus) {
                 IIcon[] icons = ((BlockToggleBus) block).rendererIcons(metadata);
                 drawToggle(tessellator, 0.0D, 0.0D, 0.0D, icons, (1 << 2) | (1 << 3), false, 2);
+            } else if (block instanceof BlockItemCollector) {
+                drawEmitter(
+                    tessellator,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    ((BlockItemCollector) block).rendererIcons(metadata),
+                    false,
+                    2);
             } else if (block instanceof BlockWallRedstoneEmitter) {
                 drawWall(tessellator, 0.0D, 0.0D, 0.0D, ((BlockWallRedstoneEmitter) block).rendererIcons(metadata), 2, false);
             } else {
@@ -87,6 +98,17 @@ public final class PartsBlockRenderer implements ISimpleBlockRenderingHandler {
             brightness = 0;
         }
         Tessellator tessellator = Tessellator.instance;
+        if (block instanceof BlockItemCollector) {
+            drawEmitter(
+                tessellator,
+                x,
+                y,
+                z,
+                ((BlockItemCollector) block).rendererIcons(metadata),
+                true,
+                brightness);
+            return true;
+        }
         if (block instanceof BlockToggleBus) {
             int mask = CableWiring.armMaskForRender(world, x, y, z);
             drawToggle(

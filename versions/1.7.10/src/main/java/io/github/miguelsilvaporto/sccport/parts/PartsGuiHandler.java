@@ -40,6 +40,24 @@ public final class PartsGuiHandler implements IGuiHandler {
             }
             return new EmitterMenu(player, world, x, y, z);
         }
+        if (id == PartsMod.GUI_COLLECTOR) {
+            if (!(world.getTileEntity(x, y, z) instanceof TileEntityItemCollector)) {
+                return null;
+            }
+            return new ItemCollectorMenu(player, world, x, y, z);
+        }
+        if (id == PartsMod.GUI_CONSTRUCTOR) {
+            if (!(world.getTileEntity(x, y, z) instanceof TileEntityConstructor)) {
+                return null;
+            }
+            return new ConstructorMenu(player, world, x, y, z);
+        }
+        if (id == PartsMod.GUI_DESTRUCTOR) {
+            if (!(world.getTileEntity(x, y, z) instanceof TileEntityDestructor)) {
+                return null;
+            }
+            return new DestructorMenu(player, world, x, y, z);
+        }
         return null;
     }
 

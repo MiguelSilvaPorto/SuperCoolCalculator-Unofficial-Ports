@@ -32,6 +32,9 @@ public class PartsMod {
     public static final int GUI_INTERFACE = 0;
     public static final int GUI_REQUESTER = 1;
     public static final int GUI_EMITTER = 2;
+    public static final int GUI_COLLECTOR = 3;
+    public static final int GUI_CONSTRUCTOR = 4;
+    public static final int GUI_DESTRUCTOR = 5;
 
     @Mod.Instance(MODID)
     public static PartsMod instance;
@@ -46,6 +49,9 @@ public class PartsMod {
     public static BlockRedstoneEmitter blockRedstoneEmitter;
     public static BlockWallRedstoneEmitter blockWallRedstoneEmitter;
     public static BlockToggleBus blockToggleBus;
+    public static BlockItemCollector blockItemCollector;
+    public static BlockConstructor blockConstructor;
+    public static BlockDestructor blockDestructor;
     public static Item itemWrench;
     public static Item itemNetworkTool;
     public static Item itemSettingsCard;
@@ -78,6 +84,21 @@ public class PartsMod {
         blockToggleBus.setCreativeTab(tab());
         GameRegistry.registerBlock(blockToggleBus, ItemToggleBusBlock.class, "toggle_bus");
         GameRegistry.registerTileEntity(TileEntityToggleBus.class, MODID + ":toggle_bus");
+
+        blockItemCollector = new BlockItemCollector();
+        blockItemCollector.setCreativeTab(tab());
+        GameRegistry.registerBlock(blockItemCollector, ItemItemCollectorBlock.class, "item_collector");
+        GameRegistry.registerTileEntity(TileEntityItemCollector.class, MODID + ":item_collector");
+
+        blockConstructor = new BlockConstructor();
+        blockConstructor.setCreativeTab(tab());
+        GameRegistry.registerBlock(blockConstructor, ItemConstructorBlock.class, "constructor");
+        GameRegistry.registerTileEntity(TileEntityConstructor.class, MODID + ":constructor");
+
+        blockDestructor = new BlockDestructor();
+        blockDestructor.setCreativeTab(tab());
+        GameRegistry.registerBlock(blockDestructor, ItemDestructorBlock.class, "destructor");
+        GameRegistry.registerTileEntity(TileEntityDestructor.class, MODID + ":destructor");
 
         itemWrench = new ItemWrench().setCreativeTab(tab());
         GameRegistry.registerItem(itemWrench, "wrench");

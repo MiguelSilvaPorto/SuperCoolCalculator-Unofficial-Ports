@@ -23,12 +23,17 @@ public final class PartWrenchLogic {
     public static boolean isPartBlock(Block block) {
         return block instanceof BlockInterface || block instanceof BlockRequester
             || block instanceof BlockRedstoneEmitter
-            || block instanceof BlockToggleBus;
+            || block instanceof BlockToggleBus
+            || block instanceof BlockItemCollector
+            || block instanceof BlockConstructor
+            || block instanceof BlockDestructor;
     }
 
     public static boolean canTurn(Block block) {
         return block instanceof BlockInterface || block instanceof BlockRequester
-            || block instanceof BlockWallRedstoneEmitter;
+            || block instanceof BlockWallRedstoneEmitter
+            || block instanceof BlockConstructor
+            || block instanceof BlockDestructor;
     }
 
     /** Returns the rotated metadata, or -1 when the block cannot be turned. */
@@ -43,6 +48,9 @@ public final class PartWrenchLogic {
             int next = (facing + 1) % 6;
             return (metadata & ~7) | next;
         }
+        if (block instanceof BlockConstructor || block instanceof BlockDestructor) {
+            return (metadata & ~7) | PartFrontTurn.next(metadata, false);
+        }
         return -1;
     }
 
@@ -52,6 +60,9 @@ public final class PartWrenchLogic {
         }
         if (block instanceof BlockWallRedstoneEmitter) {
             return BlockWallRedstoneEmitter.facingOf(metadata);
+        }
+        if (block instanceof BlockConstructor || block instanceof BlockDestructor) {
+            return PartFrontTurn.facingOf(metadata);
         }
         return -1;
     }

@@ -37,6 +37,9 @@ public final class NetworkBlocks {
             || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockInterface
             || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockRequester
             || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockRedstoneEmitter
+            || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockItemCollector
+            || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockConstructor
+            || block instanceof io.github.miguelsilvaporto.sccport.parts.BlockDestructor
             || block instanceof BlockStorageTerminal
             || block instanceof BlockCraftingTerminal
             || block instanceof BlockTerminalPanel

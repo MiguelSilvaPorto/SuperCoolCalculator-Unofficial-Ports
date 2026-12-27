@@ -91,6 +91,12 @@ public final class PartActionMessage implements IMessage {
                     applyRequester((TileEntityRequester) tile, message);
                 } else if (tile instanceof TileEntityRedstoneEmitter) {
                     applyEmitter((TileEntityRedstoneEmitter) tile, message);
+                } else if (tile instanceof TileEntityItemCollector) {
+                    applyCollector((TileEntityItemCollector) tile, message);
+                } else if (tile instanceof TileEntityConstructor) {
+                    applyConstructor((TileEntityConstructor) tile, message);
+                } else if (tile instanceof TileEntityDestructor) {
+                    applyDestructor((TileEntityDestructor) tile, message);
                 }
             } catch (Throwable ignored) {
                 // An invalid action never changes anything.
@@ -159,6 +165,63 @@ public final class PartActionMessage implements IMessage {
                 tile.setAmount(message.b);
             } else if (message.action == PartsActions.EMITTER_SET_MODE) {
                 tile.setMode(message.a == 1 ? 1 : 0);
+            }
+        }
+
+        private static void applyCollector(TileEntityItemCollector tile, PartActionMessage message) {
+            switch (message.action) {
+                case PartsActions.COLLECTOR_SET_RANGE:
+                    tile.setRange(message.b);
+                    return;
+                case PartsActions.COLLECTOR_SET_EVERY:
+                    tile.setEvery(message.b);
+                    return;
+                case PartsActions.COLLECTOR_SET_FILTER:
+                    tile.setFilterEntry(message.a, message.text == null || message.text.isEmpty() ? null : message.text);
+                    return;
+                case PartsActions.COLLECTOR_SET_BLACKLIST:
+                    tile.setFilterBlacklist(message.b != 0);
+                    return;
+                default:
+            }
+        }
+
+        private static void applyConstructor(TileEntityConstructor tile, PartActionMessage message) {
+            switch (message.action) {
+                case PartsActions.CONSTRUCTOR_SET_EVERY:
+                    tile.setEvery(message.b);
+                    return;
+                case PartsActions.CONSTRUCTOR_SET_FILTER:
+                    tile.setFilterEntry(message.a, message.text == null || message.text.isEmpty() ? null : message.text);
+                    return;
+                case PartsActions.CONSTRUCTOR_CYCLE_MODE:
+                    tile.cycleMode();
+                    return;
+                case PartsActions.CONSTRUCTOR_CYCLE_ORDER:
+                    tile.cycleOrder();
+                    return;
+                case PartsActions.CONSTRUCTOR_TURN:
+                    PartFrontTurn.turn(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, message.b != 0);
+                    return;
+                default:
+            }
+        }
+
+        private static void applyDestructor(TileEntityDestructor tile, PartActionMessage message) {
+            switch (message.action) {
+                case PartsActions.DESTRUCTOR_SET_EVERY:
+                    tile.setEvery(message.b);
+                    return;
+                case PartsActions.DESTRUCTOR_SET_FILTER:
+                    tile.setFilterEntry(message.a, message.text == null || message.text.isEmpty() ? null : message.text);
+                    return;
+                case PartsActions.DESTRUCTOR_SET_BLACKLIST:
+                    tile.setBlacklist(message.b != 0);
+                    return;
+                case PartsActions.DESTRUCTOR_TURN:
+                    PartFrontTurn.turn(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, message.b != 0);
+                    return;
+                default:
             }
         }
 
