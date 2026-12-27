@@ -391,3 +391,19 @@ Ordering, order dialog, craftable set and recent orders (1.7.10 port):
 Texts adapted from x/assets/scc/lang/en_us.json and pt_br.json:
   -> versions/1.7.10/src/main/resources/assets/scc_order/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_order/lang/pt_BR.lang
+Star materials, Star Cores, prisms and Star Forge upgrades (1.7.10 port):
+- de/scc/calculator/gear/StarCoreItem.java, network/SccRegistry.java, gear/StellarGear.java
+  (names, stack sizes, rarities, foil and tier tooltip; no ore dictionary names)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/StarCoreItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeMaterials.java
+- x/assets/scc/textures/item/: stellar_steel_ingot, star_shard, neutronium, dark_matter,
+  blue_plasma, red_dwarf_ember, protostar_shell, sun_core, red_dwarf_seed, yellow_star_seed,
+  blue_giant_seed, star_core_{red_dwarf,yellow_star,blue_giant,neutron_star,singularity},
+  solar_prism, plasma_prism, pulsar_prism, horizon_prism, forge_overclock, forge_regulator,
+  chronon (.png and .png.mcmeta)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/
+- Item names, tooltips and Star Core text adapted from x/assets/scc/lang/en_us.json and
+  pt_br.json (Portuguese texts translated where the original left English)
+  -> versions/1.7.10/src/main/resources/assets/scc_forge/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_forge/lang/pt_BR.lang
