@@ -1227,8 +1227,7 @@ public final class CraftPlanner {
             ItemStack candidate = entry.getKey()
                 .toStack(1);
             if (entry.getValue()
-                .longValue() > 0L
-                && !ToolLogic.precious(template, candidate.stackTagCompound)
+                .longValue() > 0L && !ToolLogic.precious(template, candidate.stackTagCompound)
                 && (strictNbt ? ToolLogic.exactMatch(template, candidate)
                     : ToolLogic.templateMatches(template, candidate))) {
                 keys.add(entry.getKey());
