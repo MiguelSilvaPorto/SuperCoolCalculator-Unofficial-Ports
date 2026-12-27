@@ -6,7 +6,10 @@
  */
 package io.github.miguelsilvaporto.sccport.order;
 
+import java.util.Collections;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 
 import net.minecraft.item.ItemStack;
 
@@ -43,6 +46,13 @@ public final class OrderMaxPlanner {
 
     public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option) {
+        return evaluate(target, liveStock, source, fluids, option, null);
+    }
+
+    /** Largest craftable amount with a cancellation check inside the probe and binary search. */
+    public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, BooleanSupplier cancellation) {
+        checkCancelled(cancellation);
         if (target == null) {
             return new Result(0, OrderKeys.REASON_FAILED);
         }
@@ -53,17 +63,18 @@ public final class OrderMaxPlanner {
         Map<ItemKey, Long> planning = OrderPlanning.planningStock(liveStock, key);
         ItemStack single = target.copy();
         single.stackSize = 1;
-        CraftPlan probe = CraftPlanner
-            .plan(single, 1L, planning, source, fluids == null ? FluidStore.empty() : fluids, option);
+        FluidStore store = fluids == null ? FluidStore.empty() : fluids;
+        FluidOption safeOption = option == null ? FluidOption.AUTO : option;
+        CraftPlan probe = plan(single, 1L, planning, source, store, safeOption, cancellation);
         if (!probe.isPossible()) {
             return new Result(0, OrderPlanData.reasonKeyFor(probe));
         }
         int low = 1;
         int high = OrderLimits.MAX_AMOUNT;
         while (low < OrderLimits.MAX_AMOUNT) {
+            checkCancelled(cancellation);
             int next = Math.min(OrderLimits.MAX_AMOUNT, low * 2);
-            CraftPlan plan = CraftPlanner
-                .plan(single, next, planning, source, fluids == null ? FluidStore.empty() : fluids, option);
+            CraftPlan plan = plan(single, next, planning, source, store, safeOption, cancellation);
             if (plan.isPossible()) {
                 low = next;
                 if (low >= OrderLimits.MAX_AMOUNT) {
@@ -75,9 +86,9 @@ public final class OrderMaxPlanner {
             }
         }
         while (low < high) {
+            checkCancelled(cancellation);
             int mid = low + (high - low + 1) / 2;
-            CraftPlan plan = CraftPlanner
-                .plan(single, mid, planning, source, fluids == null ? FluidStore.empty() : fluids, option);
+            CraftPlan plan = plan(single, mid, planning, source, store, safeOption, cancellation);
             if (plan.isPossible()) {
                 low = mid;
             } else {
@@ -85,5 +96,26 @@ public final class OrderMaxPlanner {
             }
         }
         return new Result(low, null);
+    }
+
+    private static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluids, FluidOption option, BooleanSupplier cancellation) {
+        return CraftPlanner.plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluids,
+            option,
+            Collections.<ItemKey>emptyList(),
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<ItemKey>emptySet(),
+            cancellation);
+    }
+
+    private static void checkCancelled(BooleanSupplier cancellation) {
+        if (cancellation != null && cancellation.getAsBoolean()) {
+            throw new CancellationException("order max search cancelled");
+        }
     }
 }
