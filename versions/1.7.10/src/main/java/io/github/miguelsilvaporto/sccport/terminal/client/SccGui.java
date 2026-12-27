@@ -385,8 +385,9 @@ public final class SccGui {
 
     public static void section(int x, int y, int right, int rgb) {
         if (x < right) {
-            rect(x, y, right, y + 1, argb(rgb, 0.35F));
-            rect(x, y, Math.min(right, x + 12), y + 1, argb(rgb, 0.7F));
+            // The original draws four pixels below y, in the gap between two parts of a window.
+            rect(x, y + 4, right, y + 5, argb(rgb, 0.35F));
+            rect(x, y + 4, Math.min(right, x + 12), y + 5, argb(rgb, 0.7F));
         }
     }
 
