@@ -31,7 +31,8 @@ class VaultBlockDropsTest {
             try {
                 action.run();
                 @SuppressWarnings("unchecked")
-                List<ItemStack> result = new ArrayList<ItemStack>((List<ItemStack>) capture.invoke(block, Boolean.FALSE));
+                List<ItemStack> result = new ArrayList<ItemStack>(
+                    (List<ItemStack>) capture.invoke(block, Boolean.FALSE));
                 return result;
             } catch (Exception e) {
                 capture.invoke(block, Boolean.FALSE);

@@ -115,10 +115,18 @@ class ForgeStaleContainerTest {
             anvil.zCoord = 0;
             world.block = ForgeBlocks.STAR_ANVIL;
             world.tile = anvil;
-            ContainerStarAnvil anvilContainer = new ContainerStarAnvil(new InventoryPlayer(null), anvil, world, 0, 64, 0);
+            ContainerStarAnvil anvilContainer = new ContainerStarAnvil(
+                new InventoryPlayer(null),
+                anvil,
+                world,
+                0,
+                64,
+                0);
             assertTrue(anvilContainer.canInteractWith(player));
             world.tile = new TileEntityStarAnvil();
-            assertFalse(anvilContainer.canInteractWith(player), "old anvil window must close when its tile is replaced");
+            assertFalse(
+                anvilContainer.canInteractWith(player),
+                "old anvil window must close when its tile is replaced");
 
             TileEntityStarForge forge = new TileEntityStarForge();
             forge.xCoord = 0;
@@ -127,11 +135,19 @@ class ForgeStaleContainerTest {
             forge.setWorldObj(world);
             world.block = ForgeBlocks.STAR_FORGE;
             world.tile = forge;
-            ContainerStarForge forgeContainer = new ContainerStarForge(new InventoryPlayer(null), forge, world, 0, 64, 0);
+            ContainerStarForge forgeContainer = new ContainerStarForge(
+                new InventoryPlayer(null),
+                forge,
+                world,
+                0,
+                64,
+                0);
             assertTrue(forgeContainer.canInteractWith(player));
             assertTrue(forge.isUseableByPlayer(player));
             world.tile = new TileEntityStarForge();
-            assertFalse(forgeContainer.canInteractWith(player), "old forge window must close when its tile is replaced");
+            assertFalse(
+                forgeContainer.canInteractWith(player),
+                "old forge window must close when its tile is replaced");
             assertFalse(forge.isUseableByPlayer(player), "detached forge tile is no longer usable");
         } finally {
             ForgeBlocks.STAR_ANVIL = oldAnvil;

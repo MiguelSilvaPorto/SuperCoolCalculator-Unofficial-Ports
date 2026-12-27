@@ -188,7 +188,8 @@ class GearHarvestDropsTest {
 
     @Test
     void autosmeltDoesNothingWithoutEnoughEnergy() {
-        Map<ItemStack, ItemStack> smelting = FurnaceRecipes.smelting().getSmeltingList();
+        Map<ItemStack, ItemStack> smelting = FurnaceRecipes.smelting()
+            .getSmeltingList();
         ItemStack key = new ItemStack(ORE_ITEM, 1, 0);
         smelting.put(key, new ItemStack(INGOT, 1));
         try {
@@ -200,7 +201,10 @@ class GearHarvestDropsTest {
             new GearEvents().onHarvestDrops(event);
 
             assertEquals(1, event.drops.size());
-            assertEquals(ORE_ITEM, event.drops.get(0).getItem());
+            assertEquals(
+                ORE_ITEM,
+                event.drops.get(0)
+                    .getItem());
             assertEquals(8, event.drops.get(0).stackSize);
             assertEquals(StellarGear.FE_SMELT - 1, StellarGear.energy(drill), "a failed smelt must not cost energy");
         } finally {
@@ -210,7 +214,8 @@ class GearHarvestDropsTest {
 
     @Test
     void autosmeltSplitsLargeOutputsInsteadOfCuttingThem() {
-        Map<ItemStack, ItemStack> smelting = FurnaceRecipes.smelting().getSmeltingList();
+        Map<ItemStack, ItemStack> smelting = FurnaceRecipes.smelting()
+            .getSmeltingList();
         ItemStack key = new ItemStack(ORE_ITEM, 1, 0);
         smelting.put(key, new ItemStack(INGOT, 2));
         try {

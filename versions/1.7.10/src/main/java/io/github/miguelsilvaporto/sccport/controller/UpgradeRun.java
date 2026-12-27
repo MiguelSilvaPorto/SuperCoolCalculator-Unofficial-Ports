@@ -462,8 +462,9 @@ public final class UpgradeRun {
             .iterator();
         while (iterator.hasNext()) {
             Map.Entry<ItemKey, Long> entry = iterator.next();
-            long amount = entry.getValue() == null ? 0L : entry.getValue()
-                .longValue();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
             if (amount <= 0L) {
                 iterator.remove();
                 changed = true;

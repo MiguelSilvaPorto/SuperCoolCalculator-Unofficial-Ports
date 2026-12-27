@@ -92,9 +92,8 @@ class ControllerActionMessageTest {
     private static MessageContext context(EntityPlayerMP player) throws Exception {
         NetHandlerPlayServer net = (NetHandlerPlayServer) UNSAFE.allocateInstance(NetHandlerPlayServer.class);
         net.playerEntity = player;
-        Constructor<MessageContext> ctor = MessageContext.class.getDeclaredConstructor(
-            net.minecraft.network.INetHandler.class,
-            Side.class);
+        Constructor<MessageContext> ctor = MessageContext.class
+            .getDeclaredConstructor(net.minecraft.network.INetHandler.class, Side.class);
         ctor.setAccessible(true);
         return ctor.newInstance(net, Side.SERVER);
     }

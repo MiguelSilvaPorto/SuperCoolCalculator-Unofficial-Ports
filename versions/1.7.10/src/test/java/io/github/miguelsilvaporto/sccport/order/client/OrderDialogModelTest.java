@@ -344,7 +344,11 @@ class OrderDialogModelTest {
         model.tick(1000L);
         int planNonce = actions.lastNonce;
         model.onPlan(possible(key, 42, planNonce));
-        assertEquals(0, actions.calls.stream().filter("order"::equals).count());
+        assertEquals(
+            0,
+            actions.calls.stream()
+                .filter("order"::equals)
+                .count());
         assertTrue(model.isOpen(), "the user still has to confirm the new amount");
         assertTrue(model.canConfirm());
     }

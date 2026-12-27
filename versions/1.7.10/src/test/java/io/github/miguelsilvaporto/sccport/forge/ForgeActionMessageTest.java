@@ -96,9 +96,8 @@ class ForgeActionMessageTest {
     private static MessageContext context(EntityPlayerMP player) throws Exception {
         NetHandlerPlayServer net = (NetHandlerPlayServer) UNSAFE.allocateInstance(NetHandlerPlayServer.class);
         net.playerEntity = player;
-        Constructor<MessageContext> ctor = MessageContext.class.getDeclaredConstructor(
-            net.minecraft.network.INetHandler.class,
-            Side.class);
+        Constructor<MessageContext> ctor = MessageContext.class
+            .getDeclaredConstructor(net.minecraft.network.INetHandler.class, Side.class);
         ctor.setAccessible(true);
         return ctor.newInstance(net, Side.SERVER);
     }
@@ -114,7 +113,10 @@ class ForgeActionMessageTest {
 
     @Test
     void truncatedPacketsDoNotThrow() {
-        assertDoesNotThrow(() -> new ForgeActionMessage().fromBytes(Unpooled.buffer().writeInt(0)));
+        assertDoesNotThrow(
+            () -> new ForgeActionMessage().fromBytes(
+                Unpooled.buffer()
+                    .writeInt(0)));
     }
 
     @Test
@@ -131,7 +133,13 @@ class ForgeActionMessageTest {
             StellarGear.setTier(tool, 1);
             staleTile.setInventorySlotContents(0, tool);
             staleTile.setInventorySlotContents(1, new ItemStack(ForgeMaterials.STAR_CORE_YELLOW_STAR, 1, 0));
-            ContainerStarAnvil container = new ContainerStarAnvil(new InventoryPlayer(null), staleTile, world, 0, 64, 0);
+            ContainerStarAnvil container = new ContainerStarAnvil(
+                new InventoryPlayer(null),
+                staleTile,
+                world,
+                0,
+                64,
+                0);
 
             EntityPlayerMP player = playerAt(world);
             player.openContainer = container;
