@@ -238,6 +238,24 @@ public class InventoryMachineTarget implements MachineTarget {
         return inventory;
     }
 
+    /** Whether what lies in one of the input slots belongs there; adapters with fixed slots know it already. */
+    protected boolean isInput(int slot, ItemStack stack) {
+        return true;
+    }
+
+    /** Whether what lies in one of the output slots may be taken as a result. */
+    protected boolean isOutput(int slot, ItemStack stack) {
+        return true;
+    }
+
+    /** Whether the machine takes these items in this input slot. */
+    protected boolean acceptsInput(int slot, ItemKey key, int count) {
+        return true;
+    }
+
+    /** Called after items were put into an input slot. */
+    protected void putIn(int slot, ItemKey key) {}
+
     @Override
     public String id() {
         return id;
@@ -421,7 +439,7 @@ public class InventoryMachineTarget implements MachineTarget {
         int count = 0;
         for (int slot : inputSlots) {
             ItemStack stack = stack(slot);
-            if (valid(stack) && key.matches(stack)) {
+            if (valid(stack) && key.matches(stack) && isInput(slot, stack)) {
                 count += stack.stackSize;
             }
         }
@@ -464,12 +482,13 @@ public class InventoryMachineTarget implements MachineTarget {
                 offered = current.copy();
                 offered.stackSize = have + put;
             }
-            if (!canInsertOnFaces(slot, offered, inputFaces)) {
+            if (!canInsertOnFaces(slot, offered, inputFaces) || !acceptsInput(slot, key, put)) {
                 continue;
             }
             if (!set(slot, offered)) {
                 continue;
             }
+            putIn(slot, key);
             accepted += put;
             remaining -= put;
         }
@@ -509,7 +528,7 @@ public class InventoryMachineTarget implements MachineTarget {
 
     private void addSlotContent(Map<ItemKey, Integer> result, int slot) {
         ItemStack stack = stack(slot);
-        if (!valid(stack)) {
+        if (!valid(stack) || !isInput(slot, stack)) {
             return;
         }
         ItemKey key = ItemKey.of(stack);
@@ -525,7 +544,9 @@ public class InventoryMachineTarget implements MachineTarget {
         Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         for (int slot : outputSlots) {
             ItemStack stack = stack(slot);
-            if (!valid(stack) || !accessibleFrom(slot, outputFaces) || !canExtractOnFaces(slot, stack)) {
+            if (!valid(stack) || !accessibleFrom(slot, outputFaces)
+                || !canExtractOnFaces(slot, stack)
+                || !isOutput(slot, stack)) {
                 continue;
             }
             ItemKey key = ItemKey.of(stack);
@@ -552,7 +573,8 @@ public class InventoryMachineTarget implements MachineTarget {
             ItemStack current = stack(slot);
             if (!valid(current) || !key.matches(current)
                 || !accessibleFrom(slot, outputFaces)
-                || !canExtractOnFaces(slot, current)) {
+                || !canExtractOnFaces(slot, current)
+                || !isOutput(slot, current)) {
                 continue;
             }
             int take = Math.min(remaining, current.stackSize);
@@ -577,7 +599,7 @@ public class InventoryMachineTarget implements MachineTarget {
                 break;
             }
             ItemStack current = stack(slot);
-            if (!valid(current) || !key.matches(current)) {
+            if (!valid(current) || !key.matches(current) || !isInput(slot, current)) {
                 continue;
             }
             int take = Math.min(remaining, current.stackSize);

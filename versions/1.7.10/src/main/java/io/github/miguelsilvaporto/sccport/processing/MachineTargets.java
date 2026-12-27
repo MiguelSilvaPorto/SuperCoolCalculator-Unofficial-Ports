@@ -5,12 +5,8 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.ISidedInventory;
-import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityFurnace;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -107,20 +103,15 @@ public final class MachineTargets {
                 size = -1;
             }
             if (size >= 2) {
-                int[] inputs;
-                int[] outputs;
-                if (inventory instanceof ISidedInventory) {
-                    SidedLayout layout = sidedLayout(inventory, (ISidedInventory) inventory, size, side);
-                    inputs = layout.inputs;
-                    outputs = layout.outputs;
-                } else {
-                    inputs = new int[size - 1];
-                    for (int i = 0; i < inputs.length; i++) {
-                        inputs[i] = i;
-                    }
-                    outputs = new int[] { size - 1 };
-                }
                 String type = typeFor(blockName, meta);
+                if (inventory instanceof ISidedInventory) {
+                    return SidedMachineTarget.wrap(tile, id, type, (ISidedInventory) inventory, size, side);
+                }
+                int[] inputs = new int[size - 1];
+                for (int i = 0; i < inputs.length; i++) {
+                    inputs[i] = i;
+                }
+                int[] outputs = new int[] { size - 1 };
                 return new InventoryMachineTarget(tile, id, type, inventory, inputs, new int[0], outputs, side);
             }
         }
@@ -128,90 +119,5 @@ public final class MachineTargets {
             return new FluidOnlyMachineTarget(tile, id, typeFor(blockName, meta), side);
         }
         return null;
-    }
-
-    private static final class SidedLayout {
-
-        final int[] inputs;
-        final int[] outputs;
-
-        SidedLayout(int[] inputs, int[] outputs) {
-            this.inputs = inputs;
-            this.outputs = outputs;
-        }
-    }
-
-    private static SidedLayout sidedLayout(IInventory inventory, ISidedInventory sided, int size, ForgeDirection side) {
-        boolean[] accessible = new boolean[size];
-        int[] masks = new int[size];
-        int fixedFace = side != null && side.ordinal() >= 0 && side.ordinal() < 6 ? side.ordinal() : -1;
-        if (fixedFace >= 0) {
-            markAccessible(sided, fixedFace, size, accessible, masks);
-        } else {
-            for (int face = 0; face < 6; face++) {
-                markAccessible(sided, face, size, accessible, masks);
-            }
-        }
-        List<Integer> inputs = new ArrayList<Integer>();
-        List<Integer> outputs = new ArrayList<Integer>();
-        for (int slot = 0; slot < size; slot++) {
-            if (!accessible[slot]) {
-                continue;
-            }
-            if (canExtract(sided, inventory, slot, masks[slot])) {
-                outputs.add(Integer.valueOf(slot));
-            } else {
-                inputs.add(Integer.valueOf(slot));
-            }
-        }
-        return new SidedLayout(toArray(inputs), toArray(outputs));
-    }
-
-    private static void markAccessible(ISidedInventory sided, int face, int size, boolean[] accessible, int[] masks) {
-        try {
-            int[] slots = sided.getAccessibleSlotsFromSide(face);
-            if (slots == null) {
-                return;
-            }
-            for (int slot : slots) {
-                if (slot >= 0 && slot < size) {
-                    accessible[slot] = true;
-                    masks[slot] |= 1 << face;
-                }
-            }
-        } catch (Throwable ignored) {
-            // A throwing side exposes no slots.
-        }
-    }
-
-    private static boolean canExtract(ISidedInventory sided, IInventory inventory, int slot, int faceMask) {
-        ItemStack current = null;
-        try {
-            current = inventory.getStackInSlot(slot);
-        } catch (Throwable ignored) {
-            current = null;
-        }
-        for (int face = 0; face < 6; face++) {
-            if ((faceMask & (1 << face)) == 0) {
-                continue;
-            }
-            try {
-                if (sided.canExtractItem(slot, current == null ? null : current.copy(), face)) {
-                    return true;
-                }
-            } catch (Throwable ignored) {
-                // A throwing slot check means this slot is not extractable.
-            }
-        }
-        return false;
-    }
-
-    private static int[] toArray(List<Integer> slots) {
-        int[] result = new int[slots.size()];
-        for (int i = 0; i < result.length; i++) {
-            result[i] = slots.get(i)
-                .intValue();
-        }
-        return result;
     }
 }
