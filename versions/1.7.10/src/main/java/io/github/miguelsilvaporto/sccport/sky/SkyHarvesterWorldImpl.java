@@ -199,7 +199,7 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
         if (world == null || world.isRemote || key == null) {
             return;
         }
-        if ("forge_charge".equals(key)) {
+        if (key.startsWith("forge_")) {
             ForgeSounds.play(world, sx, sy, sz, key, volume, pitch);
         } else {
             world.playSoundEffect(sx, sy, sz, "scc_sky:" + key, volume, pitch);

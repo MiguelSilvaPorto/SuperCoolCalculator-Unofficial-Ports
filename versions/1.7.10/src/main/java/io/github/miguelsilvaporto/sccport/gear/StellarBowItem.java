@@ -15,6 +15,9 @@ import net.minecraftforge.event.entity.player.ArrowNockEvent;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
+import io.github.miguelsilvaporto.sccport.sound.client.FxSounds;
 
 /**
  * Stellar Bow adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -62,13 +65,14 @@ public class StellarBowItem extends ItemBow implements StellarGearItem {
     }
 
     @Override
+    @SideOnly(Side.CLIENT)
     public void onUsingTick(ItemStack stack, EntityPlayer player, int count) {
         if (player == null || player.worldObj == null || !player.worldObj.isRemote) {
             return;
         }
         int elapsed = getMaxItemUseDuration(stack) - count;
         if (isDrawChime(stack, elapsed)) {
-            player.worldObj.playSoundAtEntity(player, "random.orb", 0.5F, 1.6F);
+            FxSounds.playUi(SoundCues.BOW_DRAW_CHIME);
         }
     }
 
@@ -117,8 +121,9 @@ public class StellarBowItem extends ItemBow implements StellarGearItem {
         }
         if (!world.isRemote) {
             BowAbilities.fire(world, player, stack, f);
+            // Played once on the server: both logical sides call onPlayerStoppedUsing in 1.7.10.
+            ServerSounds.playAtEntity(world, player, SoundCues.bowShoot(world.rand.nextFloat(), f));
         }
-        world.playSoundAtEntity(player, "random.bow", 1.0F, 1.0F / (world.rand.nextFloat() * 0.4F + 1.2F) + f * 0.5F);
     }
 
     @Override

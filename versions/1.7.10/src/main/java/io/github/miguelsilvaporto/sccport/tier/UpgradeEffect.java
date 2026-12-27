@@ -16,9 +16,9 @@ import net.minecraft.world.World;
  */
 public final class UpgradeEffect {
 
-    public static final String SOUND_ANVIL = "random.anvil_use";
-    public static final String SOUND_LEVEL_UP = "random.levelup";
-    public static final String SOUND_CHIME = "random.orb";
+    public static final String SOUND_ANVIL = io.github.miguelsilvaporto.sccport.sound.SccSoundEvents.VANILLA_ANVIL_USE;
+    public static final String SOUND_LEVEL_UP = io.github.miguelsilvaporto.sccport.sound.SccSoundEvents.VANILLA_LEVELUP;
+    public static final String SOUND_CHIME = io.github.miguelsilvaporto.sccport.sound.SccSoundEvents.AMETHYST_CHIME;
 
     private UpgradeEffect() {}
 
@@ -34,8 +34,11 @@ public final class UpgradeEffect {
         double px = x + 0.5D;
         double py = y + 0.5D;
         double pz = z + 0.5D;
-        world.playSoundEffect(px, py, pz, SOUND_ANVIL, 0.7F, 1.4F);
-        world.playSoundEffect(px, py, pz, SOUND_LEVEL_UP, 0.55F, 0.9F + step * 0.5F);
-        world.playSoundEffect(px, py, pz, SOUND_CHIME, 0.5F, 1.2F + step * 0.6F);
+        io.github.miguelsilvaporto.sccport.sound.ServerSounds
+            .playAt(world, px, py, pz, io.github.miguelsilvaporto.sccport.sound.SoundCues.UPGRADE_EFFECT_ANVIL);
+        io.github.miguelsilvaporto.sccport.sound.ServerSounds
+            .playAt(world, px, py, pz, io.github.miguelsilvaporto.sccport.sound.SoundCues.upgradeLevel(step));
+        io.github.miguelsilvaporto.sccport.sound.ServerSounds
+            .playAt(world, px, py, pz, io.github.miguelsilvaporto.sccport.sound.SoundCues.upgradeChime(step));
     }
 }

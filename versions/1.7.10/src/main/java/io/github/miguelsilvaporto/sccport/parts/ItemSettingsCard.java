@@ -94,7 +94,7 @@ public class ItemSettingsCard extends Item {
         container.setTag(CARD, card);
         stack.setTagCompound(container);
         markDirty(player);
-        world.playSoundAtEntity(player, "random.click", 0.5F, 1.5F);
+        world.playSoundAtEntity(player, SccPort.MODID + ":ui_click", 0.5F, 1.5F);
         say(player, "scc.msg.card.copied", block.getLocalizedName());
         return true;
     }
@@ -129,7 +129,7 @@ public class ItemSettingsCard extends Item {
             say(player, "scc.msg.card.mismatch", sourceName(source), block.getLocalizedName());
             return false;
         }
-        world.playSoundAtEntity(player, "random.click", 0.5F, 0.95F);
+        world.playSoundAtEntity(player, SccPort.MODID + ":ui_click", 0.5F, 0.95F);
         say(player, "scc.msg.card.pasted", block.getLocalizedName());
         return true;
     }

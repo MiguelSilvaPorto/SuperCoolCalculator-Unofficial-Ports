@@ -41,6 +41,11 @@ public class BlockCalculatorController extends BlockContainer {
         return (metadata & META_ACTIVE) != 0;
     }
 
+    /** Metadata with the active bit set or cleared, as the original ACTIVE block state. */
+    public static int withActive(int metadata, boolean active) {
+        return active ? metadata | META_ACTIVE : metadata & ~META_ACTIVE;
+    }
+
     @Override
     public TileEntity createNewTileEntity(World world, int metadata) {
         return new TileEntityCalculatorController();

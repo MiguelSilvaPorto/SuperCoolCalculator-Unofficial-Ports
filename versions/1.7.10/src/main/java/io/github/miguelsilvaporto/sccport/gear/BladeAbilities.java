@@ -24,6 +24,8 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -300,7 +302,8 @@ public final class BladeAbilities {
                 (look.zCoord + scatter.zCoord * factor) * distance);
             world.spawnParticle("portal", point.xCoord, point.yCoord, point.zCoord, 0.0D, 0.0D, 0.0D);
         }
-        world.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 0.6F, 1.8F);
+        ServerSounds.playAtEntity(world, player, SoundCues.BLADE_FLASH_RESONATE);
+        ServerSounds.playAtEntity(world, player, SoundCues.BLADE_FLASH_TWINKLE);
         cooldown(player, FLASH, StellarGear.CD_FLASH);
         return true;
     }
@@ -327,8 +330,8 @@ public final class BladeAbilities {
         StellarGear.use(stack, StellarGear.FE_SICKLE, player);
         PlasmaSickleEntity sickle = new PlasmaSickleEntity(player.worldObj, player, sickleDamage(stack, player), hit);
         player.worldObj.spawnEntityInWorld(sickle);
-        player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ, "random.successful_hit", 1.0F, 0.6F);
-        player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 0.5F, 2.0F);
+        ServerSounds.playAtEntity(player.worldObj, player, SoundCues.BLADE_SICKLE_SWEEP);
+        ServerSounds.playAtEntity(player.worldObj, player, SoundCues.BLADE_SICKLE_BEACON);
         cooldown(player, SICKLE, StellarGear.CD_SICKLE);
         return true;
     }
@@ -403,7 +406,7 @@ public final class BladeAbilities {
                 0.1D,
                 0.1D);
         }
-        world.playSoundEffect(target.posX, target.posY, target.posZ, "mob.irongolem.throw", 1.0F, 0.7F);
+        ServerSounds.playAtEntity(world, target, SoundCues.BLADE_GRAVITY_SMASH);
         cooldown(player, GRAVITY, StellarGear.CD_GRAVITY);
         return true;
     }
@@ -515,7 +518,8 @@ public final class BladeAbilities {
                 0.4D,
                 0.1D);
         }
-        world.playSoundEffect(player.posX, player.posY, player.posZ, "random.levelup", 1.5F, 0.5F);
+        ServerSounds.playAtEntity(world, player, SoundCues.BLADE_TIMESTOP_BELL);
+        ServerSounds.playAtEntity(world, player, SoundCues.BLADE_TIMESTOP_DEACTIVATE);
         player.addChatMessage(
             new ChatComponentTranslation(
                 "scc.gear.msg.timestop",

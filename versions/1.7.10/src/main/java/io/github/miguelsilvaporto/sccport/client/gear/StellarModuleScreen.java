@@ -1,7 +1,9 @@
 package io.github.miguelsilvaporto.sccport.client.gear;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
@@ -27,6 +29,7 @@ import io.github.miguelsilvaporto.sccport.gear.ModuleInfo;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gear.StellarGearItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccSounds;
 
 /**
  * Stellar Module window adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -55,6 +58,9 @@ public final class StellarModuleScreen extends GuiScreen {
     private final GuiScreen parent;
     private final List<Hit> hits = new ArrayList<Hit>();
     private final List<Icon> icons = new ArrayList<Icon>();
+    private final Map<StellarModule, Integer> lastCount = new EnumMap<StellarModule, Integer>(StellarModule.class);
+    private final Map<StellarModule, Boolean> lastOn = new EnumMap<StellarModule, Boolean>(StellarModule.class);
+    private boolean seeded;
 
     private int left;
     private int top;
@@ -166,6 +172,7 @@ public final class StellarModuleScreen extends GuiScreen {
         boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
         boolean texture = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
         try {
+            trackInstalls(gear);
             drawBackground(gear, mc.thePlayer, mouseX, mouseY);
             drawIcons();
             drawForeground(gear, mouseX, mouseY);
@@ -743,10 +750,39 @@ public final class StellarModuleScreen extends GuiScreen {
     }
 
     private void send(int action, StellarModule module, int value) {
-        if (mc != null && mc.thePlayer != null) {
-            mc.thePlayer.playSound("gui.button.click", 0.7F, 1.0F);
-        }
+        ItemStack gear = stack();
+        boolean changed = (action == ModuleActionMessage.TOGGLE || action == ModuleActionMessage.LEVEL)
+            && GearModules.apply(gear, action, module, value);
         GearNetwork.sendModuleAction(where, action, module.ordinal(), value);
+        if (action == ModuleActionMessage.LEVEL) {
+            if (changed) {
+                SccSounds.uiClick();
+            } else {
+                ModuleSounds.refused();
+            }
+        } else if (action == ModuleActionMessage.TOGGLE && !changed) {
+            ModuleSounds.refused();
+        }
+    }
+
+    /** Plays install/remove/toggle sounds when the synced gear shows the change, as the original did. */
+    private void trackInstalls(ItemStack gear) {
+        for (StellarModule module : StellarModule.values()) {
+            int count = GearModules.count(gear, module);
+            boolean on = count > 0 && GearModules.on(gear, module);
+            Integer previousCount = lastCount.put(module, Integer.valueOf(count));
+            Boolean previousOn = lastOn.put(module, Boolean.valueOf(on));
+            if (seeded && previousCount != null) {
+                if (count > previousCount.intValue()) {
+                    ModuleSounds.install();
+                } else if (count < previousCount.intValue()) {
+                    ModuleSounds.remove();
+                } else if (count > 0 && previousOn != null && previousOn.booleanValue() != on) {
+                    ModuleSounds.toggle(on);
+                }
+            }
+        }
+        seeded = true;
     }
 
     @Override

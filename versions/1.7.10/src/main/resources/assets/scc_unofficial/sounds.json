@@ -64,5 +64,41 @@
     "sounds": [
       "scc_unofficial:forge_collapse"
     ]
+  },
+  "network_hum": {
+    "subtitle": "subtitles.scc.network_hum",
+    "sounds": [
+      {
+        "name": "scc_unofficial:network_hum",
+        "stream": false
+      }
+    ]
+  },
+  "job_done": {
+    "subtitle": "subtitles.scc.job_done",
+    "sounds": [
+      "scc_unofficial:job_done"
+    ]
+  },
+  "job_stuck": {
+    "subtitle": "subtitles.scc.job_stuck",
+    "sounds": [
+      "scc_unofficial:job_stuck"
+    ]
+  },
+  "wireless_link": {
+    "subtitle": "subtitles.scc.wireless_link",
+    "sounds": [
+      "scc_unofficial:wireless_link"
+    ]
+  },
+  "drill_whir": {
+    "subtitle": "subtitles.scc.drill_whir",
+    "sounds": [
+      {
+        "name": "scc_unofficial:drill_whir",
+        "stream": false
+      }
+    ]
   }
 }

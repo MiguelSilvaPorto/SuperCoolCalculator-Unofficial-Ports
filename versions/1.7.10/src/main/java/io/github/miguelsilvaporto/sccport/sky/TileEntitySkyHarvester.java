@@ -149,7 +149,7 @@ public class TileEntitySkyHarvester extends TileEntity implements IInventory, IS
             && stack.getItem() instanceof LensItem
             && worldObj != null
             && !worldObj.isRemote) {
-            worldObj.playSoundEffect(xCoord + 0.5D, yCoord + 1.0D, zCoord + 0.5D, "scc_sky:lens_insert", 0.6F, 1.0F);
+            worldObj.playSoundEffect(xCoord + 0.5D, yCoord + 1.0D, zCoord + 0.5D, "scc_sky:lens_insert", 0.8F, 1.0F);
         }
         syncNow();
     }

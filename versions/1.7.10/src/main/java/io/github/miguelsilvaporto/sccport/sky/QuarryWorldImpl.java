@@ -384,7 +384,7 @@ public final class QuarryWorldImpl implements QuarryWorld {
         if (world == null || world.isRemote || key == null) {
             return;
         }
-        if ("forge_charge".equals(key)) {
+        if (key.startsWith("forge_")) {
             ForgeSounds.play(world, x, y, z, key, volume, pitch);
         } else {
             world.playSoundEffect(x, y, z, "scc_sky:" + key, volume, pitch);

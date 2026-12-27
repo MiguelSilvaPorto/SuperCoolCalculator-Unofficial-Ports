@@ -16,6 +16,9 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
+
 /**
  * Star Arrow adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * StarArrowEntity.java. It carries the bow tier and bit mask (1 bolt, 2 gravity,
@@ -199,7 +202,7 @@ public class StarArrowEntity extends EntityArrow {
             posX = blockHit.hitVec.xCoord;
             posY = blockHit.hitVec.yCoord;
             posZ = blockHit.hitVec.zCoord;
-            playSound("random.bowhit", 1.0F, 1.2F / (rand.nextFloat() * 0.2F + 0.9F));
+            ServerSounds.playAt(worldObj, posX, posY, posZ, SoundCues.starArrowGroundHit(rand.nextFloat()));
             vanish();
             return;
         }
@@ -306,7 +309,11 @@ public class StarArrowEntity extends EntityArrow {
                         .func_151385_b((EntityLivingBase) shootingEntity, living);
                 }
             }
-            playSound("random.bowhit", 1.0F, 1.2F / (rand.nextFloat() * 0.2F + 0.9F));
+            if (has(BOLT)) {
+                ServerSounds.playAt(worldObj, posX, posY, posZ, SoundCues.ARROW_BOLT_HIT);
+            } else {
+                ServerSounds.playAt(worldObj, posX, posY, posZ, SoundCues.starArrowEntityHit(rand.nextFloat()));
+            }
         } else {
             motionX *= -0.1D;
             motionY *= -0.1D;

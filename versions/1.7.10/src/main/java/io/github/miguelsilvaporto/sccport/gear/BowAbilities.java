@@ -17,6 +17,9 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
+
 /**
  * Stellar Bow firing adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * BowAbilities.java: plasma arrow, Ember Shot, Solar Volley, Plasma Bolt,
@@ -84,7 +87,7 @@ public final class BowAbilities {
             long cooldown = player.capabilities.isCreativeMode ? 40L : StellarGear.CD_GRAVITY_ARROW;
             GRAVITY_READY.put(player.getUniqueID(), world.getTotalWorldTime() + cooldown);
         }
-        world.playSoundAtEntity(player, "random.levelup", bolt ? 0.5F : 0.25F, bolt ? 1.6F : 2.0F);
+        ServerSounds.playAtEntity(world, player, bolt ? SoundCues.BOW_FIRE_BOLT : SoundCues.BOW_FIRE_NORMAL);
     }
 
     private static void shoot(World world, EntityPlayer player, ItemStack bow, int tier, int mode, float yawOffset,
@@ -183,7 +186,7 @@ public final class BowAbilities {
             living.velocityChanged = true;
             living.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 30, 1));
         }
-        world.playSoundEffect(x, y, z, "mob.irongolem.throw", 0.8F, 0.8F);
+        ServerSounds.playAt(world, x, y, z, SoundCues.BOW_GRAVITY_SMASH);
         for (int i = 0; i < 18; i++) {
             double angle = Math.PI * 2.0D * i / 18.0D;
             world.spawnParticle(

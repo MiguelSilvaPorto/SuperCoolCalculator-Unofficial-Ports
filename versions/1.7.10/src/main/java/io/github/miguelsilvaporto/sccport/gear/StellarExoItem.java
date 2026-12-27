@@ -17,6 +17,8 @@ import net.minecraftforge.common.ISpecialArmor;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 
 /**
  * Stellar Exo armour adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -117,7 +119,13 @@ public class StellarExoItem extends ItemArmor implements StellarGearItem, ISpeci
             }
             return stack;
         }
-        return super.onItemRightClick(stack, world, player);
+        ItemStack result = super.onItemRightClick(stack, world, player);
+        // ItemArmor.onItemRightClick in 1.7.10 has no equip sound; emit the original netherite
+        // equip sound once (server only, so the player who equips it hears it once).
+        if (!world.isRemote && player != null && result != null && result.stackSize <= 0) {
+            ServerSounds.playAtEntity(world, player, SoundCues.ARMOR_EQUIP);
+        }
+        return result;
     }
 
     @Override

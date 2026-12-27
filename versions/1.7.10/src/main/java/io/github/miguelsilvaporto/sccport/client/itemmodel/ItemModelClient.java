@@ -24,13 +24,10 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
-import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.common.MinecraftForge;
-
-import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -38,11 +35,11 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.gear.GearLook;
 import io.github.miguelsilvaporto.sccport.gear.GearDesign;
 import io.github.miguelsilvaporto.sccport.gear.StellarBladeItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarBowItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
-import io.github.miguelsilvaporto.sccport.itemmodel.DrillSpinState;
 import io.github.miguelsilvaporto.sccport.itemmodel.ItemModelCatalog;
 import io.github.miguelsilvaporto.sccport.itemmodel.ItemModelRules;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelLibrary;
@@ -59,7 +56,6 @@ public final class ItemModelClient {
     private static final ItemModelRenderer RENDERER = new ItemModelRenderer();
     private static final Map<Item, ItemModelCatalog.Entry> ITEM_ENTRIES = new IdentityHashMap<Item, ItemModelCatalog.Entry>();
     private static final Map<String, IIcon> ICONS = new HashMap<String, IIcon>();
-    private static final Map<Integer, DrillSpinState> DRILL_SPINS = new HashMap<Integer, DrillSpinState>();
     private static final Map<Integer, Integer> BLADE_HELD = new HashMap<Integer, Integer>();
     private static final Map<Integer, Long> BLADE_IGNITE = new HashMap<Integer, Long>();
     private static final ModelPropertyValues PROPERTIES = new ModelPropertyValues();
@@ -244,37 +240,7 @@ public final class ItemModelClient {
     }
 
     private static float drillSpinValue(ItemStack stack, EntityLivingBase entity) {
-        if (entity == null || entity.getHeldItem() != stack) {
-            return 0.0F;
-        }
-        int id = entity.getEntityId();
-        DrillSpinState state = DRILL_SPINS.get(Integer.valueOf(id));
-        if (state == null) {
-            state = new DrillSpinState();
-            DRILL_SPINS.put(Integer.valueOf(id), state);
-        }
-        boolean active;
-        Minecraft mc = Minecraft.getMinecraft();
-        if (mc != null && entity == mc.thePlayer) {
-            active = isPlayerMining(mc);
-        } else {
-            active = entity.isSwingInProgress;
-        }
-        return state.property(System.currentTimeMillis(), active);
-    }
-
-    private static boolean isPlayerMining(Minecraft mc) {
-        if (mc.thePlayer == null || mc.objectMouseOver == null) {
-            return false;
-        }
-        if (mc.objectMouseOver.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
-            return false;
-        }
-        try {
-            return Mouse.isButtonDown(0);
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return GearLook.spinValue(stack, entity);
     }
 
     private static float bladeIgniteValue(EntityLivingBase entity) {
@@ -333,7 +299,6 @@ public final class ItemModelClient {
         flipPlain = ItemModelRules.easeOpen(flipPlain, plainOpen);
 
         if (mc.theWorld == null || mc.thePlayer == null) {
-            DRILL_SPINS.clear();
             BLADE_HELD.clear();
             BLADE_IGNITE.clear();
             return;
@@ -357,7 +322,6 @@ public final class ItemModelClient {
                 BLADE_IGNITE.remove(Integer.valueOf(id));
             }
         }
-        prune(DRILL_SPINS, world);
         prune(BLADE_HELD, world);
         Iterator<Map.Entry<Integer, Long>> igniteIterator = BLADE_IGNITE.entrySet()
             .iterator();

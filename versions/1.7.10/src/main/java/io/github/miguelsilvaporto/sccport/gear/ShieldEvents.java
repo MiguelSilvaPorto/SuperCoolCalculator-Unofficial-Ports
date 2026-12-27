@@ -22,6 +22,8 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 
 /**
  * Star Shield effects adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -209,8 +211,8 @@ public class ShieldEvents {
         projectile.motionY = direction.yCoord * speed;
         projectile.motionZ = direction.zCoord * speed;
         projectile.velocityChanged = true;
-        player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ, "random.successful_hit", 1.0F, 1.2F);
-        player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 1.0F, 1.6F);
+        ServerSounds.playAtEntity(player.worldObj, player, SoundCues.SHIELD_REFLECT_BLOCK);
+        ServerSounds.playAtEntity(player.worldObj, player, SoundCues.SHIELD_REFLECT_CHIME);
     }
 
     public static void flash(EntityPlayer player, ItemStack shield) {
@@ -272,7 +274,7 @@ public class ShieldEvents {
                 0.0D,
                 0.0D);
         }
-        world.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 0.7F, 1.9F);
+        ServerSounds.playAtEntity(world, player, SoundCues.SHIELD_NOVA_BEACON);
     }
 
     @SubscribeEvent

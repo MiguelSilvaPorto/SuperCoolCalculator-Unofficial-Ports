@@ -137,7 +137,6 @@ public final class GearLink {
         }
         if (player != null) {
             player.addChatMessage(new ChatComponentTranslation("scc.gear.msg.linked", x, y, z));
-            world.playSoundAtEntity(player, "random.orb", 0.4F, 1.8F);
         }
         return true;
     }

@@ -13,6 +13,9 @@ import net.minecraft.util.DamageSource;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
+
 /**
  * Thrown plasma sickle adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * PlasmaSickleEntity.java. It flies for up to 14 ticks, cuts up to 5 valid targets, gains 15 %
@@ -208,13 +211,8 @@ public class PlasmaSickleEntity extends Entity {
                 0.0D,
                 0.0D);
         }
-        worldObj.playSoundEffect(
-            target.posX,
-            target.posY,
-            target.posZ,
-            "random.successful_hit",
-            1.0F,
-            Math.min(2.0F, 1.0F + 0.18F * bounces));
+        ServerSounds.playAtEntity(worldObj, target, SoundCues.sickleHit(bounces));
+        ServerSounds.playAtEntity(worldObj, target, SoundCues.SICKLE_HIT_TRIDENT);
     }
 
     private static Vec3 centerOf(EntityLivingBase entity) {
@@ -246,7 +244,7 @@ public class PlasmaSickleEntity extends Entity {
                     0.05D,
                     Math.sin(angle) * 0.18D);
             }
-            worldObj.playSoundEffect(posX, posY, posZ, "random.fizz", 0.35F, 1.8F);
+            ServerSounds.playAt(worldObj, posX, posY, posZ, SoundCues.SICKLE_VANISH_FIZZ);
         }
         setDead();
     }

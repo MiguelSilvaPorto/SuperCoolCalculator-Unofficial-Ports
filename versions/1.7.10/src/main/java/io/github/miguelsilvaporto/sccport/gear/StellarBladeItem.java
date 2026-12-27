@@ -20,6 +20,8 @@ import com.google.common.collect.Multimap;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.sound.SoundCues;
+import io.github.miguelsilvaporto.sccport.sound.client.FxSounds;
 
 /**
  * Stellar Blade adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -136,13 +138,14 @@ public class StellarBladeItem extends ItemSword implements StellarGearItem {
     }
 
     @Override
+    @SideOnly(Side.CLIENT)
     public void onUsingTick(ItemStack stack, EntityPlayer player, int count) {
         if (player == null || player.worldObj == null || !player.worldObj.isRemote) {
             return;
         }
         int held = getMaxItemUseDuration(stack) - count;
         if (BladeAbilities.chargeChime(held)) {
-            player.worldObj.playSoundAtEntity(player, "random.orb", 1.0F, 0.6F);
+            FxSounds.playUi(SoundCues.BLADE_CHARGE_CHIME);
         }
     }
 

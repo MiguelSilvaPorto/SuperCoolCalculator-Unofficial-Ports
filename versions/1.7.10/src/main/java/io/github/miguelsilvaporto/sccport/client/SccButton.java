@@ -1,6 +1,5 @@
 package io.github.miguelsilvaporto.sccport.client;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 
 /** Small flat button of the SCC look; modelled after SccButton of Super Cool Calculator 1.7.3 (MIT, XxRonaldxX). */
@@ -42,10 +41,7 @@ public final class SccButton {
 
     public boolean click(int mouseX, int mouseY) {
         if (isOver(mouseX, mouseY)) {
-            Minecraft minecraft = Minecraft.getMinecraft();
-            if (minecraft.thePlayer != null) {
-                minecraft.thePlayer.playSound("gui.button.click", 0.7F, 1.0F);
-            }
+            io.github.miguelsilvaporto.sccport.terminal.client.SccSounds.uiClick();
             action.run();
             return true;
         }
