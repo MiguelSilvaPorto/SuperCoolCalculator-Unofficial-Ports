@@ -3,6 +3,9 @@ package io.github.miguelsilvaporto.sccport.proxy;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
@@ -19,6 +22,12 @@ public class CommonProxy {
     public void handleTerminalDelta(TerminalDeltaMessage message) {}
 
     public void handleTerminalLayout(TerminalLayoutSyncMessage message) {}
+
+    public void handleOrderPlan(OrderPlanMessage message) {}
+
+    public void handleOrderResult(OrderResultMessage message) {}
+
+    public void handleOrderCraftable(OrderCraftableMessage message) {}
 
     public void preInit() {}
 }

@@ -1,0 +1,67 @@
+package io.github.miguelsilvaporto.sccport.order;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import net.minecraft.item.ItemStack;
+
+import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
+import io.github.miguelsilvaporto.sccport.craft.FluidOption;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
+/**
+ * Pure server planning helper for orders. An order always makes new items: the target key is
+ * removed from the stock copy given to the planner, as SCC 1.7.3 CraftSim.check removes the target
+ * from its stock map into the seed (line {@code CraftSim.check}: {@code var10.stock.remove(var0)}).
+ * The live stock map itself is never changed.
+ */
+public final class OrderPlanning {
+
+    private OrderPlanning() {}
+
+    /** Copy of the live stock with the ordered target key removed. */
+    public static Map<ItemKey, Long> planningStock(Map<ItemKey, Long> liveStock, ItemKey target) {
+        Map<ItemKey, Long> planning = new LinkedHashMap<ItemKey, Long>();
+        if (liveStock != null) {
+            for (Map.Entry<ItemKey, Long> entry : liveStock.entrySet()) {
+                ItemKey key = entry.getKey();
+                Long value = entry.getValue();
+                if (key != null && value != null && value.longValue() > 0L) {
+                    planning.put(key, Long.valueOf(value.longValue()));
+                }
+            }
+        }
+        if (target != null) {
+            planning.remove(target);
+        }
+        return Collections.unmodifiableMap(planning);
+    }
+
+    /** Plans new items for the target amount on a copy of the stock without the target key. */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option) {
+        if (target == null) {
+            throw new IllegalArgumentException("target");
+        }
+        ItemKey targetKey = ItemKey.of(target);
+        Map<ItemKey, Long> planning = planningStock(liveStock, targetKey);
+        return CraftPlanner.plan(target, amount, planning, source, fluids, option);
+    }
+
+    /** Builds the full plan answer (with live stock amounts) for a plan request. */
+    public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, FluidOption option) {
+        ItemKey targetKey = target == null ? null : ItemKey.of(target);
+        Map<ItemKey, Long> live = liveStock == null ? Collections.<ItemKey, Long>emptyMap() : liveStock;
+        if (target == null || targetKey == null) {
+            return OrderPlanData.failed(nonce, null, amount, OrderKeys.REASON_FAILED);
+        }
+        Map<ItemKey, Long> planning = planningStock(live, targetKey);
+        CraftPlan plan = CraftPlanner.plan(target, amount, planning, source, fluids, option);
+        return OrderPlanData.fromPlan(plan, live, planning, targetKey, amount, nonce);
+    }
+}

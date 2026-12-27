@@ -1,0 +1,671 @@
+package io.github.miguelsilvaporto.sccport.order;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import net.minecraft.item.ItemStack;
+
+import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.craft.CraftStep;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
+import io.github.miguelsilvaporto.sccport.craft.ToolSummary;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
+/**
+ * Answer data of one plan request. Besides the possible flag and reason, it carries the preview
+ * materials (stored/crafted/missing), what the plan takes from storage with the live stock amount,
+ * the missing items and fluids, the ordered crafting steps with their run counts, the returned
+ * tools and the fluids used. Every list is bounded independently; when a list is cut the omitted
+ * count stays in the answer.
+ */
+public final class OrderPlanData {
+
+    public enum Kind {
+        PLAN,
+        NOT_READY,
+        BUSY
+    }
+
+    public static final int LIST_MATERIALS = 0;
+    public static final int LIST_TAKEN = 1;
+    public static final int LIST_MISSING_ITEMS = 2;
+    public static final int LIST_MISSING_FLUIDS = 3;
+    public static final int LIST_STEPS = 4;
+    public static final int LIST_TOOLS = 5;
+    public static final int LIST_FLUIDS_USED = 6;
+    public static final int LIST_COUNT = 7;
+
+    public static final class Material {
+
+        private final ItemKey item;
+        private final long stored;
+        private final long crafted;
+        private final long missing;
+
+        public Material(ItemKey item, long stored, long crafted, long missing) {
+            this.item = item;
+            this.stored = stored;
+            this.crafted = crafted;
+            this.missing = missing;
+        }
+
+        public ItemKey getItem() {
+            return item;
+        }
+
+        public long getStored() {
+            return stored;
+        }
+
+        public long getCrafted() {
+            return crafted;
+        }
+
+        public long getMissing() {
+            return missing;
+        }
+
+        public long getTotal() {
+            return stored + crafted + missing;
+        }
+    }
+
+    public static final class Taken {
+
+        private final ItemKey item;
+        private final long amount;
+        private final long inStock;
+
+        public Taken(ItemKey item, long amount, long inStock) {
+            this.item = item;
+            this.amount = amount;
+            this.inStock = inStock;
+        }
+
+        public ItemKey getItem() {
+            return item;
+        }
+
+        public long getAmount() {
+            return amount;
+        }
+
+        public long getInStock() {
+            return inStock;
+        }
+    }
+
+    public static final class ItemAmount {
+
+        private final ItemKey item;
+        private final long amount;
+
+        public ItemAmount(ItemKey item, long amount) {
+            this.item = item;
+            this.amount = amount;
+        }
+
+        public ItemKey getItem() {
+            return item;
+        }
+
+        public long getAmount() {
+            return amount;
+        }
+    }
+
+    public static final class FluidAmount {
+
+        private final FluidKey fluid;
+        private final long amount;
+
+        public FluidAmount(FluidKey fluid, long amount) {
+            this.fluid = fluid;
+            this.amount = amount;
+        }
+
+        public FluidKey getFluid() {
+            return fluid;
+        }
+
+        public long getAmount() {
+            return amount;
+        }
+    }
+
+    public static final class Step {
+
+        private final ItemKey output;
+        private final int outputCount;
+        private final long times;
+
+        public Step(ItemKey output, int outputCount, long times) {
+            this.output = output;
+            this.outputCount = outputCount;
+            this.times = times;
+        }
+
+        public ItemKey getOutput() {
+            return output;
+        }
+
+        public int getOutputCount() {
+            return outputCount;
+        }
+
+        public long getTimes() {
+            return times;
+        }
+    }
+
+    public static final class Tool {
+
+        private final ItemKey template;
+        private final long usesNeeded;
+        private final long toolsTaken;
+        private final long toolsCrafted;
+        private final long toolsBroken;
+        private final long toolsReturned;
+
+        public Tool(ItemKey template, long usesNeeded, long toolsTaken, long toolsCrafted, long toolsBroken,
+            long toolsReturned) {
+            this.template = template;
+            this.usesNeeded = usesNeeded;
+            this.toolsTaken = toolsTaken;
+            this.toolsCrafted = toolsCrafted;
+            this.toolsBroken = toolsBroken;
+            this.toolsReturned = toolsReturned;
+        }
+
+        public ItemKey getTemplate() {
+            return template;
+        }
+
+        public long getUsesNeeded() {
+            return usesNeeded;
+        }
+
+        public long getToolsTaken() {
+            return toolsTaken;
+        }
+
+        public long getToolsCrafted() {
+            return toolsCrafted;
+        }
+
+        public long getToolsBroken() {
+            return toolsBroken;
+        }
+
+        public long getToolsReturned() {
+            return toolsReturned;
+        }
+    }
+
+    private final int nonce;
+    private final ItemKey target;
+    private final int amount;
+    private final Kind kind;
+    private final boolean possible;
+    private final String reasonKey;
+    private final List<Material> materials;
+    private final List<Taken> taken;
+    private final List<ItemAmount> missingItems;
+    private final List<FluidAmount> missingFluids;
+    private final List<Step> steps;
+    private final List<Tool> tools;
+    private final List<FluidAmount> fluidsUsed;
+    private final int[] omitted;
+
+    private OrderPlanData(int nonce, ItemKey target, int amount, Kind kind, boolean possible, String reasonKey,
+        List<Material> materials, List<Taken> taken, List<ItemAmount> missingItems, List<FluidAmount> missingFluids,
+        List<Step> steps, List<Tool> tools, List<FluidAmount> fluidsUsed, int[] omitted) {
+        this.nonce = nonce;
+        this.target = target;
+        this.amount = amount;
+        this.kind = kind == null ? Kind.PLAN : kind;
+        this.possible = possible;
+        this.reasonKey = reasonKey;
+        this.materials = immutable(materials);
+        this.taken = immutable(taken);
+        this.missingItems = immutable(missingItems);
+        this.missingFluids = immutable(missingFluids);
+        this.steps = immutable(steps);
+        this.tools = immutable(tools);
+        this.fluidsUsed = immutable(fluidsUsed);
+        this.omitted = omitted == null ? new int[LIST_COUNT] : omitted.clone();
+    }
+
+    private static <T> List<T> immutable(List<T> list) {
+        return list == null ? Collections.<T>emptyList() : Collections.unmodifiableList(new ArrayList<T>(list));
+    }
+
+    static OrderPlanData createDecoded(int nonce, ItemKey target, int amount, Kind kind, boolean possible,
+        String reasonKey, List<Material> materials, List<Taken> taken, List<ItemAmount> missingItems,
+        List<FluidAmount> missingFluids, List<Step> steps, List<Tool> tools, List<FluidAmount> fluidsUsed,
+        int[] omitted) {
+        return new OrderPlanData(
+            nonce,
+            target,
+            amount,
+            kind,
+            possible,
+            reasonKey,
+            materials,
+            taken,
+            missingItems,
+            missingFluids,
+            steps,
+            tools,
+            fluidsUsed,
+            omitted);
+    }
+
+    public static OrderPlanData notReady(int nonce, ItemKey target, int amount, String stateKey) {
+        return new OrderPlanData(
+            nonce,
+            target,
+            amount,
+            Kind.NOT_READY,
+            false,
+            stateKey,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null);
+    }
+
+    public static OrderPlanData busy(int nonce, ItemKey target, int amount) {
+        return new OrderPlanData(
+            nonce,
+            target,
+            amount,
+            Kind.BUSY,
+            false,
+            OrderKeys.REASON_BUSY,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null);
+    }
+
+    public static OrderPlanData failed(int nonce, ItemKey target, int amount, String reasonKey) {
+        return new OrderPlanData(
+            nonce,
+            target,
+            amount,
+            Kind.PLAN,
+            false,
+            reasonKey == null ? OrderKeys.REASON_FAILED : reasonKey,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null);
+    }
+
+    /**
+     * Builds the answer from a finished plan. {@code planningStock} is the stock the planner saw
+     * (with the target removed so an order always makes new items); {@code liveStock} is the stock
+     * before that removal and is only used to report how many are in storage.
+     */
+    public static OrderPlanData fromPlan(CraftPlan plan, Map<ItemKey, Long> liveStock, Map<ItemKey, Long> planningStock,
+        ItemKey target, int amount, int nonce) {
+        if (plan == null) {
+            return failed(nonce, target, amount, OrderKeys.REASON_FAILED);
+        }
+        Map<ItemKey, Long> live = liveStock == null ? Collections.<ItemKey, Long>emptyMap() : liveStock;
+        Map<ItemKey, Long> planning = planningStock == null ? Collections.<ItemKey, Long>emptyMap() : planningStock;
+        String reason = plan.isPossible() ? null : reasonFor(plan);
+        List<Material> materials = materials(plan, planning);
+        List<Taken> taken = new ArrayList<Taken>();
+        for (Map.Entry<ItemKey, Long> entry : plan.getItemsTaken()
+            .entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                taken.add(
+                    new Taken(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue(),
+                        valueOf(live, entry.getKey())));
+            }
+        }
+        List<ItemAmount> missingItems = new ArrayList<ItemAmount>();
+        for (Map.Entry<ItemKey, Long> entry : plan.getMissingItems()
+            .entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                missingItems.add(
+                    new ItemAmount(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue()));
+            }
+        }
+        List<FluidAmount> missingFluids = new ArrayList<FluidAmount>();
+        for (Map.Entry<FluidKey, Long> entry : plan.getMissingFluids()
+            .entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                missingFluids.add(
+                    new FluidAmount(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue()));
+            }
+        }
+        List<Step> steps = new ArrayList<Step>();
+        for (CraftStep step : plan.getSteps()) {
+            if (step == null || step.getRecipe() == null) {
+                continue;
+            }
+            ItemKey output = step.getRecipe()
+                .getOutputKey();
+            if (output != null) {
+                steps.add(
+                    new Step(
+                        output,
+                        step.getRecipe()
+                            .getOutputCount(),
+                        step.getTimes()));
+            }
+        }
+        List<Tool> tools = new ArrayList<Tool>();
+        for (ToolSummary summary : plan.getTools()) {
+            if (summary == null || summary.getKind() == null) {
+                continue;
+            }
+            ItemKey template = null;
+            try {
+                ItemStack stack = summary.getKind()
+                    .getTemplate();
+                template = ItemKey.of(stack);
+            } catch (RuntimeException e) {
+                template = null;
+            }
+            if (template == null) {
+                continue;
+            }
+            tools.add(
+                new Tool(
+                    template,
+                    summary.getUsesNeeded(),
+                    summary.getToolsTaken(),
+                    summary.getToolsCrafted(),
+                    summary.getToolsBroken(),
+                    summary.getToolsReturned()));
+        }
+        List<FluidAmount> fluidsUsed = new ArrayList<FluidAmount>();
+        for (Map.Entry<FluidKey, Long> entry : plan.getFluidUsed()
+            .entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                fluidsUsed.add(
+                    new FluidAmount(
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue()));
+            }
+        }
+        return new OrderPlanData(
+            nonce,
+            target,
+            amount,
+            Kind.PLAN,
+            plan.isPossible(),
+            reason,
+            materials,
+            taken,
+            missingItems,
+            missingFluids,
+            steps,
+            tools,
+            fluidsUsed,
+            new int[LIST_COUNT]);
+    }
+
+    private static String reasonFor(CraftPlan plan) {
+        if (plan.hasMissing()) {
+            return OrderKeys.REASON_MISSING;
+        }
+        PlanProblem problem = plan.getProblem();
+        if (problem == PlanProblem.RECIPE_LOOP) {
+            return OrderKeys.REASON_NO_RECIPE;
+        }
+        return OrderKeys.reasonKey(problem);
+    }
+
+    private static long valueOf(Map<ItemKey, Long> map, ItemKey key) {
+        Long value = map.get(key);
+        return value == null ? 0L : value.longValue();
+    }
+
+    private static List<Material> materials(CraftPlan plan, Map<ItemKey, Long> planningStock) {
+        Map<ItemKey, Long> needed = new LinkedHashMap<ItemKey, Long>();
+        Map<ItemKey, Long> produced = new LinkedHashMap<ItemKey, Long>();
+        for (CraftStep step : plan.getSteps()) {
+            if (step == null || step.getRecipe() == null) {
+                continue;
+            }
+            long times = step.getTimes();
+            for (Map.Entry<ItemKey, Long> entry : step.getItemsUsed()
+                .entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null
+                    && entry.getValue()
+                        .longValue() > 0L) {
+                    add(
+                        needed,
+                        entry.getKey(),
+                        entry.getValue()
+                            .longValue());
+                }
+            }
+            ItemKey output = step.getRecipe()
+                .getOutputKey();
+            if (output != null) {
+                add(
+                    produced,
+                    output,
+                    saturatedMultiply(
+                        step.getRecipe()
+                            .getOutputCount(),
+                        times));
+            }
+        }
+        Set<ItemKey> keys = new LinkedHashSet<ItemKey>(needed.keySet());
+        keys.addAll(
+            plan.getMissingItems()
+                .keySet());
+        List<Material> result = new ArrayList<Material>(keys.size());
+        for (ItemKey key : keys) {
+            if (key == null) {
+                continue;
+            }
+            long missingReported = valueOf(plan.getMissingItems(), key);
+            long need = Math.max(valueOf(needed, key), missingReported);
+            if (need <= 0L) {
+                continue;
+            }
+            long stock = valueOf(planningStock, key);
+            long stored = Math.min(need, Math.max(0L, stock));
+            long remaining = need - stored;
+            long crafted = Math.min(remaining, valueOf(produced, key));
+            long missing = Math.max(missingReported, remaining - crafted);
+            if (stored + crafted + missing <= 0L) {
+                continue;
+            }
+            result.add(new Material(key, stored, crafted, missing));
+        }
+        result.sort(new Comparator<Material>() {
+
+            @Override
+            public int compare(Material first, Material second) {
+                int rank = Integer.compare(rank(first), rank(second));
+                if (rank != 0) {
+                    return rank;
+                }
+                return Long.compare(second.getTotal(), first.getTotal());
+            }
+
+            private int rank(Material material) {
+                if (material.getMissing() > 0L) {
+                    return 0;
+                }
+                return material.getStored() > 0L ? 1 : 2;
+            }
+        });
+        return result;
+    }
+
+    private static void add(Map<ItemKey, Long> map, ItemKey key, long amount) {
+        if (key == null || amount <= 0L) {
+            return;
+        }
+        Long current = map.get(key);
+        long sum;
+        if (current == null) {
+            sum = amount;
+        } else {
+            long old = current.longValue();
+            if (Long.MAX_VALUE - old < amount) {
+                sum = Long.MAX_VALUE;
+            } else {
+                sum = old + amount;
+            }
+        }
+        map.put(key, Long.valueOf(sum));
+    }
+
+    private static long saturatedMultiply(long first, long second) {
+        if (first <= 0L || second <= 0L) {
+            return 0L;
+        }
+        if (first > Long.MAX_VALUE / second) {
+            return Long.MAX_VALUE;
+        }
+        return first * second;
+    }
+
+    /** Returns a copy with each list limited to {@code limits[i]} entries and omitted counts set. */
+    public OrderPlanData withLimits(int[] limits) {
+        int[] safe = new int[LIST_COUNT];
+        for (int i = 0; i < LIST_COUNT; i++) {
+            safe[i] = limits == null || i >= limits.length ? 0 : Math.max(0, limits[i]);
+        }
+        return new OrderPlanData(
+            nonce,
+            target,
+            amount,
+            kind,
+            possible,
+            reasonKey,
+            cut(materials, safe[LIST_MATERIALS]),
+            cut(taken, safe[LIST_TAKEN]),
+            cut(missingItems, safe[LIST_MISSING_ITEMS]),
+            cut(missingFluids, safe[LIST_MISSING_FLUIDS]),
+            cut(steps, safe[LIST_STEPS]),
+            cut(tools, safe[LIST_TOOLS]),
+            cut(fluidsUsed, safe[LIST_FLUIDS_USED]),
+            omittedFor(safe));
+    }
+
+    private static <T> List<T> cut(List<T> list, int limit) {
+        int keep = Math.min(list.size(), limit);
+        if (keep == 0) {
+            return Collections.emptyList();
+        }
+        return new ArrayList<T>(list.subList(0, keep));
+    }
+
+    private int[] omittedFor(int[] limits) {
+        return new int[] { Math.max(0, materials.size() - limits[LIST_MATERIALS]),
+            Math.max(0, taken.size() - limits[LIST_TAKEN]),
+            Math.max(0, missingItems.size() - limits[LIST_MISSING_ITEMS]),
+            Math.max(0, missingFluids.size() - limits[LIST_MISSING_FLUIDS]),
+            Math.max(0, steps.size() - limits[LIST_STEPS]), Math.max(0, tools.size() - limits[LIST_TOOLS]),
+            Math.max(0, fluidsUsed.size() - limits[LIST_FLUIDS_USED]) };
+    }
+
+    public int getNonce() {
+        return nonce;
+    }
+
+    public ItemKey getTarget() {
+        return target;
+    }
+
+    public int getAmount() {
+        return amount;
+    }
+
+    public Kind getKind() {
+        return kind;
+    }
+
+    public boolean isPossible() {
+        return possible;
+    }
+
+    public String getReasonKey() {
+        return reasonKey;
+    }
+
+    public List<Material> getMaterials() {
+        return materials;
+    }
+
+    public List<Taken> getTaken() {
+        return taken;
+    }
+
+    public List<ItemAmount> getMissingItems() {
+        return missingItems;
+    }
+
+    public List<FluidAmount> getMissingFluids() {
+        return missingFluids;
+    }
+
+    public List<Step> getSteps() {
+        return steps;
+    }
+
+    public List<Tool> getTools() {
+        return tools;
+    }
+
+    public List<FluidAmount> getFluidsUsed() {
+        return fluidsUsed;
+    }
+
+    public int getOmitted(int list) {
+        return list >= 0 && list < LIST_COUNT ? omitted[list] : 0;
+    }
+
+    public int[] getOmittedCounts() {
+        return omitted.clone();
+    }
+}

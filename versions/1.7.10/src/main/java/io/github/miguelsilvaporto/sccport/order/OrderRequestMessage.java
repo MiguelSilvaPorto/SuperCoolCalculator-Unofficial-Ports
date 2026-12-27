@@ -1,0 +1,126 @@
+package io.github.miguelsilvaporto.sccport.order;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+
+import cpw.mods.fml.common.network.ByteBufUtils;
+import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import io.netty.buffer.ByteBuf;
+
+/** Client to server: order an item and amount from the open terminal. */
+public final class OrderRequestMessage implements IMessage {
+
+    private int x;
+    private int y;
+    private int z;
+    private int amount;
+    private boolean hasItem;
+    private int itemId;
+    private int damage;
+    private boolean hasTag;
+    private NBTTagCompound tag;
+    private boolean valid = true;
+
+    public OrderRequestMessage() {}
+
+    public OrderRequestMessage(int x, int y, int z, ItemStack target, int amount) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.amount = amount;
+        if (target != null && target.getItem() != null) {
+            this.hasItem = true;
+            this.itemId = Item.getIdFromItem(target.getItem());
+            this.damage = target.getItemDamage();
+            if (target.stackTagCompound != null) {
+                this.hasTag = true;
+                this.tag = (NBTTagCompound) target.stackTagCompound.copy();
+            }
+        }
+    }
+
+    @Override
+    public void fromBytes(ByteBuf buf) {
+        try {
+            if (buf.readableBytes() > OrderLimits.MAX_REQUEST_BYTES) {
+                valid = false;
+                return;
+            }
+            x = buf.readInt();
+            y = buf.readInt();
+            z = buf.readInt();
+            amount = buf.readInt();
+            hasItem = buf.readBoolean();
+            if (hasItem) {
+                itemId = buf.readInt();
+                damage = buf.readInt();
+                hasTag = buf.readBoolean();
+                if (hasTag) {
+                    tag = ByteBufUtils.readTag(buf);
+                    if (tag == null) {
+                        valid = false;
+                        return;
+                    }
+                }
+            }
+            if (buf.readableBytes() != 0) {
+                valid = false;
+            }
+        } catch (RuntimeException e) {
+            valid = false;
+        }
+    }
+
+    @Override
+    public void toBytes(ByteBuf buf) {
+        buf.writeInt(x);
+        buf.writeInt(y);
+        buf.writeInt(z);
+        buf.writeInt(amount);
+        buf.writeBoolean(hasItem);
+        if (hasItem) {
+            buf.writeInt(itemId);
+            buf.writeInt(damage);
+            buf.writeBoolean(hasTag);
+            if (hasTag) {
+                ByteBufUtils.writeTag(buf, tag);
+            }
+        }
+    }
+
+    public boolean isValid() {
+        return valid;
+    }
+
+    public int getX() {
+        return x;
+    }
+
+    public int getY() {
+        return y;
+    }
+
+    public int getZ() {
+        return z;
+    }
+
+    public int getAmount() {
+        return amount;
+    }
+
+    public ItemStack getTargetStack() {
+        if (!hasItem) {
+            return null;
+        }
+        Item item = Item.getItemById(itemId);
+        if (item == null) {
+            return null;
+        }
+        ItemStack stack = new ItemStack(item, 1, damage);
+        if (hasTag && tag != null) {
+            stack.stackTagCompound = (NBTTagCompound) tag.copy();
+        }
+        return stack;
+    }
+}

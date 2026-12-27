@@ -28,5 +28,11 @@
     "sounds": [
       "scc_unofficial:item_taken"
     ]
+  },
+  "order_placed": {
+    "subtitle": "subtitles.scc_order.order_placed",
+    "sounds": [
+      "scc_unofficial:order_placed"
+    ]
   }
 }

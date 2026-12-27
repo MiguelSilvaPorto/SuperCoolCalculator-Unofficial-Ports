@@ -16,6 +16,16 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
+import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderPlanCodec;
+import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
+import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderResultCodec;
+import io.github.miguelsilvaporto.sccport.order.OrderResultData;
+import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderWire;
+import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
+import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.terminal.client.GuiTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccSoundGate;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccWindowEvents;
@@ -77,6 +87,49 @@ public class ClientProxy extends CommonProxy {
                 if (gui != null) {
                     gui.handleDeltaMessage(message);
                 }
+            }
+        });
+    }
+
+    @Override
+    public void handleOrderPlan(final OrderPlanMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    OrderPlanData plan = OrderPlanCodec.decode(message.getData(), OrderWire.REGISTRY);
+                    OrderClientState.onPlan(plan);
+                } catch (IllegalArgumentException e) {
+                    SccPort.LOG.warn("Ignoring invalid order plan answer", e);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void handleOrderResult(final OrderResultMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    OrderResultData result = OrderResultCodec.decode(message.getData(), OrderWire.REGISTRY);
+                    OrderClientState.onResult(result);
+                } catch (IllegalArgumentException e) {
+                    SccPort.LOG.warn("Ignoring invalid order result", e);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void handleOrderCraftable(final OrderCraftableMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                CraftableClient.accept(message);
             }
         });
     }

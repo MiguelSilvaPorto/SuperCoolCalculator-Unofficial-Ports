@@ -1,0 +1,42 @@
+package io.github.miguelsilvaporto.sccport.order;
+
+import net.minecraft.entity.player.EntityPlayerMP;
+
+import cpw.mods.fml.common.network.NetworkRegistry;
+import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import cpw.mods.fml.relauncher.Side;
+
+/**
+ * Order messages on their own channel ({@code scc_unofficial_order}), separate from the terminal
+ * item list channel. Every packet is validated again on the receiving side.
+ */
+public final class OrderNetwork {
+
+    public static final String CHANNEL = "scc_unofficial_order";
+    private static SimpleNetworkWrapper channel;
+
+    private OrderNetwork() {}
+
+    public static void init() {
+        SimpleNetworkWrapper created = NetworkRegistry.INSTANCE.newSimpleChannel(CHANNEL);
+        created.registerMessage(OrderPlanRequestHandler.class, OrderPlanRequestMessage.class, 0, Side.SERVER);
+        created.registerMessage(OrderPlanResponseHandler.class, OrderPlanMessage.class, 1, Side.CLIENT);
+        created.registerMessage(OrderRequestHandler.class, OrderRequestMessage.class, 2, Side.SERVER);
+        created.registerMessage(OrderResultResponseHandler.class, OrderResultMessage.class, 3, Side.CLIENT);
+        created.registerMessage(OrderCraftableHandler.class, OrderCraftableMessage.class, 4, Side.CLIENT);
+        channel = created;
+    }
+
+    public static void sendToServer(IMessage message) {
+        if (channel != null && message != null) {
+            channel.sendToServer(message);
+        }
+    }
+
+    public static void sendTo(IMessage message, EntityPlayerMP player) {
+        if (channel != null && message != null && player != null) {
+            channel.sendTo(message, player);
+        }
+    }
+}

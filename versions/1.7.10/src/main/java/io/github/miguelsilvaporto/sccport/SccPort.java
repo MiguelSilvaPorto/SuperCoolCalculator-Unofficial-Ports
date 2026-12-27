@@ -35,6 +35,8 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
+import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
 import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickHandler;
@@ -155,6 +157,7 @@ public class SccPort {
 
         NetworkRegistry.INSTANCE.registerGuiHandler(instance, new GuiHandler());
         ModNetwork.init();
+        OrderNetwork.init();
         MinecraftForge.EVENT_BUS.register(new NetworkEvents());
         proxy.preInit();
         FMLCommonHandler.instance()
@@ -174,16 +177,19 @@ public class SccPort {
 
     @Mod.EventHandler
     public void serverStarted(FMLServerStartedEvent event) {
+        OrderServer.serverStarted();
         RecipePreparer.serverStarted(recipeCacheFile());
     }
 
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
+        OrderServer.serverStopping();
         RecipePreparer.serverStopping();
     }
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
+        OrderServer.serverStopping();
         RecipePreparer.serverStopping();
     }
 
@@ -191,6 +197,7 @@ public class SccPort {
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
             RecipePreparer.tickServer();
+            OrderServer.tickServer();
         }
     }
 }
