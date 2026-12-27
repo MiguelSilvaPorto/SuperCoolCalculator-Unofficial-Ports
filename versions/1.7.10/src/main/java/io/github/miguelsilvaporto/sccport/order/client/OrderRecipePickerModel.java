@@ -34,7 +34,7 @@ public final class OrderRecipePickerModel {
         private final int rows;
         private final int arrowX;
         private final int outputX;
-        private final int machineX;
+        private int machineX;
 
         CardLayout(OrderRecipeData.Card card, int y, int height, int cols, int rows, int arrowX, int machineX) {
             this.card = card;
@@ -337,6 +337,14 @@ public final class OrderRecipePickerModel {
             cursor += logicHeight + GAP;
         }
         contentH = cursor > 0 ? cursor - GAP : AUTOMATIC_H;
+        // All machines stand in one column, behind the widest recipe.
+        int column = 96;
+        for (CardLayout card : cards) {
+            column = Math.max(column, card.machineX);
+        }
+        for (CardLayout card : cards) {
+            card.machineX = column;
+        }
     }
 
     public void mouseScrolled(double wheel) {
