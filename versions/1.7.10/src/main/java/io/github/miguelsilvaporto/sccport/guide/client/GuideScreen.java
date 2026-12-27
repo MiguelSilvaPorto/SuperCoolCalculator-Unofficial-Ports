@@ -365,7 +365,7 @@ public final class GuideScreen extends GuiScreen {
         int mouseY, int contentTopY, int contentBottomY) {
         switch (part.kind()) {
             case HEAD:
-                fontRendererObj.drawString(GuideText.tr(part.key()), x, y, SccGui.ACCENT);
+                SccGui.fittedText(fontRendererObj, GuideText.tr(part.key()), x, y, width, SccGui.ACCENT);
                 SccGui.rect(x, y + 11, x + width, y + 12, SccGui.BORDER);
                 break;
             case TEXT:

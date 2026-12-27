@@ -74,6 +74,15 @@ public class CommandNetwork extends CommandBase {
         return 0;
     }
 
+    /**
+     * In 1.7.10 the game refuses every command it does not know to all players who are no operators, whatever level the
+     * command asks for. Help and the manual are for everyone; what changes or shows more asks for the operator itself.
+     */
+    @Override
+    public boolean canCommandSenderUseCommand(ICommandSender sender) {
+        return true;
+    }
+
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
         boolean operator = sender.canCommandSenderUseCommand(2, "scc");
@@ -152,6 +161,11 @@ public class CommandNetwork extends CommandBase {
                 sender.addChatMessage(new ChatComponentTranslation("scc.cmd.network.usage"));
                 return;
             }
+        }
+        if (!operator && sender instanceof EntityPlayer
+            && ((EntityPlayer) sender).getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D * 64.0D) {
+            sender.addChatMessage(new ChatComponentTranslation("scc.cmd.network.usage"));
+            return;
         }
         NetworkView view = NetworkCache.view(world, x, y, z);
         if (view == null) {
