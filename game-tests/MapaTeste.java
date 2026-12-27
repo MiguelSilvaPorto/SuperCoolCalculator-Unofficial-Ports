@@ -181,7 +181,8 @@ public class MapaTeste {
         p(20, () -> { for (Object o : w.loadedTileEntityList) if (o.getClass().getSimpleName().equals("BaseMetaTileEntity")) try { Object m = chama(o, "getMetaTileEntity"); if (m != null && m.getClass().getSimpleName().startsWith("MTEBasic")) { long eu = ((Number) chama(o, "getStoredEU")).longValue(); if (eu <= 0) { falhas++; diz("ERRADO maquina sem energia em " + onde((TileEntity) o) + " " + m.getClass().getSimpleName()); } } } catch (Throwable t) { } });
         p(5, () -> { for (String c : new String[] { "Circuit_Primitive", "Circuit_Basic", "Circuit_BasicElectronic", "Circuit_Integrated_Good", "Circuit_Board_Coated", "Circuit_Board_Coated_Basic", "Electric_Motor_LV" }) receitasDe(c); });
         p(5, () -> achaCircuitos());
-pede("C1", "stone", 4, 1200); pede("C2", "plateIron", 8, 800); pede("C2", "stickIron", 8, 800); pede("C3", "ingotCupronickel", 4, 800);
+pede("C1", "stone", 4, 1200); pede("C2", "plateIron", 8, 800); pede("C2", "stickIron", 8, 3000); pede("C2", "wireGt01Copper", 8, 1200); pede("C3", "ingotCupronickel", 4, 800); pede("C5", "plateCopper", 16, 1600);
+        for (String n : new String[] { "G1", "G2", "G3", "G4" }) p(5, () -> { for (List<ItemStack> l : circuitos.values()) for (ItemStack q : l) plano(n, q); });
         p(1, () -> { diz("FIM falhas=" + falhas); });
         p(1, () -> { try { MinecraftServer.getServer().getConfigurationManager().saveAllPlayerData(); w.saveAllChunks(true, null); } catch (Throwable t) { diz("ERRADO salvar " + t); } MinecraftServer.getServer().initiateShutdown(); });
     }
@@ -200,7 +201,7 @@ pede("C1", "stone", 4, 1200); pede("C2", "plateIron", 8, 800); pede("C2", "stick
     }
 
     @SubscribeEvent public void servidor(TickEvent.ServerTickEvent e) {
-        if (e.phase != TickEvent.Phase.END) return; tick++; if (tick < 60) return; if (w != null && tick % 40 == 0) carrega();
+        if (e.phase != TickEvent.Phase.END) return; tick++; if (tick < 60) return; if (w != null) w.resetUpdateEntityTick(); if (w != null && tick % 40 == 0) carrega();
         if (passo < obra.size()) { obra.get(passo++).run(); if (passo == obra.size()) { diz("mapa montado: " + passo + " partes"); espera = tick; } return; }
         int k = passo - obra.size(); if (k >= prova.size()) return;
         if (k == 3 && falhas < 100000 && (RecipePreparer.current() == null || OrderKeys.stateKey(RecipePreparer.current()) != null) && tick - espera < 6000) return;
