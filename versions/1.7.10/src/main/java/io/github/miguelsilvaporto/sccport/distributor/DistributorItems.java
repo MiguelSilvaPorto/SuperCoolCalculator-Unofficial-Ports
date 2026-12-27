@@ -45,8 +45,11 @@ public final class DistributorItems {
     public static void register(CreativeTabs tab) {
         for (Map.Entry<String, DistributorModuleItem> entry : BY_NAME.entrySet()) {
             GameRegistry.registerItem(entry.getValue(), entry.getKey());
-            entry.getValue()
-                .setCreativeTab(tab);
+            // The Source Module has no use and no recipe: Ars Nouveau does not exist in 1.7.10.
+            if (entry.getValue() != SOURCE_MODULE) {
+                entry.getValue()
+                    .setCreativeTab(tab);
+            }
         }
     }
 }
