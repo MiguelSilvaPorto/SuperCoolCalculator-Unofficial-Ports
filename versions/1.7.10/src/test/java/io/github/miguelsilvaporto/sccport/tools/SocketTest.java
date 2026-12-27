@@ -182,6 +182,12 @@ class SocketTest {
         }
         assertFalse(socket.insertRod(new ItemStack(ROD)), "eight at most");
         socket.receiveExternal(400, false);
+        Machine machine = new Machine();
+        machine.capacity = 1000;
+        world.put(0, 1, 0, PLAIN, machine);
+        for (int i = 0; i < 7; i++) {
+            socket.updateEntity();
+        }
         NBTTagCompound tag = new NBTTagCompound();
         socket.writeState(tag);
         world.unloaded = true;
@@ -189,6 +195,7 @@ class SocketTest {
         loaded.setWorldObj(world);
         loaded.readState(tag);
         loaded.validate();
+        assertEquals(7, loaded.warm(), "goes on warming up where it stopped");
         assertEquals(400, loaded.energy());
         assertEquals(8, loaded.rodCount());
         assertEquals(400, loaded.energy());

@@ -322,6 +322,8 @@ class PocketTest {
         container.slotClick(0, 0, 0, player);
         container.slotClick(0, 0, 1, player);
         assertEquals(before, owned(player));
+        assertNull(player.inventory.getItemStack(), "nothing comes out of a pocket on the ground");
+        assertEquals(1, StellarPocket.used(pocket));
         // Another pocket in the same slot is not the opened one.
         player.inventory.mainInventory[4] = ToolsTestSupport.pocket(9);
         assertFalse(container.canInteractWith(player));
@@ -515,16 +517,15 @@ class PocketTest {
         player.inventory.mainInventory[0] = named(ToolsTestSupport.SWORD, 1, "hand");
         StellarPocket
             .setContents(pocket, new ItemStack[] { new ItemStack(ToolsTestSupport.PICK), new ItemStack(fast) });
-        Map<String, Integer> before = owned(player);
         assertEquals(1, StellarPocket.bestToolFor(player, pocket, 0, 0, 0));
         assertSame(fast, player.inventory.mainInventory[0].getItem());
-        assertEquals(-1, StellarPocket.bestToolFor(player, pocket, 0, 0, 0), "the hand is the best already");
+        StellarPocket.setContents(pocket, new ItemStack[] { new ItemStack(fast) });
+        assertEquals(-1, StellarPocket.bestToolFor(player, pocket, 0, 0, 0), "an equal tool is no better one");
         assertNull(player.inventory.mainInventory[0], "then the tap puts it away");
         player.inventory.currentItem = 5;
         StellarPocket.setContents(pocket, new ItemStack[0]);
         assertEquals(-1, StellarPocket.bestToolFor(player, pocket, 0, 0, 0));
         assertEquals(Arrays.asList("scc.pocket.best", "scc.pocket.nobetter"), player.messages);
-        assertEquals(3, before.size() - 1);
     }
 
     @Test
