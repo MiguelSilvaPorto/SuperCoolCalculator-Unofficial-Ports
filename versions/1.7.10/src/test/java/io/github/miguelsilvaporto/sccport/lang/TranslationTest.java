@@ -45,9 +45,9 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 class TranslationTest {
 
     private static final String[] EXPECTED_DOMAINS = { "scc_crafters/lang", "scc_deco/lang", "scc_forge/lang",
-        "scc_order/lang", "scc_parts/lang", "scc_processing/lang", "scc_sky/lang", "scc_terminals/lang",
-        "scc_transfer/lang", "scc_unofficial/lang", "scc_unofficial/gear_lang", "scc_unofficial/terminal_fluid/lang",
-        "scc_vault/lang", "scc_window/lang" };
+        "scc_guide/lang", "scc_order/lang", "scc_parts/lang", "scc_processing/lang", "scc_sky/lang",
+        "scc_terminals/lang", "scc_transfer/lang", "scc_unofficial/lang", "scc_unofficial/gear_lang",
+        "scc_unofficial/terminal_fluid/lang", "scc_vault/lang", "scc_window/lang" };
 
     private static final Pattern KEY_PATTERN = Pattern.compile("^[A-Za-z0-9_.-]+$");
     private static final Pattern FORMAT_PATTERN = Pattern.compile("%(?:\\d+\\$)?[sdif]|%%");
@@ -96,6 +96,12 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc_processing.gui.routing.short.in", "layout code IN");
         ALLOWED_EQUAL.put("scc_processing.gui.routing.short.off", "layout code OFF");
         ALLOWED_EQUAL.put("scc_processing.gui.routing.short.out", "layout code OUT");
+        ALLOWED_EQUAL.put("scc.guide.cell.fe", "unit FE");
+        ALLOWED_EQUAL.put("scc.guide.cell.fe_t", "unit FE/t");
+        ALLOWED_EQUAL.put("scc.guide.cell.base", "table header Base");
+        ALLOWED_EQUAL.put("scc.guide.cell.ticks", "Minecraft technical term Ticks");
+        ALLOWED_EQUAL.put("scc.guide.storage.interface", "proper name Interface");
+        ALLOWED_EQUAL.put("key.categories.scc", "abbreviation of the mod name");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */

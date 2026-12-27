@@ -24,7 +24,8 @@ final class SccHelp {
     /** Id, syntax, example, for operators only. */
     static final String[][] TOPICS = { { "network", "/scc network [x y z]", "/scc network", "all" },
         { "settings", "/scc <setting> [value|on|off]", "/scc powerFactor 50", "op" },
-        { "power", "/scc power [on|off]", "/scc power off", "op" }, { "list", "/scc list", "/scc list", "op" } };
+        { "power", "/scc power [on|off]", "/scc power off", "op" }, { "list", "/scc list", "/scc list", "op" },
+        { "guide", "/scc guide [chapter] [head]", "/scc guide quarry", "all" } };
 
     private SccHelp() {}
 
