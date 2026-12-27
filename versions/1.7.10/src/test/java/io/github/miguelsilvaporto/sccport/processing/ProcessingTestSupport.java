@@ -131,6 +131,10 @@ final class ProcessingTestSupport {
         return ItemKey.of(stack(item, 1));
     }
 
+    static ItemKey key(Item item, int damage) {
+        return ItemKey.of(stack(item, 1, damage));
+    }
+
     static final class TestStore implements ItemStore {
 
         private final Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();
@@ -282,6 +286,9 @@ final class ProcessingTestSupport {
         boolean acceptFluids = true;
         int fluidCapacity = 100000;
         String refusal;
+        String stall;
+        int progress = -1;
+        int maxProgress = -1;
         boolean hasFuelSlot;
         boolean fuelRefuse;
         int fuelCapacity = 64;
@@ -454,6 +461,21 @@ final class ProcessingTestSupport {
         }
 
         @Override
+        public int progress() {
+            return progress;
+        }
+
+        @Override
+        public int maxProgress() {
+            return maxProgress;
+        }
+
+        @Override
+        public String stallReason(TaughtRecipe recipe) {
+            return stall != null ? stall : refusal(recipe);
+        }
+
+        @Override
         public List<ItemKey> heldTools() {
             List<ItemKey> keys = new ArrayList<ItemKey>();
             for (Map.Entry<ItemKey, Integer> entry : tools.entrySet()) {
@@ -504,6 +526,18 @@ final class ProcessingTestSupport {
         public int countIngredient(ItemKey key) {
             Integer count = inputs.get(key);
             return count == null ? 0 : count.intValue();
+        }
+
+        @Override
+        public Map<ItemKey, Integer> inputContents() {
+            Map<ItemKey, Integer> copy = new LinkedHashMap<ItemKey, Integer>();
+            for (Map.Entry<ItemKey, Integer> entry : inputs.entrySet()) {
+                if (entry.getValue() != null && entry.getValue()
+                    .intValue() > 0) {
+                    copy.put(entry.getKey(), entry.getValue());
+                }
+            }
+            return copy;
         }
 
         @Override

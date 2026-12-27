@@ -88,6 +88,18 @@ public final class RecipeIdentity {
                 out.writeInt(encoded.length);
                 out.write(encoded);
             }
+            // Machine recipes with GregTech's separate circuit, special-slot item or metadata
+            // must not share an identity with a recipe that only differs in those fields.
+            if (recipe.getCircuit() != null || recipe.getSpecialItem() != null
+                || recipe.isCircuitFree()
+                || recipe.getGtEut() != -1
+                || recipe.getGtDuration() != -1) {
+                writeStack(out, recipe.getCircuit(), names);
+                writeStack(out, recipe.getSpecialItem(), names);
+                out.writeBoolean(recipe.isCircuitFree());
+                out.writeInt(recipe.getGtEut());
+                out.writeInt(recipe.getGtDuration());
+            }
             out.flush();
             return RecipeSnapshot.hex(
                 RecipeSnapshot.sha256()

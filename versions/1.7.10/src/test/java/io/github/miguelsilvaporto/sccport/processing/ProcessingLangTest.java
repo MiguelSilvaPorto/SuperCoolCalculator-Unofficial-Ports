@@ -64,6 +64,13 @@ class ProcessingLangTest {
         "scc_processing.state.preparing",
         "scc_processing.state.waiting_machine",
         "scc_processing.state.waiting_busy",
+        "scc_processing.state.waiting_redstone",
+        "scc_processing.state.waiting_foreign",
+        "scc_processing.state.waiting_stalled",
+        "scc_processing.state.waiting_power",
+        "scc_processing.state.waiting_voltage",
+        "scc_processing.state.waiting_output_full",
+        "scc_processing.state.waiting_maintenance",
         "scc_processing.state.machine_full",
         "scc_processing.state.waiting_output",
         "scc_processing.state.pulling",
@@ -154,6 +161,52 @@ class ProcessingLangTest {
             english.get("scc_processing.tip.processing_calculator")
                 .toLowerCase()
                 .contains("machine"));
+    }
+
+    @Test
+    void lockSettingHasNamePictureAndBlockingTooltipInBothLanguages() throws Exception {
+        Map<String, String> english = load("/assets/scc_processing/lang/en_US.lang");
+        Map<String, String> portuguese = load("/assets/scc_processing/lang/pt_BR.lang");
+        assertEquals("Lock", english.get("scc_processing.gui.lock"));
+        assertEquals("Trava", portuguese.get("scc_processing.gui.lock"));
+        for (String key : Arrays.asList(
+            "scc_processing.gui.lock.off",
+            "scc_processing.gui.lock.result",
+            "scc_processing.gui.lock.empty",
+            "scc_processing.gui.lock.redstone")) {
+            assertTrue(
+                english.get(key) != null && !english.get(key)
+                    .trim()
+                    .isEmpty(),
+                "missing " + key);
+            assertTrue(
+                portuguese.get(key) != null && !portuguese.get(key)
+                    .trim()
+                    .isEmpty(),
+                "missing pt " + key);
+        }
+        assertTrue(
+            english.get("scc_processing.gui.lock.tip")
+                .toLowerCase()
+                .contains("blocking mode"),
+            english.get("scc_processing.gui.lock.tip"));
+        assertTrue(
+            portuguese.get("scc_processing.gui.lock.tip")
+                .toLowerCase()
+                .contains("modo de bloqueio"),
+            portuguese.get("scc_processing.gui.lock.tip"));
+        assertTrue(io.github.miguelsilvaporto.sccport.client.SccIcons.has("lock_open"));
+        assertTrue(io.github.miguelsilvaporto.sccport.client.SccIcons.has("lock_result"));
+        assertTrue(io.github.miguelsilvaporto.sccport.client.SccIcons.has("lock_empty"));
+        assertTrue(io.github.miguelsilvaporto.sccport.client.SccIcons.has("lock_signal"));
+        assertTrue(
+            english.get("scc_processing.gui.batch.tip")
+                .toLowerCase()
+                .contains("at once"));
+        assertTrue(
+            portuguese.get("scc_processing.gui.batch.tip")
+                .toLowerCase()
+                .contains("de uma vez"));
     }
 
     private static int countPlaceholders(String text) {

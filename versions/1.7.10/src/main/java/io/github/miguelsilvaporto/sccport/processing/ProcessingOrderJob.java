@@ -184,7 +184,11 @@ public final class ProcessingOrderJob {
                     step.recipe.fluidIngredients(),
                     step.recipe.byproducts(),
                     step.recipe.fluidOutputs(),
-                    step.recipe.reversed());
+                    step.recipe.reversed(),
+                    step.recipe.circuit(),
+                    step.recipe.specialItem(),
+                    step.recipe.gtEut(),
+                    step.recipe.gtDuration());
                 parts.add(
                     new Step(
                         true,
@@ -627,7 +631,36 @@ public final class ProcessingOrderJob {
                 ensureFromNetwork(storage, step.recipe.output(), seedNeed);
             }
         }
-        for (ItemKey tool : step.recipe.toolKeys()) {
+        List<ItemKey> needed = new java.util.ArrayList<ItemKey>(step.recipe.toolKeys());
+        ItemKey circuit = step.recipe.circuit();
+        if (circuit != null) {
+            boolean free = false;
+            if (step.recipe.circuitGhostable()) {
+                for (ProcessingOrderHost.MachineSlot slot : slots) {
+                    if (slot == null || slot.target == null) {
+                        continue;
+                    }
+                    try {
+                        if (!step.recipe.matchesMachine(slot.target.machineType())) {
+                            continue;
+                        }
+                        if (slot.target.selectableCircuit() && slot.target.acceptsGhostCircuit(circuit)) {
+                            free = true;
+                            break;
+                        }
+                    } catch (Throwable ignored) {
+                        // optional circuit support
+                    }
+                }
+            }
+            if (!free) {
+                needed.add(circuit);
+            }
+        }
+        if (step.recipe.specialItem() != null) {
+            needed.add(step.recipe.specialItem());
+        }
+        for (ItemKey tool : needed) {
             if (stock.count(tool) > 0L) {
                 continue;
             }
@@ -637,6 +670,22 @@ public final class ProcessingOrderJob {
                     continue;
                 }
                 try {
+                    if (!step.recipe.matchesMachine(slot.target.machineType())) {
+                        continue;
+                    }
+                    if (tool.equals(step.recipe.specialItem())) {
+                        ItemKey inSlot = slot.target.specialSlotItem();
+                        if (tool.equals(inSlot)) {
+                            held = true;
+                            break;
+                        }
+                        continue;
+                    }
+                    if (slot.target.selectableCircuit() && tool.equals(step.recipe.circuit())
+                        && slot.target.acceptsGhostCircuit(tool)) {
+                        held = true;
+                        break;
+                    }
                     List<ItemKey> tools = slot.target.heldTools();
                     if (tools != null && tools.contains(tool)) {
                         held = true;
@@ -668,12 +717,12 @@ public final class ProcessingOrderJob {
             return;
         }
         Map<String, ProcessingOrderHost.MachineSlot> byId = new LinkedHashMap<String, ProcessingOrderHost.MachineSlot>();
-        List<MachineTarget> targets = new ArrayList<MachineTarget>();
+        List<ProcessingEngine.Offer> targets = new ArrayList<ProcessingEngine.Offer>();
         for (ProcessingOrderHost.MachineSlot slot : slots) {
             if (slot == null || slot.target == null) {
                 continue;
             }
-            targets.add(slot.target);
+            targets.add(new ProcessingEngine.Offer(slot.target, slot.settings, slot.redstonePowered));
             try {
                 String id = slot.target.id();
                 if (id != null) {
@@ -682,6 +731,11 @@ public final class ProcessingOrderJob {
             } catch (Throwable ignored) {
                 // foreign machine without an id cannot be paired with progress
             }
+        }
+        // An empty machine list while a machine is bound means its chunk is unloaded (or
+        // the network is offline): keep the order waiting instead of cancelling it.
+        if (slots.isEmpty() && engine.isActive() && engine.hasMachine()) {
+            return;
         }
         // If the calculator that was driving the machine disappeared, cancel and let the
         // engine return what is in the machine.
@@ -696,14 +750,14 @@ public final class ProcessingOrderJob {
                     break;
                 }
             }
-            if (!stillThere && !cancelRequested) {
+            if (!stillThere && !cancelRequested && !slots.isEmpty()) {
                 cancelRequested = true;
                 engine.cancel();
                 message = Localized.key("scc_processing.state.failed_machine_gone");
             }
         }
         try {
-            engine.tick(targets);
+            engine.tickOffers(targets);
         } catch (Throwable ignored) {
             // foreign machine failures must never stop the server tick
         }

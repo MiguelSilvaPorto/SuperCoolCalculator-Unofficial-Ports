@@ -88,6 +88,8 @@ public final class AvailabilityIndex {
 
         final RecipeNode recipe;
         final boolean tool;
+        /** True for the separate GregTech circuit slot of a machine recipe. */
+        final boolean circuit;
         /** Combined slot index inside {@link RecipeNode}: ingredients first, machine tools after. */
         final int index;
         final Ingredient ingredient;
@@ -98,8 +100,14 @@ public final class AvailabilityIndex {
 
         Slot(RecipeNode recipe, boolean tool, int index, Ingredient ingredient, boolean outputSlot,
             Map<ItemKey, StackInfo> stackCache) {
+            this(recipe, tool, index, ingredient, outputSlot, stackCache, false);
+        }
+
+        Slot(RecipeNode recipe, boolean tool, int index, Ingredient ingredient, boolean outputSlot,
+            Map<ItemKey, StackInfo> stackCache, boolean circuit) {
             this.recipe = recipe;
             this.tool = tool;
+            this.circuit = circuit;
             this.index = index;
             this.ingredient = ingredient;
             this.outputSlot = outputSlot;
@@ -142,6 +150,8 @@ public final class AvailabilityIndex {
         final long netGain;
         final List<Slot> slots;
         final List<Slot> toolSlots;
+        /** Separate GregTech circuit slot for machine recipes, or null. */
+        final Slot circuitSlot;
         final List<FluidNeed> fluidInputs;
         final boolean[] ingredientIsOutput;
         /** Number of slots the cheap closure pass has to satisfy (machine self slots are seeds). */
@@ -186,6 +196,23 @@ public final class AvailabilityIndex {
                 if (!(self > 0L && netGain <= 0L)) {
                     closure++;
                 }
+            }
+            ItemStack circuitStack = machine ? recipe.getCircuit() : null;
+            if (circuitStack != null) {
+                this.circuitSlot = new Slot(
+                    this,
+                    true,
+                    slots.size() + toolSlots.size(),
+                    Ingredient.of(circuitStack),
+                    false,
+                    stackCache,
+                    true);
+                toolSlots.add(this.circuitSlot);
+                if (!(self > 0L && netGain <= 0L)) {
+                    closure++;
+                }
+            } else {
+                this.circuitSlot = null;
             }
             this.closureSlots = closure;
             this.hasFluidContainer = fluidContainer;

@@ -58,6 +58,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
     private int activeSlot = -1;
     private long lastRunsDone = -1L;
     private ProcessingEngine.Status lastStatus = ProcessingEngine.Status.IDLE;
+    private String lastMessage = "";
     private boolean worked;
     private boolean externalActive;
     private String externalStatus = "";
@@ -96,6 +97,18 @@ public class TileEntityProcessingCalculator extends TileEntity {
 
     public ProcessingEngine engine() {
         return engine;
+    }
+
+    /** True while a redstone signal reaches this calculator (for Lock: signal). */
+    public boolean redstonePowered() {
+        if (worldObj == null || worldObj.isRemote) {
+            return false;
+        }
+        try {
+            return worldObj.isBlockIndirectlyGettingPowered(xCoord, yCoord, zCoord);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     public int activeSlot() {
@@ -467,6 +480,8 @@ public class TileEntityProcessingCalculator extends TileEntity {
             amount = Math.max(1, settings.batchMultiplier());
         }
         engine.reset();
+        engine.applySettings(settings);
+        engine.setRedstonePowered(redstonePowered());
         activeSlot = slot;
         MachineTarget target = machineInFront();
         String refusal = refusalFor(target, recipe);
@@ -652,14 +667,24 @@ public class TileEntityProcessingCalculator extends TileEntity {
             return;
         }
         engineCooldown = Math.max(0, cooldownTicks() - 1);
+        engine.applySettings(settings);
+        engine.setRedstonePowered(redstonePowered());
         try {
+            // Its own chunk is loaded (the tile ticks); if the machine's chunk is unloaded,
+            // leave the engine untouched and resume when that chunk comes back.
+            if (!worldObj.blockExists(targetX(), targetY(), targetZ())) {
+                return;
+            }
             engine.tick(machinesForFront());
         } catch (Throwable ignored) {
             // a foreign machine must never stop the server tick
         }
-        boolean progressChanged = engine.runsDone() != lastRunsDone || engine.status() != lastStatus;
+        boolean progressChanged = engine.runsDone() != lastRunsDone || engine.status() != lastStatus
+            || !String.valueOf(engine.message())
+                .equals(lastMessage);
         lastRunsDone = engine.runsDone();
         lastStatus = engine.status();
+        lastMessage = engine.message();
         if (!engine.isActive()) {
             worked = true;
             setBlockActive(false);
@@ -774,7 +799,9 @@ public class TileEntityProcessingCalculator extends TileEntity {
             tag.setTag("recipes", state.getTag("recipes"));
         }
         tag.setInteger("activeSlot", activeSlot);
-        if (engine.isActive() || engine.recipe() != null) {
+        if (engine.isActive() || engine.recipe() != null
+            || engine.foreignReport() != null && !engine.foreignReport()
+                .isEmpty()) {
             tag.setTag("engine", engine.writeToNBT());
         }
     }

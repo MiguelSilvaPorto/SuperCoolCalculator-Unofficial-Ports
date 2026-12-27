@@ -211,7 +211,11 @@ class ProcessingResourceSafetyTest {
         assertTrue(engine.start(recipe, 1));
         engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
-        assertEquals(1, countBus(inputBus, circuit));
+        ItemStack salvageGhost = inputBus.getStackInSlot(inputBus.getCircuitSlot());
+        assertNotNull(salvageGhost);
+        assertEquals(0, salvageGhost.stackSize, "the recipe circuit is a free ghost, not a stored item");
+        assertEquals(key(circuit), ItemKey.of(salvageGhost));
+        assertEquals(1L, store.count(key(circuit)), "the stored circuit item stays in storage");
         assertEquals(Integer.valueOf(500), Integer.valueOf(inputHatch.fluid.amount));
         assertEquals(1, countBus(inputBus, ingot));
 
@@ -309,7 +313,11 @@ class ProcessingResourceSafetyTest {
         engine.tick(Collections.singletonList(firstTarget));
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
         assertEquals(1, countBus(inputBus, ingot));
-        assertEquals(1, countBus(inputBus, circuit));
+        ItemStack reloadGhost = inputBus.getStackInSlot(inputBus.getCircuitSlot());
+        assertNotNull(reloadGhost);
+        assertEquals(0, reloadGhost.stackSize);
+        assertEquals(key(circuit), ItemKey.of(reloadGhost));
+        assertEquals(1L, store.count(key(circuit)));
         assertEquals(Integer.valueOf(500), Integer.valueOf(inputHatch.fluid.amount));
 
         NBTTagCompound saved = engine.writeToNBT();
@@ -329,10 +337,10 @@ class ProcessingResourceSafetyTest {
         reloaded.tick(Collections.singletonList(secondTarget));
         assertEquals(ProcessingEngine.Status.DONE, reloaded.status());
         assertEquals(1L, store.count(key(plate)));
-        assertEquals(0L, store.count(key(circuit)), "the kept circuit stays in the machine, not in storage");
+        assertEquals(1L, store.count(key(circuit)), "the ghost did not consume the stored circuit item");
         assertEquals(600L, fluids.getAmount(steamKey));
         assertEquals(0L, fluids.getAmount(waterKey));
-        assertEquals(1, countBus(inputBus, circuit), "circuit stayed in the input bus");
+        assertNull(inputBus.getStackInSlot(inputBus.getCircuitSlot()), "the previous ghost selection is restored");
         assertNull(inputBus.getStackInSlot(0));
         assertNull(inputHatch.fluid);
         assertNull(outputBus.getStackInSlot(0));

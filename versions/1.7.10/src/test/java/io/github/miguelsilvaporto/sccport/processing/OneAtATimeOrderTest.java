@@ -1,0 +1,251 @@
+package io.github.miguelsilvaporto.sccport.processing;
+
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.item;
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.key;
+import static io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.stack;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
+import io.github.miguelsilvaporto.sccport.craft.FluidOption;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.processing.OneAtATimeTest.FaithfulMachine;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+
+/** Asynchronous orders on one machine: serialised, batched by calculator settings, reload-safe. */
+class OneAtATimeOrderTest {
+
+    private static final class OrderHost implements ProcessingOrderHost {
+
+        final TestStore storage = new TestStore();
+        final List<MachineSlot> slots = new ArrayList<MachineSlot>();
+        int clearCalls;
+
+        @Override
+        public int anchorX() {
+            return 10;
+        }
+
+        @Override
+        public int anchorY() {
+            return 64;
+        }
+
+        @Override
+        public int anchorZ() {
+            return 0;
+        }
+
+        @Override
+        public ItemStore storage() {
+            return storage;
+        }
+
+        @Override
+        public List<MachineSlot> machines() {
+            return new ArrayList<MachineSlot>(slots);
+        }
+
+        @Override
+        public void progress(int x, int y, int z, boolean working, String status, String message, long delivered,
+            long target, long runsDone, long runsPlanned) {}
+
+        @Override
+        public void clearProgress(int x, int y, int z) {
+            clearCalls++;
+        }
+    }
+
+    private static TaughtRecipe recipe(String id, Item out, Item in) {
+        return new TaughtRecipe(
+            id,
+            "test:faithful",
+            key(out),
+            1,
+            Collections.singletonList(RecipeIngredient.of(stack(in, 1), 1)));
+    }
+
+    private static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, TaughtRecipe recipe) {
+        MachineRecipeSource source = new MachineRecipeSource(RecipeSource.empty(), Collections.singletonList(recipe));
+        CraftPlan plan = CraftPlanner.plan(target, amount, stock, source, FluidStore.empty(), FluidOption.AUTO);
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        return plan;
+    }
+
+    private static void advance(OrderHost host, FaithfulMachine machine, int steps, ProcessingOrderJob... jobs) {
+        for (int i = 0; i < steps; i++) {
+            boolean any = false;
+            for (ProcessingOrderJob job : jobs) {
+                if (!job.isFinished()) {
+                    any = true;
+                    job.tick(host);
+                }
+            }
+            if (!any) {
+                break;
+            }
+            machine.tick();
+        }
+    }
+
+    private static long total(OrderHost host, FaithfulMachine machine, ProcessingOrderJob... jobs) {
+        long total = host.storage.list()
+            .values()
+            .stream()
+            .filter(v -> v != null)
+            .mapToLong(Long::longValue)
+            .sum();
+        total += machine.totalItems();
+        for (ProcessingOrderJob job : jobs) {
+            for (Long value : job.stock()
+                .list()
+                .values()) {
+                total += value == null ? 0L : value.longValue();
+            }
+            for (Long value : job.engine()
+                .pendingItems()
+                .values()) {
+                total += value == null ? 0L : value.longValue();
+            }
+        }
+        return total;
+    }
+
+    @Test
+    void twoOrdersOnOneMachineRunInTurnsAndBothFinish() {
+        Item a = item("order_a");
+        Item b = item("order_b");
+        Item c = item("order_c");
+        Item d = item("order_d");
+        TaughtRecipe first = recipe("first_order", b, a);
+        TaughtRecipe second = recipe("second_order", d, c);
+        Map<ItemKey, Long> stockA = new LinkedHashMap<ItemKey, Long>();
+        stockA.put(key(a), 2L);
+        Map<ItemKey, Long> stockC = new LinkedHashMap<ItemKey, Long>();
+        stockC.put(key(c), 3L);
+        CraftPlan planA = plan(stack(b, 1), 2, stockA, first);
+        CraftPlan planC = plan(stack(d, 1), 3, stockC, second);
+
+        OrderHost host = new OrderHost();
+        host.storage.put(a, 10);
+        host.storage.put(c, 10);
+        FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(first)
+            .attach(second);
+        machine.cookTicks = 3;
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+
+        ProcessingOrderJob jobA = ProcessingOrderJob.create(101L, 10, 64, 0, "player", planA);
+        ProcessingOrderJob jobC = ProcessingOrderJob.create(102L, 10, 64, 0, "player", planC);
+        assertNotNull(jobA);
+        assertNotNull(jobC);
+        assertTrue(jobA.begin(host));
+        assertTrue(jobC.begin(host));
+        long before = total(host, machine, jobA, jobC);
+        assertEquals(20L, before, "the two jobs together hold the same 20 items as before");
+
+        for (int i = 0; i < 160 && (!jobA.isFinished() || !jobC.isFinished()); i++) {
+            jobA.tick(host);
+            jobC.tick(host);
+            machine.tick();
+            assertEquals(before, total(host, machine, jobA, jobC), "items conserved at step " + i);
+            assertTrue(machine.maxRunsInside <= 1, "two orders never put two runs in one machine");
+        }
+        assertEquals(ProcessingOrderJob.State.DONE, jobA.state(), jobA.message());
+        assertEquals(ProcessingOrderJob.State.DONE, jobC.state(), jobC.message());
+        assertEquals(8L, host.storage.count(key(a)));
+        assertEquals(7L, host.storage.count(key(c)));
+        assertEquals(2L, host.storage.count(key(b)));
+        assertEquals(3L, host.storage.count(key(d)));
+        assertTrue(machine.inputs.isEmpty() && machine.outputs.isEmpty());
+    }
+
+    @Test
+    void orderUsesTheCalculatorsBatchSetting() {
+        Item a = item("order_batch_a");
+        Item b = item("order_batch_b");
+        TaughtRecipe recipe = recipe("order_batch", b, a);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(a), 5L);
+        CraftPlan plan = plan(stack(b, 1), 5, stock, recipe);
+        OrderHost host = new OrderHost();
+        host.storage.put(a, 5);
+        FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(recipe);
+        machine.cookTicks = 2;
+        ProcessingSettings settings = new ProcessingSettings();
+        settings.setBatchMultiplier(2);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine, settings, false));
+        ProcessingOrderJob job = ProcessingOrderJob.create(103L, 10, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        advance(host, machine, 180, job);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(5L, host.storage.count(key(b)));
+        assertEquals(0L, host.storage.count(key(a)));
+        assertTrue(machine.maxRunsInside <= 2, "the order respects batch 2: " + machine.maxRunsInside);
+        assertEquals(2, machine.maxRunsInside, "the order really loaded two runs at once");
+    }
+
+    @Test
+    void unloadedMachineChunkDoesNotCancelOrLoseAnOrder() {
+        Item a = item("order_unload_a");
+        Item b = item("order_unload_b");
+        TaughtRecipe recipe = recipe("order_unload", b, a);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(a), 1L);
+        CraftPlan plan = plan(stack(b, 1), 1, stock, recipe);
+        OrderHost host = new OrderHost();
+        host.storage.put(a, 1);
+        FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(recipe);
+        machine.cookTicks = 8;
+        ProcessingOrderHost.MachineSlot slot = new ProcessingOrderHost.MachineSlot(1, 2, 3, machine);
+        host.slots.add(slot);
+        ProcessingOrderJob job = ProcessingOrderJob.create(104L, 10, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        job.tick(host);
+        machine.tick();
+        assertEquals(1, machine.runsStarted);
+        assertEquals(0L, host.storage.count(key(a)));
+        assertEquals(1, machine.runsInside());
+
+        // Chunk unloaded: no calculators/machine in the host list for a while.
+        host.slots.clear();
+        for (int i = 0; i < 5; i++) {
+            job.tick(host);
+            assertEquals(ProcessingOrderJob.State.RUNNING, job.state());
+            assertEquals(
+                0L,
+                job.engine()
+                    .pendingReturnCount());
+        }
+        long pendingBefore = total(host, machine, job);
+
+        // Loaded again: same job resumes and finishes without loss or duplication.
+        host.slots.add(slot);
+        for (int i = 0; i < 60 && !job.isFinished(); i++) {
+            job.tick(host);
+            machine.tick();
+            assertEquals(pendingBefore, total(host, machine, job));
+        }
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(1L, host.storage.count(key(b)));
+        assertEquals(0L, host.storage.count(key(a)));
+        assertTrue(machine.inputs.isEmpty() && machine.outputs.isEmpty());
+    }
+}

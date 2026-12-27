@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -40,6 +41,7 @@ public class GregTechMultiTarget implements MachineTarget {
     private final String id;
     private final String machineType;
     private final Object recipeMap;
+    private Object activeBus;
 
     protected GregTechMultiTarget(Object tile, Object meta, String id, String machineType, Object recipeMap) {
         this.tile = tile;
@@ -177,14 +179,99 @@ public class GregTechMultiTarget implements MachineTarget {
         return GregTechRecipes.boolField(meta, "mMachine");
     }
 
-    private int progress() {
+    @Override
+    public int progress() {
         int value = GregTechRecipes.intField(meta, "mProgresstime", Integer.MIN_VALUE);
-        return value != Integer.MIN_VALUE ? value : invokeInt(meta, "getProgresstime", 0);
+        return value != Integer.MIN_VALUE ? Math.max(0, value) : Math.max(0, invokeInt(meta, "getProgresstime", 0));
     }
 
-    private int maxProgress() {
+    @Override
+    public int maxProgress() {
         int value = GregTechRecipes.intField(meta, "mMaxProgresstime", Integer.MIN_VALUE);
-        return value != Integer.MIN_VALUE ? value : invokeInt(meta, "maxProgresstime", 0);
+        return value != Integer.MIN_VALUE ? Math.max(0, value) : Math.max(0, invokeInt(meta, "maxProgresstime", 0));
+    }
+
+    @Override
+    public String stallReason(TaughtRecipe recipe) {
+        if (!controllerPresent()) {
+            return "GregTech multiblock controller is missing";
+        }
+        if (!formed()) {
+            return "GregTech multiblock is not formed";
+        }
+        if (!allowedToWork()) {
+            return "GregTech multiblock is disabled";
+        }
+        if (maintenanceIncomplete()) {
+            return "GregTech multiblock maintenance is incomplete";
+        }
+        if (energyHatches().isEmpty()) {
+            return "GregTech multiblock has no energy hatch";
+        }
+        if (recipe != null) {
+            if (recipe.gtEut() > 0) {
+                long max = maxPower();
+                if (max > 0 && recipe.gtEut() > max) {
+                    return "Recipe needs more voltage than this GregTech multiblock";
+                }
+            }
+            if (!hasRoomForOutput(recipe.output(), recipe.outputCount())) {
+                return "GregTech multiblock output bus is full";
+            }
+            if (!hasRoomForOutputFluids(recipe)) {
+                return "GregTech multiblock output hatch is full";
+            }
+        }
+        long stored = storedEnergy();
+        if (stored == 0 && (progress() > 0 || maxProgress() > 0)) {
+            return "GregTech multiblock has no power";
+        }
+        return null;
+    }
+
+    private long storedEnergy() {
+        Object stored = GregTechRecipes.field(meta, "storedEu");
+        if (stored instanceof Number) {
+            return ((Number) stored).longValue();
+        }
+        long total = -1L;
+        for (Object hatch : energyHatches()) {
+            long value = methodLong(hatch, "getStoredEU");
+            if (value < 0) {
+                value = methodLong(hatch, "getEUVar");
+            }
+            if (value < 0) {
+                value = methodLong(hatch, "getEnergyStored");
+            }
+            Object base = GregTechRecipes.invoke(hatch, "getBaseMetaTileEntity");
+            if (value < 0 && base != null) {
+                value = methodLong(base, "getStoredEU");
+                if (value < 0) {
+                    value = methodLong(base, "getEUVar");
+                }
+                if (value < 0) {
+                    value = methodLong(base, "getEnergyStored");
+                }
+            }
+            if (value < 0) {
+                Object field = GregTechRecipes.field(hatch, "storedEu");
+                if (!(field instanceof Number)) {
+                    field = GregTechRecipes.field(hatch, "mEUStore");
+                }
+                if (field instanceof Number) {
+                    value = ((Number) field).longValue();
+                }
+            }
+            if (value >= 0) {
+                total = total < 0 ? value : total + value;
+            }
+        }
+        return total;
+    }
+
+    @Override
+    public Map<ItemKey, Integer> storedItemContents() {
+        return inputContents();
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -211,8 +298,10 @@ public class GregTechMultiTarget implements MachineTarget {
         boolean needsItems = !recipe.consumedPerRun()
             .isEmpty()
             || !recipe.toolKeys()
-                .isEmpty();
-        if (needsItems && inputBusses().isEmpty()) {
+                .isEmpty()
+            || recipe.circuit() != null
+            || recipe.specialItem() != null;
+        if (needsItems && usableInputBusses().isEmpty()) {
             return Localized.key("scc_processing.refusal.no_input_bus");
         }
         if (!recipe.fluidIngredients()
@@ -235,7 +324,64 @@ public class GregTechMultiTarget implements MachineTarget {
         if (!hasRoomForOutputFluids(recipe)) {
             return Localized.key("scc_processing.refusal.output_hatch_full");
         }
-        return null;
+        boolean ghost = recipe.circuitGhostable() && recipe.circuit() != null && anySelectableBus();
+        return GregTechValidation.validate(recipeMap, recipe, queryVoltage(), maxPower(), ghost, true);
+    }
+
+    private boolean anySelectableBus() {
+        if (activeBus != null) {
+            return busSelectableCircuit(activeBus);
+        }
+        for (Object bus : usableInputBusses()) {
+            if (busSelectableCircuit(bus)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private long queryVoltage() {
+        long value = methodLong(meta, "getMaxInputVoltage");
+        if (value > 0) {
+            return value;
+        }
+        value = methodLong(meta, "getAverageInputVoltage");
+        if (value > 0) {
+            return value;
+        }
+        value = methodLong(meta, "getInputVoltage");
+        return value > 0 ? value : -1;
+    }
+
+    private long maxPower() {
+        long value = methodLong(meta, "getMaxInputEu");
+        if (value > 0) {
+            return value;
+        }
+        long voltage = queryVoltage();
+        if (voltage <= 0) {
+            return -1;
+        }
+        long amps = methodLong(meta, "getMaxInputAmps");
+        if (amps <= 0) {
+            amps = 1;
+        }
+        if (voltage > Long.MAX_VALUE / amps) {
+            return Long.MAX_VALUE;
+        }
+        return voltage * amps;
+    }
+
+    private static long methodLong(Object target, String name) {
+        if (target == null) {
+            return -1;
+        }
+        try {
+            Object value = GregTechRecipes.invoke(target, name);
+            return value instanceof Number ? ((Number) value).longValue() : -1;
+        } catch (Throwable ignored) {
+            return -1;
+        }
     }
 
     private boolean allowedToWork() {
@@ -330,6 +476,43 @@ public class GregTechMultiTarget implements MachineTarget {
 
     private List<?> inputBusses() {
         return listField("mInputBusses");
+    }
+
+    private List<Object> usableInputBusses() {
+        List<Object> result = new ArrayList<Object>();
+        for (Object bus : inputBusses()) {
+            if (usableBus(bus)) {
+                result.add(bus);
+            }
+        }
+        return result;
+    }
+
+    private boolean usableBus(Object bus) {
+        IInventory inventory = inventory(bus);
+        if (inventory == null) {
+            return false;
+        }
+        String name = bus.getClass()
+            .getName()
+            .toLowerCase(Locale.ROOT);
+        if (name.contains("craftinginput") || name.contains("inputbusme") || name.contains("inputbuscompressed")) {
+            return false;
+        }
+        if (size(inventory) <= 0) {
+            return false;
+        }
+        return normalSlotCount(bus) > 0;
+    }
+
+    private int normalSlotCount(Object bus) {
+        IInventory inventory = inventory(bus);
+        if (inventory == null) {
+            return 0;
+        }
+        int slots = size(inventory);
+        int circuit = circuitSlot(bus);
+        return circuit >= 0 ? Math.max(0, slots - 1) : slots;
     }
 
     private List<?> outputBusses() {
@@ -427,8 +610,42 @@ public class GregTechMultiTarget implements MachineTarget {
         if (inventory == null) {
             return -1;
         }
+        Object allow = GregTechRecipes.invoke(bus, "allowSelectCircuit");
+        if (!(allow instanceof Boolean) || !((Boolean) allow).booleanValue()) {
+            return -1;
+        }
         int slot = invokeInt(bus, "getCircuitSlot", -1);
         return slot >= 0 && slot < size(inventory) ? slot : -1;
+    }
+
+    private boolean busSelectableCircuit(Object bus) {
+        return circuitSlot(bus) >= 0;
+    }
+
+    private Object ghostBus() {
+        if (activeBus != null && busSelectableCircuit(activeBus)) {
+            return activeBus;
+        }
+        for (Object bus : usableInputBusses()) {
+            if (busSelectableCircuit(bus) && circuitStack(bus) != null) {
+                return bus;
+            }
+        }
+        for (Object bus : usableInputBusses()) {
+            if (busSelectableCircuit(bus)) {
+                return bus;
+            }
+        }
+        return null;
+    }
+
+    private ItemStack circuitStack(Object bus) {
+        int slot = circuitSlot(bus);
+        if (slot < 0) {
+            return null;
+        }
+        ItemStack stack = stack(inventory(bus), slot);
+        return stack == null || stack.getItem() == null ? null : stack;
     }
 
     private int controllerSlot() {
@@ -442,14 +659,18 @@ public class GregTechMultiTarget implements MachineTarget {
     @Override
     public List<ItemKey> heldTools() {
         Set<ItemKey> keys = new LinkedHashSet<ItemKey>();
-        for (Object bus : inputBusses()) {
+        for (Object bus : usableInputBusses()) {
             IInventory inventory = inventory(bus);
             if (inventory == null) {
                 continue;
             }
+            int circuit = circuitSlot(bus);
             for (int slot = 0; slot < size(inventory); slot++) {
+                if (slot == circuit) {
+                    continue;
+                }
                 ItemStack stack = stack(inventory, slot);
-                if (valid(stack) && GregTechRecipes.isToolStack(stack)) {
+                if (valid(stack)) {
                     ItemKey key = ItemKey.of(stack);
                     if (key != null) {
                         keys.add(key);
@@ -460,7 +681,7 @@ public class GregTechMultiTarget implements MachineTarget {
         int controller = controllerSlot();
         if (controller >= 0 && meta instanceof IInventory) {
             ItemStack stack = stack((IInventory) meta, controller);
-            if (valid(stack) && GregTechRecipes.isToolStack(stack)) {
+            if (valid(stack)) {
                 ItemKey key = ItemKey.of(stack);
                 if (key != null) {
                     keys.add(key);
@@ -472,25 +693,44 @@ public class GregTechMultiTarget implements MachineTarget {
 
     @Override
     public int countTool(ItemKey key) {
+        return countInInputs(key, true);
+    }
+
+    private int countInInputs(ItemKey key, boolean includeController) {
         if (key == null) {
             return 0;
         }
         int count = 0;
-        for (Object bus : inputBusses()) {
-            IInventory inventory = inventory(bus);
-            if (inventory == null) {
-                continue;
-            }
-            for (int slot = 0; slot < size(inventory); slot++) {
-                ItemStack stack = stack(inventory, slot);
+        for (Object bus : usableInputBusses()) {
+            count += countInBus(bus, key);
+        }
+        if (includeController) {
+            int controller = controllerSlot();
+            if (controller >= 0 && meta instanceof IInventory) {
+                ItemStack stack = stack((IInventory) meta, controller);
                 if (matches(key, stack)) {
                     count += stack.stackSize;
                 }
             }
         }
-        int controller = controllerSlot();
-        if (controller >= 0 && meta instanceof IInventory) {
-            ItemStack stack = stack((IInventory) meta, controller);
+        return count;
+    }
+
+    private int countInBus(Object bus, ItemKey key) {
+        if (bus == null || key == null) {
+            return 0;
+        }
+        IInventory inventory = inventory(bus);
+        if (inventory == null) {
+            return 0;
+        }
+        int circuit = circuitSlot(bus);
+        int count = 0;
+        for (int slot = 0; slot < size(inventory); slot++) {
+            if (slot == circuit) {
+                continue;
+            }
+            ItemStack stack = stack(inventory, slot);
             if (matches(key, stack)) {
                 count += stack.stackSize;
             }
@@ -503,140 +743,30 @@ public class GregTechMultiTarget implements MachineTarget {
         if (key == null || count <= 0) {
             return 0;
         }
-        ItemStack sample = key.toStack(1);
-        if (GregTechRecipes.isIntegratedCircuit(sample)) {
-            for (Object bus : inputBusses()) {
-                IInventory inventory = inventory(bus);
-                int slot = circuitSlot(bus);
-                if (inventory == null || slot < 0) {
-                    continue;
-                }
-                ItemStack current = stack(inventory, slot);
-                if (!valid(current)) {
-                    return set(inventory, slot, sample.copy()) ? 1 : 0;
-                }
-                if (key.matches(current)) {
-                    return 0;
-                }
-            }
-            int controller = controllerSlot();
-            if (controller >= 0 && meta instanceof IInventory) {
-                ItemStack current = stack((IInventory) meta, controller);
-                if (!valid(current)) {
-                    return set((IInventory) meta, controller, sample.copy()) ? 1 : 0;
-                }
-            }
-            return 0;
+        if (activeBus != null) {
+            return insertIntoBus(activeBus, key, count);
         }
-        return insertIntoNormalSlots(key, count);
+        for (Object bus : usableInputBusses()) {
+            int got = insertIntoBus(bus, key, count);
+            if (got > 0) {
+                return got;
+            }
+        }
+        return 0;
     }
 
     @Override
     public int takeTool(ItemKey key, int count) {
+        return takeFromInputs(key, count, true);
+    }
+
+    private int takeFromInputs(ItemKey key, int count, boolean includeController) {
         if (key == null || count <= 0) {
             return 0;
         }
         int remaining = count;
         int removed = 0;
-        for (Object bus : inputBusses()) {
-            IInventory inventory = inventory(bus);
-            if (inventory == null) {
-                continue;
-            }
-            for (int slot = 0; slot < size(inventory) && remaining > 0; slot++) {
-                remaining -= takeFromSlot(inventory, slot, key, remaining);
-                removed = count - remaining;
-            }
-        }
-        if (remaining > 0 && controllerSlot() >= 0 && meta instanceof IInventory) {
-            int took = takeFromSlot((IInventory) meta, controllerSlot(), key, remaining);
-            removed += took;
-        }
-        return removed;
-    }
-
-    @Override
-    public int countIngredient(ItemKey key) {
-        if (key == null) {
-            return 0;
-        }
-        int count = 0;
-        for (Object bus : inputBusses()) {
-            IInventory inventory = inventory(bus);
-            if (inventory == null) {
-                continue;
-            }
-            int circuit = circuitSlot(bus);
-            for (int slot = 0; slot < size(inventory); slot++) {
-                if (slot == circuit) {
-                    continue;
-                }
-                ItemStack stack = stack(inventory, slot);
-                if (matches(key, stack)) {
-                    count += stack.stackSize;
-                }
-            }
-        }
-        return count;
-    }
-
-    @Override
-    public int insertIngredient(ItemKey key, int count) {
-        return insertIntoNormalSlots(key, count);
-    }
-
-    private int insertIntoNormalSlots(ItemKey key, int count) {
-        if (key == null || count <= 0) {
-            return 0;
-        }
-        int remaining = count;
-        int accepted = 0;
-        int maxStack = maxStack(key);
-        for (Object bus : inputBusses()) {
-            IInventory inventory = inventory(bus);
-            if (inventory == null) {
-                continue;
-            }
-            int circuit = circuitSlot(bus);
-            int limit = Math.min(stackLimit(inventory), maxStack);
-            for (int slot = 0; slot < size(inventory) && remaining > 0; slot++) {
-                if (slot == circuit) {
-                    continue;
-                }
-                ItemStack current = stack(inventory, slot);
-                if (valid(current) && !key.matches(current)) {
-                    continue;
-                }
-                int have = valid(current) ? current.stackSize : 0;
-                int room = limit - have;
-                if (room <= 0) {
-                    continue;
-                }
-                int put = Math.min(remaining, room);
-                ItemStack offered = valid(current) ? current.copy() : key.toStack(put);
-                if (valid(current)) {
-                    offered.stackSize = have + put;
-                }
-                if (set(inventory, slot, offered)) {
-                    accepted += put;
-                    remaining -= put;
-                }
-            }
-            if (remaining <= 0) {
-                break;
-            }
-        }
-        return accepted;
-    }
-
-    @Override
-    public int takeIngredient(ItemKey key, int count) {
-        if (key == null || count <= 0) {
-            return 0;
-        }
-        int remaining = count;
-        int removed = 0;
-        for (Object bus : inputBusses()) {
+        for (Object bus : usableInputBusses()) {
             IInventory inventory = inventory(bus);
             if (inventory == null) {
                 continue;
@@ -650,8 +780,346 @@ public class GregTechMultiTarget implements MachineTarget {
                 removed += took;
                 remaining -= took;
             }
+            if (remaining <= 0) {
+                break;
+            }
+        }
+        if (remaining > 0 && includeController && controllerSlot() >= 0 && meta instanceof IInventory) {
+            removed += takeFromSlot((IInventory) meta, controllerSlot(), key, remaining);
         }
         return removed;
+    }
+
+    @Override
+    public int countIngredient(ItemKey key) {
+        return countInInputs(key, true);
+    }
+
+    @Override
+    public int insertIngredient(ItemKey key, int count) {
+        if (key == null || count <= 0) {
+            return 0;
+        }
+        if (activeBus != null) {
+            return insertIntoBus(activeBus, key, count);
+        }
+        int remaining = count;
+        int accepted = 0;
+        for (Object bus : usableInputBusses()) {
+            int got = insertIntoBus(bus, key, remaining);
+            accepted += got;
+            remaining -= got;
+            if (remaining <= 0) {
+                break;
+            }
+        }
+        return accepted;
+    }
+
+    private int insertIntoBus(Object bus, ItemKey key, int count) {
+        IInventory inventory = inventory(bus);
+        if (inventory == null || key == null || count <= 0) {
+            return 0;
+        }
+        int remaining = count;
+        int accepted = 0;
+        int circuit = circuitSlot(bus);
+        int limit = Math.min(stackLimit(inventory), maxStack(key));
+        for (int slot = 0; slot < size(inventory) && remaining > 0; slot++) {
+            if (slot == circuit) {
+                continue;
+            }
+            ItemStack current = stack(inventory, slot);
+            if (valid(current) && !key.matches(current)) {
+                continue;
+            }
+            int have = valid(current) ? current.stackSize : 0;
+            int room = limit - have;
+            if (room <= 0) {
+                continue;
+            }
+            int put = Math.min(remaining, room);
+            ItemStack offered = valid(current) ? current.copy() : key.toStack(put);
+            if (valid(current)) {
+                offered.stackSize = have + put;
+            }
+            if (set(inventory, slot, offered)) {
+                accepted += put;
+                remaining -= put;
+            }
+        }
+        return accepted;
+    }
+
+    @Override
+    public int takeIngredient(ItemKey key, int count) {
+        return takeFromInputs(key, count, true);
+    }
+
+    @Override
+    public Map<ItemKey, Integer> inputContents() {
+        Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
+        for (ItemKey key : heldTools()) {
+            result.put(key, Integer.valueOf(countTool(key)));
+        }
+        return result;
+    }
+
+    @Override
+    public boolean clearsLeftovers() {
+        return true;
+    }
+
+    @Override
+    public boolean clearsInputFluids() {
+        return true;
+    }
+
+    @Override
+    public String beginRecipe(TaughtRecipe recipe) {
+        activeBus = null;
+        if (recipe == null) {
+            return "No recipe selected";
+        }
+        List<Object> buses = usableInputBusses();
+        if (buses.isEmpty()) {
+            boolean needsItems = !recipe.consumedPerRun()
+                .isEmpty()
+                || !recipe.toolKeys()
+                    .isEmpty()
+                || recipe.circuit() != null
+                || recipe.specialItem() != null;
+            return needsItems ? "GregTech multiblock has no input bus" : null;
+        }
+        boolean hasSelectable = false;
+        for (Object bus : buses) {
+            if (busSelectableCircuit(bus)) {
+                hasSelectable = true;
+                break;
+            }
+        }
+        boolean needSelectable = recipe.circuit() != null && recipe.circuitGhostable() && hasSelectable;
+        Object best = null;
+        int bestScore = Integer.MIN_VALUE;
+        for (Object bus : buses) {
+            boolean selectable = busSelectableCircuit(bus);
+            if (needSelectable && !selectable) {
+                continue;
+            }
+            Set<ItemKey> required = requiredToolsFor(recipe, selectable);
+            int missing = 0;
+            int existing = 0;
+            for (ItemKey key : required) {
+                if (countInBus(bus, key) > 0) {
+                    existing++;
+                } else {
+                    missing++;
+                }
+            }
+            int free = freeNormalSlots(bus);
+            int consumed = consumedSlotNeed(recipe, bus);
+            if (free < missing + consumed) {
+                continue;
+            }
+            int score = (selectable ? 100 : 0) + (circuitStack(bus) != null ? 20 : 0)
+                + existing * 5
+                + Math.min(4, free);
+            if (score > bestScore) {
+                bestScore = score;
+                best = bus;
+            }
+        }
+        if (best == null) {
+            return "GregTech multiblock input bus has no room for the whole recipe";
+        }
+        activeBus = best;
+        Set<ItemKey> required = requiredToolsFor(recipe, busSelectableCircuit(best));
+        for (ItemKey key : required) {
+            if (countInBus(best, key) > 0) {
+                continue;
+            }
+            if (!moveOneFromOther(key, best)) {
+                continue;
+            }
+        }
+        return null;
+    }
+
+    private Set<ItemKey> requiredToolsFor(TaughtRecipe recipe, boolean selectable) {
+        Set<ItemKey> required = new LinkedHashSet<ItemKey>(recipe.toolKeys());
+        if (recipe.specialItem() != null) {
+            required.add(recipe.specialItem());
+        }
+        if (recipe.circuit() != null && !(recipe.circuitGhostable() && selectable)) {
+            required.add(recipe.circuit());
+        }
+        return required;
+    }
+
+    private int freeNormalSlots(Object bus) {
+        IInventory inventory = inventory(bus);
+        if (inventory == null) {
+            return 0;
+        }
+        int circuit = circuitSlot(bus);
+        int free = 0;
+        for (int slot = 0; slot < size(inventory); slot++) {
+            if (slot == circuit) {
+                continue;
+            }
+            if (!valid(stack(inventory, slot))) {
+                free++;
+            }
+        }
+        return free;
+    }
+
+    private int consumedSlotNeed(TaughtRecipe recipe, Object bus) {
+        IInventory inventory = inventory(bus);
+        if (inventory == null) {
+            return 0;
+        }
+        int limitBase = stackLimit(inventory);
+        int slots = 0;
+        for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
+            .entrySet()) {
+            long count = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            if (count <= 0L) {
+                continue;
+            }
+            int limit = Math.min(limitBase, maxStack(entry.getKey()));
+            if (limit <= 0) {
+                limit = 1;
+            }
+            slots += (int) Math.min(Integer.MAX_VALUE, (count + limit - 1L) / limit);
+        }
+        return slots;
+    }
+
+    private boolean moveOneFromOther(ItemKey key, Object destinationBus) {
+        if (key == null || destinationBus == null) {
+            return false;
+        }
+        IInventory dest = inventory(destinationBus);
+        if (dest == null) {
+            return false;
+        }
+        int destCircuit = circuitSlot(destinationBus);
+        int destSlot = -1;
+        for (int slot = 0; slot < size(dest); slot++) {
+            if (slot == destCircuit) {
+                continue;
+            }
+            if (!valid(stack(dest, slot))) {
+                destSlot = slot;
+                break;
+            }
+        }
+        if (destSlot < 0) {
+            return false;
+        }
+        for (Object bus : usableInputBusses()) {
+            if (bus == destinationBus) {
+                continue;
+            }
+            IInventory inventory = inventory(bus);
+            if (inventory == null) {
+                continue;
+            }
+            int circuit = circuitSlot(bus);
+            for (int slot = 0; slot < size(inventory); slot++) {
+                if (slot == circuit) {
+                    continue;
+                }
+                ItemStack current = stack(inventory, slot);
+                if (matches(key, current)) {
+                    if (moveOne(inventory, slot, current, dest, destSlot, key)) {
+                        return true;
+                    }
+                    return false;
+                }
+            }
+        }
+        int controller = controllerSlot();
+        if (controller >= 0 && meta instanceof IInventory) {
+            IInventory controllerInventory = (IInventory) meta;
+            ItemStack current = stack(controllerInventory, controller);
+            if (matches(key, current)) {
+                return moveOne(controllerInventory, controller, current, dest, destSlot, key);
+            }
+        }
+        return false;
+    }
+
+    private static boolean moveOne(IInventory source, int sourceSlot, ItemStack current, IInventory dest, int destSlot,
+        ItemKey key) {
+        if (!set(dest, destSlot, key.toStack(1))) {
+            return false;
+        }
+        if (current.stackSize <= 1) {
+            if (set(source, sourceSlot, null)) {
+                return true;
+            }
+        } else {
+            ItemStack rest = current.copy();
+            rest.stackSize = current.stackSize - 1;
+            if (set(source, sourceSlot, rest)) {
+                return true;
+            }
+        }
+        // Roll back the destination copy when the source could not be reduced.
+        set(dest, destSlot, null);
+        return false;
+    }
+
+    @Override
+    public boolean selectableCircuit() {
+        if (activeBus != null) {
+            return busSelectableCircuit(activeBus);
+        }
+        for (Object bus : usableInputBusses()) {
+            if (busSelectableCircuit(bus)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public ItemKey selectedCircuit() {
+        Object bus = ghostBus();
+        if (bus == null) {
+            return null;
+        }
+        ItemStack stack = circuitStack(bus);
+        return stack == null ? null : ItemKey.of(stack);
+    }
+
+    @Override
+    public boolean acceptsGhostCircuit(ItemKey key) {
+        return key != null && GregTechRecipes.isGhostCircuitKey(key) && ghostBus() != null;
+    }
+
+    @Override
+    public boolean selectGhostCircuit(ItemKey key) {
+        Object bus = ghostBus();
+        if (bus == null) {
+            return false;
+        }
+        IInventory inventory = inventory(bus);
+        int slot = circuitSlot(bus);
+        if (inventory == null || slot < 0) {
+            return false;
+        }
+        if (key == null) {
+            return set(inventory, slot, null);
+        }
+        if (!GregTechRecipes.isGhostCircuitKey(key)) {
+            return false;
+        }
+        return set(inventory, slot, key.toStack(0));
     }
 
     private static int takeFromSlot(IInventory inventory, int slot, ItemKey key, int count) {
@@ -722,7 +1190,7 @@ public class GregTechMultiTarget implements MachineTarget {
     }
 
     protected FluidStack fluidStack(FluidKey key, int amount) {
-        return key.toFluidStack(amount);
+        return FluidStacks.create(key, amount);
     }
 
     private static boolean sameFluid(FluidStack stack, FluidKey key) {
@@ -759,9 +1227,7 @@ public class GregTechMultiTarget implements MachineTarget {
                         continue;
                     }
                     Integer current = result.get(key);
-                    result.put(
-                        key,
-                        Integer.valueOf(Math.max(current == null ? 0 : current.intValue(), tank.fluid.amount)));
+                    result.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + tank.fluid.amount));
                 }
             } catch (Throwable ignored) {
                 // foreign tank

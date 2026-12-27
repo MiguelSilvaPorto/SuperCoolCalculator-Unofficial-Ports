@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.inventory.IInventory;
@@ -478,6 +479,45 @@ public class InventoryMachineTarget implements MachineTarget {
     @Override
     public int takeIngredient(ItemKey key, int count) {
         return takeFrom(inputSlots, key, count);
+    }
+
+    @Override
+    public Map<ItemKey, Integer> inputContents() {
+        Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
+        for (int slot : inputSlots) {
+            addSlotContent(result, slot);
+        }
+        return result;
+    }
+
+    @Override
+    public Map<ItemKey, Integer> storedItemContents() {
+        Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
+        Set<Integer> seen = new java.util.HashSet<Integer>();
+        for (int slot : inputSlots) {
+            if (seen.add(Integer.valueOf(slot))) {
+                addSlotContent(result, slot);
+            }
+        }
+        for (int slot : toolSlots) {
+            if (seen.add(Integer.valueOf(slot))) {
+                addSlotContent(result, slot);
+            }
+        }
+        return result;
+    }
+
+    private void addSlotContent(Map<ItemKey, Integer> result, int slot) {
+        ItemStack stack = stack(slot);
+        if (!valid(stack)) {
+            return;
+        }
+        ItemKey key = ItemKey.of(stack);
+        if (key == null) {
+            return;
+        }
+        Integer current = result.get(key);
+        result.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + stack.stackSize));
     }
 
     @Override

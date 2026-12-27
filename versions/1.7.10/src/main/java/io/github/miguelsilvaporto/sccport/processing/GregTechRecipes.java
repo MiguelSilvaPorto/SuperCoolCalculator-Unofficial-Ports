@@ -121,6 +121,90 @@ public final class GregTechRecipes {
         return lower.contains("integrated_circuit") || lower.contains("programmed_circuit");
     }
 
+    /**
+     * True when GregTech's ghost circuit slot accepts this stack. The real slot tests
+     * {@code instanceof ItemIntegratedCircuit}; the name fallback keeps the behaviour testable
+     * outside a running game and for the old microtag circuits.
+     */
+    static boolean isGhostCircuitStack(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return false;
+        }
+        if (isIntegratedCircuit(stack)) {
+            return true;
+        }
+        try {
+            Class<?> circuit = Class.forName("gregtech.common.items.ItemIntegratedCircuit");
+            if (circuit.isInstance(stack.getItem())) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+            // GregTech is optional and may not be present in unit tests.
+        }
+        return false;
+    }
+
+    static boolean isGhostCircuitKey(ItemKey key) {
+        if (key == null || key.getItem() == null) {
+            return false;
+        }
+        return isGhostCircuitStack(key.toStack(1));
+    }
+
+    /**
+     * True for a circuit item in a recipe: programmed/integrated circuits and, as far as the
+     * item names tell, bio/breakthrough circuits. Non-integrated kinds still have to be supplied
+     * as a real item because GregTech's ghost slot refuses them.
+     */
+    static boolean isCircuitStack(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return false;
+        }
+        if (isGhostCircuitStack(stack)) {
+            return true;
+        }
+        StringBuilder names = new StringBuilder();
+        try {
+            String registry = net.minecraft.item.Item.itemRegistry.getNameForObject(stack.getItem());
+            if (registry != null) {
+                names.append(registry)
+                    .append(' ');
+            }
+        } catch (Throwable ignored) {
+            // registry not available
+        }
+        try {
+            String unlocalized = stack.getItem()
+                .getUnlocalizedName();
+            if (unlocalized != null) {
+                names.append(unlocalized)
+                    .append(' ');
+            }
+        } catch (Throwable ignored) {
+            // item metadata unavailable
+        }
+        names.append(
+            stack.getItem()
+                .getClass()
+                .getSimpleName());
+        String lower = names.toString()
+            .toLowerCase(Locale.ROOT);
+        if (!lower.contains("circuit")) {
+            return false;
+        }
+        return !(lower.contains("board") || lower.contains("wafer")
+            || lower.contains("chip")
+            || lower.contains("part")
+            || lower.contains("component")
+            || lower.contains("plate")
+            || lower.contains("foil")
+            || lower.contains("silicon")
+            || lower.contains("shape")
+            || lower.contains("mold")
+            || lower.contains("mould")
+            || lower.contains("cast"));
+    }
+
     /** All item-output recipes of one map that the port can plan and run. */
     public static List<TaughtRecipe> recipes(Object map) {
         if (map == null) {
@@ -226,6 +310,7 @@ public final class GregTechRecipes {
                 return null;
             }
             List<RecipeIngredient> ingredients = new ArrayList<RecipeIngredient>();
+            ItemKey circuit = null;
             boolean consumed = false;
             if (inputs != null) {
                 int inputLength = Array.getLength(inputs);
@@ -243,7 +328,9 @@ public final class GregTechRecipes {
                         continue;
                     }
                     if (isToolStack(input)) {
-                        if (!containsTool(ingredients, key)) {
+                        if (circuit == null && isCircuitStack(input)) {
+                            circuit = key;
+                        } else if (!containsTool(ingredients, key)) {
                             ingredients.add(new RecipeIngredient(key, 1, true));
                         }
                     } else if (input.stackSize > 0) {
@@ -252,6 +339,7 @@ public final class GregTechRecipes {
                     }
                 }
             }
+            ItemKey specialItem = specialItem(recipe);
             List<RecipeFluid> fluidInputs = readFluidInputs(recipe);
             if (fluidInputs == null) {
                 return null;
@@ -277,7 +365,11 @@ public final class GregTechRecipes {
                 fluidInputs,
                 byproducts,
                 fluidOutputs,
-                false);
+                false,
+                circuit,
+                specialItem,
+                intField(recipe, "mEUt", -1),
+                intField(recipe, "mDuration", -1));
         } catch (Throwable ignored) {
             return null;
         }
@@ -377,6 +469,30 @@ public final class GregTechRecipes {
             }
         }
         return result;
+    }
+
+    private static ItemKey specialItem(Object recipe) {
+        Object value = field(recipe, "mSpecialItems");
+        if (value instanceof ItemStack) {
+            ItemStack stack = (ItemStack) value;
+            if (stack.getItem() != null && stack.stackSize >= 0) {
+                return ItemKey.of(stack);
+            }
+        }
+        if (value != null && value.getClass()
+            .isArray()) {
+            int length = Array.getLength(value);
+            for (int i = 0; i < length; i++) {
+                Object each = Array.get(value, i);
+                if (each instanceof ItemStack) {
+                    ItemStack stack = (ItemStack) each;
+                    if (stack.getItem() != null && stack.stackSize >= 0) {
+                        return ItemKey.of(stack);
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private static boolean containsTool(List<RecipeIngredient> ingredients, ItemKey key) {

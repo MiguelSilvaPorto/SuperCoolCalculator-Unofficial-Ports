@@ -22,6 +22,23 @@ public final class OrderTreePlanner {
     public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         RecipeChoices choices) {
+        return planAndBuild(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            seedStock,
+            machineTools,
+            Collections.<String>emptySet(),
+            choices);
+    }
+
+    /** Builds the tree with the network's free ghost-circuit machine types. */
+    public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices) {
         ItemKey targetKey = ItemKey.of(target);
         if (targetKey == null || source == null) {
             return OrderTreeData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
@@ -37,6 +54,7 @@ public final class OrderTreePlanner {
             Collections.<ItemKey>emptyList(),
             seedStock == null ? Collections.<ItemKey, Long>emptyMap() : seedStock,
             machineTools == null ? Collections.<ItemKey>emptySet() : machineTools,
+            freeCircuitTypes == null ? Collections.<String>emptySet() : freeCircuitTypes,
             choices);
         return OrderTreeBuilder.build(nonce, target, amount, plan, planning, source, choices);
     }

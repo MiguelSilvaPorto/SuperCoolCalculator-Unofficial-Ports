@@ -1,8 +1,9 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
  * Processing rules 1-7 (tools and moulds, output slot only, wait for the result, self-consuming
- * recipes, one machine and several machines, cancel) adapted from Super Cool Calculator 1.7.3
- * (MIT, XxRonaldxX), network/ProcessingCalculatorBlockEntity.java, network/CraftJob.java and
+ * recipes, one machine and several machines, cancel), batch loading and lock modes adapted from
+ * Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
+ * network/ProcessingCalculatorBlockEntity.java, network/CraftJob.java and
  * compat/ae2/Ae2Inscribers.java.
  * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
@@ -14,8 +15,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -39,12 +43,17 @@ import io.github.miguelsilvaporto.sccport.storage.ItemStore;
  * <li>before a recipe that needs another tool (or none), old tools are taken back to storage
  * first, using a single machine;</li>
  * <li>results are taken only from output slots, never from tool/input slots;</li>
- * <li>a run counts only after its result came out and all consumed inputs are gone from the
- * machine;</li>
+ * <li>a run counts only after its result came out and storage accepted it;</li>
  * <li>nothing is inserted while {@link MachineTarget#busy()} is true;</li>
- * <li>a tool already in the machine counts as available;</li>
  * <li>a self-consuming recipe runs ceil(needed / net gain) times with one seed reserved and
- * counted as returned; net gain <= 0 is refused, a missing seed names the item.</li>
+ * counted as returned; net gain &lt;= 0 is refused, a missing seed names the item;</li>
+ * <li>with the default settings (batch 1, lock RESULT) at most one run is inside a machine; a
+ * batch of N loads N runs of the same recipe at once; the four lock modes keep the original
+ * menu meaning;</li>
+ * <li>anything put into the machine by hand or a pipe is never taken or credited as the
+ * engine's own; it is reported and blocks mixing into a run;</li>
+ * <li>a machine stopped in the middle keeps the order with a clear reason and resumes when
+ * repaired.</li>
  * </ol>
  */
 public final class ProcessingEngine {
@@ -54,6 +63,13 @@ public final class ProcessingEngine {
         PREPARING,
         WAITING_MACHINE,
         WAITING_BUSY,
+        WAITING_REDSTONE,
+        WAITING_FOREIGN,
+        WAITING_STALLED,
+        WAITING_POWER,
+        WAITING_VOLTAGE,
+        WAITING_OUTPUT_FULL,
+        WAITING_MAINTENANCE,
         MACHINE_FULL,
         WAITING_OUTPUT,
         PULLING,
@@ -85,10 +101,13 @@ public final class ProcessingEngine {
         FULL,
         STORAGE,
         BUSY,
+        FOREIGN,
+        STALLED,
         MISSING_TOOL,
         NO_SEED,
         MISSING_INGREDIENT,
         MISSING_FLUID,
+        IMPOSSIBLE,
         STOPPED
     }
 
@@ -119,14 +138,34 @@ public final class ProcessingEngine {
         }
     }
 
+    /** One machine offered to the engine with the Processing Calculator settings in front of it. */
+    public static final class Offer {
+
+        public final MachineTarget target;
+        public final ProcessingSettings settings;
+        public final boolean redstonePowered;
+
+        public Offer(MachineTarget target, ProcessingSettings settings, boolean redstonePowered) {
+            this.target = target;
+            this.settings = settings;
+            this.redstonePowered = redstonePowered;
+        }
+    }
+
     private final ItemStore storage;
     private FluidStore fluidStore = FluidStore.empty();
-    private final Object owner = new Object();
+    private String ownerKey = UUID.randomUUID()
+        .toString();
+    private ProcessingSettings settings = new ProcessingSettings();
+    private boolean redstonePowered;
+    private ProcessingSettings activeSettings;
+    private boolean activePowered;
 
     private TaughtRecipe recipe;
     private long targetAmount;
     private long runsPlanned;
     private long runsDone;
+    private long runsSent;
     private long totalOutput;
     private long seedsTaken;
     private long delivered;
@@ -139,11 +178,42 @@ public final class ProcessingEngine {
     private String restoredMachineId = "";
     private boolean cancelRequested;
     private long runOutputTaken;
+    private long outputTakenUnits;
+    private long outputFlushedUnits;
+    private long pendingMainUnits;
+    private String foreignReport = "";
+
     private final Map<ItemKey, Long> pendingReturns = new LinkedHashMap<ItemKey, Long>();
     private final Map<ItemKey, Long> placedThisRun = new LinkedHashMap<ItemKey, Long>();
     private final Map<FluidKey, Long> pendingFluidReturns = new LinkedHashMap<FluidKey, Long>();
     private final Map<FluidKey, Long> placedFluidsThisRun = new LinkedHashMap<FluidKey, Long>();
+
+    /** Items we put into the machine and have not seen consumed or taken back yet. */
+    private final Map<ItemKey, Long> ownedInputs = new LinkedHashMap<ItemKey, Long>();
+    /** Fluids we put into the machine and have not seen consumed or taken back yet. */
+    private final Map<FluidKey, Long> ownedFluids = new LinkedHashMap<FluidKey, Long>();
+    /** Tools/real circuits we put into (or left in) the machine. */
+    private final Map<ItemKey, Long> ownedTools = new LinkedHashMap<ItemKey, Long>();
+    /** Results of player-taught recipes collected up to their per-run cap. */
+    private final Map<ItemKey, Long> collectedByproducts = new LinkedHashMap<ItemKey, Long>();
+    /** Fluid results collected up to their per-run cap. */
+    private final Map<FluidKey, Long> collectedFluidOutputs = new LinkedHashMap<FluidKey, Long>();
+
+    /** Ownership of tools and the special item left in a machine after a finished task. */
+    private final Map<ItemKey, Long> lingeringTools = new LinkedHashMap<ItemKey, Long>();
+    private ItemKey lingeringSpecial;
+    private String lingeringMachineId = "";
+
     private final Set<ItemKey> insertedTools = new LinkedHashSet<ItemKey>();
+    private final Set<ItemKey> insertedCircuits = new LinkedHashSet<ItemKey>();
+    private ItemKey insertedSpecial;
+    private boolean ghostSaved;
+    private String ghostMachineId = "";
+    private ItemKey savedGhostCircuit;
+
+    private int lastProgress = -1;
+    private int progressSameTicks;
+    private String lastStallReason = "";
 
     public ProcessingEngine(ItemStore storage) {
         if (storage == null) {
@@ -162,6 +232,49 @@ public final class ProcessingEngine {
 
     public void setFluidStore(FluidStore value) {
         fluidStore = value == null ? FluidStore.empty() : value;
+    }
+
+    /** Settings used when no per-machine settings were supplied. */
+    public ProcessingSettings settings() {
+        return settings;
+    }
+
+    /** Applies the Processing Calculator settings (kept by reference so live edits take effect). */
+    public void applySettings(ProcessingSettings value) {
+        settings = value == null ? new ProcessingSettings() : value;
+    }
+
+    public void setSettings(ProcessingSettings value) {
+        applySettings(value);
+    }
+
+    public void setBatchMultiplier(int value) {
+        if (settings == null) {
+            settings = new ProcessingSettings();
+        }
+        settings.setBatchMultiplier(value);
+    }
+
+    public void setLockMode(ProcessingSettings.LockMode mode) {
+        if (settings == null) {
+            settings = new ProcessingSettings();
+        }
+        settings.setLockMode(mode);
+    }
+
+    public void setRedstonePowered(boolean powered) {
+        redstonePowered = powered;
+    }
+
+    public void setOwnerKey(String key) {
+        if (key != null && !key.trim()
+            .isEmpty()) {
+            ownerKey = key.trim();
+        }
+    }
+
+    public String ownerKey() {
+        return ownerKey;
     }
 
     public TaughtRecipe recipe() {
@@ -192,9 +305,19 @@ public final class ProcessingEngine {
         return runsDone;
     }
 
+    /** Number of runs whose ingredients were completely loaded into the current machine. */
+    public long runsSent() {
+        return runsSent;
+    }
+
     /** Net target items delivered so far (after seed accounting for self-consuming recipes). */
     public long delivered() {
         return delivered;
+    }
+
+    /** Last report of items/fluids found in the machine that the engine did not put there. */
+    public String foreignReport() {
+        return foreignReport == null ? "" : foreignReport;
     }
 
     public String machineId() {
@@ -285,23 +408,42 @@ public final class ProcessingEngine {
         if (machine != null) {
             releaseMachine();
         }
+        clearTaskState();
         recipe = newRecipe;
         targetAmount = amount;
         runsPlanned = newRecipe.runsFor(amount);
         runsDone = 0L;
+        runsSent = 0L;
         totalOutput = 0L;
         seedsTaken = 0L;
         delivered = 0L;
+        outputTakenUnits = 0L;
+        outputFlushedUnits = 0L;
+        pendingMainUnits = 0L;
         runOutputTaken = 0L;
         pendingReturns.clear();
         placedThisRun.clear();
         pendingFluidReturns.clear();
         placedFluidsThisRun.clear();
+        ownedInputs.clear();
+        ownedFluids.clear();
+        ownedTools.clear();
+        collectedByproducts.clear();
+        collectedFluidOutputs.clear();
         insertedTools.clear();
+        insertedCircuits.clear();
+        insertedSpecial = null;
+        ghostSaved = false;
+        ghostMachineId = "";
+        savedGhostCircuit = null;
         message = "";
+        foreignReport = "";
         problemItem = null;
         cancelRequested = false;
         stopStatus = Status.IDLE;
+        lastProgress = -1;
+        progressSameTicks = 0;
+        lastStallReason = "";
         if (!newRecipe.usable() || runsPlanned <= 0L) {
             message = Localized.key("scc_processing.msg.net_gain_item", describe(newRecipe.output()));
             problemItem = newRecipe.output();
@@ -322,19 +464,8 @@ public final class ProcessingEngine {
         if (machine != null) {
             releaseMachine();
         }
+        clearTaskState();
         recipe = null;
-        targetAmount = 0L;
-        runsPlanned = 0L;
-        runsDone = 0L;
-        totalOutput = 0L;
-        seedsTaken = 0L;
-        delivered = 0L;
-        runOutputTaken = 0L;
-        pendingReturns.clear();
-        placedThisRun.clear();
-        pendingFluidReturns.clear();
-        placedFluidsThisRun.clear();
-        insertedTools.clear();
         message = text == null ? "" : text;
         problemItem = null;
         cancelRequested = false;
@@ -368,56 +499,86 @@ public final class ProcessingEngine {
         if (machine != null) {
             releaseMachine();
         }
+        clearTaskState();
         recipe = null;
         targetAmount = 0L;
         runsPlanned = 0L;
         runsDone = 0L;
+        runsSent = 0L;
         totalOutput = 0L;
         seedsTaken = 0L;
         delivered = 0L;
+        outputTakenUnits = 0L;
+        outputFlushedUnits = 0L;
+        pendingMainUnits = 0L;
         runOutputTaken = 0L;
         pendingReturns.clear();
         placedThisRun.clear();
         pendingFluidReturns.clear();
         placedFluidsThisRun.clear();
+        ownedInputs.clear();
+        ownedFluids.clear();
+        ownedTools.clear();
+        collectedByproducts.clear();
+        collectedFluidOutputs.clear();
         insertedTools.clear();
+        insertedCircuits.clear();
+        insertedSpecial = null;
+        ghostSaved = false;
+        ghostMachineId = "";
+        savedGhostCircuit = null;
         message = "";
+        foreignReport = "";
         problemItem = null;
         cancelRequested = false;
         status = Status.IDLE;
+        lastProgress = -1;
+        progressSameTicks = 0;
+        lastStallReason = "";
+    }
+
+    private void clearTaskState() {
+        foreignReport = "";
     }
 
     // ---------------------------------------------------------------------------------------------
     // Tick
     // ---------------------------------------------------------------------------------------------
 
-    /** One engine step. Extra ticks are harmless; no world time is read here. */
+    /** One engine step with the engine's own settings. Extra ticks are harmless. */
     public void tick(List<MachineTarget> machines) {
+        if (machines == null || machines.isEmpty()) {
+            tickOffers(Collections.<Offer>emptyList());
+            return;
+        }
+        List<Offer> offers = new ArrayList<Offer>(machines.size());
+        for (MachineTarget target : machines) {
+            if (target != null) {
+                offers.add(new Offer(target, settings, redstonePowered));
+            }
+        }
+        tickOffers(offers);
+    }
+
+    /**
+     * One engine step with per-machine calculator settings. No world time is read here.
+     */
+    public void tickOffers(List<Offer> offersInput) {
         if (recipe == null || phase == Phase.IDLE) {
             return;
         }
-        List<MachineTarget> list = machines == null ? Collections.<MachineTarget>emptyList() : machines;
-        if (machine == null && !restoredMachineId.isEmpty()) {
-            MachineTarget rebound = null;
-            for (MachineTarget candidate : list) {
-                if (candidate != null && safeAvailable(candidate) && restoredMachineId.equals(safeId(candidate))) {
-                    rebound = candidate;
-                    break;
-                }
-            }
-            if (rebound != null) {
-                machine = rebound;
-                restoredMachineId = "";
-            } else if (phase != Phase.STOPPING && phase != Phase.PREPARE) {
-                restoredMachineId = "";
-                beginStop(
-                    Status.FAILED_MACHINE_GONE,
-                    Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
-                    null);
-                tickStopping();
+        List<Offer> offers = offersInput == null ? Collections.<Offer>emptyList() : new ArrayList<Offer>(offersInput);
+        if (machine != null) {
+            Offer matching = offerFor(offers, machine);
+            if (matching != null) {
+                activeSettings = matching.settings == null ? settings : matching.settings;
+                activePowered = matching.redstonePowered;
+            } else if (safeAvailable(machine)) {
+                // The machine/chunk is temporarily not offered (unloaded): do not touch it and
+                // do not give up the order; it resumes when the block exists again.
+                status = Status.WAITING_MACHINE;
+                message = "Waiting for the machine to load";
                 return;
-            } else if (phase == Phase.STOPPING) {
-                restoredMachineId = "";
             }
         }
         if (machine != null && !safeAvailable(machine)) {
@@ -432,9 +593,44 @@ public final class ProcessingEngine {
             tickStopping();
             return;
         }
+        if (machine == null && !restoredMachineId.isEmpty()) {
+            Offer rebound = null;
+            for (Offer offer : offers) {
+                if (offer == null || offer.target == null || !safeAvailable(offer.target)) {
+                    continue;
+                }
+                if (restoredMachineId.equals(safeId(offer.target)) && safeMatches(offer.target)) {
+                    Object currentOwner = safeOwner(offer.target);
+                    if (currentOwner == null || Objects.equals(currentOwner, ownerKey)) {
+                        if (safeClaim(offer.target)) {
+                            rebound = offer;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (rebound != null) {
+                machine = rebound.target;
+                activeSettings = rebound.settings == null ? settings : rebound.settings;
+                activePowered = rebound.redstonePowered;
+                restoredMachineId = "";
+                adoptLingering(machine);
+            } else if (phase != Phase.STOPPING) {
+                // Unloaded chunk, or the machine is temporarily held by its own previous
+                // engine; keep the order and wait instead of losing it.
+                status = Status.WAITING_MACHINE;
+                message = "Waiting for the machine to load";
+                return;
+            } else {
+                restoredMachineId = "";
+            }
+        }
+        if (machine != null) {
+            adoptLingering(machine);
+        }
         switch (phase) {
             case PREPARE:
-                tickPrepare(list);
+                tickPrepare(offers);
                 break;
             case WAITING_OUTPUT:
                 tickWaiting();
@@ -450,96 +646,245 @@ public final class ProcessingEngine {
         }
     }
 
-    private void tickPrepare(List<MachineTarget> list) {
-        if (!pendingReturns.isEmpty() && !flushPending()) {
-            status = Status.STORAGE_FULL;
+    private static Offer offerFor(List<Offer> offers, MachineTarget target) {
+        if (target == null) {
+            return null;
+        }
+        for (Offer offer : offers) {
+            if (offer != null && offer.target == target) {
+                return offer;
+            }
+        }
+        String id = safeId(target);
+        if (id.isEmpty()) {
+            return null;
+        }
+        for (Offer offer : offers) {
+            if (offer != null && offer.target != null && id.equals(safeId(offer.target))) {
+                return offer;
+            }
+        }
+        return null;
+    }
+
+    private ProcessingSettings currentSettings() {
+        ProcessingSettings current = activeSettings != null ? activeSettings : settings;
+        return current == null ? settings : current;
+    }
+
+    private boolean currentPowered() {
+        return activeSettings != null ? activePowered : redstonePowered;
+    }
+
+    private ProcessingSettings.LockMode lockMode() {
+        ProcessingSettings current = currentSettings();
+        return current == null ? ProcessingSettings.LockMode.RESULT : current.lockMode();
+    }
+
+    private int batchSize() {
+        ProcessingSettings current = currentSettings();
+        return Math.max(1, current == null ? 1 : current.batchMultiplier());
+    }
+
+    private boolean redstoneBlocks() {
+        return lockMode() == ProcessingSettings.LockMode.REDSTONE && currentPowered();
+    }
+
+    private boolean pipelineAllowed() {
+        ProcessingSettings.LockMode mode = lockMode();
+        return mode == ProcessingSettings.LockMode.OFF
+            || mode == ProcessingSettings.LockMode.REDSTONE && !currentPowered();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Preparing a batch
+    // ---------------------------------------------------------------------------------------------
+
+    private void tickPrepare(List<Offer> offers) {
+        if (machine != null) {
+            refreshOwnership(machine);
+            collectOutputs(machine, true);
+            if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
+                if (!flushPending()) {
+                    status = Status.STORAGE_FULL;
+                    return;
+                }
+            }
+        } else if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
+            if (!flushPending()) {
+                status = Status.STORAGE_FULL;
+                return;
+            }
+        }
+        if (machine != null && redstoneBlocks()) {
+            status = Status.WAITING_REDSTONE;
+            message = "Redstone signal blocks the calculator";
             return;
         }
         Set<MachineTarget> tried = new HashSet<MachineTarget>();
         ItemKey missingTool = null;
+        String missingToolMessage = null;
+        String foreignMessage = null;
+        String stallMessage = null;
+        boolean sawOtherFailure = false;
         while (true) {
             if (machine == null) {
                 boolean[] sawBusy = new boolean[1];
+                boolean[] sawRedstone = new boolean[1];
                 String[] refusal = new String[1];
-                machine = pick(list, tried, sawBusy, refusal);
-                if (machine == null) {
+                Offer picked = pick(offers, tried, sawBusy, refusal, sawRedstone);
+                if (picked == null) {
                     if (missingTool != null) {
-                        beginStop(
-                            Status.FAILED_NO_TOOL,
-                            Localized.key("scc_processing.msg.missing_tool", describe(missingTool)),
-                            missingTool);
+                        String missingText = missingToolMessage == null || missingToolMessage.trim()
+                            .isEmpty() ? Localized.key("scc_processing.msg.missing_tool", describe(missingTool))
+                                : missingToolMessage;
+                        beginStop(Status.FAILED_NO_TOOL, missingText, missingTool);
                         tickStopping();
+                    } else if (foreignMessage != null && !sawOtherFailure) {
+                        status = Status.WAITING_FOREIGN;
+                        message = foreignMessage;
+                    } else if (sawRedstone[0] && refusal[0] == null && tried.isEmpty()) {
+                        status = Status.WAITING_REDSTONE;
+                        message = "Redstone signal blocks the calculator";
                     } else if (!tried.isEmpty()) {
                         status = Status.MACHINE_FULL;
+                        message = "";
+                    } else if (stallMessage != null) {
+                        status = classifyStall(stallMessage);
+                        message = stallMessage;
                     } else if (refusal[0] != null) {
                         beginStop(Status.FAILED_IMPOSSIBLE, refusal[0], null);
                         tickStopping();
                     } else {
                         status = sawBusy[0] ? Status.WAITING_BUSY : Status.WAITING_MACHINE;
+                        message = "";
                     }
                     return;
                 }
+                machine = picked.target;
+                activeSettings = picked.settings == null ? settings : picked.settings;
+                activePowered = picked.redstonePowered;
+                restoredMachineId = "";
+                adoptLingering(machine);
             }
-            Prep prep = prepare(machine);
+            Prep prep = prepareBatch(machine);
             if (prep.result == PrepResult.OK) {
                 phase = Phase.WAITING_OUTPUT;
                 status = Status.WAITING_OUTPUT;
+                message = "";
+                lastProgress = -1;
+                progressSameTicks = 0;
+                lastStallReason = "";
                 return;
             }
             if (prep.result == PrepResult.STORAGE) {
                 status = Status.STORAGE_FULL;
+                message = "";
                 return;
             }
+            if (prep.result == PrepResult.STALLED) {
+                String reason = prep.message == null || prep.message.trim()
+                    .isEmpty() ? "Machine stopped" : prep.message;
+                status = classifyStall(reason);
+                message = reason;
+                return;
+            }
+            if (prep.result == PrepResult.FOREIGN) {
+                foreignMessage = prep.message == null ? "" : prep.message;
+                foreignReport = foreignMessage;
+                if (runsSent > 0 || hasLoadedWork()) {
+                    status = Status.WAITING_FOREIGN;
+                    message = foreignMessage;
+                    return;
+                }
+                machine = releaseAndTryAgain(machine, tried);
+                if (!pendingReturns.isEmpty() && !flushPending()) {
+                    status = Status.STORAGE_FULL;
+                    message = "";
+                    return;
+                }
+                continue;
+            }
             if (prep.result == PrepResult.BUSY) {
+                if (runsSent > 0 || hasLoadedWork()) {
+                    status = Status.WAITING_BUSY;
+                    message = "";
+                    return;
+                }
                 releaseMachine();
                 status = Status.WAITING_BUSY;
+                message = "";
                 return;
             }
             if (prep.result == PrepResult.FULL) {
+                if (runsSent > 0 || hasLoadedWork()) {
+                    status = Status.MACHINE_FULL;
+                    message = "";
+                    return;
+                }
                 MachineTarget failed = machine;
                 releaseMachine();
                 if (failed != null) {
                     tried.add(failed);
                 }
-                if (!pendingReturns.isEmpty() && !flushPending()) {
-                    status = Status.STORAGE_FULL;
-                    return;
+                sawOtherFailure = true;
+                if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
+                    if (!flushPending()) {
+                        status = Status.STORAGE_FULL;
+                        message = "";
+                        return;
+                    }
                 }
                 continue;
             }
             if (prep.result == PrepResult.MISSING_TOOL) {
+                if (runsSent > 0 && hasLoadedWork()) {
+                    // A tool for a later batch went missing while this task already owns a
+                    // machine; keep the order and report instead of losing what is loaded.
+                    status = Status.WAITING_STALLED;
+                    message = prep.message == null ? "" : prep.message;
+                    return;
+                }
                 missingTool = prep.item;
+                missingToolMessage = prep.message;
                 MachineTarget failed = machine;
                 releaseMachine();
                 if (failed != null) {
                     tried.add(failed);
                 }
-                if (!pendingReturns.isEmpty() && !flushPending()) {
-                    status = Status.STORAGE_FULL;
-                    return;
+                if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
+                    if (!flushPending()) {
+                        status = Status.STORAGE_FULL;
+                        message = "";
+                        return;
+                    }
                 }
                 continue;
             }
             if (prep.result == PrepResult.NO_SEED) {
-                releaseMachine();
                 beginStop(Status.FAILED_NO_SEED, prep.message, prep.item);
                 tickStopping();
                 return;
             }
             if (prep.result == PrepResult.MISSING_INGREDIENT) {
-                releaseMachine();
                 beginStop(Status.FAILED_MISSING, prep.message, prep.item);
                 tickStopping();
                 return;
             }
             if (prep.result == PrepResult.MISSING_FLUID) {
-                releaseMachine();
                 beginStop(Status.FAILED_MISSING_FLUID, prep.message, null);
                 tickStopping();
                 return;
             }
-            // STOPPED or unknown: clean up and fail clearly.
-            releaseMachine();
+            if (prep.result == PrepResult.IMPOSSIBLE) {
+                beginStop(
+                    Status.FAILED_IMPOSSIBLE,
+                    prep.message == null || prep.message.isEmpty() ? Localized.key("scc_processing.msg.machine_refused")
+                        : prep.message,
+                    prep.item);
+                tickStopping();
+                return;
+            }
             beginStop(
                 Status.FAILED,
                 prep.message == null || prep.message.isEmpty() ? Localized.key("scc_processing.msg.machine_refused")
@@ -550,17 +895,47 @@ public final class ProcessingEngine {
         }
     }
 
-    private MachineTarget pick(List<MachineTarget> list, Set<MachineTarget> tried, boolean[] sawBusy,
-        String[] refusal) {
-        for (MachineTarget candidate : list) {
-            if (candidate == null || tried.contains(candidate)) {
+    private MachineTarget releaseAndTryAgain(MachineTarget failed, Set<MachineTarget> tried) {
+        MachineTarget old = machine;
+        releaseMachine();
+        if (old != null) {
+            tried.add(old);
+        }
+        return null;
+    }
+
+    private boolean hasLoadedWork() {
+        return ownedInputsCount() > 0 || ownedFluidsCount() > 0
+            || outputTakenUnits > 0
+            || !ownedTools.isEmpty()
+            || insertedSpecial != null;
+    }
+
+    private Offer pick(List<Offer> offers, Set<MachineTarget> tried, boolean[] sawBusy, String[] refusal,
+        boolean[] sawRedstone) {
+        if (offers == null) {
+            return null;
+        }
+        for (Offer offer : offers) {
+            if (offer == null || offer.target == null) {
+                continue;
+            }
+            MachineTarget candidate = offer.target;
+            if (tried.contains(candidate)) {
                 continue;
             }
             if (!safeMatches(candidate)) {
                 continue;
             }
+            ProcessingSettings offerSettings = offer.settings == null ? settings : offer.settings;
+            if (offerSettings.lockMode() == ProcessingSettings.LockMode.REDSTONE && offer.redstonePowered) {
+                if (sawRedstone != null) {
+                    sawRedstone[0] = true;
+                }
+                continue;
+            }
             Object current = safeOwner(candidate);
-            if (current != null && current != owner) {
+            if (current != null && !Objects.equals(current, ownerKey)) {
                 continue;
             }
             if (!safeAvailable(candidate)) {
@@ -584,66 +959,119 @@ public final class ProcessingEngine {
             if (!safeClaim(candidate)) {
                 continue;
             }
-            return candidate;
+            return offer;
         }
         return null;
     }
 
-    private String safeRefusal(MachineTarget target) {
-        try {
-            String reason = target.refusal(recipe);
-            return reason == null || reason.trim()
-                .isEmpty() ? null : reason;
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private Prep prepare(MachineTarget target) {
+    private Prep prepareBatch(MachineTarget target) {
+        refreshOwnership(target);
         if (safeBusy(target)) {
             return Prep.of(PrepResult.BUSY);
         }
-        Set<ItemKey> requiredTools = new LinkedHashSet<ItemKey>(recipe.toolKeys());
-        Set<ItemKey> seen = new LinkedHashSet<ItemKey>();
-        for (ItemKey held : safeHeldTools(target)) {
-            if (held != null) {
-                seen.add(held);
-            }
+        boolean useGhost = usesGhostCircuit(target);
+        Set<ItemKey> requiredTools = requiredToolKeys(target, useGhost);
+        ItemKey desiredSpecial = safeHasSpecialSlot(target) ? recipe.specialItem() : null;
+        String foreign = foreignSummary(target, requiredTools, desiredSpecial);
+        if (foreign != null) {
+            foreignReport = foreign;
+            return Prep.missing(PrepResult.FOREIGN, null, 0L, foreign);
         }
-        seen.addAll(requiredTools);
-        for (ItemKey key : seen) {
-            int keep = requiredTools.contains(key) ? 1 : 0;
-            int have = safeCountTool(target, key);
-            if (have > keep) {
-                int removed = safeTakeTool(target, key, have - keep);
-                if (removed > 0) {
-                    addPending(key, removed);
+        String refusal = safeRefusal(target);
+        if (refusal != null) {
+            if (runsSent > 0 || hasLoadedWork()) {
+                return Prep.missing(PrepResult.STALLED, null, 0L, refusal);
+            }
+            return Prep.missing(PrepResult.IMPOSSIBLE, null, 0L, refusal);
+        }
+        Prep cleanup = cleanupOurs(target, requiredTools, desiredSpecial);
+        if (cleanup != null) {
+            return cleanup;
+        }
+        String begin = safeBeginRecipe(target, recipe);
+        if (begin != null) {
+            return runsSent > 0 || hasLoadedWork() ? Prep.missing(PrepResult.STALLED, null, 0L, begin)
+                : Prep.missing(PrepResult.IMPOSSIBLE, null, 0L, begin);
+        }
+        useGhost = usesGhostCircuit(target);
+        requiredTools = requiredToolKeys(target, useGhost);
+        String ghostFailure = prepareGhostCircuit(target, useGhost);
+        if (ghostFailure != null) {
+            return Prep.missing(PrepResult.IMPOSSIBLE, null, 0L, ghostFailure);
+        }
+
+        List<ItemKey> addedTools = new ArrayList<ItemKey>();
+        ItemKey addedSpecial = null;
+        if (desiredSpecial != null && safeHasSpecialSlot(target)) {
+            ItemKey current = safeSpecialSlotItem(target);
+            if (!desiredSpecial.equals(current)) {
+                if (current != null) {
+                    if (current.equals(insertedSpecial)) {
+                        int stale = safeTakeSpecialItem(target, current, Integer.MAX_VALUE);
+                        if (stale > 0) {
+                            addPending(current, stale);
+                        }
+                        if (current.equals(insertedSpecial) && safeSpecialSlotItem(target) == null) {
+                            insertedSpecial = null;
+                        }
+                    } else {
+                        return Prep.missing(
+                            PrepResult.FOREIGN,
+                            current,
+                            1L,
+                            "Foreign item in special slot: " + describe(current));
+                    }
+                    current = safeSpecialSlotItem(target);
                 }
-                if (safeCountTool(target, key) > keep) {
-                    // Old tool cannot be taken back, so a different tool must not go in yet (rule 2).
-                    return Prep.missing(
-                        PrepResult.MISSING_TOOL,
-                        key,
-                        1L,
-                        Localized.key("scc_processing.msg.cannot_take_tool", describe(key)));
+                if (!desiredSpecial.equals(current)) {
+                    ItemStack got = extractQuietly(desiredSpecial, 1);
+                    int moved = got == null ? 0 : got.stackSize;
+                    if (moved < 1) {
+                        prependMissingSpecial(desiredSpecial, moved);
+                        rollbackSetup(target, addedTools, addedSpecial);
+                        return Prep.missing(
+                            PrepResult.MISSING_TOOL,
+                            desiredSpecial,
+                            1L,
+                            "Missing special item: " + describe(desiredSpecial));
+                    }
+                    int accepted = safeInsertSpecialItem(target, desiredSpecial, moved);
+                    if (accepted < moved) {
+                        if (accepted > 0) {
+                            int back = safeTakeSpecialItem(target, desiredSpecial, accepted);
+                            addPending(desiredSpecial, back);
+                        }
+                        addPending(desiredSpecial, moved - accepted);
+                        rollbackSetup(target, addedTools, addedSpecial);
+                        return Prep.of(PrepResult.FULL);
+                    }
+                    addedSpecial = desiredSpecial;
+                    insertedSpecial = desiredSpecial;
                 }
             }
-        }
-        if (!pendingReturns.isEmpty() && !flushPending()) {
-            return Prep.of(PrepResult.STORAGE);
         }
         for (ItemKey key : requiredTools) {
-            if (safeCountTool(target, key) >= 1) {
+            int have = safeCountTool(target, key);
+            if (have > 0) {
+                long owned = ownedTools.get(key) == null ? 0L
+                    : ownedTools.get(key)
+                        .longValue();
+                if (owned <= 0L && have > 1) {
+                    // foreign extra tool copy: reported by foreignSummary before, defensive
+                    rollbackSetup(target, addedTools, addedSpecial);
+                    return Prep.missing(
+                        PrepResult.FOREIGN,
+                        key,
+                        have - 1,
+                        "Foreign extra tool in machine: " + (have - 1) + "x " + describe(key));
+                }
                 continue;
             }
             ItemStack got = extractQuietly(key, 1);
             int moved = got == null ? 0 : got.stackSize;
             if (moved < 1) {
-                return Prep.missing(
-                    PrepResult.MISSING_TOOL,
-                    key,
-                    1L,
-                    Localized.key("scc_processing.msg.missing_tool", describe(key)));
+                rollbackSetup(target, addedTools, addedSpecial);
+                return Prep.missing(PrepResult.MISSING_TOOL, key, 1L, missingToolMessage(key, useGhost));
             }
             int accepted = safeInsertTool(target, key, 1);
             if (accepted < moved) {
@@ -652,103 +1080,211 @@ public final class ProcessingEngine {
                     addPending(key, back);
                 }
                 addPending(key, moved - accepted);
+                rollbackSetup(target, addedTools, addedSpecial);
                 return Prep.of(PrepResult.FULL);
             }
-            insertedTools.add(key);
-        }
-        if (recipe.selfConsuming()) {
-            long seedNeed = recipe.seedPerRun();
-            long available = safeStorageCount(recipe.output()) + safeCountIngredient(target, recipe.output());
-            if (available < seedNeed) {
-                return Prep.missing(
-                    PrepResult.NO_SEED,
-                    recipe.output(),
-                    seedNeed,
-                    Localized.key("scc_processing.msg.needs_seed", describe(recipe.output())));
+            addedTools.add(key);
+            addOwnerTool(key, 1L);
+            if (key.equals(recipe.circuit()) && !useGhost) {
+                insertedCircuits.add(key);
             }
         }
-        Map<FluidKey, Long> insertedFluids = new LinkedHashMap<FluidKey, Long>();
-        for (RecipeFluid fluid : recipe.fluidIngredients()) {
-            FluidKey fluidKey = fluid.fluid();
-            int need = fluid.amount();
-            long drained = drainFluid(fluidKey, need);
-            if (drained < need) {
-                if (drained > 0L) {
-                    addPendingFluid(fluidKey, drained);
+
+        long remainingPlanned = runsPlanned - runsSent;
+        if (remainingPlanned <= 0L) {
+            rollbackSetup(target, addedTools, addedSpecial);
+            return Prep.of(PrepResult.FULL);
+        }
+        int want = (int) Math.min(Math.max(1, batchSize()), Math.min(Integer.MAX_VALUE, remainingPlanned));
+        int loaded = 0;
+        Map<ItemKey, Long> batchItems = new LinkedHashMap<ItemKey, Long>();
+        Map<FluidKey, Long> batchFluids = new LinkedHashMap<FluidKey, Long>();
+        for (int i = 0; i < want; i++) {
+            if (recipe.selfConsuming()) {
+                long seedNeed = recipe.seedPerRun();
+                long available = safeStorageCount(recipe.output());
+                if (available < seedNeed) {
+                    if (loaded == 0) {
+                        rollbackSetup(target, addedTools, addedSpecial);
+                        return Prep.missing(
+                            PrepResult.NO_SEED,
+                            recipe.output(),
+                            seedNeed - available,
+                            Localized.key("scc_processing.msg.needs_seed", describe(recipe.output())));
+                    }
+                    break;
                 }
-                return Prep.missing(
-                    PrepResult.MISSING_FLUID,
-                    null,
-                    need - drained,
-                    Localized.key("scc_processing.msg.missing_fluid", describeFluid(fluidKey)));
             }
-            int acceptedFluid = safeInsertFluid(target, fluidKey, need);
-            if (acceptedFluid > 0) {
-                insertedFluids.put(fluidKey, Long.valueOf(acceptedFluid));
-            }
-            if (acceptedFluid < need) {
-                if (need - acceptedFluid > 0) {
-                    addPendingFluid(fluidKey, need - acceptedFluid);
+            Map<ItemKey, Long> runItems = new LinkedHashMap<ItemKey, Long>();
+            Map<FluidKey, Long> runFluids = new LinkedHashMap<FluidKey, Long>();
+            Prep runFailure = null;
+            for (RecipeFluid fluid : recipe.fluidIngredients()) {
+                FluidKey fluidKey = fluid.fluid();
+                int need = fluid.amount();
+                long drained = drainFluid(fluidKey, need);
+                if (drained < need) {
+                    if (drained > 0L) {
+                        addPendingFluid(fluidKey, drained);
+                    }
+                    runFailure = Prep.missing(
+                        PrepResult.MISSING_FLUID,
+                        null,
+                        need - drained,
+                        Localized.key("scc_processing.msg.missing_fluid", describeFluid(fluidKey)));
+                    break;
                 }
-                rollbackFluidInserts(target, insertedFluids);
-                return Prep.of(PrepResult.FULL);
+                int accepted = insertFluidFully(target, fluidKey, need);
+                if (accepted > 0) {
+                    runFluids.put(fluidKey, Long.valueOf(accepted));
+                }
+                if (accepted < need) {
+                    if (need - accepted > 0) {
+                        addPendingFluid(fluidKey, need - accepted);
+                    }
+                    rollbackRun(target, runItems, runFluids);
+                    runFailure = Prep.of(PrepResult.FULL);
+                    break;
+                }
+            }
+            if (runFailure == null) {
+                for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
+                    .entrySet()) {
+                    ItemKey key = entry.getKey();
+                    long needLong = entry.getValue() == null ? 0L
+                        : entry.getValue()
+                            .longValue();
+                    if (needLong <= 0L) {
+                        continue;
+                    }
+                    int need = (int) Math.min(Integer.MAX_VALUE, needLong);
+                    ItemStack got = extractQuietly(key, need);
+                    int moved = got == null ? 0 : Math.min(got.stackSize, need);
+                    if (moved < need) {
+                        if (moved > 0) {
+                            addPending(key, moved);
+                        }
+                        rollbackRun(target, runItems, runFluids);
+                        if (recipe.selfConsuming() && key.equals(recipe.output())) {
+                            runFailure = Prep.missing(
+                                PrepResult.NO_SEED,
+                                key,
+                                need - moved,
+                                Localized.key("scc_processing.msg.needs_seed", describe(key)));
+                        } else {
+                            runFailure = Prep.missing(
+                                PrepResult.MISSING_INGREDIENT,
+                                key,
+                                need - moved,
+                                Localized.key(
+                                    "scc_processing.msg.missing_item_count",
+                                    Long.valueOf(need - moved),
+                                    describe(key)));
+                        }
+                        break;
+                    }
+                    int accepted = insertIngredientFully(target, key, moved);
+                    if (accepted > 0) {
+                        runItems.put(key, Long.valueOf(accepted));
+                    }
+                    if (accepted < moved) {
+                        if (moved - accepted > 0) {
+                            addPending(key, moved - accepted);
+                        }
+                        rollbackRun(target, runItems, runFluids);
+                        runFailure = Prep.of(PrepResult.FULL);
+                        break;
+                    }
+                }
+            }
+            if (runFailure != null) {
+                if (loaded == 0) {
+                    rollbackSetup(target, addedTools, addedSpecial);
+                    return runFailure;
+                }
+                // A full machine or a later run whose material ran out ends the set early;
+                // the loaded runs still proceed and nothing already accepted is lost.
+                break;
+            }
+            loaded++;
+            runsSent++;
+            for (Map.Entry<ItemKey, Long> entry : runItems.entrySet()) {
+                addOwnerInput(
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
+                Long current = batchItems.get(entry.getKey());
+                batchItems.put(
+                    entry.getKey(),
+                    Long.valueOf(
+                        (current == null ? 0L : current.longValue()) + entry.getValue()
+                            .longValue()));
+            }
+            for (Map.Entry<FluidKey, Long> entry : runFluids.entrySet()) {
+                addOwnerFluid(
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
+                Long current = batchFluids.get(entry.getKey());
+                batchFluids.put(
+                    entry.getKey(),
+                    Long.valueOf(
+                        (current == null ? 0L : current.longValue()) + entry.getValue()
+                            .longValue()));
             }
         }
-        Map<ItemKey, Long> consumed = recipe.consumedPerRun();
-        Map<ItemKey, Long> inserted = new LinkedHashMap<ItemKey, Long>();
-        for (Map.Entry<ItemKey, Long> entry : consumed.entrySet()) {
-            ItemKey key = entry.getKey();
-            long needLong = entry.getValue() == null ? 0L
-                : entry.getValue()
-                    .longValue();
-            if (needLong <= 0L) {
-                continue;
-            }
-            int need = (int) Math.min(Integer.MAX_VALUE, needLong);
-            ItemStack got = extractQuietly(key, need);
-            int moved = got == null ? 0 : Math.min(got.stackSize, need);
-            if (moved < need) {
-                if (moved > 0) {
-                    addPending(key, moved);
-                }
-                rollbackInserts(target, inserted);
-                rollbackFluidInserts(target, insertedFluids);
-                if (recipe.selfConsuming() && key.equals(recipe.output())) {
-                    return Prep.missing(
-                        PrepResult.NO_SEED,
-                        key,
-                        need - moved,
-                        Localized.key("scc_processing.msg.needs_seed", describe(key)));
-                }
-                return Prep.missing(
-                    PrepResult.MISSING_INGREDIENT,
-                    key,
-                    need - moved,
-                    Localized.key("scc_processing.msg.missing_item_count", Long.valueOf(need - moved), describe(key)));
-            }
-            int accepted = safeInsertIngredient(target, key, moved);
-            if (accepted > 0) {
-                inserted.put(key, Long.valueOf(accepted));
-            }
-            if (accepted < moved) {
-                if (moved - accepted > 0) {
-                    addPending(key, moved - accepted);
-                }
-                rollbackInserts(target, inserted);
-                rollbackFluidInserts(target, insertedFluids);
-                return Prep.of(PrepResult.FULL);
-            }
+        if (loaded == 0) {
+            rollbackSetup(target, addedTools, addedSpecial);
+            return Prep.of(PrepResult.FULL);
         }
         placedThisRun.clear();
-        placedThisRun.putAll(inserted);
+        placedThisRun.putAll(batchItems);
         placedFluidsThisRun.clear();
-        placedFluidsThisRun.putAll(insertedFluids);
+        placedFluidsThisRun.putAll(batchFluids);
         runOutputTaken = 0L;
         return Prep.ok();
     }
 
-    private void rollbackFluidInserts(MachineTarget target, Map<FluidKey, Long> inserted) {
-        for (Map.Entry<FluidKey, Long> entry : inserted.entrySet()) {
+    private void prependMissingSpecial(ItemKey key, int moved) {
+        if (moved > 0) {
+            addPending(key, moved);
+        }
+    }
+
+    private void rollbackSetup(MachineTarget target, List<ItemKey> addedTools, ItemKey addedSpecial) {
+        for (ItemKey key : new ArrayList<ItemKey>(addedTools)) {
+            int count = safeCountTool(target, key);
+            long owned = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
+            int want = (int) Math.min(count, Math.max(0L, owned));
+            if (want > 0) {
+                int taken = safeTakeTool(target, key, want);
+                if (taken > 0) {
+                    addPending(key, taken);
+                    subtractOwnerTool(key, taken);
+                }
+            }
+            if (ownedTools.get(key) == null) {
+                insertedTools.remove(key);
+                insertedCircuits.remove(key);
+            }
+        }
+        if (addedSpecial != null) {
+            if (addedSpecial.equals(safeSpecialSlotItem(target))) {
+                int count = safeTakeSpecialItem(target, addedSpecial, Integer.MAX_VALUE);
+                if (count > 0) {
+                    addPending(addedSpecial, count);
+                }
+            }
+            if (addedSpecial.equals(insertedSpecial)) {
+                insertedSpecial = null;
+            }
+        }
+    }
+
+    private void rollbackRun(MachineTarget target, Map<ItemKey, Long> acceptedItems,
+        Map<FluidKey, Long> acceptedFluids) {
+        for (Map.Entry<FluidKey, Long> entry : acceptedFluids.entrySet()) {
             long amount = entry.getValue() == null ? 0L
                 : entry.getValue()
                     .longValue();
@@ -760,11 +1296,12 @@ public final class ProcessingEngine {
             if (back > 0) {
                 addPendingFluid(entry.getKey(), back);
             }
+            if (back < want) {
+                // The target did not return everything; keep ownership so a later cleanup can.
+                addOwnerFluid(entry.getKey(), want - back);
+            }
         }
-    }
-
-    private void rollbackInserts(MachineTarget target, Map<ItemKey, Long> inserted) {
-        for (Map.Entry<ItemKey, Long> entry : inserted.entrySet()) {
+        for (Map.Entry<ItemKey, Long> entry : acceptedItems.entrySet()) {
             long amount = entry.getValue() == null ? 0L
                 : entry.getValue()
                     .longValue();
@@ -773,11 +1310,48 @@ public final class ProcessingEngine {
             }
             int want = (int) Math.min(Integer.MAX_VALUE, amount);
             int back = safeTakeIngredient(target, entry.getKey(), want);
+            if (back < want) {
+                int more = safeTakeTool(target, entry.getKey(), want - back);
+                back += more;
+            }
             if (back > 0) {
                 addPending(entry.getKey(), back);
             }
+            if (back < want) {
+                addOwnerInput(entry.getKey(), want - back);
+            }
         }
     }
+
+    private int insertIngredientFully(MachineTarget target, ItemKey key, int need) {
+        int accepted = 0;
+        int guard = 0;
+        while (accepted < need && guard++ < 128) {
+            int got = safeInsertIngredient(target, key, need - accepted);
+            if (got <= 0) {
+                break;
+            }
+            accepted += got;
+        }
+        return accepted;
+    }
+
+    private int insertFluidFully(MachineTarget target, FluidKey key, int need) {
+        int accepted = 0;
+        int guard = 0;
+        while (accepted < need && guard++ < 128) {
+            int got = safeInsertFluid(target, key, need - accepted);
+            if (got <= 0) {
+                break;
+            }
+            accepted += got;
+        }
+        return accepted;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Waiting for output
+    // ---------------------------------------------------------------------------------------------
 
     private void tickWaiting() {
         if (machine == null) {
@@ -794,68 +1368,211 @@ public final class ProcessingEngine {
             tickStopping();
             return;
         }
-        if (safeBusy(machine)) {
-            status = Status.WAITING_OUTPUT;
-            return;
-        }
-        int got = safeTakeOutput(machine, recipe.output(), Integer.MAX_VALUE);
-        if (got > 0) {
-            addPending(recipe.output(), got);
-            runOutputTaken = got;
-            // Byproducts in other output slots are stored too, but only the recipe output counts.
-            Map<ItemKey, Integer> extras = safeOutputContents(machine);
-            for (Map.Entry<ItemKey, Integer> entry : extras.entrySet()) {
-                if (entry.getKey() == null || entry.getKey()
-                    .equals(recipe.output())
-                    || entry.getValue() == null
-                    || entry.getValue()
-                        .intValue() <= 0) {
-                    continue;
-                }
-                int extra = safeTakeOutput(
-                    machine,
-                    entry.getKey(),
-                    entry.getValue()
-                        .intValue());
-                if (extra > 0) {
-                    addPending(entry.getKey(), extra);
-                }
+        refreshOwnership(machine);
+        collectOutputs(machine, true);
+
+        boolean busy = safeBusy(machine);
+        boolean running = safeRunning(machine);
+        boolean working = busy || running;
+        int progress = safeProgress(machine);
+        if (progress >= 0) {
+            if (progress == lastProgress) {
+                progressSameTicks++;
+            } else {
+                lastProgress = progress;
+                progressSameTicks = 0;
             }
-            collectOutputFluids(machine);
+        } else {
+            lastProgress = -1;
+            progressSameTicks = 0;
+        }
+        String stall = safeStallReason(machine, recipe);
+        if ((stall == null || stall.trim()
+            .isEmpty()) && working && progress >= 0 && progressSameTicks >= 20) {
+            stall = "Machine is not making progress";
+        }
+        if (stall != null && stall.trim()
+            .isEmpty()) {
+            stall = null;
+        }
+        lastStallReason = stall == null ? "" : stall;
+
+        boolean useGhost = usesGhostCircuit(machine);
+        Set<ItemKey> requiredTools = requiredToolKeys(machine, useGhost);
+        ItemKey desiredSpecial = safeHasSpecialSlot(machine) ? recipe.specialItem() : null;
+        String foreign = foreignSummary(machine, requiredTools, desiredSpecial);
+        if (foreign != null) {
+            foreignReport = foreign;
+        } else if (!foreignReport.isEmpty()) {
+            foreignReport = "";
+        }
+
+        long expectedMain = runsSent * (long) recipe.outputCount();
+        boolean outputsComplete = outputTakenUnits >= expectedMain;
+
+        if (outputsComplete && !working) {
             phase = Phase.CLEANUP;
             status = Status.PULLING;
+            message = foreign == null ? "" : foreign;
             tickCleanup();
             return;
         }
-        if (safeRunning(machine)) {
-            status = Status.WAITING_OUTPUT;
+
+        if (pipelineAllowed() && !busy
+            && runsSent < runsPlanned
+            && foreign == null
+            && stall == null
+            && working
+            && ownedInputsCount() == 0L
+            && ownedFluidsCount() == 0L) {
+            // OFF (and REDSTONE while unpowered): as soon as the machine has taken the
+            // previous batch's inputs, the next batch may wait in its input slots while the
+            // previous progress is still running. Same recipe only; the claim stays ours.
+            phase = Phase.PREPARE;
+            status = Status.PREPARING;
+            message = "";
             return;
         }
-        // A wrong item in an output slot is stored, but never credited as the result.
-        Map<ItemKey, Integer> outputs = safeOutputContents(machine);
-        boolean drained = false;
-        for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
-            if (entry.getKey() == null || entry.getKey()
-                .equals(recipe.output())) {
-                continue;
-            }
-            int count = entry.getValue() == null ? 0
-                : entry.getValue()
-                    .intValue();
-            if (count <= 0) {
-                continue;
-            }
-            int taken = safeTakeOutput(machine, entry.getKey(), count);
-            if (taken > 0) {
-                addPending(entry.getKey(), taken);
-                drained = true;
-            }
+
+        if (foreign != null) {
+            status = Status.WAITING_FOREIGN;
+            message = foreign;
+            return;
         }
-        if (drained) {
-            flushPending();
+        if (stall != null) {
+            status = classifyStall(stall);
+            message = stall;
+            return;
+        }
+        if (!outputsComplete && !working && ownedInputsCount() == 0L && ownedFluidsCount() == 0L) {
+            status = Status.WAITING_STALLED;
+            message = "Machine stopped before producing the result";
+            return;
         }
         status = Status.WAITING_OUTPUT;
+        message = "";
     }
+
+    private void collectOutputs(MachineTarget target, boolean creditMain) {
+        if (target == null || recipe == null) {
+            return;
+        }
+        long expectedMain = runsSent * (long) recipe.outputCount();
+        long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
+        if (remainingMain > 0L) {
+            int want = (int) Math.min(Integer.MAX_VALUE, remainingMain);
+            int got = safeTakeOutput(target, recipe.output(), want);
+            if (got > 0) {
+                addPending(recipe.output(), got);
+                outputTakenUnits += got;
+                runOutputTaken += got;
+                if (creditMain) {
+                    pendingMainUnits += got;
+                }
+            }
+        }
+        Map<ItemKey, Integer> outputs = safeOutputContents(target);
+        for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
+            ItemKey key = entry.getKey();
+            Integer value = entry.getValue();
+            if (key == null || value == null || value.intValue() <= 0 || key.equals(recipe.output())) {
+                continue;
+            }
+            long limit = byproductLimit(key);
+            long haveTaken = collectedByproducts.get(key) == null ? 0L
+                : collectedByproducts.get(key)
+                    .longValue();
+            long remaining = limit - haveTaken;
+            if (remaining <= 0L) {
+                continue;
+            }
+            int want = (int) Math.min(value.intValue(), Math.min(Integer.MAX_VALUE, remaining));
+            int got = safeTakeOutput(target, key, want);
+            if (got > 0) {
+                addPending(key, got);
+                collectedByproducts.put(
+                    key,
+                    Long.valueOf(
+                        (collectedByproducts.get(key) == null ? 0L
+                            : collectedByproducts.get(key)
+                                .longValue())
+                            + got));
+            }
+        }
+        Set<FluidKey> fluidKeys = new LinkedHashSet<FluidKey>();
+        for (RecipeFluid fluid : recipe.fluidOutputs()) {
+            if (fluid != null && fluid.fluid() != null) {
+                fluidKeys.add(fluid.fluid());
+            }
+        }
+        if (!fluidKeys.isEmpty()) {
+            Map<FluidKey, Integer> current = safeOutputFluids(target);
+            for (FluidKey key : fluidKeys) {
+                long limit = fluidOutputLimit(key);
+                long haveTaken = collectedFluidOutputs.get(key) == null ? 0L
+                    : collectedFluidOutputs.get(key)
+                        .longValue();
+                long remaining = limit - haveTaken;
+                if (remaining <= 0L) {
+                    continue;
+                }
+                int want = (int) Math.min(Integer.MAX_VALUE, remaining);
+                int got = safeTakeOutputFluid(target, key, want);
+                if (got > 0) {
+                    addPendingFluid(key, got);
+                    collectedFluidOutputs.put(
+                        key,
+                        Long.valueOf(
+                            (collectedFluidOutputs.get(key) == null ? 0L
+                                : collectedFluidOutputs.get(key)
+                                    .longValue())
+                                + got));
+                }
+            }
+        }
+    }
+
+    private long byproductLimit(ItemKey key) {
+        if (key == null || recipe == null || runsSent <= 0L) {
+            return 0L;
+        }
+        long perRun = 0L;
+        for (RecipeByproduct byproduct : recipe.byproducts()) {
+            if (byproduct != null && key.equals(byproduct.item())) {
+                perRun += byproduct.count();
+            }
+        }
+        if (perRun <= 0L) {
+            return 0L;
+        }
+        if (perRun > Long.MAX_VALUE / runsSent) {
+            return Long.MAX_VALUE;
+        }
+        return perRun * runsSent;
+    }
+
+    private long fluidOutputLimit(FluidKey key) {
+        if (key == null || recipe == null || runsSent <= 0L) {
+            return 0L;
+        }
+        long perRun = 0L;
+        for (RecipeFluid fluid : recipe.fluidOutputs()) {
+            if (fluid != null && key.equals(fluid.fluid())) {
+                perRun += fluid.amount();
+            }
+        }
+        if (perRun <= 0L) {
+            return 0L;
+        }
+        if (perRun > Long.MAX_VALUE / runsSent) {
+            return Long.MAX_VALUE;
+        }
+        return perRun * runsSent;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Cleanup and completion
+    // ---------------------------------------------------------------------------------------------
 
     private void tickCleanup() {
         if (machine != null && !safeAvailable(machine)) {
@@ -869,182 +1586,728 @@ public final class ProcessingEngine {
             return;
         }
         if (machine != null) {
-            if (safeBusy(machine)) {
+            refreshOwnership(machine);
+            collectOutputs(machine, true);
+            if (safeBusy(machine) || safeRunning(machine)) {
                 status = Status.RETURNING;
                 return;
             }
-            collectOutputFluids(machine);
-            Set<ItemKey> keys = new LinkedHashSet<ItemKey>(placedThisRun.keySet());
-            keys.addAll(
-                recipe.consumedPerRun()
-                    .keySet());
-            for (ItemKey key : keys) {
-                int remaining = safeCountIngredient(machine, key);
-                if (remaining <= 0) {
-                    continue;
-                }
-                int removed = safeTakeIngredient(machine, key, remaining);
-                if (removed > 0) {
-                    addPending(key, removed);
-                }
-            }
-            for (ItemKey key : keys) {
-                if (safeCountIngredient(machine, key) > 0) {
-                    status = Status.RETURNING;
-                    return;
-                }
-            }
-            Set<FluidKey> fluidKeys = new LinkedHashSet<FluidKey>(placedFluidsThisRun.keySet());
-            for (RecipeFluid fluid : recipe.fluidIngredients()) {
-                fluidKeys.add(fluid.fluid());
-            }
-            for (FluidKey key : fluidKeys) {
-                int remaining = safeCountFluid(machine, key);
-                if (remaining <= 0) {
-                    continue;
-                }
-                int removed = safeTakeFluid(machine, key, remaining);
-                if (removed > 0) {
-                    addPendingFluid(key, removed);
-                }
-            }
-            for (FluidKey key : fluidKeys) {
-                if (safeCountFluid(machine, key) > 0) {
-                    status = Status.RETURNING;
-                    return;
-                }
+            if (!takeBackOwnedLeftovers(machine)) {
+                status = Status.RETURNING;
+                return;
             }
         }
-        if (!flushPending()) {
-            status = Status.STORAGE_FULL;
+
+        boolean finalBatch = runsSent >= runsPlanned && outputTakenUnits >= runsPlanned * (long) recipe.outputCount();
+        if (finalBatch && machine != null && !returnInsertedRealCircuits(machine)) {
+            status = Status.RETURNING;
             return;
         }
-        runsDone++;
-        totalOutput += runOutputTaken;
-        if (recipe.selfConsuming()) {
-            Long used = placedThisRun.get(recipe.output());
-            seedsTaken += used == null ? recipe.seedPerRun() : used.longValue();
+        if (machine != null && lockMode() == ProcessingSettings.LockMode.EMPTY) {
+            if (!returnOwnedToolsAndSpecial(machine)) {
+                status = Status.RETURNING;
+                return;
+            }
+        } else if (!finalBatch && machine != null
+            && lockMode() == ProcessingSettings.LockMode.RESULT
+            && insertedSpecial != null) {
+                // The task requires the special slot of the finished batch to be empty before the
+                // next run's ingredients go in; it is kept in storage while the next batch starts.
+                if (!returnOwnedSpecial(machine)) {
+                    status = Status.RETURNING;
+                    return;
+                }
+            }
+        if (!flushPending()) {
+            status = Status.STORAGE_FULL;
+            message = "";
+            return;
         }
-        delivered = recipe.selfConsuming() ? Math.max(0L, totalOutput - seedsTaken) : totalOutput;
-        runOutputTaken = 0L;
-        placedThisRun.clear();
-        placedFluidsThisRun.clear();
-        if (runsDone >= runsPlanned) {
+        syncCreditedRuns();
+        if (finalBatch) {
+            rememberLingeringTools();
             releaseMachine();
             status = Status.DONE;
             phase = Phase.IDLE;
-            message = "";
+            message = foreignReport == null || foreignReport.isEmpty() ? "" : foreignReport;
+            return;
+        }
+        if (foreignReport != null && !foreignReport.isEmpty()) {
+            phase = Phase.PREPARE;
+            status = Status.WAITING_FOREIGN;
+            message = foreignReport;
             return;
         }
         phase = Phase.PREPARE;
         status = Status.PREPARING;
+        message = "";
     }
+
+    private boolean takeBackOwnedLeftovers(MachineTarget target) {
+        for (ItemKey key : new ArrayList<ItemKey>(ownedInputs.keySet())) {
+            long amount = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
+            if (amount <= 0L) {
+                ownedInputs.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, amount);
+            int removed = safeTakeIngredient(target, key, want);
+            if (removed < want) {
+                removed += safeTakeTool(target, key, want - removed);
+            }
+            if (removed > 0) {
+                addPending(key, removed);
+                subtractOwnerInput(key, removed);
+            }
+            long left = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
+            if (left > 0L) {
+                return false;
+            }
+            ownedInputs.remove(key);
+        }
+        for (FluidKey key : new ArrayList<FluidKey>(ownedFluids.keySet())) {
+            long amount = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
+            if (amount <= 0L) {
+                ownedFluids.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, amount);
+            int removed = safeTakeFluid(target, key, want);
+            if (removed > 0) {
+                addPendingFluid(key, removed);
+                subtractOwnerFluid(key, removed);
+            }
+            long left = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
+            if (left > 0L) {
+                return false;
+            }
+            ownedFluids.remove(key);
+        }
+        if (insertedSpecial != null) {
+            ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+            if (current == null) {
+                insertedSpecial = null;
+            } else if (!insertedSpecial.equals(current)) {
+                // Ours disappeared or was replaced by a foreign item; never take theirs.
+                insertedSpecial = null;
+            }
+        }
+        return true;
+    }
+
+    private boolean returnInsertedRealCircuits(MachineTarget target) {
+        if (target == null || insertedCircuits.isEmpty()) {
+            return true;
+        }
+        for (ItemKey key : new ArrayList<ItemKey>(insertedCircuits)) {
+            long owned = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
+            if (owned <= 0L) {
+                insertedCircuits.remove(key);
+                insertedTools.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, owned);
+            int taken = safeTakeTool(target, key, want);
+            if (taken < want) {
+                taken += safeTakeIngredient(target, key, want - taken);
+            }
+            if (taken > 0) {
+                addPending(key, taken);
+                subtractOwnerTool(key, taken);
+            }
+            if (ownedTools.get(key) != null) {
+                return false;
+            }
+            insertedCircuits.remove(key);
+            insertedTools.remove(key);
+        }
+        return true;
+    }
+
+    private boolean returnOwnedSpecial(MachineTarget target) {
+        if (insertedSpecial == null) {
+            return true;
+        }
+        ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+        if (current != null && insertedSpecial.equals(current)) {
+            int taken = safeTakeSpecialItem(target, insertedSpecial, Integer.MAX_VALUE);
+            if (taken > 0) {
+                addPending(insertedSpecial, taken);
+            }
+            if (insertedSpecial.equals(safeSpecialSlotItem(target))) {
+                return false;
+            }
+        }
+        insertedSpecial = null;
+        return true;
+    }
+
+    private boolean returnOwnedToolsAndSpecial(MachineTarget target) {
+        for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {
+            long owned = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
+            if (owned <= 0L) {
+                ownedTools.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, owned);
+            int taken = safeTakeTool(target, key, want);
+            if (taken < want) {
+                taken += safeTakeIngredient(target, key, want - taken);
+            }
+            if (taken > 0) {
+                addPending(key, taken);
+                subtractOwnerTool(key, taken);
+            }
+            if (ownedTools.get(key) != null) {
+                return false;
+            }
+            insertedTools.remove(key);
+            insertedCircuits.remove(key);
+        }
+        if (insertedSpecial != null) {
+            ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+            if (current != null && insertedSpecial.equals(current)) {
+                int taken = safeTakeSpecialItem(target, insertedSpecial, Integer.MAX_VALUE);
+                if (taken > 0) {
+                    addPending(insertedSpecial, taken);
+                }
+                if (insertedSpecial.equals(safeSpecialSlotItem(target))) {
+                    return false;
+                }
+            }
+            insertedSpecial = null;
+        }
+        return true;
+    }
+
+    private void rememberLingeringTools() {
+        lingeringTools.clear();
+        lingeringSpecial = null;
+        lingeringMachineId = "";
+        if (lockMode() == ProcessingSettings.LockMode.EMPTY) {
+            return;
+        }
+        if ((ownedTools.isEmpty() || ownedToolsCount() == 0L) && insertedSpecial == null) {
+            return;
+        }
+        String id = machine == null ? "" : safeId(machine);
+        lingeringMachineId = id == null ? "" : id;
+        for (Map.Entry<ItemKey, Long> entry : ownedTools.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                lingeringTools.put(entry.getKey(), entry.getValue());
+            }
+        }
+        lingeringSpecial = insertedSpecial;
+        ownedTools.clear();
+        insertedTools.clear();
+        insertedCircuits.clear();
+        insertedSpecial = null;
+    }
+
+    private void adoptLingering(MachineTarget target) {
+        if (target == null || lingeringMachineId == null || lingeringMachineId.isEmpty()) {
+            return;
+        }
+        String id = safeId(target);
+        if (!lingeringMachineId.equals(id)) {
+            return;
+        }
+        for (Map.Entry<ItemKey, Long> entry : lingeringTools.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                addOwnerTool(
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
+                insertedTools.add(entry.getKey());
+            }
+        }
+        if (lingeringSpecial != null && insertedSpecial == null) {
+            insertedSpecial = lingeringSpecial;
+        }
+        lingeringTools.clear();
+        lingeringSpecial = null;
+        lingeringMachineId = "";
+    }
+
+    private void syncCreditedRuns() {
+        if (recipe == null || recipe.outputCount() <= 0) {
+            return;
+        }
+        long done = outputFlushedUnits / recipe.outputCount();
+        if (done > runsPlanned) {
+            done = runsPlanned;
+        }
+        if (done < 0L) {
+            done = 0L;
+        }
+        runsDone = done;
+        totalOutput = outputFlushedUnits;
+        if (recipe.selfConsuming()) {
+            seedsTaken = runsDone * recipe.seedPerRun();
+            delivered = Math.max(0L, totalOutput - seedsTaken);
+        } else {
+            seedsTaken = 0L;
+            delivered = totalOutput;
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Foreign items and ownership
+    // ---------------------------------------------------------------------------------------------
+
+    private String foreignSummary(MachineTarget target, Set<ItemKey> requiredTools, ItemKey desiredSpecial) {
+        if (target == null) {
+            return null;
+        }
+        StringBuilder report = new StringBuilder();
+        Map<ItemKey, Integer> stored = safeStoredItemContents(target);
+        Set<ItemKey> keys = new LinkedHashSet<ItemKey>();
+        keys.addAll(stored.keySet());
+        keys.addAll(ownedInputs.keySet());
+        keys.addAll(ownedTools.keySet());
+        for (ItemKey key : keys) {
+            if (key == null) {
+                continue;
+            }
+            long ownedIn = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
+            long ownedTool = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
+            long allowed = ownedIn + ownedTool;
+            if (requiredTools != null && requiredTools.contains(key) && ownedTool < 1L) {
+                // One matching kept tool already in the machine may be borrowed (never taken).
+                allowed += 1L;
+            }
+            int have = stored.get(key) == null ? 0
+                : stored.get(key)
+                    .intValue();
+            if (have > allowed) {
+                appendForeign(report, (have - allowed) + "x " + describe(key));
+            }
+        }
+        if (safeHasSpecialSlot(target)) {
+            ItemKey current = safeSpecialSlotItem(target);
+            if (current != null) {
+                boolean ours = insertedSpecial != null && insertedSpecial.equals(current);
+                boolean desired = desiredSpecial != null && desiredSpecial.equals(current);
+                if (!ours && !desired) {
+                    appendForeign(report, "1x " + describe(current) + " in the special slot");
+                }
+            }
+        }
+        Map<FluidKey, Integer> inputFluids = safeInputFluids(target);
+        Set<FluidKey> fluidKeys = new LinkedHashSet<FluidKey>();
+        fluidKeys.addAll(inputFluids.keySet());
+        fluidKeys.addAll(ownedFluids.keySet());
+        for (FluidKey key : fluidKeys) {
+            if (key == null) {
+                continue;
+            }
+            long owned = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
+            int have = inputFluids.get(key) == null ? 0
+                : inputFluids.get(key)
+                    .intValue();
+            if (have > owned) {
+                appendForeign(report, (have - owned) + " mB " + describeFluid(key));
+            }
+        }
+        Map<ItemKey, Integer> outputs = safeOutputContents(target);
+        long mainRemaining = Math.max(0L, runsSent * (long) recipe.outputCount() - outputTakenUnits);
+        for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
+            ItemKey key = entry.getKey();
+            Integer value = entry.getValue();
+            if (key == null || value == null || value.intValue() <= 0) {
+                continue;
+            }
+            long allowed = 0L;
+            if (key.equals(recipe.output())) {
+                allowed += mainRemaining;
+            }
+            long byproduct = byproductLimit(key);
+            long collected = collectedByproducts.get(key) == null ? 0L
+                : collectedByproducts.get(key)
+                    .longValue();
+            allowed += Math.max(0L, byproduct - collected);
+            if (value.intValue() > allowed) {
+                appendForeign(report, (value.intValue() - allowed) + "x " + describe(key) + " in output");
+            }
+        }
+        Map<FluidKey, Integer> outFluids = safeOutputFluids(target);
+        for (Map.Entry<FluidKey, Integer> entry : outFluids.entrySet()) {
+            FluidKey key = entry.getKey();
+            Integer value = entry.getValue();
+            if (key == null || value == null || value.intValue() <= 0) {
+                continue;
+            }
+            long limit = fluidOutputLimit(key);
+            long collected = collectedFluidOutputs.get(key) == null ? 0L
+                : collectedFluidOutputs.get(key)
+                    .longValue();
+            long allowed = Math.max(0L, limit - collected);
+            if (value.intValue() > allowed) {
+                appendForeign(report, (value.intValue() - allowed) + " mB " + describeFluid(key) + " in output");
+            }
+        }
+        return report.length() == 0 ? null : "Foreign in machine: " + report;
+    }
+
+    private static void appendForeign(StringBuilder report, String text) {
+        if (report.length() > 0) {
+            report.append(", ");
+        }
+        report.append(text);
+    }
+
+    private void refreshOwnership(MachineTarget target) {
+        if (target == null) {
+            return;
+        }
+        Map<ItemKey, Integer> stored = safeStoredItemContents(target);
+        Set<ItemKey> keys = new LinkedHashSet<ItemKey>();
+        keys.addAll(stored.keySet());
+        keys.addAll(ownedInputs.keySet());
+        keys.addAll(ownedTools.keySet());
+        for (ItemKey key : keys) {
+            if (key == null) {
+                continue;
+            }
+            long ownedIn = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
+            long ownedTool = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
+            long total = ownedIn + ownedTool;
+            if (total <= 0L) {
+                continue;
+            }
+            int have = stored.get(key) == null ? 0
+                : stored.get(key)
+                    .intValue();
+            if (have >= total) {
+                continue;
+            }
+            long missing = total - have;
+            long fromIn = Math.min(ownedIn, missing);
+            if (fromIn > 0L) {
+                subtractOwnerInput(key, fromIn);
+                missing -= fromIn;
+            }
+            if (missing > 0L) {
+                subtractOwnerTool(key, missing);
+                if (ownedTools.get(key) == null) {
+                    insertedTools.remove(key);
+                    insertedCircuits.remove(key);
+                }
+            }
+        }
+        Map<FluidKey, Integer> fluids = safeInputFluids(target);
+        for (FluidKey key : new ArrayList<FluidKey>(ownedFluids.keySet())) {
+            long owned = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
+            int have = fluids.get(key) == null ? 0
+                : fluids.get(key)
+                    .intValue();
+            if (have < owned) {
+                if (have <= 0) {
+                    ownedFluids.remove(key);
+                } else {
+                    ownedFluids.put(key, Long.valueOf(have));
+                }
+            }
+        }
+        if (insertedSpecial != null) {
+            ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+            if (current == null || !insertedSpecial.equals(current)) {
+                insertedSpecial = null;
+            }
+        }
+    }
+
+    private Prep cleanupOurs(MachineTarget target, Set<ItemKey> requiredTools, ItemKey desiredSpecial) {
+        for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {
+            if (requiredTools.contains(key)) {
+                continue;
+            }
+            long owned = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
+            if (owned <= 0L) {
+                ownedTools.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, owned);
+            int removed = safeTakeTool(target, key, want);
+            if (removed < want) {
+                removed += safeTakeIngredient(target, key, want - removed);
+            }
+            if (removed > 0) {
+                addPending(key, removed);
+                subtractOwnerTool(key, removed);
+            }
+            if (ownedTools.get(key) != null) {
+                return Prep.missing(
+                    PrepResult.MISSING_TOOL,
+                    key,
+                    1L,
+                    Localized.key("scc_processing.msg.cannot_take_tool", describe(key)));
+            }
+            insertedTools.remove(key);
+            insertedCircuits.remove(key);
+        }
+        for (ItemKey key : new ArrayList<ItemKey>(ownedInputs.keySet())) {
+            long owned = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
+            if (owned <= 0L) {
+                ownedInputs.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, owned);
+            int removed = safeTakeIngredient(target, key, want);
+            if (removed < want) {
+                removed += safeTakeTool(target, key, want - removed);
+            }
+            if (removed > 0) {
+                addPending(key, removed);
+                subtractOwnerInput(key, removed);
+            }
+            if (ownedInputs.get(key) != null) {
+                return Prep
+                    .missing(PrepResult.MISSING_TOOL, key, 1L, "Cannot clear our leftover input: " + describe(key));
+            }
+            ownedInputs.remove(key);
+        }
+        for (FluidKey key : new ArrayList<FluidKey>(ownedFluids.keySet())) {
+            long owned = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
+            if (owned <= 0L) {
+                ownedFluids.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, owned);
+            int removed = safeTakeFluid(target, key, want);
+            if (removed > 0) {
+                addPendingFluid(key, removed);
+                subtractOwnerFluid(key, removed);
+            }
+            if (ownedFluids.get(key) != null) {
+                return Prep
+                    .missing(PrepResult.IMPOSSIBLE, null, 0L, "Cannot take our fluid back: " + describeFluid(key));
+            }
+            ownedFluids.remove(key);
+        }
+        if (insertedSpecial != null && !insertedSpecial.equals(desiredSpecial)) {
+            ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+            if (current != null && insertedSpecial.equals(current)) {
+                int taken = safeTakeSpecialItem(target, insertedSpecial, Integer.MAX_VALUE);
+                if (taken > 0) {
+                    addPending(insertedSpecial, taken);
+                }
+                if (insertedSpecial.equals(safeSpecialSlotItem(target))) {
+                    return Prep.missing(
+                        PrepResult.MISSING_TOOL,
+                        insertedSpecial,
+                        1L,
+                        "Cannot take our special item back: " + describe(insertedSpecial));
+                }
+            }
+            insertedSpecial = null;
+        }
+        if ((!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) && !flushPending()) {
+            return Prep.of(PrepResult.STORAGE);
+        }
+        return null;
+    }
+
+    private void addOwnerInput(ItemKey key, long amount) {
+        if (key == null || amount <= 0L) {
+            return;
+        }
+        Long current = ownedInputs.get(key);
+        ownedInputs.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + amount));
+    }
+
+    private void subtractOwnerInput(ItemKey key, long amount) {
+        Long current = ownedInputs.get(key);
+        if (current == null) {
+            return;
+        }
+        long left = current.longValue() - amount;
+        if (left <= 0L) {
+            ownedInputs.remove(key);
+        } else {
+            ownedInputs.put(key, Long.valueOf(left));
+        }
+    }
+
+    private void addOwnerFluid(FluidKey key, long amount) {
+        if (key == null || amount <= 0L) {
+            return;
+        }
+        Long current = ownedFluids.get(key);
+        ownedFluids.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + amount));
+    }
+
+    private void subtractOwnerFluid(FluidKey key, long amount) {
+        Long current = ownedFluids.get(key);
+        if (current == null) {
+            return;
+        }
+        long left = current.longValue() - amount;
+        if (left <= 0L) {
+            ownedFluids.remove(key);
+        } else {
+            ownedFluids.put(key, Long.valueOf(left));
+        }
+    }
+
+    private void addOwnerTool(ItemKey key, long amount) {
+        if (key == null || amount <= 0L) {
+            return;
+        }
+        Long current = ownedTools.get(key);
+        ownedTools.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + amount));
+        insertedTools.add(key);
+    }
+
+    private void subtractOwnerTool(ItemKey key, long amount) {
+        Long current = ownedTools.get(key);
+        if (current == null) {
+            return;
+        }
+        long left = current.longValue() - amount;
+        if (left <= 0L) {
+            ownedTools.remove(key);
+        } else {
+            ownedTools.put(key, Long.valueOf(left));
+        }
+    }
+
+    private long ownedInputsCount() {
+        long total = 0L;
+        for (Long value : ownedInputs.values()) {
+            total += value == null ? 0L : value.longValue();
+        }
+        return total;
+    }
+
+    private long ownedFluidsCount() {
+        long total = 0L;
+        for (Long value : ownedFluids.values()) {
+            total += value == null ? 0L : value.longValue();
+        }
+        return total;
+    }
+
+    private long ownedToolsCount() {
+        long total = 0L;
+        for (Long value : ownedTools.values()) {
+            total += value == null ? 0L : value.longValue();
+        }
+        return total;
+    }
+
+    private boolean usesGhostCircuit(MachineTarget target) {
+        if (recipe == null || recipe.circuit() == null || !recipe.circuitGhostable()) {
+            return false;
+        }
+        return safeSelectableCircuit(target) && safeAcceptsGhostCircuit(target, recipe.circuit());
+    }
+
+    private Set<ItemKey> requiredToolKeys(MachineTarget target, boolean useGhost) {
+        Set<ItemKey> required = new LinkedHashSet<ItemKey>(recipe.toolKeys());
+        if (recipe.circuit() != null && !useGhost) {
+            required.add(recipe.circuit());
+        }
+        if (recipe.specialItem() != null && !safeHasSpecialSlot(target)) {
+            required.add(recipe.specialItem());
+        }
+        return required;
+    }
+
+    private String prepareGhostCircuit(MachineTarget target, boolean useGhost) {
+        if (!safeSelectableCircuit(target)) {
+            return null;
+        }
+        String id = safeId(target);
+        if (!ghostSaved || !ghostMachineId.equals(id)) {
+            savedGhostCircuit = safeSelectedCircuit(target);
+            ghostMachineId = id;
+            ghostSaved = true;
+        }
+        ItemKey desired = useGhost ? recipe.circuit() : null;
+        if (Objects.equals(safeSelectedCircuit(target), desired)) {
+            return null;
+        }
+        if (!safeSelectGhostCircuit(target, desired)) {
+            return "Cannot " + (desired == null ? "clear" : "select")
+                + " GregTech circuit"
+                + (desired == null ? "" : ": " + describe(desired));
+        }
+        if (!Objects.equals(safeSelectedCircuit(target), desired)) {
+            return desired == null ? "GregTech circuit slot did not clear"
+                : "GregTech rejected circuit: " + describe(desired);
+        }
+        return null;
+    }
+
+    private String missingToolMessage(ItemKey key, boolean useGhost) {
+        if (key != null && key.equals(recipe.circuit()) && !useGhost) {
+            String name = describe(key);
+            if (key.getDamage() != 0) {
+                name = name + " #" + key.getDamage();
+            }
+            return "Missing circuit: " + name;
+        }
+        if (key != null && key.equals(recipe.specialItem())) {
+            return "Missing special item: " + describe(key);
+        }
+        return Localized.key("scc_processing.msg.missing_tool", describe(key));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Stopping, salvage and pending returns
+    // ---------------------------------------------------------------------------------------------
 
     private void tickStopping() {
         if (machine != null) {
             boolean available = safeAvailable(machine);
-            if (available && (safeBusy(machine) || safeRunning(machine))) {
-                status = stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
-                return;
-            }
             if (available) {
-                collectOutputFluids(machine);
-            }
-            Map<ItemKey, Integer> outputs = safeOutputContents(machine);
-            for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
-                if (entry.getKey() == null || entry.getValue() == null
-                    || entry.getValue()
-                        .intValue() <= 0) {
-                    continue;
-                }
-                int taken = safeTakeOutput(
-                    machine,
-                    entry.getKey(),
-                    entry.getValue()
-                        .intValue());
-                if (taken > 0) {
-                    addPending(entry.getKey(), taken);
-                }
-            }
-            Set<ItemKey> inputKeys = new LinkedHashSet<ItemKey>(placedThisRun.keySet());
-            inputKeys.addAll(
-                recipe.consumedPerRun()
-                    .keySet());
-            for (ItemKey key : inputKeys) {
-                int count = safeCountIngredient(machine, key);
-                if (count > 0) {
-                    int taken = safeTakeIngredient(machine, key, count);
-                    if (taken > 0) {
-                        addPending(key, taken);
-                    }
-                }
-            }
-            for (ItemKey key : new ArrayList<ItemKey>(insertedTools)) {
-                int count = safeCountTool(machine, key);
-                if (count > 0) {
-                    int taken = safeTakeTool(machine, key, count);
-                    if (taken > 0) {
-                        addPending(key, taken);
-                    }
-                    if (safeCountTool(machine, key) <= 0) {
-                        insertedTools.remove(key);
-                    }
-                } else {
-                    insertedTools.remove(key);
-                }
-            }
-            Set<FluidKey> fluidKeys = new LinkedHashSet<FluidKey>(placedFluidsThisRun.keySet());
-            if (recipe != null) {
-                for (RecipeFluid fluid : recipe.fluidIngredients()) {
-                    fluidKeys.add(fluid.fluid());
-                }
-            }
-            for (FluidKey key : fluidKeys) {
-                int count = safeCountFluid(machine, key);
-                if (count > 0) {
-                    int taken = safeTakeFluid(machine, key, count);
-                    if (taken > 0) {
-                        addPendingFluid(key, taken);
-                    }
-                }
-            }
-            if (safeAvailable(machine)) {
-                boolean remains = false;
-                Map<ItemKey, Integer> leftOutputs = safeOutputContents(machine);
-                for (Integer value : leftOutputs.values()) {
-                    if (value != null && value.intValue() > 0) {
-                        remains = true;
-                        break;
-                    }
-                }
-                if (!remains) {
-                    for (ItemKey key : inputKeys) {
-                        if (safeCountIngredient(machine, key) > 0) {
-                            remains = true;
-                            break;
-                        }
-                    }
-                }
-                if (!remains) {
-                    for (FluidKey key : fluidKeys) {
-                        if (safeCountFluid(machine, key) > 0) {
-                            remains = true;
-                            break;
-                        }
-                    }
-                }
-                if (!remains) {
-                    for (ItemKey key : insertedTools) {
-                        if (safeCountTool(machine, key) > 0) {
-                            remains = true;
-                            break;
-                        }
-                    }
-                }
-                if (remains) {
+                refreshOwnership(machine);
+                if (safeBusy(machine) || safeRunning(machine)) {
                     status = stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
                     return;
                 }
+                collectOutputs(machine, false);
+                if (!recoverOwnedAndCheckEmpty(machine)) {
+                    status = stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
+                    return;
+                }
+            } else if (!safeSalvageAfterGone(machine)) {
+                // Broken controller: its buses still exist in the world; do not take from them.
             }
             releaseMachine();
         }
@@ -1052,13 +2315,99 @@ public final class ProcessingEngine {
             status = Status.STORAGE_FULL;
             return;
         }
+        syncCreditedRuns();
         phase = Phase.IDLE;
         status = stopStatus;
         placedFluidsThisRun.clear();
+        ownedInputs.clear();
+        ownedFluids.clear();
+        ownedTools.clear();
+        insertedTools.clear();
+        insertedCircuits.clear();
+        insertedSpecial = null;
         if (status == Status.CANCELLED) {
             message = "";
             problemItem = null;
         }
+    }
+
+    private boolean recoverOwnedAndCheckEmpty(MachineTarget target) {
+        for (ItemKey key : new ArrayList<ItemKey>(ownedInputs.keySet())) {
+            long owned = ownedInputs.get(key) == null ? 0L
+                : ownedInputs.get(key)
+                    .longValue();
+            if (owned <= 0L) {
+                ownedInputs.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, owned);
+            int removed = safeTakeIngredient(target, key, want);
+            if (removed < want) {
+                removed += safeTakeTool(target, key, want - removed);
+            }
+            if (removed > 0) {
+                addPending(key, removed);
+                subtractOwnerInput(key, removed);
+            }
+            if (ownedInputs.get(key) != null) {
+                return false;
+            }
+        }
+        for (FluidKey key : new ArrayList<FluidKey>(ownedFluids.keySet())) {
+            long owned = ownedFluids.get(key) == null ? 0L
+                : ownedFluids.get(key)
+                    .longValue();
+            if (owned <= 0L) {
+                ownedFluids.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, owned);
+            int removed = safeTakeFluid(target, key, want);
+            if (removed > 0) {
+                addPendingFluid(key, removed);
+                subtractOwnerFluid(key, removed);
+            }
+            if (ownedFluids.get(key) != null) {
+                return false;
+            }
+        }
+        for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {
+            long owned = ownedTools.get(key) == null ? 0L
+                : ownedTools.get(key)
+                    .longValue();
+            if (owned <= 0L) {
+                ownedTools.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, owned);
+            int removed = safeTakeTool(target, key, want);
+            if (removed < want) {
+                removed += safeTakeIngredient(target, key, want - removed);
+            }
+            if (removed > 0) {
+                addPending(key, removed);
+                subtractOwnerTool(key, removed);
+            }
+            if (ownedTools.get(key) != null) {
+                return false;
+            }
+            insertedTools.remove(key);
+            insertedCircuits.remove(key);
+        }
+        if (insertedSpecial != null) {
+            ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+            if (current != null && insertedSpecial.equals(current)) {
+                int removed = safeTakeSpecialItem(target, insertedSpecial, Integer.MAX_VALUE);
+                if (removed > 0) {
+                    addPending(insertedSpecial, removed);
+                }
+                if (insertedSpecial.equals(safeSpecialSlotItem(target))) {
+                    return false;
+                }
+            }
+            insertedSpecial = null;
+        }
+        return true;
     }
 
     private void beginStop(Status finalStatus, String text, ItemKey item) {
@@ -1068,10 +2417,6 @@ public final class ProcessingEngine {
         problemItem = item;
         phase = Phase.STOPPING;
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // Pending returns and storage
-    // ---------------------------------------------------------------------------------------------
 
     private void addPending(ItemKey key, long amount) {
         if (key == null || amount <= 0L) {
@@ -1119,6 +2464,11 @@ public final class ProcessingEngine {
                 if (moved <= 0) {
                     break;
                 }
+                if (recipe != null && key.equals(recipe.output()) && pendingMainUnits > 0L) {
+                    long credited = Math.min(moved, pendingMainUnits);
+                    pendingMainUnits -= credited;
+                    outputFlushedUnits += credited;
+                }
                 remaining -= moved;
             }
             if (remaining > 0L) {
@@ -1147,7 +2497,11 @@ public final class ProcessingEngine {
                 pendingFluidReturns.remove(key);
             }
         }
-        return pendingReturns.isEmpty() && pendingFluidReturns.isEmpty();
+        if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
+            return false;
+        }
+        syncCreditedRuns();
+        return true;
     }
 
     private ItemStack extractQuietly(ItemKey key, int amount) {
@@ -1184,12 +2538,17 @@ public final class ProcessingEngine {
         }
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // NBT
+    // ---------------------------------------------------------------------------------------------
+
     public NBTTagCompound writeToNBT() {
         NBTTagCompound tag = new NBTTagCompound();
         tag.setTag("recipe", recipe == null ? new NBTTagCompound() : RecipeNbt.writeRecipe(recipe));
         tag.setLong("targetAmount", targetAmount);
         tag.setLong("runsPlanned", runsPlanned);
         tag.setLong("runsDone", runsDone);
+        tag.setLong("runsSent", runsSent);
         tag.setLong("totalOutput", totalOutput);
         tag.setLong("seedsTaken", seedsTaken);
         tag.setLong("delivered", delivered);
@@ -1200,15 +2559,45 @@ public final class ProcessingEngine {
         tag.setTag("problemItem", problemItem == null ? new NBTTagCompound() : RecipeNbt.writeKey(problemItem));
         tag.setBoolean("cancelRequested", cancelRequested);
         tag.setLong("runOutputTaken", runOutputTaken);
+        tag.setLong("outputTakenUnits", outputTakenUnits);
+        tag.setLong("outputFlushedUnits", outputFlushedUnits);
+        tag.setLong("pendingMainUnits", pendingMainUnits);
+        tag.setString("foreignReport", foreignReport == null ? "" : foreignReport);
+        tag.setString("ownerKey", ownerKey == null ? "" : ownerKey);
         tag.setTag("pendingReturns", RecipeNbt.writeMap(pendingReturns));
         tag.setTag("placedThisRun", RecipeNbt.writeMap(placedThisRun));
         tag.setTag("pendingFluidReturns", RecipeNbt.writeFluidMap(pendingFluidReturns));
         tag.setTag("placedFluidsThisRun", RecipeNbt.writeFluidMap(placedFluidsThisRun));
+        tag.setTag("ownedInputs", RecipeNbt.writeMap(ownedInputs));
+        tag.setTag("ownedFluids", RecipeNbt.writeFluidMap(ownedFluids));
+        tag.setTag("ownedTools", RecipeNbt.writeMap(ownedTools));
+        tag.setTag("collectedByproducts", RecipeNbt.writeMap(collectedByproducts));
+        tag.setTag("collectedFluidOutputs", RecipeNbt.writeFluidMap(collectedFluidOutputs));
+        tag.setTag("lingeringTools", RecipeNbt.writeMap(lingeringTools));
+        if (lingeringSpecial != null) {
+            tag.setTag("lingeringSpecial", RecipeNbt.writeKey(lingeringSpecial));
+        }
+        tag.setString("lingeringMachineId", lingeringMachineId == null ? "" : lingeringMachineId);
         NBTTagList tools = new NBTTagList();
         for (ItemKey key : insertedTools) {
             tools.appendTag(RecipeNbt.writeKey(key));
         }
         tag.setTag("insertedTools", tools);
+        NBTTagList circuits = new NBTTagList();
+        for (ItemKey key : insertedCircuits) {
+            circuits.appendTag(RecipeNbt.writeKey(key));
+        }
+        tag.setTag("insertedCircuits", circuits);
+        if (insertedSpecial != null) {
+            tag.setTag("insertedSpecial", RecipeNbt.writeKey(insertedSpecial));
+        }
+        tag.setBoolean("ghostSaved", ghostSaved);
+        if (ghostSaved) {
+            tag.setString("ghostMachineId", ghostMachineId == null ? "" : ghostMachineId);
+            tag.setTag(
+                "savedGhost",
+                savedGhostCircuit == null ? new NBTTagCompound() : RecipeNbt.writeKey(savedGhostCircuit));
+        }
         String id = machine == null ? restoredMachineId : safeId(machine);
         tag.setString("machineId", id == null ? "" : id);
         return tag;
@@ -1225,9 +2614,20 @@ public final class ProcessingEngine {
         targetAmount = tag.getLong("targetAmount");
         runsPlanned = tag.getLong("runsPlanned");
         runsDone = tag.getLong("runsDone");
+        runsSent = tag.hasKey("runsSent") ? tag.getLong("runsSent") : runsDone;
         totalOutput = tag.getLong("totalOutput");
         seedsTaken = tag.getLong("seedsTaken");
         delivered = tag.getLong("delivered");
+        outputTakenUnits = tag.getLong("outputTakenUnits");
+        outputFlushedUnits = tag.getLong("outputFlushedUnits");
+        pendingMainUnits = tag.getLong("pendingMainUnits");
+        runOutputTaken = tag.getLong("runOutputTaken");
+        foreignReport = tag.getString("foreignReport");
+        String key = tag.getString("ownerKey");
+        if (key != null && !key.trim()
+            .isEmpty()) {
+            ownerKey = key;
+        }
         try {
             status = Status.valueOf(tag.getString("status"));
         } catch (RuntimeException ignored) {
@@ -1246,7 +2646,6 @@ public final class ProcessingEngine {
         message = tag.getString("message");
         problemItem = RecipeNbt.readKey(tag.getCompoundTag("problemItem"));
         cancelRequested = tag.getBoolean("cancelRequested");
-        runOutputTaken = tag.getLong("runOutputTaken");
         pendingReturns.clear();
         pendingReturns.putAll(RecipeNbt.readMap(tag.getCompoundTag("pendingReturns")));
         placedThisRun.clear();
@@ -1255,16 +2654,138 @@ public final class ProcessingEngine {
         pendingFluidReturns.putAll(RecipeNbt.readFluidMap(tag.getCompoundTag("pendingFluidReturns")));
         placedFluidsThisRun.clear();
         placedFluidsThisRun.putAll(RecipeNbt.readFluidMap(tag.getCompoundTag("placedFluidsThisRun")));
+        ownedInputs.clear();
+        ownedInputs.putAll(RecipeNbt.readMap(tag.getCompoundTag("ownedInputs")));
+        ownedFluids.clear();
+        ownedFluids.putAll(RecipeNbt.readFluidMap(tag.getCompoundTag("ownedFluids")));
+        ownedTools.clear();
+        ownedTools.putAll(RecipeNbt.readMap(tag.getCompoundTag("ownedTools")));
+        collectedByproducts.clear();
+        collectedByproducts.putAll(RecipeNbt.readMap(tag.getCompoundTag("collectedByproducts")));
+        collectedFluidOutputs.clear();
+        collectedFluidOutputs.putAll(RecipeNbt.readFluidMap(tag.getCompoundTag("collectedFluidOutputs")));
+        lingeringTools.clear();
+        lingeringTools.putAll(RecipeNbt.readMap(tag.getCompoundTag("lingeringTools")));
+        lingeringSpecial = tag.hasKey("lingeringSpecial", 10)
+            ? RecipeNbt.readKey(tag.getCompoundTag("lingeringSpecial"))
+            : null;
+        lingeringMachineId = tag.getString("lingeringMachineId");
+        if (ownedInputs.isEmpty() && !placedThisRun.isEmpty()) {
+            ownedInputs.putAll(placedThisRun);
+        }
+        if (ownedFluids.isEmpty() && !placedFluidsThisRun.isEmpty()) {
+            ownedFluids.putAll(placedFluidsThisRun);
+        }
         insertedTools.clear();
         NBTTagList tools = tag.getTagList("insertedTools", 10);
         for (int i = 0; i < tools.tagCount(); i++) {
-            ItemKey key = RecipeNbt.readKey(tools.getCompoundTagAt(i));
-            if (key != null) {
-                insertedTools.add(key);
+            ItemKey tool = RecipeNbt.readKey(tools.getCompoundTagAt(i));
+            if (tool != null) {
+                insertedTools.add(tool);
+                if (!ownedTools.containsKey(tool)) {
+                    addOwnerTool(tool, 1L);
+                }
             }
         }
+        insertedCircuits.clear();
+        NBTTagList circuits = tag.getTagList("insertedCircuits", 10);
+        for (int i = 0; i < circuits.tagCount(); i++) {
+            ItemKey circuit = RecipeNbt.readKey(circuits.getCompoundTagAt(i));
+            if (circuit != null) {
+                insertedCircuits.add(circuit);
+            }
+        }
+        insertedSpecial = tag.hasKey("insertedSpecial", 10) ? RecipeNbt.readKey(tag.getCompoundTag("insertedSpecial"))
+            : null;
+        ghostSaved = tag.getBoolean("ghostSaved");
+        ghostMachineId = ghostSaved ? tag.getString("ghostMachineId") : "";
+        savedGhostCircuit = ghostSaved ? RecipeNbt.readKey(tag.getCompoundTag("savedGhost")) : null;
         restoredMachineId = tag.getString("machineId");
         machine = null;
+        activeSettings = null;
+        activePowered = false;
+        lastProgress = -1;
+        progressSameTicks = 0;
+        lastStallReason = "";
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Salvage and machine release
+    // ---------------------------------------------------------------------------------------------
+
+    /** Best-effort recovery of everything we put into a machine that is about to disappear. */
+    private void salvage(MachineTarget target) {
+        if (target == null) {
+            return;
+        }
+        refreshOwnership(target);
+        collectOutputs(target, false);
+        recoverOwnedAndCheckEmpty(target);
+        flushPending();
+    }
+
+    private void releaseMachine() {
+        if (machine == null) {
+            return;
+        }
+        restoreGhostSelection(machine);
+        try {
+            machine.release(ownerKey);
+        } catch (Throwable ignored) {
+            // foreign machine
+        }
+        machine = null;
+        restoredMachineId = "";
+        activeSettings = null;
+        activePowered = false;
+    }
+
+    private void restoreGhostSelection(MachineTarget target) {
+        if (!ghostSaved || target == null) {
+            return;
+        }
+        if (!ghostMachineId.isEmpty() && !ghostMachineId.equals(safeId(target))) {
+            return;
+        }
+        if (!safeSelectableCircuit(target)) {
+            return;
+        }
+        if (safeSelectGhostCircuit(target, savedGhostCircuit)) {
+            ghostSaved = false;
+            ghostMachineId = "";
+            savedGhostCircuit = null;
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Safe machine calls
+    // ---------------------------------------------------------------------------------------------
+
+    private static Status classifyStall(String reason) {
+        if (reason == null) {
+            return Status.WAITING_STALLED;
+        }
+        String lower = reason.toLowerCase(Locale.ROOT);
+        if (lower.contains("foreign")) {
+            return Status.WAITING_FOREIGN;
+        }
+        if (lower.contains("maintenance") || lower.contains("repair")) {
+            return Status.WAITING_MAINTENANCE;
+        }
+        if (lower.contains("voltage") || lower.contains("tier")) {
+            return Status.WAITING_VOLTAGE;
+        }
+        if (lower.contains("power") || lower.contains("energy") || lower.contains("fuel")) {
+            return Status.WAITING_POWER;
+        }
+        if (lower.contains("output")
+            && (lower.contains("full") || lower.contains("room") || lower.contains("blocked"))) {
+            return Status.WAITING_OUTPUT_FULL;
+        }
+        if (lower.contains("redstone") || lower.contains("signal")) {
+            return Status.WAITING_REDSTONE;
+        }
+        return Status.WAITING_STALLED;
     }
 
     private static String safeId(MachineTarget target) {
@@ -1292,10 +2813,6 @@ public final class ProcessingEngine {
             return 64;
         }
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // Safe machine calls
-    // ---------------------------------------------------------------------------------------------
 
     private boolean safeMatches(MachineTarget target) {
         try {
@@ -1329,6 +2846,24 @@ public final class ProcessingEngine {
         }
     }
 
+    private int safeProgress(MachineTarget target) {
+        try {
+            return target.progress();
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    private String safeStallReason(MachineTarget target, TaughtRecipe value) {
+        try {
+            String reason = target.stallReason(value);
+            return reason == null || reason.trim()
+                .isEmpty() ? null : reason;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private Object safeOwner(MachineTarget target) {
         try {
             return target.owner();
@@ -1339,18 +2874,9 @@ public final class ProcessingEngine {
 
     private boolean safeClaim(MachineTarget target) {
         try {
-            return target.claim(owner);
+            return target.claim(ownerKey);
         } catch (Throwable ignored) {
             return false;
-        }
-    }
-
-    private List<ItemKey> safeHeldTools(MachineTarget target) {
-        try {
-            List<ItemKey> held = target.heldTools();
-            return held == null ? Collections.<ItemKey>emptyList() : held;
-        } catch (Throwable ignored) {
-            return Collections.emptyList();
         }
     }
 
@@ -1443,18 +2969,39 @@ public final class ProcessingEngine {
         }
     }
 
-    private void collectOutputFluids(MachineTarget target) {
-        if (target == null || recipe == null) {
-            return;
+    private Map<ItemKey, Integer> safeInputContents(MachineTarget target) {
+        try {
+            Map<ItemKey, Integer> map = target.inputContents();
+            return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
+        } catch (Throwable ignored) {
+            return Collections.emptyMap();
         }
-        for (RecipeFluid fluid : recipe.fluidOutputs()) {
-            if (fluid == null) {
-                continue;
-            }
-            int got = safeTakeOutputFluid(target, fluid.fluid(), fluid.amount());
-            if (got > 0) {
-                addPendingFluid(fluid.fluid(), got);
-            }
+    }
+
+    private Map<ItemKey, Integer> safeStoredItemContents(MachineTarget target) {
+        try {
+            Map<ItemKey, Integer> map = target.storedItemContents();
+            return map == null ? Collections.<ItemKey, Integer>emptyMap() : map;
+        } catch (Throwable ignored) {
+            return Collections.emptyMap();
+        }
+    }
+
+    private Map<FluidKey, Integer> safeInputFluids(MachineTarget target) {
+        try {
+            Map<FluidKey, Integer> map = target.inputFluids();
+            return map == null ? Collections.<FluidKey, Integer>emptyMap() : map;
+        } catch (Throwable ignored) {
+            return Collections.emptyMap();
+        }
+    }
+
+    private Map<FluidKey, Integer> safeOutputFluids(MachineTarget target) {
+        try {
+            Map<FluidKey, Integer> map = target.outputFluids();
+            return map == null ? Collections.<FluidKey, Integer>emptyMap() : map;
+        } catch (Throwable ignored) {
+            return Collections.emptyMap();
         }
     }
 
@@ -1469,86 +3016,89 @@ public final class ProcessingEngine {
         }
     }
 
-    private void releaseMachine() {
-        if (machine == null) {
-            return;
-        }
+    private String safeBeginRecipe(MachineTarget target, TaughtRecipe value) {
         try {
-            machine.release(owner);
+            String reason = target.beginRecipe(value);
+            return reason == null || reason.trim()
+                .isEmpty() ? null : reason;
         } catch (Throwable ignored) {
-            // foreign machine
+            return "Cannot prepare machine: " + ignored.getClass()
+                .getSimpleName();
         }
-        machine = null;
     }
 
-    /** Best-effort recovery of everything we put into a machine that is about to disappear. */
-    private void salvage(MachineTarget target) {
-        if (target == null) {
-            return;
-        }
+    private boolean safeSelectableCircuit(MachineTarget target) {
         try {
-            collectOutputFluids(target);
-            Map<ItemKey, Integer> outputs = target.outputContents();
-            if (outputs != null) {
-                for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
-                    if (entry.getKey() == null || entry.getValue() == null
-                        || entry.getValue()
-                            .intValue() <= 0) {
-                        continue;
-                    }
-                    int taken = safeTakeOutput(
-                        target,
-                        entry.getKey(),
-                        entry.getValue()
-                            .intValue());
-                    if (taken > 0) {
-                        addPending(entry.getKey(), taken);
-                    }
-                }
-            }
+            return target.selectableCircuit();
         } catch (Throwable ignored) {
-            // gone machine
+            return false;
         }
-        Set<ItemKey> keys = new LinkedHashSet<ItemKey>(placedThisRun.keySet());
-        if (recipe != null) {
-            keys.addAll(
-                recipe.consumedPerRun()
-                    .keySet());
+    }
+
+    private ItemKey safeSelectedCircuit(MachineTarget target) {
+        try {
+            return target.selectedCircuit();
+        } catch (Throwable ignored) {
+            return null;
         }
-        for (ItemKey key : keys) {
-            int count = safeCountIngredient(target, key);
-            if (count > 0) {
-                int taken = safeTakeIngredient(target, key, count);
-                if (taken > 0) {
-                    addPending(key, taken);
-                }
-            }
+    }
+
+    private boolean safeAcceptsGhostCircuit(MachineTarget target, ItemKey key) {
+        try {
+            return target.acceptsGhostCircuit(key);
+        } catch (Throwable ignored) {
+            return false;
         }
-        for (ItemKey key : new ArrayList<ItemKey>(insertedTools)) {
-            int count = safeCountTool(target, key);
-            if (count > 0) {
-                int taken = safeTakeTool(target, key, count);
-                if (taken > 0) {
-                    addPending(key, taken);
-                }
-            }
+    }
+
+    private boolean safeSelectGhostCircuit(MachineTarget target, ItemKey key) {
+        try {
+            return target.selectGhostCircuit(key);
+        } catch (Throwable ignored) {
+            return false;
         }
-        Set<FluidKey> fluidKeys = new LinkedHashSet<FluidKey>(placedFluidsThisRun.keySet());
-        if (recipe != null) {
-            for (RecipeFluid fluid : recipe.fluidIngredients()) {
-                fluidKeys.add(fluid.fluid());
-            }
+    }
+
+    private boolean safeHasSpecialSlot(MachineTarget target) {
+        try {
+            return target.hasSpecialSlot();
+        } catch (Throwable ignored) {
+            return false;
         }
-        for (FluidKey key : fluidKeys) {
-            int count = safeCountFluid(target, key);
-            if (count > 0) {
-                int taken = safeTakeFluid(target, key, count);
-                if (taken > 0) {
-                    addPendingFluid(key, taken);
-                }
-            }
+    }
+
+    private ItemKey safeSpecialSlotItem(MachineTarget target) {
+        try {
+            return target.specialSlotItem();
+        } catch (Throwable ignored) {
+            return null;
         }
-        flushPending();
+    }
+
+    private int safeInsertSpecialItem(MachineTarget target, ItemKey key, int count) {
+        try {
+            return Math.max(0, Math.min(count, target.insertSpecialItem(key, count)));
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    private int safeTakeSpecialItem(MachineTarget target, ItemKey key, int count) {
+        try {
+            return Math.max(0, Math.min(count, target.takeSpecialItem(key, count)));
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    private String safeRefusal(MachineTarget target) {
+        try {
+            String reason = target.refusal(recipe);
+            return reason == null || reason.trim()
+                .isEmpty() ? null : reason;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static String describeFluid(FluidKey key) {

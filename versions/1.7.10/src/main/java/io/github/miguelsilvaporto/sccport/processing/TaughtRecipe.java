@@ -39,6 +39,10 @@ public final class TaughtRecipe {
     private final boolean reversed;
     private final ItemKey output;
     private final int outputCount;
+    private final ItemKey circuit;
+    private final ItemKey specialItem;
+    private final int gtEut;
+    private final int gtDuration;
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients) {
@@ -54,6 +58,26 @@ public final class TaughtRecipe {
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
         List<RecipeFluid> fluidOutputs, boolean reversed) {
+        this(
+            id,
+            machineType,
+            output,
+            outputCount,
+            ingredients,
+            fluidIngredients,
+            byproducts,
+            fluidOutputs,
+            reversed,
+            null,
+            null,
+            -1,
+            -1);
+    }
+
+    public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
+        List<RecipeIngredient> ingredients, List<RecipeFluid> fluidIngredients, List<RecipeByproduct> byproducts,
+        List<RecipeFluid> fluidOutputs, boolean reversed, ItemKey circuit, ItemKey specialItem, int gtEut,
+        int gtDuration) {
         if (id == null || id.trim()
             .isEmpty()) {
             id = "recipe";
@@ -113,6 +137,21 @@ public final class TaughtRecipe {
         this.reversed = reversed;
         this.output = output;
         this.outputCount = outputCount;
+        ItemKey foundCircuit = circuit;
+        if (foundCircuit == null) {
+            for (RecipeIngredient ingredient : copy) {
+                if (ingredient.isTool() && GregTechRecipes.isCircuitStack(
+                    ingredient.item()
+                        .toStack(1))) {
+                    foundCircuit = ingredient.item();
+                    break;
+                }
+            }
+        }
+        this.circuit = foundCircuit;
+        this.specialItem = specialItem;
+        this.gtEut = gtEut;
+        this.gtDuration = gtDuration;
     }
 
     public static TaughtRecipe of(String id, String machineType, ItemStack output, List<RecipeIngredient> ingredients) {
@@ -185,10 +224,38 @@ public final class TaughtRecipe {
         Set<ItemKey> seen = new LinkedHashSet<ItemKey>();
         for (RecipeIngredient ingredient : ingredients) {
             if (ingredient.isTool()) {
+                if (circuit != null && circuit.equals(ingredient.item())) {
+                    continue;
+                }
                 seen.add(ingredient.item());
             }
         }
         return new ArrayList<ItemKey>(seen);
+    }
+
+    /** The programmed circuit required by this recipe, or null when it needs none. */
+    public ItemKey circuit() {
+        return circuit;
+    }
+
+    /** True when a selectable GregTech circuit slot can provide this recipe's circuit. */
+    public boolean circuitGhostable() {
+        return circuit != null && GregTechRecipes.isGhostCircuitKey(circuit);
+    }
+
+    /** Special-slot item required by this recipe (mould, lens, ...), or null. */
+    public ItemKey specialItem() {
+        return specialItem;
+    }
+
+    /** Recipe EU/t read from GregTech, or -1 for a recipe not converted from a GT map. */
+    public int gtEut() {
+        return gtEut;
+    }
+
+    /** Recipe duration read from GregTech, or -1 for a recipe not converted from a GT map. */
+    public int gtDuration() {
+        return gtDuration;
     }
 
     public long consumedPerRun(ItemKey key) {
@@ -242,6 +309,8 @@ public final class TaughtRecipe {
             + machineType
             + ", "
             + ingredients
+            + (circuit == null ? "" : ", circuit=" + circuit)
+            + (specialItem == null ? "" : ", special=" + specialItem)
             + " -> "
             + outputCount
             + "x "

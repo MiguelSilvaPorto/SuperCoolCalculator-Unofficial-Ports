@@ -74,14 +74,17 @@ class GregTechProcessingTest {
         assertEquals(1, taught.outputCount());
         assertEquals(1, taught.consumedPerRun(key(ingot)), "steel ingot is consumed");
         assertEquals(0L, taught.consumedPerRun(key(shape)), "shape is a tool, never consumed");
-        assertEquals(0L, taught.consumedPerRun(key(circuit)), "circuit with size 0 is a tool");
+        assertEquals(0L, taught.consumedPerRun(key(circuit)), "circuit with size 0 is not consumed");
         assertTrue(
             taught.toolKeys()
                 .contains(key(shape)));
-        assertTrue(
+        assertFalse(
             taught.toolKeys()
-                .contains(key(circuit)));
-        assertEquals(Arrays.asList(key(shape), key(circuit)), taught.toolKeys());
+                .contains(key(circuit)),
+            "the circuit is carried separately from regular tools");
+        assertEquals(Arrays.asList(key(shape)), taught.toolKeys());
+        assertEquals(key(circuit), taught.circuit());
+        assertTrue(taught.circuitGhostable());
 
         // The real GT recipe also reaches the order planner as a machine recipe with tools.
         CraftRecipe plannerRecipe = MachineRecipes.toCraftRecipe(taught);
@@ -89,9 +92,12 @@ class GregTechProcessingTest {
         assertTrue(plannerRecipe.isMachineRecipe());
         assertEquals("gregtech:gt.recipe.extruder", plannerRecipe.getMachineType());
         assertEquals(
-            2,
+            1,
             plannerRecipe.getTools()
                 .size());
+        assertNotNull(plannerRecipe.getCircuit());
+        assertEquals(key(circuit), ItemKey.of(plannerRecipe.getCircuit()));
+        assertTrue(plannerRecipe.isCircuitFree());
         MachineRecipeSource source = new MachineRecipeSource(
             RecipeSource.empty(),
             java.util.Collections.singletonList(taught));
@@ -123,6 +129,30 @@ class GregTechProcessingTest {
             plan.getItemsLeft()
                 .get(key(plate))
                 .longValue());
+
+        // A machine with a selectable circuit slot does not need the circuit item at all.
+        java.util.Map<ItemKey, Long> withoutCircuit = new java.util.LinkedHashMap<ItemKey, Long>();
+        withoutCircuit.put(key(ingot), 1L);
+        withoutCircuit.put(key(shape), 1L);
+        CraftPlan free = CraftPlanner.plan(
+            stack(plate, 1),
+            1L,
+            withoutCircuit,
+            source,
+            FluidStore.empty(),
+            FluidOption.AUTO,
+            java.util.Collections.<ItemKey>emptyList(),
+            java.util.Collections.<ItemKey, Long>emptyMap(),
+            java.util.Collections.<ItemKey>emptySet(),
+            java.util.Collections.singleton("gregtech:gt.recipe.extruder"));
+        assertTrue(free.isPossible(), "missing=" + free.getMissingItems());
+        CraftPlan needsCircuit = CraftPlanner
+            .plan(stack(plate, 1), 1L, withoutCircuit, source, FluidStore.empty(), FluidOption.AUTO);
+        assertFalse(needsCircuit.isPossible());
+        assertTrue(
+            needsCircuit.getMissingItems()
+                .containsKey(key(circuit)),
+            "without a selectable circuit slot, the exact circuit is missing");
 
         // A chance output must not be promised to the planner.
         set(recipe, "mOutputChances", new int[] { 5000 });
@@ -184,6 +214,10 @@ class GregTechProcessingTest {
 
         public int getCircuitSlot() {
             return 4;
+        }
+
+        public boolean allowSelectCircuit() {
+            return true;
         }
 
         @Override
@@ -283,9 +317,12 @@ class GregTechProcessingTest {
         engine.tick(Arrays.<MachineTarget>asList(target));
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
         assertEquals(1, target.countIngredient(key(ingot)));
-        assertNotNull(tile.meta.slots[5], "ingredients go to GT input slots starting at 5");
-        assertEquals(key(shape), ItemKey.of(tile.meta.slots[3]), "shape goes to special slot 3");
+        assertNotNull(tile.meta.slots[5], "tools and ingredients go to GT input slots starting at 5");
+        assertEquals(key(shape), ItemKey.of(tile.meta.slots[5]), "kept shape goes to an input slot");
+        assertEquals(key(ingot), ItemKey.of(tile.meta.slots[6]), "consumed ingredient goes to the next input slot");
+        assertNull(tile.meta.slots[3], "the special slot is only used by special-slot recipe items");
         assertEquals(0L, store.count(key(shape)), "tool is in the machine");
+        assertEquals(0L, store.count(key(ingot)), "ingredient is in the machine");
 
         // The machine runs (busy) and then places the result in output slot 7.
         tile.meta.mMaxProgresstime = 10;
@@ -295,15 +332,15 @@ class GregTechProcessingTest {
         assertEquals(0L, store.count(key(plate)));
         tile.meta.mMaxProgresstime = 0;
         tile.meta.mProgresstime = 0;
-        tile.meta.slots[5] = null;
+        tile.meta.slots[6] = null;
         tile.meta.slots[7] = stack(plate, 1);
         engine.tick(Arrays.<MachineTarget>asList(target));
         assertEquals(ProcessingEngine.Status.DONE, engine.status());
         assertEquals(1L, store.count(key(plate)));
         assertNull(tile.meta.slots[7], "only the output slot is taken");
-        assertEquals(key(shape), ItemKey.of(tile.meta.slots[3]), "the shape tool stays in slot 3");
+        assertEquals(key(shape), ItemKey.of(tile.meta.slots[5]), "the shape tool stays in its input slot");
 
-        // Next recipe needs a mould instead: old shape must go back first, mould goes to slot 3.
+        // Next recipe needs a mould instead: old shape must go back first, mould goes to the input slot.
         TaughtRecipe second = new TaughtRecipe(
             "mold",
             target.machineType(),
@@ -312,25 +349,47 @@ class GregTechProcessingTest {
             Arrays.asList(new RecipeIngredient(key(ingot), 1, false), new RecipeIngredient(key(mould), 1, true)));
         store.put(ingot, 1)
             .put(mould, 1);
-        machineReset(tile);
-        assertTrue(engine.start(second, 1));
-        engine.tick(Arrays.<MachineTarget>asList(target));
-        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
-        assertEquals(key(mould), ItemKey.of(tile.meta.slots[3]), "the mould replaces the shape in slot 3");
-        assertEquals(1L, store.count(key(shape)), "old shape came back to storage");
-        assertEquals(0L, store.count(key(mould)));
-        // Circuit slot 4 is a separate tool slot and is free.
-        assertNull(tile.meta.slots[4]);
-    }
-
-    private static void machineReset(GtTile tile) {
         tile.meta.mMaxProgresstime = 0;
         tile.meta.mProgresstime = 0;
         tile.meta.mOutputBlocked = 0;
-        for (int i = 0; i < tile.meta.slots.length; i++) {
-            if (i != 3) {
-                tile.meta.slots[i] = null;
-            }
-        }
+        assertTrue(engine.start(second, 1));
+        engine.tick(Arrays.<MachineTarget>asList(target));
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
+        assertEquals(key(mould), ItemKey.of(tile.meta.slots[5]), "the mould replaces the shape in the input slot");
+        assertEquals(key(ingot), ItemKey.of(tile.meta.slots[6]), "the new ingredient is in the input slot");
+        assertEquals(1L, store.count(key(shape)), "old shape came back to storage");
+        assertEquals(0L, store.count(key(mould)));
+        assertNull(tile.meta.slots[3], "the special slot remains unused for regular input tools");
+        // Circuit slot 4 is a selectable ghost slot and stays empty for a recipe without a circuit.
+        assertNull(tile.meta.slots[4]);
+    }
+
+    @Test
+    void singleBlockReportsOutputFullAndPowerStallReasons() {
+        Item ingot = item("stall_single_ingot");
+        Item plate = item("stall_single_plate");
+        GtTile tile = new GtTile();
+        GregTechMachineTarget target = GregTechMachineTarget.wrap(tile, "gt@stall");
+        assertNotNull(target);
+        TaughtRecipe recipe = new TaughtRecipe(
+            "stall_single",
+            target.machineType(),
+            key(plate),
+            1,
+            Arrays.asList(RecipeIngredient.of(stack(ingot, 1), 1)));
+        tile.meta.mOutputBlocked = 1;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("output is full"));
+        tile.meta.mOutputBlocked = 0;
+        tile.meta.mMaxProgresstime = 20;
+        tile.meta.mProgresstime = 0;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("power"));
+        tile.meta.mProgresstime = 5;
+        assertNull(target.stallReason(recipe));
     }
 }

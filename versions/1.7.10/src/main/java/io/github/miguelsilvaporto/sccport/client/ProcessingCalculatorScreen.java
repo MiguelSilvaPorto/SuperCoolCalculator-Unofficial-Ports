@@ -406,11 +406,13 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
         lockButton = addButton(
             new SccButton(
                 tr("scc_processing.gui.lock"),
-                () -> { sendAction(ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0); }).bounds(
-                    guiLeft + ProcessingCalculatorLayout.LOCK_X,
-                    guiTop + ProcessingCalculatorLayout.TOGGLE_Y,
-                    ProcessingCalculatorLayout.LOCK_W,
-                    ProcessingCalculatorLayout.TOGGLE_H));
+                () -> { sendAction(ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0); })
+                    .icon(lockIcon(viewSettings().lockMode()))
+                    .bounds(
+                        guiLeft + ProcessingCalculatorLayout.LOCK_X,
+                        guiTop + ProcessingCalculatorLayout.TOGGLE_Y,
+                        ProcessingCalculatorLayout.LOCK_W,
+                        ProcessingCalculatorLayout.TOGGLE_H));
         reverseButton = addButton(
             new SccButton(
                 tr("scc_processing.gui.reverse"),
@@ -1165,6 +1167,7 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             tr("scc_processing.gui.auto_drain"),
             tr(shown.autoDrain() ? "scc_processing.gui.on" : "scc_processing.gui.off"),
             tr("scc_processing.gui.auto_drain.tip"));
+        lockButton.icon(lockIcon(shown.lockMode()));
         lockButton.active(hasSettings);
         lockButton.describe(
             tr("scc_processing.gui.lock"),
@@ -1215,6 +1218,30 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             tr("scc_processing.gui.custom.jei.tip"));
     }
 
+    private static String lockIcon(ProcessingSettings.LockMode mode) {
+        if (mode == ProcessingSettings.LockMode.RESULT) {
+            return "lock_result";
+        }
+        if (mode == ProcessingSettings.LockMode.EMPTY) {
+            return "lock_empty";
+        }
+        if (mode == ProcessingSettings.LockMode.REDSTONE) {
+            return "lock_signal";
+        }
+        return "lock_open";
+    }
+
+    private static boolean showsReasonStatus(String status) {
+        return status.startsWith("FAILED") || status.equals("STORAGE_FULL")
+            || status.equals("WAITING_FOREIGN")
+            || status.equals("WAITING_STALLED")
+            || status.equals("WAITING_POWER")
+            || status.equals("WAITING_VOLTAGE")
+            || status.equals("WAITING_OUTPUT_FULL")
+            || status.equals("WAITING_MAINTENANCE")
+            || status.equals("WAITING_REDSTONE");
+    }
+
     private static String statusKey(String status) {
         if (status == null || status.isEmpty()) {
             return "scc_processing.state.idle";
@@ -1258,13 +1285,13 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             long delivered = delivered();
             String message = message();
             boolean failed = status.startsWith("FAILED") || status.equals("STORAGE_FULL");
-            if (!message.isEmpty() && failed) {
+            if (!message.isEmpty() && showsReasonStatus(status)) {
                 text().text(
                     message,
                     ProcessingCalculatorLayout.MESSAGE_X,
                     ProcessingCalculatorLayout.MESSAGE_Y,
                     ProcessingCalculatorLayout.MESSAGE_W,
-                    SccGui.BAD);
+                    failed ? SccGui.BAD : SccGui.WARN);
             } else if (working() || status.equals("DONE") || failed) {
                 String progress = tr("scc_processing.gui.progress", Long.valueOf(delivered), Long.valueOf(target));
                 text().text(
@@ -1418,12 +1445,15 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 String status = statusName();
                 String msg = message();
                 boolean failed = status.startsWith("FAILED") || status.equals("STORAGE_FULL");
-                if (failed && !msg.isEmpty()
+                if (showsReasonStatus(status) && !msg.isEmpty()
                     && mouseX >= guiLeft + 8
                     && mouseX < guiLeft + IMAGE_W - 8
                     && mouseY >= guiTop + 134
                     && mouseY < guiTop + 146) {
-                    drawTooltip(java.util.Collections.singletonList("\u00a7c" + msg), mouseX, mouseY);
+                    drawTooltip(
+                        java.util.Collections.singletonList((failed ? "\u00a7c" : "\u00a76") + msg),
+                        mouseX,
+                        mouseY);
                     return;
                 }
             }

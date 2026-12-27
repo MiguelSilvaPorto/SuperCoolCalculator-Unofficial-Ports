@@ -7,6 +7,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.Collections;
 import java.util.Map;
+import java.util.Objects;
 import java.util.WeakHashMap;
 
 /** Per-machine owner reservation shared by every adapter of the same tile entity. */
@@ -29,7 +30,7 @@ public final class MachineClaims {
         }
         synchronized (OWNERS) {
             Object current = OWNERS.get(host);
-            if (current == null || current == owner) {
+            if (current == null || Objects.equals(current, owner)) {
                 OWNERS.put(host, owner);
                 return true;
             }
@@ -42,7 +43,7 @@ public final class MachineClaims {
             return;
         }
         synchronized (OWNERS) {
-            if (OWNERS.get(host) == owner) {
+            if (Objects.equals(OWNERS.get(host), owner)) {
                 OWNERS.remove(host);
             }
         }

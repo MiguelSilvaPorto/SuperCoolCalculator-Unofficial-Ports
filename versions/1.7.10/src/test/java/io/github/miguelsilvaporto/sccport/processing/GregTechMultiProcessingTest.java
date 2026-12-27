@@ -184,6 +184,87 @@ class GregTechMultiProcessingTest {
     }
 
     @Test
+    void stallReasonsExplainStoppedMultiblockAndEarlyOrderWaits() {
+        FakeMultiTile tile = readyTile();
+        MachineTarget target = TestMultiTarget.wrap(tile, "stall-multi");
+        assertNotNull(target);
+        Item out = item("stall_multi_out");
+        Item in = item("stall_multi_in");
+        TaughtRecipe recipe = itemRecipe(out, in);
+        assertNull(target.stallReason(recipe));
+
+        tile.meta.mMachine = false;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("formed"));
+        tile.meta.mMachine = true;
+        tile.meta.allowedToWork = false;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("disabled"));
+        tile.meta.allowedToWork = true;
+        tile.meta.hasMaintenanceChecks = true;
+        tile.meta.repairStatus = 5;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("maintenance"));
+        tile.meta.repairStatus = 6;
+        tile.meta.storedEu = 0L;
+        tile.meta.mProgresstime = 5;
+        tile.meta.mMaxProgresstime = 20;
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("power"));
+        tile.meta.storedEu = 12345L;
+        tile.meta.mProgresstime = 0;
+        tile.meta.mMaxProgresstime = 0;
+        FakeBus outputBus = (FakeBus) tile.meta.mOutputBusses.get(0);
+        for (int slot = 0; slot < outputBus.getSizeInventory(); slot++) {
+            outputBus.setInventorySlotContents(slot, stack(item("stall_filler"), 64));
+        }
+        assertTrue(
+            target.stallReason(recipe)
+                .toLowerCase()
+                .contains("output bus is full"));
+
+        // Mid-run maintenance stops the engine without losing the order; repairing resumes.
+        FakeMultiTile runTile = readyTile();
+        FakeBus inputBus = (FakeBus) runTile.meta.mInputBusses.get(0);
+        FakeBus outBus = (FakeBus) runTile.meta.mOutputBusses.get(0);
+        MachineTarget runTarget = TestMultiTarget.wrap(runTile, "stall-run");
+        ProcessingTestSupport.TestStore store = new ProcessingTestSupport.TestStore();
+        store.put(in, 2);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        engine.tick(Collections.singletonList(runTarget));
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
+        assertEquals(1, countItem(inputBus, in));
+        runTile.meta.hasMaintenanceChecks = true;
+        runTile.meta.repairStatus = 5;
+        engine.tick(Collections.singletonList(runTarget));
+        assertEquals(ProcessingEngine.Status.WAITING_MAINTENANCE, engine.status());
+        assertTrue(
+            engine.message()
+                .toLowerCase()
+                .contains("maintenance"));
+        assertTrue(engine.isActive(), "the order is kept while maintenance is incomplete");
+        assertEquals(1, countItem(inputBus, in), "the loaded run stays in the machine");
+        assertEquals(1L, store.count(key(in)), "nothing new is taken while stopped");
+        runTile.meta.repairStatus = 6;
+        inputBus.setInventorySlotContents(0, null);
+        outBus.setInventorySlotContents(0, stack(out, 1));
+        engine.tick(Collections.singletonList(runTarget));
+        assertEquals(ProcessingEngine.Status.DONE, engine.status(), engine.message());
+        assertEquals(1L, store.count(key(out)));
+        assertEquals(1L, store.count(key(in)));
+        assertNull(inputBus.getStackInSlot(0));
+    }
+
+    @Test
     void windowSnapshotCarriesTheImpossibleReason() {
         TileEntityProcessingCalculator tile = new TileEntityProcessingCalculator(SccTier.BASIC);
         tile.engine()
@@ -257,17 +338,18 @@ class GregTechMultiProcessingTest {
         assertTrue(engine.start(recipe, 1));
         engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
-        assertNotNull(inputBus.getStackInSlot(inputBus.getCircuitSlot()), "circuit goes to the bus circuit slot");
-        assertEquals(
-            key(circuit),
-            io.github.miguelsilvaporto.sccport.storage.ItemKey.of(inputBus.getStackInSlot(inputBus.getCircuitSlot())));
+        ItemStack ghost = inputBus.getStackInSlot(inputBus.getCircuitSlot());
+        assertNotNull(ghost, "circuit goes to the selectable bus circuit slot");
+        assertEquals(0, ghost.stackSize, "GregTech ghost circuits are zero-size stacks");
+        assertEquals(key(circuit), ItemKey.of(ghost));
         assertEquals(Integer.valueOf(500), Integer.valueOf(inputHatch.fluid.amount), "fluid goes to the input hatch");
         assertEquals(1, countItem(inputBus, ingot));
         assertEquals(1L, store.count(key(ingot)));
-        assertEquals(0L, store.count(key(circuit)), "the circuit is kept in the machine, not stored");
+        assertEquals(1L, store.count(key(circuit)), "the ghost circuit does not take any circuit item from storage");
+        assertEquals(0, countItem(inputBus, circuit), "the ghost circuit is not a real item in normal slots");
         assertEquals(500L, fluids.getAmount(waterKey));
 
-        // The machine consumes the ingredient and water, produces the plate and steam; the circuit stays.
+        // The machine consumes the ingredient and water and produces the plate and steam; the ghost is restored.
         inputBus.setInventorySlotContents(0, null);
         inputHatch.fluid = null;
         outputBus.setInventorySlotContents(0, stack(plate, 1));
@@ -276,10 +358,10 @@ class GregTechMultiProcessingTest {
         assertEquals(ProcessingEngine.Status.DONE, engine.status());
         assertEquals(1L, store.count(key(plate)));
         assertEquals(600L, fluids.getAmount(steamKey));
-        assertEquals(0L, store.count(key(circuit)));
-        assertEquals(
-            key(circuit),
-            io.github.miguelsilvaporto.sccport.storage.ItemKey.of(inputBus.getStackInSlot(inputBus.getCircuitSlot())));
+        assertEquals(1L, store.count(key(circuit)), "storage circuit was neither consumed nor duplicated");
+        assertNull(
+            inputBus.getStackInSlot(inputBus.getCircuitSlot()),
+            "the player's empty ghost selection is restored");
         assertNull(inputBus.getStackInSlot(0));
         assertNull(inputHatch.fluid);
         assertNull(outputBus.getStackInSlot(0));
@@ -292,15 +374,16 @@ class GregTechMultiProcessingTest {
                 .isEmpty());
         assertEquals(12345L, tile.meta.storedEu, "machine energy is not touched by the calculator");
 
-        // A second run keeps using the circuit already in the bus without asking storage for another.
+        // A second run again sets the free ghost circuit without asking storage for anything.
         assertNull(target.refusal(recipe));
         engine.reset();
         assertTrue(engine.start(recipe, 1));
         engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
-        assertEquals(
-            key(circuit),
-            io.github.miguelsilvaporto.sccport.storage.ItemKey.of(inputBus.getStackInSlot(inputBus.getCircuitSlot())));
+        ghost = inputBus.getStackInSlot(inputBus.getCircuitSlot());
+        assertNotNull(ghost);
+        assertEquals(0, ghost.stackSize);
+        assertEquals(key(circuit), ItemKey.of(ghost));
         inputBus.setInventorySlotContents(0, null);
         inputHatch.fluid = null;
         outputBus.setInventorySlotContents(0, stack(plate, 1));
@@ -309,13 +392,14 @@ class GregTechMultiProcessingTest {
         assertEquals(ProcessingEngine.Status.DONE, engine.status());
         assertEquals(2L, store.count(key(plate)));
         assertEquals(1200L, fluids.getAmount(steamKey));
-        assertEquals(
-            key(circuit),
-            io.github.miguelsilvaporto.sccport.storage.ItemKey.of(inputBus.getStackInSlot(inputBus.getCircuitSlot())));
+        assertEquals(1L, store.count(key(circuit)));
+        assertNull(inputBus.getStackInSlot(inputBus.getCircuitSlot()));
         assertEquals(12345L, tile.meta.storedEu);
 
-        // Changing the recipe's circuit takes the old circuit back before inserting the new one.
+        // Changing the recipe circuit changes the free ghost during the run and restores the player's
+        // previous selection afterwards; no circuit item is ever taken from storage.
         Item circuit2 = item("integrated_circuit_2");
+        inputBus.setInventorySlotContents(inputBus.getCircuitSlot(), stack(circuit, 0));
         store.put(circuit2, 1);
         store.put(ingot, 1);
         fluids.put(waterKey, 500);
@@ -324,14 +408,24 @@ class GregTechMultiProcessingTest {
         assertTrue(engine.start(other, 1));
         engine.tick(Collections.singletonList(target));
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status());
-        assertEquals(1L, store.count(key(circuit)), "the old circuit was returned to storage");
-        assertEquals(
-            key(circuit2),
-            io.github.miguelsilvaporto.sccport.storage.ItemKey.of(inputBus.getStackInSlot(inputBus.getCircuitSlot())));
-        assertFalse(
-            store.list()
-                .containsKey(key(circuit2)),
-            "the new circuit was inserted, not duplicated");
+        ghost = inputBus.getStackInSlot(inputBus.getCircuitSlot());
+        assertNotNull(ghost);
+        assertEquals(0, ghost.stackSize);
+        assertEquals(key(circuit2), ItemKey.of(ghost));
+        assertEquals(1L, store.count(key(circuit)), "storage circuit is untouched");
+        assertEquals(1L, store.count(key(circuit2)), "storage circuit is untouched");
+        inputBus.setInventorySlotContents(0, null);
+        inputHatch.fluid = null;
+        outputBus.setInventorySlotContents(0, stack(plate, 1));
+        outputHatch.setTankFluid(steam, 600);
+        engine.tick(Collections.singletonList(target));
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        ghost = inputBus.getStackInSlot(inputBus.getCircuitSlot());
+        assertNotNull(ghost, "previous player ghost selection is restored");
+        assertEquals(0, ghost.stackSize);
+        assertEquals(key(circuit), ItemKey.of(ghost));
+        assertEquals(1L, store.count(key(circuit)));
+        assertEquals(1L, store.count(key(circuit2)));
     }
 
     private static int countItem(FakeBus bus, Item item) {
@@ -379,9 +473,11 @@ class GregTechMultiProcessingTest {
         TaughtRecipe taught = GregTechRecipes.convert(recipe, TYPE, "chemical_reactor");
         assertNotNull(taught);
         assertEquals(2L, taught.consumedPerRun(key(ingot)));
-        assertTrue(
+        assertEquals(key(circuit), taught.circuit());
+        assertFalse(
             taught.toolKeys()
-                .contains(key(circuit)));
+                .contains(key(circuit)),
+            "circuit is stored separately from regular tools");
         assertEquals(
             1,
             taught.fluidIngredients()
@@ -446,7 +542,8 @@ class GregTechMultiProcessingTest {
             roundtrip.fluidIngredients()
                 .get(0)
                 .amount());
-        assertTrue(
+        assertEquals(key(circuit), roundtrip.circuit());
+        assertFalse(
             roundtrip.toolKeys()
                 .contains(key(circuit)));
         assertNotNull(RecipeNbt.readRecipe(RecipeNbt.writeRecipe(taught)));

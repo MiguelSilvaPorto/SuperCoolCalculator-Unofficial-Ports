@@ -362,6 +362,7 @@ public final class AvailableServer {
                     FluidOption.AUTO,
                     stock,
                     machineTools,
+                    machineInfo.selectableCircuitTypes(),
                     craftable,
                     BUDGET_NANOS,
                     token,

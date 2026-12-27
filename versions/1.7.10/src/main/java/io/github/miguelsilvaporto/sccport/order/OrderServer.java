@@ -469,6 +469,9 @@ public final class OrderServer {
                                 source,
                                 liveFluids,
                                 FluidOption.AUTO,
+                                seedStock,
+                                machineTools,
+                                machines.selectableCircuitTypes(),
                                 choices,
                                 search::isCancelled);
                             answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
@@ -483,6 +486,7 @@ public final class OrderServer {
                                 FluidOption.AUTO,
                                 seedStock,
                                 machineTools,
+                                machines.selectableCircuitTypes(),
                                 choices,
                                 search::isCancelled);
                         }
@@ -597,6 +601,7 @@ public final class OrderServer {
                     FluidOption.AUTO,
                     seedStock,
                     machineTools,
+                    machines.selectableCircuitTypes(),
                     pruned.kept);
                 return new OrderTask(planned, pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
             }
@@ -875,6 +880,7 @@ public final class OrderServer {
                         snap.fluids,
                         snap.stock,
                         snap.machines.heldTools(),
+                        snap.machines.selectableCircuitTypes(),
                         pruned.kept);
                     return new TreeTask(treeBytes(tree), pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
                 } catch (Throwable e) {

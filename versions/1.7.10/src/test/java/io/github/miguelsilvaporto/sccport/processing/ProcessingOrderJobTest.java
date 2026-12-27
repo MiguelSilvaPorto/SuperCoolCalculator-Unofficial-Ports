@@ -17,13 +17,16 @@ import java.util.Map;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.oredict.OreDictionary;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.FakeMachine;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
@@ -89,6 +92,23 @@ class ProcessingOrderJobTest {
         public void clearProgress(int x, int y, int z) {
             clearCalls++;
             working = false;
+        }
+    }
+
+    private static final class ReusableScrewdriver extends Item {
+
+        ReusableScrewdriver() {
+            setMaxStackSize(1);
+        }
+
+        @Override
+        public boolean hasContainerItem(ItemStack stack) {
+            return true;
+        }
+
+        @Override
+        public ItemStack getContainerItem(ItemStack stack) {
+            return stack.copy();
         }
     }
 
@@ -375,6 +395,75 @@ class ProcessingOrderJobTest {
         assertEquals(0L, host.storage.count(key(log)));
         assertEquals(0L, host.storage.count(key(ingot)));
         assertEquals(0L, host.storage.count(key(plank)));
+    }
+
+    @Test
+    void realCircuitConvertedFromAnyProgrammedCircuitIsKeptAndComesBack() {
+        Item ingot = item("circuit_order_ingot");
+        Item plate = item("circuit_order_plate");
+        Item circuit = item("programmed_circuit");
+        Item screwdriver = new ReusableScrewdriver();
+        TaughtRecipe machineRecipe = new TaughtRecipe(
+            "real-circuit-order",
+            "test:circuit_machine",
+            key(plate),
+            1,
+            Collections.singletonList(new RecipeIngredient(key(ingot), 1, false)),
+            null,
+            null,
+            null,
+            false,
+            key(circuit, 4),
+            null,
+            -1,
+            -1);
+        final CraftRecipe conversion = CraftRecipe.of(
+            stack(circuit, 1, 4),
+            Arrays.asList(
+                Ingredient.of(stack(circuit, 1, OreDictionary.WILDCARD_VALUE)),
+                Ingredient.of(stack(screwdriver, 1))));
+        RecipeSource table = new RecipeSource() {
+
+            @Override
+            public java.util.List<CraftRecipe> recipesFor(ItemKey output) {
+                if (key(circuit, 4).equals(output)) {
+                    return Collections.singletonList(conversion);
+                }
+                return Collections.emptyList();
+            }
+        };
+        MachineRecipeSource source = new MachineRecipeSource(table, Collections.singletonList(machineRecipe));
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 1L);
+        stock.put(key(circuit, 1), 1L);
+        stock.put(ItemKey.of(stack(screwdriver, 1)), 1L);
+        CraftPlan plan = CraftPlanner.plan(stack(plate, 1), 1, stock, source, FluidStore.empty(), FluidOption.AUTO);
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        assertEquals(
+            2,
+            plan.getSteps()
+                .size());
+
+        FakeHost host = new FakeHost();
+        host.storage.put(ingot, 1);
+        host.storage.put(stack(circuit, 1, 1));
+        host.storage.put(stack(screwdriver, 1));
+        FakeMachine machine = new FakeMachine("m1", "test:circuit_machine").attach(machineRecipe, 2);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+        ProcessingOrderJob job = ProcessingOrderJob.create(7L, 10, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        advance(host, machine, job, 60);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), "message=" + job.message());
+        assertEquals(1L, host.storage.count(key(plate)));
+        assertEquals(1L, host.storage.count(key(circuit, 4)), "the wanted circuit comes back to storage");
+        assertEquals(0L, host.storage.count(key(circuit, 1)), "the old circuit became the wanted one");
+        assertEquals(1L, host.storage.count(ItemKey.of(stack(screwdriver, 1))), "the table tool is kept");
+        assertEquals(0L, host.storage.count(key(ingot)));
+        assertTrue(machine.tools.isEmpty(), "the real circuit was taken out of the machine");
+        assertTrue(
+            job.stock()
+                .isEmpty());
     }
 
     @Test

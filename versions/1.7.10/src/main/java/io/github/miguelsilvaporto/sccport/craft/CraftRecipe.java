@@ -28,28 +28,97 @@ public final class CraftRecipe {
     private final Map<FluidKey, Long> fluidInputs;
     private final Map<FluidKey, Long> fluidOutputs;
     private final String id;
+    private final ItemStack circuit;
+    private final ItemStack specialItem;
+    private final boolean circuitFree;
+    private final int gtEut;
+    private final int gtDuration;
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients) {
-        this(output, ingredients, null, null, null, null, null, null);
+        this(output, ingredients, null, null, null, null, null, null, null, null, false, -1, -1);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers) {
-        this(output, ingredients, storedLeftovers, null, null, null, null, null);
+        this(output, ingredients, storedLeftovers, null, null, null, null, null, null, null, false, -1, -1);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs) {
-        this(output, ingredients, storedLeftovers, machineType, tools, fluidInputs, null, null);
+        this(
+            output,
+            ingredients,
+            storedLeftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            null,
+            null,
+            null,
+            null,
+            false,
+            -1,
+            -1);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs) {
-        this(output, ingredients, storedLeftovers, machineType, tools, fluidInputs, fluidOutputs, null);
+        this(
+            output,
+            ingredients,
+            storedLeftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            null,
+            null,
+            null,
+            false,
+            -1,
+            -1);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
         String explicitId) {
+        this(
+            output,
+            ingredients,
+            storedLeftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            explicitId,
+            null,
+            null,
+            false,
+            -1,
+            -1);
+    }
+
+    private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        ItemStack circuit, ItemStack specialItem, boolean circuitFree, int gtEut, int gtDuration) {
+        this(
+            output,
+            ingredients,
+            storedLeftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            null,
+            circuit,
+            specialItem,
+            circuitFree,
+            gtEut,
+            gtDuration);
+    }
+
+    private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        String explicitId, ItemStack circuit, ItemStack specialItem, boolean circuitFree, int gtEut, int gtDuration) {
         if (!ToolLogic.isValid(output)) {
             throw new IllegalArgumentException("recipe output must be a non-empty item stack");
         }
@@ -109,6 +178,11 @@ public final class CraftRecipe {
             }
         }
         this.fluidOutputs = Collections.unmodifiableMap(fluidOutputCopy);
+        this.circuit = circuit == null ? null : circuit.copy();
+        this.specialItem = specialItem == null ? null : specialItem.copy();
+        this.circuitFree = circuitFree;
+        this.gtEut = gtEut;
+        this.gtDuration = gtDuration;
         this.machineType = machineType == null || machineType.trim()
             .isEmpty() ? null : machineType.trim();
         if (storedLeftovers == null) {
@@ -173,6 +247,43 @@ public final class CraftRecipe {
             id);
     }
 
+    static CraftRecipe restoreMachine(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        ItemStack circuit, ItemStack specialItem, boolean circuitFree, int gtEut, int gtDuration) {
+        return new CraftRecipe(
+            output,
+            ingredients,
+            leftovers == null ? Collections.<ItemStack>emptyList() : leftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            circuit,
+            specialItem,
+            circuitFree,
+            gtEut,
+            gtDuration);
+    }
+
+    static CraftRecipe restoreMachine(ItemStack output, List<Ingredient> ingredients, List<ItemStack> leftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        String explicitId, ItemStack circuit, ItemStack specialItem, boolean circuitFree, int gtEut, int gtDuration) {
+        return new CraftRecipe(
+            output,
+            ingredients,
+            leftovers == null ? Collections.<ItemStack>emptyList() : leftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            explicitId,
+            circuit,
+            specialItem,
+            circuitFree,
+            gtEut,
+            gtDuration);
+    }
+
     public static CraftRecipe of(ItemStack output, Ingredient... ingredients) {
         return new CraftRecipe(output, Arrays.asList(ingredients));
     }
@@ -201,11 +312,30 @@ public final class CraftRecipe {
     /** Machine recipe with consumed fluid inputs and expected fluid outputs. */
     public static CraftRecipe machine(ItemStack output, String machineType, List<Ingredient> tools,
         List<Ingredient> ingredients, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs) {
+        return machine(output, machineType, tools, ingredients, fluidInputs, fluidOutputs, null, null, false, -1, -1);
+    }
+
+    /** Machine recipe carrying the GregTech circuit, special slot item and recipe metadata. */
+    public static CraftRecipe machine(ItemStack output, String machineType, List<Ingredient> tools,
+        List<Ingredient> ingredients, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        ItemStack circuit, ItemStack specialItem, boolean circuitFree, int gtEut, int gtDuration) {
         if (machineType == null || machineType.trim()
             .isEmpty()) {
             throw new IllegalArgumentException("machine type");
         }
-        return new CraftRecipe(output, ingredients, null, machineType, tools, fluidInputs, fluidOutputs);
+        return new CraftRecipe(
+            output,
+            ingredients,
+            null,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            circuit,
+            specialItem,
+            circuitFree,
+            gtEut,
+            gtDuration);
     }
 
     private static List<ItemStack> findLeftovers(List<Ingredient> ingredients) {
@@ -291,6 +421,31 @@ public final class CraftRecipe {
     /** Tools kept by the machine: required once, never consumed, not counted as ingredients. */
     public List<Ingredient> getTools() {
         return tools;
+    }
+
+    /** GregTech recipe circuit as a real item stack, or null when the recipe needs none. */
+    public ItemStack getCircuit() {
+        return circuit == null ? null : circuit.copy();
+    }
+
+    /** True when a selectable GregTech circuit slot can set this circuit for free. */
+    public boolean isCircuitFree() {
+        return circuitFree;
+    }
+
+    /** Special-slot item (mould, lens, ...), or null. */
+    public ItemStack getSpecialItem() {
+        return specialItem == null ? null : specialItem.copy();
+    }
+
+    /** GregTech recipe EU/t, or -1 when not known. */
+    public int getGtEut() {
+        return gtEut;
+    }
+
+    /** GregTech recipe duration, or -1 when not known. */
+    public int getGtDuration() {
+        return gtDuration;
     }
 
     /** True when one of the consumed ingredients is the output item itself (rule 7). */

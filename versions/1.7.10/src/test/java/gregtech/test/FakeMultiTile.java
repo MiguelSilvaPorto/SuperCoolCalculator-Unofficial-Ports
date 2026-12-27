@@ -68,17 +68,27 @@ public class FakeMultiTile extends TileEntity {
         }
     }
 
-    public static final class FakeBus extends InventoryBasic {
+    public static class FakeBus extends InventoryBasic {
 
         private final int normalSlots;
+        private final boolean selectableCircuit;
 
         public FakeBus(int normalSlots) {
+            this(normalSlots, true);
+        }
+
+        public FakeBus(int normalSlots, boolean selectableCircuit) {
             super("fake_bus", false, normalSlots + 1);
             this.normalSlots = normalSlots;
+            this.selectableCircuit = selectableCircuit;
         }
 
         public int getCircuitSlot() {
             return normalSlots;
+        }
+
+        public boolean allowSelectCircuit() {
+            return selectableCircuit;
         }
 
         public int normalSlots() {

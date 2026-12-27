@@ -172,6 +172,26 @@ public final class AvailabilityChecker {
             option,
             seedStock,
             machineTools,
+            Collections.<String>emptySet(),
+            craftableKeys,
+            budgetNanos,
+            cancel,
+            resolved.passCache());
+    }
+
+    /** Same pass with the network's free ghost-circuit machine types. */
+    public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
+        FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes,
+        Set<ItemKey> craftableKeys, long budgetNanos, CancelCheck cancel) {
+        AvailabilityRecipes resolved = graph == null ? AvailabilityRecipes.of(AvailabilityIndex.empty()) : graph;
+        return compute(
+            resolved,
+            stock,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
             craftableKeys,
             budgetNanos,
             cancel,
@@ -186,6 +206,24 @@ public final class AvailabilityChecker {
     public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
         FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<ItemKey> craftableKeys,
         long budgetNanos, CancelCheck cancel, Cache cache) {
+        return compute(
+            graph,
+            stock,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            Collections.<String>emptySet(),
+            craftableKeys,
+            budgetNanos,
+            cancel,
+            cache);
+    }
+
+    /** Same cached pass with the network's free ghost-circuit machine types. */
+    public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
+        FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes,
+        Set<ItemKey> craftableKeys, long budgetNanos, CancelCheck cancel, Cache cache) {
         long started = System.nanoTime();
         long deadline = deadline(started, budgetNanos);
         AvailabilityRecipes recipes = graph == null ? AvailabilityRecipes.of(AvailabilityIndex.empty()) : graph;
@@ -195,7 +233,8 @@ public final class AvailabilityChecker {
             fluids == null ? FluidStore.empty() : fluids,
             option == null ? FluidOption.AUTO : option,
             seedStock,
-            machineTools);
+            machineTools,
+            freeCircuitTypes);
         Set<ItemKey> allowed = craftableKeys == null ? Collections.<ItemKey>emptySet() : craftableKeys;
         Cheap cheap = cheapClosure(ctx, deadline, cancel);
         long cheapDone = System.nanoTime();
@@ -222,8 +261,14 @@ public final class AvailabilityChecker {
                 && !Thread.currentThread()
                     .isInterrupted()
                 && (deadline == 0L || System.nanoTime() <= deadline)) {
-                cachedVerdicts = cache
-                    .prepare(recipes, ctx.option, ctx.baseStock, ctx.seedStock, ctx.machineTools, ctx.fluids);
+                cachedVerdicts = cache.prepare(
+                    recipes,
+                    ctx.option,
+                    ctx.baseStock,
+                    ctx.seedStock,
+                    ctx.machineTools,
+                    ctx.freeCircuitTypes,
+                    ctx.fluids);
             }
             for (ItemKey key : cheap.reachable) {
                 if (!allowed.contains(key)) {
@@ -349,6 +394,23 @@ public final class AvailabilityChecker {
             option,
             seedStock,
             machineTools,
+            Collections.<String>emptySet());
+    }
+
+    /** Direct check with the network's free ghost-circuit machine types. */
+    public static Verdict canMake(AvailabilityRecipes graph, ItemStack target, long amount, Map<ItemKey, Long> stock,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes) {
+        return canMake(
+            graph,
+            target,
+            amount,
+            stock,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
             CraftPlanner.MAX_VISITED_NODES,
             0L,
             null);
@@ -357,6 +419,25 @@ public final class AvailabilityChecker {
     public static Verdict canMake(AvailabilityRecipes graph, ItemStack target, long amount, Map<ItemKey, Long> stock,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, long visitLimit,
         long deadlineNanos, CancelCheck cancel) {
+        return canMake(
+            graph,
+            target,
+            amount,
+            stock,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            Collections.<String>emptySet(),
+            visitLimit,
+            deadlineNanos,
+            cancel);
+    }
+
+    /** Direct check with the network's free ghost-circuit machine types and search limits. */
+    public static Verdict canMake(AvailabilityRecipes graph, ItemStack target, long amount, Map<ItemKey, Long> stock,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, long visitLimit, long deadlineNanos, CancelCheck cancel) {
         if (!ToolLogic.isValid(target)) {
             throw new IllegalArgumentException("target must be a non-empty item stack");
         }
@@ -373,7 +454,8 @@ public final class AvailabilityChecker {
             fluids == null ? FluidStore.empty() : fluids,
             option == null ? FluidOption.AUTO : option,
             seedStock,
-            machineTools);
+            machineTools,
+            freeCircuitTypes);
         Search search = new Search(
             ctx,
             deadlineNanos,
@@ -475,6 +557,7 @@ public final class AvailabilityChecker {
                 Collections.<ItemKey>emptyList(),
                 seedFor(ctx, relevant),
                 toolsFor(ctx, relevant),
+                ctx.freeCircuitTypes,
                 cancellation);
             if (plan.isLimitReached()) {
                 return PlannerAnswer.LIMIT;
@@ -564,7 +647,11 @@ public final class AvailabilityChecker {
             visitRelevantSlot(ctx, node.slots.get(i), false, queue, seenKeys, seenRecipes, items);
         }
         for (int i = 0; i < node.toolSlots.size(); i++) {
-            visitRelevantSlot(ctx, node.toolSlots.get(i), true, queue, seenKeys, seenRecipes, items);
+            AvailabilityIndex.Slot toolSlot = node.toolSlots.get(i);
+            if (toolSlot.circuit && ctx.isFreeCircuit(node)) {
+                continue;
+            }
+            visitRelevantSlot(ctx, toolSlot, true, queue, seenKeys, seenRecipes, items);
         }
     }
 
@@ -663,6 +750,7 @@ public final class AvailabilityChecker {
         private Map<ItemKey, Long> stock = Collections.emptyMap();
         private Map<ItemKey, Long> seedStock = Collections.emptyMap();
         private Set<ItemKey> machineTools = Collections.emptySet();
+        private Set<String> freeCircuitTypes = Collections.emptySet();
         private List<FluidKey> fluidKeys = Collections.emptyList();
         private long[] fluidAmounts = new long[0];
         private Map<ItemKey, Boolean> verdicts = new ConcurrentHashMap<ItemKey, Boolean>();
@@ -670,11 +758,25 @@ public final class AvailabilityChecker {
         synchronized Map<ItemKey, Boolean> prepare(AvailabilityRecipes recipes, FluidOption passOption,
             Map<ItemKey, Long> passStock, Map<ItemKey, Long> passSeedStock, Set<ItemKey> passMachineTools,
             FluidStore fluids) {
+            return prepare(
+                recipes,
+                passOption,
+                passStock,
+                passSeedStock,
+                passMachineTools,
+                Collections.<String>emptySet(),
+                fluids);
+        }
+
+        synchronized Map<ItemKey, Boolean> prepare(AvailabilityRecipes recipes, FluidOption passOption,
+            Map<ItemKey, Long> passStock, Map<ItemKey, Long> passSeedStock, Set<ItemKey> passMachineTools,
+            Set<String> passFreeCircuitTypes, FluidStore fluids) {
             List<FluidKey> keys = recipes.fluidKeys();
             boolean same = parts.equals(recipes.parts()) && option == passOption
                 && stock.equals(passStock)
                 && seedStock.equals(passSeedStock)
                 && machineTools.equals(passMachineTools)
+                && freeCircuitTypes.equals(passFreeCircuitTypes)
                 && fluidKeys.equals(keys)
                 && fluidAmounts.length == keys.size();
             if (same) {
@@ -693,6 +795,7 @@ public final class AvailabilityChecker {
             stock = new LinkedHashMap<ItemKey, Long>(passStock);
             seedStock = new LinkedHashMap<ItemKey, Long>(passSeedStock);
             machineTools = new LinkedHashSet<ItemKey>(passMachineTools);
+            freeCircuitTypes = new LinkedHashSet<String>(passFreeCircuitTypes);
             fluidKeys = new ArrayList<FluidKey>(keys);
             fluidAmounts = new long[keys.size()];
             for (int i = 0; i < keys.size(); i++) {
@@ -803,6 +906,12 @@ public final class AvailabilityChecker {
             this.satisfied = new boolean[node.slots.size() + node.toolSlots.size()];
             this.remaining = node.closureSlots;
             this.fluidsReady = fluidsReady;
+            if (node.circuitSlot != null && ctx.isFreeCircuit(node)) {
+                satisfied[node.circuitSlot.index] = true;
+                if (remaining > 0) {
+                    remaining--;
+                }
+            }
             if (ctx.option != FluidOption.CONTAINER_ONLY) {
                 for (int i = 0; i < node.slots.size(); i++) {
                     if (!guard.tick()) {
@@ -875,7 +984,7 @@ public final class AvailabilityChecker {
                             || seedStockCount(ctx, node.output) >= node.selfPerRun)) {
                             fireCheap(ctx, node, reachable, queue, fires(fired, node));
                         }
-                    } else if (node.hasFluidContainer) {
+                    } else if (node.hasFluidContainer || ctx.isFreeCircuit(node)) {
                         ClosureRun run = new ClosureRun(node, fluidsReady(node, ctx.fluids), ctx, guard);
                         if (guard.stopped()) {
                             break;
@@ -991,12 +1100,18 @@ public final class AvailabilityChecker {
         final FluidOption option;
         final Map<ItemKey, Long> seedStock;
         final Set<ItemKey> machineTools;
+        final Set<String> freeCircuitTypes;
         final Map<ItemKey, Optional<ItemKey>> containerCache = new HashMap<ItemKey, Optional<ItemKey>>();
         final Map<ItemKey, Boolean> toolStackCache = new HashMap<ItemKey, Boolean>();
         final Map<ItemKey, Map<ToolKind, Long>> remainingUsesCache = new HashMap<ItemKey, Map<ToolKind, Long>>();
 
         RunContext(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids, FluidOption option,
             Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools) {
+            this(graph, stock, fluids, option, seedStock, machineTools, Collections.<String>emptySet());
+        }
+
+        RunContext(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids, FluidOption option,
+            Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes) {
             this.graph = graph;
             Map<ItemKey, Long> stockCopy = new LinkedHashMap<ItemKey, Long>();
             if (stock != null) {
@@ -1057,6 +1172,26 @@ public final class AvailabilityChecker {
                 }
             }
             this.machineTools = Collections.unmodifiableSet(tools);
+            Set<String> freeCircuits = new LinkedHashSet<String>();
+            if (freeCircuitTypes != null) {
+                for (String type : freeCircuitTypes) {
+                    if (type != null && !type.isEmpty()) {
+                        freeCircuits.add(type);
+                    }
+                }
+            }
+            this.freeCircuitTypes = Collections.unmodifiableSet(freeCircuits);
+        }
+
+        boolean isFreeCircuit(RecipeNode node) {
+            if (node == null || node.circuitSlot == null
+                || node.recipe == null
+                || !node.recipe.isMachineRecipe()
+                || !node.recipe.isCircuitFree()) {
+                return false;
+            }
+            String type = node.recipe.getMachineType();
+            return type != null && freeCircuitTypes.contains(type);
         }
 
         long baseStockCount(ItemKey key) {
@@ -1354,6 +1489,9 @@ public final class AvailabilityChecker {
                         if (!failed) {
                             for (int t = 0; t < node.toolSlots.size(); t++) {
                                 AvailabilityIndex.Slot toolSlot = node.toolSlots.get(t);
+                                if (toolSlot.circuit && ctx.isFreeCircuit(node)) {
+                                    continue;
+                                }
                                 if (toolAvailable(trial, toolSlot)) {
                                     continue;
                                 }
@@ -1834,6 +1972,9 @@ public final class AvailabilityChecker {
         private ItemKey representativeToolKey(AvailabilityIndex.Slot toolSlot) {
             if (toolSlot == null) {
                 return null;
+            }
+            if (toolSlot.circuit) {
+                return toolSlot.templates.isEmpty() ? null : ItemKey.of(toolSlot.templates.get(0).stack);
             }
             for (int i = 0; i < toolSlot.templates.size(); i++) {
                 AvailabilityIndex.StackInfo template = toolSlot.templates.get(i);

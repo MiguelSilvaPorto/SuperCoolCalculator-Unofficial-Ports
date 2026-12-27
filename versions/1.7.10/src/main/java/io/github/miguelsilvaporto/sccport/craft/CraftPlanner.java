@@ -49,6 +49,7 @@ public final class CraftPlanner {
     private final List<ItemKey> preferred;
     private final Map<ItemKey, Long> seedStock;
     private final Set<ItemKey> machineTools;
+    private final Set<String> freeCircuitMachineTypes;
     private final RecipeChoices choices;
     private final BooleanSupplier cancelled;
     private final Map<ItemKey, List<CraftRecipe>> recipeCache = new HashMap<ItemKey, List<CraftRecipe>>();
@@ -67,13 +68,15 @@ public final class CraftPlanner {
     private long visitLimit = MAX_VISITED_NODES;
 
     private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred,
-        Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, RecipeChoices choices, BooleanSupplier cancelled) {
+        Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitMachineTypes,
+        RecipeChoices choices, BooleanSupplier cancelled) {
         this.source = source;
         this.fluidStore = fluidStore;
         this.fluidOption = fluidOption;
         this.preferred = preferred;
         this.seedStock = seedStock;
         this.machineTools = machineTools;
+        this.freeCircuitMachineTypes = freeCircuitMachineTypes;
         this.choices = choices == null ? RecipeChoices.NONE : choices;
         this.cancelled = cancelled;
     }
@@ -119,6 +122,29 @@ public final class CraftPlanner {
             preferredItems,
             seedStock,
             machineTools,
+            Collections.<String>emptySet(),
+            RecipeChoices.NONE,
+            null);
+    }
+
+    /**
+     * Plans with machines that can provide a free ghost circuit; those machine types do not need
+     * the programmed circuit item in stock.
+     */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
             RecipeChoices.NONE,
             null);
     }
@@ -141,6 +167,7 @@ public final class CraftPlanner {
             preferredItems,
             seedStock,
             machineTools,
+            Collections.<String>emptySet(),
             recipeChoices,
             null);
     }
@@ -159,6 +186,7 @@ public final class CraftPlanner {
             preferredItems,
             seedStock,
             machineTools,
+            Collections.<String>emptySet(),
             RecipeChoices.NONE,
             cancellation);
     }
@@ -167,6 +195,64 @@ public final class CraftPlanner {
     public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
         FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
         Set<ItemKey> machineTools, RecipeChoices recipeChoices, BooleanSupplier cancellation) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            Collections.<String>emptySet(),
+            recipeChoices,
+            cancellation);
+    }
+
+    /** Plans with free ghost-circuit machine types and fixed player choices. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            recipeChoices,
+            null);
+    }
+
+    /** Plans with free ghost-circuit machine types and a cancellation check. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, BooleanSupplier cancellation) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            RecipeChoices.NONE,
+            cancellation);
+    }
+
+    /** Full planning with free ghost-circuit machine types, fixed choices and cancellation. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices,
+        BooleanSupplier cancellation) {
         if (!ToolLogic.isValid(target)) {
             throw new IllegalArgumentException("target must be a non-empty item stack");
         }
@@ -219,6 +305,14 @@ public final class CraftPlanner {
                 }
             }
         }
+        Set<String> freeCircuits = new LinkedHashSet<String>();
+        if (freeCircuitTypes != null) {
+            for (String type : freeCircuitTypes) {
+                if (type != null && !type.isEmpty()) {
+                    freeCircuits.add(type);
+                }
+            }
+        }
         CraftPlanner planner = new CraftPlanner(
             source,
             fluidStore == null ? FluidStore.empty() : fluidStore,
@@ -226,6 +320,7 @@ public final class CraftPlanner {
             Collections.unmodifiableList(preferred),
             Collections.unmodifiableMap(seeds),
             Collections.unmodifiableSet(heldTools),
+            Collections.unmodifiableSet(freeCircuits),
             recipeChoices,
             cancellation);
         return planner.run(targetKey, amount, stock);
@@ -397,11 +492,12 @@ public final class CraftPlanner {
             }
             for (CraftRecipe recipe : recipes) {
                 checkCancelled();
+                boolean freeCircuitMachine = recipe != null && recipe.isMachineRecipe() && isFreeCircuit(recipe);
                 if (recipe == null || !key.equals(recipe.getOutputKey())
                     || recipe.getOutputCount() <= 0
-                    || recipe.isMachineRecipe()
-                    || !recipe.getTools()
-                        .isEmpty()
+                    || recipe.isMachineRecipe() && !freeCircuitMachine
+                    || recipe.getSpecialItem() != null
+                    || hasRequiredTools(recipe)
                     || !recipe.getFluidInputs()
                         .isEmpty()
                     || !recipe.getFluidOutputs()
@@ -833,6 +929,41 @@ public final class CraftPlanner {
         }
     }
 
+    /**
+     * True when the machine of this recipe selects the recipe circuit in its ghost slot, so the
+     * circuit is neither an ingredient, a missing item nor something to craft. A non-ghostable
+     * circuit (such as a bio circuit) still needs a real item, and a machine type without a
+     * selectable circuit slot needs the real item too.
+     */
+    private boolean isFreeCircuit(CraftRecipe recipe) {
+        if (recipe == null || !recipe.isMachineRecipe()) {
+            return false;
+        }
+        ItemStack circuit = recipe.getCircuit();
+        if (circuit == null || !recipe.isCircuitFree()) {
+            return false;
+        }
+        String type = recipe.getMachineType();
+        return type != null && freeCircuitMachineTypes.contains(type);
+    }
+
+    /** True when a machine recipe has a tool other than the free ghost circuit itself. */
+    private boolean hasRequiredTools(CraftRecipe recipe) {
+        if (recipe == null || recipe.getTools()
+            .isEmpty()) {
+            return false;
+        }
+        boolean freeCircuit = isFreeCircuit(recipe);
+        ItemStack circuit = freeCircuit ? recipe.getCircuit() : null;
+        for (Ingredient tool : recipe.getTools()) {
+            if (freeCircuit && circuit != null && tool.matches(circuit)) {
+                continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
     private Outcome ensureAvailable(State state, ItemKey key, long needed, int depth) {
         checkCancelled();
         if (needed <= 0L) {
@@ -902,7 +1033,7 @@ public final class CraftPlanner {
                 long selfPerRun = machine && recipe.isSelfConsuming() ? recipe.selfConsumedPerRun() : 0L;
                 long netGain = (long) outCount - selfPerRun;
                 if (selfPerRun > 0L && netGain <= 0L) {
-                    continue;
+                    continue; // rule 7: a machine recipe with no net gain is never used
                 }
                 attempted = true;
                 if (state.steps.size() >= MAX_STEPS) {
@@ -930,7 +1061,17 @@ public final class CraftPlanner {
                         }
                     }
                     if (!failed) {
-                        for (Ingredient tool : recipe.getTools()) {
+                        int toolCount = recipe.getTools()
+                            .size();
+                        boolean needsCircuit = machine && recipe.getCircuit() != null && !isFreeCircuit(recipe);
+                        int totalTools = toolCount + (needsCircuit ? 1 : 0);
+                        boolean freeCircuit = isFreeCircuit(recipe);
+                        for (int ti = 0; ti < totalTools; ti++) {
+                            Ingredient tool = ti < toolCount ? recipe.getTools()
+                                .get(ti) : Ingredient.of(recipe.getCircuit());
+                            if (freeCircuit && tool.matches(recipe.getCircuit())) {
+                                continue;
+                            }
                             RecipeChoices.IngredientChoice fixedTool = fixedIngredientChoice(tool);
                             if (fixedTool != null && fixedTool.isItem()
                                 && !ingredientAccepts(tool, fixedTool.getItem())) {

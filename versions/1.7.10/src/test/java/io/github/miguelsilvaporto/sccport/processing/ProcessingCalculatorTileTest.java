@@ -105,7 +105,7 @@ class ProcessingCalculatorTileTest {
         assertEquals(1, settings.batchMultiplier());
         assertTrue(settings.autoPull());
         assertFalse(settings.autoDrain());
-        assertEquals(ProcessingSettings.LockMode.OFF, settings.lockMode());
+        assertEquals(ProcessingSettings.LockMode.RESULT, settings.lockMode());
         assertEquals(8, settings.fuelKeep());
         assertEquals(1000, settings.fuelFluidKeep());
 
@@ -327,6 +327,21 @@ class ProcessingCalculatorTileTest {
                 .autoPull(),
             "auto pull toggles back on");
 
+        assertTrue(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0).applyTo(tile));
+        assertEquals(
+            ProcessingSettings.LockMode.EMPTY,
+            tile.settings()
+                .lockMode());
+        assertTrue(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0).applyTo(tile));
+        assertEquals(
+            ProcessingSettings.LockMode.REDSTONE,
+            tile.settings()
+                .lockMode());
+        assertTrue(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0).applyTo(tile));
+        assertEquals(
+            ProcessingSettings.LockMode.OFF,
+            tile.settings()
+                .lockMode());
         assertTrue(new ProcessingActionMessage(0, 0, 0, ProcessingActionMessage.CYCLE_LOCK, 0, 0, 0).applyTo(tile));
         assertEquals(
             ProcessingSettings.LockMode.RESULT,
