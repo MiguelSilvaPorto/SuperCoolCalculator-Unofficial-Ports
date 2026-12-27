@@ -588,7 +588,7 @@ scc.guide.power.cmd5=/scc powerFactor 0-10000 - conta de custos contínuos do Co
 # Receitas e NEI
 scc.guide.recipes.intro=A maioria dos blocos e itens do SCC tem receita de mesa ou da Forja Estelar no NEI. As imagens de item neste manual abrem as mesmas páginas de receita e uso do NEI.
 scc.guide.recipes.intro2=Use as teclas de receita e uso do NEI (padrão R e U) num item do SCC.
-scc.guide.recipes.intro3=As receitas se adaptam aos addons instalados; ingredientes de mods opcionais usam substitutos onde a porta define um.
+scc.guide.recipes.intro3=As receitas se adaptam aos addons instalados; ingredientes de mods opcionais usam substitutos quando existe um.
 scc.guide.recipes.nei=Abrindo o NEI pelo manual
 scc.guide.recipes.nei1=Clique numa imagem de item no manual para abrir a receita no NEI; clique direito abre os usos.
 scc.guide.recipes.nei2=Clicar num link de capítulo pula para ele; imagens de item abrem o NEI em vez disso.
