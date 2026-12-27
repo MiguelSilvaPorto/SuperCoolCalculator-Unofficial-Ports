@@ -297,6 +297,8 @@ public final class MonitorDraw {
         try {
             GL11.glTranslatef(centerX - 8.0F * scale, centerY - 8.0F * scale, lift);
             GL11.glScalef(scale, scale, scale * depth);
+            // The face is painted without textures; the item needs them again.
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
