@@ -9,6 +9,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.SidedProxy;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageHub;
@@ -24,6 +26,11 @@ public class SccPort {
 
     public static BlockStorageHub storageHub;
     public static CreativeTabs tabStorage;
+
+    @SidedProxy(
+        clientSide = "io.github.miguelsilvaporto.sccport.client.ClientProxy",
+        serverSide = "io.github.miguelsilvaporto.sccport.CommonProxy")
+    public static CommonProxy proxy;
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
@@ -43,5 +50,12 @@ public class SccPort {
 
         GameRegistry
             .addRecipe(new ItemStack(storageHub), "###", "#C#", "###", '#', Blocks.cobblestone, 'C', Blocks.chest);
+
+        proxy.preInit(event);
+    }
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        proxy.init(event);
     }
 }
