@@ -12,14 +12,18 @@ import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraftforge.common.util.ForgeDirection;
 
+import cofh.api.energy.IEnergyReceiver;
+import cpw.mods.fml.common.Optional;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
  * Tile entity wrapper of the Star Quarry. Loading never reads the world; the engine works only
  * through {@link QuarryWorld}, which answers from loaded chunks without asking for new ones.
  */
-public class TileEntityStarQuarry extends TileEntity implements IInventory, ISidedInventory {
+@Optional.Interface(iface = "cofh.api.energy.IEnergyReceiver", modid = "CoFHAPI|energy", striprefs = true)
+public class TileEntityStarQuarry extends TileEntity implements IInventory, ISidedInventory, IEnergyReceiver {
 
     public static final String INVENTORY_NAME = "container.scc_sky.quarry";
 
@@ -253,5 +257,35 @@ public class TileEntityStarQuarry extends TileEntity implements IInventory, ISid
     @Override
     public double getMaxRenderDistanceSquared() {
         return 256.0D * 256.0D * 4.0D;
+    }
+
+    // ------------------------------------------------------------------ energy straight from a cable, 1 RF = 1 FE
+
+    @Override
+    public int receiveEnergy(ForgeDirection from, int maxReceive, boolean simulate) {
+        if (worldObj != null && worldObj.isRemote) {
+            return 0;
+        }
+        int accepted = Math.min(Math.max(0, maxReceive), Math.max(0, engine.capacity() - engine.energy()));
+        if (!simulate && accepted > 0) {
+            engine.receiveEnergy(accepted);
+            markDirty();
+        }
+        return accepted;
+    }
+
+    @Override
+    public int getEnergyStored(ForgeDirection from) {
+        return engine.energy();
+    }
+
+    @Override
+    public int getMaxEnergyStored(ForgeDirection from) {
+        return engine.capacity();
+    }
+
+    @Override
+    public boolean canConnectEnergy(ForgeDirection from) {
+        return true;
     }
 }

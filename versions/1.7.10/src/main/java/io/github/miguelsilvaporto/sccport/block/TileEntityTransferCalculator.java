@@ -24,6 +24,8 @@ import net.minecraft.tileentity.TileEntityChest;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.IFluidHandler;
 
+import cofh.api.energy.IEnergyReceiver;
+import cpw.mods.fml.common.Optional;
 import io.github.miguelsilvaporto.sccport.fluid.FluidSide;
 import io.github.miguelsilvaporto.sccport.fluid.ForgeFluidSide;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
@@ -49,7 +51,8 @@ import io.github.miguelsilvaporto.sccport.transfer.TransferWorker;
  * movement runs on the server through {@link TransferWorker} and the pure {@code TransferEngine},
  * and never loads a chunk.
  */
-public class TileEntityTransferCalculator extends TileEntity implements TransferWorker.Host {
+@Optional.Interface(iface = "cofh.api.energy.IEnergyReceiver", modid = "CoFHAPI|energy", striprefs = true)
+public class TileEntityTransferCalculator extends TileEntity implements TransferWorker.Host, IEnergyReceiver {
 
     private static final int[][] HORIZONTAL = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
 

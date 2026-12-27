@@ -18,6 +18,8 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import cofh.api.energy.IEnergyReceiver;
+import cpw.mods.fml.common.Optional;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -29,7 +31,8 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkView;
  * window. Adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * {@code CalculatorControllerBlockEntity} and {@code NetworkUpgrade}.
  */
-public class TileEntityCalculatorController extends TileEntity {
+@Optional.Interface(iface = "cofh.api.energy.IEnergyReceiver", modid = "CoFHAPI|energy", striprefs = true)
+public class TileEntityCalculatorController extends TileEntity implements IEnergyReceiver {
 
     public static final int BILL_EVERY = 20;
     public static final long RESULT_TICKS = 12000L;
@@ -1126,5 +1129,22 @@ public class TileEntityCalculatorController extends TileEntity {
 
     public World world() {
         return worldObj;
+    }
+
+    // Cables and generators of other mods only talk to a block that declares the CoFH interface.
+
+    @Override
+    public int receiveEnergy(ForgeDirection from, int maxReceive, boolean simulate) {
+        return receiveEnergy(maxReceive, simulate);
+    }
+
+    @Override
+    public int getEnergyStored(ForgeDirection from) {
+        return getEnergyStored();
+    }
+
+    @Override
+    public int getMaxEnergyStored(ForgeDirection from) {
+        return getMaxEnergyStored();
     }
 }
