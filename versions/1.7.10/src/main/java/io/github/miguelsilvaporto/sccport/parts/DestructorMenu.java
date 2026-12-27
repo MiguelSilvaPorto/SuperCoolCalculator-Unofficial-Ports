@@ -108,10 +108,10 @@ public class DestructorMenu extends Container {
             return null;
         }
         if (index == 0) {
-            if (!mergeItemStack(stack, 1, inventorySlots.size(), true)) {
-                return null;
+            ItemStack moving = stack.copy();
+            if (mergeItemStack(moving, 1, inventorySlots.size(), true)) {
+                slot.putStack(moving.stackSize > 0 ? moving : null);
             }
-            slot.onSlotChanged();
             return null;
         }
         Block block = Block.getBlockFromItem(stack.getItem());
@@ -126,8 +126,15 @@ public class DestructorMenu extends Container {
             }
             return null;
         }
-        if (index > 0 && mergeItemStack(stack, 0, 1, false)) {
-            slot.onSlotChanged();
+        // The tool slot holds a single item; mergeItemStack would put the whole stack there and lose the rest.
+        Slot tool = (Slot) inventorySlots.get(0);
+        if (!tool.getHasStack() && tool.isItemValid(stack)) {
+            ItemStack one = stack.copy();
+            one.stackSize = 1;
+            tool.putStack(one);
+            ItemStack rest = stack.copy();
+            rest.stackSize--;
+            slot.putStack(rest.stackSize > 0 ? rest : null);
         }
         return null;
     }
