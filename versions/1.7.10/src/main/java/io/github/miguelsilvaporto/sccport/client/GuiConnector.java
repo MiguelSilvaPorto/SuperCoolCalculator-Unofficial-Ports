@@ -28,7 +28,7 @@ import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
  * Storage Connector window in the look of the original (SccGui colours, frames, buttons, side
  * rail and stage). Shows the supported settings only: flow, store/take priority, whitelist/
  * blacklist, 27 filter slots with exclude and ore dictionary entries, filter-hides and the
- * pattern box, plus the stage that shows how full the touched container is. The original's fluid
+ * pattern box, plus the stage with the empty vessel. The original's fluid
  * lock, void mode, drain and energy warning are intentionally not present. Adapted from Super
  * Cool Calculator 1.7.3 (MIT, XxRonaldxX), StorageConnectorScreen.
  */
@@ -51,7 +51,6 @@ public class GuiConnector extends GuiContainer {
     private static final int TEXT_X = STAGE_X + 70;
     private static final int TEXT_W = IMAGE_W - 7 - 6 - 70;
     private static final int STAGE_TEXT_Y = STAGE_Y + 6;
-    private static final int STAGE_BAR_Y = STAGE_Y + 26;
     private static final int STAGE_FLOW_Y = STAGE_Y + STAGE_H - 10;
     private static final int STATUS_Y = 99;
     private static final int ITEM_RGB = 6277624;
@@ -67,7 +66,6 @@ public class GuiConnector extends GuiContainer {
     private SccButton flowButton;
     private SccButton listButton;
     private SccButton hideButton;
-    private final StageFill fill = new StageFill();
 
     public GuiConnector(InventoryPlayer inventory, World world, int x, int y, int z, int encodedSide) {
         super(new ContainerConnector(inventory, world, x, y, z, encodedSide));
@@ -340,35 +338,23 @@ public class GuiConnector extends GuiContainer {
         return tr("scc.gui.connector.flow." + flow.id());
     }
 
-    private static String unit(long count) {
-        return tr("scc.gui.connector.fill.items", SccGui.num(count));
-    }
-
-    private void renderStageGraphic(int left, int top, ConnectorState state, ConnectorInfoClient.Info info, long now) {
+    /** The vessel shows a fluid only, as in the original; there is none until the network can hold fluids. */
+    private void renderStageGraphic(int left, int top, ConnectorState state) {
         int stageX = left + STAGE_X;
         int stageY = top + STAGE_Y;
         int frameRgb = SccGui.ACCENT & 0xffffff;
         long seed = (((long) blockX * 3129871L) ^ ((long) blockZ * 116129781L) ^ (long) blockY) * 31L + encodedSide;
         StarFx.stage(stageX, stageY, STAGE_W, STAGE_H, frameRgb, seed);
 
-        fill.update(
-            info == null ? null : info.reason(),
-            info == null ? 0L : info.fillUsed(),
-            info == null ? 0L : info.fillTotal(),
-            now);
-        boolean endless = fill.endless();
-        float shownFill = fill.shownFill();
-        boolean moved = fill.moved(now);
         float time = StarFx.time();
         int kind = ITEM_RGB;
         int centerX = stageX + 18;
         int vesselTop = stageY + 5;
         int vesselBottom = stageY + STAGE_H - 5;
         int spread = 7;
-        StarFx.glow(centerX, (vesselTop + vesselBottom) / 2, 18, kind, moved ? 0.9F : 0.45F);
+        StarFx.glow(centerX, (vesselTop + vesselBottom) / 2, 18, kind, 0.45F);
         int innerTop = vesselTop + 5;
         int innerBottom = vesselBottom - 5;
-        int fillTop = innerBottom - Math.round((innerBottom - innerTop) * shownFill);
         for (int y = vesselTop; y < vesselBottom; y++) {
             int half = y < innerTop ? Math.round(spread * (y - vesselTop + 1) / 6.0F)
                 : (y >= innerBottom ? Math.round(spread * (vesselBottom - y) / 6.0F) : spread);
@@ -376,33 +362,8 @@ public class GuiConnector extends GuiContainer {
                 continue;
             }
             SccGui.rect(centerX - half, y, centerX + half + 1, y + 1, StarFx.argb(12572912, 0.1F));
-            if (y >= fillTop && y < innerBottom || y >= innerBottom && shownFill > 0.01F) {
-                float ratio = (float) (y - fillTop) / Math.max(1, vesselBottom - fillTop);
-                int color = StarFx.blend(0xFF000000 | kind, -16117728, 0.15F + 0.45F * ratio);
-                SccGui.rect(centerX - half, y, centerX + half + 1, y + 1, color);
-            }
             SccGui.rect(centerX - half, y, centerX - half + 1, y + 1, StarFx.argb(14546175, 0.55F));
             SccGui.rect(centerX + half, y, centerX + half + 1, y + 1, StarFx.argb(14546175, 0.35F));
-        }
-        if (shownFill > 0.01F && shownFill < 0.995F) {
-            for (int dx = -spread + 1; dx < spread; dx++) {
-                float wave = (float) Math.sin(time * 0.15F + dx * 0.9F);
-                SccGui.rect(
-                    centerX + dx,
-                    fillTop,
-                    centerX + dx + 1,
-                    fillTop + 1,
-                    StarFx.argb(16777215, 0.35F + 0.25F * wave));
-            }
-        }
-        if (moved) {
-            float progress = time * 0.05F % 1.0F;
-            int starY = innerBottom - Math.round(progress * (innerBottom - innerTop));
-            StarFx.star(
-                centerX - 2 + Math.round((float) Math.sin(time * 0.2F) * 2.0F),
-                starY,
-                2,
-                StarFx.argb(16777215, 0.9F));
         }
         SccGui.rect(centerX - 2, vesselTop + 2, centerX - 1, vesselBottom - 2, StarFx.argb(16777215, 0.18F));
         ConnectorState.Flow flow = state == null ? ConnectorState.Flow.BOTH : state.flow();
@@ -410,32 +371,20 @@ public class GuiConnector extends GuiContainer {
         boolean bottomLane = flow != ConnectorState.Flow.EXPORT;
         int laneStart = centerX + spread + 5;
         int laneEnd = stageX + 70 - 10;
-        int movedDir = fill.movedDir();
-        lane(laneStart, laneEnd, stageY + STAGE_H / 2 - 7, -1, topLane, moved && movedDir > 0, kind, time);
-        lane(laneStart, laneEnd, stageY + STAGE_H / 2 + 6, 1, bottomLane, moved && movedDir < 0, kind, time);
-        if (endless) {
-            fontRendererObj.drawString(
-                "\u221e",
-                centerX - fontRendererObj.getStringWidth("\u221e") / 2 + 1,
-                stageY + STAGE_H / 2 - 4,
-                -1,
-                false);
-        }
+        lane(laneStart, laneEnd, stageY + STAGE_H / 2 - 7, -1, topLane, kind, time);
+        lane(laneStart, laneEnd, stageY + STAGE_H / 2 + 6, 1, bottomLane, kind, time);
     }
 
-    private static void lane(int x1, int x2, int y, int direction, boolean active, boolean moving, int rgb,
-        float time) {
+    private static void lane(int x1, int x2, int y, int direction, boolean active, int rgb, float time) {
         SccGui.rect(x1, y, x2, y + 1, StarFx.argb(active ? rgb : BLOCKED_RGB, active ? 0.25F : 0.15F));
         int step = 8;
-        float speed = moving ? 0.6F : 0.12F;
+        float speed = 0.12F;
         int phase = Math.round(time * speed % step);
         for (int x = x1 + 2; x < x2 - 2; x += step) {
             int arrowX = direction > 0 ? x + phase : x + step - 1 - phase;
             if (arrowX >= x1 + 1 && arrowX <= x2 - 3) {
-                float alpha = !active ? 0.18F : (moving ? 0.95F : 0.4F);
-                int color = StarFx.argb(
-                    active ? StarFx.blend(0xFF000000 | rgb, -1, moving ? 0.4F : 0.0F) & 0xffffff : BLOCKED_RGB,
-                    alpha);
+                float alpha = active ? 0.4F : 0.18F;
+                int color = StarFx.argb(active ? rgb : BLOCKED_RGB, alpha);
                 SccGui.rect(arrowX, y - 2, arrowX + 1, y - 1, color);
                 SccGui.rect(arrowX + direction, y - 1, arrowX + direction + 1, y, color);
                 SccGui.rect(arrowX + 2 * direction, y, arrowX + 2 * direction + 1, y + 1, color);
@@ -453,52 +402,17 @@ public class GuiConnector extends GuiContainer {
         }
     }
 
-    private static String fillText(ConnectorInfoClient.Info info) {
-        if (info == null || info.reason() != ConnectorStatus.Reason.OK) {
-            return null;
-        }
-        if (info.fillTotal() <= 0L) {
-            return tr("scc.gui.connector.fill.endless", unit(info.fillUsed()));
-        }
-        return tr("scc.gui.connector.fill", unit(info.fillUsed()), unit(info.fillTotal()));
+    private static String tankText() {
+        return tr("scc.gui.connector.tank", tr("scc.gui.connector.none"));
     }
 
-    private void drawStageLabels(ConnectorState state, ConnectorInfoClient.Info info) {
-        if (info != null && info.reason() == ConnectorStatus.Reason.OK) {
-            long used = info.fillUsed();
-            long total = info.fillTotal();
-            boolean endless = total <= 0L;
-            String text = fillText(info);
-            if (!endless && fontRendererObj.getStringWidth(text) > TEXT_W) {
-                String shorter = SccGui.num(used) + " / " + unit(total);
-                if (fontRendererObj.getStringWidth(shorter) <= TEXT_W) {
-                    text = shorter;
-                }
-            }
-            int color = endless ? 0xFF000000 | ITEM_RGB : SccGui.TEXT;
-            List<String> lines = fontRendererObj.listFormattedStringToWidth(text, TEXT_W);
-            for (int line = 0; line < Math.min(2, lines.size()); line++) {
-                fontRendererObj.drawString(lines.get(line), TEXT_X, STAGE_TEXT_Y + line * 10, color);
-            }
-            float ratio = !endless && total > 0L ? Math.min(1.0F, (float) used / (float) total) : 0.0F;
-            boolean tight = !endless && total > 0L && used * 10L >= total * 9L;
-            String percent = !endless && total > 0L ? (int) Math.floor(ratio * 100.0F) + "%" : "";
-            int percentWidth = percent.isEmpty() ? 0 : fontRendererObj.getStringWidth(percent) + 3;
-            StarFx.glassBar(
-                TEXT_X,
-                STAGE_BAR_Y,
-                Math.max(1, TEXT_W - percentWidth),
-                6,
-                ratio,
-                tight ? SccGui.BAR_TIGHT & 0xffffff : ITEM_RGB);
-            if (!percent.isEmpty()) {
-                fontRendererObj.drawString(
-                    percent,
-                    TEXT_X + TEXT_W - fontRendererObj.getStringWidth(percent),
-                    STAGE_BAR_Y - 1,
-                    SccGui.STAGE_HINT);
-            }
-        }
+    private static String lockText() {
+        return tr("scc.gui.connector.locked", tr("scc.gui.connector.any"));
+    }
+
+    private void drawStageLabels(ConnectorState state) {
+        SccGui.clipped(fontRendererObj, tankText(), TEXT_X, STAGE_TEXT_Y, TEXT_W, SccGui.STAGE_HINT);
+        SccGui.clipped(fontRendererObj, lockText(), TEXT_X, STAGE_TEXT_Y + 12, TEXT_W, SccGui.STAGE_HINT);
         String flow = flowLabel(state == null ? ConnectorState.Flow.BOTH : state.flow());
         SccGui.clipped(fontRendererObj, flow, TEXT_X, STAGE_FLOW_Y, TEXT_W, SccGui.STAGE_HINT);
     }
@@ -585,11 +499,10 @@ public class GuiConnector extends GuiContainer {
         int top = guiTop;
         ConnectorState state = connector() == null ? null : connector().state();
         ConnectorInfoClient.Info info = info();
-        long now = System.currentTimeMillis();
 
         SccGui.panel(left, top, IMAGE_W, IMAGE_H, SccGui.BG);
         SccGui.header(left + 1, top + 1, IMAGE_W - 2, 14);
-        renderStageGraphic(left, top, state, info, now);
+        renderStageGraphic(left, top, state);
         SccGui.slotGrid(left + SLOT_X, top + SLOTS_Y, COLS, ROWS);
         SccGui.slotsAround(left + 8, top + ContainerConnector.INV_Y, 9, 3);
         SccGui.slotsAround(left + 8, top + ContainerConnector.HOTBAR_Y, 9, 1);
@@ -670,7 +583,7 @@ public class GuiConnector extends GuiContainer {
         ConnectorState state = ref == null ? null : ref.state();
         ConnectorInfoClient.Info info = info();
         fontRendererObj.drawString(tr("scc.gui.connector.title"), 8, 4, SccGui.ACCENT);
-        drawStageLabels(state, info);
+        drawStageLabels(state);
 
         if (state != null) {
             int priority = state.priority();
@@ -707,18 +620,17 @@ public class GuiConnector extends GuiContainer {
         if (mouseX >= guiLeft + STAGE_X && mouseX < guiLeft + IMAGE_W - STAGE_X
             && mouseY >= guiTop + STAGE_Y
             && mouseY < guiTop + STAGE_Y + STAGE_H) {
-            ConnectorInfoClient.Info info = info();
             List<String> lines = new ArrayList<String>();
-            if (info != null && info.reason() == ConnectorStatus.Reason.OK) {
-                lines.add(fillText(info));
-                lines.add(
-                    "\u00a77" + tr("scc.gui.connector.flow")
-                        + " "
-                        + flowLabel(
-                            connector() == null ? ConnectorState.Flow.BOTH
-                                : connector().state()
-                                    .flow()));
-            }
+            ConnectorRef ref = connector();
+            lines.add(tankText());
+            lines.add("\u00a77" + lockText());
+            lines.add(
+                "\u00a78" + tr("scc.gui.connector.flow")
+                    + " "
+                    + flowLabel(
+                        ref == null ? ConnectorState.Flow.BOTH
+                            : ref.state()
+                                .flow()));
             if (!lines.isEmpty()) {
                 showTooltip(lines, mouseX, mouseY);
                 return;
