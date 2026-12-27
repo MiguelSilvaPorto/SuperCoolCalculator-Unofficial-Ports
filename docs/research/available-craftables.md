@@ -225,6 +225,16 @@ answer generation; all computation happens on the client thread in small time sl
     glyph, `onOff` state, selected highlight and `scc.gui.terminal.available.tip`; the
     old `TerminalBar.reserved("available")` is gone. Texts are appended to
     `assets/scc_order/lang/en_US.lang` and `pt_BR.lang` with the 1.7.3 wording.
+  - The client leaves out zero-stock entries that NEI hides through
+    `codechicken.nei.api.ItemInfo.isHidden(ItemStack)` (reflection only after NEI is
+    loaded): craftable rows in both craftable modes (including "Only with
+    ingredients"), the recent row and the pinned row. Stored items always stay
+    visible, including stored hidden pins. `NeiHidden` caches each answer per item and
+    NEI state and asks again when NEI finishes loading/replaces its item list or when
+    its config files or hidden-item rules change; when NEI is missing or its
+    `isHidden` throws, nothing is left out. This filter is client display only:
+    hidden items stay in the server availability set and remain usable as
+    intermediate products for order planning (`HiddenIntermediateTest`).
 
 ### 2.2 Search limits and agreement test
 
@@ -284,8 +294,11 @@ recipes) and prints:
   stock or topology change are picked up on the next stock/topology poll; the
   availability schedule does not continuously poll machines every second when nothing
   changed.
-- The solver/planner agreement is tested headlessly with synthetic items/fluid
-  containers/tools and no Minecraft bootstrap, and separate tests cover message codec,
-  chunk delivery and preferences. No game or dedicated-server run was performed in
-  this environment; actual terminal rendering, the check glyph, clicks and the in-game
-  worker scheduling remain for the reviewer's game proof.
+ - The solver/planner agreement is tested headlessly with synthetic items/fluid
+   containers/tools and no Minecraft bootstrap, and separate tests cover message codec,
+   chunk delivery and preferences. No game or dedicated-server run was performed in
+   this environment; actual terminal rendering, the check glyph, clicks and the in-game
+   worker scheduling remain for the reviewer's game proof.
+ - The NEI hidden-item filter is tested with test fakes of `ItemInfo`, `ItemList` and
+   `NEIClientConfig`, with NEI missing/its class missing and with a throwing fake; a
+   real NEI install in game was not run here.

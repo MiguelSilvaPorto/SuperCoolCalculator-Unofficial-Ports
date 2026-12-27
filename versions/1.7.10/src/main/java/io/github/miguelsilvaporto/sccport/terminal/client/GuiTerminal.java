@@ -109,9 +109,11 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private int craftableRevision = -1;
     private int availableRevision = -1;
     private int recentRevision = -1;
+    private int hiddenRevision = -1;
     private boolean availableRequested;
 
     private List<TerminalEntry> allEntries = Collections.emptyList();
+    private List<OrderRecentLine> recentLines = Collections.emptyList();
     private Map<ItemKey, Long> stock = Collections.emptyMap();
     private boolean hasNetwork;
     private boolean limitReached;
@@ -158,6 +160,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         this.category = preferences.getCategory();
         this.filterMod = preferences.getFilterMod();
         AvailableClient.resetTerminal(terminalX, terminalY, terminalZ);
+        hiddenRevision = NeiHidden.revision();
         this.pins = new TerminalPins();
         this.pins.setEncoded(preferences.getPinnedItems());
         this.searchField.setHistory(preferences.getSearchHistory());
@@ -357,7 +360,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         } else {
             craftableKeys = CraftableClient.keys();
         }
-        allEntries = TerminalSearch.entries(OrderTerminalList.merge(stock, craftableKeys, true));
+        allEntries = TerminalSearch
+            .entries(NeiHidden.filterEntries(OrderTerminalList.merge(stock, craftableKeys, true)));
         viewModel.setEntries(allEntries);
         if (filterWindow.isOpen()) {
             filterWindow.updateEntries(allEntries, filterMod);
@@ -374,7 +378,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     private void rebuildView() {
         syncModel();
-        pinRow.update(pins, cols());
+        pinRow.update(pins, cols(), stock);
+        recentLines = NeiHidden.filterRecent(OrderRecentClient.lines(), stock);
         int max = maxScrollRow();
         if (scrollRow > max) {
             scrollRow = max;
@@ -458,8 +463,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     private int recentRows() {
-        return !OrderRecentClient.lines()
-            .isEmpty() && rows() - pinRows() >= 2 ? 1 : 0;
+        return !recentLines.isEmpty() && rows() - pinRows() >= 2 ? 1 : 0;
     }
 
     private int pinRowY() {
@@ -484,7 +488,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             return -1;
         }
         return OrderRecentRow
-            .indexAt(localX, localY, TerminalLayout.GRID_X, TerminalLayout.GRID_Y, cols(), OrderRecentClient.lines());
+            .indexAt(localX, localY, TerminalLayout.GRID_X, TerminalLayout.GRID_Y, cols(), recentLines);
     }
 
     private int maxScrollRow() {
@@ -995,8 +999,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         if (inRecentRow(localX, localY)) {
             int index = recentIndexAt(localX, localY);
             if (index >= 0 && cursorEmpty()) {
-                OrderRecentLine line = OrderRecentClient.lines()
-                    .get(index);
+                OrderRecentLine line = recentLines.get(index);
                 if (mouseButton == 1) {
                     OrderRecentClient.forget(terminalX, terminalY, terminalZ, line.getKey());
                 } else if (mouseButton == 0) {
@@ -1204,6 +1207,11 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     public void updateScreen() {
         super.updateScreen();
         orderDialog.tick(System.currentTimeMillis());
+        int hidden = NeiHidden.revision();
+        if (hiddenRevision != hidden) {
+            hiddenRevision = hidden;
+            rebuildFromState();
+        }
         if (craftableRevision != CraftableClient.revision()) {
             craftableRevision = CraftableClient.revision();
             rebuildFromState();
@@ -1408,12 +1416,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         }
         int recentIndex = recentIndexAt(localX, localY);
         if (recentIndex >= 0) {
-            drawTooltip(
-                OrderRecentRow.tooltip(
-                    OrderRecentClient.lines()
-                        .get(recentIndex)),
-                mouseX,
-                mouseY);
+            drawTooltip(OrderRecentRow.tooltip(recentLines.get(recentIndex)), mouseX, mouseY);
             return;
         }
         int pinIndex = pinRow.indexAt(mouseX, mouseY, guiLeft + TerminalLayout.GRID_X, guiTop + pinRowY());
@@ -1683,7 +1686,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                     TerminalLayout.GRID_X,
                     TerminalLayout.GRID_Y,
                     columns,
-                    OrderRecentClient.lines());
+                    recentLines);
             }
             if (drawPins) {
                 pinRow
@@ -1725,7 +1728,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                     TerminalLayout.GRID_X,
                     TerminalLayout.GRID_Y,
                     columns,
-                    OrderRecentClient.lines(),
+                    recentLines,
                     localMouseX,
                     localMouseY);
             }
