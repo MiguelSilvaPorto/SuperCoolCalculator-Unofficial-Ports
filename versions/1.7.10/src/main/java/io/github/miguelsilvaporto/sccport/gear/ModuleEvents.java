@@ -1,0 +1,289 @@
+package io.github.miguelsilvaporto.sccport.gear;
+
+import java.util.UUID;
+
+import net.minecraft.block.material.Material;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.attributes.AttributeModifier;
+import net.minecraft.entity.ai.attributes.IAttribute;
+import net.minecraft.entity.ai.attributes.IAttributeInstance;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
+import net.minecraft.util.MathHelper;
+import net.minecraftforge.event.entity.living.LivingEvent.LivingJumpEvent;
+import net.minecraftforge.event.entity.living.LivingFallEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+
+/**
+ * Stellar Modules runtime adapted from Super Cool Calculator 1.7.3 (MIT,
+ * XxRonaldxX), ModuleEvents.java. No window module is built; the module item
+ * installs into gear NBT and these effects read it.
+ */
+public class ModuleEvents {
+
+    private static final UUID VITALITY_ID = UUID.fromString("0e4e8e2a-1c3f-4f1e-8d5a-000000000001");
+    private static final UUID SPEED_ID = UUID.fromString("0e4e8e2a-1c3f-4f1e-8d5a-000000000002");
+
+    public static ItemStack worn(EntityPlayer player, StellarModule module) {
+        if (player == null || module == null) {
+            return null;
+        }
+        for (int i = 0; i < player.inventory.armorInventory.length; i++) {
+            ItemStack stack = player.inventory.armorInventory[i];
+            if (stack != null && StellarGear.isGear(stack) && GearModules.fits(stack, module)) {
+                return stack;
+            }
+        }
+        return null;
+    }
+
+    public static int wornLevel(EntityPlayer player, StellarModule module) {
+        ItemStack stack = worn(player, module);
+        return stack == null ? 0 : GearModules.level(stack, module);
+    }
+
+    @SubscribeEvent
+    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof EntityPlayerMP)) {
+            return;
+        }
+        EntityPlayer player = event.player;
+        if (player.worldObj.isRemote || !player.isEntityAlive()) {
+            return;
+        }
+        int ticks = player.ticksExisted;
+        breath(player, ticks);
+        if (ticks % 10 == 0) {
+            attributes(player);
+            cleanse(player);
+        }
+        if (ticks % 20 == 0) {
+            upkeep(player);
+        }
+        regeneration(player, ticks);
+    }
+
+    static void attributes(EntityPlayer player) {
+        int vitality = wornLevel(player, StellarModule.VITALITY);
+        setAttribute(player, SharedMonsterAttributes.maxHealth, VITALITY_ID, "scc_vitality", vitality * 4.0D, 0);
+        if (player.getHealth() > player.getMaxHealth()) {
+            player.setHealth(player.getMaxHealth());
+        }
+        int speed = wornLevel(player, StellarModule.SPEED);
+        setAttribute(player, SharedMonsterAttributes.movementSpeed, SPEED_ID, "scc_speed", speed * 0.15D, 1);
+    }
+
+    private static void setAttribute(EntityPlayer player, IAttribute attribute, UUID id, String name, double amount,
+        int operation) {
+        IAttributeInstance instance = player.getEntityAttribute(attribute);
+        if (instance == null) {
+            return;
+        }
+        AttributeModifier current = instance.getModifier(id);
+        if (amount == 0.0D) {
+            if (current != null) {
+                instance.removeModifier(current);
+            }
+        } else if (current == null || current.getAmount() != amount || current.getOperation() != operation) {
+            if (current != null) {
+                instance.removeModifier(current);
+            }
+            instance.applyModifier(new AttributeModifier(id, name, amount, operation));
+        }
+    }
+
+    private static void upkeep(EntityPlayer player) {
+        pay(player, StellarModule.VITALITY, 20);
+        pay(player, StellarModule.SPEED, 10);
+        pay(player, StellarModule.STAR_SIGHT, 20);
+        ItemStack step = worn(player, StellarModule.STEP_ASSIST);
+        if (step != null && GearModules.level(step, StellarModule.STEP_ASSIST) > 0
+            && !StellarGear.use(step, ModuleInfo.cost(StellarModule.STEP_ASSIST, 1), player)) {
+            StellarGear.setEnergy(step, 0);
+        }
+    }
+
+    private static void pay(EntityPlayer player, StellarModule module, int perLevel) {
+        ItemStack stack = worn(player, module);
+        if (stack != null) {
+            int level = GearModules.level(stack, module);
+            if (level > 0 && !StellarGear.use(stack, perLevel * level, player)) {
+                StellarGear.setEnergy(stack, 0);
+            }
+        }
+    }
+
+    private static void cleanse(EntityPlayer player) {
+        ItemStack helmet = worn(player, StellarModule.CLARITY);
+        if (helmet != null && GearModules.level(helmet, StellarModule.CLARITY) > 0
+            && player.isPotionActive(Potion.blindness)) {
+            if (StellarGear.use(helmet, ModuleInfo.cost(StellarModule.CLARITY, 1), player)) {
+                player.removePotionEffect(Potion.blindness.id);
+            }
+        }
+        helmet = worn(player, StellarModule.DETOX);
+        if (helmet != null && GearModules.level(helmet, StellarModule.DETOX) > 0) {
+            int[] bad = { Potion.poison.id, Potion.wither.id, Potion.weakness.id };
+            for (int id : bad) {
+                if (player.isPotionActive(id)
+                    && StellarGear.use(helmet, ModuleInfo.cost(StellarModule.DETOX, 1), player)) {
+                    player.removePotionEffect(id);
+                }
+            }
+        }
+    }
+
+    private static void breath(EntityPlayer player, int ticks) {
+        int bx = MathHelper.floor_double(player.posX);
+        int by = MathHelper.floor_double(player.posY + player.getEyeHeight());
+        int bz = MathHelper.floor_double(player.posZ);
+        boolean eyeInWater = player.worldObj.getBlock(bx, by, bz)
+            .getMaterial() == Material.water;
+        if (!eyeInWater) {
+            return;
+        }
+        ItemStack helmet = worn(player, StellarModule.WATER_BREATHING);
+        if (helmet == null || GearModules.level(helmet, StellarModule.WATER_BREATHING) <= 0) {
+            return;
+        }
+        if (ticks % 20 == 0 && !StellarGear.use(helmet, ModuleInfo.cost(StellarModule.WATER_BREATHING, 1), player)) {
+            StellarGear.setEnergy(helmet, 0);
+        } else {
+            player.setAir(300);
+        }
+    }
+
+    private static void regeneration(EntityPlayer player, int ticks) {
+        if (ticks % 20 != 0) {
+            return;
+        }
+        ItemStack chest = worn(player, StellarModule.REGENERATION);
+        int level = chest == null ? 0 : Math.min(4, GearModules.level(chest, StellarModule.REGENERATION));
+        if (level > 0 && player.getHealth() < player.getMaxHealth() && !StellarGear.use(chest, 60 * level, player)) {
+            level = 0;
+        }
+        PotionEffect active = player.getActivePotionEffect(Potion.regeneration);
+        boolean ours = active != null && active.getIsAmbient() && active.getDuration() <= 60;
+        if (level <= 0) {
+            if (ours) {
+                player.removePotionEffect(Potion.regeneration.id);
+            }
+        } else if (active == null || ours || active.getAmplifier() < level - 1) {
+            if (!ours || active.getAmplifier() != level - 1 || active.getDuration() <= 20) {
+                player.addPotionEffect(new PotionEffect(Potion.regeneration.id, 60, level - 1, true));
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onJump(LivingJumpEvent event) {
+        if (!(event.entityLiving instanceof EntityPlayer)) {
+            return;
+        }
+        EntityPlayer player = (EntityPlayer) event.entityLiving;
+        if (player.worldObj.isRemote) {
+            return;
+        }
+        ItemStack legs = worn(player, StellarModule.JUMP);
+        if (legs != null) {
+            int level = GearModules.level(legs, StellarModule.JUMP);
+            if (level > 0) {
+                if (StellarGear.use(legs, ModuleInfo.cost(StellarModule.JUMP, level), player)) {
+                    player.motionY += 0.1D * level;
+                } else {
+                    StellarGear.setEnergy(legs, 0);
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public void onFall(LivingFallEvent event) {
+        if (event.isCanceled() || !(event.entityLiving instanceof EntityPlayer)) {
+            return;
+        }
+        EntityPlayer player = (EntityPlayer) event.entityLiving;
+        if (player.worldObj.isRemote) {
+            return;
+        }
+        int level = wornLevel(player, StellarModule.JUMP);
+        if (level > 0) {
+            event.distance = Math.max(0.0F, event.distance - 2.0F * level);
+        }
+    }
+
+    private static ItemStack meleeBlade(LivingHurtEvent event) {
+        if (event.source == null) {
+            return null;
+        }
+        Entity entity = event.source.getEntity();
+        if (!(entity instanceof EntityPlayer) || entity.worldObj.isRemote) {
+            return null;
+        }
+        EntityPlayer player = (EntityPlayer) entity;
+        if (event.source.getSourceOfDamage() != player) {
+            return null;
+        }
+        ItemStack held = player.getCurrentEquippedItem();
+        if (held != null && held.getItem() instanceof StellarBladeItem && StellarGear.energy(held) > 0) {
+            return held;
+        }
+        return null;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public void onHurt(LivingHurtEvent event) {
+        ItemStack blade = meleeBlade(event);
+        if (blade == null) {
+            return;
+        }
+        EntityPlayer player = (EntityPlayer) event.source.getEntity();
+        int sharpness = GearModules.level(blade, StellarModule.SHARPNESS);
+        if (sharpness > 0 && StellarGear.use(blade, ModuleInfo.cost(StellarModule.SHARPNESS, sharpness), player)) {
+            event.ammount += sharpness * 2.5F;
+        }
+        int breaker = GearModules.level(blade, StellarModule.ARMOR_BREAKER);
+        if (breaker > 0 && StellarGear.use(blade, ModuleInfo.cost(StellarModule.ARMOR_BREAKER, breaker), player)) {
+            int armor = event.entityLiving.getTotalArmorValue();
+            if (armor > 0 && armor < 25) {
+                double keep = Math.max(0.0D, 1.0D - breaker * 0.25D);
+                double ratio = (1.0D - (armor / 25.0D) * keep) / (1.0D - armor / 25.0D);
+                event.ammount *= (float) Math.max(0.0D, ratio);
+            }
+        }
+        int critical = GearModules.level(blade, StellarModule.CRITICAL);
+        if (critical > 0 && !isVanillaCrit(player)
+            && player.worldObj.rand.nextFloat() < Math.min(1.0F, critical * 0.15F)
+            && StellarGear.use(blade, ModuleInfo.cost(StellarModule.CRITICAL, critical), player)) {
+            event.ammount *= 1.5F;
+            if (event.entityLiving != null) {
+                for (int i = 0; i < 8; i++) {
+                    player.worldObj.spawnParticle(
+                        "crit",
+                        event.entityLiving.posX + (player.worldObj.rand.nextDouble() - 0.5D),
+                        event.entityLiving.posY + event.entityLiving.height * 0.6D,
+                        event.entityLiving.posZ + (player.worldObj.rand.nextDouble() - 0.5D),
+                        0.0D,
+                        0.0D,
+                        0.0D);
+                }
+            }
+        }
+    }
+
+    private static boolean isVanillaCrit(EntityPlayer player) {
+        return player.fallDistance > 0.0F && !player.onGround
+            && !player.isOnLadder()
+            && !player.isInWater()
+            && !player.isPotionActive(Potion.blindness)
+            && player.ridingEntity == null;
+    }
+}

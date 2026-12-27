@@ -60,3 +60,51 @@ Java (code, shapes, layout, colours or semantics adapted):
   x/assets/scc/models/block/cable_core.json, cable_arm.json, cable_item.json,
   x/assets/scc/models/block/storage_connector.json, part_neck_3.json
   x/assets/scc/lang/en_us.json, pt_br.json (block names, tooltips and GUI texts)
+
+Stellar Gear added by the stellar-gear task:
+
+Java (code, values, tooltip and layout semantics adapted from the 1.7.3 gear package):
+  de/scc/calculator/gear/StellarGear.java
+  de/scc/calculator/gear/StellarGearItem.java
+  de/scc/calculator/gear/GearEffect.java
+  de/scc/calculator/gear/GearEnergy.java
+  de/scc/calculator/gear/GearDesign.java
+  de/scc/calculator/gear/StellarModule.java
+  de/scc/calculator/gear/ModuleInfo.java
+  de/scc/calculator/gear/GearModules.java
+  de/scc/calculator/gear/GearEvents.java
+  de/scc/calculator/gear/ExoEvents.java
+  de/scc/calculator/gear/ModuleEvents.java
+  de/scc/calculator/gear/StellarDrillItem.java
+  de/scc/calculator/gear/StellarBladeItem.java
+  de/scc/calculator/gear/StellarBowItem.java
+  de/scc/calculator/gear/StellarExoItem.java
+  de/scc/calculator/gear/StellarModuleItem.java
+  de/scc/calculator/gear/BladeAbilities.java
+  de/scc/calculator/gear/BowAbilities.java
+  de/scc/calculator/gear/StarArrowEntity.java
+  de/scc/calculator/gear/GearProtection.java
+  de/scc/calculator/gear/GearMining.java
+  de/scc/calculator/gear/GearLang.java
+  de/scc/calculator/gear/GearCreativeTab.java
+  de/scc/calculator/gear/Gear.java
+  de/scc/calculator/gear/GearIcons.java
+  de/scc/calculator/client/gear/GearClient.java
+  de/scc/calculator/client/gear/StarArrowRenderer.java
+
+Textures (copied from x/assets/scc/textures, 1.7.10 resource paths):
+  x/assets/scc/textures/item/stellar_drill_*.png
+  x/assets/scc/textures/item/stellar_blade_*.png
+  x/assets/scc/textures/item/stellar_bow_*.png
+  x/assets/scc/textures/item/stellar_exo_*.png
+  x/assets/scc/textures/item/stellar_module_*.png
+  x/assets/scc/textures/item/design/stellar_drill_*.png
+  x/assets/scc/textures/item/design/stellar_blade_*.png
+  x/assets/scc/textures/item/design/stellar_bow_*.png
+  x/assets/scc/textures/item/design/stellar_exo_*.png
+  x/assets/scc/textures/models/armor/stellar_exo_*_layer_*.png
+  x/assets/scc/textures/entity/star_arrow_*.png
+
+Data and language texts adapted from 1.7.3:
+  x/data/scc/recipe/stellar_*.json, forging/stellar_module_*.json, forging/stellar_steel_ingot.json
+  x/assets/scc/lang/en_us.json, pt_br.json (gear effect, module, design and item names)

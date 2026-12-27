@@ -1,0 +1,237 @@
+{
+  "source": "Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), data/scc/recipe",
+  "note": "Documented original recipes of Stellar Gear. None is registered in 1.7.10: the crafting recipes need netherite (added in 1.16) and Stellar Steel, and the module recipes use the scc:star_forging station (Star Forge) with stellar matter. The 1.7.10 port keeps the numbers and ingredients here instead of registering a fake recipe.",
+  "recipes": [
+    {
+      "result": "scc:stellar_drill",
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": ["minecraft:netherite_pickaxe", "minecraft:netherite_axe", "minecraft:netherite_shovel", "scc:stellar_steel_ingot", "scc:stellar_steel_ingot"],
+      "reason": "Needs three netherite tools (1.16+) and Stellar Steel."
+    },
+    {
+      "result": "scc:stellar_blade",
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": ["minecraft:netherite_sword", "scc:stellar_steel_ingot", "scc:stellar_steel_ingot"],
+      "reason": "Needs a netherite sword (1.16+) and Stellar Steel."
+    },
+    {
+      "result": "scc:stellar_bow",
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": ["minecraft:bow", "minecraft:netherite_ingot", "scc:stellar_steel_ingot", "scc:stellar_steel_ingot"],
+      "reason": "Needs a netherite ingot (1.16+) and Stellar Steel."
+    },
+    {
+      "result": "scc:stellar_exo_helmet",
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": ["minecraft:netherite_helmet", "scc:stellar_steel_ingot", "scc:stellar_steel_ingot"],
+      "reason": "Needs a netherite helmet (1.16+) and Stellar Steel."
+    },
+    {
+      "result": "scc:stellar_exo_chestplate",
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": ["minecraft:netherite_chestplate", "scc:stellar_steel_ingot", "scc:stellar_steel_ingot"],
+      "reason": "Needs a netherite chestplate (1.16+) and Stellar Steel."
+    },
+    {
+      "result": "scc:stellar_exo_leggings",
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": ["minecraft:netherite_leggings", "scc:stellar_steel_ingot", "scc:stellar_steel_ingot"],
+      "reason": "Needs netherite leggings (1.16+) and Stellar Steel."
+    },
+    {
+      "result": "scc:stellar_exo_boots",
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": ["minecraft:netherite_boots", "scc:stellar_steel_ingot", "scc:stellar_steel_ingot"],
+      "reason": "Needs netherite boots (1.16+) and Stellar Steel."
+    },
+    {
+      "result": "scc:stellar_steel_ingot",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:netherite_ingot", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 4},
+      "energy": 120000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge, Red Dwarf Ember and a netherite ingot; prerequisite for all gear crafting recipes."
+    },
+    {
+      "result": "scc:stellar_module_clarity",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:golden_carrot", "count": 1},
+      "matter": {"item": "scc:sun_core", "count": 2},
+      "energy": 120000,
+      "tier": "yellow_star",
+      "reason": "Needs the Star Forge and Sun Core."
+    },
+    {
+      "result": "scc:stellar_module_detox",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:honey_bottle", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge, Red Dwarf Ember and a honey bottle (1.15+)."
+    },
+    {
+      "result": "scc:stellar_module_water_breathing",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:nautilus_shell", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge and Red Dwarf Ember."
+    },
+    {
+      "result": "scc:stellar_module_star_sight",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:spyglass", "count": 1},
+      "matter": {"item": "scc:blue_plasma", "count": 2},
+      "energy": 400000,
+      "tier": "blue_giant",
+      "reason": "Needs the Star Forge, Blue Plasma and a spyglass (1.17+)."
+    },
+    {
+      "result": "scc:stellar_module_vitality",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:golden_apple", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge and Red Dwarf Ember."
+    },
+    {
+      "result": "scc:stellar_module_regeneration",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:ghast_tear", "count": 1},
+      "matter": {"item": "scc:sun_core", "count": 2},
+      "energy": 120000,
+      "tier": "yellow_star",
+      "reason": "Needs the Star Forge and Sun Core."
+    },
+    {
+      "result": "scc:stellar_module_speed",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:sugar", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge and Red Dwarf Ember."
+    },
+    {
+      "result": "scc:stellar_module_jump",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:rabbit_foot", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge and Red Dwarf Ember."
+    },
+    {
+      "result": "scc:stellar_module_step_assist",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:scaffolding", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge, Red Dwarf Ember and scaffolding (1.14+)."
+    },
+    {
+      "result": "scc:stellar_module_water_walk",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:lily_pad", "count": 1},
+      "matter": {"item": "scc:sun_core", "count": 2},
+      "energy": 120000,
+      "tier": "yellow_star",
+      "reason": "Needs the Star Forge and Sun Core."
+    },
+    {
+      "result": "scc:stellar_module_sharpness",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:quartz", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge and Red Dwarf Ember."
+    },
+    {
+      "result": "scc:stellar_module_armor_breaker",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:netherite_scrap", "count": 1},
+      "matter": {"item": "scc:blue_plasma", "count": 2},
+      "energy": 400000,
+      "tier": "blue_giant",
+      "reason": "Needs the Star Forge, Blue Plasma and netherite scrap (1.16+)."
+    },
+    {
+      "result": "scc:stellar_module_critical",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:blaze_powder", "count": 1},
+      "matter": {"item": "scc:sun_core", "count": 2},
+      "energy": 120000,
+      "tier": "yellow_star",
+      "reason": "Needs the Star Forge and Sun Core."
+    },
+    {
+      "result": "scc:stellar_module_looting",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:emerald", "count": 1},
+      "matter": {"item": "scc:sun_core", "count": 2},
+      "energy": 120000,
+      "tier": "yellow_star",
+      "reason": "Needs the Star Forge and Sun Core."
+    },
+    {
+      "result": "scc:stellar_module_fortune",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:lapis_block", "count": 1},
+      "matter": {"item": "scc:blue_plasma", "count": 2},
+      "energy": 400000,
+      "tier": "blue_giant",
+      "reason": "Needs the Star Forge and Blue Plasma."
+    },
+    {
+      "result": "scc:stellar_module_efficiency",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:redstone", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge and Red Dwarf Ember."
+    },
+    {
+      "result": "scc:stellar_module_trash_filter",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:hopper", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge and Red Dwarf Ember."
+    },
+    {
+      "result": "scc:stellar_module_light",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:glowstone_dust", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge and Red Dwarf Ember."
+    },
+    {
+      "result": "scc:stellar_module_power",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:arrow", "count": 1},
+      "matter": {"item": "scc:red_dwarf_ember", "count": 2},
+      "energy": 40000,
+      "tier": "red_dwarf",
+      "reason": "Needs the Star Forge and Red Dwarf Ember."
+    },
+    {
+      "result": "scc:stellar_module_quick_draw",
+      "type": "scc:star_forging",
+      "input": {"item": "minecraft:string", "count": 1},
+      "matter": {"item": "scc:sun_core", "count": 2},
+      "energy": 120000,
+      "tier": "yellow_star",
+      "reason": "Needs the Star Forge and Sun Core."
+    }
+  ]
+}

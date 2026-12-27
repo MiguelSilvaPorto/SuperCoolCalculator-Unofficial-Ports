@@ -9,12 +9,15 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
+import io.github.miguelsilvaporto.sccport.client.gear.GearClient;
 
 /** Client side of the proxy split: registers the cable/connector block renderer. */
 public class ClientProxy extends CommonProxy {
 
     @Override
     public void preInit() {
+        super.preInit();
+        GearClient.init();
         int renderId = RenderingRegistry.getNextAvailableRenderId();
         CableRendererIds.cable = renderId;
         CableRendererIds.connector = renderId;
