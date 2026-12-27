@@ -31,6 +31,7 @@ import io.github.miguelsilvaporto.sccport.processing.ProcessingClientState;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingModules;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingSettings;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingTime;
 import io.github.miguelsilvaporto.sccport.processing.RecipeBook;
 import io.github.miguelsilvaporto.sccport.processing.TaughtRecipe;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
@@ -203,6 +204,75 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
             : Localized.translate(
                 tile.engine()
                     .message());
+    }
+
+    private long etaTicks() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null) {
+            return state.etaTicks();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile == null ? -1L : tile.externalEtaTicks();
+    }
+
+    private int stepMachines() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null) {
+            return state.stepMachines();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile == null ? 0 : tile.externalStepMachines();
+    }
+
+    private String machineLines() {
+        ProcessingClientState.Snapshot state = snapshot();
+        if (state != null) {
+            return state.machineLines();
+        }
+        TileEntityProcessingCalculator tile = clientTile();
+        return tile == null ? "" : tile.externalMachineLines();
+    }
+
+    private List<String> jobDetailLines() {
+        List<String> lines = new ArrayList<String>();
+        long eta = etaTicks();
+        int machines = stepMachines();
+        if (eta >= 0L) {
+            lines.add(tr("scc_processing.gui.eta", ProcessingTime.formatTicks(eta)));
+        }
+        if (machines > 0) {
+            lines.add(tr("scc_processing.gui.step_machines", Integer.valueOf(machines)));
+        }
+        String raw = machineLines();
+        int shown = 0;
+        if (raw != null && !raw.isEmpty()) {
+            for (String row : raw.split("\n")) {
+                String[] parts = row.split("\\t");
+                if (parts.length < 4 || shown >= 4) {
+                    continue;
+                }
+                try {
+                    int x = Integer.parseInt(parts[1]);
+                    int y = Integer.parseInt(parts[2]);
+                    int z = Integer.parseInt(parts[3]);
+                    String name = parts[0] == null || parts[0].isEmpty() ? "" : blockDisplayName(parts[0]);
+                    lines.add(
+                        tr(
+                            "scc_processing.gui.step_machine",
+                            name,
+                            Integer.valueOf(x),
+                            Integer.valueOf(y),
+                            Integer.valueOf(z)));
+                    shown++;
+                } catch (NumberFormatException ignored) {
+                    // ignore malformed remote line
+                }
+            }
+        }
+        if (machines > shown && shown > 0) {
+            lines.add(tr("scc_processing.gui.step_more", Integer.valueOf(machines - shown)));
+        }
+        return lines;
     }
 
     private String machineName() {
@@ -1266,6 +1336,10 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
 
             String status = statusName();
             String statusText = tr(statusKey(status));
+            int machineCount = stepMachines();
+            if (machineCount > 0) {
+                statusText = statusText + "  " + tr("scc_processing.gui.step_machines", Integer.valueOf(machineCount));
+            }
             int statusColor = working() ? SccGui.GOOD : SccGui.MUTED;
             text().text(
                 statusText,
@@ -1293,7 +1367,14 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                     ProcessingCalculatorLayout.MESSAGE_W,
                     failed ? SccGui.BAD : SccGui.WARN);
             } else if (working() || status.equals("DONE") || failed) {
-                String progress = tr("scc_processing.gui.progress", Long.valueOf(delivered), Long.valueOf(target));
+                long eta = etaTicks();
+                String progress = eta >= 0L
+                    ? tr(
+                        "scc_processing.gui.progress_eta",
+                        Long.valueOf(delivered),
+                        Long.valueOf(target),
+                        ProcessingTime.formatTicks(eta))
+                    : tr("scc_processing.gui.progress", Long.valueOf(delivered), Long.valueOf(target));
                 text().text(
                     progress,
                     ProcessingCalculatorLayout.MESSAGE_X,
@@ -1445,11 +1526,24 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
                 String status = statusName();
                 String msg = message();
                 boolean failed = status.startsWith("FAILED") || status.equals("STORAGE_FULL");
-                if (showsReasonStatus(status) && !msg.isEmpty()
-                    && mouseX >= guiLeft + 8
-                    && mouseX < guiLeft + IMAGE_W - 8
+                boolean overMessage = mouseX >= guiLeft + 8 && mouseX < guiLeft + IMAGE_W - 8
                     && mouseY >= guiTop + 134
-                    && mouseY < guiTop + 146) {
+                    && mouseY < guiTop + 146;
+                boolean overStatus = mouseX >= guiLeft + 8 && mouseX < guiLeft + 112
+                    && mouseY >= guiTop + 44
+                    && mouseY < guiTop + 55;
+                if ((overMessage || overStatus) && (stepMachines() > 0 || etaTicks() >= 0L)) {
+                    List<String> lines = new ArrayList<String>();
+                    if (showsReasonStatus(status) && !msg.isEmpty()) {
+                        lines.add((failed ? "\u00a7c" : "\u00a76") + msg);
+                    }
+                    lines.addAll(jobDetailLines());
+                    if (!lines.isEmpty()) {
+                        drawTooltip(lines, mouseX, mouseY);
+                        return;
+                    }
+                }
+                if (showsReasonStatus(status) && !msg.isEmpty() && overMessage) {
                     drawTooltip(
                         java.util.Collections.singletonList((failed ? "\u00a7c" : "\u00a76") + msg),
                         mouseX,

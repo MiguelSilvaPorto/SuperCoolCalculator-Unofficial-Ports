@@ -7,6 +7,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -26,15 +27,30 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     private final int anchorX;
     private final int anchorY;
     private final int anchorZ;
+    private final Map<NetworkView, List<MachineSlot>> sharedSlots;
+    private NetworkView cachedFluidsView;
+    private FluidStore cachedFluids;
+    private NetworkView cachedView;
+    private boolean viewResolved;
 
     public WorldOrderHost(World world, int anchorX, int anchorY, int anchorZ) {
+        this(world, anchorX, anchorY, anchorZ, null);
+    }
+
+    WorldOrderHost(World world, int anchorX, int anchorY, int anchorZ,
+        Map<NetworkView, List<MachineSlot>> sharedSlots) {
         this.world = world;
         this.anchorX = anchorX;
         this.anchorY = anchorY;
         this.anchorZ = anchorZ;
+        this.sharedSlots = sharedSlots;
     }
 
     private NetworkView view() {
+        if (viewResolved) {
+            return cachedView;
+        }
+        viewResolved = true;
         if (world == null) {
             return null;
         }
@@ -42,7 +58,8 @@ public final class WorldOrderHost implements ProcessingOrderHost {
             if (!world.blockExists(anchorX, anchorY, anchorZ)) {
                 return null;
             }
-            return NetworkCache.view(world, anchorX, anchorY, anchorZ);
+            cachedView = NetworkCache.view(world, anchorX, anchorY, anchorZ);
+            return cachedView;
         } catch (Throwable ignored) {
             return null;
         }
@@ -64,6 +81,23 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     }
 
     @Override
+    public long worldTicks() {
+        return world == null ? -1L : world.getTotalWorldTime();
+    }
+
+    public static String networkKeyOf(World world) {
+        if (world == null) {
+            return "";
+        }
+        return world.provider.dimensionId + ":" + System.identityHashCode(world);
+    }
+
+    @Override
+    public String networkKey() {
+        return networkKeyOf(world);
+    }
+
+    @Override
     public ItemStore storage() {
         return view();
     }
@@ -74,8 +108,12 @@ public final class WorldOrderHost implements ProcessingOrderHost {
         if (current == null) {
             return FluidStore.empty();
         }
+        if (cachedFluids != null && cachedFluidsView == current) {
+            return cachedFluids;
+        }
         final NetworkFluids tanks = new NetworkFluids(current);
-        return new FluidStore() {
+        cachedFluidsView = current;
+        cachedFluids = new FluidStore() {
 
             @Override
             public long getAmount(FluidKey fluid) {
@@ -103,6 +141,7 @@ public final class WorldOrderHost implements ProcessingOrderHost {
                 return tanks.fill(TerminalFluidKey.of(fluid.getFluid(), fluid.getTag()), amount, simulate);
             }
         };
+        return cachedFluids;
     }
 
     @Override
@@ -110,6 +149,14 @@ public final class WorldOrderHost implements ProcessingOrderHost {
         NetworkView current = view();
         if (current == null) {
             return Collections.emptyList();
+        }
+        if (sharedSlots != null) {
+            List<MachineSlot> cached = sharedSlots.get(current);
+            if (cached == null) {
+                cached = NetworkMachines.machineSlots(world, current);
+                sharedSlots.put(current, cached);
+            }
+            return cached;
         }
         return NetworkMachines.machineSlots(world, current);
     }
@@ -125,6 +172,43 @@ public final class WorldOrderHost implements ProcessingOrderHost {
             ((TileEntityProcessingCalculator) tile)
                 .setExternalTask(working, status, message, delivered, target, runsDone, runsPlanned);
         }
+    }
+
+    @Override
+    public void progressJob(int x, int y, int z, long etaTicks, int stepMachines,
+        List<ProcessingOrderJob.MachineUseView> machines) {
+        if (world == null || !world.blockExists(x, y, z)) {
+            return;
+        }
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (!(tile instanceof TileEntityProcessingCalculator)) {
+            return;
+        }
+        StringBuilder lines = new StringBuilder();
+        int written = 0;
+        if (machines != null) {
+            for (ProcessingOrderJob.MachineUseView view : machines) {
+                if (view == null || written >= 4) {
+                    continue;
+                }
+                if (view.calculatorX == Integer.MIN_VALUE || view.calculatorY == Integer.MIN_VALUE
+                    || view.calculatorZ == Integer.MIN_VALUE) {
+                    continue;
+                }
+                if (lines.length() > 0) {
+                    lines.append('\n');
+                }
+                lines.append(view.machineName == null || view.machineName.isEmpty() ? view.machineId : view.machineName)
+                    .append('\t')
+                    .append(view.calculatorX)
+                    .append('\t')
+                    .append(view.calculatorY)
+                    .append('\t')
+                    .append(view.calculatorZ);
+                written++;
+            }
+        }
+        ((TileEntityProcessingCalculator) tile).setExternalJob(etaTicks, stepMachines, lines.toString());
     }
 
     @Override

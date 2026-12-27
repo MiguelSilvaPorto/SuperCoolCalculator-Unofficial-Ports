@@ -25,6 +25,29 @@ public interface MachineTarget {
     /** Stable identity for status and claiming, for example "x,y,z". */
     String id();
 
+    /**
+     * Identity of the physical machine behind this target. Two calculators facing the same
+     * tile entity return equal identities even when their {@link #id()} differs.
+     */
+    default Object machineIdentity() {
+        return id();
+    }
+
+    /**
+     * Rough number of ticks one run of {@code recipe} takes on this machine, used to prefer
+     * the machine that finishes first. Never used as proof of progress.
+     */
+    default int estimatedTicks(TaughtRecipe recipe) {
+        int progressMax = maxProgress();
+        if (progressMax > 0) {
+            return progressMax;
+        }
+        if (recipe != null && recipe.gtDuration() > 0) {
+            return recipe.gtDuration();
+        }
+        return 20;
+    }
+
     /** Machine type key (block id or category) matched against {@link TaughtRecipe#machineType()}. */
     String machineType();
 
@@ -88,6 +111,38 @@ public interface MachineTarget {
     /** Contents of the output slots only, keyed by identity. */
     Map<ItemKey, Integer> outputContents();
 
+    /**
+     * O(1)-friendly emptiness probe for {@link #storedItemContents()}. The default asks the
+     * snapshot methods; adapters that can inspect slots directly should override this so the
+     * engine does not allocate snapshots for empty machines every tick.
+     */
+    default boolean hasStoredItemContents() {
+        Map<ItemKey, Integer> inputs = inputContents();
+        if (inputs != null && !inputs.isEmpty()) {
+            return true;
+        }
+        List<ItemKey> tools = heldTools();
+        return tools != null && !tools.isEmpty();
+    }
+
+    /** O(1)-friendly emptiness probe for {@link #inputFluids()}. */
+    default boolean hasInputFluidContents() {
+        Map<FluidKey, Integer> fluids = inputFluids();
+        return fluids != null && !fluids.isEmpty();
+    }
+
+    /** O(1)-friendly emptiness probe for {@link #outputContents()}. */
+    default boolean hasOutputItemContents() {
+        Map<ItemKey, Integer> outputs = outputContents();
+        return outputs != null && !outputs.isEmpty();
+    }
+
+    /** O(1)-friendly emptiness probe for {@link #outputFluids()}. */
+    default boolean hasOutputFluidContents() {
+        Map<FluidKey, Integer> fluids = outputFluids();
+        return fluids != null && !fluids.isEmpty();
+    }
+
     /** Removes up to {@code count} of {@code key} from the output slots only. */
     int takeOutput(ItemKey key, int count);
 
@@ -146,8 +201,12 @@ public interface MachineTarget {
      * overlapping input/tool slot views should override this so slots are not counted twice.
      */
     default Map<ItemKey, Integer> storedItemContents() {
-        Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         Map<ItemKey, Integer> inputs = inputContents();
+        List<ItemKey> tools = heldTools();
+        if ((inputs == null || inputs.isEmpty()) && (tools == null || tools.isEmpty())) {
+            return Collections.emptyMap();
+        }
+        Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         if (inputs != null) {
             for (Map.Entry<ItemKey, Integer> entry : inputs.entrySet()) {
                 if (entry.getKey() != null && entry.getValue() != null
@@ -161,7 +220,6 @@ public interface MachineTarget {
                 }
             }
         }
-        List<ItemKey> tools = heldTools();
         if (tools != null) {
             for (ItemKey key : tools) {
                 if (key == null) {

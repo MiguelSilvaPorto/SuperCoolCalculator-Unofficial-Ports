@@ -7,6 +7,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -23,6 +24,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundRules;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
 /** Server manager of processing order jobs (waiting for machines, progress, save/load). */
 public final class ProcessingOrders {
@@ -120,12 +122,14 @@ public final class ProcessingOrders {
         gateChecked = false;
         hasWork = true;
         MachineRecipeCatalog.clear();
+        OrderShare.clear();
     }
 
     public static void serverStopping() {
         gateChecked = false;
         hasWork = false;
         MachineRecipeCatalog.clear();
+        OrderShare.clear();
     }
 
     /** Ticks every job of a world without blocking; returns the number of active jobs. */
@@ -142,8 +146,14 @@ public final class ProcessingOrders {
             return 0;
         }
         boolean removed = false;
+        Map<NetworkView, List<ProcessingOrderHost.MachineSlot>> slotCache = new IdentityHashMap<NetworkView, List<ProcessingOrderHost.MachineSlot>>();
         for (ProcessingOrderJob job : current) {
-            ProcessingOrderHost jobHost = new WorldOrderHost(world, job.anchorX(), job.anchorY(), job.anchorZ());
+            ProcessingOrderHost jobHost = new WorldOrderHost(
+                world,
+                job.anchorX(),
+                job.anchorY(),
+                job.anchorZ(),
+                slotCache);
             job.tick(jobHost);
             if (job.isFinished()) {
                 data.store.remove(job);
