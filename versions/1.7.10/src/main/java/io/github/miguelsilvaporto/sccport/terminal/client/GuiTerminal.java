@@ -582,6 +582,8 @@ public final class GuiTerminal extends GuiContainer {
             }
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             RenderHelper.disableStandardItemLighting();
+            // Items are drawn with depth: without this the counts end up behind them.
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
             for (int i = 0; i < ContainerTerminal.VISIBLE_SLOTS; i++) {
                 int index = scrollRow * ContainerTerminal.GRID_COLUMNS + i;
                 if (index >= view.size()) {
@@ -596,6 +598,8 @@ public final class GuiTerminal extends GuiContainer {
                     SccGui.count(fontRendererObj, x, y, TerminalNumbers.shortNumber(entry.getCount()), true);
                 }
             }
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
         SccGui.verticalScrollbar(
             SCROLL_X,
