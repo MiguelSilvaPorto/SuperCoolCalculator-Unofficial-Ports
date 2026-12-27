@@ -192,8 +192,15 @@ class SocketTest {
         assertEquals(400, loaded.energy());
         assertEquals(8, loaded.rodCount());
         assertEquals(400, loaded.energy());
-        assertEquals(8, loaded.drainRods().size());
-        assertEquals(0, loaded.drainRods().size());
+        world.unloaded = false;
+        assertEquals(
+            8,
+            loaded.drainRods()
+                .size());
+        assertEquals(
+            0,
+            loaded.drainRods()
+                .size());
     }
 
     @Test

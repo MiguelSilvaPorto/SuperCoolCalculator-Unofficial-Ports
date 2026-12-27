@@ -36,10 +36,10 @@ public final class BrushDesignHandler implements IMessageHandler<BrushDesignMess
         if (brush == null) {
             return false;
         }
-        DesignBrushItem.setDesign(brush, design);
-        if (player.inventory != null) {
-            player.inventory.markDirty();
+        if (!DesignBrushItem.setDesign(brush, design)) {
+            return false;
         }
+        player.inventory.markDirty();
         return true;
     }
 

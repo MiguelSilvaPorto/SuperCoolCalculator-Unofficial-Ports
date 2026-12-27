@@ -109,6 +109,23 @@ public final class ContainerEnergizingSocket extends Container {
         return (List<Slot>) (List<?>) inventorySlots;
     }
 
+    /** The number keys of 1.7.10 put a whole stack into an empty slot, whatever the limit of the slot is. */
+    @Override
+    public ItemStack slotClick(int slotId, int button, int mode, EntityPlayer player) {
+        if (mode == 2 && slotId >= 0 && slotId < MACHINE_SLOTS && button >= 0 && button < 9) {
+            Slot slot = (Slot) inventorySlots.get(slotId);
+            ItemStack held = player.inventory.mainInventory[button];
+            if (held != null && held.stackSize > 1 && !slot.getHasStack()) {
+                if (slot.isItemValid(held)) {
+                    slot.putStack(held.splitStack(1));
+                    player.inventory.markDirty();
+                }
+                return null;
+            }
+        }
+        return super.slotClick(slotId, button, mode, player);
+    }
+
     @Override
     public ItemStack transferStackInSlot(EntityPlayer player, int index) {
         if (index < 0 || index >= inventorySlots.size()) {

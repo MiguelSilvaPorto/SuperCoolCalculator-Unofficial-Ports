@@ -247,27 +247,38 @@ class ScannerTest {
 
     @Test
     void viewSurvivesThePacketAndBrokenOnesAreRefused() {
-        ScannerViewMessage view = new ScannerViewMessage(-5, 70, 9, -1, 3, true, "Box", new byte[] { 1, 2 }, new byte[1]);
+        ScannerViewMessage view = new ScannerViewMessage(
+            -5,
+            70,
+            9,
+            -1,
+            3,
+            true,
+            "Box",
+            new byte[] { 1, 2 },
+            new byte[1]);
         ByteBuf buffer = Unpooled.buffer();
         view.toBytes(buffer);
         ByteBuf copy = buffer.copy();
         ScannerViewMessage read = new ScannerViewMessage();
         read.fromBytes(buffer);
         assertTrue(read.isValid() && read.isOpen());
-        assertEquals("-5 70 9 -1 3 Box 2 1", read.x() + " "
-            + read.y()
-            + " "
-            + read.z()
-            + " "
-            + read.side()
-            + " "
-            + read.face()
-            + " "
-            + read.title()
-            + " "
-            + read.items().length
-            + " "
-            + read.fluids().length);
+        assertEquals(
+            "-5 70 9 -1 3 Box 2 1",
+            read.x() + " "
+                + read.y()
+                + " "
+                + read.z()
+                + " "
+                + read.side()
+                + " "
+                + read.face()
+                + " "
+                + read.title()
+                + " "
+                + read.items().length
+                + " "
+                + read.fluids().length);
         ScannerViewMessage broken = new ScannerViewMessage();
         broken.fromBytes(copy.slice(0, copy.readableBytes() - 1));
         assertFalse(broken.isValid());
