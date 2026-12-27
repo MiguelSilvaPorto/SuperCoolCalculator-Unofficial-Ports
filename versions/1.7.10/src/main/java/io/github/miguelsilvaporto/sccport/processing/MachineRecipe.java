@@ -194,9 +194,28 @@ public final class MachineRecipe {
     private final int duration;
     private final int euT;
     private final int specialValue;
+    private final ItemKey specialItem;
 
     MachineRecipe(String machineType, String mapName, int ordinal, ItemInput[] itemInputs, FluidInput[] fluidInputs,
         ItemOutput[] itemOutputs, FluidOutput[] fluidOutputs, boolean hidden, int duration, int euT, int specialValue) {
+        this(
+            machineType,
+            mapName,
+            ordinal,
+            itemInputs,
+            fluidInputs,
+            itemOutputs,
+            fluidOutputs,
+            hidden,
+            duration,
+            euT,
+            specialValue,
+            null);
+    }
+
+    MachineRecipe(String machineType, String mapName, int ordinal, ItemInput[] itemInputs, FluidInput[] fluidInputs,
+        ItemOutput[] itemOutputs, FluidOutput[] fluidOutputs, boolean hidden, int duration, int euT, int specialValue,
+        ItemKey specialItem) {
         if (machineType == null || machineType.isEmpty()) {
             throw new IllegalArgumentException("machine type");
         }
@@ -211,6 +230,7 @@ public final class MachineRecipe {
         this.duration = duration;
         this.euT = euT;
         this.specialValue = specialValue;
+        this.specialItem = specialItem;
     }
 
     public String machineType() {
@@ -288,6 +308,11 @@ public final class MachineRecipe {
 
     public int specialValue() {
         return specialValue;
+    }
+
+    /** Item the machine's special slot must hold (mould, lens, data item), or null. */
+    public ItemKey specialItem() {
+        return specialItem;
     }
 
     /** Distinct item keys of guaranteed outputs; each one is a planner target. */

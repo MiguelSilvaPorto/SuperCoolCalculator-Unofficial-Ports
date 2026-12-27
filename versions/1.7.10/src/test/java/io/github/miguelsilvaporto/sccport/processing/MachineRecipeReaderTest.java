@@ -452,6 +452,71 @@ class MachineRecipeReaderTest {
                 .longValue());
     }
 
+    /** What the machine step needs must survive the way recipe, plan view, machine step. */
+    @Test
+    void circuitSpecialItemAndByproductsReachTheMachineStep() throws Exception {
+        Item input = item("carry_in");
+        Item output = item("carry_out");
+        Item dust = item("carry_dust");
+        Item mould = item("carry_mould");
+        Item circuit = item("programmed_circuit");
+        Item lens = item("carry_lens");
+        Fluid sure = new Fluid("scc_carry_sure");
+        Fluid maybe = new Fluid("scc_carry_maybe");
+        FluidNames.nameOf(sure);
+        FluidNames.nameOf(maybe);
+        Object recipe = gtRecipe(
+            new ItemStack[] { stack(input, 1), stack(mould, 0), stack(circuit, 0, 4) },
+            new ItemStack[] { stack(output, 1), stack(dust, 2), stack(dust, 1) },
+            new int[] { 10000, 10000, 5000 },
+            new FluidStack[] { fluidStack(sure, 100), fluidStack(maybe, 50) },
+            null,
+            null);
+        set(recipe, "mFluidOutputChances", new int[] { 10000, 2500 });
+        set(recipe, "mSpecialItems", stack(lens, 1));
+        MachineRecipeReadResult read = GregTechRecipeReader
+            .readRecipes(Collections.singletonList(recipe), TYPE, "carry");
+        CraftRecipe view = MachineRecipeIndex.ofModels(read.models())
+            .recipesFor(key(output))
+            .get(0);
+        assertEquals(key(circuit, 4), ItemKey.of(view.getCircuit()));
+        assertTrue(view.isCircuitFree(), "a machine with the circuit set on it needs no circuit item");
+        assertEquals(key(lens), ItemKey.of(view.getSpecialItem()));
+        for (Ingredient tool : view.getTools()) {
+            assertFalse(tool.matches(stack(circuit, 1, 4)), "the circuit is not a second time among the tools");
+        }
+
+        TaughtRecipe step = MachineRecipes.fromCraftRecipe(view);
+        assertEquals(key(circuit, 4), step.circuit());
+        assertEquals(key(lens), step.specialItem());
+        assertEquals(Collections.singleton(key(mould)), new java.util.HashSet<ItemKey>(step.toolKeys()));
+        assertEquals(
+            1,
+            step.byproducts()
+                .size());
+        assertEquals(
+            key(dust),
+            step.byproducts()
+                .get(0)
+                .item());
+        assertEquals(
+            3,
+            step.byproducts()
+                .get(0)
+                .count(),
+            "sure and chance amounts of the same item are one limit");
+        Map<FluidKey, Integer> fluids = new LinkedHashMap<FluidKey, Integer>();
+        for (RecipeFluid fluid : step.fluidOutputs()) {
+            fluids.put(fluid.fluid(), Integer.valueOf(fluid.amount()));
+        }
+        assertEquals(Integer.valueOf(100), fluids.get(FluidKey.of(sure, null)));
+        assertEquals(Integer.valueOf(50), fluids.get(FluidKey.of(maybe, null)));
+        assertFalse(
+            view.getFluidOutputs()
+                .containsKey(FluidKey.of(maybe, null)),
+            "the plan never promises a fluid made by chance");
+    }
+
     @Test
     void fluidOnlyAndChanceOnlyRecipesStayInModelsWithoutItemTargets() throws Exception {
         Item input = item("fluid_in");

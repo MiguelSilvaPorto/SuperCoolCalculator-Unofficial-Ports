@@ -68,22 +68,30 @@ public final class MachineRecipes {
             .isEmpty() ? TaughtRecipe.ANY_MACHINE : recipe.machineType();
         ItemStack output = recipe.output()
             .toStack(Math.max(1, recipe.outputCount()));
-        return CraftRecipe.machine(
-            output,
-            machineType,
-            tools,
-            ingredients,
-            fluids,
-            fluidOutputs,
-            recipe.circuit() == null ? null
-                : recipe.circuit()
-                    .toStack(1),
-            recipe.specialItem() == null ? null
-                : recipe.specialItem()
-                    .toStack(1),
-            recipe.circuitGhostable(),
-            recipe.gtEut(),
-            recipe.gtDuration());
+        java.util.Map<ItemKey, Long> byproducts = new LinkedHashMap<ItemKey, Long>();
+        for (RecipeByproduct byproduct : recipe.byproducts()) {
+            Long current = byproducts.get(byproduct.item());
+            byproducts
+                .put(byproduct.item(), Long.valueOf((current == null ? 0L : current.longValue()) + byproduct.count()));
+        }
+        return CraftRecipe
+            .machine(
+                output,
+                machineType,
+                tools,
+                ingredients,
+                fluids,
+                fluidOutputs,
+                recipe.circuit() == null ? null
+                    : recipe.circuit()
+                        .toStack(1),
+                recipe.specialItem() == null ? null
+                    : recipe.specialItem()
+                        .toStack(1),
+                recipe.circuitGhostable(),
+                recipe.gtEut(),
+                recipe.gtDuration())
+            .withByproducts(byproducts, null);
     }
 
     /**
@@ -148,9 +156,33 @@ public final class MachineRecipes {
         if (list.isEmpty() && fluids.isEmpty()) {
             return null;
         }
-        List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
-        for (java.util.Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
+        // Fluids made by chance are collected when they are there, like the sure ones.
+        Map<FluidKey, Long> fluidLimits = new LinkedHashMap<FluidKey, Long>(recipe.getFluidOutputs());
+        for (Map.Entry<FluidKey, Long> entry : recipe.getChanceFluidOutputs()
             .entrySet()) {
+            Long sure = fluidLimits.get(entry.getKey());
+            fluidLimits.put(
+                entry.getKey(),
+                Long.valueOf(
+                    (sure == null ? 0L : sure.longValue()) + entry.getValue()
+                        .longValue()));
+        }
+        List<RecipeByproduct> byproducts = new ArrayList<RecipeByproduct>();
+        for (Map.Entry<ItemKey, Long> entry : recipe.getByproducts()
+            .entrySet()) {
+            byproducts.add(
+                new RecipeByproduct(
+                    entry.getKey(),
+                    (int) Math.max(
+                        1L,
+                        Math.min(
+                            RecipeByproduct.MAX_COUNT,
+                            entry.getValue()
+                                .longValue())),
+                    RecipeByproduct.FULL_CHANCE));
+        }
+        List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
+        for (java.util.Map.Entry<FluidKey, Long> entry : fluidLimits.entrySet()) {
             long amount = entry.getValue() == null ? 0L
                 : entry.getValue()
                     .longValue();
@@ -173,7 +205,7 @@ public final class MachineRecipes {
             output.stackSize,
             list,
             fluids,
-            null,
+            byproducts,
             fluidOutputs,
             false,
             circuit,

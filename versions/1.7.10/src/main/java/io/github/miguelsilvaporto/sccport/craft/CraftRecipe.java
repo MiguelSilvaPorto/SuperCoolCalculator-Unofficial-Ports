@@ -33,6 +33,8 @@ public final class CraftRecipe {
     private final boolean circuitFree;
     private final int gtEut;
     private final int gtDuration;
+    private final Map<ItemKey, Long> byproducts;
+    private final Map<FluidKey, Long> chanceFluidOutputs;
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients) {
         this(output, ingredients, null, null, null, null, null, null, null, null, false, -1, -1);
@@ -119,6 +121,28 @@ public final class CraftRecipe {
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
         String explicitId, ItemStack circuit, ItemStack specialItem, boolean circuitFree, int gtEut, int gtDuration) {
+        this(
+            output,
+            ingredients,
+            storedLeftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            explicitId,
+            circuit,
+            specialItem,
+            circuitFree,
+            gtEut,
+            gtDuration,
+            null,
+            null);
+    }
+
+    private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
+        String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
+        String explicitId, ItemStack circuit, ItemStack specialItem, boolean circuitFree, int gtEut, int gtDuration,
+        Map<ItemKey, Long> byproducts, Map<FluidKey, Long> chanceFluidOutputs) {
         if (!ToolLogic.isValid(output)) {
             throw new IllegalArgumentException("recipe output must be a non-empty item stack");
         }
@@ -183,6 +207,11 @@ public final class CraftRecipe {
         this.circuitFree = circuitFree;
         this.gtEut = gtEut;
         this.gtDuration = gtDuration;
+        this.byproducts = byproducts == null || byproducts.isEmpty() ? Collections.<ItemKey, Long>emptyMap()
+            : Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(byproducts));
+        this.chanceFluidOutputs = chanceFluidOutputs == null || chanceFluidOutputs.isEmpty()
+            ? Collections.<FluidKey, Long>emptyMap()
+            : Collections.unmodifiableMap(new LinkedHashMap<FluidKey, Long>(chanceFluidOutputs));
         this.machineType = machineType == null || machineType.trim()
             .isEmpty() ? null : machineType.trim();
         if (storedLeftovers == null) {
@@ -380,6 +409,39 @@ public final class CraftRecipe {
             }
         }
         return result;
+    }
+
+    /**
+     * The same recipe, also naming what else the machine may leave in its output: the most of each per run. The
+     * planner never promises these; the machine step needs them to empty the output instead of calling them foreign.
+     */
+    public CraftRecipe withByproducts(Map<ItemKey, Long> items, Map<FluidKey, Long> chanceFluids) {
+        return new CraftRecipe(
+            output,
+            ingredients,
+            leftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            fluidOutputs,
+            id,
+            circuit,
+            specialItem,
+            circuitFree,
+            gtEut,
+            gtDuration,
+            items,
+            chanceFluids);
+    }
+
+    /** Most of every other item one run may leave in the machine's output; never promised. */
+    public Map<ItemKey, Long> getByproducts() {
+        return byproducts;
+    }
+
+    /** Most of every fluid one run may produce by chance; never promised. */
+    public Map<FluidKey, Long> getChanceFluidOutputs() {
+        return chanceFluidOutputs;
     }
 
     /** Returns a fresh copy of the output stack, including its count. */

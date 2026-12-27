@@ -127,6 +127,43 @@ class OneAtATimeOrderTest {
         return total;
     }
 
+    /** The GregTech lathe leaves small piles of dust beside the rods; the order must take them and go on. */
+    @Test
+    void orderTakesTheByproductsOutOfTheMachineAndFinishes() {
+        Item ingot = item("lathe_ingot");
+        Item rod = item("lathe_rod");
+        Item dust = item("lathe_dust");
+        TaughtRecipe lathe = new TaughtRecipe(
+            "lathe",
+            "test:faithful",
+            key(rod),
+            1,
+            Collections.singletonList(RecipeIngredient.of(stack(ingot, 1), 1)),
+            null,
+            // The last one is the same item as the result, made by chance on top of it.
+            java.util.Arrays.asList(new RecipeByproduct(key(dust), 2, 10000), new RecipeByproduct(key(rod), 1, 5000)),
+            null,
+            false);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 4L);
+        CraftPlan plan = plan(stack(rod, 1), 4, stock, lathe);
+
+        OrderHost host = new OrderHost();
+        host.storage.put(ingot, 4);
+        FaithfulMachine machine = new FaithfulMachine("m", "test:faithful").attach(lathe);
+        host.slots.add(new ProcessingOrderHost.MachineSlot(1, 2, 3, machine));
+        ProcessingOrderJob job = ProcessingOrderJob.create(103L, 10, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        advance(host, machine, 200, job);
+
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertTrue(machine.outputs.isEmpty(), "nothing stays in the machine: " + machine.outputs);
+        assertEquals(0L, host.storage.count(key(ingot)));
+        assertEquals(8L, host.storage.count(key(dust)), "the dust of all four runs arrives");
+        assertEquals(8L, host.storage.count(key(rod)), "four rods ordered and four made by chance");
+    }
+
     @Test
     void twoOrdersOnOneMachineRunInTurnsAndBothFinish() {
         Item a = item("order_a");

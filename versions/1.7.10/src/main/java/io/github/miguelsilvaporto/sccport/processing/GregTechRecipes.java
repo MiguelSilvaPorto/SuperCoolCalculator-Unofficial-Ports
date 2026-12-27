@@ -471,7 +471,7 @@ public final class GregTechRecipes {
         return result;
     }
 
-    private static ItemKey specialItem(Object recipe) {
+    static ItemKey specialItem(Object recipe) {
         Object value = field(recipe, "mSpecialItems");
         if (value instanceof ItemStack) {
             ItemStack stack = (ItemStack) value;

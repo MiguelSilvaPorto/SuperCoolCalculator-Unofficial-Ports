@@ -1475,7 +1475,9 @@ public final class ProcessingEngine {
         for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
             ItemKey key = entry.getKey();
             Integer value = entry.getValue();
-            if (key == null || value == null || value.intValue() <= 0 || key.equals(recipe.output())) {
+            if (key == null || value == null
+                || value.intValue() <= 0
+                || (key.equals(recipe.output()) && outputTakenUnits < expectedMain)) {
                 continue;
             }
             long limit = byproductLimit(key);

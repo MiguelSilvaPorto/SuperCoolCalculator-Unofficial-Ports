@@ -453,7 +453,8 @@ public final class GregTechRecipeReader {
             hidden,
             intValue(access.duration, recipe, 0),
             intValue(access.euT, recipe, 0),
-            special);
+            special,
+            intern(GregTechRecipes.specialItem(recipe)));
         if (model.hasAlternatives() && model.variantCount() > MachineRecipeViews.MAX_VARIANTS) {
             if (hidden) {
                 stats.addHidden();
@@ -604,7 +605,10 @@ public final class GregTechRecipeReader {
     }
 
     private static ItemKey itemKey(ItemStack stack) {
-        ItemKey key = ItemKey.of(stack);
+        return intern(ItemKey.of(stack));
+    }
+
+    private static ItemKey intern(ItemKey key) {
         if (key == null) {
             return null;
         }
