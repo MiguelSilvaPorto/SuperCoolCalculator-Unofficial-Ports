@@ -130,11 +130,11 @@ public final class GearLink {
         if (!isLinkBlock(world.getBlock(x, y, z))) {
             return false;
         }
+        int dimension = world.provider == null ? 0 : world.provider.dimensionId;
+        setLink(stack, dimension, x, y, z);
         if (world.isRemote) {
             return true;
         }
-        int dimension = world.provider == null ? 0 : world.provider.dimensionId;
-        setLink(stack, dimension, x, y, z);
         if (player != null) {
             player.addChatMessage(new ChatComponentTranslation("scc.gear.msg.linked", x, y, z));
             world.playSoundAtEntity(player, "random.orb", 0.4F, 1.8F);

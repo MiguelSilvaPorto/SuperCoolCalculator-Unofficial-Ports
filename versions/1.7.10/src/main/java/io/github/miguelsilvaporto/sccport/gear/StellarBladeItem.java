@@ -87,6 +87,15 @@ public class StellarBladeItem extends ItemSword implements StellarGearItem {
     }
 
     @Override
+    public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
+        if (player == null || world == null || player.isSneaking()) {
+            return false;
+        }
+        return GearLink.tryLink(stack, world, x, y, z, player);
+    }
+
+    @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
         if (player == null) {
             return stack;

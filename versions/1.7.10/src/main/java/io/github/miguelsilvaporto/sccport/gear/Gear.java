@@ -1,5 +1,6 @@
 package io.github.miguelsilvaporto.sccport.gear;
 
+import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -21,6 +22,7 @@ public final class Gear {
     public static Item EXO_CHEST;
     public static Item EXO_LEGS;
     public static Item EXO_BOOTS;
+    public static Block STARLIGHT;
 
     private static boolean initialized;
 
@@ -31,6 +33,8 @@ public final class Gear {
         initialized = true;
         GearLang.register();
         TAB = new GearCreativeTab();
+        STARLIGHT = new BlockStarlight();
+        GameRegistry.registerBlock(STARLIGHT, "starlight");
         DRILL = register(new StellarDrillItem(), "stellar_drill");
         BLADE = register(new StellarBladeItem(), "stellar_blade");
         BOW = register(new StellarBowItem(), "stellar_bow");

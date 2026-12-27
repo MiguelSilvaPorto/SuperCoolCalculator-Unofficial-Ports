@@ -219,6 +219,33 @@ public class GearEvents {
                     }
                 }
             }
+            if (!event.drops.isEmpty() && StellarGear.active(stack, GearEffect.NETWORK)
+                && StellarGear.hasEnergy(stack, StellarGear.FE_NETWORK)) {
+                io.github.miguelsilvaporto.sccport.storage.NetworkView view = GearLink.view(player, stack);
+                if (view != null) {
+                    int moved = GearNetworkDrops.insertInto(view, event.drops);
+                    if (moved > 0) {
+                        StellarGear.use(stack, StellarGear.FE_NETWORK, player);
+                        if (!event.world.isRemote) {
+                            event.world.spawnParticle(
+                                "portal",
+                                event.x + 0.5D,
+                                event.y + 0.5D,
+                                event.z + 0.5D,
+                                0.0D,
+                                0.0D,
+                                0.0D);
+                            event.world.playSoundEffect(
+                                event.x + 0.5D,
+                                event.y + 0.5D,
+                                event.z + 0.5D,
+                                "random.orb",
+                                0.25F,
+                                1.8F);
+                        }
+                    }
+                }
+            }
         } catch (Throwable ignored) {
             // A block of another mod that throws must never take the server down.
         }

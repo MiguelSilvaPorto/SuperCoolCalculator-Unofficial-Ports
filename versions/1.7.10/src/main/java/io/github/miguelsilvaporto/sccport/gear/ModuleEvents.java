@@ -64,6 +64,7 @@ public class ModuleEvents {
         if (ticks % 10 == 0) {
             attributes(player);
             cleanse(player);
+            light(player);
         }
         if (ticks % 20 == 0) {
             upkeep(player);
@@ -276,6 +277,45 @@ public class ModuleEvents {
                         0.0D);
                 }
             }
+        }
+    }
+
+    static void light(EntityPlayer player) {
+        if (player == null || player.worldObj == null || player.worldObj.isRemote) {
+            return;
+        }
+        ItemStack drill = player.getCurrentEquippedItem();
+        if (drill == null || !(drill.getItem() instanceof StellarDrillItem)) {
+            return;
+        }
+        if (GearModules.level(drill, StellarModule.LIGHT) <= 0) {
+            return;
+        }
+        final net.minecraft.world.World world = player.worldObj;
+        final int x = MathHelper.floor_double(player.posX);
+        final int y = MathHelper.floor_double(player.posY);
+        final int z = MathHelper.floor_double(player.posZ);
+        GearLight.Spot spot = GearLight.find(new GearLight.WorldView() {
+
+            @Override
+            public boolean isAir(int bx, int by, int bz) {
+                return world.isAirBlock(bx, by, bz);
+            }
+
+            @Override
+            public int light(int bx, int by, int bz) {
+                return world.getBlockLightValue(bx, by, bz);
+            }
+        }, x, y, z);
+        if (spot == null) {
+            return;
+        }
+        if (!player.canPlayerEdit(spot.x, spot.y, spot.z, 1, drill)) {
+            return;
+        }
+        if (StellarGear.use(drill, ModuleInfo.cost(StellarModule.LIGHT, 1), player)) {
+            world.setBlock(spot.x, spot.y, spot.z, Gear.STARLIGHT, 0, 3);
+            world.spawnParticle("portal", spot.x + 0.5D, spot.y + 0.5D, spot.z + 0.5D, 0.0D, 0.0D, 0.0D);
         }
     }
 
