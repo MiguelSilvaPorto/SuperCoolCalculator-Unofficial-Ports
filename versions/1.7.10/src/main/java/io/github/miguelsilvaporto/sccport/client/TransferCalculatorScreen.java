@@ -817,8 +817,8 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
     }
 
     @Override
-    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
-        super.drawGuiContainerForegroundLayer(mouseX, mouseY);
+    protected void drawWindowForeground(int mouseX, int mouseY) {
+        super.drawWindowForeground(mouseX, mouseY);
         TransferSettings settings = settings();
         TransferSettings shown = viewSettings();
         SccTier current = tier();

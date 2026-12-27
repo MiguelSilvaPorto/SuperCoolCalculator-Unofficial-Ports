@@ -619,8 +619,8 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
     }
 
     @Override
-    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
-        super.drawGuiContainerForegroundLayer(mouseX, mouseY);
+    protected void drawWindowForeground(int mouseX, int mouseY) {
+        super.drawWindowForeground(mouseX, mouseY);
         String status = feedback;
         int color = SccGui.MUTED;
         if (status == null || status.isEmpty()) {

@@ -221,7 +221,16 @@ public abstract class SccContainerScreen<T extends Container> extends GuiContain
     }
 
     @Override
-    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
+    protected final void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
+        drawWindowForeground(mouseX, mouseY);
+        // GuiContainer draws the item at the mouse next and expects the item light as it left it.
+        RenderHelper.enableGUIStandardItemLighting();
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** What a window draws over its slots. */
+    protected void drawWindowForeground(int mouseX, int mouseY) {
         drawTitle();
     }
 

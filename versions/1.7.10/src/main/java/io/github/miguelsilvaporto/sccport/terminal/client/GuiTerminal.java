@@ -54,6 +54,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalPreferences;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalRecency;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSearch;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSearchField;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalSweep;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalViewModel;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.FluidContainerAccess;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.ForgeFluidContainerAccess;
@@ -123,6 +124,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private List<TerminalEntry> cellItems;
     private Map<TerminalFluidKey, Long> cellFluids;
     private String cellLook;
+    private final TerminalSweep sweep = new TerminalSweep();
     private boolean draggingScrollbar;
     private long neiSyncAt;
     private boolean lastSearchDirty;
@@ -1020,21 +1022,18 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 : entry.getKey()
                     .toStack(1);
             sendStorageClick(mouseButton, target);
+            if (mouseButton == 0 && GuiScreen.isShiftKeyDown() && cursorEmpty()) {
+                sweep.begin(TerminalClick.AREA_STORAGE, row * cols() + col, mouseX, mouseY);
+            }
             return;
         }
         Slot slot = findPlayerSlot(mouseX, mouseY);
         if (slot != null) {
             if (GuiScreen.isShiftKeyDown()) {
-                SccPort.network.sendToServer(
-                    new TerminalClickMessage(
-                        terminalX,
-                        terminalY,
-                        terminalZ,
-                        TerminalClick.AREA_PLAYER,
-                        mouseButton,
-                        true,
-                        slot.getSlotIndex(),
-                        null));
+                sendPlayerShiftClick(slot, mouseButton);
+                if (mouseButton == 0 && cursorEmpty()) {
+                    sweep.begin(TerminalClick.AREA_PLAYER, slot.getSlotIndex(), mouseX, mouseY);
+                }
                 return;
             }
             super.mouseClicked(mouseX, mouseY, mouseButton);
@@ -1070,11 +1069,62 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         if (dragWindow(mouseX, mouseY, clickedMouseButton)) {
             return;
         }
+        if (sweep.active()) {
+            sweepTo(mouseX, mouseY, clickedMouseButton);
+            return;
+        }
         super.mouseClickMove(mouseX, mouseY, clickedMouseButton, timeSinceLastClick);
+    }
+
+    private void sendPlayerShiftClick(Slot slot, int mouseButton) {
+        SccPort.network.sendToServer(
+            new TerminalClickMessage(
+                terminalX,
+                terminalY,
+                terminalZ,
+                TerminalClick.AREA_PLAYER,
+                mouseButton,
+                true,
+                slot.getSlotIndex(),
+                null));
+    }
+
+    private void sweepTo(int mouseX, int mouseY, int mouseButton) {
+        if (mouseButton != 0 || !GuiScreen.isShiftKeyDown() || !cursorEmpty()) {
+            sweep.end();
+            return;
+        }
+        for (int[] point : sweep.path(mouseX, mouseY)) {
+            int localX = point[0] - guiLeft;
+            int localY = point[1] - guiTop;
+            if (isInside(localX, localY, TerminalLayout.GRID_X, listY(), gridW(), listRows() * CELL)) {
+                int col = (localX - TerminalLayout.GRID_X) / CELL;
+                int row = (localY - listY()) / CELL;
+                if (sweep.enters(TerminalClick.AREA_STORAGE, row * cols() + col)) {
+                    TerminalCell cell = cellAt(row, col);
+                    TerminalEntry entry = cell == null ? null : cell.item();
+                    if (entry != null && entry.getCount() > 0L) {
+                        sendStorageClick(
+                            0,
+                            entry.getKey()
+                                .toStack(1));
+                    }
+                }
+                continue;
+            }
+            Slot slot = findPlayerSlot(point[0], point[1]);
+            if (sweep.enters(TerminalClick.AREA_PLAYER, slot == null ? -1 : slot.getSlotIndex())
+                && slot.getHasStack()) {
+                sendPlayerShiftClick(slot, 0);
+            }
+        }
     }
 
     @Override
     protected void mouseMovedOrUp(int mouseX, int mouseY, int state) {
+        if (state >= 0) {
+            sweep.end();
+        }
         if (resizing) {
             if (state == 0) {
                 finishResize();
@@ -1502,8 +1552,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     @Override
-    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
-        super.drawGuiContainerForegroundLayer(mouseX, mouseY);
+    protected void drawWindowForeground(int mouseX, int mouseY) {
+        super.drawWindowForeground(mouseX, mouseY);
 
         int searchW = searchWidth();
         SccGui.lightInset(SEARCH_X, SEARCH_Y, searchW, SEARCH_H);

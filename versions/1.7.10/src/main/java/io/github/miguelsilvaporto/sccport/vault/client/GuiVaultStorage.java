@@ -126,8 +126,8 @@ public class GuiVaultStorage extends GuiConnector {
     }
 
     @Override
-    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
-        super.drawGuiContainerForegroundLayer(mouseX, mouseY);
+    protected void drawWindowForeground(int mouseX, int mouseY) {
+        super.drawWindowForeground(mouseX, mouseY);
         BlockVaultStorage block = vaultBlock();
         VaultKind kind = block == null ? VaultKind.ITEM : block.vaultKind();
         int frameRgb = (block == null ? 0x8a95a8

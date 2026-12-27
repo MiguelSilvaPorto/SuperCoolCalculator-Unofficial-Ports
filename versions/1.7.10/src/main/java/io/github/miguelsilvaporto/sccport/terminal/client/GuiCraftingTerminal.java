@@ -133,8 +133,8 @@ public class GuiCraftingTerminal extends GuiTerminal {
     }
 
     @Override
-    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
-        super.drawGuiContainerForegroundLayer(mouseX, mouseY);
+    protected void drawWindowForeground(int mouseX, int mouseY) {
+        super.drawWindowForeground(mouseX, mouseY);
         int columns = cols();
         int rows = rows();
         int gx = CraftingTerminalLayout.gridX(columns);

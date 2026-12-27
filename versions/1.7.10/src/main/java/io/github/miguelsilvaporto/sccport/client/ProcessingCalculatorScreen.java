@@ -1221,8 +1221,8 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     }
 
     @Override
-    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
-        super.drawGuiContainerForegroundLayer(mouseX, mouseY);
+    protected void drawWindowForeground(int mouseX, int mouseY) {
+        super.drawWindowForeground(mouseX, mouseY);
         ProcessingSettings shown = viewSettings();
         if (tab == TAB_MAIN) {
             String machine = machineName();

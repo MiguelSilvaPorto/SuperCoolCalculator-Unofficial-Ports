@@ -82,8 +82,8 @@ public class GuiGreatCrafter extends SccContainerScreen<ContainerGreatCrafter> {
     }
 
     @Override
-    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
-        super.drawGuiContainerForegroundLayer(mouseX, mouseY);
+    protected void drawWindowForeground(int mouseX, int mouseY) {
+        super.drawWindowForeground(mouseX, mouseY);
         TileEntityGreatCrafter tile = tile();
         if (tile == null) {
             return;
