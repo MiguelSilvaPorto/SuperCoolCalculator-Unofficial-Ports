@@ -1,0 +1,17 @@
+tile.starlight_lamp_red_dwarf.name=Lâmpada Estelar de Anã Vermelha
+tile.starlight_lamp_yellow_star.name=Lâmpada Estelar de Estrela Amarela
+tile.starlight_lamp_blue_giant.name=Lâmpada Estelar de Gigante Azul
+tile.starlight_lamp_neutron_star.name=Lâmpada Estelar de Estrela de Nêutrons
+tile.starlight_lamp_singularity.name=Lâmpada Estelar de Singularidade
+tile.starlight_glass_red_dwarf.name=Vidro Estelar de Anã Vermelha
+tile.starlight_glass_yellow_star.name=Vidro Estelar de Estrela Amarela
+tile.starlight_glass_blue_giant.name=Vidro Estelar de Gigante Azul
+tile.starlight_glass_neutron_star.name=Vidro Estelar de Estrela de Nêutrons
+tile.starlight_glass_singularity.name=Vidro Estelar de Singularidade
+tile.starlight_path_red_dwarf.name=Caminho Estelar de Anã Vermelha
+tile.starlight_path_yellow_star.name=Caminho Estelar de Estrela Amarela
+tile.starlight_path_blue_giant.name=Caminho Estelar de Gigante Azul
+tile.starlight_path_neutron_star.name=Caminho Estelar de Estrela de Nêutrons
+tile.starlight_path_singularity.name=Caminho Estelar de Singularidade
+scc.starlight.tip=Luz estelar pulsante - nível de luz 15.
+scc.starlight.tip2=Oito do mesmo tipo + um corante: mudam de cor.

@@ -1,0 +1,17 @@
+tile.starlight_lamp_red_dwarf.name=Red Dwarf Starlight Lamp
+tile.starlight_lamp_yellow_star.name=Yellow Star Starlight Lamp
+tile.starlight_lamp_blue_giant.name=Blue Giant Starlight Lamp
+tile.starlight_lamp_neutron_star.name=Neutron Star Starlight Lamp
+tile.starlight_lamp_singularity.name=Singularity Starlight Lamp
+tile.starlight_glass_red_dwarf.name=Red Dwarf Starlight Glass
+tile.starlight_glass_yellow_star.name=Yellow Star Starlight Glass
+tile.starlight_glass_blue_giant.name=Blue Giant Starlight Glass
+tile.starlight_glass_neutron_star.name=Neutron Star Starlight Glass
+tile.starlight_glass_singularity.name=Singularity Starlight Glass
+tile.starlight_path_red_dwarf.name=Red Dwarf Starlight Path
+tile.starlight_path_yellow_star.name=Yellow Star Starlight Path
+tile.starlight_path_blue_giant.name=Blue Giant Starlight Path
+tile.starlight_path_neutron_star.name=Neutron Star Starlight Path
+tile.starlight_path_singularity.name=Singularity Starlight Path
+scc.starlight.tip=Pulsing starlight - light level 15.
+scc.starlight.tip2=Eight of one kind + a dye: recolor them.
