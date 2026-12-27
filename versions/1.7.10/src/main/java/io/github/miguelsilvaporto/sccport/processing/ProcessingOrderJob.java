@@ -1194,7 +1194,8 @@ public final class ProcessingOrderJob {
                 if (offer == null || offer.target != matched.target
                     || offer.settings != matched.settings
                     || offer.redstonePowered != matched.redstonePowered) {
-                    offer = new ProcessingEngine.Offer(matched.target, matched.settings, matched.redstonePowered);
+                    offer = new ProcessingEngine.Offer(matched.target, matched.settings, matched.redstonePowered)
+                        .at(matched);
                     use.offer = offer;
                 }
             } else {
@@ -1207,21 +1208,17 @@ public final class ProcessingOrderJob {
                 if (slot == null || slot.target == null) {
                     continue;
                 }
-                allOffers.add(new ProcessingEngine.Offer(slot.target, slot.settings, slot.redstonePowered));
+                allOffers.add(new ProcessingEngine.Offer(slot.target, slot.settings, slot.redstonePowered).at(slot));
                 if (matched == null) {
                     matched = slot;
                 }
             }
         }
         if (matched != null && use.machineId != null && !use.machineId.isEmpty()) {
-            if (use.calcX != matched.x || use.calcY != matched.y
-                || use.calcZ != matched.z
-                || use.machineIdentity == null) {
-                use.calcX = matched.x;
-                use.calcY = matched.y;
-                use.calcZ = matched.z;
-                use.machineIdentity = safeIdentity(matched.target, use.machineId);
-            }
+            use.calcX = matched.x;
+            use.calcY = matched.y;
+            use.calcZ = matched.z;
+            use.machineIdentity = safeIdentity(matched.target, use.machineId);
             if (use.stepIndex >= 0 && use.stepIndex < steps.size() && (use.maxProgress <= 0 || (tickSeq & 3L) == 0L)) {
                 TaughtRecipe useRecipe = steps.get(use.stepIndex).recipe;
                 if (useRecipe != null) {
@@ -1585,20 +1582,23 @@ public final class ProcessingOrderJob {
                         continue;
                     }
                     MachineTarget liveTarget = liveSlot.target;
-                    boolean usable = isUsable(liveTarget, step.recipe);
-                    if (!usable && !ledger.isEmpty() && recoverIdleLedger(slotsById)) {
-                        usable = isUsable(liveTarget, step.recipe);
+                    boolean usable = false;
+                    try {
+                        usable = safeAvailable(liveTarget) && !safeBusy(liveTarget)
+                            && !safeRunning(liveTarget)
+                            && safeOwner(liveTarget) == null
+                            && safeRefusal(liveTarget, step.recipe) == null
+                            && safeStallReason(liveTarget, step.recipe) == null
+                            && contentsUsable(liveTarget, step.recipe);
+                    } catch (Throwable ignored) {
+                        usable = false;
                     }
                     if (!usable) {
                         continue;
                     }
                     if (!ensureTools(host, liveTarget, step, now)) {
-                        if (recoverIdleLedger(slotsById) && ensureTools(host, liveTarget, step, now)) {
-                            // A parked tool of this order in an idle unowned machine was recovered.
-                        } else {
-                            skipUntil.put(cached.key, Long.valueOf(now + SKIP_TICKS));
-                            continue;
-                        }
+                        skipUntil.put(cached.key, Long.valueOf(now + SKIP_TICKS));
+                        continue;
                     }
                     long chunk = Math.min(remaining, Math.min(stockRuns, fluidRuns));
                     if (candidates.uniformTicks() && candidates.tickMin > 1) {
@@ -1636,49 +1636,6 @@ public final class ProcessingOrderJob {
                 }
             }
         }
-    }
-
-    private static boolean isUsable(MachineTarget target, TaughtRecipe recipe) {
-        try {
-            return safeAvailable(target) && !safeBusy(target)
-                && !safeRunning(target)
-                && safeOwner(target) == null
-                && safeRefusal(target, recipe) == null
-                && safeStallReason(target, recipe) == null
-                && contentsUsable(target, recipe);
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    /**
-     * Recovers this order's parked tools and special items from idle machines nobody owns back
-     * into the job stock. Never touches a machine another use owns.
-     */
-    private boolean recoverIdleLedger(Map<String, ProcessingOrderHost.MachineSlot> slotsById) {
-        if (ledger.isEmpty() || slotsById == null || slotsById.isEmpty()) {
-            return false;
-        }
-        boolean recovered = false;
-        for (String id : ledger.machineIds()) {
-            ProcessingOrderHost.MachineSlot found = slotsById.get(id);
-            if (found == null || found.target == null) {
-                continue;
-            }
-            MachineTarget target = found.target;
-            if (safeOwner(target) != null) {
-                continue;
-            }
-            if (!safeAvailable(target) && !safeSalvageAfterGone(target)) {
-                continue;
-            }
-            if (ledger.recover(target, stock)) {
-                recovered = true;
-            } else {
-                recovered = true;
-            }
-        }
-        return recovered;
     }
 
     private Map<String, List<SlotInfo>> groupByType(List<SlotInfo> allSlots) {

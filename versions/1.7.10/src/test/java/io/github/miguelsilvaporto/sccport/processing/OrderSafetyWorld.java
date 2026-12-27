@@ -1,9 +1,11 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -63,11 +65,16 @@ final class OrderSafetyWorld {
         final String type;
         FaithfulMachine state;
         boolean broken;
-        boolean changedByPlayer;
 
         MachineTile(String type, FaithfulMachine state) {
             this.type = type;
             this.state = state;
+        }
+
+        MachineTile saved() {
+            MachineTile copy = new MachineTile(type, copyState(state));
+            copy.broken = broken;
+            return copy;
         }
     }
 
@@ -97,6 +104,10 @@ final class OrderSafetyWorld {
         final int z;
         final String type;
         MachineTile tile;
+        /** Multiblock controllers of GregTech answer their id as identity, not the tile entity. */
+        boolean identityIsId;
+        /** The machine cannot run this recipe, whatever its kind says. */
+        TaughtRecipe refused;
 
         FakeMachine(FakeNetwork network, int x, int y, int z, String type) {
             this.network = network;
@@ -221,7 +232,7 @@ final class OrderSafetyWorld {
 
         @Override
         public Object machineIdentity() {
-            return tile;
+            return calculator.machine.identityIsId ? (Object) id : tile;
         }
 
         @Override
@@ -374,6 +385,9 @@ final class OrderSafetyWorld {
 
         @Override
         public String refusal(TaughtRecipe recipe) {
+            if (recipe != null && recipe == calculator.machine.refused) {
+                return "Refused";
+            }
             return state().refusal(recipe);
         }
 
@@ -479,7 +493,10 @@ final class OrderSafetyWorld {
                         new TileMachineTarget(OrderSafetyWorld.this, calculator, tile),
                         calculator.tile.settings,
                         calculator.tile.redstonePowered,
-                        calculator.tile.tier));
+                        calculator.tile.tier,
+                        calculator.machine.x,
+                        calculator.machine.y,
+                        calculator.machine.z));
             }
             return slots;
         }
@@ -495,31 +512,29 @@ final class OrderSafetyWorld {
         }
 
         @Override
-        public boolean machineSlotGone(int x, int y, int z, String machineId) {
-            if (!chunkLoaded(x, z)) {
-                return false;
+        public MachineLook lookForMachine(String machineId, int calculatorX, int calculatorY, int calculatorZ,
+            int machineX, int machineY, int machineZ) {
+            if (!chunkLoaded(network.anchorX, network.anchorZ) || !chunkLoaded(calculatorX, calculatorZ)
+                || !chunkLoaded(machineX, machineZ)) {
+                return MachineLook.UNLOADED;
             }
-            FakeCalculator calculator = calculatorAt(x, y, z);
-            if (calculator == null || calculator.broken) {
-                return true;
+            FakeMachine machine = machines.get(new CellKey(machineX, machineY, machineZ));
+            if (machine == null || machine.tile.broken) {
+                return MachineLook.GONE;
             }
-            if (calculator.machine == null) {
-                return true;
+            FakeCalculator stand = new FakeCalculator(
+                network,
+                calculatorX,
+                calculatorY,
+                calculatorZ,
+                machine,
+                null,
+                null);
+            if (!stand.machineId()
+                .equals(machineId)) {
+                return MachineLook.GONE;
             }
-            if (!chunkLoaded(calculator.machine.x, calculator.machine.z)) {
-                return false;
-            }
-            return !calculator.machineId()
-                .equals(machineId);
-        }
-
-        @Override
-        public boolean machineLoaded(String machineId) {
-            FakeMachine machine = machinesById.get(machineId);
-            if (machine == null) {
-                return true;
-            }
-            return chunkLoaded(machine.x, machine.z);
+            return MachineLook.standing(new TileMachineTarget(OrderSafetyWorld.this, stand, machine.tile));
         }
 
         @Override
@@ -532,10 +547,9 @@ final class OrderSafetyWorld {
 
     final Map<CellKey, FakeCalculator> calculators = new LinkedHashMap<CellKey, FakeCalculator>();
     final Map<CellKey, FakeMachine> machines = new LinkedHashMap<CellKey, FakeMachine>();
-    final Map<String, FakeMachine> machinesById = new LinkedHashMap<String, FakeMachine>();
     final List<FakeNetwork> networks = new ArrayList<FakeNetwork>();
     final TestStore player = new TestStore();
-    private final List<Long> loadedChunkKeys = new ArrayList<Long>();
+    private final Set<Long> loadedChunkKeys = new HashSet<Long>();
     long ticks;
     boolean powered = true;
 
@@ -554,30 +568,37 @@ final class OrderSafetyWorld {
         return loadedChunkKeys.contains(Long.valueOf(chunkKey(x >> 4, z >> 4)));
     }
 
+    /**
+     * The game saves the chunk and drops it. Whoever still holds the old tile entity holds a dead object that answers
+     * like a living one: it is not invalid, and what is put into it or taken from it never happened in the world.
+     */
     void unloadChunkAt(int x, int z) {
-        loadedChunkKeys.remove(Long.valueOf(chunkKey(x >> 4, z >> 4)));
-    }
-
-    void loadChunkAt(int x, int z) {
-        Long key = Long.valueOf(chunkKey(x >> 4, z >> 4));
-        if (!loadedChunkKeys.add(key)) {
+        if (!loadedChunkKeys.remove(Long.valueOf(chunkKey(x >> 4, z >> 4)))) {
             return;
         }
-        int chunkX = x >> 4;
-        int chunkZ = z >> 4;
         for (FakeCalculator calculator : calculators.values()) {
-            if ((calculator.x >> 4) == chunkX && (calculator.z >> 4) == chunkZ && !calculator.broken) {
+            if (calculator.x >> 4 == x >> 4 && calculator.z >> 4 == z >> 4) {
                 calculator.tile = calculator.tile.copy();
             }
         }
         for (FakeMachine machine : machines.values()) {
-            if ((machine.x >> 4) == chunkX && (machine.z >> 4) == chunkZ) {
-                MachineTile old = machine.tile;
-                machine.tile = new MachineTile(old.type, copyState(old.state));
-                if (old.broken) {
-                    machine.tile.broken = true;
-                }
+            if (machine.x >> 4 == x >> 4 && machine.z >> 4 == z >> 4) {
+                machine.tile = machine.tile.saved();
             }
+        }
+    }
+
+    void loadChunkAt(int x, int z) {
+        loadedChunkKeys.add(Long.valueOf(chunkKey(x >> 4, z >> 4)));
+    }
+
+    /** Stops and starts the server: every tile entity is a new object and no machine is reserved. */
+    void restart() {
+        for (Long key : new ArrayList<Long>(loadedChunkKeys)) {
+            int x = (int) (key.longValue() >> 32) << 4;
+            int z = (int) key.longValue() << 4;
+            unloadChunkAt(x, z);
+            loadChunkAt(x, z);
         }
     }
 
@@ -594,14 +615,7 @@ final class OrderSafetyWorld {
         calculators.put(new CellKey(x, y, z), calculator);
         network.calculators.add(calculator);
         loadChunkAt(x, z);
-        registerMachineId(calculator);
         return calculator;
-    }
-
-    private void registerMachineId(FakeCalculator calculator) {
-        if (calculator.machine != null) {
-            machinesById.put(calculator.machineId(), calculator.machine);
-        }
     }
 
     FakeCalculator calculatorAt(int x, int y, int z) {
@@ -610,11 +624,25 @@ final class OrderSafetyWorld {
 
     void turnCalculator(FakeCalculator calculator, FakeMachine machine) {
         calculator.machine = machine;
-        registerMachineId(calculator);
     }
 
     void breakCalculator(FakeCalculator calculator) {
         calculator.broken = true;
+    }
+
+    void putCalculatorBack(FakeCalculator calculator) {
+        calculator.broken = false;
+        calculator.tile = calculator.tile.copy();
+    }
+
+    /** A new, empty machine of the same kind at the place of a broken one. */
+    void putMachineBack(FakeMachine machine) {
+        if (!machine.tile.broken) {
+            return;
+        }
+        machine.tile = machine.tile.saved();
+        machine.tile.broken = false;
+        machine.tile.state.available = true;
     }
 
     void breakMachine(FakeMachine machine, boolean dropContents) {
@@ -631,6 +659,10 @@ final class OrderSafetyWorld {
             dropFluids(machine.network.rawFluids, state.outputFluids);
             dropFluids(machine.network.rawFluids, state.progressFluids);
             clearState(state);
+            state.running = false;
+            state.runningRecipe = null;
+            state.outputBlocked = false;
+            state.stopReason = "";
         }
         machine.tile.broken = true;
         machine.tile.state.available = false;
@@ -684,7 +716,6 @@ final class OrderSafetyWorld {
         int taken = machine.tile.state.takeTool(key, 64);
         if (taken > 0) {
             player.put(key.toStack(taken));
-            machine.tile.changedByPlayer = true;
         }
         return taken;
     }
@@ -697,7 +728,6 @@ final class OrderSafetyWorld {
         int taken = machine.tile.state.takeSpecialItem(key, 1);
         if (taken > 0) {
             player.put(key.toStack(taken));
-            machine.tile.changedByPlayer = true;
         }
         return taken;
     }
@@ -706,7 +736,6 @@ final class OrderSafetyWorld {
         int taken = machine.tile.state.takeIngredient(key, amount);
         if (taken > 0) {
             player.put(key.toStack(taken));
-            machine.tile.changedByPlayer = true;
         }
         return taken;
     }
@@ -715,19 +744,8 @@ final class OrderSafetyWorld {
         int taken = machine.tile.state.takeOutput(key, amount);
         if (taken > 0) {
             player.put(key.toStack(taken));
-            machine.tile.changedByPlayer = true;
         }
         return taken;
-    }
-
-    void putItemByPlayer(ItemKey key, int amount) {
-        if (!machines.isEmpty()) {
-            machines.values().iterator().next().network.rawStorage.put(key.toStack(amount));
-        }
-    }
-
-    private FakeNetwork networkOf(FakeMachine machine) {
-        return machine.network;
     }
 
     void returnPlayerItemsToStorage(FakeNetwork network) {

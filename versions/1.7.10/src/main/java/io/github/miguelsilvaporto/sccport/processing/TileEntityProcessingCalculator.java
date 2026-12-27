@@ -6,7 +6,6 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -473,14 +472,13 @@ public class TileEntityProcessingCalculator extends TileEntity {
         return chest;
     }
 
-    private List<MachineTarget> machinesForFront() {
+    private List<ProcessingEngine.Offer> machinesForFront() {
         MachineTarget target = machineInFront();
         if (target == null) {
             return Collections.emptyList();
         }
-        List<MachineTarget> list = new ArrayList<MachineTarget>(1);
-        list.add(target);
-        return list;
+        return Collections.singletonList(
+            new ProcessingEngine.Offer(target, settings, redstonePowered()).at(targetX(), targetY(), targetZ()));
     }
 
     public String targetMachineType() {
@@ -711,7 +709,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
             if (!worldObj.blockExists(targetX(), targetY(), targetZ())) {
                 return;
             }
-            engine.tick(machinesForFront());
+            engine.tickOffers(machinesForFront());
         } catch (Throwable ignored) {
             // a foreign machine must never stop the server tick
         }
@@ -753,10 +751,10 @@ public class TileEntityProcessingCalculator extends TileEntity {
             return;
         }
         engine.cancel();
-        List<MachineTarget> machines = machinesForFront();
+        List<ProcessingEngine.Offer> machines = machinesForFront();
         for (int i = 0; i < 64 && engine.isActive(); i++) {
             try {
-                engine.tick(machines);
+                engine.tickOffers(machines);
             } catch (Throwable ignored) {
                 break;
             }

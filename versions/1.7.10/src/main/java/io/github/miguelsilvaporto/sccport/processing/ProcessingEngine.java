@@ -151,6 +151,22 @@ public final class ProcessingEngine {
             this.settings = settings;
             this.redstonePowered = redstonePowered;
         }
+
+        private int x = Integer.MIN_VALUE;
+        private int y = Integer.MIN_VALUE;
+        private int z = Integer.MIN_VALUE;
+
+        /** Where the machine stands. The id only names the calculator, which may be turned to another machine. */
+        public Offer at(int machineX, int machineY, int machineZ) {
+            x = machineX;
+            y = machineY;
+            z = machineZ;
+            return this;
+        }
+
+        Offer at(ProcessingOrderHost.MachineSlot slot) {
+            return at(slot.machineX, slot.machineY, slot.machineZ);
+        }
     }
 
     private final ItemStore storage;
@@ -185,6 +201,10 @@ public final class ProcessingEngine {
     private ItemKey problemItem;
     private MachineTarget machine;
     private String restoredMachineId = "";
+    /** Where the bound machine stands, {@link Integer#MIN_VALUE} when nobody told. */
+    private int machineX = Integer.MIN_VALUE;
+    private int machineY = Integer.MIN_VALUE;
+    private int machineZ = Integer.MIN_VALUE;
     private boolean cancelRequested;
     private long runOutputTaken;
     private long outputTakenUnits;
@@ -549,6 +569,7 @@ public final class ProcessingEngine {
             return;
         }
         restoredMachineId = "";
+        forgetPlace();
         if (machine != null) {
             releaseMachine();
         }
@@ -646,6 +667,12 @@ public final class ProcessingEngine {
         if (machine != null) {
             Offer matching = offerFor(offers, machine);
             if (matching != null) {
+                if (matching.target != machine && !followMachine(matching.target)) {
+                    status = Status.WAITING_MACHINE;
+                    message = "Waiting for the machine to load";
+                    return;
+                }
+                rememberPlace(matching);
                 activeSettings = matching.settings == null ? settings : matching.settings;
                 activePowered = matching.redstonePowered;
             } else if (safeAvailable(machine)) {
@@ -657,6 +684,53 @@ public final class ProcessingEngine {
             }
         }
         tickBound(offers);
+    }
+
+    /**
+     * A chunk that was unloaded and loaded again has new tile entities. The old one still answers like a living machine,
+     * but what is taken from it stays in the real one. So go on with the machine that is offered now. False when it has
+     * to wait: the new one is not ready yet or another order was faster.
+     */
+    private boolean followMachine(MachineTarget next) {
+        Object owner = safeOwner(next);
+        if (Objects.equals(owner, ownerKey) && Objects.equals(safeIdentity(machine), safeIdentity(next))) {
+            return true;
+        }
+        if (!safeAvailable(machine) && !safeSalvageAfterGone(machine)) {
+            return true; // broken, not unloaded: tickBound ends the task
+        }
+        if (!safeAvailable(next) || !safeClaim(next)) {
+            return false;
+        }
+        try {
+            machine.release(ownerKey);
+        } catch (Throwable ignored) {
+            // foreign machine
+        }
+        machine = next;
+        lastProgress = -1;
+        progressSameTicks = 0;
+        return true;
+    }
+
+    private void rememberPlace(Offer offer) {
+        if (offer.x != Integer.MIN_VALUE) {
+            machineX = offer.x;
+            machineY = offer.y;
+            machineZ = offer.z;
+        }
+    }
+
+    private void forgetPlace() {
+        machineX = Integer.MIN_VALUE;
+        machineY = Integer.MIN_VALUE;
+        machineZ = Integer.MIN_VALUE;
+    }
+
+    /** False when the calculator with this id was turned to another machine. */
+    private boolean samePlace(Offer offer) {
+        return machineX == Integer.MIN_VALUE || offer.x == Integer.MIN_VALUE
+            || machineX == offer.x && machineY == offer.y && machineZ == offer.z;
     }
 
     private void tickBound(List<Offer> offers) {
@@ -678,7 +752,7 @@ public final class ProcessingEngine {
                 if (offer == null || offer.target == null || !safeAvailable(offer.target)) {
                     continue;
                 }
-                if (restoredMachineId.equals(safeId(offer.target)) && safeMatches(offer.target)) {
+                if (restoredMachineId.equals(safeId(offer.target)) && samePlace(offer) && safeMatches(offer.target)) {
                     Object currentOwner = safeOwner(offer.target);
                     if (currentOwner == null || Objects.equals(currentOwner, ownerKey)) {
                         if (safeClaim(offer.target)) {
@@ -690,6 +764,7 @@ public final class ProcessingEngine {
             }
             if (rebound != null) {
                 machine = rebound.target;
+                rememberPlace(rebound);
                 activeSettings = rebound.settings == null ? settings : rebound.settings;
                 activePowered = rebound.redstonePowered;
                 restoredMachineId = "";
@@ -725,13 +800,13 @@ public final class ProcessingEngine {
         }
     }
 
-    private static Offer offerFor(List<Offer> offers, MachineTarget target) {
+    private Offer offerFor(List<Offer> offers, MachineTarget target) {
         if (target == null || offers == null) {
             return null;
         }
         if (offers.size() == 1) {
             Offer only = offers.get(0);
-            if (only == null) {
+            if (only == null || !samePlace(only)) {
                 return null;
             }
             if (only.target == target) {
@@ -759,7 +834,7 @@ public final class ProcessingEngine {
             return null;
         }
         for (Offer offer : offers) {
-            if (offer != null && offer.target != null && id.equals(safeId(offer.target))) {
+            if (offer != null && offer.target != null && samePlace(offer) && id.equals(safeId(offer.target))) {
                 return offer;
             }
         }
@@ -864,6 +939,8 @@ public final class ProcessingEngine {
                     return;
                 }
                 machine = picked.target;
+                forgetPlace();
+                rememberPlace(picked);
                 activeSettings = picked.settings == null ? settings : picked.settings;
                 activePowered = picked.redstonePowered;
                 restoredMachineId = "";
@@ -3056,6 +3133,9 @@ public final class ProcessingEngine {
         }
         String id = machine == null ? restoredMachineId : safeId(machine);
         tag.setString("machineId", id == null ? "" : id);
+        if (machineX != Integer.MIN_VALUE) {
+            tag.setIntArray("machinePlace", new int[] { machineX, machineY, machineZ });
+        }
         return tag;
     }
 
@@ -3158,6 +3238,12 @@ public final class ProcessingEngine {
         ghostMachineId = ghostSaved ? tag.getString("ghostMachineId") : "";
         savedGhostCircuit = ghostSaved ? RecipeNbt.readKey(tag.getCompoundTag("savedGhost")) : null;
         restoredMachineId = tag.getString("machineId");
+        int[] place = tag.getIntArray("machinePlace");
+        if (place.length == 3) {
+            machineX = place[0];
+            machineY = place[1];
+            machineZ = place[2];
+        }
         machine = null;
         activeSettings = null;
         activePowered = false;
@@ -3193,6 +3279,7 @@ public final class ProcessingEngine {
         }
         machine = null;
         restoredMachineId = "";
+        forgetPlace();
         activeSettings = null;
         activePowered = false;
     }
@@ -3250,6 +3337,14 @@ public final class ProcessingEngine {
             return target.id() == null ? "" : target.id();
         } catch (Throwable ignored) {
             return "";
+        }
+    }
+
+    private static Object safeIdentity(MachineTarget target) {
+        try {
+            return target.machineIdentity();
+        } catch (Throwable ignored) {
+            return target;
         }
     }
 

@@ -136,7 +136,10 @@ public final class NetworkMachines {
                             target,
                             calculator.settings(),
                             calculator.redstonePowered(),
-                            calculator.tier()));
+                            calculator.tier(),
+                            calculator.targetX(),
+                            calculator.targetY(),
+                            calculator.targetZ()));
                 }
             } catch (Throwable ignored) {
                 // foreign tile

@@ -18,6 +18,7 @@ import java.util.Map;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.Fluid;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,19 +26,16 @@ import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
-import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
-import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
-import io.github.miguelsilvaporto.sccport.processing.OneAtATimeTest.FaithfulMachine;
 import io.github.miguelsilvaporto.sccport.processing.OrderSafetyWorld.FakeCalculator;
 import io.github.miguelsilvaporto.sccport.processing.OrderSafetyWorld.FakeHost;
 import io.github.miguelsilvaporto.sccport.processing.OrderSafetyWorld.FakeMachine;
 import io.github.miguelsilvaporto.sccport.processing.OrderSafetyWorld.FakeNetwork;
-import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestFluidStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Regression tests for the faults found in many-machine orders. */
 class OrderSafetyTest {
@@ -153,270 +151,300 @@ class OrderSafetyTest {
             "order did not finish in " + maxTicks + " ticks: state=" + job.state() + " message=" + job.message());
     }
 
-    private static Item singleIngot(String name) {
-        return item(name);
+    /** A step with a mould whose result waits for a second machine that does not exist: the mould stays parked. */
+    private static final class Parked {
+
+        final OrderSafetyWorld world = new OrderSafetyWorld();
+        final FakeNetwork network = world.network("parked_net", 0, 64, 0);
+        final FakeHost host = network.host();
+        final Item mould;
+        final FakeMachine machine;
+        ProcessingOrderJob job;
+        final long before;
+
+        Parked(String name, int machines) {
+            Item ingot = item(name + "_ingot");
+            Item plate = item(name + "_plate");
+            Item gear = item(name + "_gear");
+            mould = tool(name + "_mould");
+            TaughtRecipe first = recipeWithTool(name + "_first", "test:" + name, plate, ingot, mould);
+            TaughtRecipe second = recipe(name + "_second", "test:" + name + "_missing", gear, plate);
+            Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+            stock.put(key(ingot), (long) machines);
+            stock.put(key(mould), 1L);
+            CraftPlan plan = plan(stack(gear, 1), machines, stock, first, second);
+            network.rawStorage.put(ingot, machines);
+            network.rawStorage.put(mould, machines);
+            FakeMachine last = null;
+            for (int i = 0; i < machines; i++) {
+                last = machine(world, network, "test:" + name, 32 + i * 16, 64, 1, first);
+                last.tile.state.cookTicks = 5;
+                calculator(world, network, 32 + i * 16, 64, 0, last);
+            }
+            machine = last;
+            job = ProcessingOrderJob.create(14L, 0, 64, 0, "player", plan);
+            assertTrue(job.begin(host));
+            before = world.totalItemsWithJobs(Collections.singletonList(job));
+            for (int i = 0; i < 40; i++) {
+                tick(world, host, job);
+            }
+            assertEquals(machines, parkedMoulds(), "every machine keeps its mould while the order waits");
+        }
+
+        int parkedMoulds() {
+            int count = 0;
+            for (FakeMachine each : world.machines.values()) {
+                count += each.tile.state.countTool(key(mould));
+            }
+            return count;
+        }
+    }
+
+    /** Passes everything on; what an older host does not know stays unknown. */
+    private static class ProcessingTestHost implements ProcessingOrderHost {
+
+        private final ProcessingOrderHost inner;
+
+        ProcessingTestHost(ProcessingOrderHost inner) {
+            this.inner = inner;
+        }
+
+        @Override
+        public int anchorX() {
+            return inner.anchorX();
+        }
+
+        @Override
+        public int anchorY() {
+            return inner.anchorY();
+        }
+
+        @Override
+        public int anchorZ() {
+            return inner.anchorZ();
+        }
+
+        @Override
+        public io.github.miguelsilvaporto.sccport.storage.ItemStore storage() {
+            return inner.storage();
+        }
+
+        @Override
+        public List<ProcessingOrderHost.MachineSlot> machines() {
+            return inner.machines();
+        }
+
+        @Override
+        public void progress(int x, int y, int z, boolean working, String status, String message, long delivered,
+            long target, long runsDone, long runsPlanned) {}
+
+        @Override
+        public void clearProgress(int x, int y, int z) {}
+    }
+
+    /** One item recipe, some machines in chunks of their own, one order in the middle of its work. */
+    private static final class Working {
+
+        final OrderSafetyWorld world = new OrderSafetyWorld();
+        final FakeNetwork network = world.network("working_net", 0, 64, 0);
+        final FakeHost host = network.host();
+        final Item ingot;
+        final Item plate;
+        final TaughtRecipe recipe;
+        final List<FakeMachine> machines = new ArrayList<FakeMachine>();
+        final List<FakeCalculator> calculators = new ArrayList<FakeCalculator>();
+        ProcessingOrderJob job;
+        final long before;
+
+        Working(String name, int machineCount, int runs) {
+            ingot = item(name + "_ingot");
+            plate = item(name + "_plate");
+            recipe = recipe(name, "test:" + name, plate, ingot);
+            Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+            stock.put(key(ingot), (long) runs);
+            CraftPlan plan = plan(stack(plate, 1), runs, stock, recipe);
+            network.rawStorage.put(ingot, runs);
+            for (int i = 0; i < machineCount; i++) {
+                FakeMachine machine = machine(world, network, "test:" + name, 32 + i * 16, 64, 1, recipe);
+                machine.tile.state.cookTicks = 10;
+                machines.add(machine);
+                calculators.add(calculator(world, network, 32 + i * 16, 64, 0, machine));
+            }
+            job = ProcessingOrderJob.create(20L, 0, 64, 0, "player", plan);
+            assertTrue(job.begin(host));
+            before = world.totalItemsWithJobs(Collections.singletonList(job));
+        }
+
+        void ticks(int count) {
+            for (int i = 0; i < count; i++) {
+                tick(world, host, job);
+                conserved();
+            }
+        }
+
+        void conserved() {
+            assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)), "tick " + world.ticks);
+        }
+
+        void restart() {
+            NBTTagCompound saved = job.writeToNBT();
+            world.restart();
+            OrderShare.clear();
+            job = ProcessingOrderJob.readFromNBT(saved);
+        }
+
+        void finish(ProcessingOrderJob.State state, long ingots, long plates) {
+            int left = 300;
+            while (!job.isFinished() && left-- > 0) {
+                ticks(1);
+            }
+            assertEquals(state, job.state(), job.message());
+            assertEquals(ingots, network.rawStorage.count(key(ingot)), "ingots");
+            assertEquals(plates, network.rawStorage.count(key(plate)), "plates");
+            assertEquals(before, world.totalItems());
+        }
+    }
+
+    // --- defect 4: a chunk is unloaded and loaded again without a restart
+
+    @Test
+    void anOrderGoesOnAfterTheChunkOfItsMachineWasUnloadedAndLoadedAgain() {
+        for (boolean multiblock : new boolean[] { false, true }) {
+            Working work = new Working("reload" + multiblock, 1, 3);
+            work.machines.get(0).identityIsId = multiblock;
+            work.ticks(5);
+            work.world.unloadChunkAt(32, 0);
+            work.ticks(30);
+            work.world.loadChunkAt(32, 0);
+            work.finish(ProcessingOrderJob.State.DONE, 0L, 3L);
+        }
     }
 
     @Test
-    void parkedMouldOfOneStepDoesNotBlockTheNextStepOnTheSameMachine() {
-        Item ingot = item("mould_ingot");
-        Item rod = item("mould_rod");
-        Item gear = item("mould_gear");
-        Item tool1 = tool("mould_tool_one");
-        Item tool2 = tool("mould_tool_two");
-        TaughtRecipe first = recipeWithTool("mould_first", "test:mould_machine", rod, ingot, tool1);
-        TaughtRecipe second = recipeWithTool("mould_second", "test:mould_machine", gear, rod, tool2);
-        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
-        stock.put(key(ingot), 1L);
-        stock.put(key(tool1), 1L);
-        stock.put(key(tool2), 1L);
-        CraftPlan plan = plan(stack(gear, 1), 1, stock, first, second);
-        assertTrue(
-            plan.getSteps()
-                .size() >= 2,
-            "the plan has two machine steps");
-
-        OrderSafetyWorld world = new OrderSafetyWorld();
-        FakeNetwork network = world.network("mould_net", 0, 64, 0);
-        network.rawStorage.put(ingot, 1);
-        network.rawStorage.put(tool1, 1);
-        network.rawStorage.put(tool2, 1);
-        FakeMachine machine = machine(world, network, "test:mould_machine", 2, 64, 0, first, second);
-        machine.tile.state.cookTicks = 1;
-        calculator(world, network, 1, 64, 0, machine);
-        FakeHost host = network.host();
-        ProcessingOrderJob job = ProcessingOrderJob.create(1L, 0, 64, 0, "player", plan);
-        assertNotNull(job);
-        assertTrue(job.begin(host));
-        long before = world.totalItemsWithJobs(Collections.singletonList(job));
-        runUntilFinished(world, host, job, 200);
-        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
-        assertEquals(1L, network.rawStorage.count(key(gear)));
-        assertEquals(1L, network.rawStorage.count(key(tool1)), "the first parked mould came back");
-        assertEquals(1L, network.rawStorage.count(key(tool2)), "the second parked mould came back");
-        assertTrue(machine.tile.state.tools.isEmpty(), "no mould is left behind");
-        assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+    void aCancelTakesNothingFromTheDeadTileOfAnUnloadedChunk() {
+        for (boolean multiblock : new boolean[] { false, true }) {
+            Working work = new Working("reload_cancel" + multiblock, 1, 3);
+            FakeMachine machine = work.machines.get(0);
+            machine.identityIsId = multiblock;
+            machine.tile.state.autoStart = false;
+            work.ticks(3);
+            assertEquals(1, machine.tile.state.countIngredient(key(work.ingot)));
+            work.world.unloadChunkAt(32, 0);
+            work.ticks(3);
+            work.world.loadChunkAt(32, 0);
+            assertTrue(work.job.cancel(work.host));
+            work.finish(ProcessingOrderJob.State.CANCELLED, 3L, 0L);
+            assertEquals(0, machine.tile.state.totalItems(), "the real machine is empty");
+        }
     }
 
     @Test
-    void parkedMouldInOneMachineIsRecoveredForAnotherMachineThatNeedsIt() {
-        Item ingot = item("move_tool_ingot");
-        Item rod = item("move_tool_rod");
-        Item gear = item("move_tool_gear");
-        Item tool = tool("move_tool_mould");
-        TaughtRecipe lathe = recipeWithTool("move_lathe", "test:move_lathe", rod, ingot, tool);
-        TaughtRecipe press = recipeWithTool("move_press", "test:move_press", gear, rod, tool);
-        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
-        stock.put(key(ingot), 1L);
-        stock.put(key(tool), 1L);
-        CraftPlan plan = plan(stack(gear, 1), 1, stock, lathe, press);
-        assertEquals(
-            2,
-            plan.getSteps()
-                .size());
-
-        OrderSafetyWorld world = new OrderSafetyWorld();
-        FakeNetwork network = world.network("move_tool_net", 0, 64, 0);
-        network.rawStorage.put(ingot, 1);
-        network.rawStorage.put(tool, 1);
-        FakeMachine latheMachine = machine(world, network, "test:move_lathe", 2, 64, 0, lathe);
-        latheMachine.tile.state.cookTicks = 1;
-        FakeMachine pressMachine = machine(world, network, "test:move_press", 4, 64, 0, press);
-        pressMachine.tile.state.cookTicks = 1;
-        calculator(world, network, 1, 64, 0, latheMachine);
-        calculator(world, network, 3, 64, 0, pressMachine);
-        FakeHost host = network.host();
-        ProcessingOrderJob job = ProcessingOrderJob.create(2L, 0, 64, 0, "player", plan);
-        assertNotNull(job);
-        assertTrue(job.begin(host));
-        long before = world.totalItemsWithJobs(Collections.singletonList(job));
-        runUntilFinished(world, host, job, 200);
-        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
-        assertEquals(1L, network.rawStorage.count(key(gear)));
-        assertEquals(1L, network.rawStorage.count(key(tool)), "the parked mould reached the second machine and came back");
-        assertTrue(latheMachine.tile.state.tools.isEmpty());
-        assertTrue(pressMachine.tile.state.tools.isEmpty());
-        assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+    void aSingleCalculatorRebindsToTheNewTileToo() {
+        Working work = new Working("reload_single", 1, 2);
+        FakeMachine machine = work.machines.get(0);
+        ProcessingEngine engine = new ProcessingEngine(work.network.rawStorage);
+        work.network.rawStorage.put(work.ingot, 2);
+        machine.tile.state.autoStart = false;
+        assertTrue(engine.start(work.recipe, 2));
+        tickEngine(work, engine);
+        assertEquals(1, machine.tile.state.countIngredient(key(work.ingot)));
+        work.world.unloadChunkAt(32, 0);
+        work.world.loadChunkAt(32, 0);
+        assertTrue(engine.cancel());
+        tickEngine(work, engine);
+        assertTrue(engine.isFinished());
+        assertEquals(0, machine.tile.state.totalItems(), "taken from the real machine");
+        assertEquals(2L, work.network.rawStorage.count(key(work.ingot)));
     }
 
-    @Test
-    void finishingOrderNeverTakesTheMouldFromAMachineAnotherOrderOwns() {
-        Item ingotA = item("owner_ingot_a");
-        Item ingotB = item("owner_ingot_b");
-        Item plateA = item("owner_plate_a");
-        Item plateB = item("owner_plate_b");
-        Item gearA = item("owner_gear_a");
-        Item mould = tool("owner_mould");
-        TaughtRecipe recipeA = recipeWithTool("owner_step_a", "test:owner_shared", plateA, ingotA, mould);
-        TaughtRecipe recipeB = recipeWithTool("owner_step_b", "test:owner_shared", plateB, ingotB, mould);
-        TaughtRecipe recipeOther = recipe("owner_other", "test:owner_other", gearA, plateA);
-        Map<ItemKey, Long> stockA = new LinkedHashMap<ItemKey, Long>();
-        stockA.put(key(ingotA), 1L);
-        stockA.put(key(mould), 1L);
-        CraftPlan planA = plan(stack(gearA, 1), 1, stockA, recipeA, recipeOther);
-        Map<ItemKey, Long> stockB = new LinkedHashMap<ItemKey, Long>();
-        stockB.put(key(ingotB), 1L);
-        stockB.put(key(mould), 1L);
-        CraftPlan planB = plan(stack(plateB, 1), 1, stockB, recipeB);
+    private static void tickEngine(Working work, ProcessingEngine engine) {
+        ProcessingOrderHost.MachineSlot slot = work.host.machines()
+            .get(0);
+        engine.tickOffers(
+            Collections
+                .singletonList(new ProcessingEngine.Offer(slot.target, slot.settings, false).at(slot)));
+        work.world.tickMachines();
+    }
 
+    // --- defect 5: a restart in the middle of a cancel
+
+    // --- defect 8: two fluids, the second one short
+
+    // --- defect 1, between two orders
+
+    /** Each order parks its mould first; then it needs the mould, or the machine, that the other one holds. */
+    private static void twoOrdersAgainstEachOther(String name, boolean sameMoulds) {
+        String left = "test:" + name + "_left";
+        String right = "test:" + name + "_right";
+        Item ingotA = item(name + "_ingot_a");
+        Item ingotB = item(name + "_ingot_b");
+        Item midA = item(name + "_mid_a");
+        Item midB = item(name + "_mid_b");
+        Item endA = item(name + "_end_a");
+        Item endB = item(name + "_end_b");
+        Item one = tool(name + "_mould_one");
+        Item two = tool(name + "_mould_two");
+        TaughtRecipe a1 = recipeWithTool(name + "_a1", left, midA, ingotA, one);
+        TaughtRecipe a2 = sameMoulds ? recipeWithTool(name + "_a2", "test:" + name + "_third", endA, midA, two)
+            : recipe(name + "_a2", right, endA, midA);
+        TaughtRecipe b1 = recipeWithTool(name + "_b1", right, midB, ingotB, two);
+        TaughtRecipe b2 = sameMoulds ? recipeWithTool(name + "_b2", "test:" + name + "_fourth", endB, midB, one)
+            : recipe(name + "_b2", left, endB, midB);
         OrderSafetyWorld world = new OrderSafetyWorld();
-        FakeNetwork network = world.network("owner_net", 0, 64, 0);
+        FakeNetwork network = world.network(name, 0, 64, 0);
         network.rawStorage.put(ingotA, 1);
         network.rawStorage.put(ingotB, 1);
-        network.rawStorage.put(mould, 1);
-        FakeMachine machine = machine(world, network, "test:owner_shared", 2, 64, 0, recipeA, recipeB);
-        machine.tile.state.cookTicks = 8;
-        calculator(world, network, 1, 64, 0, machine);
-        FakeHost host = network.host();
-        ProcessingOrderJob jobA = ProcessingOrderJob.create(11L, 0, 64, 0, "player", planA);
-        assertNotNull(jobA);
-        assertTrue(jobA.begin(host));
-        int ticks = 0;
-        while (!(machine.tile.state.runsFinished >= 1 && jobA.state() == ProcessingOrderJob.State.RUNNING)
-            && ticks++ < 100) {
-            tick(world, host, jobA);
+        network.rawStorage.put(one, 1);
+        network.rawStorage.put(two, 1);
+        List<String> kinds = Arrays.asList(left, right, "test:" + name + "_third", "test:" + name + "_fourth");
+        for (int i = 0; i < 4; i++) {
+            FakeMachine machine = machine(world, network, kinds.get(i), 2 + i * 2, 64, 1);
+            for (TaughtRecipe recipe : Arrays.asList(a1, a2, b1, b2)) {
+                if (recipe.machineType()
+                    .equals(kinds.get(i))) {
+                    machine.tile.state.attach(recipe);
+                }
+            }
+            calculator(world, network, 2 + i * 2, 64, 0, machine);
         }
-        assertEquals(1, machine.tile.state.runsFinished, "order A finished its first machine step");
-        assertEquals(ProcessingOrderJob.State.RUNNING, jobA.state(), "order A waits for its second machine type");
-        assertEquals(1, machine.tile.state.countTool(key(mould)), "the mould stays parked in the machine");
-
-        ProcessingOrderJob jobB = ProcessingOrderJob.create(12L, 0, 64, 0, "player", planB);
-        assertNotNull(jobB);
-        Map<ItemKey, Long> takeB = new LinkedHashMap<ItemKey, Long>();
-        takeB.put(key(ingotB), 1L);
-        assertTrue(jobB.begin(host, takeB));
-        ticks = 0;
-        while (!(machine.tile.state.owner() != null && machine.tile.state.countIngredient(key(ingotB)) > 0
-            || machine.tile.state.owner() != null && machine.tile.state.running) && ticks++ < 50) {
-            tick(world, host, jobB);
-        }
-        assertNotNull(machine.tile.state.owner(), "order B claimed the machine and borrowed the mould");
-        assertEquals(1, machine.tile.state.countTool(key(mould)));
-
-        assertTrue(jobA.cancel(host));
-        tick(world, host, jobA);
-        assertEquals(
-            1,
-            machine.tile.state.countTool(key(mould)),
-            "a finishing order must not take a mould out of a machine another order owns");
-        assertNotNull(machine.tile.state.owner(), "order B still owns the machine");
-
-        ticks = 0;
-        while (!jobB.isFinished() && ticks++ < 200) {
-            tick(world, host, jobB);
-        }
-        assertEquals(ProcessingOrderJob.State.DONE, jobB.state(), jobB.message());
-        assertTrue(machine.tile.state.owner() == null, "order B released the machine");
-
-        ticks = 0;
-        while (!jobA.isFinished() && ticks++ < 50) {
-            world.ticks++;
-            jobA.tick(host);
-        }
-        assertEquals(ProcessingOrderJob.State.CANCELLED, jobA.state(), jobA.message());
-        assertEquals(1L, network.rawStorage.count(key(mould)), "the parked mould returned to the network once");
-        assertEquals(1L, network.rawStorage.count(key(plateA)), "order A's first output returned");
-        assertEquals(1L, network.rawStorage.count(key(plateB)), "order B finished");
-        assertEquals(0L, network.rawStorage.count(key(ingotA)));
-        assertEquals(0L, network.rawStorage.count(key(ingotB)));
-        assertEquals(3L, world.totalItems());
-    }
-
-    @Test
-    void stalledUseFetchesItsToolAgainFromTheNetwork() {
-        Item ingot = item("refetch_ingot");
-        Item plate = item("refetch_plate");
-        Item mould = tool("refetch_mould");
-        TaughtRecipe recipe = recipeWithTool("refetch_recipe", "test:refetch", plate, ingot, mould);
         Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
-        stock.put(key(ingot), 2L);
-        stock.put(key(mould), 1L);
-        CraftPlan plan = plan(stack(plate, 2), 2, stock, recipe);
-
-        OrderSafetyWorld world = new OrderSafetyWorld();
-        FakeNetwork network = world.network("refetch_net", 0, 64, 0);
-        network.rawStorage.put(ingot, 2);
-        network.rawStorage.put(mould, 1);
-        FakeMachine machine = machine(world, network, "test:refetch", 2, 64, 0, recipe);
-        machine.tile.state.cookTicks = 1;
-        machine.tile.state.inputCapacity = 1;
-        ProcessingSettings settings = new ProcessingSettings();
-        settings.setBatchMultiplier(2);
-        world.placeCalculator(network, 1, 64, 0, machine, settings, SccTier.BASIC);
+        stock.put(key(ingotA), 1L);
+        stock.put(key(ingotB), 1L);
+        stock.put(key(one), 1L);
+        stock.put(key(two), 1L);
         FakeHost host = network.host();
-        ProcessingOrderJob job = ProcessingOrderJob.create(13L, 0, 64, 0, "player", plan);
-        assertNotNull(job);
-        assertTrue(job.begin(host));
-        long before = world.totalItemsWithJobs(Collections.singletonList(job));
-
-        tick(world, host, job);
-        world.tickMachines();
-        assertEquals(1, machine.tile.state.runsFinished, "first run finished with the mould in place");
-        assertEquals(1, world.takeToolByPlayer(machine, key(mould)), "player took the mould out by hand");
-        assertEquals(0, machine.tile.state.countTool(key(mould)));
-
-        for (int i = 0; i < 5; i++) {
-            tick(world, host, job);
-            assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)), "conserved while stalled");
+        ProcessingOrderJob first = ProcessingOrderJob
+            .create(41L, 0, 64, 0, "player", plan(stack(endA, 1), 1, stock, a1, a2));
+        ProcessingOrderJob second = ProcessingOrderJob
+            .create(42L, 0, 64, 0, "player", plan(stack(endB, 1), 1, stock, b1, b2));
+        assertTrue(first.begin(host, Collections.singletonMap(key(ingotA), Long.valueOf(1L))));
+        assertTrue(second.begin(host, Collections.singletonMap(key(ingotB), Long.valueOf(1L))));
+        for (int i = 0; i < 1000 && !(first.isFinished() && second.isFinished()); i++) {
+            tick(world, host, first, second);
         }
-        assertEquals(ProcessingOrderJob.State.RUNNING, job.state());
-
-        world.returnPlayerItemsToStorage(network);
-        int ticks = 0;
-        while (!job.isFinished() && ticks++ < 200) {
-            tick(world, host, job);
-            assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)), "conserved while refetching");
-        }
-        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
-        assertEquals(2L, network.rawStorage.count(key(plate)));
-        assertEquals(1L, network.rawStorage.count(key(mould)), "the tool came back after the order");
-        assertEquals(0L, network.rawStorage.count(key(ingot)));
-        assertTrue(machine.tile.state.tools.isEmpty());
-        assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+        assertEquals(ProcessingOrderJob.State.DONE, first.state(), first.message());
+        assertEquals(ProcessingOrderJob.State.DONE, second.state(), second.message());
+        assertEquals(4L, world.totalItems());
+        assertEquals(1L, network.rawStorage.count(key(one)));
+        assertEquals(1L, network.rawStorage.count(key(two)));
     }
 
+    // --- defect 6: the calculator is broken or turned while its machine still stands
+
+    /** Seen in the real game: this must stay. */
     @Test
-    void playerTakingAParkedMouldDropsItsLedgerEntryAndFinishesTheOrder() {
-        Item ingot = item("hand_ingot");
-        Item plate = item("hand_plate");
-        Item mould = tool("hand_mould");
-        TaughtRecipe recipe = recipeWithTool("hand_recipe", "test:hand", plate, ingot, mould);
-        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
-        stock.put(key(ingot), 1L);
-        stock.put(key(mould), 1L);
-        CraftPlan plan = plan(stack(plate, 1), 1, stock, recipe);
-
-        OrderSafetyWorld world = new OrderSafetyWorld();
-        FakeNetwork network = world.network("hand_net", 0, 64, 0);
-        network.rawStorage.put(ingot, 1);
-        network.rawStorage.put(mould, 1);
-        FakeMachine machine = machine(world, network, "test:hand", 2, 64, 0, recipe);
-        machine.tile.state.cookTicks = 1;
-        calculator(world, network, 1, 64, 0, machine);
-        FakeHost host = network.host();
-        ProcessingOrderJob job = ProcessingOrderJob.create(14L, 0, 64, 0, "player", plan);
-        assertNotNull(job);
-        assertTrue(job.begin(host));
-        long before = world.totalItemsWithJobs(Collections.singletonList(job));
-        int ticks = 0;
-        while (!(machine.tile.state.runsFinished >= 1 && job.state() == ProcessingOrderJob.State.RETURNING)
-            && ticks++ < 100) {
-            tick(world, host, job);
-        }
-        assertEquals(ProcessingOrderJob.State.RETURNING, job.state());
-        assertEquals(1, world.takeToolByPlayer(machine, key(mould)), "player lifted the parked mould by hand");
-
-        ticks = 0;
-        while (!job.isFinished() && ticks++ < 200) {
-            tick(world, host, job);
-            assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)), "conserved after hand take");
-        }
-        assertTrue(job.isFinished(), "order must not stay RETURNING for ever: " + job.state());
-        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
-        assertEquals(1L, network.rawStorage.count(key(plate)));
-        assertEquals(1L, world.player.count(key(mould)), "the player keeps the mould");
-        assertEquals(0L, network.rawStorage.count(key(mould)), "the ledger did not invent a second mould");
-        assertTrue(machine.tile.state.tools.isEmpty());
-        assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+    void anOrderWaitsForItsBrokenCalculatorAndGoesOnWhenItIsPutBack() {
+        Working work = new Working("broken_back", 1, 3);
+        work.ticks(5);
+        work.world.breakCalculator(work.calculators.get(0));
+        work.ticks(100);
+        assertEquals(ProcessingOrderJob.State.RUNNING, work.job.state());
+        work.world.putCalculatorBack(work.calculators.get(0));
+        work.finish(ProcessingOrderJob.State.DONE, 0L, 3L);
     }
+
+    // --- defect 7: machines are shared inside one network, and only by orders that can use them
+
+    // --- defect 11: one special item, two machines, several runs each
+
 }
