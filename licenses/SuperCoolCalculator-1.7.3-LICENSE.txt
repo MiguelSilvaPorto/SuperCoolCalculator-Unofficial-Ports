@@ -855,6 +855,41 @@ Own recipes, modules and wall forms of the Processing Calculator (1.7.10 port):
 GregTech multiblock adapter (reflection over the optional GT5U API described in
 docs/research/machine-crafting.md, no GT classes copied):
      GregTechMultiTarget.java
+Item models added by the item-models task (1.7.3 -> 1.7.10):
+Models copied (395 JSON files, exact sets):
+  x/assets/scc/models/item/wireless_terminal.json
+  x/assets/scc/models/item/wireless_terminal_open1..4.json
+  x/assets/scc/models/item/wireless_crafting_terminal.json
+  x/assets/scc/models/item/wireless_crafting_terminal_open1..4.json
+  x/assets/scc/models/item/wrench.json
+  x/assets/scc/models/item/wrench_spin1..3.json
+  x/assets/scc/models/item/network_tool.json
+  x/assets/scc/models/item/settings_card.json
+  x/assets/scc/models/item/stellar_drill*.json (root, 107 override models)
+  x/assets/scc/models/item/stellar_blade*.json (root, 31 override models)
+  x/assets/scc/models/item/stellar_bow*.json (root, 47 override models)
+  x/assets/scc/models/item/gear3d/*.json (3 display files and 188 composite/shared gear models)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/
+Textures copied (from x/assets/scc/textures/item to textures/items, 90 files):
+  x/assets/scc/textures/item/gear3d/blade_*.png and their .png.mcmeta files (24 png, 12 mcmeta)
+  x/assets/scc/textures/item/gear3d/bow_*.png (12 png)
+  x/assets/scc/textures/item/gear3d/drill_*.png and their .png.mcmeta files (24 png, 18 mcmeta)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/gear3d/
+Java (logic, model properties and animation rules adapted):
+  de/scc/calculator/client/SccClientSetup.java (wrench spin, open, open animation)
+  de/scc/calculator/client/SccClientEvents.java (tickFlip, ease)
+  de/scc/calculator/client/gear/GearClient.java (tier, pulling and pull properties)
+  de/scc/calculator/client/gear/GearLook.java (spinFrame, igniteStage, held blade key)
+  de/scc/calculator/client/cosmos/CosmosClient.java (designed property)
+  de/scc/calculator/network/WrenchItem.java (spinTick on client use)
+  de/scc/calculator/network/WirelessTerminalItem.java (flip fields)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/itemmodel/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/itemmodel/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/ItemWrench.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/GearClient.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/client/PartsClientProxy.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/TerminalClientProxy.java
+  docs/research/item-models.md (format and transform derivation)
 The sky objects, Sky Harvester and Star Quarry (task sky-harvest; 1.7.10 port):
 - de/scc/calculator/star/SkyObject.java, Conjunctions.java, Photons.java, LensItem.java
   (positions, visibility, yield bonuses, conjunction window, photon rate/share, lens table)
@@ -928,38 +963,3 @@ The sky objects, Sky Harvester and Star Quarry (task sky-harvest; 1.7.10 port):
   x/assets/scc/lang/en_us.json and pt_br.json
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/pt_BR.lang
-Item models added by the item-models task (1.7.3 -> 1.7.10):
-Models copied (395 JSON files, exact sets):
-  x/assets/scc/models/item/wireless_terminal.json
-  x/assets/scc/models/item/wireless_terminal_open1..4.json
-  x/assets/scc/models/item/wireless_crafting_terminal.json
-  x/assets/scc/models/item/wireless_crafting_terminal_open1..4.json
-  x/assets/scc/models/item/wrench.json
-  x/assets/scc/models/item/wrench_spin1..3.json
-  x/assets/scc/models/item/network_tool.json
-  x/assets/scc/models/item/settings_card.json
-  x/assets/scc/models/item/stellar_drill*.json (root, 107 override models)
-  x/assets/scc/models/item/stellar_blade*.json (root, 31 override models)
-  x/assets/scc/models/item/stellar_bow*.json (root, 47 override models)
-  x/assets/scc/models/item/gear3d/*.json (3 display files and 188 composite/shared gear models)
-  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/
-Textures copied (from x/assets/scc/textures/item to textures/items, 90 files):
-  x/assets/scc/textures/item/gear3d/blade_*.png and their .png.mcmeta files (24 png, 12 mcmeta)
-  x/assets/scc/textures/item/gear3d/bow_*.png (12 png)
-  x/assets/scc/textures/item/gear3d/drill_*.png and their .png.mcmeta files (24 png, 18 mcmeta)
-  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/gear3d/
-Java (logic, model properties and animation rules adapted):
-  de/scc/calculator/client/SccClientSetup.java (wrench spin, open, open animation)
-  de/scc/calculator/client/SccClientEvents.java (tickFlip, ease)
-  de/scc/calculator/client/gear/GearClient.java (tier, pulling and pull properties)
-  de/scc/calculator/client/gear/GearLook.java (spinFrame, igniteStage, held blade key)
-  de/scc/calculator/client/cosmos/CosmosClient.java (designed property)
-  de/scc/calculator/network/WrenchItem.java (spinTick on client use)
-  de/scc/calculator/network/WirelessTerminalItem.java (flip fields)
-  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/itemmodel/
-  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/itemmodel/
-  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/ItemWrench.java
-  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/GearClient.java
-  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/client/PartsClientProxy.java
-  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/TerminalClientProxy.java
-  docs/research/item-models.md (format and transform derivation)
