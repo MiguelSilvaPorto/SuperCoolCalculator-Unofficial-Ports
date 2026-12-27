@@ -1,0 +1,133 @@
+package io.github.miguelsilvaporto.sccport.craft;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
+/** Immutable result of {@link CraftPlanner}: steps and exact storage/fluid deltas. */
+public final class CraftPlan {
+
+    private final ItemKey targetKey;
+    private final long targetAmount;
+    private final boolean possible;
+    private final PlanProblem problem;
+    private final List<CraftStep> steps;
+    private final Map<ItemKey, Long> itemsTaken;
+    private final Map<ItemKey, Long> itemsLeft;
+    private final Map<ItemKey, Long> leftovers;
+    private final Map<FluidKey, Long> fluidUsed;
+    private final Map<ItemKey, Long> missingItems;
+    private final Map<FluidKey, Long> missingFluids;
+    private final List<ToolSummary> tools;
+
+    CraftPlan(ItemKey targetKey, long targetAmount, boolean possible, PlanProblem problem, List<CraftStep> steps,
+        Map<ItemKey, Long> itemsTaken, Map<ItemKey, Long> itemsLeft, Map<FluidKey, Long> fluidUsed,
+        Map<ItemKey, Long> missingItems, Map<FluidKey, Long> missingFluids, List<ToolSummary> tools) {
+        this.targetKey = targetKey;
+        this.targetAmount = targetAmount;
+        this.possible = possible;
+        this.problem = problem == null ? PlanProblem.NONE : problem;
+        this.steps = Collections.unmodifiableList(new ArrayList<CraftStep>(steps));
+        this.itemsTaken = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(itemsTaken));
+        this.itemsLeft = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(itemsLeft));
+        this.fluidUsed = Collections.unmodifiableMap(new LinkedHashMap<FluidKey, Long>(fluidUsed));
+        Map<ItemKey, Long> extra = new LinkedHashMap<ItemKey, Long>(itemsLeft);
+        if (targetKey != null && targetAmount > 0) {
+            Long current = extra.get(targetKey);
+            if (current != null) {
+                long remaining = current.longValue() - targetAmount;
+                if (remaining > 0) {
+                    extra.put(targetKey, Long.valueOf(remaining));
+                } else {
+                    extra.remove(targetKey);
+                }
+            }
+        }
+        this.leftovers = Collections.unmodifiableMap(extra);
+        this.missingItems = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(missingItems));
+        this.missingFluids = Collections.unmodifiableMap(new LinkedHashMap<FluidKey, Long>(missingFluids));
+        this.tools = Collections.unmodifiableList(new ArrayList<ToolSummary>(tools));
+    }
+
+    public ItemKey getTargetKey() {
+        return targetKey;
+    }
+
+    public long getTargetAmount() {
+        return targetAmount;
+    }
+
+    public boolean isPossible() {
+        return possible;
+    }
+
+    public PlanProblem getProblem() {
+        return problem;
+    }
+
+    public boolean isLimitReached() {
+        return problem == PlanProblem.DEPTH_LIMIT || problem == PlanProblem.STEP_LIMIT
+            || problem == PlanProblem.VISITED_LIMIT
+            || problem == PlanProblem.ARITHMETIC_OVERFLOW;
+    }
+
+    public boolean hasMissing() {
+        return !missingItems.isEmpty() || !missingFluids.isEmpty();
+    }
+
+    public List<CraftStep> getSteps() {
+        return steps;
+    }
+
+    /** Items that must leave the stock when the plan is executed. */
+    public Map<ItemKey, Long> getItemsTaken() {
+        return itemsTaken;
+    }
+
+    public Map<ItemKey, Long> getItemsTakenFromStock() {
+        return itemsTaken;
+    }
+
+    /** Every item that enters the storage at the end, including the requested target. */
+    public Map<ItemKey, Long> getItemsLeft() {
+        return itemsLeft;
+    }
+
+    /** Items entering the storage beyond the requested target amount. */
+    public Map<ItemKey, Long> getLeftovers() {
+        return leftovers;
+    }
+
+    /** Fluid that must be drained from the store, in mB. */
+    public Map<FluidKey, Long> getFluidUsed() {
+        return fluidUsed;
+    }
+
+    /** Base item materials still missing, with exact counts. */
+    public Map<ItemKey, Long> getMissingItems() {
+        return missingItems;
+    }
+
+    /** Missing fluids in mB, keyed by fluid and NBT. */
+    public Map<FluidKey, Long> getMissingFluids() {
+        return missingFluids;
+    }
+
+    public List<ToolSummary> getTools() {
+        return tools;
+    }
+
+    public ToolSummary getToolSummary(ToolKind kind) {
+        for (ToolSummary summary : tools) {
+            if (summary.getKind()
+                .equals(kind)) {
+                return summary;
+            }
+        }
+        return null;
+    }
+}
