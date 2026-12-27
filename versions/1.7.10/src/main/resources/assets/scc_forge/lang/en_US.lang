@@ -138,3 +138,7 @@ subtitles.scc.forge_collapse=Star collapses
 subtitles.scc.forge_complete=Star Forge rings
 subtitles.scc.forge_laser=Focus Pylons fire
 subtitles.scc.forge_supernova=Supernova
+
+# Containers
+container.star_forge=Star Forge
+container.star_anvil=Star Anvil

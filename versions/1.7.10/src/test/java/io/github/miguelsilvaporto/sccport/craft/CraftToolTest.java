@@ -438,7 +438,7 @@ class CraftToolTest {
         assertNotNull(result.getReason());
         assertTrue(
             result.getReason()
-                .contains("no space"));
+                .contains("scc.craft.msg.no_space_item"));
         for (int i = 0; i < before.length; i++) {
             CraftTestUtil.assertStackEquals(before[i], inventory.snapshot()[i]);
         }

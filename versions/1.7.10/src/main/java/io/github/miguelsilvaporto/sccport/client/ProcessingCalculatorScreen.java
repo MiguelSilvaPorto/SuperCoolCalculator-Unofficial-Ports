@@ -23,6 +23,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingActionMessage;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorLayout;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorMenu;
@@ -195,12 +196,13 @@ public final class ProcessingCalculatorScreen extends SccContainerScreen<Process
     private String message() {
         ProcessingClientState.Snapshot state = snapshot();
         if (state != null) {
-            return state.message() == null ? "" : state.message();
+            return Localized.translate(state.message() == null ? "" : state.message());
         }
         TileEntityProcessingCalculator tile = clientTile();
         return tile == null ? ""
-            : tile.engine()
-                .message();
+            : Localized.translate(
+                tile.engine()
+                    .message());
     }
 
     private String machineName() {

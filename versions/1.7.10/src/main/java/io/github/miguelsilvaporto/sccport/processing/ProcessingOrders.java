@@ -20,6 +20,7 @@ import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 
 /** Server manager of processing order jobs (waiting for machines, progress, save/load). */
 public final class ProcessingOrders {
@@ -176,7 +177,7 @@ public final class ProcessingOrders {
                     job.target()
                         .toStack(1)
                         .func_151000_E(),
-                    job.message()));
+                    Localized.chat(job.message())));
         }
     }
 
