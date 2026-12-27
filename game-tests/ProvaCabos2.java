@@ -80,7 +80,7 @@ public class ProvaCabos {
     static AxisAlignedBB area() { return AxisAlignedBB.getBoundingBox(X - 6, Y - 4, Z - 6, X + 7, Y + 5, Z + 6); }
     static void limpaChao() { for (Object o : sw().getEntitiesWithinAABB(EntityItem.class, area())) ((EntityItem) o).setDead(); }
     static List<String> chao() { List<String> r = new ArrayList<>(); for (Object o : sw().getEntitiesWithinAABB(EntityItem.class, area())) { ItemStack i = ((EntityItem) o).getEntityItem(); r.add(i.stackSize + " " + Item.itemRegistry.getNameForObject(i.getItem()).toString().replace("scc_unofficial:", "")); } Collections.sort(r); return r; }
-    static void quebraMao(int x, double altura) { double ex = x + 0.5, ez = Z - 1.5, ey = Y - 1 + sp().getEyeHeight(); double dy = Y + altura - ey, dz = Z + (altura > 0.8 ? 0.1 : 0.4) - ez; sp().setPositionAndRotation(ex, Y - 1, ez, 0F, (float) -Math.toDegrees(Math.atan2(dy, dz))); sp().theItemInWorldManager.tryHarvestBlock(x, Y, Z); }
+    static void quebraMao(int x, double altura) { double ex = x + 0.5, ez = Z - 1.5, ey = Y - 1 + sp().getEyeHeight(); double dy = Y + altura - ey, dz = Z + (altura > 0.8 ? 0.1 : 0.4) - ez; sp().setPositionAndRotation(ex, Y - 1, ez, 0F, (float) -Math.toDegrees(Math.atan2(dy, dz))); sp().theItemInWorldManager.tryHarvestBlock(x, Y, Z); for (Object o : sw().getEntitiesWithinAABB(EntityItem.class, area())) ((EntityItem) o).delayBeforeCanPickup = 400; }
 
     static void montar() {
         Item pedra = Item.getItemFromBlock(Blocks.cobblestone), terra = Item.getItemFromBlock(Blocks.dirt);
