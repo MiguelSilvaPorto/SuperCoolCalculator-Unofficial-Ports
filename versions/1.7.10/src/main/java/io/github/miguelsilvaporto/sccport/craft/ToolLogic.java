@@ -99,7 +99,8 @@ final class ToolLogic {
         if (!isValid(stack) || isFilledFluidContainer(stack)) {
             return false;
         }
-        ItemStack probe = copySingle(stack);
+        ItemStack original = copySingle(stack);
+        ItemStack probe = copySingle(original);
         Item item = probe.getItem();
         if (!item.hasContainerItem(probe)) {
             return false;
@@ -111,7 +112,8 @@ final class ToolLogic {
         if (result.getItem() != item) {
             return false;
         }
-        return !sameStack(probe, result);
+        // Compare against a snapshot: a container item may mutate the stack it receives.
+        return !sameStack(original, result);
     }
 
     static ToolKind describe(ItemStack template) {
@@ -119,25 +121,26 @@ final class ToolLogic {
             || isFilledFluidContainer(template)) {
             return null;
         }
-        ItemStack probe = copySingle(template);
+        ItemStack original = copySingle(template);
+        ItemStack probe = copySingle(original);
         Item item = probe.getItem();
         if (!item.hasContainerItem(probe)) {
             return null;
         }
         ItemStack result = item.getContainerItem(probe);
         if (!isValid(result)) {
-            return new ToolKind(item, probe.getItemDamage(), ToolKind.WearMode.ONE_USE, template);
+            return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.ONE_USE, template);
         }
         if (result.getItem() != item) {
             return null;
         }
-        if (sameStack(probe, result)) {
+        if (sameStack(original, result)) {
             return null;
         }
-        if (result.getItemDamage() != probe.getItemDamage()) {
+        if (result.getItemDamage() != original.getItemDamage()) {
             return new ToolKind(item, -1, ToolKind.WearMode.DAMAGE_WEAR, template);
         }
-        return new ToolKind(item, probe.getItemDamage(), ToolKind.WearMode.NBT_WEAR, template);
+        return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.NBT_WEAR, template);
     }
 
     static boolean compatible(ToolKind kind, ItemStack stack) {

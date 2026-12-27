@@ -41,6 +41,27 @@ class StorageNetworkFinderFloodFillTest {
     }
 
     @Test
+    void chestBetweenTwoHubsIsCountedOnce() {
+        TileEntityChest chest = new TileEntityChest();
+        chest.setInventorySlotContents(0, new ItemStack(new Item().setMaxStackSize(64), 5));
+        FakeStorageWorld world = new FakeStorageWorld().hub(-1, 0, 0)
+            .hub(1, 0, 0)
+            .chest(0, 0, 0, NORMAL_CHEST, chest);
+
+        List<IInventory> found = StorageNetworkFinder.find(world, -1, 0, 0);
+
+        assertEquals(1, found.size());
+        assertSame(chest, found.get(0));
+        Map<ItemKey, Long> totals = StorageLogic.list(found);
+        assertEquals(1, totals.size());
+        assertEquals(
+            Long.valueOf(5L),
+            totals.values()
+                .iterator()
+                .next());
+    }
+
+    @Test
     void doubleChestAlongXReachedFromFirstHalf() {
         assertDoubleChest(1, 0, 0, 1, 0);
     }

@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.Set;
 
 import net.minecraft.item.ItemStack;
@@ -16,6 +17,11 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 /**
  * Plans how to obtain an item amount from stock, crafting missing pieces recursively. Planning
  * only reads its inputs; nothing in the stock maps is changed.
+ *
+ * <p>
+ * Preferred-material ordering follows the choice idea in SCC 1.7.3 {@code ItemGraph.pickFrom}
+ * and {@code CalcSettings.preferredKeys}. Step coalescing and dependency ordering are adapted from
+ * SCC 1.7.3 {@code CraftSim.compact}; original work by XxRonaldxX (MIT).
  */
 public final class CraftPlanner {
 
@@ -26,12 +32,14 @@ public final class CraftPlanner {
     private final RecipeSource source;
     private final FluidStore fluidStore;
     private final FluidOption fluidOption;
+    private final List<ItemKey> preferred;
     private long visited;
 
-    private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption) {
+    private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred) {
         this.source = source;
         this.fluidStore = fluidStore;
         this.fluidOption = fluidOption;
+        this.preferred = preferred;
     }
 
     public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source) {
@@ -40,6 +48,11 @@ public final class CraftPlanner {
 
     public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
         FluidStore fluidStore, FluidOption fluidOption) {
+        return plan(target, amount, stock, source, fluidStore, fluidOption, Collections.<ItemKey>emptyList());
+    }
+
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems) {
         if (!ToolLogic.isValid(target)) {
             throw new IllegalArgumentException("target must be a non-empty item stack");
         }
@@ -53,10 +66,19 @@ public final class CraftPlanner {
         if (targetKey == null) {
             throw new IllegalArgumentException("target has no item key");
         }
+        List<ItemKey> preferred = new ArrayList<ItemKey>();
+        if (preferredItems != null) {
+            for (ItemKey key : preferredItems) {
+                if (key != null) {
+                    preferred.add(key);
+                }
+            }
+        }
         CraftPlanner planner = new CraftPlanner(
             source,
             fluidStore == null ? FluidStore.empty() : fluidStore,
-            fluidOption == null ? FluidOption.AUTO : fluidOption);
+            fluidOption == null ? FluidOption.AUTO : fluidOption,
+            Collections.unmodifiableList(preferred));
         return planner.run(targetKey, amount, stock == null ? Collections.<ItemKey, Long>emptyMap() : stock);
     }
 
@@ -173,7 +195,7 @@ public final class CraftPlanner {
                 amount,
                 true,
                 PlanProblem.NONE,
-                state.steps,
+                compactSteps(state.steps),
                 itemsTaken,
                 itemsLeft,
                 fluidUsed,
@@ -416,14 +438,16 @@ public final class CraftPlanner {
 
     private Outcome supplyPlainItems(State state, List<ItemStack> templates, long uses, int depth, boolean addRemainder,
         boolean strictNbt) {
+        List<ItemStack> orderedTemplates = orderByPreference(templates);
         State work = state.copy();
         Contribution contribution = new Contribution();
         long remaining = uses;
-        for (ItemStack template : templates) {
+        for (ItemStack template : orderedTemplates) {
             if (remaining <= 0L) {
                 break;
             }
             List<ItemKey> keys = matchingKeys(work, template, strictNbt);
+            sortByPreference(keys);
             for (ItemKey key : keys) {
                 if (remaining <= 0L) {
                     break;
@@ -452,7 +476,7 @@ public final class CraftPlanner {
             return Outcome.success(work, contribution);
         }
         LinkedHashSet<ItemKey> candidates = new LinkedHashSet<ItemKey>();
-        for (ItemStack template : templates) {
+        for (ItemStack template : orderedTemplates) {
             ItemStack copy = template.copy();
             copy.stackSize = 1;
             if (copy.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
@@ -694,7 +718,7 @@ public final class CraftPlanner {
         return candidates.result();
     }
 
-    private static long exactAvailableCount(State state, ItemStack template) {
+    private long exactAvailableCount(State state, ItemStack template) {
         long total = 0L;
         for (ItemKey key : matchingKeys(state, template, true)) {
             total = Math.addExact(total, available(state, key));
@@ -927,7 +951,7 @@ public final class CraftPlanner {
         addProduced(state, remainderKey, Math.multiplyExact(count, (long) remainder.stackSize));
     }
 
-    private static List<ItemKey> matchingKeys(State state, ItemStack template, boolean strictNbt) {
+    private List<ItemKey> matchingKeys(State state, ItemStack template, boolean strictNbt) {
         LinkedHashSet<ItemKey> keys = new LinkedHashSet<ItemKey>();
         for (Map.Entry<ItemKey, Long> entry : state.produced.entrySet()) {
             ItemStack candidate = entry.getKey()
@@ -967,6 +991,224 @@ public final class CraftPlanner {
             }
         }
         return keys;
+    }
+
+    private List<ItemStack> orderByPreference(List<ItemStack> templates) {
+        if (preferred.isEmpty() || templates.size() < 2) {
+            return templates;
+        }
+        List<ItemStack> ordered = new ArrayList<ItemStack>(templates);
+        // Collections.sort is stable, so ties keep the recipe's original order.
+        Collections.sort(ordered, (first, second) -> Integer.compare(preferenceRank(first), preferenceRank(second)));
+        return ordered;
+    }
+
+    private int preferenceRank(ItemStack template) {
+        for (int i = 0; i < preferred.size(); i++) {
+            if (ToolLogic.templateMatches(
+                template,
+                preferred.get(i)
+                    .toStack(1))) {
+                return i;
+            }
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    private void sortByPreference(List<ItemKey> keys) {
+        if (preferred.isEmpty() || keys.size() < 2) {
+            return;
+        }
+        // Collections.sort is stable, so unlisted keys keep their produced/stock order.
+        Collections.sort(keys, (first, second) -> {
+            int firstRank = preferred.indexOf(first);
+            int secondRank = preferred.indexOf(second);
+            if (firstRank < 0 && secondRank < 0) {
+                return 0;
+            }
+            if (firstRank < 0) {
+                return 1;
+            }
+            if (secondRank < 0) {
+                return -1;
+            }
+            return Integer.compare(firstRank, secondRank);
+        });
+    }
+
+    private static List<CraftStep> compactSteps(List<CraftStep> steps) {
+        if (steps.size() < 2) {
+            return steps;
+        }
+        List<CraftStep> merged = new ArrayList<CraftStep>(steps.size());
+        Map<StepKey, Integer> byKey = new LinkedHashMap<StepKey, Integer>();
+        for (CraftStep step : steps) {
+            if (ToolLogic.describe(
+                step.getRecipe()
+                    .getOutput())
+                != null) {
+                // Tool crafts are separate events: each tool is worn between steps.
+                merged.add(step);
+                continue;
+            }
+            StepKey key = new StepKey(step);
+            Integer existing = byKey.get(key);
+            if (existing == null) {
+                byKey.put(key, Integer.valueOf(merged.size()));
+                merged.add(step);
+            } else {
+                merged.set(existing.intValue(), mergeSteps(merged.get(existing.intValue()), step));
+            }
+        }
+        if (merged.size() == steps.size()) {
+            return steps;
+        }
+        return orderSteps(merged);
+    }
+
+    private static CraftStep mergeSteps(CraftStep first, CraftStep second) {
+        Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>(first.getItemsUsed());
+        for (Map.Entry<ItemKey, Long> entry : second.getItemsUsed()
+            .entrySet()) {
+            addMap(
+                items,
+                entry.getKey(),
+                entry.getValue()
+                    .longValue());
+        }
+        Map<FluidKey, Long> fluids = new LinkedHashMap<FluidKey, Long>(first.getFluidUsed());
+        for (Map.Entry<FluidKey, Long> entry : second.getFluidUsed()
+            .entrySet()) {
+            addMapFluid(
+                fluids,
+                entry.getKey(),
+                entry.getValue()
+                    .longValue());
+        }
+        Map<ToolKind, Long> tools = new LinkedHashMap<ToolKind, Long>(first.getToolUses());
+        for (Map.Entry<ToolKind, Long> entry : second.getToolUses()
+            .entrySet()) {
+            long current = tools.containsKey(entry.getKey()) ? tools.get(entry.getKey())
+                .longValue() : 0L;
+            tools.put(
+                entry.getKey(),
+                Long.valueOf(
+                    Math.addExact(
+                        current,
+                        entry.getValue()
+                            .longValue())));
+        }
+        return new CraftStep(
+            first.getRecipe(),
+            Math.addExact(first.getTimes(), second.getTimes()),
+            items,
+            fluids,
+            tools);
+    }
+
+    private static List<CraftStep> orderSteps(List<CraftStep> steps) {
+        int size = steps.size();
+        Map<ItemKey, List<Integer>> producers = new LinkedHashMap<ItemKey, List<Integer>>();
+        for (int i = 0; i < size; i++) {
+            ItemKey output = steps.get(i)
+                .getRecipe()
+                .getOutputKey();
+            if (output != null) {
+                List<Integer> list = producers.get(output);
+                if (list == null) {
+                    list = new ArrayList<Integer>();
+                    producers.put(output, list);
+                }
+                list.add(Integer.valueOf(i));
+            }
+        }
+        int[] waiting = new int[size];
+        List<List<Integer>> dependents = new ArrayList<List<Integer>>(size);
+        for (int i = 0; i < size; i++) {
+            dependents.add(new ArrayList<Integer>());
+        }
+        for (int i = 0; i < size; i++) {
+            Set<Integer> seen = new LinkedHashSet<Integer>();
+            for (ItemKey used : steps.get(i)
+                .getItemsUsed()
+                .keySet()) {
+                List<Integer> list = producers.get(used);
+                if (list == null) {
+                    continue;
+                }
+                for (Integer producer : list) {
+                    int p = producer.intValue();
+                    if (p != i && seen.add(producer)) {
+                        dependents.get(p)
+                            .add(Integer.valueOf(i));
+                    }
+                }
+            }
+            waiting[i] = seen.size();
+        }
+        PriorityQueue<Integer> ready = new PriorityQueue<Integer>();
+        for (int i = 0; i < size; i++) {
+            if (waiting[i] == 0) {
+                ready.add(Integer.valueOf(i));
+            }
+        }
+        List<CraftStep> ordered = new ArrayList<CraftStep>(size);
+        while (!ready.isEmpty()) {
+            int index = ready.poll()
+                .intValue();
+            ordered.add(steps.get(index));
+            for (Integer dependent : dependents.get(index)) {
+                int d = dependent.intValue();
+                if (--waiting[d] == 0) {
+                    ready.add(dependent);
+                }
+            }
+        }
+        return ordered.size() == size ? ordered : steps;
+    }
+
+    private static final class StepKey {
+
+        final CraftRecipe recipe;
+        final List<ItemKey> itemKeys;
+        final List<FluidKey> fluidKeys;
+        final List<ToolKind> toolKeys;
+
+        StepKey(CraftStep step) {
+            this.recipe = step.getRecipe();
+            this.itemKeys = new ArrayList<ItemKey>(
+                step.getItemsUsed()
+                    .keySet());
+            this.fluidKeys = new ArrayList<FluidKey>(
+                step.getFluidUsed()
+                    .keySet());
+            this.toolKeys = new ArrayList<ToolKind>(
+                step.getToolUses()
+                    .keySet());
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof StepKey)) {
+                return false;
+            }
+            StepKey other = (StepKey) obj;
+            return recipe == other.recipe && itemKeys.equals(other.itemKeys)
+                && fluidKeys.equals(other.fluidKeys)
+                && toolKeys.equals(other.toolKeys);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = System.identityHashCode(recipe);
+            result = 31 * result + itemKeys.hashCode();
+            result = 31 * result + fluidKeys.hashCode();
+            result = 31 * result + toolKeys.hashCode();
+            return result;
+        }
     }
 
     private long fluidAvailable(State state, FluidKey fluid) {

@@ -53,6 +53,8 @@ public final class CraftExecutor {
         }
 
         // Item simulation: first take inputs, then insert outputs, checking both availability and space.
+        // Count the snapshot once instead of rescanning the whole storage for every item key (#348).
+        Map<ItemKey, Long> available = StorageLogic.list(snapshots);
         for (Map.Entry<ItemKey, Long> entry : plan.getItemsTaken()
             .entrySet()) {
             long required = entry.getValue()
@@ -60,8 +62,7 @@ public final class CraftExecutor {
             if (required <= 0L) {
                 continue;
             }
-            Map<ItemKey, Long> before = StorageLogic.list(snapshots);
-            Long present = before.get(entry.getKey());
+            Long present = available.get(entry.getKey());
             if (present == null || present.longValue() < required) {
                 long have = present == null ? 0L : present.longValue();
                 return ExecutionResult
