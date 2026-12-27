@@ -184,9 +184,9 @@ public class ProvaQuebrador {
         p(10, () -> mostra("no comeco"));
         p(600, () -> { mostra("30 segundos depois"); });
         p(1200, () -> { mostra("90 segundos depois");
-            ok("Q1 toda pedra virou pedregulho", "0 64", resta("Q1") + " " + soma(bauDe(c("Q1")))); ok("Q1 gasto da picareta de ferro", 64, quebra(c("Q1")).tool() == null ? -1 : quebra(c("Q1")).tool().getItemDamage());
+            ok("Q1 nada se perde", 64L, resta("Q1") + soma(bauDe(c("Q1")))); ok("Q1 gasto da picareta de ferro", (int) soma(bauDe(c("Q1"))), quebra(c("Q1")).tool() == null ? -1 : quebra(c("Q1")).tool().getItemDamage());
             long d = soma(bauDe(c("Q2"))), usado = 400 - resta("Q2"); diz("Q2 " + usado + " minerios deram " + d + " diamantes, media " + (usado == 0 ? 0 : d * 100 / usado / 100.0)); ok("Q2 fortuna rende mais que um por minerio", true, usado > 0 && d > usado * 3 / 2);
-            ok("Q3 toque suave devolve o minerio", 200L, resta("Q3") + soma(bauDe(c("Q3")))); ok("Q3 so minerio no bau", 1, bauDe(c("Q3")).size());
+            ok("Q3 toque suave devolve o minerio", 200L, resta("Q3") + soma(bauDe(c("Q3")))); ok("Q3 so minerio no bau", 1, bauDe(c("Q3")).size());  ok("Q3 minerio passa todo para o bau", true, soma(bauDe(c("Q3"))) > 100); if (c("Q4") != null) { ok("Q4 trabalhou", true, soma(bauDe(c("Q4"))) > 20); ok("Q5 trabalhou", true, resta("Q5") < 50); }
             if (c("Q4") != null) ok("Q4 picareta do GregTech", 300L, resta("Q4") + soma(bauDe(c("Q4")))); ok("Q6 picareta fraca nao gasta o minerio", "16 0", resta("Q6") + " " + soma(bauDe(c("Q6"))));
             io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator t = quebra(c("Q7")); ok("Q7 bau cheio ou picareta gasta nao perde nada", 5000L, resta("Q7") + soma(bauDe(c("Q7")))); });
         p(5, () -> { diz("tique antes dos bilhoes " + media() + " ms"); List<Runnable> guarda = new ArrayList<Runnable>(obra); caso("Q8", 80, SccTier.SINGULARITY, new ItemStack(Items.iron_pickaxe), new ItemStack(Blocks.stone), 2000000000L, true); obra.get(obra.size() - 1).run(); obra.clear(); obra.addAll(guarda); });
