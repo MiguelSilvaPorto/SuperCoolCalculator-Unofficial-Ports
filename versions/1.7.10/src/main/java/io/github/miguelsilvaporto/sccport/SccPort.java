@@ -8,6 +8,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.config.Configuration;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -15,6 +16,7 @@ import org.apache.logging.log4j.Logger;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
+import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
@@ -49,6 +51,8 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
+import io.github.miguelsilvaporto.sccport.tier.SccRecipes;
+import io.github.miguelsilvaporto.sccport.tier.TierItems;
 
 /** Unofficial 1.7.10 port of Super Cool Calculator by XxRonaldxX, based on version 1.7.3. */
 @Mod(modid = SccPort.MODID, version = Tags.VERSION, name = SccPort.NAME, acceptedMinecraftVersions = "[1.7.10]")
@@ -115,29 +119,7 @@ public class SccPort {
         storageConnector.setCreativeTab(tabStorage);
         storageTerminal.setCreativeTab(tabStorage);
 
-        // 1.7.10 has no iron nuggets; iron ingots are the closest item (noted in the port report).
-        GameRegistry.addRecipe(
-            new ItemStack(cable, 8),
-            "III",
-            "RGR",
-            "III",
-            'I',
-            Items.iron_ingot,
-            'R',
-            Items.redstone,
-            'G',
-            Blocks.glass);
-        GameRegistry.addRecipe(
-            new ItemStack(storageConnector, 1),
-            "IRI",
-            "ICI",
-            "III",
-            'I',
-            Items.iron_ingot,
-            'R',
-            Items.redstone,
-            'C',
-            Blocks.chest);
+        TierItems.registerAll(tabStorage);
 
         GameRegistry.addRecipe(
             new ItemStack(storageTerminal),
@@ -165,6 +147,18 @@ public class SccPort {
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandNetwork());
+    }
+
+    /** Recipes come last: only now the ore dictionary knows what the other mods bring along. */
+    @Mod.EventHandler
+    public void postInit(FMLPostInitializationEvent event) {
+        Configuration config = new Configuration(new File(configDirectory, MODID + ".cfg"));
+        config.load();
+        config.setCategoryComment(SccRecipes.CATEGORY, "Every crafting table recipe of this mod can be switched off.");
+        SccRecipes.register(config, Item.getItemFromBlock(cable), Item.getItemFromBlock(storageConnector));
+        if (config.hasChanged()) {
+            config.save();
+        }
     }
 
     private File recipeCacheFile() {
