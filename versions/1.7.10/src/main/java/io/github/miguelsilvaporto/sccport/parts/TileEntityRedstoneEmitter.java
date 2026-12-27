@@ -19,7 +19,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 
 /** Tile entity of both redstone emitters. */
-public class TileEntityRedstoneEmitter extends TileEntity {
+public class TileEntityRedstoneEmitter extends TileEntity implements SettingsCardHost {
 
     private ItemKey item;
     private long amount = RedstoneEmitterLogic.DEFAULT_AMOUNT;
@@ -46,6 +46,44 @@ public class TileEntityRedstoneEmitter extends TileEntity {
 
     public boolean lit() {
         return lit;
+    }
+
+    @Override
+    public NBTTagCompound copySettings() {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (item != null) {
+            String encoded = TerminalItemCodec.encodeKey(item);
+            if (encoded != null) {
+                tag.setString("item", encoded);
+            }
+        }
+        tag.setLong("amount", amount);
+        tag.setInteger("mode", mode);
+        return tag;
+    }
+
+    @Override
+    public boolean pasteSettings(NBTTagCompound settings) {
+        if (settings == null) {
+            return false;
+        }
+        item = null;
+        if (settings.hasKey("item")) {
+            try {
+                String encoded = settings.getString("item");
+                if (encoded != null && !encoded.isEmpty()) {
+                    item = TerminalItemCodec.decodeKey(encoded);
+                }
+            } catch (Throwable ignored) {
+                item = null;
+            }
+        }
+        amount = settings.hasKey("amount") ? RedstoneEmitterLogic.clampAmount(settings.getLong("amount"))
+            : RedstoneEmitterLogic.DEFAULT_AMOUNT;
+        mode = RedstoneEmitterLogic.normalizeMode(settings.getInteger("mode"));
+        nextCheck = 0L;
+        markSync();
+        return true;
     }
 
     public void setItem(ItemKey key) {

@@ -14,4 +14,7 @@ public class PartsCommonProxy {
     public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
         return null;
     }
+
+    /** Client-only screen opening hook for the Network Tool report. */
+    public void handleNetworkReport(String text) {}
 }

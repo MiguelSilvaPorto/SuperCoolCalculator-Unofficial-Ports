@@ -9,6 +9,7 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.item.Item;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -45,6 +46,9 @@ public class PartsMod {
     public static BlockRedstoneEmitter blockRedstoneEmitter;
     public static BlockWallRedstoneEmitter blockWallRedstoneEmitter;
     public static BlockToggleBus blockToggleBus;
+    public static Item itemWrench;
+    public static Item itemNetworkTool;
+    public static Item itemSettingsCard;
 
     private static CreativeTabs tab() {
         return SccPort.tabStorage != null ? SccPort.tabStorage : CreativeTabs.tabMisc;
@@ -74,6 +78,13 @@ public class PartsMod {
         blockToggleBus.setCreativeTab(tab());
         GameRegistry.registerBlock(blockToggleBus, ItemToggleBusBlock.class, "toggle_bus");
         GameRegistry.registerTileEntity(TileEntityToggleBus.class, MODID + ":toggle_bus");
+
+        itemWrench = new ItemWrench().setCreativeTab(tab());
+        GameRegistry.registerItem(itemWrench, "wrench");
+        itemNetworkTool = new ItemNetworkTool().setCreativeTab(tab());
+        GameRegistry.registerItem(itemNetworkTool, "network_tool");
+        itemSettingsCard = new ItemSettingsCard().setCreativeTab(tab());
+        GameRegistry.registerItem(itemSettingsCard, "settings_card");
 
         PartsNetwork.init();
         NetworkRegistry.INSTANCE.registerGuiHandler(instance, new PartsGuiHandler());

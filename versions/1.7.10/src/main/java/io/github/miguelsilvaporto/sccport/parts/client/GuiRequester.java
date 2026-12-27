@@ -60,6 +60,8 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
     private final SccButton[] intervalNexts = new SccButton[TileEntityRequester.ROWS];
     private final SccButton[] batches = new SccButton[TileEntityRequester.ROWS];
     private SccButton quietButton;
+    private final AmountInput amountInput = new AmountInput();
+    private int typingRow = -1;
 
     public GuiRequester(RequesterMenu menu, InventoryPlayer inventory) {
         super(menu);
@@ -308,7 +310,15 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
         for (int i = 0; i < TileEntityRequester.ROWS; i++) {
             RequesterRow row = rowOf(tile, i);
             int y = top + rowY(i);
-            drawField(left + AMOUNT_X, y + 2, AMOUNT_W, 10, TerminalNumbers.grouped(row.amount), SccGui.TEXT, overAmount(mouseX, mouseY, i));
+            boolean typingThis = amountInput.active() && typingRow == i;
+            drawField(
+                left + AMOUNT_X,
+                y + 2,
+                AMOUNT_W,
+                10,
+                typingThis ? amountInput.text() + "_" : TerminalNumbers.grouped(row.amount),
+                typingThis ? SccGui.ACCENT : SccGui.TEXT,
+                overAmount(mouseX, mouseY, i));
             drawField(
                 left + INTERVAL_X,
                 y + 2,
@@ -335,7 +345,13 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
             RequesterRow row = rowOf(tile, rowIndex);
             if (overSlot(mouseX, mouseY, rowIndex) || overAmount(mouseX, mouseY, rowIndex)
                 || overInterval(mouseX, mouseY, rowIndex) || overBatch(mouseX, mouseY, rowIndex)) {
-                SccGui.tooltip(fontRendererObj, rowTooltip(row, rowIndex), mouseX, mouseY, width, height);
+                SccGui.tooltip(
+                    fontRendererObj,
+                    rowTooltip(row, rowIndex, overAmount(mouseX, mouseY, rowIndex)),
+                    mouseX,
+                    mouseY,
+                    width,
+                    height);
             }
         }
     }
@@ -406,7 +422,7 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
         }
     }
 
-    private static List<String> rowTooltip(RequesterRow row, int index) {
+    private static List<String> rowTooltip(RequesterRow row, int index, boolean overAmount) {
         List<String> lines = new ArrayList<String>();
         if (row.item == null) {
             lines.add(EnumChatFormatting.WHITE + StatCollector.translateToLocal("scc.gui.requester.pick"));
@@ -432,6 +448,9 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
             lines.add(EnumChatFormatting.RED + row.lastFail);
         }
         lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gui.requester.click"));
+        if (overAmount) {
+            lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gui.requester.amount.tip"));
+        }
         lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gui.requester.interval.tip"));
         return lines;
     }
@@ -535,6 +554,11 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
         int row = rowAt(mouseX, mouseY);
+        if (amountInput.active()) {
+            commitAmountInput();
+            amountInput.cancel();
+            typingRow = -1;
+        }
         if (mouseButton == 0 && SccButton.clicked(controls, mouseX, mouseY)) {
             return;
         }
@@ -542,6 +566,12 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
             if (mouseButton == 1) {
                 // Right-click a row clears it, as in the original window.
                 clearClient(row);
+                return;
+            }
+            if (overAmount(mouseX, mouseY, row) && mouseButton == 0) {
+                setAmountClientFromTypingCancel(row);
+                amountInput.begin(rowOf(tile(), row).amount);
+                typingRow = row;
                 return;
             }
             if (overSlot(mouseX, mouseY, row)) {
@@ -560,10 +590,52 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
         super.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
+    private void setAmountClientFromTypingCancel(int row) {
+        // Starting to type on another row commits any previous input first.
+        if (amountInput.active() && typingRow >= 0 && typingRow != row) {
+            commitAmountInput();
+            amountInput.cancel();
+            typingRow = -1;
+        }
+    }
+
+    private void commitAmountInput() {
+        if (!amountInput.active() || typingRow < 0) {
+            return;
+        }
+        RequesterRow data = rowOf(tile(), typingRow);
+        setAmountClient(typingRow, amountInput.value(1L, RequesterRow.MAX_AMOUNT, data.amount));
+    }
+
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) {
+        if (amountInput.key(typedChar, keyCode, new Runnable() {
+
+            @Override
+            public void run() {
+                commitAmountInput();
+            }
+        })) {
+            if (!amountInput.active()) {
+                typingRow = -1;
+            }
+            return;
+        }
+        if (amountInput.active()) {
+            return;
+        }
+        super.keyTyped(typedChar, keyCode);
+    }
+
     @Override
     public void handleMouseInput() {
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0 && mc != null) {
+            if (amountInput.active()) {
+                commitAmountInput();
+                amountInput.cancel();
+                typingRow = -1;
+            }
             int mouseX = Mouse.getEventX() * width / mc.displayWidth;
             int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
             int row = rowAt(mouseX, mouseY);

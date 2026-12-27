@@ -47,7 +47,8 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
  * of another network facing it. All item movement is the pure {@link InterfaceEngine}; fluids
  * go straight into or out of the network for the {@code f:} templates.
  */
-public class TileEntityInterface extends TileEntity implements ISidedInventory, IFluidHandler, SubnetStorage {
+public class TileEntityInterface extends TileEntity implements ISidedInventory, IFluidHandler, SubnetStorage,
+    SettingsCardHost {
 
     public static final int SLOTS = InterfaceEngine.SLOTS;
     public static final int MAX_AMOUNT = InterfaceEngine.MAX_AMOUNT;
@@ -67,6 +68,36 @@ public class TileEntityInterface extends TileEntity implements ISidedInventory, 
 
     public InterfaceEngine engine() {
         return engine;
+    }
+
+    @Override
+    public NBTTagCompound copySettings() {
+        NBTTagCompound settings = engine.writeToNBT();
+        settings.removeTag("buffer");
+        return settings;
+    }
+
+    @Override
+    public boolean pasteSettings(NBTTagCompound settings) {
+        if (settings == null) {
+            return false;
+        }
+        NBTTagCompound merged = (NBTTagCompound) settings.copy();
+        try {
+            NBTTagCompound current = engine.writeToNBT();
+            if (current.hasKey("buffer", 10)) {
+                merged.setTag("buffer", current.getTag("buffer"));
+            }
+        } catch (Throwable ignored) {
+            // Keep the pasted configuration even if the old buffer cannot be read.
+        }
+        try {
+            engine.readFromNBT(merged);
+        } catch (Throwable ignored) {
+            return false;
+        }
+        markChanged();
+        return true;
     }
 
     // ---------------------------------------------------------------------------------------------

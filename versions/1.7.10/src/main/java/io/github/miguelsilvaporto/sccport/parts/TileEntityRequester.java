@@ -24,7 +24,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TileEntityTerminalPanel;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 
 /** Block entity of the Requester: six rows that keep a target amount in the network. */
-public class TileEntityRequester extends TileEntity {
+public class TileEntityRequester extends TileEntity implements SettingsCardHost {
 
     public static final int ROWS = 6;
     public static final int[] INTERVALS = new int[] { 5, 10, 30, 60, 120, 300, 600, 1800 };
@@ -45,6 +45,72 @@ public class TileEntityRequester extends TileEntity {
 
     public RequesterRow row(int index) {
         return rows[Math.max(0, Math.min(ROWS - 1, index))];
+    }
+
+    @Override
+    public NBTTagCompound copySettings() {
+        NBTTagCompound tag = new NBTTagCompound();
+        NBTTagList list = new NBTTagList();
+        for (RequesterRow row : rows) {
+            NBTTagCompound entry = new NBTTagCompound();
+            if (row.item != null) {
+                String encoded = TerminalItemCodec.encodeKey(row.item);
+                if (encoded != null) {
+                    entry.setString("item", encoded);
+                }
+            }
+            entry.setLong("amount", row.amount);
+            entry.setInteger("interval", row.interval);
+            entry.setInteger("batch", row.batch);
+            entry.setBoolean("on", row.enabled);
+            list.appendTag(entry);
+        }
+        tag.setTag("rows", list);
+        tag.setBoolean("quiet", quiet);
+        return tag;
+    }
+
+    @Override
+    public boolean pasteSettings(NBTTagCompound settings) {
+        if (settings == null) {
+            return false;
+        }
+        NBTTagList list = settings.getTagList("rows", 10);
+        for (int i = 0; i < ROWS; i++) {
+            RequesterRow row = rows[i];
+            row.item = null;
+            row.amount = RequesterRow.DEFAULT_AMOUNT;
+            row.interval = RequesterRow.DEFAULT_INTERVAL;
+            row.batch = 0;
+            row.enabled = false;
+            row.gap = "";
+            row.fails = 0;
+            row.jobFails = 0;
+            row.lastFail = "";
+            row.have = 0L;
+            row.state = "off";
+            row.resetOrderState();
+            if (i >= list.tagCount()) {
+                continue;
+            }
+            NBTTagCompound entry = list.getCompoundTagAt(i);
+            String encoded = entry.getString("item");
+            if (encoded != null && !encoded.isEmpty()) {
+                try {
+                    row.item = TerminalItemCodec.decodeKey(encoded);
+                } catch (Throwable ignored) {
+                    row.item = null;
+                }
+            }
+            row.amount = Math.max(1L, Math.min(row.maxAmount(), entry.getLong("amount")));
+            row.interval = Math.max(0, Math.min(INTERVALS.length - 1, entry.getInteger("interval")));
+            row.batch = Math.max(0, Math.min(9999, entry.getInteger("batch")));
+            row.enabled = !entry.hasKey("on") || entry.getBoolean("on");
+            row.state = row.enabled && row.item != null ? "low" : "off";
+        }
+        quiet = settings.getBoolean("quiet");
+        markSync();
+        return true;
     }
 
     public UUID owner() {

@@ -199,6 +199,9 @@ public class BlockRedstoneEmitter extends BlockContainer {
         if (player == null || world == null || NetworkBlocks.placesPart(player) || player.isSneaking()) {
             return false;
         }
+        if (player.getCurrentEquippedItem() != null) {
+            return false;
+        }
         if (world.isRemote) {
             return true;
         }

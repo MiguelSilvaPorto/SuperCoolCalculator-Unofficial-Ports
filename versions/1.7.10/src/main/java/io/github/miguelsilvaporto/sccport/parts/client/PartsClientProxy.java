@@ -4,6 +4,7 @@
  */
 package io.github.miguelsilvaporto.sccport.parts.client;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
@@ -25,6 +26,14 @@ public class PartsClientProxy extends PartsCommonProxy {
         int emitterId = RenderingRegistry.getNextAvailableRenderId();
         PartsRendererIds.emitter = emitterId;
         RenderingRegistry.registerBlockHandler(new PartsBlockRenderer(emitterId));
+    }
+
+    @Override
+    public void handleNetworkReport(String text) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc != null) {
+            mc.displayGuiScreen(new GuiNetworkTool(text == null ? "" : text));
+        }
     }
 
     @Override
