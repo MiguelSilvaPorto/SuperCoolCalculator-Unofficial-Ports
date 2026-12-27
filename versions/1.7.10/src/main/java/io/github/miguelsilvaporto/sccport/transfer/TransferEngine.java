@@ -636,6 +636,13 @@ public final class TransferEngine {
         // Network first, then container; rollback restores both snapshots if any write throws.
         for (Map.Entry<SlotRef, ItemStack> entry : call.networkPlanned.entrySet()) {
             SlotRef ref = entry.getKey();
+            if (ref.inventory instanceof KeyedNetworkInventory) {
+                // All or nothing, so it is only noted for the rollback once it has happened.
+                ((KeyedNetworkInventory) ref.inventory)
+                    .applyDifference(ref.slot, copyStack(call.networkOriginal.get(ref)), copyStack(entry.getValue()));
+                call.networkChanged.add(ref);
+                continue;
+            }
             call.networkChanged.add(ref);
             ref.inventory.setInventorySlotContents(ref.slot, copyStack(entry.getValue()));
         }
@@ -654,6 +661,11 @@ public final class TransferEngine {
         for (SlotRef ref : call.networkChanged) {
             ItemStack original = call.networkOriginal.get(ref);
             try {
+                if (ref.inventory instanceof KeyedNetworkInventory) {
+                    ((KeyedNetworkInventory) ref.inventory)
+                        .undoDifference(ref.slot, copyStack(original), copyStack(call.networkPlanned.get(ref)));
+                    continue;
+                }
                 ref.inventory.setInventorySlotContents(ref.slot, copyStack(original));
             } catch (Throwable ignored) {
                 // Best effort: an inventory that throws forever cannot be repaired by this call.

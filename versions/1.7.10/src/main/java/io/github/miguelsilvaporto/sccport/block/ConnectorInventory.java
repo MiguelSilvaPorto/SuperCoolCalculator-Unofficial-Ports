@@ -14,6 +14,7 @@ import io.github.miguelsilvaporto.sccport.storage.BulkStorage;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.StorageAccess;
+import io.github.miguelsilvaporto.sccport.transfer.KeyedNetworkInventory;
 import io.github.miguelsilvaporto.sccport.transfer.TransferNetworkInventory;
 
 /**
@@ -22,7 +23,10 @@ import io.github.miguelsilvaporto.sccport.transfer.TransferNetworkInventory;
  * storages never take items, the insert filter and the hiding filter apply, and a connector that
  * does not accept a write can never lose items planned by a memory window.
  */
-public final class ConnectorInventory extends BulkInventory implements TransferNetworkInventory {
+public final class ConnectorInventory extends BulkInventory implements TransferNetworkInventory, KeyedNetworkInventory {
+
+    /** Shown at most of a huge pile, so that a plan can still add to it; the rest is never touched. */
+    private static final int SHOWN = 1 << 30;
 
     private final ConnectorRef connector;
     private final BulkStorage bulk;
@@ -188,8 +192,109 @@ public final class ConnectorInventory extends BulkInventory implements TransferN
             if (capacity > max) {
                 max = (int) capacity;
             }
+            if (max == Integer.MAX_VALUE) {
+                break;
+            }
         }
         return max > 0 ? max : 64;
+    }
+
+    @Override
+    public ItemStack getStackInSlot(int slot) {
+        ItemStack shown = super.getStackInSlot(slot);
+        if (shown == null || shown.stackSize <= SHOWN) {
+            return shown;
+        }
+        BulkStorage storage = active();
+        long count = storage == null ? 0L : storage.getCount(slot);
+        long room = storage == null ? 0L : Math.max(0L, storage.getCapacity(slot, shown) - count);
+        // Never show so little that the plan could add more than there is room for.
+        long least = Math.max(SHOWN, Integer.MAX_VALUE - room);
+        shown.stackSize = (int) Math.min(shown.stackSize, least);
+        return shown;
+    }
+
+    @Override
+    public void applyDifference(int slot, ItemStack seen, ItemStack wanted) {
+        change(slot, seen, wanted, true);
+    }
+
+    @Override
+    public void undoDifference(int slot, ItemStack seen, ItemStack wanted) {
+        change(slot, wanted, seen, false);
+    }
+
+    private void change(int slot, ItemStack from, ItemStack to, boolean askConnector) {
+        BulkStorage storage = active();
+        if (storage == null) {
+            throw new IllegalStateException("storage is gone");
+        }
+        ItemKey fromKey = from == null || from.stackSize <= 0 ? null : ItemKey.of(from);
+        ItemKey toKey = to == null || to.stackSize <= 0 ? null : ItemKey.of(to);
+        long take = fromKey == null ? 0L : from.stackSize;
+        long add = toKey == null ? 0L : to.stackSize;
+        if (fromKey != null && fromKey.equals(toKey)) {
+            long both = Math.min(take, add);
+            take -= both;
+            add -= both;
+        }
+        if (askConnector && (take > 0L && (!canExportFrom() || connector.hidden(fromKey))
+            || add > 0L && (!canImportInto() || !connector.state()
+                .filter()
+                .accepts(to)))) {
+            throw new IllegalStateException("connector does not allow the planned change");
+        }
+        long taken = take > 0L ? move(storage, slot, from, fromKey, take, false) : 0L;
+        long added = taken == take && add > 0L ? move(storage, slot, to, toKey, add, true) : 0L;
+        if (taken != take || added != add) {
+            if (added > 0L) {
+                move(storage, slot, to, toKey, added, false);
+            }
+            if (taken > 0L) {
+                move(storage, slot, from, fromKey, taken, true);
+            }
+            throw new IllegalStateException(
+                "storage did not take the planned change at " + slot
+                    + ": out "
+                    + taken
+                    + " of "
+                    + take
+                    + ", in "
+                    + added
+                    + " of "
+                    + add);
+        }
+        if (taken > 0L || added > 0L) {
+            storage.contentChanged();
+        }
+    }
+
+    /** Moves one kind: first at the planned slot, then where else it lies, and for adding last in empty slots. */
+    private static long move(BulkStorage storage, int first, ItemStack stack, ItemKey key, long amount, boolean in) {
+        ItemStack one = stack.copy();
+        one.stackSize = 1;
+        long done = moveAt(storage, first, one, key, amount, in, true);
+        for (int pass = 0; pass < (in ? 2 : 1) && done < amount; pass++) {
+            // Downwards: taking the last of a kind moves only the slots behind it.
+            for (int slot = storage.getSlotCount() - 1; slot >= 0 && done < amount; slot--) {
+                done += moveAt(storage, slot, one, key, amount - done, in, pass == 1);
+            }
+        }
+        return done;
+    }
+
+    private static long moveAt(BulkStorage storage, int slot, ItemStack one, ItemKey key, long amount, boolean in,
+        boolean empty) {
+        if (slot < 0 || slot >= storage.getSlotCount() || storage.isCreative(slot) || storage.isVoid(slot)) {
+            return 0L;
+        }
+        ItemStack there = storage.getPrototype(slot);
+        boolean nothing = there == null || there.getItem() == null || !storage.isOccupied(slot);
+        if (nothing ? !(in && empty) : !key.equals(ItemKey.of(there))) {
+            return 0L;
+        }
+        long moved = in ? storage.insert(slot, one, amount, false) : storage.extract(slot, one, amount, false);
+        return Math.max(0L, Math.min(amount, moved));
     }
 
     /**
