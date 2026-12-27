@@ -37,6 +37,7 @@ public final class CraftPlanner {
     private final List<ItemKey> preferred;
     private final Map<ItemKey, Long> seedStock;
     private final Set<ItemKey> machineTools;
+    private final Set<String> freeCircuitMachineTypes;
     private long visited;
     private long visitLimit = MAX_VISITED_NODES;
     /** Ingredients deeper than this are not crafted any more, only reported as missing. */
@@ -44,13 +45,14 @@ public final class CraftPlanner {
     private boolean circleIsMissing;
 
     private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred,
-        Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools) {
+        Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitMachineTypes) {
         this.source = source;
         this.fluidStore = fluidStore;
         this.fluidOption = fluidOption;
         this.preferred = preferred;
         this.seedStock = seedStock;
         this.machineTools = machineTools;
+        this.freeCircuitMachineTypes = freeCircuitMachineTypes;
     }
 
     public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source) {
@@ -84,6 +86,26 @@ public final class CraftPlanner {
     public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
         FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
         Set<ItemKey> machineTools) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            Collections.<String>emptySet());
+    }
+
+    /**
+     * Plans with machines that can provide a free ghost circuit; those machine types do not need
+     * the programmed circuit item in stock.
+     */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes) {
         if (!ToolLogic.isValid(target)) {
             throw new IllegalArgumentException("target must be a non-empty item stack");
         }
@@ -137,13 +159,22 @@ public final class CraftPlanner {
                 }
             }
         }
+        Set<String> freeCircuits = new LinkedHashSet<String>();
+        if (freeCircuitTypes != null) {
+            for (String type : freeCircuitTypes) {
+                if (type != null && !type.isEmpty()) {
+                    freeCircuits.add(type);
+                }
+            }
+        }
         CraftPlanner planner = new CraftPlanner(
             source,
             fluidStore == null ? FluidStore.empty() : fluidStore,
             fluidOption == null ? FluidOption.AUTO : fluidOption,
             Collections.unmodifiableList(preferred),
             Collections.unmodifiableMap(seeds),
-            Collections.unmodifiableSet(heldTools));
+            Collections.unmodifiableSet(heldTools),
+            Collections.unmodifiableSet(freeCircuits));
         CraftPlan plan = planner.run(targetKey, amount, stored);
         if (plan.getProblem() != PlanProblem.RECIPE_LOOP) {
             return plan;
@@ -379,6 +410,17 @@ public final class CraftPlanner {
                 long netGain = (long) outCount - selfPerRun;
                 if (selfPerRun > 0L && netGain <= 0L) {
                     continue; // rule 7: a machine recipe with no net gain is never used
+                }
+                if (machine && recipe.getCircuit() != null) {
+                    ItemStack circuit = recipe.getCircuit();
+                    ItemKey circuitKey = ItemKey.of(circuit);
+                    boolean free = recipe.isCircuitFree() && recipe.getMachineType() != null
+                        && freeCircuitMachineTypes.contains(recipe.getMachineType());
+                    if (!free && !templateAvailable(state, circuit)) {
+                        attempted = true;
+                        missingTool = circuitKey;
+                        continue;
+                    }
                 }
                 if (machine && !recipe.getTools()
                     .isEmpty()) {

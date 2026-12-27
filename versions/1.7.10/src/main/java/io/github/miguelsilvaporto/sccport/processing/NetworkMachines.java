@@ -38,6 +38,7 @@ public final class NetworkMachines {
 
         private final List<Position> calculators = new ArrayList<Position>();
         private final Set<String> machineTypes = new LinkedHashSet<String>();
+        private final Set<String> selectableCircuitTypes = new LinkedHashSet<String>();
         private final Set<ItemKey> heldTools = new LinkedHashSet<ItemKey>();
         private final List<TaughtRecipe> taught = new ArrayList<TaughtRecipe>();
 
@@ -47,6 +48,10 @@ public final class NetworkMachines {
 
         public Set<String> machineTypes() {
             return Collections.unmodifiableSet(machineTypes);
+        }
+
+        public Set<String> selectableCircuitTypes() {
+            return Collections.unmodifiableSet(selectableCircuitTypes);
         }
 
         public Set<ItemKey> heldTools() {
@@ -84,6 +89,12 @@ public final class NetworkMachines {
         void addMachineType(String type) {
             if (type != null && !type.isEmpty()) {
                 machineTypes.add(type);
+            }
+        }
+
+        void addSelectableCircuitType(String type) {
+            if (type != null && !type.isEmpty()) {
+                selectableCircuitTypes.add(type);
             }
         }
 
@@ -156,8 +167,11 @@ public final class NetworkMachines {
                             String type = target.machineType();
                             if (type != null && !type.isEmpty() && !calculator.customOnly()) {
                                 info.machineTypes.add(type);
+                                if (target.selectableCircuit()) {
+                                    info.selectableCircuitTypes.add(type);
+                                }
                             }
-                            List<ItemKey> tools = target.heldTools();
+                            List<ItemKey> tools = target.plannerTools();
                             if (tools != null) {
                                 info.heldTools.addAll(tools);
                             }

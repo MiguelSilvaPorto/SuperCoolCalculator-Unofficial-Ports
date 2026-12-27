@@ -131,6 +131,10 @@ final class ProcessingTestSupport {
         return ItemKey.of(stack(item, 1));
     }
 
+    static ItemKey key(Item item, int damage) {
+        return ItemKey.of(stack(item, 1, damage));
+    }
+
     static final class TestStore implements ItemStore {
 
         private final Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();

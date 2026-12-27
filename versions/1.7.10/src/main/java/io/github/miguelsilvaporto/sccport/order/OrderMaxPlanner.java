@@ -6,7 +6,9 @@
  */
 package io.github.miguelsilvaporto.sccport.order;
 
+import java.util.Collections;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.item.ItemStack;
 
@@ -43,6 +45,21 @@ public final class OrderMaxPlanner {
 
     public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option) {
+        return evaluate(
+            target,
+            liveStock,
+            source,
+            fluids,
+            option,
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<ItemKey>emptySet(),
+            Collections.<String>emptySet());
+    }
+
+    /** Largest amount with seeds, held machine tools and free ghost-circuit machine types. */
+    public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes) {
         if (target == null) {
             return new Result(0, OrderKeys.REASON_FAILED);
         }
@@ -53,8 +70,17 @@ public final class OrderMaxPlanner {
         Map<ItemKey, Long> planning = OrderPlanning.planningStock(liveStock, key);
         ItemStack single = target.copy();
         single.stackSize = 1;
-        CraftPlan probe = CraftPlanner
-            .plan(single, 1L, planning, source, fluids == null ? FluidStore.empty() : fluids, option);
+        CraftPlan probe = CraftPlanner.plan(
+            single,
+            1L,
+            planning,
+            source,
+            fluids == null ? FluidStore.empty() : fluids,
+            option,
+            Collections.<ItemKey>emptyList(),
+            seedStock,
+            machineTools,
+            freeCircuitTypes);
         if (!probe.isPossible()) {
             return new Result(0, OrderPlanData.reasonKeyFor(probe));
         }
@@ -62,8 +88,17 @@ public final class OrderMaxPlanner {
         int high = OrderLimits.MAX_AMOUNT;
         while (low < OrderLimits.MAX_AMOUNT) {
             int next = Math.min(OrderLimits.MAX_AMOUNT, low * 2);
-            CraftPlan plan = CraftPlanner
-                .plan(single, next, planning, source, fluids == null ? FluidStore.empty() : fluids, option);
+            CraftPlan plan = CraftPlanner.plan(
+                single,
+                next,
+                planning,
+                source,
+                fluids == null ? FluidStore.empty() : fluids,
+                option,
+                Collections.<ItemKey>emptyList(),
+                seedStock,
+                machineTools,
+                freeCircuitTypes);
             if (plan.isPossible()) {
                 low = next;
                 if (low >= OrderLimits.MAX_AMOUNT) {
@@ -76,8 +111,17 @@ public final class OrderMaxPlanner {
         }
         while (low < high) {
             int mid = low + (high - low + 1) / 2;
-            CraftPlan plan = CraftPlanner
-                .plan(single, mid, planning, source, fluids == null ? FluidStore.empty() : fluids, option);
+            CraftPlan plan = CraftPlanner.plan(
+                single,
+                mid,
+                planning,
+                source,
+                fluids == null ? FluidStore.empty() : fluids,
+                option,
+                Collections.<ItemKey>emptyList(),
+                seedStock,
+                machineTools,
+                freeCircuitTypes);
             if (plan.isPossible()) {
                 low = mid;
             } else {

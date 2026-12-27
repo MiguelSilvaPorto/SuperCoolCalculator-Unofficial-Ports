@@ -183,7 +183,11 @@ public final class ProcessingOrderJob {
                     step.recipe.fluidIngredients(),
                     step.recipe.byproducts(),
                     step.recipe.fluidOutputs(),
-                    step.recipe.reversed());
+                    step.recipe.reversed(),
+                    step.recipe.circuit(),
+                    step.recipe.specialItem(),
+                    step.recipe.gtEut(),
+                    step.recipe.gtDuration());
                 parts.add(
                     new Step(
                         true,
@@ -626,7 +630,36 @@ public final class ProcessingOrderJob {
                 ensureFromNetwork(storage, step.recipe.output(), seedNeed);
             }
         }
-        for (ItemKey tool : step.recipe.toolKeys()) {
+        List<ItemKey> needed = new java.util.ArrayList<ItemKey>(step.recipe.toolKeys());
+        ItemKey circuit = step.recipe.circuit();
+        if (circuit != null) {
+            boolean free = false;
+            if (step.recipe.circuitGhostable()) {
+                for (ProcessingOrderHost.MachineSlot slot : slots) {
+                    if (slot == null || slot.target == null) {
+                        continue;
+                    }
+                    try {
+                        if (!step.recipe.matchesMachine(slot.target.machineType())) {
+                            continue;
+                        }
+                        if (slot.target.selectableCircuit() && slot.target.acceptsGhostCircuit(circuit)) {
+                            free = true;
+                            break;
+                        }
+                    } catch (Throwable ignored) {
+                        // optional circuit support
+                    }
+                }
+            }
+            if (!free) {
+                needed.add(circuit);
+            }
+        }
+        if (step.recipe.specialItem() != null) {
+            needed.add(step.recipe.specialItem());
+        }
+        for (ItemKey tool : needed) {
             if (stock.count(tool) > 0L) {
                 continue;
             }
@@ -636,6 +669,22 @@ public final class ProcessingOrderJob {
                     continue;
                 }
                 try {
+                    if (!step.recipe.matchesMachine(slot.target.machineType())) {
+                        continue;
+                    }
+                    if (tool.equals(step.recipe.specialItem())) {
+                        ItemKey inSlot = slot.target.specialSlotItem();
+                        if (tool.equals(inSlot)) {
+                            held = true;
+                            break;
+                        }
+                        continue;
+                    }
+                    if (slot.target.selectableCircuit() && tool.equals(step.recipe.circuit())
+                        && slot.target.acceptsGhostCircuit(tool)) {
+                        held = true;
+                        break;
+                    }
                     List<ItemKey> tools = slot.target.heldTools();
                     if (tools != null && tools.contains(tool)) {
                         held = true;

@@ -64,6 +64,22 @@ public final class OrderPlanning {
     /** Plans with seeds and held machine tools for taught machine recipes (rules 6 and 7). */
     public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, java.util.Set<ItemKey> machineTools) {
+        return planCraft(
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            Collections.<String>emptySet());
+    }
+
+    /** Plans with held tools and machine types whose selectable circuit slot is free. */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, java.util.Set<ItemKey> machineTools,
+        java.util.Set<String> freeCircuitTypes) {
         if (target == null) {
             throw new IllegalArgumentException("target");
         }
@@ -78,7 +94,8 @@ public final class OrderPlanning {
             option,
             Collections.<ItemKey>emptyList(),
             seedStock,
-            machineTools);
+            machineTools,
+            freeCircuitTypes);
     }
 
     /** Builds the full plan answer (with live stock amounts) for a plan request. */
@@ -100,6 +117,23 @@ public final class OrderPlanning {
     public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
         java.util.Set<ItemKey> machineTools) {
+        return planAnswer(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            Collections.<String>emptySet());
+    }
+
+    /** Plan answer with held tools and machine types whose selectable circuit slot is free. */
+    public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
+        java.util.Set<ItemKey> machineTools, java.util.Set<String> freeCircuitTypes) {
         ItemKey targetKey = target == null ? null : ItemKey.of(target);
         Map<ItemKey, Long> live = liveStock == null ? Collections.<ItemKey, Long>emptyMap() : liveStock;
         if (target == null || targetKey == null) {
@@ -115,7 +149,8 @@ public final class OrderPlanning {
             option,
             Collections.<ItemKey>emptyList(),
             seedStock,
-            machineTools);
+            machineTools,
+            freeCircuitTypes);
         return OrderPlanData.fromPlan(plan, live, planning, targetKey, amount, nonce);
     }
 }

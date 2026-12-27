@@ -481,6 +481,24 @@ public class InventoryMachineTarget implements MachineTarget {
     }
 
     @Override
+    public Map<ItemKey, Integer> inputContents() {
+        Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
+        for (int slot : inputSlots) {
+            ItemStack stack = stack(slot);
+            if (!valid(stack)) {
+                continue;
+            }
+            ItemKey key = ItemKey.of(stack);
+            if (key == null) {
+                continue;
+            }
+            Integer current = result.get(key);
+            result.put(key, Integer.valueOf((current == null ? 0 : current.intValue()) + stack.stackSize));
+        }
+        return result;
+    }
+
+    @Override
     public Map<ItemKey, Integer> outputContents() {
         Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         for (int slot : outputSlots) {

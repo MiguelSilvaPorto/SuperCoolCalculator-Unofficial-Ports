@@ -188,6 +188,18 @@ public final class RecipeNbt {
         if (recipe.reversed()) {
             tag.setBoolean("reversed", true);
         }
+        if (recipe.circuit() != null) {
+            tag.setTag("circuit", writeKey(recipe.circuit()));
+        }
+        if (recipe.specialItem() != null) {
+            tag.setTag("specialItem", writeKey(recipe.specialItem()));
+        }
+        if (recipe.gtEut() >= 0) {
+            tag.setInteger("gtEut", recipe.gtEut());
+        }
+        if (recipe.gtDuration() >= 0) {
+            tag.setInteger("gtDuration", recipe.gtDuration());
+        }
         return tag;
     }
 
@@ -298,6 +310,10 @@ public final class RecipeNbt {
         if (ingredients.isEmpty() && fluids.isEmpty()) {
             return null;
         }
+        ItemKey circuit = tag.hasKey("circuit", 10) ? readKey(tag.getCompoundTag("circuit")) : null;
+        ItemKey special = tag.hasKey("specialItem", 10) ? readKey(tag.getCompoundTag("specialItem")) : null;
+        int gtEut = tag.hasKey("gtEut") ? tag.getInteger("gtEut") : -1;
+        int gtDuration = tag.hasKey("gtDuration") ? tag.getInteger("gtDuration") : -1;
         try {
             return new TaughtRecipe(
                 tag.getString("id"),
@@ -308,7 +324,11 @@ public final class RecipeNbt {
                 fluids,
                 byproducts,
                 fluidOutputs,
-                tag.getBoolean("reversed"));
+                tag.getBoolean("reversed"),
+                circuit,
+                special,
+                gtEut,
+                gtDuration);
         } catch (RuntimeException e) {
             return null;
         }

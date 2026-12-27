@@ -31,6 +31,12 @@ public final class MachineRecipes {
         for (ItemKey tool : recipe.toolKeys()) {
             tools.add(Ingredient.of(tool.toStack(1)));
         }
+        if (recipe.specialItem() != null) {
+            tools.add(
+                Ingredient.of(
+                    recipe.specialItem()
+                        .toStack(1)));
+        }
         List<Ingredient> ingredients = new ArrayList<Ingredient>();
         for (RecipeIngredient ingredient : recipe.ingredients()) {
             if (ingredient.isTool()) {
@@ -62,7 +68,22 @@ public final class MachineRecipes {
             .isEmpty() ? TaughtRecipe.ANY_MACHINE : recipe.machineType();
         ItemStack output = recipe.output()
             .toStack(Math.max(1, recipe.outputCount()));
-        return CraftRecipe.machine(output, machineType, tools, ingredients, fluids, fluidOutputs);
+        return CraftRecipe.machine(
+            output,
+            machineType,
+            tools,
+            ingredients,
+            fluids,
+            fluidOutputs,
+            recipe.circuit() == null ? null
+                : recipe.circuit()
+                    .toStack(1),
+            recipe.specialItem() == null ? null
+                : recipe.specialItem()
+                    .toStack(1),
+            recipe.circuitGhostable(),
+            recipe.gtEut(),
+            recipe.gtDuration());
     }
 
     /**
@@ -97,6 +118,8 @@ public final class MachineRecipes {
                 count -= chunk;
             }
         }
+        ItemKey circuit = RecipeKey.of(recipe.getCircuit());
+        ItemKey special = RecipeKey.of(recipe.getSpecialItem());
         List<ItemKey> toolKeys = new ArrayList<ItemKey>();
         for (Ingredient tool : recipe.getTools()) {
             List<ItemStack> accepted = tool.getAccepted();
@@ -104,10 +127,11 @@ public final class MachineRecipes {
                 continue;
             }
             ItemKey key = ItemKey.of(accepted.get(0));
-            if (key != null && !toolKeys.contains(key)) {
-                toolKeys.add(key);
-                list.add(RecipeIngredient.tool(key));
+            if (key == null || toolKeys.contains(key) || key.equals(circuit) || key.equals(special)) {
+                continue;
             }
+            toolKeys.add(key);
+            list.add(RecipeIngredient.tool(key));
         }
         List<RecipeFluid> fluids = new ArrayList<RecipeFluid>();
         for (java.util.Map.Entry<FluidKey, Long> entry : recipe.getFluidInputs()
@@ -151,7 +175,21 @@ public final class MachineRecipes {
             fluids,
             null,
             fluidOutputs,
-            false);
+            false,
+            circuit,
+            special,
+            recipe.getGtEut(),
+            recipe.getGtDuration());
+    }
+
+    /** Converts an optional ItemStack into an ItemKey. */
+    private static final class RecipeKey {
+
+        private RecipeKey() {}
+
+        static ItemKey of(ItemStack stack) {
+            return stack == null ? null : ItemKey.of(stack);
+        }
     }
 
 }

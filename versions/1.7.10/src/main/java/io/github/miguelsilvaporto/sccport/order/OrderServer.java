@@ -341,8 +341,15 @@ public final class OrderServer {
                 try {
                     OrderPlanData answer;
                     if (maxRequest) {
-                        OrderMaxPlanner.Result max = OrderMaxPlanner
-                            .evaluate(planTarget, liveStock, preparer, liveFluids, FluidOption.AUTO);
+                        OrderMaxPlanner.Result max = OrderMaxPlanner.evaluate(
+                            planTarget,
+                            liveStock,
+                            preparer,
+                            liveFluids,
+                            FluidOption.AUTO,
+                            seedStock,
+                            machineTools,
+                            machines.selectableCircuitTypes());
                         answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
                     } else {
                         answer = OrderPlanning.planAnswer(
@@ -354,7 +361,8 @@ public final class OrderServer {
                             liveFluids,
                             FluidOption.AUTO,
                             seedStock,
-                            machineTools);
+                            machineTools,
+                            machines.selectableCircuitTypes());
                     }
                     return OrderPlanCodec.encodeBounded(answer, OrderWire.REGISTRY, OrderLimits.MAX_PLAN_BYTES)
                         .getData();
@@ -451,7 +459,8 @@ public final class OrderServer {
                     liveFluids,
                     FluidOption.AUTO,
                     seedStock,
-                    machineTools);
+                    machineTools,
+                    machines.selectableCircuitTypes());
             }
         }, new OrderWorker.Done<CraftPlan>() {
 

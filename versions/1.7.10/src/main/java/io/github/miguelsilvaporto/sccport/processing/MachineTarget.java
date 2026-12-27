@@ -39,6 +39,11 @@ public interface MachineTarget {
     /** Item keys in the machine's tool slots and any tools the machine itself reports. */
     List<ItemKey> heldTools();
 
+    /** Tools a planner may count as already held (defaults to {@link #heldTools()}). */
+    default List<ItemKey> plannerTools() {
+        return heldTools();
+    }
+
     int countTool(ItemKey key);
 
     /** Inserts up to {@code count} (the engine only ever offers 1); returns how many fit. */
@@ -103,6 +108,69 @@ public interface MachineTarget {
     /** Contents of the machine's input tanks keyed by fluid identity. */
     default Map<FluidKey, Integer> inputFluids() {
         return Collections.emptyMap();
+    }
+
+    /** Items sitting in ordinary input slots, including stale leftovers. */
+    default Map<ItemKey, Integer> inputContents() {
+        return Collections.emptyMap();
+    }
+
+    /** True when the target can clear arbitrary leftovers from its input slots/fluids. */
+    default boolean clearsLeftovers() {
+        return false;
+    }
+
+    /** True when the target can drain its input tanks/handlers to insert exact amounts. */
+    default boolean clearsInputFluids() {
+        return false;
+    }
+
+    /**
+     * Prepares the target for a recipe (for example choosing the input bus of a multiblock).
+     * Returns null when ready, or a reason the recipe cannot be prepared.
+     */
+    default String beginRecipe(TaughtRecipe recipe) {
+        return null;
+    }
+
+    /** True when this target has a GregTech-style selectable ghost circuit slot. */
+    default boolean selectableCircuit() {
+        return false;
+    }
+
+    /** Key currently selected in the ghost circuit slot, or null when empty. */
+    default ItemKey selectedCircuit() {
+        return null;
+    }
+
+    /** True when the ghost circuit slot accepts this circuit key. */
+    default boolean acceptsGhostCircuit(ItemKey key) {
+        return false;
+    }
+
+    /** Sets (or with null clears) the ghost circuit slot; true when applied. */
+    default boolean selectGhostCircuit(ItemKey key) {
+        return false;
+    }
+
+    /** True when this target has a dedicated special slot (mould/lens/...). */
+    default boolean hasSpecialSlot() {
+        return false;
+    }
+
+    /** Key in the special slot, or null. */
+    default ItemKey specialSlotItem() {
+        return null;
+    }
+
+    /** Inserts up to {@code count} into the special slot; returns how many fit. */
+    default int insertSpecialItem(ItemKey key, int count) {
+        return 0;
+    }
+
+    /** Removes up to {@code count} from the special slot; returns how many were removed. */
+    default int takeSpecialItem(ItemKey key, int count) {
+        return 0;
     }
 
     /** True when the machine has a dedicated fuel slot (for example a furnace). */
