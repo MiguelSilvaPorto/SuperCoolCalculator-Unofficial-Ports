@@ -87,11 +87,58 @@ public final class PartActionMessage implements IMessage {
                 TileEntity tile = player.worldObj.getTileEntity(message.x, message.y, message.z);
                 if (tile instanceof TileEntityInterface) {
                     applyInterface((TileEntityInterface) tile, message);
+                } else if (tile instanceof TileEntityRequester) {
+                    applyRequester((TileEntityRequester) tile, message);
                 }
             } catch (Throwable ignored) {
                 // An invalid action never changes anything.
             }
             return null;
+        }
+
+        private static void applyRequester(TileEntityRequester tile, PartActionMessage message) {
+            int row = message.a;
+            if (row < 0 || row >= TileEntityRequester.ROWS) {
+                return;
+            }
+            switch (message.action) {
+                case PartsActions.REQUESTER_SET_ITEM: {
+                    if (message.text == null || message.text.isEmpty()) {
+                        tile.setItem(row, null);
+                        return;
+                    }
+                    try {
+                        tile.setItem(
+                            row,
+                            io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec.decodeKey(message.text));
+                    } catch (Throwable ignored) {
+                        // Malformed key leaves the row unchanged.
+                    }
+                    return;
+                }
+                case PartsActions.REQUESTER_SET_AMOUNT:
+                    tile.setAmount(row, message.b);
+                    return;
+                case PartsActions.REQUESTER_SET_INTERVAL:
+                    tile.setInterval(row, message.b);
+                    return;
+                case PartsActions.REQUESTER_SET_BATCH:
+                    tile.setBatch(row, message.b);
+                    return;
+                case PartsActions.REQUESTER_TOGGLE:
+                    tile.toggle(row);
+                    return;
+                case PartsActions.REQUESTER_CLEAR:
+                    tile.clearRow(row);
+                    return;
+                case PartsActions.REQUESTER_QUIET:
+                    tile.toggleQuiet();
+                    return;
+                case PartsActions.REQUESTER_TOGGLE_FLUID:
+                    tile.toggleFluid(row);
+                    return;
+                default:
+            }
         }
 
         private static void applyInterface(TileEntityInterface tile, PartActionMessage message) {

@@ -10,9 +10,14 @@ package io.github.miguelsilvaporto.sccport.parts;
 
 import net.minecraft.creativetab.CreativeTabs;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.event.FMLServerStoppedEvent;
+import cpw.mods.fml.common.event.FMLServerStoppingEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.github.miguelsilvaporto.sccport.SccPort;
@@ -35,6 +40,7 @@ public class PartsMod {
     public static PartsCommonProxy proxy;
 
     public static BlockInterface blockInterface;
+    public static BlockRequester blockRequester;
 
     private static CreativeTabs tab() {
         return SccPort.tabStorage != null ? SccPort.tabStorage : CreativeTabs.tabMisc;
@@ -47,8 +53,33 @@ public class PartsMod {
         GameRegistry.registerBlock(blockInterface, ItemInterfaceBlock.class, "interface");
         GameRegistry.registerTileEntity(TileEntityInterface.class, MODID + ":interface");
 
+        blockRequester = new BlockRequester();
+        blockRequester.setCreativeTab(tab());
+        GameRegistry.registerBlock(blockRequester, "requester");
+        GameRegistry.registerTileEntity(TileEntityRequester.class, MODID + ":requester");
+
         PartsNetwork.init();
         NetworkRegistry.INSTANCE.registerGuiHandler(instance, new PartsGuiHandler());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
         proxy.preInit();
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            RequesterOrders.tickServer();
+        }
+    }
+
+    @Mod.EventHandler
+    public void serverStopping(FMLServerStoppingEvent event) {
+        RequesterOrders.shutdown();
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        RequesterOrders.shutdown();
     }
 }

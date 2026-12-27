@@ -28,6 +28,12 @@ public final class PartsGuiHandler implements IGuiHandler {
             }
             return new InterfaceMenu(player, world, x, y, z);
         }
+        if (id == PartsMod.GUI_REQUESTER) {
+            if (!(world.getTileEntity(x, y, z) instanceof TileEntityRequester)) {
+                return null;
+            }
+            return new RequesterMenu(player, world, x, y, z);
+        }
         return null;
     }
 

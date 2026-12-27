@@ -12,6 +12,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.parts.InterfaceMenu;
 import io.github.miguelsilvaporto.sccport.parts.PartsCommonProxy;
 import io.github.miguelsilvaporto.sccport.parts.PartsMod;
+import io.github.miguelsilvaporto.sccport.parts.RequesterMenu;
 
 @SideOnly(Side.CLIENT)
 public class PartsClientProxy extends PartsCommonProxy {
@@ -26,6 +27,9 @@ public class PartsClientProxy extends PartsCommonProxy {
         }
         if (id == PartsMod.GUI_INTERFACE) {
             return new GuiInterface(new InterfaceMenu(player, world, x, y, z), player.inventory);
+        }
+        if (id == PartsMod.GUI_REQUESTER) {
+            return new GuiRequester(new RequesterMenu(player, world, x, y, z), player.inventory);
         }
         return null;
     }
