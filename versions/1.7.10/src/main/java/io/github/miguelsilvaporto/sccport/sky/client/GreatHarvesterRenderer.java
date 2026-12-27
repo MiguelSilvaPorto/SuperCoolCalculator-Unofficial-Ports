@@ -45,7 +45,8 @@ public final class GreatHarvesterRenderer {
     private static final double[] S_B = new double[3];
     private static final double[] S_C = new double[3];
     private static final double[] S_D = new double[3];
-    private static final double[] S_E = new double[3];
+    /** Turn axis and angle of the dish: four values. */
+    private static final double[] TURN = new double[4];
 
     private GreatHarvesterRenderer() {}
 
@@ -93,7 +94,7 @@ public final class GreatHarvesterRenderer {
         HarvesterAssembly.lensPosition(size, lensY, aimOut[0], aimOut[1], aimOut[2], LENS_POS);
 
         HarvesterAssembly.pivot(size, PIVOT);
-        double[] rot = S_E;
+        double[] rot = TURN;
         boolean turned = HarvesterAssembly.dishAxisAngle(aimOut[0], aimOut[1], aimOut[2], rot);
         GL11.glPushMatrix();
         if (turned) {
