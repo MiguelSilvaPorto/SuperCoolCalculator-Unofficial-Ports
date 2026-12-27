@@ -1,0 +1,62 @@
+MIT License
+
+Copyright (c) 2026 XxRonaldxX
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Files of Super Cool Calculator 1.7.3 (de/scc/calculator/... and x/assets/scc/...)
+that were copied or adapted for the 1.7.10 port in this branch:
+
+Textures (copied):
+  x/assets/scc/textures/block/cable.png
+  x/assets/scc/textures/block/cable.png.mcmeta
+  x/assets/scc/textures/block/storage_connector_front.png
+  x/assets/scc/textures/block/storage_connector_front.png.mcmeta
+  x/assets/scc/textures/block/storage_connector_back.png
+  x/assets/scc/textures/block/storage_connector_side_l.png
+  x/assets/scc/textures/block/storage_connector_top.png
+
+Java (code, shapes, layout, colours or semantics adapted):
+  de/scc/calculator/network/ItemFilter.java
+  de/scc/calculator/network/StorageConnectorBlock.java
+  de/scc/calculator/network/StorageConnectorBlockEntity.java
+  de/scc/calculator/network/StorageConnectorMenu.java
+  de/scc/calculator/network/CableBlock.java
+  de/scc/calculator/network/CableBusBlock.java
+  de/scc/calculator/network/CableBusBlockEntity.java
+  de/scc/calculator/network/CableWiring.java
+  de/scc/calculator/network/CableLinks.java
+  de/scc/calculator/network/PanelPlacement.java
+  de/scc/calculator/network/PanelProps.java
+  de/scc/calculator/network/SccParts.java
+  de/scc/calculator/network/WallPanel.java
+  de/scc/calculator/network/NetworkScanner.java
+  de/scc/calculator/network/NetworkView.java
+  de/scc/calculator/network/NetworkCache.java
+  de/scc/calculator/network/NetworkBlockEntity.java
+  de/scc/calculator/client/screen/StorageConnectorScreen.java
+  de/scc/calculator/client/screen/SccGui.java
+  de/scc/calculator/client/screen/SccTheme.java
+  de/scc/calculator/client/screen/SccButton.java
+  de/scc/calculator/client/screen/SccIcons.java
+  de/scc/calculator/client/screen/SccGuiScale.java
+  de/scc/calculator/client/screen/StarFx.java
+  x/assets/scc/models/block/cable_core.json, cable_arm.json, cable_item.json,
+  x/assets/scc/models/block/storage_connector.json, part_neck_3.json
+  x/assets/scc/lang/en_us.json, pt_br.json (block names, tooltips and GUI texts)
