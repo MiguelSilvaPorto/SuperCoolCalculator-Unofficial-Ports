@@ -11,6 +11,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -564,10 +565,13 @@ public final class ProcessingEngine {
      * One engine step with per-machine calculator settings. No world time is read here.
      */
     public void tickOffers(List<Offer> offersInput) {
+        List<Offer> offers = offersInput == null ? Collections.<Offer>emptyList() : new ArrayList<Offer>(offersInput);
+        if (offers.size() > 1) {
+            Collections.sort(offers, PRIORITY_DESCENDING);
+        }
         if (recipe == null || phase == Phase.IDLE) {
             return;
         }
-        List<Offer> offers = offersInput == null ? Collections.<Offer>emptyList() : new ArrayList<Offer>(offersInput);
         if (machine != null) {
             Offer matching = offerFor(offers, machine);
             if (matching != null) {
@@ -644,6 +648,22 @@ public final class ProcessingEngine {
             default:
                 break;
         }
+    }
+
+
+    private static final Comparator<Offer> PRIORITY_DESCENDING = new Comparator<Offer>() {
+
+        @Override
+        public int compare(Offer first, Offer second) {
+            return Integer.compare(priorityOf(second), priorityOf(first));
+        }
+    };
+
+    private static int priorityOf(Offer offer) {
+        if (offer == null || offer.settings == null) {
+            return 0;
+        }
+        return offer.settings.priority();
     }
 
     private static Offer offerFor(List<Offer> offers, MachineTarget target) {

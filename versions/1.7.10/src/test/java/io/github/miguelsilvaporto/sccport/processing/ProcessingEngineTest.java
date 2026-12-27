@@ -39,6 +39,57 @@ class ProcessingEngineTest {
                 machine.tick();
             }
         }
+    @Test
+    void higherPriorityOffersWinAndAreOnlySkippedWhenUnavailable() {
+        Item input = item("priority_in");
+        Item output = item("priority_out");
+        TaughtRecipe recipe = recipe(
+            "priority",
+            "test:press",
+            stack(output, 1),
+            RecipeIngredient.of(stack(input, 1), 1));
+        ProcessingSettings lowSettings = new ProcessingSettings();
+        lowSettings.setPriority(-11);
+        ProcessingSettings highSettings = new ProcessingSettings();
+        highSettings.setPriority(64);
+
+        FakeMachine low = new FakeMachine("low", "test:press").attach(recipe, 1);
+        FakeMachine high = new FakeMachine("high", "test:press").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(new TestStore().put(input, 4));
+        assertTrue(engine.start(recipe, 1));
+        // Low-priority calculator first in network scan order must not beat the high one.
+        engine.tickOffers(
+            Arrays.asList(
+                new ProcessingEngine.Offer(low, lowSettings, false),
+                new ProcessingEngine.Offer(high, highSettings, false)));
+        assertEquals("high", engine.machineId());
+        assertEquals(1, high.countIngredient(key(input)));
+        assertEquals(0, low.countIngredient(key(input)));
+
+        // A busy high-priority machine lets the lower one help.
+        high.busy = true;
+        ProcessingEngine fallback = new ProcessingEngine(new TestStore().put(input, 4));
+        assertTrue(fallback.start(recipe, 1));
+        fallback.tickOffers(
+            Arrays.asList(
+                new ProcessingEngine.Offer(high, highSettings, false),
+                new ProcessingEngine.Offer(low, lowSettings, false)));
+        assertEquals("low", fallback.machineId());
+        assertEquals(1, low.countIngredient(key(input)));
+
+        // Equal priorities keep the network scan order (stable sort).
+        FakeMachine first = new FakeMachine("first", "test:press").attach(recipe, 1);
+        FakeMachine second = new FakeMachine("second", "test:press").attach(recipe, 1);
+        ProcessingEngine equal = new ProcessingEngine(new TestStore().put(input, 4));
+        assertTrue(equal.start(recipe, 1));
+        equal.tickOffers(
+            Arrays.asList(
+                new ProcessingEngine.Offer(first, new ProcessingSettings(), false),
+                new ProcessingEngine.Offer(second, new ProcessingSettings(), false)));
+        assertEquals("first", equal.machineId());
+        assertEquals(0, second.countIngredient(key(input)));
+    }
+
     }
 
     @Test
