@@ -35,7 +35,13 @@ public final class ForgeCompatibility {
         "ingotRedDwarfEmber",
         "ingotSunCore");
 
+    private static final Item FALLBACK = new Item();
+
     private ForgeCompatibility() {}
+
+    private static Item orFallback(Item item) {
+        return item != null ? item : FALLBACK;
+    }
 
     private static Item lookup(String... names) {
         for (String name : names) {
@@ -75,45 +81,52 @@ public final class ForgeCompatibility {
 
     public static Item dragonBreath() {
         Item item = lookup("minecraft:dragon_breath", "etfuturum:dragon_breath");
-        return item == null ? Items.ghast_tear : item;
+        return orFallback(item == null ? Items.ghast_tear : item);
     }
 
     public static Item echoShard() {
         Item item = lookup("minecraft:echo_shard", "etfuturum:echo_shard");
-        return item == null ? Items.nether_star : item;
+        return orFallback(item == null ? Items.nether_star : item);
     }
 
     public static Item elytra() {
         Item item = lookup("minecraft:elytra", "etfuturum:elytra");
-        return item == null ? Items.feather : item;
+        return orFallback(item == null ? Items.feather : item);
     }
 
     public static Item blastFurnace() {
         Item item = lookup("minecraft:blast_furnace", "etfuturum:blast_furnace");
-        return item == null ? Item.getItemFromBlock(net.minecraft.init.Blocks.furnace) : item;
+        if (item != null) {
+            return item;
+        }
+        try {
+            return orFallback(Item.getItemFromBlock(net.minecraft.init.Blocks.furnace));
+        } catch (Throwable ignored) {
+            return FALLBACK;
+        }
     }
 
     public static Item netheriteIngot() {
         Item item = lookup("minecraft:netherite_ingot", "etfuturum:netherite_ingot");
-        return item == null ? Items.diamond : item;
+        return orFallback(item == null ? Items.diamond : item);
     }
 
     public static Item netheriteScrap() {
         Item item = lookup("minecraft:netherite_scrap", "etfuturum:netherite_scrap");
-        return item == null ? Items.quartz : item;
+        return orFallback(item == null ? Items.quartz : item);
     }
 
     public static Item netheriteTool(String kind, Item fallback) {
         Item item = lookup("etfuturum:netherite_" + kind, "minecraft:netherite_" + kind);
-        return item == null ? fallback : item;
+        return item == null ? orFallback(fallback) : item;
     }
 
     public static Item amethystShard() {
         Item item = lookup("minecraft:amethyst_shard", "etfuturum:amethyst_shard");
-        return item == null ? Items.quartz : item;
+        return orFallback(item == null ? Items.quartz : item);
     }
 
     public static Item lightningRod() {
-        return Items.gold_ingot;
+        return orFallback(Items.gold_ingot);
     }
 }

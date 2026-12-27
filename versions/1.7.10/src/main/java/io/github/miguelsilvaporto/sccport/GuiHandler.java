@@ -1,11 +1,14 @@
 package io.github.miguelsilvaporto.sccport;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.network.IGuiHandler;
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
 import io.github.miguelsilvaporto.sccport.client.GuiConnector;
+import io.github.miguelsilvaporto.sccport.forge.ContainerStarAnvil;
+import io.github.miguelsilvaporto.sccport.forge.TileEntityStarAnvil;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalGuiHandler;
 
@@ -25,6 +28,16 @@ public class GuiHandler implements IGuiHandler {
         if (id == SccPort.GUI_TERMINAL) {
             return terminal.getServerGuiElement(id, player, world, x, y, z);
         }
+        if (id == SccPort.GUI_STAR_ANVIL) {
+            if (player == null || world == null) {
+                return null;
+            }
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (!(tile instanceof TileEntityStarAnvil)) {
+                return null;
+            }
+            return new ContainerStarAnvil(player.inventory, (TileEntityStarAnvil) tile, world, x, y, z);
+        }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
             return null;
         }
@@ -40,6 +53,9 @@ public class GuiHandler implements IGuiHandler {
     public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
         if (id == SccPort.GUI_TERMINAL) {
             return terminal.getClientGuiElement(id, player, world, x, y, z);
+        }
+        if (id == SccPort.GUI_STAR_ANVIL) {
+            return SccPort.proxy == null ? null : SccPort.proxy.getClientGuiElement(id, player, world, x, y, z);
         }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
             return null;

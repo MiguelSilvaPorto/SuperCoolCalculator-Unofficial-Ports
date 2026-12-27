@@ -407,3 +407,22 @@ Star materials, Star Cores, prisms and Star Forge upgrades (1.7.10 port):
   pt_br.json (Portuguese texts translated where the original left English)
   -> versions/1.7.10/src/main/resources/assets/scc_forge/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_forge/lang/pt_BR.lang
+Star Anvil and its window (1.7.10 port):
+- de/scc/calculator/gear/StarAnvilMenu.java, gear/StarAnvilBlock.java, gear/StellarGear.java
+  (upgrade, wings, Omni Mining, module install/remove, resonance, facing, shapes, light)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/AnvilLogic.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/BlockStarAnvil.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/TileEntityStarAnvil.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ContainerStarAnvil.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeContainerTransfer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ItemForgeBlock.java
+- de/scc/calculator/client/gear/StarAnvilScreen.java and client/screen/SccContainerScreen.java
+  (window layout, stage, right panel, upgrade/resonance buttons; simplified without GearPanel)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/client/GuiStarAnvil.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/client/ForgeRenderer.java
+- x/assets/scc/textures/block/star_anvil_{base,bottom,core_lit,end,side,top}.png and the
+  core_lit animation .mcmeta
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/
+- Anvil and Star Forge window texts from x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/resources/assets/scc_forge/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_forge/lang/pt_BR.lang

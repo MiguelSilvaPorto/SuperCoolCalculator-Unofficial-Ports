@@ -17,5 +17,7 @@ public final class Forge {
         ForgeLang.register();
         TAB = new ForgeCreativeTab();
         ForgeMaterials.register(TAB);
+        ForgeBlocks.init();
+        ForgeNetwork.register();
     }
 }

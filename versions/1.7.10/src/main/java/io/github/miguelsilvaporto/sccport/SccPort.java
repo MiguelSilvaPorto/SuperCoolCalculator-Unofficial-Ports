@@ -71,6 +71,7 @@ public class SccPort {
 
     /** Ids 0 to 6 belong to the connector, see {@link GuiHandler}. */
     public static final int GUI_TERMINAL = 7;
+    public static final int GUI_STAR_ANVIL = 8;
 
     @Mod.Instance(MODID)
     public static SccPort instance;
