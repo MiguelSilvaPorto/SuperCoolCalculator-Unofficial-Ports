@@ -1,6 +1,7 @@
 package io.github.miguelsilvaporto.sccport;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.network.IGuiHandler;
@@ -8,6 +9,10 @@ import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.client.GuiConnector;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorScreen;
+import io.github.miguelsilvaporto.sccport.forge.ContainerStarAnvil;
+import io.github.miguelsilvaporto.sccport.forge.ContainerStarForge;
+import io.github.miguelsilvaporto.sccport.forge.TileEntityStarAnvil;
+import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalGuiHandler;
 import io.github.miguelsilvaporto.sccport.transfer.TransferCalculatorMenu;
@@ -38,6 +43,26 @@ public class GuiHandler implements IGuiHandler {
             }
             return new TransferCalculatorMenu(player, world, x, y, z);
         }
+        if (id == SccPort.GUI_STAR_ANVIL) {
+            if (player == null || world == null) {
+                return null;
+            }
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (!(tile instanceof TileEntityStarAnvil)) {
+                return null;
+            }
+            return new ContainerStarAnvil(player.inventory, (TileEntityStarAnvil) tile, world, x, y, z);
+        }
+        if (id == SccPort.GUI_STAR_FORGE) {
+            if (player == null || world == null) {
+                return null;
+            }
+            TileEntity tile = world.getTileEntity(x, y, z);
+            if (!(tile instanceof TileEntityStarForge)) {
+                return null;
+            }
+            return new ContainerStarForge(player.inventory, (TileEntityStarForge) tile, world, x, y, z);
+        }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
             return null;
         }
@@ -60,6 +85,9 @@ public class GuiHandler implements IGuiHandler {
             }
             TransferCalculatorMenu menu = new TransferCalculatorMenu(player, world, x, y, z);
             return new TransferCalculatorScreen(menu, player.inventory);
+        }
+        if (id == SccPort.GUI_STAR_ANVIL || id == SccPort.GUI_STAR_FORGE) {
+            return SccPort.proxy == null ? null : SccPort.proxy.getClientGuiElement(id, player, world, x, y, z);
         }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
             return null;

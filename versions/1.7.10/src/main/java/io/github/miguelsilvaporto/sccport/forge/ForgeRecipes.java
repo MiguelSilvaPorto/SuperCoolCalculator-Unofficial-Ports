@@ -1,0 +1,817 @@
+package io.github.miguelsilvaporto.sccport.forge;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.config.Configuration;
+
+import io.github.miguelsilvaporto.sccport.gear.Gear;
+import io.github.miguelsilvaporto.sccport.gear.GearModules;
+import io.github.miguelsilvaporto.sccport.gear.StellarModule;
+import io.github.miguelsilvaporto.sccport.gear.StellarModuleItem;
+import io.github.miguelsilvaporto.sccport.tier.SccTier;
+import io.github.miguelsilvaporto.sccport.tier.TierItems;
+
+/**
+ * Forging reactions (the Star Forge table) and crafting-table recipes of the Star Forge package,
+ * translated from Super Cool Calculator 1.7.3 recipe JSON files (MIT, XxRonaldxX). The 34 forging
+ * rows implemented here are every reaction whose result item exists in this branch; the other
+ * rows stay documented in {@code docs/research/star-forge.md}.
+ */
+public final class ForgeRecipes {
+
+    private static List<ForgeRecipe> forging;
+
+    private ForgeRecipes() {}
+
+    /** Items needed to build the crafting definitions; injectable so tests avoid Forge startup. */
+    public static final class GameItems {
+
+        public final Item cable;
+        public final Item starForge;
+        public final Item starForgeFrame;
+        public final Item focusPylon;
+        public final Item starAnvil;
+        public final Item drill;
+        public final Item blade;
+        public final Item bow;
+        public final Item exoHelmet;
+        public final Item exoChest;
+        public final Item exoLegs;
+        public final Item exoBoots;
+
+        public GameItems(Item cable, Item starForge, Item starForgeFrame, Item focusPylon, Item starAnvil, Item drill,
+            Item blade, Item bow, Item exoHelmet, Item exoChest, Item exoLegs, Item exoBoots) {
+            this.cable = cable;
+            this.starForge = starForge;
+            this.starForgeFrame = starForgeFrame;
+            this.focusPylon = focusPylon;
+            this.starAnvil = starAnvil;
+            this.drill = drill;
+            this.blade = blade;
+            this.bow = bow;
+            this.exoHelmet = exoHelmet;
+            this.exoChest = exoChest;
+            this.exoLegs = exoLegs;
+            this.exoBoots = exoBoots;
+        }
+
+        public static GameItems current(Item cableItem) {
+            return new GameItems(
+                cableItem,
+                Item.getItemFromBlock(ForgeBlocks.STAR_FORGE),
+                Item.getItemFromBlock(ForgeBlocks.STAR_FORGE_FRAME),
+                Item.getItemFromBlock(ForgeBlocks.FOCUS_PYLON),
+                Item.getItemFromBlock(ForgeBlocks.STAR_ANVIL),
+                Gear.DRILL,
+                Gear.BLADE,
+                Gear.BOW,
+                Gear.EXO_HELMET,
+                Gear.EXO_CHEST,
+                Gear.EXO_LEGS,
+                Gear.EXO_BOOTS);
+        }
+    }
+
+    public static void register(Configuration config, Item cableItem) {
+        ForgeCrafting.register(config, crafting(GameItems.current(cableItem)));
+    }
+
+    public static synchronized List<ForgeRecipe> forging() {
+        if (forging == null) {
+            forging = Collections.unmodifiableList(buildForging());
+        }
+        return forging;
+    }
+
+    public static ForgeRecipe byId(String id) {
+        if (id != null) {
+            for (ForgeRecipe recipe : forging()) {
+                if (recipe.id()
+                    .equals(id)) {
+                    return recipe;
+                }
+            }
+        }
+        return null;
+    }
+
+    public static ForgeRecipe find(ItemStack work, ItemStack matter) {
+        if (work == null || matter == null || work.getItem() == null || matter.getItem() == null) {
+            return null;
+        }
+        for (ForgeRecipe recipe : forging()) {
+            if (recipe.matches(work, matter)) {
+                return recipe;
+            }
+        }
+        return null;
+    }
+
+    public static boolean isStarMatter(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return false;
+        }
+        Item item = stack.getItem();
+        return item == ForgeMaterials.RED_DWARF_EMBER || item == ForgeMaterials.SUN_CORE
+            || item == ForgeMaterials.BLUE_PLASMA
+            || item == ForgeMaterials.NEUTRONIUM
+            || item == ForgeMaterials.DARK_MATTER;
+    }
+
+    public static boolean acceptsMatter(ItemStack stack) {
+        if (isStarMatter(stack)) {
+            return true;
+        }
+        if (stack == null || stack.getItem() == null) {
+            return false;
+        }
+        for (ForgeRecipe recipe : forging()) {
+            if (recipe.matter()
+                .matches(stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean forgeable(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return false;
+        }
+        for (ForgeRecipe recipe : forging()) {
+            if (recipe.input()
+                .matches(stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean pairs(ItemStack work, ItemStack matter) {
+        if (work == null || matter == null) {
+            return false;
+        }
+        for (ForgeRecipe recipe : forging()) {
+            if (recipe.input()
+                .matches(work)
+                && recipe.matter()
+                    .matches(matter)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<ForgeRecipe> buildForging() {
+        List<ForgeRecipe> list = new ArrayList<ForgeRecipe>();
+
+        // Step stones: redstone block + 2/2/2/2/4 tier matter -> next tier's upgrade stone.
+        Item redstoneBlock = blockItem(Blocks.redstone_block);
+        ForgeIngredient redstone = ForgeIngredient.vanilla("minecraft:redstone_block", redstoneBlock);
+        list.add(
+            step(
+                "upgrade_basic_to_red_dwarf",
+                TierItems.UPGRADE_BASIC_TO_RED_DWARF,
+                redstone,
+                ForgeMaterials.RED_DWARF_EMBER,
+                2,
+                20000L,
+                SccTier.RED_DWARF,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            step(
+                "upgrade_red_dwarf_to_yellow_star",
+                TierItems.UPGRADE_RED_DWARF_TO_YELLOW_STAR,
+                redstone,
+                ForgeMaterials.SUN_CORE,
+                2,
+                80000L,
+                SccTier.YELLOW_STAR,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            step(
+                "upgrade_yellow_star_to_blue_giant",
+                TierItems.UPGRADE_YELLOW_STAR_TO_BLUE_GIANT,
+                redstone,
+                ForgeMaterials.BLUE_PLASMA,
+                2,
+                320000L,
+                SccTier.BLUE_GIANT,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            step(
+                "upgrade_blue_giant_to_neutron_star",
+                TierItems.UPGRADE_BLUE_GIANT_TO_NEUTRON_STAR,
+                redstone,
+                ForgeMaterials.NEUTRONIUM,
+                2,
+                1280000L,
+                SccTier.NEUTRON_STAR,
+                ForgeRecipe.Event.SUPERNOVA));
+        list.add(
+            step(
+                "upgrade_neutron_star_to_singularity",
+                TierItems.UPGRADE_NEUTRON_STAR_TO_SINGULARITY,
+                redstone,
+                ForgeMaterials.DARK_MATTER,
+                4,
+                5120000L,
+                SccTier.SINGULARITY,
+                ForgeRecipe.Event.COLLAPSE));
+
+        // Stellar steel: netherite ingot + 4 red dwarf ember.
+        list.add(
+            recipe(
+                "stellar_steel_ingot",
+                netheriteIngot(),
+                1,
+                our("red_dwarf_ember", ForgeMaterials.RED_DWARF_EMBER),
+                4,
+                new ItemStack(ForgeMaterials.STELLAR_STEEL_INGOT, 1),
+                120000L,
+                SccTier.RED_DWARF,
+                ForgeRecipe.Event.NORMAL));
+
+        // Seeds.
+        list.add(
+            recipe(
+                "red_dwarf_seed",
+                our("protostar_shell", ForgeMaterials.PROTOSTAR_SHELL),
+                1,
+                our("red_dwarf_ember", ForgeMaterials.RED_DWARF_EMBER),
+                4,
+                new ItemStack(ForgeMaterials.RED_DWARF_SEED, 1),
+                20000L,
+                SccTier.RED_DWARF,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "yellow_star_seed",
+                our("red_dwarf_seed", ForgeMaterials.RED_DWARF_SEED),
+                1,
+                our("sun_core", ForgeMaterials.SUN_CORE),
+                4,
+                new ItemStack(ForgeMaterials.YELLOW_STAR_SEED, 1),
+                80000L,
+                SccTier.YELLOW_STAR,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "blue_giant_seed",
+                our("yellow_star_seed", ForgeMaterials.YELLOW_STAR_SEED),
+                1,
+                our("blue_plasma", ForgeMaterials.BLUE_PLASMA),
+                4,
+                new ItemStack(ForgeMaterials.BLUE_GIANT_SEED, 1),
+                320000L,
+                SccTier.BLUE_GIANT,
+                ForgeRecipe.Event.NORMAL));
+
+        // Star Cores: 2 stellar steel + 4 matter.
+        ForgeIngredient steel = our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT);
+        list.add(
+            recipe(
+                "star_core_red_dwarf",
+                steel,
+                2,
+                our("red_dwarf_ember", ForgeMaterials.RED_DWARF_EMBER),
+                4,
+                new ItemStack(ForgeMaterials.STAR_CORE_RED_DWARF, 1),
+                80000L,
+                SccTier.RED_DWARF,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "star_core_yellow_star",
+                steel,
+                2,
+                our("sun_core", ForgeMaterials.SUN_CORE),
+                4,
+                new ItemStack(ForgeMaterials.STAR_CORE_YELLOW_STAR, 1),
+                240000L,
+                SccTier.YELLOW_STAR,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "star_core_blue_giant",
+                steel,
+                2,
+                our("blue_plasma", ForgeMaterials.BLUE_PLASMA),
+                4,
+                new ItemStack(ForgeMaterials.STAR_CORE_BLUE_GIANT, 1),
+                640000L,
+                SccTier.BLUE_GIANT,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "star_core_neutron_star",
+                steel,
+                2,
+                our("neutronium", ForgeMaterials.NEUTRONIUM),
+                4,
+                new ItemStack(ForgeMaterials.STAR_CORE_NEUTRON_STAR, 1),
+                1600000L,
+                SccTier.NEUTRON_STAR,
+                ForgeRecipe.Event.SUPERNOVA));
+        list.add(
+            recipe(
+                "star_core_singularity",
+                steel,
+                2,
+                our("dark_matter", ForgeMaterials.DARK_MATTER),
+                4,
+                new ItemStack(ForgeMaterials.STAR_CORE_SINGULARITY, 1),
+                4000000L,
+                SccTier.SINGULARITY,
+                ForgeRecipe.Event.COLLAPSE));
+
+        // Stellar Modules: each input + 2 tier matter.
+        addModule(
+            list,
+            StellarModule.ARMOR_BREAKER,
+            netheriteScrap(),
+            ForgeMaterials.BLUE_PLASMA,
+            400000L,
+            SccTier.BLUE_GIANT);
+        addModule(
+            list,
+            StellarModule.CLARITY,
+            vanilla("golden_carrot", Items.golden_carrot),
+            ForgeMaterials.SUN_CORE,
+            120000L,
+            SccTier.YELLOW_STAR);
+        addModule(
+            list,
+            StellarModule.CRITICAL,
+            vanilla("blaze_powder", Items.blaze_powder),
+            ForgeMaterials.SUN_CORE,
+            120000L,
+            SccTier.YELLOW_STAR);
+        addModule(
+            list,
+            StellarModule.DETOX,
+            compat("minecraft:honey_bottle", null, Items.sugar, "minecraft:honey_bottle", "etfuturum:honey_bottle"),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.EFFICIENCY,
+            vanilla("redstone", Items.redstone),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.FORTUNE,
+            ForgeIngredient.vanillaBlock("minecraft:lapis_block", Blocks.lapis_block),
+            ForgeMaterials.BLUE_PLASMA,
+            400000L,
+            SccTier.BLUE_GIANT);
+        addModule(
+            list,
+            StellarModule.JUMP,
+            compat("minecraft:rabbit_foot", null, Items.slime_ball, "minecraft:rabbit_foot", "etfuturum:rabbit_foot"),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.LIGHT,
+            vanilla("glowstone_dust", Items.glowstone_dust),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.LOOTING,
+            vanilla("emerald", Items.emerald),
+            ForgeMaterials.SUN_CORE,
+            120000L,
+            SccTier.YELLOW_STAR);
+        addModule(
+            list,
+            StellarModule.POWER,
+            vanilla("arrow", Items.arrow),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.QUICK_DRAW,
+            vanilla("string", Items.string),
+            ForgeMaterials.SUN_CORE,
+            120000L,
+            SccTier.YELLOW_STAR);
+        addModule(
+            list,
+            StellarModule.REGENERATION,
+            vanilla("ghast_tear", Items.ghast_tear),
+            ForgeMaterials.SUN_CORE,
+            120000L,
+            SccTier.YELLOW_STAR);
+        addModule(
+            list,
+            StellarModule.SHARPNESS,
+            vanilla("quartz", Items.quartz),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.SPEED,
+            vanilla("sugar", Items.sugar),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.STAR_SIGHT,
+            compat("minecraft:spyglass", null, Items.compass, "minecraft:spyglass", "etfuturum:spyglass"),
+            ForgeMaterials.BLUE_PLASMA,
+            400000L,
+            SccTier.BLUE_GIANT);
+        addModule(
+            list,
+            StellarModule.STEP_ASSIST,
+            compat(
+                "minecraft:scaffolding",
+                null,
+                blockItem(Blocks.ladder),
+                "minecraft:scaffolding",
+                "etfuturum:scaffolding"),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.TRASH_FILTER,
+            ForgeIngredient.vanillaBlock("minecraft:hopper", Blocks.hopper),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.VITALITY,
+            vanilla("golden_apple", Items.golden_apple),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.WATER_BREATHING,
+            compat(
+                "minecraft:nautilus_shell",
+                null,
+                Items.fish,
+                "minecraft:nautilus_shell",
+                "etfuturum:nautilus_shell"),
+            ForgeMaterials.RED_DWARF_EMBER,
+            40000L,
+            SccTier.RED_DWARF);
+        addModule(
+            list,
+            StellarModule.WATER_WALK,
+            ForgeIngredient.vanillaBlock("minecraft:lily_pad", Blocks.waterlily),
+            ForgeMaterials.SUN_CORE,
+            120000L,
+            SccTier.YELLOW_STAR);
+
+        return list;
+    }
+
+    private static void addModule(List<ForgeRecipe> list, StellarModule module, ForgeIngredient input, Item matterItem,
+        long energy, SccTier tier) {
+        Item outputItem = GearModules.item(module);
+        if (outputItem == null) {
+            outputItem = new StellarModuleItem(module);
+        }
+        list.add(
+            recipe(
+                "stellar_module_" + module.id,
+                input,
+                1,
+                matter(matterItem),
+                2,
+                new ItemStack(outputItem, 1),
+                energy,
+                tier,
+                ForgeRecipe.Event.NORMAL));
+    }
+
+    private static ForgeRecipe step(String id, Item output, ForgeIngredient input, Item matter, int matterCount,
+        long energy, SccTier tier, ForgeRecipe.Event event) {
+        return recipe(id, input, 1, matter(matter), matterCount, new ItemStack(output, 1), energy, tier, event);
+    }
+
+    private static ForgeIngredient matter(Item item) {
+        String id = item == ForgeMaterials.RED_DWARF_EMBER ? "red_dwarf_ember"
+            : item == ForgeMaterials.SUN_CORE ? "sun_core"
+                : item == ForgeMaterials.BLUE_PLASMA ? "blue_plasma"
+                    : item == ForgeMaterials.NEUTRONIUM ? "neutronium" : "dark_matter";
+        return ForgeIngredient.item("scc:" + id, item);
+    }
+
+    private static ForgeRecipe recipe(String id, ForgeIngredient input, int inputCount, ForgeIngredient matter,
+        int matterCount, ItemStack result, long energy, SccTier tier, ForgeRecipe.Event event) {
+        return new ForgeRecipe(id, input, inputCount, matter, matterCount, result, energy, tier, event);
+    }
+
+    private static ForgeIngredient our(String id, Item item) {
+        return ForgeIngredient.item("scc:" + id, item);
+    }
+
+    private static ForgeIngredient vanilla(String id, Item item) {
+        return ForgeIngredient.vanilla("minecraft:" + id, item);
+    }
+
+    private static ForgeIngredient compat(String label, String oreName, Item fallback, String... registryNames) {
+        return ForgeIngredient.compat(label, oreName, fallback, registryNames);
+    }
+
+    private static Item blockItem(Block block) {
+        return block == null ? null : Item.getItemFromBlock(block);
+    }
+
+    private static ForgeIngredient netheriteIngot() {
+        return ForgeIngredient.compat(
+            "minecraft:netherite_ingot",
+            "ingotNetherite",
+            Items.diamond,
+            "minecraft:netherite_ingot",
+            "etfuturum:netherite_ingot");
+    }
+
+    private static ForgeIngredient netheriteScrap() {
+        return ForgeIngredient.compat(
+            "minecraft:netherite_scrap",
+            "scrapDebris",
+            Items.quartz,
+            "minecraft:netherite_scrap",
+            "etfuturum:netherite_scrap");
+    }
+
+    private static ForgeIngredient amethystShard() {
+        return ForgeIngredient.compat(
+            "minecraft:amethyst_shard",
+            "gemAmethyst",
+            Items.quartz,
+            "minecraft:amethyst_shard",
+            "etfuturum:amethyst_shard");
+    }
+
+    private static ForgeIngredient lightningRod() {
+        return ForgeIngredient.compat(
+            "minecraft:lightning_rod",
+            "ingotCopper",
+            Items.gold_ingot,
+            "minecraft:lightning_rod",
+            "etfuturum:lightning_rod");
+    }
+
+    private static ForgeIngredient dragonBreath() {
+        return ForgeIngredient.compat(
+            "minecraft:dragon_breath",
+            null,
+            Items.ghast_tear,
+            "minecraft:dragon_breath",
+            "etfuturum:dragon_breath");
+    }
+
+    private static ForgeIngredient echoShard() {
+        return ForgeIngredient
+            .compat("minecraft:echo_shard", null, Items.nether_star, "minecraft:echo_shard", "etfuturum:echo_shard");
+    }
+
+    private static ForgeIngredient blastFurnace() {
+        return ForgeIngredient.compat(
+            "minecraft:blast_furnace",
+            null,
+            blockItem(Blocks.furnace),
+            "minecraft:blast_furnace",
+            "etfuturum:blast_furnace");
+    }
+
+    private static ForgeIngredient smoothStone() {
+        return ForgeIngredient
+            .compat("minecraft:smooth_stone", null, blockItem(Blocks.stone), "minecraft:smooth_stone");
+    }
+
+    private static ForgeIngredient netheriteTool(String kind, Item fallback) {
+        return ForgeIngredient.compat(
+            "minecraft:netherite_" + kind,
+            null,
+            fallback,
+            "etfuturum:netherite_" + kind,
+            "minecraft:netherite_" + kind);
+    }
+
+    // ------------------------------------------------------------------ crafting table
+
+    public static List<ForgeCrafting.Definition> crafting(GameItems items) {
+        if (items == null) {
+            throw new IllegalArgumentException("items");
+        }
+        Item cable = items.cable != null ? items.cable : new Item();
+        Item starForge = items.starForge != null ? items.starForge : new Item();
+        Item frame = items.starForgeFrame != null ? items.starForgeFrame : new Item();
+        Item pylon = items.focusPylon != null ? items.focusPylon : new Item();
+        Item anvil = items.starAnvil != null ? items.starAnvil : new Item();
+        Item drill = items.drill != null ? items.drill : new Item();
+        Item blade = items.blade != null ? items.blade : new Item();
+        Item bow = items.bow != null ? items.bow : new Item();
+        Item exoHelmet = items.exoHelmet != null ? items.exoHelmet : new Item();
+        Item exoChest = items.exoChest != null ? items.exoChest : new Item();
+        Item exoLegs = items.exoLegs != null ? items.exoLegs : new Item();
+        Item exoBoots = items.exoBoots != null ? items.exoBoots : new Item();
+
+        List<ForgeCrafting.Definition> list = new ArrayList<ForgeCrafting.Definition>();
+
+        Map<Character, ForgeIngredient> forgeKey = new LinkedHashMap<Character, ForgeIngredient>();
+        forgeKey.put('O', vanillaBlock("obsidian", Blocks.obsidian));
+        forgeKey.put('S', vanilla("nether_star", Items.nether_star));
+        forgeKey.put('D', vanilla("diamond", Items.diamond));
+        forgeKey.put('B', blastFurnace());
+        forgeKey.put('C', ForgeIngredient.item("scc:cable", cable));
+        list.add(
+            ForgeCrafting
+                .shaped("star_forge", new ItemStack(starForge, 1), Arrays.asList("OSO", "DBD", "OCO"), forgeKey));
+
+        Map<Character, ForgeIngredient> frameKey = new LinkedHashMap<Character, ForgeIngredient>();
+        frameKey.put('I', vanilla("iron_ingot", Items.iron_ingot));
+        frameKey.put('S', smoothStone());
+        list.add(
+            ForgeCrafting
+                .shaped("star_forge_frame", new ItemStack(frame, 4), Arrays.asList("ISI", "S S", "ISI"), frameKey));
+
+        Map<Character, ForgeIngredient> pylonKey = new LinkedHashMap<Character, ForgeIngredient>();
+        pylonKey.put('A', amethystShard());
+        pylonKey.put('G', vanillaBlock("glass", Blocks.glass));
+        pylonKey.put('R', lightningRod());
+        pylonKey.put('I', vanillaBlock("iron_block", Blocks.iron_block));
+        list.add(
+            ForgeCrafting.shaped("focus_pylon", new ItemStack(pylon, 1), Arrays.asList(" A ", "GRG", " I "), pylonKey));
+
+        Map<Character, ForgeIngredient> anvilKey = new LinkedHashMap<Character, ForgeIngredient>();
+        anvilKey.put('S', our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT));
+        anvilKey.put('A', vanillaBlock("anvil", Blocks.anvil));
+        anvilKey.put('O', vanillaBlock("obsidian", Blocks.obsidian));
+        list.add(
+            ForgeCrafting.shaped("star_anvil", new ItemStack(anvil, 1), Arrays.asList("SSS", " A ", "OOO"), anvilKey));
+
+        Map<Character, ForgeIngredient> protoKey = new LinkedHashMap<Character, ForgeIngredient>();
+        protoKey.put('G', vanillaBlock("glass", Blocks.glass));
+        protoKey.put('I', vanilla("gold_ingot", Items.gold_ingot));
+        protoKey.put('A', amethystShard());
+        protoKey.put('R', vanillaBlock("redstone_block", Blocks.redstone_block));
+        list.add(
+            ForgeCrafting.shaped(
+                "protostar_shell",
+                new ItemStack(ForgeMaterials.PROTOSTAR_SHELL, 1),
+                Arrays.asList("GIG", "ARA", "GIG"),
+                protoKey));
+
+        Map<Character, ForgeIngredient> overclockKey = new LinkedHashMap<Character, ForgeIngredient>();
+        overclockKey.put('S', our("sun_core", ForgeMaterials.SUN_CORE));
+        overclockKey.put('R', vanilla("redstone", Items.redstone));
+        overclockKey.put('P', our("focus_pylon", pylon));
+        list.add(
+            ForgeCrafting.shaped(
+                "forge_overclock",
+                new ItemStack(ForgeMaterials.FORGE_OVERCLOCK, 1),
+                Arrays.asList("SRS", "RPR", "SRS"),
+                overclockKey));
+
+        Map<Character, ForgeIngredient> regulatorKey = new LinkedHashMap<Character, ForgeIngredient>();
+        regulatorKey.put('B', our("blue_plasma", ForgeMaterials.BLUE_PLASMA));
+        regulatorKey.put('Q', vanilla("quartz", Items.quartz));
+        regulatorKey.put('P', our("focus_pylon", pylon));
+        list.add(
+            ForgeCrafting.shaped(
+                "forge_regulator",
+                new ItemStack(ForgeMaterials.FORGE_REGULATOR, 1),
+                Arrays.asList("BQB", "QPQ", "BQB"),
+                regulatorKey));
+
+        List<ForgeIngredient> shards = new ArrayList<ForgeIngredient>();
+        for (int i = 0; i < 9; i++) {
+            shards.add(our("star_shard", ForgeMaterials.STAR_SHARD));
+        }
+        list.add(
+            ForgeCrafting.shapeless(
+                "red_dwarf_ember_from_star_shards",
+                new ItemStack(ForgeMaterials.RED_DWARF_EMBER, 1),
+                shards));
+
+        List<ForgeIngredient> solar = new ArrayList<ForgeIngredient>();
+        for (int i = 0; i < 4; i++) {
+            solar.add(our("sun_core", ForgeMaterials.SUN_CORE));
+        }
+        for (int i = 0; i < 3; i++) {
+            solar.add(vanilla("blaze_powder", Items.blaze_powder));
+        }
+        solar.add(vanilla("blaze_rod", Items.blaze_rod));
+        list.add(ForgeCrafting.shapeless("solar_prism", new ItemStack(ForgeMaterials.SOLAR_PRISM, 1), solar));
+
+        List<ForgeIngredient> plasma = new ArrayList<ForgeIngredient>();
+        for (int i = 0; i < 8; i++) {
+            plasma.add(our("blue_plasma", ForgeMaterials.BLUE_PLASMA));
+        }
+        plasma.add(dragonBreath());
+        list.add(ForgeCrafting.shapeless("plasma_prism", new ItemStack(ForgeMaterials.PLASMA_PRISM, 1), plasma));
+
+        List<ForgeIngredient> pulsar = new ArrayList<ForgeIngredient>();
+        for (int i = 0; i < 8; i++) {
+            pulsar.add(our("neutronium", ForgeMaterials.NEUTRONIUM));
+        }
+        pulsar.add(echoShard());
+        list.add(ForgeCrafting.shapeless("pulsar_prism", new ItemStack(ForgeMaterials.PULSAR_PRISM, 1), pulsar));
+
+        List<ForgeIngredient> horizon = new ArrayList<ForgeIngredient>();
+        for (int i = 0; i < 8; i++) {
+            horizon.add(our("dark_matter", ForgeMaterials.DARK_MATTER));
+        }
+        horizon.add(our("chronon", ForgeMaterials.CHRONON));
+        list.add(ForgeCrafting.shapeless("horizon_prism", new ItemStack(ForgeMaterials.HORIZON_PRISM, 1), horizon));
+
+        Map<Character, ForgeIngredient> omniKey = new LinkedHashMap<Character, ForgeIngredient>();
+        omniKey.put('X', netheriteIngot());
+        omniKey.put('S', our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT));
+        omniKey.put('N', our("neutronium", ForgeMaterials.NEUTRONIUM));
+        omniKey.put('C', our("star_core_neutron_star", ForgeMaterials.STAR_CORE_NEUTRON_STAR));
+        list.add(
+            ForgeCrafting.shaped(
+                "omni_mining_upgrade",
+                new ItemStack(TierItems.OMNI_MINING_UPGRADE, 1),
+                Arrays.asList("XSX", "NCN", "XSX"),
+                omniKey));
+
+        List<ForgeIngredient> drillParts = new ArrayList<ForgeIngredient>();
+        drillParts.add(netheriteTool("pickaxe", Items.diamond_pickaxe));
+        drillParts.add(netheriteTool("axe", Items.diamond_axe));
+        drillParts.add(netheriteTool("shovel", Items.diamond_shovel));
+        drillParts.add(our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT));
+        drillParts.add(our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT));
+        list.add(ForgeCrafting.shapeless("stellar_drill", new ItemStack(drill, 1), drillParts));
+
+        list.add(
+            ForgeCrafting.shapeless(
+                "stellar_blade",
+                new ItemStack(blade, 1),
+                Arrays.asList(
+                    netheriteTool("sword", Items.diamond_sword),
+                    our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT),
+                    our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT))));
+
+        list.add(
+            ForgeCrafting.shapeless(
+                "stellar_bow",
+                new ItemStack(bow, 1),
+                Arrays.asList(
+                    vanilla("bow", Items.bow),
+                    netheriteIngot(),
+                    our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT),
+                    our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT))));
+
+        addExo(list, "stellar_exo_helmet", new ItemStack(exoHelmet, 1), netheriteTool("helmet", Items.diamond_helmet));
+        addExo(
+            list,
+            "stellar_exo_chestplate",
+            new ItemStack(exoChest, 1),
+            netheriteTool("chestplate", Items.diamond_chestplate));
+        addExo(
+            list,
+            "stellar_exo_leggings",
+            new ItemStack(exoLegs, 1),
+            netheriteTool("leggings", Items.diamond_leggings));
+        addExo(list, "stellar_exo_boots", new ItemStack(exoBoots, 1), netheriteTool("boots", Items.diamond_boots));
+
+        return Collections.unmodifiableList(list);
+    }
+
+    private static void addExo(List<ForgeCrafting.Definition> list, String id, ItemStack output,
+        ForgeIngredient armor) {
+        list.add(
+            ForgeCrafting.shapeless(
+                id,
+                output,
+                Arrays.asList(
+                    armor,
+                    our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT),
+                    our("stellar_steel_ingot", ForgeMaterials.STELLAR_STEEL_INGOT))));
+    }
+
+    private static ForgeIngredient vanillaBlock(String id, Block block) {
+        return ForgeIngredient.vanillaBlock("minecraft:" + id, block);
+    }
+}

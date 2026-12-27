@@ -1,0 +1,141 @@
+itemGroup.scc_unofficial_forge=Forja Estelar
+
+# Blocos
+tile.star_forge.name=Forja Estelar
+tile.star_forge_frame.name=Moldura da Forja Estelar
+tile.focus_pylon.name=Pilar de Foco
+tile.star_anvil.name=Bigorna Estelar
+
+# Materiais
+item.stellar_steel_ingot.name=Barra de Aço Estelar
+item.star_shard.name=Fragmento Estelar
+item.neutronium.name=Neutrônio
+item.dark_matter.name=Matéria Escura
+item.blue_plasma.name=Plasma Azul
+item.red_dwarf_ember.name=Brasa de Anã Vermelha
+item.protostar_shell.name=Casca de Protoestrela
+item.sun_core.name=Núcleo Solar
+item.red_dwarf_seed.name=Semente de Anã Vermelha
+item.yellow_star_seed.name=Semente de Estrela Amarela
+item.blue_giant_seed.name=Semente de Gigante Azul
+item.star_core_red_dwarf.name=Núcleo Estelar (Anã Vermelha)
+item.star_core_yellow_star.name=Núcleo Estelar (Estrela Amarela)
+item.star_core_blue_giant.name=Núcleo Estelar (Gigante Azul)
+item.star_core_neutron_star.name=Núcleo Estelar (Estrela de Nêutrons)
+item.star_core_singularity.name=Núcleo Estelar (Singularidade)
+item.solar_prism.name=Prisma Solar
+item.plasma_prism.name=Prisma de Plasma
+item.pulsar_prism.name=Prisma de Pulsar
+item.horizon_prism.name=Prisma do Horizonte de Eventos
+item.forge_overclock.name=Acelerador da Forja
+item.forge_regulator.name=Regulador da Forja
+item.chronon.name=Chronon
+
+# Dicas
+scc.tip.red_dwarf_ember=Colhida da Anã Vermelha. Forja coisas até o nível Anã Vermelha.
+scc.tip.sun_core=Colhido da Estrela Amarela - mais rápido de dia. Forja coisas até o nível Estrela Amarela.
+scc.tip.blue_plasma=Colhido da Gigante Azul. Forja coisas até o nível Gigante Azul.
+scc.tip.neutronium=Colhido da Estrela de Nêutrons em pulsos - mais na lua cheia. Forja coisas até o nível Estrela de Nêutrons.
+scc.tip.dark_matter=Colhida da Singularidade - mais na lua nova. Forja o nível Singularidade.
+scc.tip.protostar_shell=A casca vazia de uma estrela. Encha-a na Forja Estelar com 4 Brasas de Anã Vermelha.
+scc.tip.red_dwarf_seed=Acende uma Anã Vermelha no Berço Estelar: 80 FE/t por um dia inteiro.
+scc.tip.yellow_star_seed=Acende uma Estrela Amarela no Berço Estelar: 500 FE/t por 10 horas.
+scc.tip.blue_giant_seed=Acende uma Gigante Azul no Berço Estelar: 2.500 FE/t por 3 horas - depois, uma supernova.
+scc.tip.solar_prism=Núcleos Solares unidos com fogo de blaze. Na Forja Estelar, um eleva uma lente de Anã Vermelha a lente de Estrela Amarela.
+scc.tip.plasma_prism=Plasma Azul unido com Bafo do Dragão. Na Forja Estelar, um eleva uma lente de Estrela Amarela a lente de Gigante Azul.
+scc.tip.pulsar_prism=Neutrônio afinado com um Fragmento de Eco. Na Forja Estelar, dois elevam uma lente de Gigante Azul a lente de Estrela de Nêutrons.
+scc.tip.horizon_prism=Matéria Escura mantida unida por um Chronon. Na Forja Estelar, quatro elevam uma lente de Estrela de Nêutrons a lente de Singularidade.
+scc.tip.forge_overclock=Aprimoramento da Forja Estelar, até 4 no slot de cima à esquerda da janela. Cada um: reações 18% mais curtas, pilares carregam 50% mais rápido, 12% mais energia.
+scc.tip.forge_regulator=Aprimoramento da Forja Estelar, até 4 no slot de baixo à esquerda da janela. Cada um: 7% menos energia por reação. O resultado continua o mesmo.
+scc.tip.chronon=Tempo condensado. Feito por um buraco negro se alimentando no Berço Estelar - paga a Dilatação Temporal.
+scc.tip.star_forge=O núcleo da Forja Estelar. Cerque-o com oito molduras e coloque Pilares de Foco nos cantos acima. Eleva blocos, pedras e lentes um nível por vez. Conectado por cabo, recebe pedidos da rede sozinho.
+scc.tip.star_forge_frame=Oito destas em volta de um núcleo da Forja Estelar formam a forja. Cabos se conectam a qualquer moldura de uma forja ou berço formado.
+scc.tip.focus_pylon=Fica sobre um canto da moldura da Forja Estelar. Cada pilar adiciona um laser - e carrega a forja mais rápido.
+scc.star_shard.tip=Encontrado em meteoritos. Nove formam uma Brasa de Anã Vermelha.
+
+# Núcleos Estelares
+scc.gear.core.blade=Lâmina
+scc.gear.core.boots=Botas
+scc.gear.core.bow=Arco
+scc.gear.core.chestplate=Peitoral
+scc.gear.core.drill=Broca
+scc.gear.core.helmet=Capacete
+scc.gear.core.leggings=Calças
+scc.gear.core.shield=Escudo
+scc.gear.core.tip=Bigorna Estelar: %s → %s
+
+# Bigorna Estelar
+scc.gear.anvil.empty=Coloque Equipamento Estelar (broca, lâmina, arco ou peça Exo) no slot de cima para trocar os efeitos ou aprimorar.
+scc.gear.anvil.max=Nível máximo alcançado
+scc.gear.anvil.needs=Precisa: Núcleo Estelar (%s)
+scc.gear.anvil.notool=Sem ferramenta
+scc.gear.anvil.omni.drill=Mineração Total só cabe na Broca Estelar
+scc.gear.anvil.omni.has=Esta broca já tem Mineração Total
+scc.gear.anvil.omni.ready=Pronto: → Mineração Total
+scc.gear.anvil.ready=Pronto: → %s
+scc.gear.anvil.resonance=Ressonância %s / %s
+scc.gear.anvil.resonance.button=Ressoar (%s)
+scc.gear.anvil.resonance.cost=Próximo: %s Chronon
+scc.gear.anvil.resonance.damage=Dano de ataque %s
+scc.gear.anvil.resonance.max=Esta lâmina chegou ao limite do servidor.
+scc.gear.anvil.resonance.need=Precisa de %s Chronon (inventário ou rede vinculada).
+scc.gear.anvil.resonance.tip=+1 de dano de ataque por ressonância, para sempre. A n-ésima custa n Chronon - do seu inventário ou da rede vinculada à lâmina.
+scc.gear.anvil.resonance.title=Ressonância de Chronon
+scc.gear.anvil.slot.core=Núcleo Estelar
+scc.gear.anvil.slot.core.omni=Ou a melhoria Mineração Total: instala numa Broca Estelar de qualquer nível
+scc.gear.anvil.slot.core.tip=O núcleo do próximo nível
+scc.gear.anvil.slot.core.wings=Ou um Élitro: instala Asas Estelares num Peitoral de Singularidade
+scc.gear.anvil.slot.tool=Ferramenta
+scc.gear.anvil.slot.tool.tip=Broca, Lâmina, Arco ou Exo Estelar
+scc.gear.anvil.upgrade=Aprimorar
+scc.gear.anvil.upgrade.tip=Usa o Núcleo Estelar e sobe a ferramenta um nível. Encantamentos, nome, carga e ajustes ficam.
+scc.gear.anvil.wings.needs=Próximo: Élitro (Asas Estelares)
+scc.gear.anvil.wings.ready=Pronto: → Asas Estelares
+scc.gear.anvil.wrongcore=Núcleo errado - precisa de %s
+scc.gear.anvil.module.slot=Módulo: instala um nível na ferramenta
+scc.gear.anvil.module.title=Módulos %s / %s
+scc.gear.anvil.module.load=Carga %s / %s
+scc.gear.anvil.module.none=Nenhum módulo instalado
+scc.gear.anvil.module.remove=Remover um nível
+scc.gear.anvil.module.full=Sem espaço para outro módulo
+scc.gear.anvil.module.done=Módulo instalado
+scc.gear.anvil.module.removed=Módulo removido
+scc.gear.anvil.energy=Energia %s / %s FE
+scc.gear.anvil.tier=Nível: %s
+
+# Janela da Forja Estelar
+scc.gui.forge.title=Forja Estelar
+scc.gui.forge.core=Núcleo da Forja Estelar
+scc.gui.forge.forging=Forjando %sx para %s
+scc.gui.forge.charge=Carga: %s%%
+scc.gui.forge.pylons=Pilares: %s de 4
+scc.gui.forge.pylons.tip=Cada pilar carrega até 250.000 FE por tick. Com a energia desligada na configuração do mundo, forjar é grátis.
+scc.gui.forge.upgrades=Acelerador %s, Regulador %s - energia %s%%
+scc.gui.forge.event.supernova=Supernova!
+scc.gui.forge.event.collapse=Colapso!
+scc.gui.forge.slot.work=Peça de trabalho
+scc.gui.forge.slot.work.tip=Um bloco, pedra de aprimoramento ou lente um nível abaixo do alvo. Até 64 passam numa reação.
+scc.gui.forge.slot.matter=Matéria estelar
+scc.gui.forge.slot.matter.tip=A matéria do nível alvo - Brasa de Anã Vermelha para Anã Vermelha, e assim por diante. Lentes a partir de Estrela Amarela usam um prisma de lente.
+scc.gui.forge.slot.output=Resultado
+scc.gui.forge.slot.output.tip=Retire à mão ou com funil. Conectada a uma rede, a forja envia o resultado para o armazenamento sozinha.
+scc.gui.forge.slot.overclock=Acelerador
+scc.gui.forge.slot.overclock.tip=Acelerador da Forja: mais rápido, mas gasta mais energia.
+scc.gui.forge.slot.regulator=Regulador
+scc.gui.forge.slot.regulator.tip=Regulador da Forja: menos energia por reação.
+scc.gui.forge.state.idle=Pronto
+scc.gui.forge.state.charging=Forjando
+scc.gui.forge.state.incomplete=Precisa de oito molduras em volta do núcleo
+scc.gui.forge.state.nopylon=Precisa de pelo menos um Pilar de Foco
+scc.gui.forge.state.blocked=O espaço acima do núcleo precisa ficar livre
+scc.gui.forge.state.nomatter=Matéria estelar errada ou faltando
+scc.gui.forge.state.full=Saída cheia
+scc.gui.forge.state.nonetwork=Sem rede - conecte um cabo a qualquer moldura ou embaixo do núcleo
+scc.gui.forge.state.nopower=Aguardando energia da rede
+
+# Sons
+subtitles.scc.forge_charge=Forja Estelar carrega
+subtitles.scc.forge_collapse=Estrela colapsa
+subtitles.scc.forge_complete=Forja Estelar ressoa
+subtitles.scc.forge_laser=Pilares de Foco disparam
+subtitles.scc.forge_supernova=Supernova

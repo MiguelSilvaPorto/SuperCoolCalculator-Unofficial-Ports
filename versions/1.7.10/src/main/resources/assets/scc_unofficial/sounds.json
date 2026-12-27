@@ -34,5 +34,35 @@
     "sounds": [
       "scc_unofficial:order_placed"
     ]
+  },
+  "forge_laser": {
+    "subtitle": "subtitles.scc.forge_laser",
+    "sounds": [
+      "scc_unofficial:forge_laser"
+    ]
+  },
+  "forge_charge": {
+    "subtitle": "subtitles.scc.forge_charge",
+    "sounds": [
+      "scc_unofficial:forge_charge"
+    ]
+  },
+  "forge_complete": {
+    "subtitle": "subtitles.scc.forge_complete",
+    "sounds": [
+      "scc_unofficial:forge_complete"
+    ]
+  },
+  "forge_supernova": {
+    "subtitle": "subtitles.scc.forge_supernova",
+    "sounds": [
+      "scc_unofficial:forge_supernova"
+    ]
+  },
+  "forge_collapse": {
+    "subtitle": "subtitles.scc.forge_collapse",
+    "sounds": [
+      "scc_unofficial:forge_collapse"
+    ]
   }
 }

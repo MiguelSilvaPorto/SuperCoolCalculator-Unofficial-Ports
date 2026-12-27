@@ -1,0 +1,141 @@
+itemGroup.scc_unofficial_forge=Star Forge
+
+# Blocks
+tile.star_forge.name=Star Forge
+tile.star_forge_frame.name=Star Forge Frame
+tile.focus_pylon.name=Focus Pylon
+tile.star_anvil.name=Star Anvil
+
+# Materials
+item.stellar_steel_ingot.name=Stellar Steel Ingot
+item.star_shard.name=Star Shard
+item.neutronium.name=Neutronium
+item.dark_matter.name=Dark Matter
+item.blue_plasma.name=Blue Plasma
+item.red_dwarf_ember.name=Red Dwarf Ember
+item.protostar_shell.name=Protostar Shell
+item.sun_core.name=Sun Core
+item.red_dwarf_seed.name=Red Dwarf Seed
+item.yellow_star_seed.name=Yellow Star Seed
+item.blue_giant_seed.name=Blue Giant Seed
+item.star_core_red_dwarf.name=Star Core (Red Dwarf)
+item.star_core_yellow_star.name=Star Core (Yellow Star)
+item.star_core_blue_giant.name=Star Core (Blue Giant)
+item.star_core_neutron_star.name=Star Core (Neutron Star)
+item.star_core_singularity.name=Star Core (Singularity)
+item.solar_prism.name=Solar Prism
+item.plasma_prism.name=Plasma Prism
+item.pulsar_prism.name=Pulsar Prism
+item.horizon_prism.name=Event Horizon Prism
+item.forge_overclock.name=Forge Overclock
+item.forge_regulator.name=Forge Regulator
+item.chronon.name=Chronon
+
+# Tooltips
+scc.tip.red_dwarf_ember=Harvested from the Red Dwarf. Forges things up to Red Dwarf.
+scc.tip.sun_core=Harvested from the Yellow Star - faster by day. Forges things up to Yellow Star.
+scc.tip.blue_plasma=Harvested from the Blue Giant. Forges things up to Blue Giant.
+scc.tip.neutronium=Harvested from the Neutron Star in pulses - more at full moon. Forges things up to Neutron Star.
+scc.tip.dark_matter=Harvested from the Singularity - more at new moon. Forges Singularity tier.
+scc.tip.protostar_shell=The empty shell of a star. Fill it in the Star Forge with 4 Red Dwarf Ember.
+scc.tip.red_dwarf_seed=Ignites a Red Dwarf in the Stellar Cradle: 80 FE/t for a whole day.
+scc.tip.yellow_star_seed=Ignites a Yellow Star in the Stellar Cradle: 500 FE/t for 10 hours.
+scc.tip.blue_giant_seed=Ignites a Blue Giant in the Stellar Cradle: 2,500 FE/t for 3 hours - then a supernova.
+scc.tip.solar_prism=Sun Cores bound with blaze fire. In the Star Forge, one raises a Red Dwarf lens to a Yellow Star lens.
+scc.tip.plasma_prism=Blue Plasma bound with Dragon's Breath. In the Star Forge, one raises a Yellow Star lens to a Blue Giant lens.
+scc.tip.pulsar_prism=Neutronium tuned with an Echo Shard. In the Star Forge, two raise a Blue Giant lens to a Neutron Star lens.
+scc.tip.horizon_prism=Dark Matter held together by a Chronon. In the Star Forge, four raise a Neutron Star lens to a Singularity lens.
+scc.tip.forge_overclock=Star Forge upgrade, up to 4 in the upper slot on the left of the window. Each one: reactions 18% shorter, pylons charge 50% faster, 12% more power.
+scc.tip.forge_regulator=Star Forge upgrade, up to 4 in the lower slot on the left of the window. Each one: 7% less power per reaction. The result stays the same.
+scc.tip.chronon=Condensed time. Made by a feeding black hole in the Stellar Cradle - pays for Time Dilation.
+scc.tip.star_forge=The core of the Star Forge. Surround it with eight frames and put Focus Pylons on the corners above. Raises blocks, stones and lenses one tier at a time. Connected by cable, it takes orders from the network by itself.
+scc.tip.star_forge_frame=Eight of these around a Star Forge core make the forge. Cables connect to any frame of a formed forge or cradle.
+scc.tip.focus_pylon=Stands on a frame corner of the Star Forge. Every pylon adds a laser - and charges the forge faster.
+scc.star_shard.tip=Found in meteorites. Nine make a Red Dwarf Ember.
+
+# Star Cores
+scc.gear.core.blade=Blade
+scc.gear.core.boots=Boots
+scc.gear.core.bow=Bow
+scc.gear.core.chestplate=Chestplate
+scc.gear.core.drill=Drill
+scc.gear.core.helmet=Helmet
+scc.gear.core.leggings=Leggings
+scc.gear.core.shield=Shield
+scc.gear.core.tip=Star Anvil: %s → %s
+
+# Star Anvil
+scc.gear.anvil.empty=Put Stellar Gear (drill, blade, bow or a Stellar Exo piece) in the top slot to switch its effects or upgrade it.
+scc.gear.anvil.max=Highest tier reached
+scc.gear.anvil.needs=Needs: Star Core (%s)
+scc.gear.anvil.notool=No tool
+scc.gear.anvil.omni.drill=Omni Mining only fits the Stellar Drill
+scc.gear.anvil.omni.has=This drill already has Omni Mining
+scc.gear.anvil.omni.ready=Ready: → Omni Mining
+scc.gear.anvil.ready=Ready: → %s
+scc.gear.anvil.resonance=Resonance %s / %s
+scc.gear.anvil.resonance.button=Resonate (%s)
+scc.gear.anvil.resonance.cost=Next: %s Chronon
+scc.gear.anvil.resonance.damage=Attack damage %s
+scc.gear.anvil.resonance.max=This blade has reached the server limit.
+scc.gear.anvil.resonance.need=Needs %s Chronon (inventory or linked network).
+scc.gear.anvil.resonance.tip=+1 attack damage per resonance, forever. The n-th costs n Chronon - from your inventory or the network the blade is linked to.
+scc.gear.anvil.resonance.title=Chronon Resonance
+scc.gear.anvil.slot.core=Star Core
+scc.gear.anvil.slot.core.omni=Or the Omni Mining upgrade: installs into a Stellar Drill of any tier
+scc.gear.anvil.slot.core.tip=The core of the next tier
+scc.gear.anvil.slot.core.wings=Or an Elytra: installs Star Wings into a Singularity chestplate
+scc.gear.anvil.slot.tool=Tool
+scc.gear.anvil.slot.tool.tip=Stellar Drill, Stellar Blade, Stellar Bow or Stellar Exo
+scc.gear.anvil.upgrade=Upgrade
+scc.gear.anvil.upgrade.tip=Uses the Star Core and raises the tool one tier. Enchantments, name, charge and settings stay.
+scc.gear.anvil.wings.needs=Next: Elytra (Star Wings)
+scc.gear.anvil.wings.ready=Ready: → Star Wings
+scc.gear.anvil.wrongcore=Wrong core - needs %s
+scc.gear.anvil.module.slot=Module: installs one level into the tool
+scc.gear.anvil.module.title=Modules %s / %s
+scc.gear.anvil.module.load=Core load %s / %s
+scc.gear.anvil.module.none=No modules installed
+scc.gear.anvil.module.remove=Remove one level
+scc.gear.anvil.module.full=No room for another module
+scc.gear.anvil.module.done=Module installed
+scc.gear.anvil.module.removed=Module removed
+scc.gear.anvil.energy=Energy %s / %s FE
+scc.gear.anvil.tier=Tier: %s
+
+# Star Forge window
+scc.gui.forge.title=Star Forge
+scc.gui.forge.core=Star Forge core
+scc.gui.forge.forging=Forging %sx to %s
+scc.gui.forge.charge=Charge: %s%%
+scc.gui.forge.pylons=Pylons: %s of 4
+scc.gui.forge.pylons.tip=Each pylon charges up to 250,000 FE per tick. With power off in the world config, forging is free.
+scc.gui.forge.upgrades=Overclock %s, Regulator %s - power %s%%
+scc.gui.forge.event.supernova=Supernova!
+scc.gui.forge.event.collapse=Collapse!
+scc.gui.forge.slot.work=Workpiece
+scc.gui.forge.slot.work.tip=A block, upgrade stone or lens one tier below the target. Up to 64 go through in one reaction.
+scc.gui.forge.slot.matter=Star matter
+scc.gui.forge.slot.matter.tip=The matter of the target tier - Red Dwarf Ember for Red Dwarf, and so on. Lenses from Yellow Star up take a lens prism instead.
+scc.gui.forge.slot.output=Result
+scc.gui.forge.slot.output.tip=Take it out by hand or with a hopper. Connected to a network, the forge sends it to storage by itself.
+scc.gui.forge.slot.overclock=Overclock
+scc.gui.forge.slot.overclock.tip=Forge Overclock: faster, but costs more power.
+scc.gui.forge.slot.regulator=Regulator
+scc.gui.forge.slot.regulator.tip=Forge Regulator: less power per reaction.
+scc.gui.forge.state.idle=Ready
+scc.gui.forge.state.charging=Forging
+scc.gui.forge.state.incomplete=Needs eight frames around the core
+scc.gui.forge.state.nopylon=Needs at least one Focus Pylon
+scc.gui.forge.state.blocked=The space above the core must be free
+scc.gui.forge.state.nomatter=Wrong or missing star matter
+scc.gui.forge.state.full=Output is full
+scc.gui.forge.state.nonetwork=No network - connect a cable to any frame or under the core
+scc.gui.forge.state.nopower=Waiting for power from the network
+
+# Sounds
+subtitles.scc.forge_charge=Star Forge charges
+subtitles.scc.forge_collapse=Star collapses
+subtitles.scc.forge_complete=Star Forge rings
+subtitles.scc.forge_laser=Focus Pylons fire
+subtitles.scc.forge_supernova=Supernova

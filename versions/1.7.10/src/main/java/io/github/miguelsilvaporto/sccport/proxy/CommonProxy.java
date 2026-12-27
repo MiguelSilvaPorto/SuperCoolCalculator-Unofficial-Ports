@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.proxy;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.forge.Forge;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
@@ -41,6 +42,7 @@ public class CommonProxy {
 
     public void preInit() {
         Gear.init();
+        Forge.init();
         TerminalFluidNetwork.register();
     }
 }

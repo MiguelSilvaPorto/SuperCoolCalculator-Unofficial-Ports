@@ -46,6 +46,7 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerJoin;
 import io.github.miguelsilvaporto.sccport.controller.ControllerNetwork;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.forge.ForgeRecipes;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
@@ -80,6 +81,8 @@ public class SccPort {
     /** Ids 0 to 6 belong to the connector, see {@link GuiHandler}. */
     public static final int GUI_TERMINAL = 7;
     public static final int GUI_TRANSFER = 8;
+    public static final int GUI_STAR_ANVIL = 9;
+    public static final int GUI_STAR_FORGE = 10;
 
     @Mod.Instance(MODID)
     public static SccPort instance;
@@ -220,6 +223,7 @@ public class SccPort {
             VaultStorage.baseItem(VaultKind.ITEM),
             VaultStorage.baseItem(VaultKind.FLUID),
             VaultStorage.baseItem(VaultKind.ENERGY));
+        ForgeRecipes.register(config, Item.getItemFromBlock(cable));
         if (config.hasChanged()) {
             config.save();
         }
