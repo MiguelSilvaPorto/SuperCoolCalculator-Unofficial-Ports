@@ -129,19 +129,7 @@ public class BlockHarvesterMast extends Block {
     }
 
     public static int[] coreBelow(World world, int x, int y, int z) {
-        if (world == null) {
-            return null;
-        }
-        for (int drop = 1; drop <= 2; drop++) {
-            int cy = y - drop;
-            if (!world.blockExists(x, cy, z)) {
-                continue;
-            }
-            if (world.getBlock(x, cy, z) instanceof BlockSkyHarvester) {
-                return new int[] { x, cy, z };
-            }
-        }
-        return null;
+        return GreatHarvester.coreBelowMast(world, x, y, z);
     }
 
     public static void notifyCore(World world, int x, int y, int z) {

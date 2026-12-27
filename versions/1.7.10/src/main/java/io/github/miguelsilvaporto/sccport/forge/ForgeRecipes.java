@@ -65,7 +65,10 @@ public final class ForgeRecipes {
         public Item lensNeutron;
         public Item lensSingularity;
         public Item skyHarvester;
+        public Item bigSkyHarvester;
+        public Item hugeSkyHarvester;
         public Item harvesterMast;
+        public Item harvesterMirror;
         public Item quarryBasic;
         public Item quarryRed;
         public Item quarryYellow;
@@ -120,7 +123,10 @@ public final class ForgeRecipes {
             items.lensNeutron = Sky.lens(SccTier.NEUTRON_STAR);
             items.lensSingularity = Sky.lens(SccTier.SINGULARITY);
             items.skyHarvester = skyBlockItem(Sky.SKY_HARVESTER);
+            items.bigSkyHarvester = skyBlockItem(Sky.BIG_SKY_HARVESTER);
+            items.hugeSkyHarvester = skyBlockItem(Sky.HUGE_SKY_HARVESTER);
             items.harvesterMast = skyBlockItem(Sky.HARVESTER_MAST);
+            items.harvesterMirror = skyBlockItem(Sky.HARVESTER_MIRROR);
             items.quarryBasic = skyBlockItem(Sky.STAR_QUARRIES[SccTier.BASIC.ordinal()]);
             items.quarryRed = skyBlockItem(Sky.STAR_QUARRIES[SccTier.RED_DWARF.ordinal()]);
             items.quarryYellow = skyBlockItem(Sky.STAR_QUARRIES[SccTier.YELLOW_STAR.ordinal()]);
@@ -615,6 +621,32 @@ public final class ForgeRecipes {
                 SccTier.SINGULARITY,
                 ForgeRecipe.Event.COLLAPSE));
 
+        Item skyHarvester = skyBlockItem(Sky.SKY_HARVESTER);
+        Item bigSkyHarvester = skyBlockItem(Sky.BIG_SKY_HARVESTER);
+        Item hugeSkyHarvester = skyBlockItem(Sky.HUGE_SKY_HARVESTER);
+        list.add(
+            recipe(
+                "big_sky_harvester",
+                ForgeIngredient.item("scc:sky_harvester", skyHarvester),
+                1,
+                matter(ForgeMaterials.RED_DWARF_EMBER),
+                8,
+                new ItemStack(bigSkyHarvester, 1),
+                60000L,
+                SccTier.RED_DWARF,
+                ForgeRecipe.Event.NORMAL));
+        list.add(
+            recipe(
+                "huge_sky_harvester",
+                ForgeIngredient.item("scc:big_sky_harvester", bigSkyHarvester),
+                1,
+                matter(ForgeMaterials.BLUE_PLASMA),
+                8,
+                new ItemStack(hugeSkyHarvester, 1),
+                400000L,
+                SccTier.BLUE_GIANT,
+                ForgeRecipe.Event.NORMAL));
+
         Item quarryBasic = skyBlockItem(Sky.STAR_QUARRIES[SccTier.BASIC.ordinal()]);
         Item quarryRed = skyBlockItem(Sky.STAR_QUARRIES[SccTier.RED_DWARF.ordinal()]);
         Item quarryYellow = skyBlockItem(Sky.STAR_QUARRIES[SccTier.YELLOW_STAR.ordinal()]);
@@ -974,6 +1006,7 @@ public final class ForgeRecipes {
         Item lensBasic = items.lensBasic != null ? items.lensBasic : new Item();
         Item skyHarvester = items.skyHarvester != null ? items.skyHarvester : new Item();
         Item harvesterMast = items.harvesterMast != null ? items.harvesterMast : new Item();
+        Item harvesterMirror = items.harvesterMirror != null ? items.harvesterMirror : new Item();
         Item quarryBasic = items.quarryBasic != null ? items.quarryBasic : new Item();
         Item cardVoid = items.cardVoid != null ? items.cardVoid : new Item();
         Item cardSilk = items.cardSilk != null ? items.cardSilk : new Item();
@@ -1173,6 +1206,18 @@ public final class ForgeRecipes {
         list.add(
             ForgeCrafting
                 .shaped("harvester_mast", new ItemStack(harvesterMast, 2), Arrays.asList("B", "L", "B"), mastKey));
+
+        Map<Character, ForgeIngredient> mirrorKey = new LinkedHashMap<Character, ForgeIngredient>();
+        mirrorKey.put('G', vanillaBlock("glass", Blocks.glass));
+        mirrorKey.put('I', vanilla("iron_ingot", Items.iron_ingot));
+        mirrorKey.put('E', matter(ForgeMaterials.RED_DWARF_EMBER));
+        mirrorKey.put('D', vanillaBlock("daylight_detector", Blocks.daylight_detector));
+        list.add(
+            ForgeCrafting.shaped(
+                "harvester_mirror",
+                new ItemStack(harvesterMirror, 4),
+                Arrays.asList("GGG", "IEI", "IDI"),
+                mirrorKey));
 
         Map<Character, ForgeIngredient> quarryKey = new LinkedHashMap<Character, ForgeIngredient>();
         quarryKey.put('G', vanilla("gold_ingot", Items.gold_ingot));

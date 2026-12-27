@@ -41,10 +41,20 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
         if (!world.blockExists(bx, by, bz)) {
             return false;
         }
-        if (!(world.getBlock(bx, by, bz) instanceof BlockSkyHarvester)) {
+        Block block = world.getBlock(bx, by, bz);
+        if (!(block instanceof BlockSkyHarvester)) {
             return false;
         }
-        for (int i = 1; i <= SkyHarvesterCore.MASTS; i++) {
+        int size = ((BlockSkyHarvester) block).harvesterSize();
+        if (size > 1) {
+            GreatHarvester.Survey survey = GreatHarvester.survey(world, bx, by, bz, size);
+            if (survey == null) {
+                // A deck chunk is not loaded: keep the last synced formation state.
+                return BlockSkyHarvester.isFormed(world.getBlockMetadata(bx, by, bz));
+            }
+            return survey.complete();
+        }
+        for (int i = 1; i <= GreatHarvester.masts(size); i++) {
             if (!world.blockExists(bx, by + i, bz)) {
                 return false;
             }
@@ -60,8 +70,14 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
         if (!world.blockExists(bx, by, bz)) {
             return;
         }
+        Block block = world.getBlock(bx, by, bz);
+        int size = block instanceof BlockSkyHarvester ? ((BlockSkyHarvester) block).harvesterSize() : 1;
+        if (size > 1) {
+            GreatHarvester.applyFormed(world, bx, by, bz, size, formed);
+            return;
+        }
         BlockSkyHarvester.setFormed(world, bx, by, bz, formed);
-        for (int i = 1; i <= SkyHarvesterCore.MASTS; i++) {
+        for (int i = 1; i <= GreatHarvester.masts(size); i++) {
             int my = by + i;
             if (!world.blockExists(bx, my, bz)) {
                 continue;
@@ -196,7 +212,15 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
         if (world == null || world.isRemote) {
             return;
         }
-        ForgeSounds.burst(world, bx + 0.5D, by + 1.0D, bz + 0.5D, kind == 0 ? 1 : kind);
+        int size = 1;
+        if (world.blockExists(bx, by, bz)) {
+            Block block = world.getBlock(bx, by, bz);
+            if (block instanceof BlockSkyHarvester) {
+                size = ((BlockSkyHarvester) block).harvesterSize();
+            }
+        }
+        double py = kind == 1 ? by + GreatHarvester.lensHeight(size) : by + 1.5D;
+        ForgeSounds.burst(world, bx + 0.5D, py, bz + 0.5D, 1);
     }
 
     @Override

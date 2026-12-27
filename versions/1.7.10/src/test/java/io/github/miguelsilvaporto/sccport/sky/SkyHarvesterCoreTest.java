@@ -521,4 +521,86 @@ class SkyHarvesterCoreTest {
         assertTrue(output.isItemValidForSlot(1, new ItemStack(ForgeMaterials.RED_DWARF_EMBER, 1)));
         assertFalse(output.isItemValidForSlot(1, new ItemStack(ForgeMaterials.SUN_CORE, 1)));
     }
+
+    @Test
+    void greatHarvesterFormationTimingFactorsStatusAndSizeNbtMatchTheOriginal() {
+        FakeWorld world = new FakeWorld();
+        world.formed = false;
+        world.acceptNetwork = true;
+        world.powerStorage = 10_000_000L;
+        SkyHarvesterCore core = new SkyHarvesterCore(3);
+        core.setPosition(1, 64, 1);
+        core.setWorldKey(world);
+        assertEquals(3, core.size());
+        assertEquals(3, core.masts());
+        assertEquals(6.1D, core.lensHeight(), 0.0D);
+
+        // A great harvester reports incomplete before looking at the lens.
+        runSeconds(core, world, 1);
+        assertEquals("incomplete", core.status());
+        assertFalse(core.formed());
+        assertEquals(0, world.bursts);
+
+        LensItem basicLens = lens(SccTier.BASIC);
+        SkyTestSupport.register(basicLens, "sky_test:lens_great_basic");
+        core.setStack(SkyHarvesterCore.SLOT_LENS, new ItemStack(basicLens, 1));
+        world.formed = true;
+        int guard = 0;
+        while (!core.formed() && guard++ < 10) {
+            world.gameTime++;
+            core.tick(world);
+        }
+        assertTrue(core.formed(), "the five-tick survey must find the completed deck");
+        long formedAt = core.formedAt();
+        assertEquals(world.gameTime, formedAt);
+        assertTrue(world.sounds.contains("forge_charge"));
+        assertTrue(world.sounds.contains("forge_complete"));
+        assertEquals(2, world.bursts);
+
+        runSeconds(core, world, 2);
+        assertEquals("harvesting", core.status());
+        assertEquals(120L, core.drawing(), "big harvester draws 3x the lens energy");
+        assertEquals(formedAt, core.formedAt());
+        int syncs = world.syncs;
+        long beforeBursts = world.bursts;
+        runSeconds(core, world, 2);
+        assertEquals(formedAt, core.formedAt(), "a running harvester must not restart its build animation");
+        assertEquals(syncs, world.syncs);
+        assertEquals(beforeBursts, world.bursts);
+
+        assertEquals("harvesting", core.status(), "core before save");
+        assertEquals(1, core.beams(), "core beams before save");
+        assertEquals(120L, core.drawing(), "core drawing before save");
+        NBTTagCompound tag = new NBTTagCompound();
+        core.writeNBT(tag);
+        SkyHarvesterCore loaded = new SkyHarvesterCore(1);
+        loaded.readNBT(tag);
+        assertEquals(3, loaded.size());
+        assertTrue(loaded.formed());
+        assertEquals(formedAt, loaded.formedAt());
+        loaded.setPosition(1, 64, 1);
+        loaded.setWorldKey(world);
+        assertNotNull(loaded.lens(), "loaded lens");
+        assertEquals("harvesting", loaded.status(), "loaded core status before tick");
+        assertEquals(120L, loaded.drawing(), "loaded core drawing before tick");
+        runSeconds(loaded, world, 1);
+        assertTrue(loaded.formed());
+        assertEquals(formedAt, loaded.formedAt(), "loading the tile must not replay formation");
+        assertEquals(beforeBursts, world.bursts);
+        assertEquals("harvesting", loaded.status(), "loaded core status after tick");
+        assertEquals(120L, loaded.drawing(), "loaded core drawing after tick");
+        assertEquals(1, loaded.beams(), "loaded core beams after tick");
+
+        // Great harvesters also check formation before the lens in photon mode.
+        FakeWorld photonWorld = new FakeWorld();
+        photonWorld.formed = false;
+        SkyHarvesterCore photon = new SkyHarvesterCore(5);
+        photon.setPosition(2, 64, 2);
+        photon.setWorldKey(photonWorld);
+        assertTrue(photon.setPhotonMode(true));
+        runSeconds(photon, photonWorld, 1);
+        assertEquals("incomplete", photon.status());
+        assertEquals(5, photon.masts());
+        assertEquals(10.2D, photon.lensHeight(), 0.0D);
+    }
 }

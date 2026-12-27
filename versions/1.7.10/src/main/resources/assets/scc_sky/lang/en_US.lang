@@ -72,7 +72,10 @@ scc.gui.harvester.map.tip=The whole sky seen from below: the middle is straight 
 
 # Blocks and items
 tile.sky_harvester.name=Sky Harvester
+tile.big_sky_harvester.name=Big Sky Harvester
+tile.huge_sky_harvester.name=Huge Sky Harvester
 tile.harvester_mast.name=Harvester Mast
+tile.harvester_mirror.name=Harvester Mirror
 tile.star_quarry.name=Star Quarry
 tile.star_quarry_red_dwarf.name=Star Quarry (Red Dwarf)
 tile.star_quarry_yellow_star.name=Star Quarry (Yellow Star)
@@ -118,6 +121,7 @@ scc.gui.harvester.photons.spacing=Harvesters within %s blocks split the sky
 scc.gui.harvester.conjunction.now=%s conjunction: %s left
 scc.gui.harvester.conjunction.next=Next: %s in %s
 scc.gui.harvester.state.incomplete=Needs 2 harvester masts above
+scc.gui.harvester.state.incomplete.great=Needs every deck mirror and mast
 scc.gui.harvester.state.nolens=No lens
 scc.gui.harvester.state.nodim=No sky in this dimension
 scc.gui.harvester.state.nosky=Sky is blocked

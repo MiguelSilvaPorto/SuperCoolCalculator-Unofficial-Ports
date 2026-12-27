@@ -20,7 +20,10 @@ public final class Sky {
     public static StarChartItem STAR_CHART;
     public static final LensItem[] LENSES = new LensItem[SccTier.values().length];
     public static BlockSkyHarvester SKY_HARVESTER;
+    public static BlockSkyHarvester BIG_SKY_HARVESTER;
+    public static BlockSkyHarvester HUGE_SKY_HARVESTER;
     public static BlockHarvesterMast HARVESTER_MAST;
+    public static BlockHarvesterMirror HARVESTER_MIRROR;
     public static final BlockStarQuarry[] STAR_QUARRIES = new BlockStarQuarry[SccTier.values().length];
     public static final QuarryCardItem[] CARDS = new QuarryCardItem[QuarryCardItem.Kind.values().length];
     public static QuarrySurveyItem QUARRY_SURVEY_TOOL;
@@ -51,8 +54,14 @@ public final class Sky {
         }
         SKY_HARVESTER = new BlockSkyHarvester();
         SKY_HARVESTER.setCreativeTab(TAB);
+        BIG_SKY_HARVESTER = new BlockGreatHarvester(3);
+        BIG_SKY_HARVESTER.setCreativeTab(TAB);
+        HUGE_SKY_HARVESTER = new BlockGreatHarvester(5);
+        HUGE_SKY_HARVESTER.setCreativeTab(TAB);
         HARVESTER_MAST = new BlockHarvesterMast();
         HARVESTER_MAST.setCreativeTab(TAB);
+        HARVESTER_MIRROR = new BlockHarvesterMirror();
+        HARVESTER_MIRROR.setCreativeTab(TAB);
         for (SccTier tier : SccTier.values()) {
             BlockStarQuarry quarry = new BlockStarQuarry(tier);
             quarry.setCreativeTab(TAB);
@@ -79,7 +88,10 @@ public final class Sky {
             GameRegistry.registerItem(LENSES[tier.ordinal()], "lens_" + tier.id());
         }
         GameRegistry.registerBlock(SKY_HARVESTER, "sky_harvester");
+        GameRegistry.registerBlock(BIG_SKY_HARVESTER, "big_sky_harvester");
+        GameRegistry.registerBlock(HUGE_SKY_HARVESTER, "huge_sky_harvester");
         GameRegistry.registerBlock(HARVESTER_MAST, "harvester_mast");
+        GameRegistry.registerBlock(HARVESTER_MIRROR, "harvester_mirror");
         GameRegistry.registerTileEntity(TileEntitySkyHarvester.class, SccPort.MODID + ":sky_harvester");
         for (SccTier tier : SccTier.values()) {
             String name = tier == SccTier.BASIC ? "star_quarry" : "star_quarry_" + tier.id();

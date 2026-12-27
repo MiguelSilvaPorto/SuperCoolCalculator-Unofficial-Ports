@@ -37,7 +37,7 @@ class SkyRecipesTest {
     @Test
     void forgingHasAllTenSkyRecipesWithTheirChainsAndCosts() {
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(61, recipes.size());
+        assertEquals(63, recipes.size());
         String[] lensIds = { "lens_red_dwarf", "lens_yellow_star", "lens_blue_giant", "lens_neutron_star",
             "lens_singularity" };
         SccTier[] lensTiers = { SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT, SccTier.NEUTRON_STAR,
@@ -158,7 +158,7 @@ class SkyRecipesTest {
                     .label(),
                 recipe.id() + " matter label");
         }
-        assertEquals(61, seen.size());
+        assertEquals(63, seen.size());
     }
 
     @Test
@@ -190,7 +190,10 @@ class SkyRecipesTest {
             boots);
         items.lensBasic = Sky.lens(SccTier.BASIC);
         items.skyHarvester = Sky.blockItem(Sky.SKY_HARVESTER);
+        items.bigSkyHarvester = Sky.blockItem(Sky.BIG_SKY_HARVESTER);
+        items.hugeSkyHarvester = Sky.blockItem(Sky.HUGE_SKY_HARVESTER);
         items.harvesterMast = Sky.blockItem(Sky.HARVESTER_MAST);
+        items.harvesterMirror = Sky.blockItem(Sky.HARVESTER_MIRROR);
         items.quarryBasic = Sky.blockItem(Sky.STAR_QUARRIES[SccTier.BASIC.ordinal()]);
         items.cardVoid = Sky.CARDS[QuarryCardItem.Kind.VOID.ordinal()];
         items.cardSilk = Sky.CARDS[QuarryCardItem.Kind.SILK.ordinal()];
@@ -203,7 +206,7 @@ class SkyRecipesTest {
         items.starChart = Sky.STAR_CHART;
         items.surveyTool = Sky.QUARRY_SURVEY_TOOL;
         List<ForgeCrafting.Definition> defs = ForgeRecipes.crafting(items);
-        assertEquals(34, defs.size());
+        assertEquals(35, defs.size());
 
         ForgeCrafting.Definition lens = ForgeCrafting.byId(defs, "lens_basic");
         assertNotNull(lens);
@@ -436,7 +439,7 @@ class SkyRecipesTest {
             String other = signatures.put(signature, definition.id());
             assertTrue(other == null, definition.id() + " shares ingredients with " + other);
         }
-        assertEquals(34, signatures.size());
+        assertEquals(35, signatures.size());
 
         // Each sky recipe also has a unique item multiset even when labels fall back.
         Set<Item> skyOutputs = new HashSet<Item>();

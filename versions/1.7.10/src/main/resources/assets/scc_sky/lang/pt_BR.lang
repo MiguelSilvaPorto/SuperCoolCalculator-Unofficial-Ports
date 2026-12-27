@@ -72,7 +72,10 @@ scc.gui.harvester.map.tip=O céu inteiro visto de baixo: o meio é o zênite, a 
 
 # Blocks and items
 tile.sky_harvester.name=Colheitadeira do Céu
+tile.big_sky_harvester.name=Colheitadeira do Céu Grande
+tile.huge_sky_harvester.name=Colheitadeira do Céu Enorme
 tile.harvester_mast.name=Mastro da Colheitadeira
+tile.harvester_mirror.name=Espelho da Colheitadeira
 tile.star_quarry.name=Pedreira Estelar
 tile.star_quarry_red_dwarf.name=Pedreira Estelar (Anã Vermelha)
 tile.star_quarry_yellow_star.name=Pedreira Estelar (Estrela Amarela)
@@ -118,6 +121,7 @@ scc.gui.harvester.photons.spacing=Colheitadeiras em %s blocos dividem o céu
 scc.gui.harvester.conjunction.now=Conjunção %s: faltam %s
 scc.gui.harvester.conjunction.next=Próxima: %s em %s
 scc.gui.harvester.state.incomplete=Precisa de 2 mastros acima
+scc.gui.harvester.state.incomplete.great=Precisa de todos os espelhos do deck e mastros
 scc.gui.harvester.state.nolens=Sem lente
 scc.gui.harvester.state.nodim=Sem céu nesta dimensão
 scc.gui.harvester.state.nosky=O céu está bloqueado
