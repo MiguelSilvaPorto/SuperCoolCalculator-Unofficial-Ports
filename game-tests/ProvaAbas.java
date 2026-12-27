@@ -171,7 +171,7 @@ public class ProvaCliente {
     }
     static final List<net.minecraft.creativetab.CreativeTabs> abas = new ArrayList<net.minecraft.creativetab.CreativeTabs>(); static int aba, pag; static boolean posto, rolou;
     static Field campo(Object c) throws Exception { Field q = c.getClass().getField("itemList"); q.setAccessible(true); return q; }
-    static boolean nosso(Item i) { return i != null && String.valueOf(Item.itemRegistry.getNameForObject(i)).startsWith("scc_"); }
+    static boolean nosso(Item i) { return i != null && String.valueOf(Item.itemRegistry.getNameForObject(i)).matches("scc_(?!prova).*"); }
     static IInventory bu() { return (IInventory) sw().getTileEntity(X + 3, Y, Z); }
     static void clica(int a, int b, int e) { sw().getBlock(a, b, e).onBlockActivated(sw(), a, b, e, sp(), 2, 0.5F, 0.5F, 0.5F); }
     static String tela() { return mc().currentScreen == null ? "nenhuma" : mc().currentScreen.getClass().getSimpleName(); }
