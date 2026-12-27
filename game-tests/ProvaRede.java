@@ -74,6 +74,7 @@ public class ProvaRede {
         Block b = Block.getBlockFromName("EnderStorage:enderChest");
         w.setBlock(x + 1, y, z, b, 0, 2); w.setBlock(x + 3, y, z, b, 0, 2);
         rede(x + 1).insert(new ItemStack(Blocks.stone, 10), false);
+        { NetworkView v = NetworkCache.view(w, x + 2, y, z); StringBuilder q = new StringBuilder(); for (ConnectorRef k : v.storages()) q.append(k.targetX() - x).append(" tem ").append(k.hasStorage()).append("; "); io.github.miguelsilvaporto.sccport.block.TileEntityCable cc = io.github.miguelsilvaporto.sccport.block.BlockCable.cableAt(w, x + 2, y, z); diz("INFO ender: bloco no meio " + w.getBlock(x + 2, y, z).getUnlocalizedName() + ", conectores " + v.storages().size() + " [" + q + "], partes 4 " + (cc != null && cc.getPart(4) != null) + " 5 " + (cc != null && cc.getPart(5) != null) + ", bloco em 1 " + w.getTileEntity(x + 1, y, z) + ", em 3 " + w.getTileEntity(x + 3, y, z)); }
         ok("ender: o segundo bau ve os 10 do primeiro", 10L, conta(rede(x + 3)));
         ok("ender: uma rede que toca os dois conta 10, nao 20", "2 10", rede(x + 3).storages().size() + " " + conta(rede(x + 3)));
         rede(x + 3).extract(new ItemStack(Blocks.stone), 10, false); ok("ender: vazio de novo", 0L, conta(rede(x + 1)));
