@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.gear;
 
 import java.util.List;
 
+import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -81,17 +82,31 @@ public class StellarExoItem extends ItemArmor implements StellarGearItem, ISpeci
         return name;
     }
 
+    /** Resource path of the worn 3D texture; the design layer is the grayscale overlay mask. */
+    public static String texturePath(int tier, boolean design) {
+        return "textures/models/armor/stellar_exo3d_" + StellarGear.tierId(tier) + (design ? "_design" : "") + ".png";
+    }
+
     @Override
     public String getArmorTexture(ItemStack stack, Entity entity, int slot, String type) {
         int tier = StellarGear.tier(stack);
-        String design = GearDesign.design(stack) == null ? "" : "_design";
-        String layer = slot == 2 ? "2" : "1";
-        return StellarGear.MODID + ":textures/models/armor/stellar_exo_"
-            + StellarGear.tierId(tier)
-            + design
-            + "_layer_"
-            + layer
-            + ".png";
+        return StellarGear.MODID + ":" + texturePath(tier, "overlay".equals(type));
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public ModelBiped getArmorModel(EntityLivingBase entityLiving, ItemStack itemStack, int armorSlot) {
+        if (itemStack == null) {
+            return null;
+        }
+        int tier = StellarGear.tier(itemStack);
+        io.github.miguelsilvaporto.sccport.client.gear.ExoArmorModel model = io.github.miguelsilvaporto.sccport.client.gear.ExoArmorModel
+            .get(tier, armorSlot);
+        if (model == null) {
+            return null;
+        }
+        model.setDesignColor(GearDesign.color(itemStack));
+        return model;
     }
 
     @Override

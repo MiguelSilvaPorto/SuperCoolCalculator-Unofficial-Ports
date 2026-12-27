@@ -38,6 +38,7 @@ public final class GearClient {
             .register(io.github.miguelsilvaporto.sccport.gear.Gear.BLADE, "item/stellar_blade");
         io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
             .register(io.github.miguelsilvaporto.sccport.gear.Gear.BOW, "item/stellar_bow");
+        StarWingsRenderer.init();
         StellarGear.SHIFT = new BooleanSupplier() {
 
             @Override

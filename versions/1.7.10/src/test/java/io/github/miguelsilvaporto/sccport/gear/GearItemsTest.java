@@ -157,18 +157,24 @@ class GearItemsTest {
         ItemStack helmet = new ItemStack(pieces[0], 1, 3);
         StellarGear.setTier(helmet, 3);
         assertEquals(
-            "scc_unofficial:textures/models/armor/stellar_exo_blue_giant_layer_1.png",
-            pieces[0].getArmorTexture(helmet, null, 0, ""));
+            "scc_unofficial:textures/models/armor/stellar_exo3d_blue_giant.png",
+            pieces[0].getArmorTexture(helmet, null, 0, null));
         assertEquals(
-            "scc_unofficial:textures/models/armor/stellar_exo_blue_giant_layer_1.png",
+            "scc_unofficial:textures/models/armor/stellar_exo3d_blue_giant.png",
             pieces[0].getArmorTexture(helmet, null, 1, ""));
         assertEquals(
-            "scc_unofficial:textures/models/armor/stellar_exo_blue_giant_layer_2.png",
-            pieces[0].getArmorTexture(helmet, null, 2, ""));
+            "scc_unofficial:textures/models/armor/stellar_exo3d_blue_giant.png",
+            pieces[0].getArmorTexture(helmet, null, 2, null));
+        assertEquals(
+            "scc_unofficial:textures/models/armor/stellar_exo3d_blue_giant_design.png",
+            pieces[0].getArmorTexture(helmet, null, 0, "overlay"));
         GearDesign.apply(helmet, "porcelain");
         assertEquals(
-            "scc_unofficial:textures/models/armor/stellar_exo_blue_giant_design_layer_1.png",
-            pieces[0].getArmorTexture(helmet, null, 0, ""));
+            "scc_unofficial:textures/models/armor/stellar_exo3d_blue_giant_design.png",
+            pieces[0].getArmorTexture(helmet, null, 0, "overlay"));
+        assertEquals(
+            "scc_unofficial:textures/models/armor/stellar_exo3d_blue_giant.png",
+            pieces[0].getArmorTexture(helmet, null, 0, null));
 
         ItemStack[] worn = { new ItemStack(pieces[3], 1, 1), new ItemStack(pieces[2], 1, 1),
             new ItemStack(pieces[1], 1, 1), new ItemStack(pieces[0], 1, 1) };
