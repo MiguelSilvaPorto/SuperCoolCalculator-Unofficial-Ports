@@ -928,3 +928,26 @@ The sky objects, Sky Harvester and Star Quarry (task sky-harvest; 1.7.10 port):
   x/assets/scc/lang/en_us.json and pt_br.json
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/pt_BR.lang
+
+Available craftables filter (task available-items; 1.7.10 port):
+  de/scc/calculator/client/screen/NetworkTerminalScreen.java (onlyAvailableCraftable button,
+    check glyph, texts, answer generation rebuild), TerminalList.java (stored rows always kept,
+    showCraftable gate, onlyAvailable filter, held shown rows), CraftSim.java (reverse proof
+    from stock, exact check, cache invalidation), calc/RecipeBook.java (reverse recipes by output),
+    SccConfig.java (onlyAvailableCraftable default true)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/AvailabilityIndex.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/AvailabilityRecipes.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/AvailabilityChecker.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/AvailableServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/AvailableDelivery.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/AvailableCodec.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderAvailableMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderAvailableRequestMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderAvailableHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderAvailableRequestHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/AvailableClient.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/GuiTerminal.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/client/SccGui.java (check glyph)
+  -> versions/1.7.10/src/main/resources/assets/scc_order/lang/en_US.lang and pt_BR.lang
+     (scc.gui.terminal.bar.available and scc.gui.terminal.available.tip)

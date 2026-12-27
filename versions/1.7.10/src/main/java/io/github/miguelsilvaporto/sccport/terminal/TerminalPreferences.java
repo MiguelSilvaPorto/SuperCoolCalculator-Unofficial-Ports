@@ -27,6 +27,7 @@ public final class TerminalPreferences {
     private static final String KEY_FILTER_MOD = "terminalFilterMod";
     private static final String KEY_NEI_SYNC = "neiSearchSync";
     private static final String KEY_SHOW_CRAFTABLE = "showCraftable";
+    private static final String KEY_ONLY_AVAILABLE = "onlyAvailableCraftable";
     private static final String KEY_REMEMBER_SEARCH = "rememberSearch";
     private static final String KEY_LAST_SEARCH = "lastSearch";
     private static final String KEY_PINNED_BAR = "terminalBar";
@@ -43,6 +44,7 @@ public final class TerminalPreferences {
     private String filterMod = "";
     private boolean neiSync;
     private boolean showCraftable = true;
+    private boolean onlyAvailableCraftable = true;
     private boolean rememberSearch;
     private String lastSearch = "";
     private List<String> pinnedBar;
@@ -98,6 +100,15 @@ public final class TerminalPreferences {
 
     public void setShowCraftable(boolean showCraftable) {
         this.showCraftable = showCraftable;
+    }
+
+    /** Whether craftable extras are limited to items whose ingredients are available now. */
+    public boolean isOnlyAvailableCraftable() {
+        return onlyAvailableCraftable;
+    }
+
+    public void setOnlyAvailableCraftable(boolean onlyAvailableCraftable) {
+        this.onlyAvailableCraftable = onlyAvailableCraftable;
     }
 
     public boolean isRememberSearch() {
@@ -274,6 +285,7 @@ public final class TerminalPreferences {
         filterMod = clean(properties.getProperty(KEY_FILTER_MOD));
         neiSync = readBoolean(properties, KEY_NEI_SYNC, false);
         showCraftable = readBoolean(properties, KEY_SHOW_CRAFTABLE, true);
+        onlyAvailableCraftable = readBoolean(properties, KEY_ONLY_AVAILABLE, true);
         rememberSearch = readBoolean(properties, KEY_REMEMBER_SEARCH, false);
         lastSearch = TerminalSearchInput.sanitize(properties.getProperty(KEY_LAST_SEARCH), MAX_QUERY_LENGTH);
         windowFade = readBoolean(properties, KEY_WINDOW_FADE, true);
@@ -309,6 +321,7 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_FILTER_MOD, filterMod);
         properties.setProperty(KEY_NEI_SYNC, Boolean.toString(neiSync));
         properties.setProperty(KEY_SHOW_CRAFTABLE, Boolean.toString(showCraftable));
+        properties.setProperty(KEY_ONLY_AVAILABLE, Boolean.toString(onlyAvailableCraftable));
         properties.setProperty(KEY_REMEMBER_SEARCH, Boolean.toString(rememberSearch));
         properties.setProperty(KEY_LAST_SEARCH, TerminalSearchInput.sanitize(lastSearch, MAX_QUERY_LENGTH));
         properties.setProperty(KEY_WINDOW_FADE, Boolean.toString(windowFade));
@@ -364,6 +377,7 @@ public final class TerminalPreferences {
         filterMod = "";
         neiSync = false;
         showCraftable = true;
+        onlyAvailableCraftable = true;
         rememberSearch = false;
         lastSearch = "";
         pinnedBar = null;

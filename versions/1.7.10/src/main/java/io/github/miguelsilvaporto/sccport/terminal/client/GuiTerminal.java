@@ -30,6 +30,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentLine;
+import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderDialog;
@@ -106,7 +107,9 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private final TerminalPinRow pinRow = new TerminalPinRow();
     private final OrderDialog orderDialog;
     private int craftableRevision = -1;
+    private int availableRevision = -1;
     private int recentRevision = -1;
+    private boolean availableRequested;
 
     private List<TerminalEntry> allEntries = Collections.emptyList();
     private Map<ItemKey, Long> stock = Collections.emptyMap();
@@ -154,6 +157,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         this.sortMode = preferences.getSortMode();
         this.category = preferences.getCategory();
         this.filterMod = preferences.getFilterMod();
+        AvailableClient.resetTerminal(terminalX, terminalY, terminalZ);
         this.pins = new TerminalPins();
         this.pins.setEncoded(preferences.getPinnedItems());
         this.searchField.setHistory(preferences.getSearchHistory());
@@ -199,6 +203,10 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         updateFilterButton();
         rebuildView();
         OrderRecentClient.request(terminalX, terminalY, terminalZ);
+        if (!availableRequested) {
+            availableRequested = true;
+            AvailableClient.requestFull(terminalX, terminalY, terminalZ);
+        }
         if (preferences.isNeiSync() && NeiSearch.available()) {
             neiSyncAt = System.currentTimeMillis() + NEI_SYNC_DELAY_MS;
         }
@@ -341,8 +349,15 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
 
     private void rebuildFromState() {
         stock = listState.snapshot();
-        allEntries = TerminalSearch
-            .entries(OrderTerminalList.merge(stock, CraftableClient.keys(), preferences.isShowCraftable()));
+        List<ItemKey> craftableKeys;
+        if (!preferences.isShowCraftable()) {
+            craftableKeys = Collections.emptyList();
+        } else if (preferences.isOnlyAvailableCraftable()) {
+            craftableKeys = AvailableClient.keys(terminalX, terminalY, terminalZ);
+        } else {
+            craftableKeys = CraftableClient.keys();
+        }
+        allEntries = TerminalSearch.entries(OrderTerminalList.merge(stock, craftableKeys, true));
         viewModel.setEntries(allEntries);
         if (filterWindow.isOpen()) {
             filterWindow.updateEntries(allEntries, filterMod);
@@ -661,7 +676,23 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 .selected(preferences.isShowCraftable())
                 .help(I18n.format("scc.gui.terminal.craftable.tip"))
                 .keepOpen());
-        entries.add(TerminalBar.reserved("available"));
+        entries
+            .add(TerminalBar.entry("available", "check", I18n.format("scc.gui.terminal.bar.available"), new Runnable() {
+
+                @Override
+                public void run() {
+                    boolean next = !preferences.isOnlyAvailableCraftable();
+                    preferences.setOnlyAvailableCraftable(next);
+                    TerminalClientConfig.save();
+                    scrollRow = 0;
+                    rebuildFromState();
+                    buildTabs();
+                }
+            })
+                .state(TerminalBar.onOff(preferences.isOnlyAvailableCraftable()))
+                .selected(preferences.isOnlyAvailableCraftable())
+                .help(I18n.format("scc.gui.terminal.available.tip"))
+                .keepOpen());
         if (NeiSearch.available()) {
             entries.add(
                 TerminalBar
@@ -1177,6 +1208,12 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             craftableRevision = CraftableClient.revision();
             rebuildFromState();
         }
+        if (availableRevision != AvailableClient.revision()) {
+            availableRevision = AvailableClient.revision();
+            if (preferences.isOnlyAvailableCraftable()) {
+                rebuildFromState();
+            }
+        }
         if (recentRevision != OrderRecentClient.revision()) {
             recentRevision = OrderRecentClient.revision();
             rebuildView();
@@ -1205,6 +1242,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             closeSound = true;
             SccSounds.terminalClose();
         }
+        AvailableClient.forget(terminalX, terminalY, terminalZ);
         super.onGuiClosed();
     }
 

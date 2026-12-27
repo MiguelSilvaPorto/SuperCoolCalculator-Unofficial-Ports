@@ -84,8 +84,14 @@ public final class OrderServer {
         return current;
     }
 
+    /** Submits availability work to the same server-side worker pool as order planning. */
+    static <T> void submitAvailabilityJob(OrderWorker.Job<T> job, OrderWorker.Done<T> done) {
+        worker().submit(job, done);
+    }
+
     private static void resetSession(boolean closeWorker) {
         EPOCH.incrementAndGet();
+        AvailableServer.reset();
         OrderWorker old;
         synchronized (OrderServer.class) {
             old = worker;
@@ -116,8 +122,16 @@ public final class OrderServer {
 
     /** Called from ContainerTerminal when a server side terminal is opened. */
     public static void playerOpenedTerminal(EntityPlayerMP player) {
+        playerOpenedTerminal(player, null, 0, 0, 0);
+    }
+
+    /** Opens a server side terminal for the craftable set and the availability filter. */
+    public static void playerOpenedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
         if (player == null) {
             return;
+        }
+        if (world != null) {
+            AvailableServer.playerOpenedTerminal(player, world, x, y, z);
         }
         synchronized (OrderServer.class) {
             OPENED.put(player, Boolean.TRUE);
@@ -129,6 +143,19 @@ public final class OrderServer {
             WAITING.remove(player);
             CRAFTABLE_SYNC.offer(player, payload);
         }
+    }
+
+    /** Called from ContainerTerminal when a server side terminal closes. */
+    public static void playerClosedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
+        if (player != null && world != null) {
+            AvailableServer.playerClosedTerminal(player, world, x, y, z);
+        }
+    }
+
+    /** Called from ContainerTerminal's stock poll with the current network listing. */
+    public static void terminalPolled(EntityPlayerMP player, World world, int x, int y, int z, NetworkView network,
+        Map<ItemKey, Long> stock) {
+        AvailableServer.terminalPolled(player, world, x, y, z, network, stock);
     }
 
     private static CraftableSync.Payload craftablePayloadLocked() {
@@ -270,6 +297,11 @@ public final class OrderServer {
                         outgoing.getData()),
                     (EntityPlayerMP) target);
             }
+        }
+        try {
+            AvailableServer.tickServer();
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Available set tick failed", e);
         }
     }
 

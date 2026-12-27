@@ -32,7 +32,9 @@ import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.forge.client.ForgeRenderer;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.client.GuiStarForge;
+import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderCraftableMessage;
+import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanMessage;
@@ -42,6 +44,7 @@ import io.github.miguelsilvaporto.sccport.order.OrderResultCodec;
 import io.github.miguelsilvaporto.sccport.order.OrderResultData;
 import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderWire;
+import io.github.miguelsilvaporto.sccport.order.client.AvailableClient;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
@@ -225,6 +228,24 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void handleOrderAvailable(final OrderAvailableMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                AvailableClient.Accepted accepted = AvailableClient.accept(message);
+                if (accepted.needsResync()) {
+                    OrderNetwork.sendToServer(
+                        new io.github.miguelsilvaporto.sccport.order.OrderAvailableRequestMessage(
+                            accepted.getX(),
+                            accepted.getY(),
+                            accepted.getZ()));
+                }
+            }
+        });
+    }
+
+    @Override
     public void handleOrderRecent(final OrderRecentMessage message) {
         onClientThread(new Runnable() {
 
@@ -284,6 +305,7 @@ public class ClientProxy extends CommonProxy {
     @SubscribeEvent
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         CraftableClient.clear();
+        AvailableClient.clear();
         OrderRecentClient.clear();
         RecipeProgressHud.STATE.clear();
     }
