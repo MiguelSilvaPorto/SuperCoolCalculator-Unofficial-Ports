@@ -1,0 +1,241 @@
+package io.github.miguelsilvaporto.sccport.storage;
+
+import java.util.Map;
+import java.util.Set;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.util.ForgeDirection;
+
+/**
+ * View of one Storage Connector (either a part of a cable tile entity or a standalone connector
+ * block) for the network view. It holds no contents: every read resolves the target storage and
+ * its live stacks anew. Connector rules adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
+ * {@code de/scc/calculator/network/StorageConnectorBlockEntity.java}.
+ */
+public final class ConnectorRef {
+
+    public interface Lifecycle {
+
+        boolean alive();
+
+        void changed();
+    }
+
+    private final StorageWorld world;
+    private final int x;
+    private final int y;
+    private final int z;
+    private final int side;
+    private final ConnectorState state;
+    private final Lifecycle lifecycle;
+
+    public ConnectorRef(StorageWorld world, int x, int y, int z, int side, ConnectorState state, Lifecycle lifecycle) {
+        this.world = world;
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.side = side;
+        this.state = state;
+        this.lifecycle = lifecycle;
+    }
+
+    public StorageWorld world() {
+        return world;
+    }
+
+    public int x() {
+        return x;
+    }
+
+    public int y() {
+        return y;
+    }
+
+    public int z() {
+        return z;
+    }
+
+    /** Part side on a cable host, or -1 for a standalone connector block. */
+    public int side() {
+        return side;
+    }
+
+    public ConnectorState state() {
+        return state;
+    }
+
+    public int facing() {
+        return state.facing();
+    }
+
+    public ForgeDirection direction() {
+        return ForgeDirection.getOrientation(facing());
+    }
+
+    public int targetX() {
+        return x + direction().offsetX;
+    }
+
+    public int targetY() {
+        return y + direction().offsetY;
+    }
+
+    public int targetZ() {
+        return z + direction().offsetZ;
+    }
+
+    public int targetSide() {
+        return direction().getOpposite()
+            .ordinal();
+    }
+
+    public boolean alive() {
+        return lifecycle == null || lifecycle.alive();
+    }
+
+    public void markChanged() {
+        if (lifecycle != null) {
+            lifecycle.changed();
+        }
+        NetworkCache.invalidate(world);
+    }
+
+    public boolean reads() {
+        return state.flow()
+            .reads();
+    }
+
+    public boolean writes() {
+        return state.flow()
+            .writes();
+    }
+
+    public StorageAccess.Storage storage() {
+        if (!alive()) {
+            return null;
+        }
+        return StorageAccess.at(world, targetX(), targetY(), targetZ(), targetSide());
+    }
+
+    /** De-duplication key; null when this connector does not read. */
+    public StorageAccess.StorageKey storeKey() {
+        if (!reads()) {
+            return null;
+        }
+        StorageAccess.Storage storage = storage();
+        return storage == null ? null : storage.key();
+    }
+
+    public boolean hidden(Item item) {
+        return state.hidesFiltered() && !state.filter()
+            .acceptsItem(item);
+    }
+
+    public boolean hidden(ItemStack stack) {
+        return stack != null && hidden(stack.getItem());
+    }
+
+    public boolean hidden(ItemKey key) {
+        return key != null && hidden(key.getItem());
+    }
+
+    /** The storage without what {@code seen} holds; see {@link StorageAccess}. */
+    private StorageAccess.Storage unseen(Set<Object> seen) {
+        return StorageAccess.inspect(world, targetX(), targetY(), targetZ(), targetSide(), seen)
+            .storage();
+    }
+
+    void collect(Map<ItemKey, Long> totals, Set<Object> seen) {
+        if (!alive() || !reads()) {
+            return;
+        }
+        StorageAccess.Storage storage = unseen(seen);
+        if (storage == null) {
+            return;
+        }
+        Map<ItemKey, Long> here = storage.list();
+        boolean hide = state.hidesFiltered();
+        for (Map.Entry<ItemKey, Long> entry : here.entrySet()) {
+            ItemKey key = entry.getKey();
+            if (hide && hidden(key.getItem())) {
+                continue;
+            }
+            Long current = totals.get(key);
+            totals.put(
+                key,
+                Long.valueOf(
+                    (current == null ? 0L : current.longValue()) + entry.getValue()
+                        .longValue()));
+        }
+    }
+
+    long count(ItemKey key, Set<Object> seen) {
+        if (key == null || !alive() || !reads() || hidden(key)) {
+            return 0L;
+        }
+        StorageAccess.Storage storage = unseen(seen);
+        return storage == null ? 0L : storage.count(key);
+    }
+
+    long[] slotUsage(Set<Object> seen) {
+        if (!alive() || !reads()) {
+            return new long[] { 0L, 0L };
+        }
+        StorageAccess.Storage storage = unseen(seen);
+        if (storage == null) {
+            return new long[] { 0L, 0L };
+        }
+        if (!state.hidesFiltered()) {
+            return storage.slotUsage();
+        }
+        long used = 0L;
+        for (ItemKey key : storage.list()
+            .keySet()) {
+            if (!hidden(key)) {
+                used++;
+            }
+        }
+        return new long[] { used, storage.slotCount() };
+    }
+
+    public ItemStack insert(ItemStack input, boolean simulate) {
+        if (input == null || input.stackSize <= 0) {
+            return input;
+        }
+        if (!alive() || !writes()) {
+            return input;
+        }
+        if (!state.filter()
+            .accepts(input)) {
+            return input;
+        }
+        StorageAccess.Storage storage = storage();
+        if (storage == null) {
+            return input;
+        }
+        return storage.insert(input, simulate);
+    }
+
+    public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+        if (key == null || amount <= 0 || !alive() || !reads() || hidden(key)) {
+            return null;
+        }
+        StorageAccess.Storage storage = storage();
+        if (storage == null) {
+            return null;
+        }
+        return storage.extract(key, amount, simulate);
+    }
+
+    public boolean prefers(ItemStack stack) {
+        return alive() && writes()
+            && state.filter()
+                .prefers(stack);
+    }
+
+    /** True when this connector targets a block that currently offers an inventory. */
+    public boolean hasStorage() {
+        return storage() != null;
+    }
+}

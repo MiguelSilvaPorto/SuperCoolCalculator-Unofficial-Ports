@@ -1,0 +1,1258 @@
+package io.github.miguelsilvaporto.sccport.controller;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
+
+import org.lwjgl.input.Mouse;
+
+import io.github.miguelsilvaporto.sccport.client.SccGui;
+import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
+import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
+
+/**
+ * Calculator Controller window in the SCC 1.7.3 look: Blocks tab, Power tab, the five-tab strip
+ * and the upgrade confirmation/priority dialog. Adapted from Super Cool Calculator 1.7.3 (MIT,
+ * XxRonaldxX), CalculatorControllerScreen, UpgradeConfirmPanel, UpgradePriorityPanel and
+ * ControllerPowerPanel.
+ */
+public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
+
+    private static final int W = 230;
+    private static final int H = 268;
+    private static final int TAB_BLOCKS = 0;
+    private static final int TAB_MAP = 1;
+    private static final int TAB_POWER = 2;
+    private static final int TAB_RULES = 3;
+    private static final int TAB_RECIPES = 4;
+    private static final ControllerTier[] TARGETS = new ControllerTier[] { ControllerTier.RED_DWARF,
+        ControllerTier.YELLOW_STAR, ControllerTier.BLUE_GIANT, ControllerTier.NEUTRON_STAR,
+        ControllerTier.SINGULARITY };
+    private static final String[] TAB_KEYS = new String[] { "scc.gui.controller.tab.blocks",
+        "scc.gui.controller.tab.map", "scc.gui.controller.tab.power", "scc.gui.controller.tab.rules",
+        "scc.gui.controller.tab.recipes" };
+    private static final String[] TAB_FALLBACK = new String[] { "Blocks", "Map", "Power", "Rules", "Recipes" };
+
+    private final World world;
+    private final int x;
+    private final int y;
+    private final int z;
+    private int left;
+    private int top;
+    private int tab = TAB_BLOCKS;
+    private int scroll;
+    private boolean priorityOpen;
+    private boolean dismissedPreview;
+    private List<UpgradeGroup> localOrder = UpgradeGroup.defaults();
+    private EnumSet<UpgradeGroup> localOff = EnumSet.noneOf(UpgradeGroup.class);
+    private String loadedPriority = "";
+
+    public GuiCalculatorController(World world, int x, int y, int z) {
+        this.world = world;
+        this.x = x;
+        this.y = y;
+        this.z = z;
+    }
+
+    private TileEntityCalculatorController controller() {
+        if (world == null) {
+            return null;
+        }
+        TileEntity tile;
+        try {
+            tile = world.getTileEntity(x, y, z);
+        } catch (Throwable ignored) {
+            return null;
+        }
+        return tile instanceof TileEntityCalculatorController ? (TileEntityCalculatorController) tile : null;
+    }
+
+    @Override
+    public int wantedGuiScale() {
+        return SccGuiScale.wanted(0, W + 8, H + 8);
+    }
+
+    @Override
+    public void initGui() {
+        int wanted = wantedGuiScale();
+        if (wanted > 0 && SccGuiScale.apply(wanted)) {
+            return;
+        }
+        super.initGui();
+        left = (width - W) / 2;
+        top = (height - H) / 2;
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        drawDefaultBackground();
+        left = (width - W) / 2;
+        top = (height - H) / 2;
+        TileEntityCalculatorController te = controller();
+        drawMain(te, mouseX, mouseY);
+        boolean previewOpen = te != null && te.previewTier() != null
+            && !te.previewTier()
+                .isEmpty()
+            && !dismissedPreview;
+        if (te != null && (te.previewTier() == null || te.previewTier()
+            .isEmpty())) {
+            dismissedPreview = false;
+            priorityOpen = false;
+        }
+        if (previewOpen) {
+            drawConfirm(te, mouseX, mouseY);
+            if (priorityOpen) {
+                drawPriority(te, mouseX, mouseY);
+            }
+        } else {
+            priorityOpen = false;
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Main window
+    // ---------------------------------------------------------------------------------------
+
+    private void drawMain(TileEntityCalculatorController te, int mouseX, int mouseY) {
+        SccGui.panel(left, top, W, H, SccGui.BG);
+        SccGui.header(left + 1, top + 1, W - 2, 14);
+        fontRendererObj.drawString(
+            ControllerText.tr("scc.gui.controller.title", "Calculator Controller"),
+            left + 8,
+            top + 4,
+            SccGui.ACCENT);
+        int right = left + W;
+
+        boolean powerOn = te == null || te.powerEnabled();
+        boolean online = te == null || te.isOnline();
+        boolean resting = te != null && te.isResting();
+        String statusKey;
+        String statusFallback;
+        int statusColour;
+        if (!powerOn) {
+            statusKey = "scc.gui.controller.nopowermode";
+            statusFallback = "Power off - network runs free";
+            statusColour = SccGui.MUTED;
+        } else if (online && resting) {
+            statusKey = "scc.gui.controller.idle.short";
+            statusFallback = "Resting - second controller";
+            statusColour = SccGui.WARN;
+        } else if (online) {
+            statusKey = "scc.gui.controller.running";
+            statusFallback = "Network running";
+            statusColour = SccGui.GOOD;
+        } else {
+            statusKey = "scc.gui.controller.stopped";
+            statusFallback = "Network stopped - out of power";
+            statusColour = SccGui.BAD;
+        }
+        int infoX = left + 68;
+        int infoW = W - 8 - 68;
+        int lineY = top + 20;
+        SccGui.rect(infoX, lineY + 2, infoX + 3, lineY + 5, statusColour);
+        SccGui.fitted(
+            fontRendererObj,
+            ControllerText.tr(statusKey, statusFallback),
+            infoX + 7,
+            lineY,
+            infoW - 7,
+            statusColour);
+        lineY += 12;
+        long rate = te == null ? 0L : te.ratePerTick();
+        SccGui.clipped(
+            fontRendererObj,
+            ControllerText.tr("scc.gui.controller.draw", "Draw: %s", formatRate(rate)),
+            infoX,
+            lineY,
+            infoW,
+            SccGui.TEXT);
+        lineY += 12;
+        int nodes = te == null ? 0 : te.nodeCount();
+        String blocksText = nodes == 1 ? ControllerText.tr("scc.gui.controller.blocks.one", "1 block connected")
+            : ControllerText.tr("scc.gui.controller.blocks", "%s blocks connected", Integer.valueOf(nodes));
+        SccGui.clipped(fontRendererObj, blocksText, infoX, lineY, infoW, SccGui.MUTED);
+        lineY += 13;
+
+        long stored = te == null ? 0L : te.stored();
+        int capacity = te == null ? 0 : te.capacity();
+        int barX = infoX;
+        int barY = top + 57;
+        int barW = infoW;
+        SccGui.inset(barX, barY, barW, 9);
+        if (powerOn && capacity > 0) {
+            int fill = (int) Math.min(barW - 2L, (long) (barW - 2) * Math.max(0L, stored) / Math.max(1, capacity));
+            if (fill > 0) {
+                SccGui.rect(barX + 1, barY + 1, barX + 1 + fill, barY + 8, online ? SccGui.ACCENT : SccGui.MUTED);
+            }
+        }
+        String energyText = powerOn
+            ? ControllerText
+                .tr("scc.gui.controller.energy.buffer.short", "%s / %s FE", SccGui.num(stored), SccGui.num(capacity))
+            : ControllerText.tr("scc.gui.controller.off", "no power needed");
+        SccGui.fitted(fontRendererObj, energyText, barX + 3, barY + 1, barW - 6, powerOn ? SccGui.TEXT : SccGui.MUTED);
+        if (mouseX >= barX && mouseX < barX + barW && mouseY >= barY && mouseY < barY + 9) {
+            List<String> tip = new ArrayList<String>();
+            tip.add(
+                ControllerText.tr(
+                    "scc.gui.controller.energy.buffer",
+                    "Controller: %s / %s FE",
+                    SccGui.num(stored),
+                    SccGui.num(capacity)));
+            long battery = te == null ? 0L : te.batteryStored();
+            long batteryMax = te == null ? 0L : te.batteryCapacity();
+            if (batteryMax > 0L) {
+                tip.add(
+                    ControllerText.tr(
+                        "scc.gui.controller.energy.storages",
+                        "Energy Storages: %s / %s FE",
+                        SccGui.num(battery),
+                        SccGui.num(batteryMax)));
+            } else {
+                tip.add(
+                    ControllerText.tr(
+                        "scc.gui.controller.energy.nostorage",
+                        "No Energy Storage in the network - add one to store more power"));
+            }
+            tip.add(
+                ControllerText.tr(
+                    "scc.gui.controller.energy.feed",
+                    "Power comes in through a cable or Flux Point on the Controller or an Energy Storage, or from batteries behind a Storage Connector."));
+            drawHoveringText(tip, mouseX, mouseY, fontRendererObj);
+        }
+        if (resting && te != null
+            && !te.leadAt()
+                .isEmpty()) {
+            int leadY = top + 20;
+            if (mouseX >= infoX && mouseX < left + W - 8 && mouseY >= leadY && mouseY < leadY + 12) {
+                String where = te.leadAt();
+                List<String> tip = new ArrayList<String>();
+                tip.add(
+                    ControllerText
+                        .tr("scc.gui.controller.idle", "Resting - the controller at %s runs this network", where));
+                tip.add(
+                    ControllerText.tr(
+                        "scc.gui.controller.idle.tip",
+                        "This network has a second Calculator Controller (at %s) - only the first one pays for power and runs standing orders.",
+                        where));
+                drawHoveringText(tip, mouseX, mouseY, fontRendererObj);
+            }
+        }
+
+        drawCore(te);
+
+        // Tabs
+        int tabX = left + 8;
+        int tabY = top + 76;
+        int tabW = (W - 16 - 4) / 5;
+        for (int i = 0; i < 5; i++) {
+            int bx = tabX + i * (tabW + 1);
+            boolean hover = in(mouseX, mouseY, bx, tabY, tabW, 13);
+            drawButton(bx, tabY, tabW, 13, ControllerText.tr(TAB_KEYS[i], TAB_FALLBACK[i]), i == tab, true, hover);
+        }
+
+        int contentY = top + 92;
+        int contentH = tab == TAB_BLOCKS ? H - 92 - 30 - 4 : H - 92 - 4;
+        if (tab == TAB_BLOCKS) {
+            drawBlocks(te, contentY, contentH);
+        } else if (tab == TAB_POWER) {
+            drawPower(te, contentY, contentH, mouseX, mouseY);
+        } else {
+            String message;
+            if (tab == TAB_MAP) {
+                message = ControllerText
+                    .tr("scc.gui.controller.tab.map.empty", "Map view is not part of this first controller window.");
+            } else if (tab == TAB_RULES) {
+                message = ControllerText.tr(
+                    "scc.gui.controller.tab.rules.empty",
+                    "Standing orders are not part of this first controller window.");
+            } else {
+                message = ControllerText.tr(
+                    "scc.gui.controller.tab.recipes.empty",
+                    "Recipe and material rules are not part of this first controller window.");
+            }
+            fontRendererObj.drawString(
+                ControllerText.tr("scc.gui.controller.empty", "Nothing connected yet."),
+                left + 8,
+                contentY + 4,
+                SccGui.MUTED);
+            SccGui.clipped(fontRendererObj, message, left + 8, contentY + 18, W - 16, SccGui.TEXT);
+        }
+        if (tab == TAB_BLOCKS) {
+            drawFooter(te, mouseX, mouseY);
+        }
+    }
+
+    private void drawCore(TileEntityCalculatorController te) {
+        boolean online = te == null || te.isOnline();
+        boolean powerOn = te == null || te.powerEnabled();
+        int cx = left + 8 + 28;
+        int cy = top + 18 + 28;
+        int glow = online && powerOn ? 0x55 : 0x22;
+        SccGui.rect(cx - 20, cy - 20, cx + 20, cy + 20, glow << 24 | 0x2A4A6A);
+        SccGui.rect(cx - 16, cy - 16, cx + 16, cy + 16, glow << 24 | (online && powerOn ? 0x3A6A9A : 0x30343A));
+        SccGui.rect(cx - 11, cy - 11, cx + 11, cy + 11, online && powerOn ? SccGui.ACCENT : SccGui.MUTED);
+        SccGui.rect(cx - 7, cy - 7, cx + 7, cy + 7, SccGui.BG);
+        SccGui.rect(cx - 4, cy - 4, cx + 4, cy + 4, online && powerOn ? SccGui.TEXT : SccGui.MUTED);
+        int dots = te == null ? 0 : Math.min(12, te.nodeCount());
+        for (int i = 0; i < dots; i++) {
+            double angle = i * Math.PI * 2.0 / Math.max(1, dots);
+            int dx = cx + (int) Math.round(Math.cos(angle) * 16.0);
+            int dy = cy + (int) Math.round(Math.sin(angle) * 16.0);
+            SccGui.rect(dx, dy, dx + 1, dy + 1, SccGui.TEXT);
+        }
+    }
+
+    private void drawBlocks(TileEntityCalculatorController te, int contentY, int contentH) {
+        List<String[]> rows = breakdownRows(te);
+        int visible = Math.max(1, contentH / 12);
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() - visible)));
+        for (int i = 0; i < visible && i + scroll < rows.size(); i++) {
+            String[] row = rows.get(i + scroll);
+            int rowY = contentY + i * 12;
+            String name = ControllerText.blockName(row[0]);
+            long count = parseLong(row[1]);
+            long cost = parseLong(row[2]);
+            SccGui.clipped(fontRendererObj, count + "× " + name, left + 8, rowY, W - 90, SccGui.TEXT);
+            String costText = formatRate(cost);
+            fontRendererObj
+                .drawString(costText, left + W - 12 - fontRendererObj.getStringWidth(costText), rowY, SccGui.MUTED);
+        }
+        if (rows.isEmpty()) {
+            fontRendererObj.drawString(
+                ControllerText.tr("scc.gui.controller.empty", "Nothing connected yet."),
+                left + 8,
+                contentY,
+                SccGui.MUTED);
+        }
+        if (rows.size() > visible) {
+            drawScrollbar(left + W - 10, contentY, visible * 12, rows.size(), visible, scroll);
+        }
+    }
+
+    private void drawPower(TileEntityCalculatorController te, int contentY, int contentH, int mouseX, int mouseY) {
+        int x0 = left + 8;
+        int w = W - 16;
+        long generation = te == null ? 0L : te.fedLastSecondValue();
+        long use = te == null ? 0L : te.usedLastSecond();
+        boolean powerOn = te == null || te.powerEnabled();
+        String gen = ControllerText.tr("scc.gui.power.gen", "Generation %s", formatRateSecond(generation));
+        String used = ControllerText.tr("scc.gui.power.use", "Use %s", formatRateSecond(use));
+        SccGui.clipped(fontRendererObj, gen, x0, contentY, w - fontRendererObj.getStringWidth(used) - 6, SccGui.GOOD);
+        fontRendererObj.drawString(used, left + W - 8 - fontRendererObj.getStringWidth(used), contentY, SccGui.WARN);
+        int y = contentY + 12;
+
+        long max = Math.max(1L, Math.max(generation, use));
+        SccGui.inset(x0, y, w, 7);
+        int genW = (int) Math.round((w - 2) * Math.min(1.0, generation / (double) max));
+        if (genW > 0) {
+            SccGui.rect(x0 + 1, y + 1, x0 + 1 + genW, y + 6, SccGui.GOOD);
+        }
+        y += 11;
+        SccGui.inset(x0, y, w, 7);
+        int useW = (int) Math.round((w - 2) * Math.min(1.0, use / (double) max));
+        if (useW > 0) {
+            SccGui.rect(x0 + 1, y + 1, x0 + 1 + useW, y + 6, SccGui.WARN);
+        }
+        y += 12;
+
+        String balance;
+        int balanceColour;
+        if (!powerOn) {
+            balance = ControllerText.tr("scc.gui.power.nopowermode", "Power mode is off - nothing is charged");
+            balanceColour = SccGui.MUTED;
+        } else if (generation == use) {
+            balance = ControllerText.tr("scc.gui.power.balanced", "Balanced - generation equals use");
+            balanceColour = SccGui.GOOD;
+        } else if (generation > use) {
+            balance = ControllerText
+                .tr("scc.gui.power.surplus", "Surplus %s - the stock is growing", formatRateSecond(generation - use));
+            balanceColour = SccGui.GOOD;
+        } else {
+            long deficit = use - generation;
+            long stored = te == null ? 0L : te.stored() + te.batteryStored();
+            long seconds = deficit <= 0L ? 0L : stored / Math.max(1L, deficit);
+            balance = ControllerText.tr(
+                "scc.gui.power.deficit",
+                "Deficit %s - empty in about %s",
+                formatRateSecond(deficit),
+                duration(seconds));
+            balanceColour = SccGui.BAD;
+        }
+        SccGui.fitted(fontRendererObj, balance, x0, y, w, balanceColour);
+        y += 12;
+
+        long stored = te == null ? 0L : te.stored();
+        int capacity = te == null ? 0 : te.capacity();
+        y = drawEnergyRow(
+            x0,
+            y,
+            w,
+            ControllerText
+                .tr("scc.gui.power.buffer", "Controller: %s / %s FE", SccGui.num(stored), SccGui.num(capacity)),
+            stored,
+            capacity,
+            SccGui.ACCENT);
+        long battery = te == null ? 0L : te.batteryStored();
+        long batteryMax = te == null ? 0L : te.batteryCapacity();
+        if (batteryMax > 0L) {
+            y = drawEnergyRow(
+                x0,
+                y,
+                w,
+                ControllerText.tr(
+                    "scc.gui.power.storages",
+                    "Energy Storages: %s / %s FE",
+                    SccGui.num(battery),
+                    SccGui.num(batteryMax)),
+                battery,
+                batteryMax,
+                SccGui.GOOD);
+        } else {
+            fontRendererObj.drawString(
+                ControllerText.tr(
+                    "scc.gui.controller.energy.nostorage",
+                    "No Energy Storage in the network - add one to store more power"),
+                x0,
+                y,
+                SccGui.MUTED);
+            y += 12;
+        }
+
+        y += 2;
+        fontRendererObj
+            .drawString(ControllerText.tr("scc.gui.power.use.title", "Consumption by group"), x0, y, SccGui.ACCENT);
+        y += 12;
+        List<String[]> groups = breakdownRowsFrom(te == null ? "" : te.groupBreakdown());
+        long total = 0L;
+        for (String[] row : groups) {
+            total += parseLong(row[2]);
+        }
+        for (String[] row : groups) {
+            if (y + 12 > contentY + contentH) {
+                break;
+            }
+            long cost = parseLong(row[2]);
+            String name = ControllerText.groupName(row[0]) + " (" + parseLong(row[1]) + "×)";
+            String text = formatRate(cost);
+            SccGui.clipped(fontRendererObj, name, x0, y, w - 70, SccGui.TEXT);
+            fontRendererObj.drawString(text, left + W - 8 - fontRendererObj.getStringWidth(text), y, SccGui.MUTED);
+            int barW = total <= 0L ? 0 : (int) Math.round((w - 2) * Math.min(1.0, cost / (double) total));
+            if (barW > 0) {
+                SccGui.rect(x0, y + 9, x0 + barW, y + 10, groupColour(row[0]));
+            }
+            y += 12;
+        }
+        if (groups.isEmpty()) {
+            fontRendererObj.drawString(
+                ControllerText.tr("scc.gui.controller.empty", "Nothing connected yet."),
+                x0,
+                y,
+                SccGui.MUTED);
+        }
+    }
+
+    private int drawEnergyRow(int x, int y, int w, String label, long stored, long capacity, int colour) {
+        SccGui.fitted(fontRendererObj, label, x, y, w, SccGui.TEXT);
+        y += 10;
+        SccGui.inset(x, y, w, 7);
+        if (capacity > 0L && stored > 0L) {
+            int fill = (int) Math.min(w - 2L, (w - 2L) * stored / Math.max(1L, capacity));
+            if (fill > 0) {
+                SccGui.rect(x + 1, y + 1, x + 1 + fill, y + 6, colour);
+            }
+        }
+        return y + 12;
+    }
+
+    private static int groupColour(String group) {
+        if ("cables".equals(group)) {
+            return SccGui.ACCENT;
+        }
+        if ("storage".equals(group)) {
+            return SccGui.GOOD;
+        }
+        if ("machines".equals(group)) {
+            return SccGui.WARN;
+        }
+        return SccGui.MUTED;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Footer and upgrade dialog
+    // ---------------------------------------------------------------------------------------
+
+    private void drawFooter(TileEntityCalculatorController te, int mouseX, int mouseY) {
+        int footY = top + H - 30;
+        SccGui.rect(left + 8, footY, left + W - 8, footY + 1, SccGui.BORDER);
+        String status = te == null ? "" : te.runStatus();
+        if ("RUNNING".equals(status)) {
+            ControllerTier target = ControllerTier.byId(te.runTarget());
+            String text;
+            int colour;
+            if (te.runWaitStone() != null && !te.runWaitStone()
+                .isEmpty()) {
+                text = ControllerText
+                    .tr("scc.gui.controller.upgrade.wait.ordered", "Crafting %s ...", te.runWaitStone());
+                colour = SccGui.WARN;
+            } else {
+                text = ControllerText.tr(
+                    "scc.gui.controller.upgrade.running",
+                    "Upgrading to %s - %s of %s",
+                    target == null ? "?" : ControllerText.shortTier(target),
+                    Integer.valueOf(te.runDone()),
+                    Integer.valueOf(Math.max(1, te.runTotalSteps())));
+                colour = SccGui.GOOD;
+            }
+            if (te.runSkipped() > 0) {
+                text = text + "  "
+                    + ControllerText
+                        .tr("scc.gui.controller.upgrade.skipped", "(%s skipped)", Integer.valueOf(te.runSkipped()));
+            }
+            SccGui.clipped(fontRendererObj, text, left + 8, footY + 3, W - 76, colour);
+            int barW = W - 76;
+            SccGui.inset(left + 8, footY + 13, barW, 9);
+            int progress = (int) Math
+                .min(barW - 2L, (long) (barW - 2) * te.runDone() / Math.max(1, te.runTotalSteps()));
+            if (progress > 0) {
+                SccGui.rect(left + 9, footY + 14, left + 9 + progress, footY + 21, SccGui.ACCENT);
+            }
+            int stopX = left + W - 60;
+            boolean hover = in(mouseX, mouseY, stopX, footY, 52, 14);
+            drawButton(
+                stopX,
+                footY,
+                52,
+                14,
+                ControllerText.tr("scc.gui.controller.upgrade.stop", "Stop"),
+                false,
+                true,
+                hover);
+            return;
+        }
+        long now = world == null ? 0L : world.getTotalWorldTime();
+        boolean recent = te != null && te.runFinishedAt() > 0L
+            && now - te.runFinishedAt() >= 0L
+            && now - te.runFinishedAt() < 12000L
+            && status != null
+            && !status.isEmpty();
+        if (recent) {
+            ControllerTier target = ControllerTier.byId(te.runTarget());
+            boolean done = "done".equals(te.runResultKind());
+            String text = done
+                ? ControllerText.tr(
+                    "scc.gui.controller.upgrade.last.done",
+                    "Done: %s of %s blocks now %s",
+                    Integer.valueOf(te.runReached()),
+                    Integer.valueOf(te.runBlocks()),
+                    target == null ? "?" : ControllerText.tier(target))
+                : ControllerText.tr(
+                    "scc.gui.controller.upgrade.last.halt",
+                    "Stopped: %s of %s blocks now %s",
+                    Integer.valueOf(te.runReached()),
+                    Integer.valueOf(te.runBlocks()),
+                    target == null ? "?" : ControllerText.tier(target));
+            SccGui.clipped(fontRendererObj, text, left + 8, footY + 3, W - 16, done ? SccGui.GOOD : SccGui.WARN);
+            return;
+        }
+        List<String> survey = surveyRows(te);
+        if (survey.isEmpty()) {
+            SccGui.clipped(
+                fontRendererObj,
+                ControllerText.tr("scc.gui.controller.upgrade.none", "Nothing in this network can be upgraded."),
+                left + 8,
+                footY + 3,
+                W - 16,
+                SccGui.MUTED);
+            return;
+        }
+        SccGui.clipped(
+            fontRendererObj,
+            ControllerText.tr("scc.gui.controller.upgrade", "Upgrade the whole network to:"),
+            left + 8,
+            footY + 3,
+            W - 16,
+            SccGui.TEXT);
+        int tabW = (W - 16 - 4) / 5;
+        for (int i = 0; i < TARGETS.length; i++) {
+            ControllerTier tier = TARGETS[i];
+            int bx = left + 8 + i * (tabW + 1);
+            int by = footY + 13;
+            int[] counts = surveyCounts(survey, tier);
+            boolean enabled = counts != null && counts[0] > 0;
+            boolean hover = in(mouseX, mouseY, bx, by, tabW, 14);
+            drawButton(bx, by, tabW, 14, ControllerText.shortTier(tier), false, enabled, hover);
+            if (hover && enabled) {
+                List<String> tip = new ArrayList<String>();
+                tip.add(
+                    ControllerText.tr(
+                        "scc.gui.controller.upgrade.hint",
+                        "%s blocks, %s upgrade stones to reach %s. Click to see what it needs and how many blocks the stones cover - nothing starts before you confirm.",
+                        Integer.valueOf(counts[0]),
+                        Integer.valueOf(counts[1]),
+                        ControllerText.tier(tier)));
+                drawHoveringText(tip, mouseX, mouseY, fontRendererObj);
+            }
+        }
+    }
+
+    private void drawConfirm(TileEntityCalculatorController te, int mouseX, int mouseY) {
+        ControllerTier target = ControllerTier.byId(te.previewTier());
+        if (target == null) {
+            return;
+        }
+        int[] layout = dialogLayout(te);
+        int dx = layout[0];
+        int dy = layout[1];
+        int dw = layout[2];
+        int dh = layout[3];
+        SccGui.rect(0, 0, width, height, 0x88000000);
+        SccGui.panel(dx, dy, dw, dh, SccGui.BG);
+        SccGui.header(dx + 1, dy + 1, dw - 2, 14);
+        SccGui.clipped(
+            fontRendererObj,
+            ControllerText.tr("scc.gui.upgrade.confirm.title", "Upgrade network to %s?", ControllerText.tier(target)),
+            dx + 6,
+            dy + 4,
+            dw - 12,
+            SccGui.ACCENT);
+        String summary = ControllerText.tr(
+            "scc.gui.upgrade.confirm.max",
+            "Can upgrade %s of %s blocks",
+            Integer.valueOf(te.previewMax()),
+            Integer.valueOf(te.previewOf()));
+        int summaryColour = te.previewMax() <= 0 ? SccGui.BAD
+            : (te.previewMax() >= te.previewOf() ? SccGui.GOOD : SccGui.WARN);
+        SccGui.fitted(fontRendererObj, summary, dx + 8, dy + 18, dw - 16, summaryColour);
+        String detail;
+        if (te.previewBlocks() <= 0) {
+            detail = ControllerText.tr(
+                "scc.gui.upgrade.confirm.nostones",
+                "Not a single block can be upgraded completely with the stones in storage and what the network can craft.");
+        } else if (te.previewBlocks() < te.previewOf()) {
+            detail = ControllerText.tr(
+                "scc.gui.upgrade.confirm.limited",
+                "There are stones for %s of %s blocks. Exactly those are upgraded, then the controller stops - the rest keeps its tier.",
+                Integer.valueOf(te.previewBlocks()),
+                Integer.valueOf(te.previewOf()));
+        } else {
+            detail = ControllerText.tr(
+                "scc.gui.upgrade.confirm.ready",
+                "Everything is available - missing stones are crafted automatically.");
+        }
+        int detailColour = te.previewBlocks() <= 0 ? SccGui.BAD
+            : (te.previewBlocks() < te.previewOf() ? SccGui.WARN : SccGui.GOOD);
+        SccGui.fitted(fontRendererObj, detail, dx + 8, dy + 31, dw - 16, detailColour);
+
+        List<String[]> rows = previewRows(te);
+        int rowY = dy + 46;
+        if (rows.isEmpty()) {
+            fontRendererObj.drawString(
+                ControllerText.tr("scc.gui.controller.upgrade.nothing", "Nothing to do at this tier."),
+                dx + 8,
+                rowY + 4,
+                SccGui.MUTED);
+        }
+        for (String[] row : rows) {
+            String itemId = row.length > 0 ? row[0] : "";
+            int damage = row.length > 1 ? (int) parseLong(row[1]) : 0;
+            long need = row.length > 2 ? parseLong(row[2]) : 0L;
+            long stored = row.length > 3 ? parseLong(row[3]) : 0L;
+            long craft = row.length > 4 ? parseLong(row[4]) : 0L;
+            long missing = row.length > 5 ? parseLong(row[5]) : 0L;
+            ItemStack stack = stackOf(itemId, damage);
+            SccGui.slot(dx + 8, rowY + 3);
+            if (stack != null) {
+                itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, dx + 9, rowY + 4);
+            }
+            String name = stack != null ? stack.getDisplayName()
+                : ControllerText.tr("scc.gui.upgrade.confirm.nostone", "Missing upgrade stone");
+            SccGui.clipped(fontRendererObj, name, dx + 30, rowY + 3, dw - 38, SccGui.TEXT);
+            String counts = need + " needed, " + stored + " stored, " + craft + " craftable, " + missing + " missing";
+            SccGui.clipped(
+                fontRendererObj,
+                counts,
+                dx + 30,
+                rowY + 13,
+                dw - 38,
+                missing > 0 ? SccGui.WARN : SccGui.MUTED);
+            rowY += 24;
+        }
+
+        // Buttons
+        int by = dy + dh - 22;
+        boolean startHover = in(mouseX, mouseY, dx + 8, by, 84, 16);
+        drawButton(
+            dx + 8,
+            by,
+            84,
+            16,
+            te.previewBlocks() > 0 && te.previewBlocks() < te.previewOf()
+                ? ControllerText.tr("scc.gui.upgrade.confirm.startn", "Upgrade %s", Integer.valueOf(te.previewBlocks()))
+                : ControllerText.tr("scc.gui.upgrade.confirm.start", "Start"),
+            false,
+            te.previewBlocks() > 0,
+            startHover);
+        drawButton(
+            dx + 96,
+            by,
+            60,
+            16,
+            ControllerText.tr("scc.gui.upgrade.confirm.cancel", "Cancel"),
+            false,
+            true,
+            in(mouseX, mouseY, dx + 96, by, 60, 16));
+        drawButton(
+            dx + 160,
+            by,
+            62,
+            16,
+            ControllerText.tr("scc.gui.upgrade.priority.button", "Priority"),
+            priorityOpen,
+            true,
+            in(mouseX, mouseY, dx + 160, by, 62, 16));
+    }
+
+    private void drawPriority(TileEntityCalculatorController te, int mouseX, int mouseY) {
+        int[] dlg = dialogLayout(te);
+        int[] layout = priorityLayout(te, dlg);
+        int px = layout[0];
+        int py = layout[1];
+        int pw = layout[2];
+        int ph = layout[3];
+        SccGui.panel(px, py, pw, ph, SccGui.BG);
+        SccGui.header(px + 1, py + 1, pw - 2, 14);
+        SccGui.clipped(
+            fontRendererObj,
+            ControllerText.tr("scc.gui.upgrade.priority.title", "What gets upgraded first?"),
+            px + 6,
+            py + 4,
+            pw - 12,
+            SccGui.ACCENT);
+        SccGui.clipped(
+            fontRendererObj,
+            ControllerText.tr(
+                "scc.gui.upgrade.priority.intro",
+                "Stones for %s of %s blocks. Put the groups in order, untick what should wait.",
+                Integer.valueOf(te.previewMax()),
+                Integer.valueOf(te.previewOf())),
+            px + 8,
+            py + 19,
+            pw - 16,
+            SccGui.MUTED);
+
+        List<String[]> groups = previewGroups(te);
+        int listY = py + 36;
+        int lastRowBottom = listY;
+        for (int i = 0; i < groups.size(); i++) {
+            String[] groupRow = groups.get(i);
+            String groupId = groupRow.length > 0 ? groupRow[0] : "";
+            long total = groupRow.length > 1 ? parseLong(groupRow[1]) : 0L;
+            long chosen = groupRow.length > 2 ? parseLong(groupRow[2]) : 0L;
+            boolean off = groupRow.length > 3 && parseLong(groupRow[3]) != 0L;
+            int rowY = listY + i * 24;
+            lastRowBottom = rowY + 24;
+            boolean hover = in(mouseX, mouseY, px + 4, rowY, pw - 40, 22);
+            if (hover) {
+                SccGui.rect(px + 4, rowY, px + pw - 36, rowY + 22, SccGui.BTN_HOVER_TOP);
+            }
+            SccGui.slot(px + 8, rowY + 2);
+            SccGui.rect(px + 9, rowY + 3, px + 25, rowY + 19, off ? SccGui.MUTED : SccGui.ACCENT);
+            SccGui.rect(px + 13, rowY + 10, px + 21, rowY + 12, SccGui.BG);
+            if (!off) {
+                SccGui.rect(px + 16, rowY + 7, px + 18, rowY + 15, SccGui.BG);
+            }
+            String name = (i + 1) + ". " + ControllerText.upgradeGroupName(groupId);
+            SccGui.clipped(fontRendererObj, name, px + 30, rowY + 2, pw - 74, off ? SccGui.MUTED : SccGui.TEXT);
+            String countText;
+            int colour;
+            if (off) {
+                countText = ControllerText
+                    .tr("scc.gui.upgrade.priority.row.off", "Left out: %s blocks", Long.valueOf(total));
+                colour = SccGui.MUTED;
+            } else {
+                countText = ControllerText.tr(
+                    "scc.gui.upgrade.priority.row.will",
+                    "%s of %s will be upgraded",
+                    Long.valueOf(chosen),
+                    Long.valueOf(total));
+                colour = chosen >= total && total > 0 ? SccGui.GOOD : (chosen > 0 ? SccGui.WARN : SccGui.BAD);
+            }
+            SccGui.clipped(fontRendererObj, countText, px + 30, rowY + 11, pw - 74, colour);
+            // Up / down arrow hit boxes.
+            SccGui.rect(px + pw - 38, rowY + 5, px + pw - 32, rowY + 6, SccGui.TEXT);
+            SccGui.rect(px + pw - 30, rowY + 15, px + pw - 24, rowY + 16, SccGui.TEXT);
+            if (in(mouseX, mouseY, px + 4, rowY, pw - 74, 22)) {
+                List<String> tip = new ArrayList<String>();
+                tip.add(ControllerText.upgradeGroupName(groupId));
+                tip.add(
+                    ControllerText.tr(
+                        off ? "scc.gui.upgrade.priority.row.tip.off" : "scc.gui.upgrade.priority.row.tip",
+                        off ? "Click to include this group again."
+                            : "Click to leave this group out. Inside a group, blocks with the fewest steps come first, then those nearest the controller."));
+                drawHoveringText(tip, mouseX, mouseY, fontRendererObj);
+            }
+        }
+        String will;
+        if (groups.isEmpty()) {
+            will = ControllerText
+                .tr("scc.gui.upgrade.priority.will.none", "Nothing will be upgraded with this selection.");
+        } else {
+            will = ControllerText.tr(
+                "scc.gui.upgrade.priority.will",
+                "Will upgrade: %s of %s blocks",
+                Integer.valueOf(te.previewMax()),
+                Integer.valueOf(te.previewOf()));
+        }
+        int footY = py + ph - 22;
+        SccGui.clipped(fontRendererObj, will, px + 8, footY - 24, pw - 16, SccGui.MUTED);
+        drawButton(
+            px + 8,
+            footY,
+            70,
+            16,
+            ControllerText.tr("scc.gui.upgrade.priority.reset", "Reset"),
+            false,
+            true,
+            in(mouseX, mouseY, px + 8, footY, 70, 16));
+        drawButton(
+            px + pw - 68,
+            footY,
+            60,
+            16,
+            ControllerText.tr("scc.gui.upgrade.priority.done", "Done"),
+            false,
+            true,
+            in(mouseX, mouseY, px + pw - 68, footY, 60, 16));
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Mouse and keyboard
+    // ---------------------------------------------------------------------------------------
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        TileEntityCalculatorController te = controller();
+        if (te == null) {
+            return;
+        }
+        boolean previewOpen = te.previewTier() != null && !te.previewTier()
+            .isEmpty() && !dismissedPreview;
+        if (previewOpen) {
+            ControllerTier target = ControllerTier.byId(te.previewTier());
+            if (priorityOpen) {
+                int[] dlg = dialogLayout(te);
+                int[] layout = priorityLayout(te, dlg);
+                int px = layout[0];
+                int py = layout[1];
+                int pw = layout[2];
+                int ph = layout[3];
+                List<String[]> groups = previewGroups(te);
+                int listY = py + 36;
+                for (int i = 0; i < groups.size(); i++) {
+                    String[] groupRow = groups.get(i);
+                    String groupId = groupRow.length > 0 ? groupRow[0] : "";
+                    UpgradeGroup group = UpgradeGroup.byId(groupId);
+                    if (group == null) {
+                        continue;
+                    }
+                    int rowY = listY + i * 24;
+                    if (in(mouseX, mouseY, px + pw - 40, rowY, 16, 11)) {
+                        sendPreviewMove(te, group, -1);
+                        return;
+                    }
+                    if (in(mouseX, mouseY, px + pw - 32, rowY + 10, 16, 11)) {
+                        sendPreviewMove(te, group, 1);
+                        return;
+                    }
+                    if (in(mouseX, mouseY, px + 4, rowY, pw - 44, 22)) {
+                        toggleGroup(group);
+                        sendPriorityPreview(te, target);
+                        return;
+                    }
+                }
+                int footY = py + ph - 22;
+                if (in(mouseX, mouseY, px + 8, footY, 70, 16)) {
+                    resetPriority(te, target);
+                    return;
+                }
+                if (in(mouseX, mouseY, px + pw - 68, footY, 60, 16)) {
+                    priorityOpen = false;
+                    return;
+                }
+                return;
+            }
+            int[] layout = dialogLayout(te);
+            int dx = layout[0];
+            int dy = layout[1];
+            int dw = layout[2];
+            int dh = layout[3];
+            int by = dy + dh - 22;
+            if (in(mouseX, mouseY, dx + 8, by, 84, 16) && te.previewBlocks() > 0 && target != null) {
+                dismissedPreview = true;
+                priorityOpen = false;
+                String priority = te.previewPriority() == null ? "" : te.previewPriority();
+                ControllerNetwork.sendAction(x, y, z, "!" + target.id() + ";" + priority);
+                return;
+            }
+            if (in(mouseX, mouseY, dx + 96, by, 60, 16)) {
+                dismissedPreview = true;
+                priorityOpen = false;
+                ControllerNetwork.sendAction(x, y, z, "cancel");
+                return;
+            }
+            if (in(mouseX, mouseY, dx + 160, by, 62, 16)) {
+                priorityOpen = !priorityOpen;
+                if (priorityOpen) {
+                    loadLocalPriority(te);
+                }
+                return;
+            }
+            return;
+        }
+        // tabs
+        int tabX = left + 8;
+        int tabY = top + 76;
+        int tabW = (W - 16 - 4) / 5;
+        for (int i = 0; i < 5; i++) {
+            if (in(mouseX, mouseY, tabX + i * (tabW + 1), tabY, tabW, 13)) {
+                tab = i;
+                scroll = 0;
+                return;
+            }
+        }
+        if (tab == TAB_BLOCKS) {
+            int footY = top + H - 30;
+            String status = te.runStatus();
+            if ("RUNNING".equals(status)) {
+                if (in(mouseX, mouseY, left + W - 60, footY, 52, 14)) {
+                    ControllerNetwork.sendAction(x, y, z, "stop");
+                }
+                return;
+            }
+            long now = world == null ? 0L : world.getTotalWorldTime();
+            boolean recent = te.runFinishedAt() > 0L && now - te.runFinishedAt() >= 0L
+                && now - te.runFinishedAt() < 12000L
+                && status != null
+                && !status.isEmpty();
+            if (!recent) {
+                for (int i = 0; i < TARGETS.length; i++) {
+                    ControllerTier tier = TARGETS[i];
+                    int bx = left + 8 + i * (tabW + 1);
+                    int by = footY + 13;
+                    if (in(mouseX, mouseY, bx, by, tabW, 14)) {
+                        int[] counts = surveyCounts(surveyRows(te), tier);
+                        if (counts != null && counts[0] > 0) {
+                            dismissedPreview = false;
+                            priorityOpen = false;
+                            ControllerNetwork.sendAction(x, y, z, "?" + tier.id());
+                        }
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) {
+        if (keyCode == 1) {
+            TileEntityCalculatorController te = controller();
+            if (te != null && priorityOpen) {
+                priorityOpen = false;
+                return;
+            }
+            if (te != null && te.previewTier() != null
+                && !te.previewTier()
+                    .isEmpty()
+                && !dismissedPreview) {
+                dismissedPreview = true;
+                ControllerNetwork.sendAction(x, y, z, "cancel");
+                return;
+            }
+        }
+        super.keyTyped(typedChar, keyCode);
+    }
+
+    @Override
+    public void handleMouseInput() {
+        super.handleMouseInput();
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0 && tab == TAB_BLOCKS) {
+            TileEntityCalculatorController te = controller();
+            if (te == null) {
+                return;
+            }
+            if (te.previewTier() != null && !te.previewTier()
+                .isEmpty() && !dismissedPreview) {
+                return;
+            }
+            int contentH = H - 92 - 30 - 4;
+            int visible = Math.max(1, contentH / 12);
+            int max = Math.max(0, breakdownRows(te).size() - visible);
+            scroll = Math.max(0, Math.min(max, scroll - (wheel > 0 ? 1 : -1)));
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Priority helpers
+    // ---------------------------------------------------------------------------------------
+
+    private void loadLocalPriority(TileEntityCalculatorController te) {
+        String text = te.previewPriority();
+        loadedPriority = text == null ? "" : text;
+        UpgradeSelection selection = loadedPriority.isEmpty() ? UpgradeSelection.defaults()
+            : UpgradeSelection.parse(loadedPriority);
+        localOrder = new ArrayList<UpgradeGroup>(selection.order());
+        localOff = EnumSet.noneOf(UpgradeGroup.class);
+        localOff.addAll(selection.off());
+    }
+
+    private String writeLocalPriority() {
+        StringBuilder out = new StringBuilder();
+        for (UpgradeGroup group : localOrder) {
+            if (out.length() > 0) {
+                out.append(',');
+            }
+            if (localOff.contains(group)) {
+                out.append('-');
+            }
+            out.append(group.id());
+        }
+        return out.toString();
+    }
+
+    private void toggleGroup(UpgradeGroup group) {
+        if (localOff.contains(group)) {
+            localOff.remove(group);
+        } else {
+            localOff.add(group);
+        }
+    }
+
+    private void sendPreviewMove(TileEntityCalculatorController te, UpgradeGroup group, int delta) {
+        int index = localOrder.indexOf(group);
+        int target = index + delta;
+        if (index < 0 || target < 0 || target >= localOrder.size()) {
+            return;
+        }
+        localOrder.add(target, localOrder.remove(index));
+        sendPriorityPreview(te, ControllerTier.byId(te.previewTier()));
+    }
+
+    private void sendPriorityPreview(TileEntityCalculatorController te, ControllerTier target) {
+        if (target == null) {
+            return;
+        }
+        ControllerNetwork.sendAction(x, y, z, "?" + target.id() + ";" + writeLocalPriority());
+    }
+
+    private void resetPriority(TileEntityCalculatorController te, ControllerTier target) {
+        localOrder = UpgradeGroup.defaults();
+        localOff = EnumSet.noneOf(UpgradeGroup.class);
+        sendPriorityPreview(te, target);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Geometry, parsing and drawing helpers
+    // ---------------------------------------------------------------------------------------
+
+    private int[] dialogLayout(TileEntityCalculatorController te) {
+        int rows = previewRows(te).size();
+        int dh = 46 + Math.max(1, rows) * 24 + 28;
+        int dx = (width - W) / 2;
+        int dy = Math.max(4, (height - dh) / 2);
+        return new int[] { dx, dy, W, dh };
+    }
+
+    private int[] priorityLayout(TileEntityCalculatorController te, int[] dialog) {
+        int pw = 210;
+        int groups = previewGroups(te).size();
+        int ph = 36 + Math.max(1, groups) * 24 + 50;
+        int px;
+        if (dialog[0] + 230 + 6 + pw <= width) {
+            px = dialog[0] + 230 + 6;
+        } else {
+            px = Math.max(2, (width - pw) / 2);
+        }
+        int py = Math.max(4, (height - ph) / 2);
+        return new int[] { px, py, pw, ph };
+    }
+
+    private void drawButton(int bx, int by, int bw, int bh, String label, boolean selected, boolean enabled,
+        boolean hover) {
+        int topColour = selected ? SccGui.BTN_SEL_TOP : SccGui.BTN_TOP;
+        int bottomColour = selected ? SccGui.BTN_SEL_BOT : SccGui.BTN_BOT;
+        if (enabled && hover) {
+            topColour = selected ? SccGui.BTN_SEL_HOVER_TOP : SccGui.BTN_HOVER_TOP;
+            bottomColour = selected ? SccGui.BTN_SEL_HOVER_BOT : SccGui.BTN_HOVER_BOT;
+        }
+        if (!enabled) {
+            topColour = SccGui.INSET_BG;
+            bottomColour = SccGui.INSET_BG;
+        }
+        int border = selected || (enabled && hover) ? SccGui.ACCENT : SccGui.BORDER;
+        SccGui.raised(bx, by, bw, bh, topColour, bottomColour, border);
+        String text = label == null ? "" : label;
+        int colour = !enabled ? SccGui.MUTED : (selected ? SccGui.BTN_SEL_TEXT : SccGui.TEXT);
+        int tw = fontRendererObj.getStringWidth(text);
+        if (tw > bw - 2) {
+            SccGui.fitted(fontRendererObj, text, bx + 1, by + 3, bw - 2, colour);
+        } else {
+            fontRendererObj.drawString(text, bx + (bw - tw) / 2, by + (bh - 8) / 2 + 1, colour);
+        }
+    }
+
+    private void drawScrollbar(int x, int y, int height, int total, int visible, int offset) {
+        SccGui.rect(x, y, x + 3, y + height, SccGui.INSET_BG);
+        if (total <= 0 || visible <= 0) {
+            return;
+        }
+        int thumb = Math.max(8, height * visible / total);
+        int travel = Math.max(0, height - thumb);
+        int pos = travel * offset / Math.max(1, total - visible);
+        SccGui.rect(x, y + pos, x + 3, y + pos + thumb, SccGui.ACCENT);
+    }
+
+    private static boolean in(int mx, int my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private static long parseLong(String text) {
+        if (text == null) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(text.trim());
+        } catch (NumberFormatException exception) {
+            return 0L;
+        }
+    }
+
+    private static List<String[]> breakdownRows(TileEntityCalculatorController te) {
+        return breakdownRowsFrom(te == null ? "" : te.breakdown());
+    }
+
+    private static List<String[]> breakdownRowsFrom(String text) {
+        List<String[]> rows = new ArrayList<String[]>();
+        if (text == null || text.isEmpty()) {
+            return rows;
+        }
+        for (String line : text.split("\n")) {
+            String[] parts = line.split("\t", -1);
+            if (parts.length >= 3) {
+                rows.add(parts);
+            }
+        }
+        return rows;
+    }
+
+    private static List<String[]> previewRows(TileEntityCalculatorController te) {
+        List<String[]> rows = new ArrayList<String[]>();
+        String text = te == null ? null : te.previewRows();
+        if (text == null || text.isEmpty()) {
+            return rows;
+        }
+        for (String line : text.split("\n")) {
+            String[] parts = line.split("\t", -1);
+            if (parts.length >= 6) {
+                rows.add(parts);
+            }
+        }
+        return rows;
+    }
+
+    private static List<String[]> previewGroups(TileEntityCalculatorController te) {
+        List<String[]> rows = new ArrayList<String[]>();
+        String text = te == null ? null : te.previewGroups();
+        if (text == null || text.isEmpty()) {
+            return rows;
+        }
+        for (String line : text.split("\n")) {
+            String[] parts = line.split("\t", -1);
+            if (parts.length >= 4) {
+                rows.add(parts);
+            }
+        }
+        return rows;
+    }
+
+    private static List<String> surveyRows(TileEntityCalculatorController te) {
+        List<String> rows = new ArrayList<String>();
+        String text = te == null ? null : te.survey();
+        if (text != null && !text.isEmpty()) {
+            for (String line : text.split("\n")) {
+                if (!line.isEmpty()) {
+                    rows.add(line);
+                }
+            }
+        }
+        return rows;
+    }
+
+    private static int[] surveyCounts(List<String> survey, ControllerTier tier) {
+        if (tier == null) {
+            return null;
+        }
+        for (String line : survey) {
+            String[] parts = line.split("\t", -1);
+            if (parts.length >= 3 && tier.id()
+                .equals(parts[0])) {
+                try {
+                    return new int[] { Integer.parseInt(parts[1]), Integer.parseInt(parts[2]) };
+                } catch (NumberFormatException ignored) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static ItemStack stackOf(String itemId, int damage) {
+        if (itemId == null || itemId.isEmpty()) {
+            return null;
+        }
+        try {
+            Item item = (Item) Item.itemRegistry.getObject(itemId);
+            return item == null ? null : new ItemStack(item, 1, damage);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static String formatRate(long hundredthsPerTick) {
+        if (hundredthsPerTick <= 0L) {
+            return "0 FE/t";
+        }
+        return String.format(Locale.ROOT, "%.2f FE/t", hundredthsPerTick / 100.0D);
+    }
+
+    private static String formatRateSecond(long fePerSecond) {
+        if (fePerSecond <= 0L) {
+            return "0 FE/s";
+        }
+        return String.format(Locale.ROOT, "%,d FE/s", Long.valueOf(fePerSecond));
+    }
+
+    private static String duration(long seconds) {
+        if (seconds <= 0L) {
+            return "0 s";
+        }
+        if (seconds < 60L) {
+            return seconds + " s";
+        }
+        if (seconds < 3600L) {
+            return (seconds / 60L) + " min";
+        }
+        if (seconds < 86400L) {
+            return (seconds / 3600L) + " h";
+        }
+        return (seconds / 86400L) + " days";
+    }
+}

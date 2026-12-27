@@ -1,0 +1,214 @@
+package io.github.miguelsilvaporto.sccport.craft;
+
+import java.util.List;
+import java.util.Objects;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.IFluidContainerItem;
+import net.minecraftforge.oredict.OreDictionary;
+
+/** Tool and ingredient matching helpers. Tool wear is always obtained from the item itself. */
+final class ToolLogic {
+
+    /** How many container requests we try before declaring the wear impossible to compare. */
+    static final int MAX_WEAR_COMPARE_USES = 100000;
+
+    private ToolLogic() {}
+
+    static boolean isValid(ItemStack stack) {
+        return stack != null && stack.stackSize > 0 && stack.getItem() != null;
+    }
+
+    static boolean isValidFluid(FluidStack stack) {
+        return stack != null && stack.getFluid() != null && stack.amount > 0;
+    }
+
+    static ItemStack copySingle(ItemStack stack) {
+        ItemStack copy = stack.copy();
+        copy.stackSize = 1;
+        return copy;
+    }
+
+    static boolean sameStack(ItemStack first, ItemStack second) {
+        if (first == null || second == null) {
+            return first == second;
+        }
+        if (first.getItem() != second.getItem() || first.getItemDamage() != second.getItemDamage()) {
+            return false;
+        }
+        NBTTagCompound firstTag = first.stackTagCompound;
+        NBTTagCompound secondTag = second.stackTagCompound;
+        return Objects.equals(firstTag, secondTag);
+    }
+
+    static boolean exactMatch(ItemStack template, ItemStack candidate) {
+        return isValid(template) && isValid(candidate) && sameStack(template, candidate);
+    }
+
+    static boolean isFilledFluidContainer(ItemStack stack) {
+        if (!isValid(stack) || !(stack.getItem() instanceof IFluidContainerItem)) {
+            return false;
+        }
+        try {
+            FluidStack fluid = ((IFluidContainerItem) stack.getItem()).getFluid(copySingle(stack));
+            return isValidFluid(fluid);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    static boolean regularMatch(ItemStack template, ItemStack candidate) {
+        if (!isValid(template) || !isValid(candidate)) {
+            return false;
+        }
+        if (template.getItem() != candidate.getItem()) {
+            return false;
+        }
+        int templateDamage = template.getItemDamage();
+        if (templateDamage != OreDictionary.WILDCARD_VALUE && templateDamage != candidate.getItemDamage()) {
+            return false;
+        }
+        NBTTagCompound templateTag = template.stackTagCompound;
+        if (templateTag != null && !templateTag.equals(candidate.stackTagCompound)) {
+            return false;
+        }
+        return true;
+    }
+
+    /** Asks the item once for its container item, on a copy, and returns a normalized copy or null. */
+    static ItemStack containerItem(ItemStack stack) {
+        if (!isValid(stack)) {
+            return null;
+        }
+        ItemStack probe = copySingle(stack);
+        Item item = probe.getItem();
+        if (!item.hasContainerItem(probe)) {
+            return null;
+        }
+        ItemStack result = item.getContainerItem(probe);
+        if (!isValid(result)) {
+            return null;
+        }
+        return copySingle(result);
+    }
+
+    static boolean isToolStack(ItemStack stack) {
+        if (!isValid(stack) || isFilledFluidContainer(stack)) {
+            return false;
+        }
+        ItemStack original = copySingle(stack);
+        ItemStack probe = copySingle(original);
+        Item item = probe.getItem();
+        if (!item.hasContainerItem(probe)) {
+            return false;
+        }
+        ItemStack result = item.getContainerItem(probe);
+        if (!isValid(result)) {
+            return true;
+        }
+        if (result.getItem() != item) {
+            return false;
+        }
+        // Compare against a snapshot: a container item may mutate the stack it receives.
+        return !sameStack(original, result);
+    }
+
+    static ToolKind describe(ItemStack template) {
+        if (!isValid(template) || template.getItemDamage() == OreDictionary.WILDCARD_VALUE
+            || isFilledFluidContainer(template)) {
+            return null;
+        }
+        ItemStack original = copySingle(template);
+        ItemStack probe = copySingle(original);
+        Item item = probe.getItem();
+        if (!item.hasContainerItem(probe)) {
+            return null;
+        }
+        ItemStack result = item.getContainerItem(probe);
+        if (!isValid(result)) {
+            return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.ONE_USE, template);
+        }
+        if (result.getItem() != item) {
+            return null;
+        }
+        if (sameStack(original, result)) {
+            return null;
+        }
+        if (result.getItemDamage() != original.getItemDamage()) {
+            return new ToolKind(item, -1, ToolKind.WearMode.DAMAGE_WEAR, template);
+        }
+        return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.NBT_WEAR, template);
+    }
+
+    static boolean compatible(ToolKind kind, ItemStack stack) {
+        if (kind == null || !isValid(stack) || stack.getItem() != kind.getItem()) {
+            return false;
+        }
+        if (!isToolStack(stack)) {
+            return false;
+        }
+        switch (kind.getMode()) {
+            case DAMAGE_WEAR:
+                return true;
+            case NBT_WEAR:
+            case ONE_USE:
+                return stack.getItemDamage() == kind.getTypeDamage();
+            default:
+                return false;
+        }
+    }
+
+    static boolean templateMatches(ItemStack template, ItemStack candidate) {
+        if (regularMatch(template, candidate)) {
+            return true;
+        }
+        ToolKind kind = describe(template);
+        return kind != null && compatible(kind, candidate);
+    }
+
+    /** Calls the item once on a copy for one use and returns the next state, or null when broken. */
+    static ItemStack useTool(ItemStack current, ToolKind kind) {
+        if (!isValid(current) || current.getItem() != kind.getItem()) {
+            return null;
+        }
+        ItemStack next = containerItem(current);
+        if (next == null || next.getItem() != kind.getItem()) {
+            return null;
+        }
+        return next;
+    }
+
+    /**
+     * Simulates uses until the tool breaks. Returns the number of uses including the breaking use,
+     * or -1 when the wear cannot be compared within the probe limit.
+     */
+    static long remainingUses(ItemStack stack, ToolKind kind) {
+        ItemStack current = copySingle(stack);
+        for (long uses = 1; uses <= MAX_WEAR_COMPARE_USES; uses++) {
+            ItemStack next = useTool(current, kind);
+            if (next == null) {
+                return uses;
+            }
+            current = next;
+        }
+        return -1L;
+    }
+
+    static boolean isPristine(ItemStack candidate, List<ItemStack> templates) {
+        for (ItemStack template : templates) {
+            if (template == null) {
+                continue;
+            }
+            if (template.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
+                continue;
+            }
+            if (sameStack(template, candidate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

@@ -1,0 +1,42 @@
+package io.github.miguelsilvaporto.sccport;
+
+import net.minecraft.entity.player.EntityPlayerMP;
+
+import cpw.mods.fml.common.network.NetworkRegistry;
+import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import cpw.mods.fml.relauncher.Side;
+
+/** GUI actions of the Storage Connector screen. Cable links never use packets. */
+public final class ModNetwork {
+
+    public static final int ACTION_SET_FILTER = 1;
+    public static final int ACTION_SET_BLACKLIST = 2;
+    public static final int ACTION_SET_FLOW = 3;
+    public static final int ACTION_ADD_PRIORITY = 4;
+    public static final int ACTION_ADD_TAKE_PRIORITY = 5;
+    public static final int ACTION_CLEAR_TAKE_PRIORITY = 6;
+    public static final int ACTION_SET_FILTER_READS = 7;
+
+    private static SimpleNetworkWrapper channel;
+
+    private ModNetwork() {}
+
+    public static void init() {
+        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_unofficial_connector");
+        channel.registerMessage(ConnectorActionMessage.Handler.class, ConnectorActionMessage.class, 0, Side.SERVER);
+        channel.registerMessage(ConnectorInfoMessage.Handler.class, ConnectorInfoMessage.class, 1, Side.CLIENT);
+    }
+
+    public static void sendAction(int x, int y, int z, int encodedSide, int action, int value, String text) {
+        if (channel != null) {
+            channel.sendToServer(
+                new ConnectorActionMessage(x, y, z, encodedSide, action, value, text == null ? "" : text));
+        }
+    }
+
+    public static void sendInfo(EntityPlayerMP player, ConnectorInfoMessage message) {
+        if (channel != null && player != null && message != null) {
+            channel.sendTo(message, player);
+        }
+    }
+}
