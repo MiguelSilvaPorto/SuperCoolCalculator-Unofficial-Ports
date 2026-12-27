@@ -32,6 +32,7 @@ import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 @SideOnly(Side.CLIENT)
 public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
@@ -47,6 +48,12 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
     private static final int BAR_W = 104;
     private static final int BAR_H = 8;
     private static final int AMOUNT_Y = 66;
+    private static final int HAVE_X = 40;
+    private static final int HAVE_Y = 47;
+    private static final int HAVE_W = 82;
+    private static final int SIGNAL_X = 123;
+    private static final int SIGNAL_Y = 47;
+    private static final int SIGNAL_W = 46;
 
     private final EmitterMenu menu;
     private final List<SccButton> controls = new ArrayList<SccButton>();
@@ -250,13 +257,8 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
         } else {
             name = StatCollector.translateToLocal("scc.gui.emitter.pick.short");
         }
-        SccGui.clippedText(
-            fontRendererObj,
-            name,
-            left + BAR_X,
-            top + STAGE_Y + 4,
-            BAR_W + 4,
-            key == null ? SccGui.MUTED : SccGui.TEXT);
+        text()
+            .text(name, left + BAR_X, top + STAGE_Y + 4, IMAGE_W - 8 - BAR_X, key == null ? SccGui.MUTED : SccGui.TEXT);
 
         // Stock bar: the actual stock is filled, the target is a vertical marker; the active side
         // of the threshold is shaded.
@@ -280,33 +282,17 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
         SccGui.rect(targetX - 1, top + BAR_Y - 1, targetX + 1, top + BAR_Y + BAR_H + 1, SccGui.ACCENT);
         SccGui.rect(targetX - 2, top + BAR_Y - 2, targetX + 2, top + BAR_Y - 1, SccGui.ACCENT);
 
-        String haveText = StatCollector
-            .translateToLocalFormatted("scc.gui.emitter.have", TerminalNumbers.grouped(have));
-        SccGui.clippedText(fontRendererObj, haveText, left + BAR_X, top + BAR_Y + BAR_H + 4, BAR_W - 30, SccGui.MUTED);
+        String haveText = StatCollector.translateToLocalFormatted("scc.gui.emitter.have", ClientLanguage.grouped(have));
+        String haveStage = StatCollector
+            .translateToLocalFormatted("scc.gui.emitter.have", TerminalNumbers.shortNumber(have));
+        text().text(haveStage, left + HAVE_X, top + HAVE_Y, HAVE_W, SccGui.MUTED);
         String signalText = StatCollector.translateToLocal(lit ? "scc.gui.emitter.on" : "scc.gui.emitter.off");
-        SccGui.clippedText(
-            fontRendererObj,
-            signalText,
-            left + BAR_X + BAR_W - 28,
-            top + BAR_Y + BAR_H + 4,
-            30,
-            lit ? SccGui.GOOD : SccGui.MUTED);
+        text().text(signalText, left + SIGNAL_X, top + SIGNAL_Y, SIGNAL_W, lit ? SccGui.GOOD : SccGui.MUTED);
 
         // Amount field.
-        String amountText = amountInput.active() ? amountInput.text() + "_" : TerminalNumbers.grouped(amount);
+        String amountText = amountInput.active() ? amountInput.text() + "_" : ClientLanguage.grouped(amount);
         int color = amountInput.active() ? SccGui.ACCENT : SccGui.TEXT;
-        if (fontRendererObj != null) {
-            String shown = amountText;
-            if (fontRendererObj.getStringWidth(shown) > IMAGE_W - 54) {
-                shown = fontRendererObj.trimStringToWidth(shown, IMAGE_W - 54);
-            }
-            fontRendererObj.drawString(
-                shown,
-                left + (IMAGE_W - fontRendererObj.getStringWidth(shown)) / 2,
-                top + AMOUNT_Y + 3,
-                color,
-                false);
-        }
+        text().centered(amountText, left + 24, top + AMOUNT_Y + 3, IMAGE_W - 48, color);
 
         SccButton.renderAll(controls, fontRendererObj, mouseX, mouseY);
 
@@ -338,7 +324,7 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
                 lines.add(EnumChatFormatting.GRAY + haveText);
                 String threshold = StatCollector.translateToLocalFormatted(
                     mode == RedstoneEmitterLogic.MODE_AT_LEAST ? "scc.gui.emitter.atleast" : "scc.gui.emitter.atmost",
-                    TerminalNumbers.grouped(amount));
+                    ClientLanguage.grouped(amount));
                 lines.add(EnumChatFormatting.GOLD + threshold);
                 lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gui.emitter.clear"));
             }

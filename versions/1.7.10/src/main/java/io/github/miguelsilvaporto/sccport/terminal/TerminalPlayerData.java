@@ -18,6 +18,8 @@ public final class TerminalPlayerData {
     public static final String PERSISTED_TAG = "PlayerPersisted";
     public static final String KEY_COLUMNS = "scc_unofficial_terminal_cols";
     public static final String KEY_ROWS = "scc_unofficial_terminal_rows";
+    public static final String CRAFTING_KEY_COLUMNS = "scc_unofficial_crafting_cols";
+    public static final String CRAFTING_KEY_ROWS = "scc_unofficial_crafting_rows";
 
     private TerminalPlayerData() {}
 
@@ -30,6 +32,18 @@ public final class TerminalPlayerData {
     public static void writeLayout(NBTTagCompound data, int columns, int rows) {
         writeInt(data, KEY_COLUMNS, TerminalLayout.clampColumns(columns));
         writeInt(data, KEY_ROWS, TerminalLayout.clampRows(rows));
+    }
+
+    /** Crafting terminals have their own defaults (3 rows) and their own saved layout. */
+    public static int[] readCraftingLayout(NBTTagCompound data) {
+        return new int[] {
+            TerminalLayout.clampColumns(readInt(data, CRAFTING_KEY_COLUMNS, TerminalLayout.DEFAULT_COLUMNS)),
+            TerminalLayout.clampRows(readInt(data, CRAFTING_KEY_ROWS, CraftingTerminalLayout.DEFAULT_ROWS)) };
+    }
+
+    public static void writeCraftingLayout(NBTTagCompound data, int columns, int rows) {
+        writeInt(data, CRAFTING_KEY_COLUMNS, TerminalLayout.clampColumns(columns));
+        writeInt(data, CRAFTING_KEY_ROWS, TerminalLayout.clampRows(rows));
     }
 
     public static int readInt(NBTTagCompound data, String key, int fallback) {

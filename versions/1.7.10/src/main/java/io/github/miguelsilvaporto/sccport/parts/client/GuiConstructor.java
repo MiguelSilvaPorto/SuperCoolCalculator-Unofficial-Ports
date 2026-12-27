@@ -25,11 +25,11 @@ import io.github.miguelsilvaporto.sccport.parts.PartWrenchLogic;
 import io.github.miguelsilvaporto.sccport.parts.PartsActions;
 import io.github.miguelsilvaporto.sccport.parts.PartsNetwork;
 import io.github.miguelsilvaporto.sccport.parts.TileEntityConstructor;
-import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 @SideOnly(Side.CLIENT)
 public class GuiConstructor extends SccContainerScreen<ConstructorMenu> {
@@ -239,15 +239,8 @@ public class GuiConstructor extends SccContainerScreen<ConstructorMenu> {
         long placed = tile == null ? 0L : tile.placed();
         int facing = facing();
 
-        SccGui.clippedText(
-            fontRendererObj,
-            modeLabel(tile),
-            left + 16,
-            top + ConstructorMenu.STAGE_Y + 8,
-            120,
-            SccGui.TEXT);
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(modeLabel(tile), left + 16, top + ConstructorMenu.STAGE_Y + 8, 120, SccGui.TEXT);
+        text().text(
             StatCollector.translateToLocalFormatted(
                 "scc.gui.turn.state",
                 StatCollector.translateToLocal(PartWrenchLogic.sideName(facing))),
@@ -255,16 +248,14 @@ public class GuiConstructor extends SccContainerScreen<ConstructorMenu> {
             top + ConstructorMenu.STAGE_Y + 20,
             130,
             SccGui.MUTED);
-        SccGui.clippedText(
-            fontRendererObj,
-            TerminalNumbers.grouped(placed) + " " + StatCollector.translateToLocal("scc.gui.constructor.placed"),
+        text().text(
+            ClientLanguage.grouped(placed) + " " + StatCollector.translateToLocal("scc.gui.constructor.placed"),
             left + 16,
             top + ConstructorMenu.STAGE_Y + 31,
             IMAGE_W - 32,
             SccGui.ACCENT);
 
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(
             StatCollector.translateToLocalFormatted("scc.gui.constructor.every", Integer.toString(every)),
             left + 8,
             top + ConstructorMenu.EVERY_Y + 3,

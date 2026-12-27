@@ -19,8 +19,8 @@ import net.minecraft.util.EnumChatFormatting;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentLine;
-import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /** One row of recently ordered items above the pinned row, as in the original 1.7.3 screen. */
 @SideOnly(Side.CLIENT)
@@ -91,7 +91,7 @@ public final class OrderRecentRow {
                 .getDisplayName());
         long amount = line.getAmount();
         if (amount > 0L) {
-            lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.recent.amount", TerminalNumbers.grouped(amount)));
+            lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.recent.amount", ClientLanguage.grouped(amount)));
             lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.recent.shift"));
         }
         lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.terminal.recent.tip"));

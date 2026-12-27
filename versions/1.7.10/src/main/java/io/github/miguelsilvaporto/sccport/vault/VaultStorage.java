@@ -22,6 +22,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
 import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
 import io.github.miguelsilvaporto.sccport.tier.StorageTier;
+import io.github.miguelsilvaporto.sccport.window.WindowNumbers;
 
 /**
  * Registration and shared helpers for the six-tier Item, Fluid and Energy Storage blocks.
@@ -205,6 +206,16 @@ public final class VaultStorage {
 
     public static String unitText(VaultKind kind, long amount) {
         String formatted = String.format(Locale.ROOT, "%,d", Long.valueOf(Math.max(0L, amount)));
+        return formattedUnitText(kind, formatted);
+    }
+
+    /** Same texts with the thousands separator of the language chosen in the game. */
+    public static String unitText(VaultKind kind, long amount, String languageCode) {
+        String formatted = WindowNumbers.grouped(Math.max(0L, amount), languageCode);
+        return formattedUnitText(kind, formatted);
+    }
+
+    private static String formattedUnitText(VaultKind kind, String formatted) {
         switch (kind) {
             case ITEM:
                 return net.minecraft.util.StatCollector

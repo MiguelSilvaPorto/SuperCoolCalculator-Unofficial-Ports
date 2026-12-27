@@ -10,7 +10,6 @@ package io.github.miguelsilvaporto.sccport.terminal.client;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import net.minecraft.client.gui.FontRenderer;
@@ -21,6 +20,9 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.window.TextFit;
+import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 /** Drawing primitives and palette of the original 1.7.3 interface, adapted to 1.7.10. */
 @SideOnly(Side.CLIENT)
@@ -420,20 +422,17 @@ public final class SccGui {
     }
 
     public static void count(FontRenderer font, int x, int y, String text, boolean background, int color) {
-        if (text == null || text.isEmpty()) {
+        if (font == null || text == null || text.isEmpty()) {
             return;
         }
         int width = font.getStringWidth(text);
         float scale = 0.75F;
-        if (width * scale > 16.0F) {
-            scale = Math.max(0.5F, 16.0F / width);
-        }
         int scaledWidth = (int) Math.ceil(width * scale);
-        int scaledHeight = (int) Math.ceil(7.0F * scale);
+        int scaledHeight = Math.max(1, (int) Math.ceil(7.0F * scale));
         int textX = x + 16 - scaledWidth;
-        int textY = y + 17 - scaledHeight;
+        int textY = y + 16 - scaledHeight;
         if (background) {
-            rect(textX - 1, textY - 1, x + 17, y + 17, COUNT_BG);
+            rect(textX - 1, textY - 1, x + 16, y + 16, COUNT_BG);
         }
         GL11.glPushMatrix();
         GL11.glTranslatef(textX, textY, 0.0F);
@@ -442,13 +441,32 @@ public final class SccGui {
         GL11.glPopMatrix();
     }
 
-    public static void clippedText(FontRenderer font, String text, int x, int y, int maxWidth, int color) {
-        if (font.getStringWidth(text) <= maxWidth) {
-            font.drawString(text, x, y, color);
-        } else {
-            String trimmed = font.trimStringToWidth(text, Math.max(0, maxWidth - font.getStringWidth(".")));
-            font.drawString(trimmed + ".", x, y, color);
+    public static boolean clippedText(FontRenderer font, String text, int x, int y, int maxWidth, int color) {
+        if (font == null || text == null) {
+            return false;
         }
+        TextFit.Fit fit = TextFit.clip(text, maxWidth, ClientFont.width(font));
+        font.drawString(fit.shown, x, y, color);
+        return fit.cut;
+    }
+
+    public static TextFit.Fit fittedText(FontRenderer font, String text, int x, int y, int maxWidth, int color) {
+        if (font == null) {
+            return new TextFit.Fit(text, "", 1.0F, false);
+        }
+        TextFit.Fit fit = TextFit.single(text, maxWidth, ClientFont.width(font), true);
+        ClientFont.draw(font, fit, x, y, color, false);
+        return fit;
+    }
+
+    public static TextFit.Fit fittedCentered(FontRenderer font, String text, int x, int y, int width, int color) {
+        if (font == null) {
+            return new TextFit.Fit(text, "", 1.0F, false);
+        }
+        TextFit.Fit fit = TextFit.single(text, Math.max(0, width - 4), ClientFont.width(font), true);
+        int drawX = x + Math.max(2, (width - fit.width(ClientFont.width(font))) / 2);
+        ClientFont.draw(font, fit, drawX, y, color, false);
+        return fit;
     }
 
     public static int scrollFromMouse(double mouseY, int top, int height, int count, int columns, int rows) {
@@ -467,7 +485,7 @@ public final class SccGui {
     }
 
     public static String num(long value) {
-        return String.format(Locale.ROOT, "%,d", value);
+        return ClientLanguage.grouped(value);
     }
 
     public static String stacks(long count, int maxStack) {
@@ -551,6 +569,14 @@ public final class SccGui {
 
         private static Map<String, String[]> build() {
             Map<String, String[]> map = new HashMap<String, String[]>();
+            map.put(
+                "plus",
+                new String[] { "........", "...##...", "...##...", ".######.", ".######.", "...##...", "...##...",
+                    "........" });
+            map.put(
+                "minus",
+                new String[] { "........", "........", ".######.", ".######.", ".######.", ".######.", "........",
+                    "........" });
             map.put(
                 "sort",
                 new String[] { "...#....", "..###...", ".#####..", "........", "........", ".#####..", "..###...",

@@ -104,7 +104,7 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
         railControls.add(listButton);
         int x = left + IMAGE_W - 8 - 30;
         int y = top + DestructorMenu.EVERY_Y;
-        controls.add(new SccButton("-1", new Runnable() {
+        controls.add(new SccButton("-", new Runnable() {
 
             @Override
             public void run() {
@@ -112,7 +112,7 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
             }
         }).glyph("minus")
             .bounds(x, y, 14, 14));
-        controls.add(new SccButton("+1", new Runnable() {
+        controls.add(new SccButton("+", new Runnable() {
 
             @Override
             public void run() {
@@ -248,33 +248,29 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
         long broken = tile == null ? 0L : tile.broken();
         String status = tile == null ? "" : tile.status();
 
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(
             StatCollector.translateToLocalFormatted(
                 "scc.gui.turn.state",
                 StatCollector.translateToLocal(PartWrenchLogic.sideName(facing()))),
             left + 40,
             top + DestructorMenu.STAGE_Y + 6,
-            124,
+            IMAGE_W - 8 - 40,
             SccGui.TEXT);
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(
             Long.toString(broken) + " " + StatCollector.translateToLocal("scc.gui.destructor.broken"),
             left + 40,
             top + DestructorMenu.STAGE_Y + 18,
-            124,
+            IMAGE_W - 8 - 40,
             SccGui.MUTED);
         ItemStack toolStack = tile == null ? null : tile.tool();
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(
             toolStack == null ? "" : toolStack.getDisplayName(),
             left + 40,
             top + DestructorMenu.STAGE_Y + 30,
-            124,
+            IMAGE_W - 8 - 40,
             SccGui.MUTED);
 
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(
             StatCollector.translateToLocalFormatted("scc.gui.constructor.every", Integer.toString(every)),
             left + 8,
             top + DestructorMenu.EVERY_Y + 3,
@@ -288,13 +284,7 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
             left + FILTER_X,
             top + FILTER_Y);
 
-        SccGui.clippedText(
-            fontRendererObj,
-            statusText(tile),
-            left + 10,
-            top + DestructorMenu.STATUS_Y,
-            IMAGE_W - 20,
-            colorOf(status));
+        text().text(statusText(tile), left + 10, top + DestructorMenu.STATUS_Y, IMAGE_W - 20, colorOf(status));
 
         SccButton.renderAll(controls, fontRendererObj, mouseX, mouseY);
 

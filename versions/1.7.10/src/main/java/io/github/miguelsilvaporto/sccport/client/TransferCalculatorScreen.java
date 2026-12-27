@@ -827,33 +827,19 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
             boolean manual = shown.sides()
                 .manual(sideTab);
             int actionsX = 8 + 54 + 40;
-            SccGui.clippedText(
-                fontRendererObj,
+            text().text(
                 tr(manual ? "scc.gui.sides.res.manual" : "scc.gui.sides.res.auto"),
                 actionsX,
                 SIDE_Y + 6,
                 IMAGE_W - actionsX - 6,
                 manual ? SccGui.ACCENT : SccGui.MUTED);
-            SccGui.clippedText(
-                fontRendererObj,
-                tr("scc.gui.transfer.sides.legend"),
-                8,
-                SIDE_Y + 54 + 6,
-                IMAGE_W - 16,
-                SccGui.MUTED);
+            text().text(tr("scc.gui.transfer.sides.legend"), 8, SIDE_Y + 54 + 8, IMAGE_W - 16, SccGui.MUTED);
         }
         String rateText = tr(
             "scc.gui.transfer.rate",
             Integer.valueOf(shown == null ? 32 : batch(shown)),
             Integer.valueOf(current.ticksPerOperation()));
-        int rateWidth = IMAGE_W - 14 - 36;
-        String trimmed = fontRendererObj.trimStringToWidth(rateText, rateWidth);
-        fontRendererObj.drawString(
-            trimmed,
-            (IMAGE_W - fontRendererObj.getStringWidth(trimmed)) / 2,
-            STAGE_Y + STAGE_H - 10,
-            RATE_COLOR,
-            false);
+        text().centered(rateText, 8, STAGE_Y + STAGE_H - 10, IMAGE_W - 16, RATE_COLOR);
         if (!sidesOpen) {
             boolean listUsed = settings == null || TileEntityTransferCalculator.listUsed(settings, page);
             String statusText;
@@ -875,7 +861,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
                 SccGui.rect(10, STATUS_Y + 4, 13, STATUS_Y + 7, (pulse << 24) | dotColor);
             }
             if (!statusText.isEmpty()) {
-                SccGui.clippedText(fontRendererObj, statusText, 19, STATUS_Y + 3, IMAGE_W - 27, color);
+                text().text(statusText, 19, STATUS_Y + 3, IMAGE_W - 27, color);
             }
         }
     }

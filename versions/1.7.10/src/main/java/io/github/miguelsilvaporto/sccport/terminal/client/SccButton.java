@@ -16,6 +16,8 @@ import net.minecraft.util.EnumChatFormatting;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.SccIcons;
+import io.github.miguelsilvaporto.sccport.window.TextFit;
+import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 /** Small canvas button shared by every SCC window: raised or tab, hover, alert pulse and tooltip. */
 @SideOnly(Side.CLIENT)
@@ -36,6 +38,7 @@ public final class SccButton {
     private boolean alert;
     private boolean hidden;
     private List<String> tipLines = Collections.emptyList();
+    private String cutLabel;
 
     public SccButton(String label, Runnable action) {
         this.label = label == null ? "" : label;
@@ -181,6 +184,14 @@ public final class SccButton {
         }
         for (SccButton button : buttons) {
             if (button != null && button.isOver(mouseX, mouseY)) {
+                if (button.cutLabel != null && !button.tipLines.isEmpty()) {
+                    List<String> lines = new ArrayList<String>(button.tipLines);
+                    lines.add(button.cutLabel);
+                    return lines;
+                }
+                if (button.cutLabel != null) {
+                    return Collections.singletonList(button.cutLabel);
+                }
                 if (!button.tipLines.isEmpty()) {
                     return button.tipLines;
                 }
@@ -211,9 +222,11 @@ public final class SccButton {
             SccGui.tab(x, y, width, height, selected, hover);
             int color = !active ? SccGui.GLYPH_OFF : (selected ? SccGui.GLYPH_ON : SccGui.GLYPH);
             if (SccGui.hasGlyph(glyph)) {
+                cutLabel = null;
                 SccGui.glyph(glyph, x, y, width, height, color);
             } else if (font != null) {
-                SccGui.clippedText(font, label, x + 2, y + 3, width - 4, color);
+                TextFit.Fit fit = SccGui.fittedCentered(font, label, x, y + 3, width, color);
+                cutLabel = fit.cut ? fit.full : null;
             }
             return;
         }
@@ -238,45 +251,39 @@ public final class SccButton {
         if (SccIcons.has(icon)) {
             SccIcons.Look look = !active ? SccIcons.Look.DISABLED : dim ? SccIcons.Look.DIM : SccIcons.Look.NORMAL;
             if (font != null && !label.isEmpty() && width >= 40) {
-                drawIconWithLabel(font, look, color);
+                cutLabel = drawIconWithLabel(font, look, color);
             } else {
+                cutLabel = null;
                 SccIcons.draw(icon, x, y, width, height, look);
             }
         } else if (SccGui.hasGlyph(glyph)) {
+            cutLabel = null;
             SccGui.glyph(glyph, x, y, width, height, color);
         } else if (font != null && !label.isEmpty()) {
-            int textWidth = width - 4;
-            SccGui.clippedText(font, label, x + 2, y + (height - 8) / 2, textWidth, color);
+            TextFit.Fit fit = TextFit.single(label, Math.max(0, width - 4), ClientFont.width(font), true);
+            int drawX = x + Math.max(2, (width - fit.width(ClientFont.width(font))) / 2);
+            int drawY = y + (height - fit.height(8)) / 2;
+            ClientFont.draw(font, fit, drawX, drawY, color, false);
+            cutLabel = fit.cut ? fit.full : null;
         }
     }
 
     /** Icon on the left and the centred label on the right, as in the original wide buttons. */
-    private void drawIconWithLabel(FontRenderer font, SccIcons.Look look, int color) {
+    private String drawIconWithLabel(FontRenderer font, SccIcons.Look look, int color) {
         int size = Math.min(height, 16);
         SccIcons.draw(icon, x + 2, y + (height - size) / 2, size, size, look);
         int offset = size + 2;
         int maxWidth = width - 6 - offset;
         if (maxWidth <= 0) {
-            return;
+            return null;
         }
-        int raw = font.getStringWidth(label);
-        float scale = raw <= maxWidth ? 1.0F : Math.max(0.7F, (float) maxWidth / raw);
-        int allowed = (int) (maxWidth / scale);
-        String shown = raw > allowed ? font.trimStringToWidth(label, allowed) : label;
-        if (shown.isEmpty()) {
-            return;
-        }
-        float drawn = font.getStringWidth(shown) * scale;
-        float centerX = x + offset + (width - offset) / 2.0F;
-        org.lwjgl.opengl.GL11.glPushMatrix();
-        try {
-            org.lwjgl.opengl.GL11
-                .glTranslatef(centerX - drawn / 2.0F, y + (height - 8) / 2.0F + 8.0F * (1.0F - scale) / 2.0F, 0.0F);
-            org.lwjgl.opengl.GL11.glScalef(scale, scale, 1.0F);
-            font.drawString(shown, 0, 0, color, true);
-        } finally {
-            org.lwjgl.opengl.GL11.glPopMatrix();
-        }
+        TextFit.Fit fit = TextFit.single(label, maxWidth, ClientFont.width(font), true);
+        int drawn = fit.width(ClientFont.width(font));
+        int centerX = x + offset + (width - offset) / 2;
+        int drawX = centerX - drawn / 2;
+        int drawY = y + (height - fit.height(8)) / 2;
+        ClientFont.draw(font, fit, drawX, drawY, color, true);
+        return fit.cut ? fit.full : null;
     }
 
     private static float pulse() {

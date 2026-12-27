@@ -24,11 +24,11 @@ import io.github.miguelsilvaporto.sccport.parts.ItemFilter;
 import io.github.miguelsilvaporto.sccport.parts.PartsActions;
 import io.github.miguelsilvaporto.sccport.parts.PartsNetwork;
 import io.github.miguelsilvaporto.sccport.parts.TileEntityItemCollector;
-import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
 import io.github.miguelsilvaporto.sccport.terminal.client.StarFx;
+import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
 @SideOnly(Side.CLIENT)
 public class GuiItemCollector extends SccContainerScreen<ItemCollectorMenu> {
@@ -207,44 +207,38 @@ public class GuiItemCollector extends SccContainerScreen<ItemCollectorMenu> {
 
         // Stage: a funnel with the amount collected so far.
         SccGui.glyph("funnel", left + 16, top + ItemCollectorMenu.STAGE_Y + 9, 22, 22, frameRgb());
-        SccGui.clippedText(
-            fontRendererObj,
-            StatCollector.translateToLocalFormatted("scc.gui.collector.collected", TerminalNumbers.grouped(collected)),
+        text().text(
+            StatCollector.translateToLocalFormatted("scc.gui.collector.collected", ClientLanguage.grouped(collected)),
             left + 46,
             top + ItemCollectorMenu.STAGE_Y + 4,
             IMAGE_W - 58,
             SccGui.TEXT);
-        SccGui.clippedText(
-            fontRendererObj,
-            StatCollector.translateToLocalFormatted("scc.gui.collector.range", TerminalNumbers.grouped(range)),
+        text().text(
+            StatCollector.translateToLocalFormatted("scc.gui.collector.range", ClientLanguage.grouped(range)),
             left + 46,
             top + ItemCollectorMenu.STAGE_Y + 16,
             IMAGE_W - 58,
             SccGui.MUTED);
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(
             StatCollector.translateToLocalFormatted("scc.gui.collector.every", Integer.toString(every)),
             left + 46,
             top + ItemCollectorMenu.STAGE_Y + 27,
             IMAGE_W - 58,
             SccGui.MUTED);
 
-        SccGui.clippedText(
-            fontRendererObj,
-            StatCollector.translateToLocalFormatted("scc.gui.collector.range", TerminalNumbers.grouped(range)),
+        text().text(
+            StatCollector.translateToLocalFormatted("scc.gui.collector.range", ClientLanguage.grouped(range)),
             left + 8,
             top + ItemCollectorMenu.RANGE_Y + 3,
             IMAGE_W - 52,
             SccGui.TEXT);
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(
             StatCollector.translateToLocalFormatted("scc.gui.collector.every", Integer.toString(every)),
             left + 8,
             top + ItemCollectorMenu.EVERY_Y + 3,
             IMAGE_W - 52,
             SccGui.TEXT);
-        SccGui.clippedText(
-            fontRendererObj,
+        text().text(
             StatCollector.translateToLocal("scc.gui.collector.filter"),
             left + 8,
             top + ItemCollectorMenu.FILTER_Y + 4,

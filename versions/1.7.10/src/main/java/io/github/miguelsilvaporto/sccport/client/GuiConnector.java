@@ -23,6 +23,7 @@ import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorStatus;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
+import io.github.miguelsilvaporto.sccport.window.client.FittedDraw;
 
 /**
  * Storage Connector window in the look of the original (SccGui colours, frames, buttons, side
@@ -48,8 +49,8 @@ public class GuiConnector extends GuiContainer {
     private static final int STAGE_Y = 18;
     private static final int STAGE_W = IMAGE_W - 14;
     private static final int STAGE_H = 44;
-    private static final int TEXT_X = STAGE_X + 70;
-    private static final int TEXT_W = IMAGE_W - 7 - 6 - 70;
+    private static final int TEXT_X = STAGE_X + 60;
+    private static final int TEXT_W = STAGE_X + STAGE_W - TEXT_X - 2;
     private static final int STAGE_TEXT_Y = STAGE_Y + 6;
     private static final int STAGE_FLOW_Y = STAGE_Y + STAGE_H - 10;
     private static final int STATUS_Y = 99;
@@ -66,6 +67,7 @@ public class GuiConnector extends GuiContainer {
     private SccButton flowButton;
     private SccButton listButton;
     private SccButton hideButton;
+    private FittedDraw fitted;
 
     public GuiConnector(InventoryPlayer inventory, World world, int x, int y, int z, int encodedSide) {
         super(new ContainerConnector(inventory, world, x, y, z, encodedSide));
@@ -90,6 +92,13 @@ public class GuiConnector extends GuiContainer {
         return world == null ? null : ConnectorInfoClient.get(world, blockX, blockY, blockZ, encodedSide);
     }
 
+    protected FittedDraw text() {
+        if (fitted == null || fitted.font() != fontRendererObj) {
+            fitted = new FittedDraw(fontRendererObj);
+        }
+        return fitted;
+    }
+
     public int wantedGuiScale() {
         return SccGuiScale.wanted(0, IMAGE_W, IMAGE_H);
     }
@@ -101,6 +110,7 @@ public class GuiConnector extends GuiContainer {
             return;
         }
         super.initGui();
+        fitted = new FittedDraw(fontRendererObj);
         buttons.clear();
         int railLeft = guiLeft - 2 - RAIL_W;
         flowButton = new SccButton("flow", () -> cycleFlow()).bounds(railLeft + 3, guiTop + 3, 16, 16);
@@ -411,10 +421,10 @@ public class GuiConnector extends GuiContainer {
     }
 
     private void drawStageLabels(ConnectorState state) {
-        SccGui.fitted(fontRendererObj, tankText(), TEXT_X, STAGE_TEXT_Y, TEXT_W, SccGui.STAGE_HINT);
-        SccGui.fitted(fontRendererObj, lockText(), TEXT_X, STAGE_TEXT_Y + 12, TEXT_W, SccGui.STAGE_HINT);
+        text().text(tankText(), TEXT_X, STAGE_TEXT_Y, TEXT_W, SccGui.STAGE_HINT);
+        text().text(lockText(), TEXT_X, STAGE_TEXT_Y + 12, TEXT_W, SccGui.STAGE_HINT);
         String flow = flowLabel(state == null ? ConnectorState.Flow.BOTH : state.flow());
-        SccGui.fitted(fontRendererObj, flow, TEXT_X, STAGE_FLOW_Y, TEXT_W, SccGui.STAGE_HINT);
+        text().text(flow, TEXT_X, STAGE_FLOW_Y, TEXT_W, SccGui.STAGE_HINT);
     }
 
     private static String blockName(String key) {
@@ -490,7 +500,7 @@ public class GuiConnector extends GuiContainer {
                 break;
         }
         String text = reasonKey == null ? touches : touches + " - " + tr(reasonKey);
-        SccGui.clipped(fontRendererObj, text, 8, STATUS_Y, IMAGE_W - 16, color);
+        text().text(text, 8, STATUS_Y, IMAGE_W - 16, color);
     }
 
     @Override
@@ -563,7 +573,7 @@ public class GuiConnector extends GuiContainer {
             int fieldX = left + 48;
             int fieldY = top + 115;
             if (text.isEmpty() && !pattern.isFocused()) {
-                fontRendererObj.drawString(tr("scc.gui.connector.filter.pattern"), fieldX, fieldY, SccGui.HINT_TEXT);
+                text().text(tr("scc.gui.connector.filter.pattern"), fieldX, fieldY, 116, SccGui.HINT_TEXT);
             } else {
                 String shown = text;
                 while (fontRendererObj.getStringWidth(shown) > 116 && !shown.isEmpty()) {
@@ -572,7 +582,7 @@ public class GuiConnector extends GuiContainer {
                 if (pattern.isFocused() && System.currentTimeMillis() / 500L % 2L == 0L) {
                     shown = shown + "_";
                 }
-                fontRendererObj.drawString(shown, fieldX, fieldY, SccGui.LIGHT_TEXT);
+                text().text(shown, fieldX, fieldY, 116, SccGui.LIGHT_TEXT);
             }
         }
     }
@@ -582,28 +592,36 @@ public class GuiConnector extends GuiContainer {
         ConnectorRef ref = connector();
         ConnectorState state = ref == null ? null : ref.state();
         ConnectorInfoClient.Info info = info();
-        fontRendererObj.drawString(tr("scc.gui.connector.title"), 8, 4, SccGui.ACCENT);
+        int titleMax = IMAGE_W - 16;
+        text().text(tr("scc.gui.connector.title"), 8, 4, titleMax, SccGui.ACCENT);
         drawStageLabels(state);
 
         if (state != null) {
             int priority = state.priority();
-            fontRendererObj.drawString(
+            text().text(
                 tr("scc.gui.connector.priority", Integer.valueOf(priority)),
                 8,
                 69,
+                PRIORITY_X - 8 - 2,
                 priority == 0 ? SccGui.MUTED : SccGui.ACCENT);
             boolean own = state.hasOwnExtractPriority();
             String take = own ? tr("scc.gui.connector.priority.out", Integer.valueOf(state.extractPriority()))
                 : tr("scc.gui.connector.priority.out.same");
-            fontRendererObj.drawString(take, 8, 85, own ? SccGui.ACCENT : SccGui.MUTED);
+            text().text(take, 8, 85, PRIORITY_X - 8 - 2, own ? SccGui.ACCENT : SccGui.MUTED);
         }
         drawStatusLine(info);
-        fontRendererObj.drawString(tr("scc.gui.connector.filter"), 8, 114, SccGui.TEXT);
+        text().text(tr("scc.gui.connector.filter"), 8, 114, 34, SccGui.TEXT);
     }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        text().reset();
         super.drawScreen(mouseX, mouseY, partialTicks);
+        String cut = text().cutTooltipAt(mouseX, mouseY);
+        if (cut != null) {
+            showTooltip(java.util.Collections.singletonList("\u00a7f" + cut), mouseX, mouseY);
+            return;
+        }
         drawTooltips(mouseX, mouseY);
     }
 

@@ -228,16 +228,14 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         int tier = StellarGear.tier(tool);
         int color = 0xFF000000 | StellarGear.tierColor(tier);
         int y = guiTop + 23;
-        SccGui.clippedText(
-            font,
+        text().text(
             ForgeText.trf("scc.gear.anvil.tier", "Tier: %s", StellarGear.tierName(tier)),
             left,
             y,
             right - left,
             color);
         y += 11;
-        SccGui.clippedText(
-            font,
+        text().text(
             ForgeText.trf(
                 "scc.gear.anvil.energy",
                 "Energy %s / %s FE",
@@ -249,16 +247,14 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
             SccGui.TEXT);
         y += 11;
         int installed = GearModules.usedSlots(tool);
-        SccGui.clippedText(
-            font,
+        text().text(
             ForgeText.trf("scc.gear.anvil.module.title", "Modules %s / %s", installed, GearModules.slots(tool)),
             left,
             y,
             right - left,
             SccGui.MUTED);
         y += 10;
-        SccGui.clippedText(
-            font,
+        text().text(
             ForgeText.trf(
                 "scc.gear.anvil.module.load",
                 "Core load %s / %s",
@@ -279,8 +275,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
             if (row % 2 == 0) {
                 SccGui.rect(left - 2, rowY - 2, right + 2, rowY + 10, SccGui.ROW_ALT);
             }
-            SccGui.clippedText(
-                font,
+            text().text(
                 module.title() + " " + StellarModule.roman(entry.count),
                 left,
                 rowY,
@@ -289,8 +284,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
             row++;
         }
         if (row == 0) {
-            SccGui.clippedText(
-                font,
+            text().text(
                 ForgeText.tr("scc.gear.anvil.module.none", "No modules installed"),
                 left,
                 moduleRowY(0),
@@ -312,9 +306,8 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
                     break;
                 }
             }
-            int textWidth = resonanceWidth - buttonWidth - 12;
-            SccGui.clippedText(
-                font,
+            int textWidth = Math.max(60, resonanceWidth - buttonWidth - 10);
+            text().text(
                 ForgeText.trf(
                     "scc.gear.anvil.resonance",
                     "Resonance %s / %s",
@@ -324,8 +317,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
                 resonanceTop + 3,
                 Math.max(20, textWidth),
                 0xFFD4A6FF);
-            SccGui.clippedText(
-                font,
+            text().text(
                 ForgeText.trf(
                     "scc.gear.anvil.resonance.damage",
                     "Attack damage %s",
@@ -355,7 +347,7 @@ public class GuiStarAnvil extends SccContainerScreen<ContainerStarAnvil> {
         String status = status(tool, addon);
         if (!status.isEmpty()) {
             int statusColor = AnvilLogic.canUpgrade(tool, addon) ? SccGui.GOOD : SccGui.MUTED;
-            font.drawSplitString(status, guiLeft + 6, guiTop + 116, 42, statusColor);
+            text().text(status, guiLeft + 8, guiTop + 148, xSize - 16, statusColor);
         }
     }
 

@@ -165,13 +165,12 @@ public class GuiStarForge extends SccContainerScreen<ContainerStarForge> {
     }
 
     private void drawStatus() {
-        FontRenderer font = fontRendererObj;
-        if (font == null) {
+        if (fontRendererObj == null) {
             return;
         }
         String status = tile == null ? "idle" : tile.status();
         String text = ForgeText.tr("scc.gui.forge.state." + status, status);
-        SccGui.clippedText(font, text, guiLeft + 8, guiTop + 86, xSize - 16, statusColor(status));
+        text().text(text, guiLeft + 8, guiTop + 86, xSize - 16, statusColor(status));
     }
 
     private static int statusColor(String status) {
