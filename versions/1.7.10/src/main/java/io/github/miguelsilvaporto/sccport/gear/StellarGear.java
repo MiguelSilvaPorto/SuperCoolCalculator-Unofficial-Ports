@@ -582,11 +582,8 @@ public final class StellarGear {
         GearLink.Link link = GearLink.link(stack);
         if (link != null) {
             lines.add(
-                EnumChatFormatting.DARK_AQUA + StatCollector.translateToLocalFormatted(
-                    "scc.gear.tip.linked",
-                    link.x,
-                    link.y,
-                    link.z));
+                EnumChatFormatting.DARK_AQUA
+                    + StatCollector.translateToLocalFormatted("scc.gear.tip.linked", link.x, link.y, link.z));
         }
         String design = GearDesign.design(stack);
         if (design != null) {

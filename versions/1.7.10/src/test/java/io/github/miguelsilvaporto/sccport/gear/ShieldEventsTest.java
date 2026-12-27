@@ -10,7 +10,6 @@ import java.util.List;
 
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.EnumRarity;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -52,7 +51,10 @@ class ShieldEventsTest {
         item.getSubItems(item, null, stacks);
         assertEquals(12, stacks.size());
         for (int tier = 0; tier <= StellarGear.MAX_TIER; tier++) {
-            assertEquals(tier, stacks.get(tier * 2).getItemDamage());
+            assertEquals(
+                tier,
+                stacks.get(tier * 2)
+                    .getItemDamage());
             assertEquals(0, StellarGear.energy(stacks.get(tier * 2)));
             assertEquals(StellarGear.CAPACITY[tier], StellarGear.energy(stacks.get(tier * 2 + 1)));
         }
@@ -61,9 +63,18 @@ class ShieldEventsTest {
 
     @Test
     void shieldHasSixEffectsFromStarMirrorToNovaFlash() {
-        assertEquals(6, GearEffect.of(GearEffect.Kind.SHIELD).size());
-        assertEquals(GearEffect.STAR_MIRROR, GearEffect.of(GearEffect.Kind.SHIELD).get(0));
-        assertEquals(GearEffect.NOVA_FLASH, GearEffect.of(GearEffect.Kind.SHIELD).get(5));
+        assertEquals(
+            6,
+            GearEffect.of(GearEffect.Kind.SHIELD)
+                .size());
+        assertEquals(
+            GearEffect.STAR_MIRROR,
+            GearEffect.of(GearEffect.Kind.SHIELD)
+                .get(0));
+        assertEquals(
+            GearEffect.NOVA_FLASH,
+            GearEffect.of(GearEffect.Kind.SHIELD)
+                .get(5));
         ItemStack stack = shield(5);
         for (GearEffect effect : GearEffect.of(GearEffect.Kind.SHIELD)) {
             assertTrue(StellarGear.active(stack, effect), effect.id);

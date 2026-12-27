@@ -47,8 +47,7 @@ public final class GearScreens {
         }
         if (where < INVENTORY_BASE) {
             int slot = where - ARMOR_BASE;
-            return slot >= 0 && slot < player.inventory.armorInventory.length
-                ? player.inventory.armorInventory[slot]
+            return slot >= 0 && slot < player.inventory.armorInventory.length ? player.inventory.armorInventory[slot]
                 : null;
         }
         int slot = where - INVENTORY_BASE;

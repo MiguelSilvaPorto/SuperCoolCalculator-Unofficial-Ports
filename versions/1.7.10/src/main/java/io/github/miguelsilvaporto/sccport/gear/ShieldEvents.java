@@ -95,8 +95,11 @@ public class ShieldEvents {
             return;
         }
         ItemStack shield = raised(player);
-        if (shield == null || event.ammount <= 0.0F || source.canHarmInCreative() || source == DamageSource.outOfWorld
-            || source.isUnblockable() || event.isCanceled()) {
+        if (shield == null || event.ammount <= 0.0F
+            || source.canHarmInCreative()
+            || source == DamageSource.outOfWorld
+            || source.isUnblockable()
+            || event.isCanceled()) {
             return;
         }
         if (projectile != null) {
@@ -121,13 +124,11 @@ public class ShieldEvents {
             Entity attacker = source.getEntity();
             if (attacker instanceof EntityLivingBase && source.getSourceOfDamage() == attacker) {
                 EntityLivingBase living = (EntityLivingBase) attacker;
-                if (emberApplies(
-                    StellarGear.active(shield, GearEffect.EMBER_RIM),
-                    living.isImmuneToFire()) && StellarGear.use(shield, FE_EMBER_RIM, player)) {
+                if (emberApplies(StellarGear.active(shield, GearEffect.EMBER_RIM), living.isImmuneToFire())
+                    && StellarGear.use(shield, FE_EMBER_RIM, player)) {
                     living.setFire(3);
                 }
-                if (StellarGear.active(shield, GearEffect.PLASMA_PUSH)
-                    && StellarGear.use(shield, FE_PUSH, player)) {
+                if (StellarGear.active(shield, GearEffect.PLASMA_PUSH) && StellarGear.use(shield, FE_PUSH, player)) {
                     double dx = attacker.posX - player.posX;
                     double dz = attacker.posZ - player.posZ;
                     living.knockBack(player, 1.2F, -dx, -dz);
@@ -171,7 +172,8 @@ public class ShieldEvents {
                 projectile.motionX * projectile.motionX + projectile.motionY * projectile.motionY
                     + projectile.motionZ * projectile.motionZ));
         Entity owner = ExoEvents.projectileOwner(projectile);
-        if (owner instanceof EntityLivingBase && owner != player && owner.isEntityAlive()
+        if (owner instanceof EntityLivingBase && owner != player
+            && owner.isEntityAlive()
             && owner.worldObj == player.worldObj
             && StellarGear.active(shield, GearEffect.HOMING_MIRROR)
             && owner.getDistanceSqToEntity(player) < HOMING_RANGE * HOMING_RANGE) {
@@ -243,19 +245,14 @@ public class ShieldEvents {
             return;
         }
         NOVA_READY.put(player.getUniqueID(), Long.valueOf(now + NOVA_COOLDOWN));
-        AxisAlignedBB area = player.boundingBox
-            .expand(NOVA_RANGE, NOVA_RANGE, NOVA_RANGE);
+        AxisAlignedBB area = player.boundingBox.expand(NOVA_RANGE, NOVA_RANGE, NOVA_RANGE);
         List<?> entities = world.getEntitiesWithinAABB(EntityLivingBase.class, area);
         for (Object object : entities) {
             if (!(object instanceof EntityLivingBase)) {
                 continue;
             }
             EntityLivingBase living = (EntityLivingBase) object;
-            boolean front = inFront(
-                look.xCoord,
-                look.zCoord,
-                living.posX - player.posX,
-                living.posZ - player.posZ);
+            boolean front = inFront(look.xCoord, look.zCoord, living.posX - player.posX, living.posZ - player.posZ);
             if (!novaApplies(
                 living instanceof IMob,
                 living.isEntityAlive(),

@@ -31,9 +31,8 @@ public final class WaterWalk {
 
     private WaterWalk() {}
 
-    public static Step step(boolean moduleActive, boolean sneaking, boolean flying, boolean riding,
-        boolean eyeInWater, boolean belowWater, boolean aboveWater, double motionY, double posY,
-        double surfaceTop) {
+    public static Step step(boolean moduleActive, boolean sneaking, boolean flying, boolean riding, boolean eyeInWater,
+        boolean belowWater, boolean aboveWater, double motionY, double posY, double surfaceTop) {
         boolean standing = false;
         boolean snap = false;
         boolean clearFall = false;

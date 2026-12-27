@@ -73,9 +73,18 @@ public class StellarBladeItem extends ItemSword implements StellarGearItem {
     public boolean hitEntity(ItemStack stack, EntityLivingBase target, EntityLivingBase attacker) {
         if (attacker != null && !attacker.worldObj.isRemote) {
             EntityPlayer player = attacker instanceof EntityPlayer ? (EntityPlayer) attacker : null;
-            if (StellarGear.energy(stack) > 0 && !StellarGear.use(stack, StellarGear.FE_HIT, player)) {
-                StellarGear.setEnergy(stack, 0);
-            }
+            spendHit(stack, player);
+        }
+        return true;
+    }
+
+    /** One blade hit costs 100 FE; a failed payment leaves the blade empty. */
+    static boolean spendHit(ItemStack stack, EntityPlayer player) {
+        if (StellarGear.energy(stack) <= 0) {
+            return false;
+        }
+        if (!StellarGear.use(stack, StellarGear.FE_HIT, player)) {
+            StellarGear.setEnergy(stack, 0);
         }
         return true;
     }

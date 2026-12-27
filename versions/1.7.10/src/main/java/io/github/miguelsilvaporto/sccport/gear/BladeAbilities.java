@@ -21,11 +21,8 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentTranslation;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
-import net.minecraftforge.common.ForgeHooks;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -152,7 +149,8 @@ public final class BladeAbilities {
     }
 
     public static boolean flashReady(EntityPlayer player, ItemStack stack) {
-        return player != null && stack != null && StellarGear.active(stack, GearEffect.SUN_FLASH)
+        return player != null && stack != null
+            && StellarGear.active(stack, GearEffect.SUN_FLASH)
             && (player.capabilities.isCreativeMode || StellarGear.hasEnergy(stack, StellarGear.FE_FLASH))
             && ready(player.getUniqueID(), FLASH, now(player));
     }
@@ -292,10 +290,8 @@ public final class BladeAbilities {
         world.spawnParticle("hugeexplosion", flashAt.xCoord, flashAt.yCoord, flashAt.zCoord, 0.0D, 0.0D, 0.0D);
         for (int i = 0; i < 40; i++) {
             double distance = 1.0D + world.rand.nextDouble() * (FLASH_RANGE - 1.0D);
-            Vec3 scatter = Vec3.createVectorHelper(
-                world.rand.nextGaussian(),
-                world.rand.nextGaussian(),
-                world.rand.nextGaussian());
+            Vec3 scatter = Vec3
+                .createVectorHelper(world.rand.nextGaussian(), world.rand.nextGaussian(), world.rand.nextGaussian());
             scatter.normalize();
             double factor = 0.35D * distance / FLASH_RANGE;
             Vec3 point = eye.addVector(
@@ -310,7 +306,11 @@ public final class BladeAbilities {
     }
 
     public static float sickleDamage(ItemStack blade) {
-        int sharpness = GearModules.level(blade, StellarModule.SHARPNESS);
+        return sickleDamage(blade, null);
+    }
+
+    public static float sickleDamage(ItemStack blade, EntityPlayer player) {
+        int sharpness = GearModules.level(blade, StellarModule.SHARPNESS, player);
         return (StellarGear.bladeDamage(blade) + sharpness * 2.5F) * (float) SICKLE_DAMAGE_FACTOR;
     }
 
@@ -325,7 +325,7 @@ public final class BladeAbilities {
             return false;
         }
         StellarGear.use(stack, StellarGear.FE_SICKLE, player);
-        PlasmaSickleEntity sickle = new PlasmaSickleEntity(player.worldObj, player, sickleDamage(stack), hit);
+        PlasmaSickleEntity sickle = new PlasmaSickleEntity(player.worldObj, player, sickleDamage(stack, player), hit);
         player.worldObj.spawnEntityInWorld(sickle);
         player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ, "random.successful_hit", 1.0F, 0.6F);
         player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 0.5F, 2.0F);
@@ -349,8 +349,7 @@ public final class BladeAbilities {
     }
 
     public static boolean gravity(EntityPlayer player, ItemStack stack, EntityLivingBase target) {
-        if (player == null || stack == null || target == null || player.worldObj == null
-            || player.worldObj.isRemote) {
+        if (player == null || stack == null || target == null || player.worldObj == null || player.worldObj.isRemote) {
             return false;
         }
         if (!StellarGear.active(stack, GearEffect.GRAVITY)) {
@@ -361,8 +360,7 @@ public final class BladeAbilities {
         }
         StellarGear.use(stack, StellarGear.FE_GRAVITY, player);
         World world = player.worldObj;
-        AxisAlignedBB area = target.boundingBox
-            .expand(GRAVITY_RANGE, GRAVITY_RANGE, GRAVITY_RANGE);
+        AxisAlignedBB area = target.boundingBox.expand(GRAVITY_RANGE, GRAVITY_RANGE, GRAVITY_RANGE);
         List<?> entities = world.getEntitiesWithinAABB(EntityLivingBase.class, area);
         for (Object object : entities) {
             if (!(object instanceof EntityLivingBase)) {

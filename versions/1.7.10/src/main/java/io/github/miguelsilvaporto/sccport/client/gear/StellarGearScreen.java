@@ -7,7 +7,6 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
 import org.lwjgl.opengl.GL11;
@@ -102,12 +101,8 @@ public final class StellarGearScreen extends GuiScreen {
         relayout();
         SccGui.panel(left, top, panelW, panelH, SccGui.BG);
         SccGui.header(left + 1, top + 1, panelW - 2, 14);
-        fontRendererObj.drawString(
-            StatCollector.translateToLocal("scc.gear.ui.title"),
-            left + 6,
-            top + 4,
-            SccGui.ACCENT,
-            false);
+        fontRendererObj
+            .drawString(StatCollector.translateToLocal("scc.gear.ui.title"), left + 6, top + 4, SccGui.ACCENT, false);
         RenderHelper.enableGUIStandardItemLighting();
         itemRender.renderItemIntoGUI(fontRendererObj, mc.getTextureManager(), stack, left + 8, top + 19);
         RenderHelper.disableStandardItemLighting();
@@ -128,12 +123,8 @@ public final class StellarGearScreen extends GuiScreen {
         int fill = (int) Math.round(barW * Math.max(0.0D, Math.min(1.0D, fraction)));
         SccGui.rect(barX, barY, barX + fill, barY + 5, 0xFF000000 | StellarGear.tierColor(tier));
         String energy = StellarGear.fe(StellarGear.energy(stack)) + " FE";
-        fontRendererObj.drawString(
-            energy,
-            barX + barW - fontRendererObj.getStringWidth(energy),
-            barY - 10,
-            SccGui.MUTED,
-            false);
+        fontRendererObj
+            .drawString(energy, barX + barW - fontRendererObj.getStringWidth(energy), barY - 10, SccGui.MUTED, false);
         GL11.glPushMatrix();
         GL11.glTranslatef(left, top, 0.0F);
         panel.render(fontRendererObj, mouseX - left, mouseY - top);

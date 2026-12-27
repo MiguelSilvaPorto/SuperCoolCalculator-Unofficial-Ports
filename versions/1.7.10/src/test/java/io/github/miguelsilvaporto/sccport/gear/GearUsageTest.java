@@ -27,8 +27,9 @@ class GearUsageTest {
     private static List<Path> sourceFiles() throws IOException {
         assertTrue(Files.isDirectory(SOURCE_ROOT), "source root exists: " + SOURCE_ROOT.toAbsolutePath());
         try (Stream<Path> stream = Files.walk(SOURCE_ROOT)) {
-            return stream.filter(path -> path.toString()
-                .endsWith(".java"))
+            return stream.filter(
+                path -> path.toString()
+                    .endsWith(".java"))
                 .collect(Collectors.toList());
         }
     }
@@ -75,7 +76,8 @@ class GearUsageTest {
         return out.toString();
     }
 
-    private static List<String> unusedNames(String enumName, String declarationFile, String[] names) throws IOException {
+    private static List<String> unusedNames(String enumName, String declarationFile, String[] names)
+        throws IOException {
         List<String> combined = new ArrayList<String>();
         for (Path file : sourceFiles()) {
             if (file.getFileName()
@@ -88,7 +90,8 @@ class GearUsageTest {
         String all = combined.toString();
         List<String> unused = new ArrayList<String>();
         for (String name : names) {
-            Pattern pattern = Pattern.compile("\\b" + Pattern.quote(enumName) + "\\s*\\.\\s*" + Pattern.quote(name) + "\\b");
+            Pattern pattern = Pattern
+                .compile("\\b" + Pattern.quote(enumName) + "\\s*\\.\\s*" + Pattern.quote(name) + "\\b");
             if (!pattern.matcher(all)
                 .find()) {
                 unused.add(name);

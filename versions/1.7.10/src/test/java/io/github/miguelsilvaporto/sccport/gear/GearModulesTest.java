@@ -152,6 +152,17 @@ class GearModulesTest {
     }
 
     @Test
+    void creativeLevelBypassesEmptyGearEnergy() {
+        ItemStack stack = drill(2);
+        assertTrue(GearModules.install(stack, StellarModule.EFFICIENCY));
+        StellarGear.setEnergy(stack, 0);
+        assertEquals(0, GearModules.level(stack, StellarModule.EFFICIENCY));
+        assertEquals(1, GearModules.level(stack, StellarModule.EFFICIENCY, true));
+        assertTrue(GearModules.toggle(stack, StellarModule.EFFICIENCY));
+        assertEquals(0, GearModules.level(stack, StellarModule.EFFICIENCY, true));
+    }
+
+    @Test
     void designTableAndApplyClearAreValidated() {
         ItemStack stack = drill(2);
         assertNull(GearDesign.design(stack));

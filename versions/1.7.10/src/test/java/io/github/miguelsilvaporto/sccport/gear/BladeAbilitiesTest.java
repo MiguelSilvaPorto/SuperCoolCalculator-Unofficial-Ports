@@ -76,6 +76,20 @@ class BladeAbilitiesTest {
     }
 
     @Test
+    void bladeHitSpendsHundredFeAndZeroesWhenItCannotPay() {
+        ItemStack stack = new ItemStack(new StellarBladeItem(), 1, 0);
+        StellarGear.setTier(stack, 0);
+        StellarGear.setEnergy(stack, 150);
+        assertTrue(StellarBladeItem.spendHit(stack, null));
+        assertEquals(50, StellarGear.energy(stack));
+        assertTrue(StellarBladeItem.spendHit(stack, null));
+        assertEquals(0, StellarGear.energy(stack));
+        assertFalse(StellarBladeItem.spendHit(stack, null));
+        assertEquals(0, StellarGear.energy(stack));
+        assertEquals(100, StellarGear.FE_HIT);
+    }
+
+    @Test
     void sickleDamageIncludesSharpnessAndBounceBonus() {
         StellarBladeItem blade = new StellarBladeItem();
         ItemStack stack = new ItemStack(blade, 1, 5);

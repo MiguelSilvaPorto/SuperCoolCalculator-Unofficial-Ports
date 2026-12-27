@@ -225,11 +225,10 @@ public class PlasmaSickleEntity extends Entity {
         int steps = Math.max(4, (int) (from.distanceTo(to) / 0.3D));
         for (int i = 0; i <= steps; i++) {
             double t = (double) i / (double) steps;
-            Vec3 point = Vec3
-                .createVectorHelper(
-                    from.xCoord + (to.xCoord - from.xCoord) * t,
-                    from.yCoord + (to.yCoord - from.yCoord) * t,
-                    from.zCoord + (to.zCoord - from.zCoord) * t);
+            Vec3 point = Vec3.createVectorHelper(
+                from.xCoord + (to.xCoord - from.xCoord) * t,
+                from.yCoord + (to.yCoord - from.yCoord) * t,
+                from.zCoord + (to.zCoord - from.zCoord) * t);
             worldObj.spawnParticle("portal", point.xCoord, point.yCoord, point.zCoord, 0.0D, 0.0D, 0.0D);
         }
     }
@@ -253,8 +252,7 @@ public class PlasmaSickleEntity extends Entity {
     }
 
     private void trail(Vec3 at, Vec3 velocity) {
-        Vec3 dir = velocity.lengthVector() < 0.001D ? Vec3.createVectorHelper(0.0D, 0.0D, 1.0D)
-            : velocity.normalize();
+        Vec3 dir = velocity.lengthVector() < 0.001D ? Vec3.createVectorHelper(0.0D, 0.0D, 1.0D) : velocity.normalize();
         Vec3 side = Vec3.createVectorHelper(-dir.zCoord, 0.0D, dir.xCoord);
         if (side.lengthVector() < 0.001D) {
             side = Vec3.createVectorHelper(1.0D, 0.0D, 0.0D);

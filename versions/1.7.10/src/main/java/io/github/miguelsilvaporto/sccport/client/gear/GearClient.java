@@ -61,7 +61,8 @@ public final class GearClient {
             return;
         }
         Minecraft minecraft = Minecraft.getMinecraft();
-        if (minecraft == null || minecraft.thePlayer == null || minecraft.theWorld == null
+        if (minecraft == null || minecraft.thePlayer == null
+            || minecraft.theWorld == null
             || minecraft.currentScreen != null) {
             attackWasDown = false;
             return;
@@ -72,7 +73,8 @@ public final class GearClient {
             boolean air = hit == null || hit.typeOfHit == MovingObjectPosition.MovingObjectType.MISS;
             EntityPlayer player = minecraft.thePlayer;
             ItemStack stack = player.getCurrentEquippedItem();
-            if (air && stack != null && stack.getItem() instanceof StellarBladeItem
+            if (air && stack != null
+                && stack.getItem() instanceof StellarBladeItem
                 && StellarGear.active(stack, GearEffect.PLASMA_ARC)
                 && StellarGear.energy(stack) >= StellarGear.FE_SICKLE) {
                 GearNetwork.sendSwing();

@@ -5,7 +5,6 @@ import java.util.List;
 
 import net.minecraft.block.BlockOre;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.player.EntityPlayer;
@@ -150,7 +149,7 @@ public class GearEvents {
         }
         try {
             // Trash Filter (module) discards known junk after the block's own drops.
-            if (GearModules.level(stack, StellarModule.TRASH_FILTER) > 0) {
+            if (GearModules.level(stack, StellarModule.TRASH_FILTER, player) > 0) {
                 for (int i = event.drops.size() - 1; i >= 0; i--) {
                     ItemStack drop = event.drops.get(i);
                     if (drop != null && isTrash(drop)) {
@@ -297,7 +296,7 @@ public class GearEvents {
                 effective = ForgeHooks.isToolEffective(stack, event.block, event.metadata)
                     || (StellarGear.hasOmni(stack) && event.block.getHarvestTool(event.metadata) != null);
             }
-            int level = GearModules.level(stack, StellarModule.EFFICIENCY);
+            int level = GearModules.level(stack, StellarModule.EFFICIENCY, player);
             if (level > 0 && effective) {
                 speed += level * level + 1;
             }
@@ -345,8 +344,7 @@ public class GearEvents {
                 return;
             }
             if (!player.worldObj.isRemote && StellarGear.energy(stack) > 0) {
-                if (event.target instanceof EntityLivingBase
-                    && BladeAbilities.isFoe(player, event.target)) {
+                if (event.target instanceof EntityLivingBase && BladeAbilities.isFoe(player, event.target)) {
                     BladeAbilities.gravity(player, stack, (EntityLivingBase) event.target);
                 }
                 BladeAbilities.sickle(player, stack, event.target);

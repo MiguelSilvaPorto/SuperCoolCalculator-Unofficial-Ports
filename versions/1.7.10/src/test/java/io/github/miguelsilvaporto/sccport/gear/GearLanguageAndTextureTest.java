@@ -102,11 +102,11 @@ class GearLanguageAndTextureTest {
             "scc.gear.ui.depth.tip", "scc.gear.ui.depth.title", "scc.gear.ui.drops.tip", "scc.gear.ui.unlink",
             "scc.gear.ui.unlink.tip", "scc.gear.ui.linked", "scc.gear.ui.linked.tip", "scc.gear.ui.from",
             "scc.gear.ui.locked", "scc.gear.ui.click.next", "scc.gear.ui.bow.flight", "scc.gear.ui.bow.flight.tip",
-            "scc.gear.ui.bow.straight", "scc.gear.ui.bow.arc", "scc.gear.ui.bow.targets",
-            "scc.gear.ui.bow.targets.0", "scc.gear.ui.bow.targets.1", "scc.gear.ui.bow.targets.2",
-            "scc.gear.ui.bow.targets.3", "scc.gear.ui.bow.targets.tip", "scc.gear.ui.silk", "scc.gear.ui.fortune",
-            "scc.gear.msg.cooldown", "scc.gear.msg.linked", "scc.gear.msg.nochronon", "scc.gear.msg.nopower",
-            "scc.gear.msg.timestop", "scc.gear.msg.toggled", "scc.gear.tip.linked" };
+            "scc.gear.ui.bow.straight", "scc.gear.ui.bow.arc", "scc.gear.ui.bow.targets", "scc.gear.ui.bow.targets.0",
+            "scc.gear.ui.bow.targets.1", "scc.gear.ui.bow.targets.2", "scc.gear.ui.bow.targets.3",
+            "scc.gear.ui.bow.targets.tip", "scc.gear.ui.silk", "scc.gear.ui.fortune", "scc.gear.msg.cooldown",
+            "scc.gear.msg.linked", "scc.gear.msg.nochronon", "scc.gear.msg.nopower", "scc.gear.msg.timestop",
+            "scc.gear.msg.toggled", "scc.gear.tip.linked" };
         for (String key : fixed) {
             keys.add(key);
         }

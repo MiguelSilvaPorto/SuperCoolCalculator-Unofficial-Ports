@@ -124,8 +124,8 @@ class GearSettingsTest {
         assertTrue(bowActions.contains(StellarGear.ACT_BOW_TARGETS));
         assertTrue(bowActions.contains(StellarGear.ACT_UNLINK));
 
-        GearEffect.Kind[] exoKinds = { GearEffect.Kind.EXO_HELMET, GearEffect.Kind.EXO_CHEST,
-            GearEffect.Kind.EXO_LEGS, GearEffect.Kind.EXO_BOOTS };
+        GearEffect.Kind[] exoKinds = { GearEffect.Kind.EXO_HELMET, GearEffect.Kind.EXO_CHEST, GearEffect.Kind.EXO_LEGS,
+            GearEffect.Kind.EXO_BOOTS };
         int[] firstOrdinal = { GearEffect.NIGHT_VISION.ordinal(), GearEffect.PLASMA_SHIELD.ordinal(),
             GearEffect.CORE_HEAT.ordinal(), GearEffect.GRAVITY_BOOTS.ordinal() };
         for (int i = 0; i < exoKinds.length; i++) {
@@ -148,9 +148,7 @@ class GearSettingsTest {
         GearLink.setLink(shield, 0, 1, 2, 3);
         Set<Integer> shieldActions = actions(panel, shield);
         for (GearEffect effect : GearEffect.of(GearEffect.Kind.SHIELD)) {
-            assertTrue(
-                shieldActions.contains(Integer.valueOf(effect.ordinal())),
-                "shield toggle " + effect.id);
+            assertTrue(shieldActions.contains(Integer.valueOf(effect.ordinal())), "shield toggle " + effect.id);
         }
         assertTrue(shieldActions.contains(StellarGear.ACT_UNLINK));
     }
@@ -166,7 +164,10 @@ class GearSettingsTest {
         });
         assertFalse(panel.linked());
         List<GearPanel.Row> rows = panel.rows();
-        assertEquals(GearEffect.of(GearEffect.Kind.DRILL).size(), rows.size());
+        assertEquals(
+            GearEffect.of(GearEffect.Kind.DRILL)
+                .size(),
+            rows.size());
         for (GearPanel.Row row : rows) {
             int tier = row.effect.tier;
             assertEquals(tier <= 1, row.unlocked, row.effect.id);
@@ -184,7 +185,11 @@ class GearSettingsTest {
         assertTrue(panel.linked());
         assertEquals(new GearLink.Link(4, 10, 64, -3), panel.link());
         assertNotNull(panel.button(StellarGear.ACT_UNLINK));
-        assertEquals(GearEffect.of(GearEffect.Kind.DRILL).size() + 1, panel.rows().size());
+        assertEquals(
+            GearEffect.of(GearEffect.Kind.DRILL)
+                .size() + 1,
+            panel.rows()
+                .size());
     }
 
     @Test

@@ -106,12 +106,16 @@ class GearItemsTest {
         StellarGear.setTier(stack, 0);
         StellarGear.setEnergy(stack, 0);
         assertFalse(StellarBowItem.plasma(stack));
+        assertFalse(StellarBowItem.isDrawChime(stack, 20));
         assertEquals(20, StellarBowItem.drawTicks(stack));
         StellarGear.setEnergy(stack, 99);
         assertFalse(StellarBowItem.plasma(stack));
         StellarGear.setEnergy(stack, 100);
         assertTrue(StellarBowItem.plasma(stack));
         assertEquals(16, StellarBowItem.drawTicks(stack));
+        assertTrue(StellarBowItem.isDrawChime(stack, 16));
+        assertFalse(StellarBowItem.isDrawChime(stack, 15));
+        assertFalse(StellarBowItem.isDrawChime(stack, 17));
         assertEquals(1.0F, StellarBowItem.power(stack, 16), 1.0E-6F);
         assertEquals(1.0F, StellarBowItem.power(stack, 40), 1.0E-6F);
         assertEquals(0.4166667F, StellarBowItem.power(stack, 8), 1.0E-5F);

@@ -279,10 +279,12 @@ public class ExoEvents {
         }
         ItemStack chest = worn(player, GearEffect.Kind.EXO_CHEST);
         boolean creative = player.capabilities.isCreativeMode;
-        boolean can = !creative && chest != null && !StellarGear.wingsElytra(chest) && ExoFlight.canFly(
-            GearProtection.fullSingularitySet(player.inventory.armorInventory),
-            StellarGear.active(chest, GearEffect.FLIGHT),
-            StellarGear.hasEnergy(chest, StellarGear.FE_FLIGHT));
+        boolean can = !creative && chest != null
+            && !StellarGear.wingsElytra(chest)
+            && ExoFlight.canFly(
+                GearProtection.fullSingularitySet(player.inventory.armorInventory),
+                StellarGear.active(chest, GearEffect.FLIGHT),
+                StellarGear.hasEnergy(chest, StellarGear.FE_FLIGHT));
         boolean allowed = player.capabilities.allowFlying;
         boolean flying = player.capabilities.isFlying;
         boolean ourFlag = flightFlag(player);
@@ -436,7 +438,9 @@ public class ExoEvents {
             return swallow(player, chest, direct);
         }
         Entity causing = source.getEntity();
-        return causing != null && causing != player && isProjectile(causing) && hostileShot(player, causing)
+        return causing != null && causing != player
+            && isProjectile(causing)
+            && hostileShot(player, causing)
             && swallow(player, chest, causing);
     }
 
