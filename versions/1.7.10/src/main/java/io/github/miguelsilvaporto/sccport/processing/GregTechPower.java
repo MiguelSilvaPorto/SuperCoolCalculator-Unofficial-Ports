@@ -51,11 +51,30 @@ public final class GregTechPower {
     private static int readInt(String fieldName, int fallback) {
         try {
             Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, GregTechPower.class.getClassLoader());
-            java.lang.reflect.Field field = api.getField(fieldName);
-            Object value = field.get(null);
-            return value instanceof Number ? ((Number) value).intValue() : fallback;
+            return (int) readRateField(api, fieldName, fallback);
         } catch (Throwable ignored) {
             return fallback;
         }
+    }
+
+    /**
+     * Reads one public static rate field from a GregTech API class; package-visible so tests can
+     * exercise the field parsing with a stand-in class without initializing the real GregTech API.
+     */
+    static long readRateField(Class<?> api, String fieldName, long fallback) {
+        if (api == null || fieldName == null) {
+            return fallback;
+        }
+        try {
+            java.lang.reflect.Field field = api.getField(fieldName);
+            Object value = field.get(null);
+            if (value instanceof Number) {
+                long rate = ((Number) value).longValue();
+                return rate > 0L ? rate : fallback;
+            }
+        } catch (Throwable ignored) {
+            // Missing field or a class that is not loaded yet: keep the pack default.
+        }
+        return fallback;
     }
 }
