@@ -1,0 +1,6 @@
+$e="$([Environment]::GetFolderPath('MyDocuments'))\Projetos\SCC-original-estudo"; $id=[int](Get-Content "$e\processo.txt"); $i=0
+while(($q=Get-Process -Id $id -ErrorAction SilentlyContinue) -and $q.ProcessName -eq 'java'){ Start-Sleep 5; $i+=5; if($i -gt 1800){ 'a rodada anterior nao terminou'; exit 1 } }; Start-Sleep 3
+if(!(Test-Path "$e\fotos-telas")){ Move-Item "$e\jogo\screenshots" "$e\fotos-telas"; Move-Item "$e\jogo\telas.txt" "$e\fotos-telas\telas.txt"; Copy-Item "$e\saida.log" "$e\fotos-telas\saida.log" }
+Add-Type -AssemblyName System.IO.Compression.FileSystem; $o="$e\jogo\mods\sccfotos.jar"; [IO.File]::Delete($o); $z=[IO.Compression.ZipFile]::Open($o,'Create'); Get-ChildItem "$e\robo\out2" -Recurse -File | %{ [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z,$_.FullName,$_.FullName.Substring("$e\robo\out2\".Length).Replace('\','/')) | Out-Null }; $z.Dispose()
+$a=[IO.File]::ReadAllText("$e\args.txt"); if($a -notmatch 'fotos\.modulos'){ $a='"-Dfotos.modulos=1"'+"`n"+$a }; [IO.File]::WriteAllText("$e\args.txt",$a)
+& "$e\rodar.ps1"

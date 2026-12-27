@@ -1,0 +1,4 @@
+$s="$env:TEMP\claude\s\983406654098\scratchpad"; $o="$env:TEMP\claude\d3ce5d5589db040b\29ad2c83-cbc2-49d0-9c55-48a31e0539b7\tasks\bs5lnhh1t.output"; $w="$([Environment]::GetFolderPath('MyDocuments'))\Projetos\SuperCoolCalculator-Unofficial-Ports\.worktrees\terminal"
+$i=0; while(!(Select-String $o -Pattern 'ESTRAGOS TERMINOU' -Quiet)){ Start-Sleep 5; $i+=5; if($i -gt 1500){ 'teste dos defeitos nao terminou, nao comecei'; exit 1 } }
+if(@(git -C $w status --short -- versions).Count){ 'pasta do terminal nao esta limpa, nao comecei'; git -C $w status --short; exit 1 }
+& "$s\port\run-omp.ps1" -Nome 'OMP 2 - terminal parte 2' -Worktree $w -Tarefa "$s\port\task2b.md" -Max '120m'

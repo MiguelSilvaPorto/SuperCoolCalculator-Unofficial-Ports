@@ -1,0 +1,5 @@
+$e="$([Environment]::GetFolderPath('MyDocuments'))\Projetos\SCC-original-estudo"; $sw=[Diagnostics.Stopwatch]::StartNew()
+$q=Start-Process "$env:APPDATA\PrismLauncher\java\java-runtime-delta\bin\java.exe" -ArgumentList '@..\args.txt' -WorkingDirectory "$e\jogo" -RedirectStandardOutput "$e\saida.log" -RedirectStandardError "$e\erro.log" -PassThru; $q.Id | Set-Content "$e\processo.txt"
+if(!$q.WaitForExit(2400000)){ $q.Kill(); 'passou de 40 minutos, encerrei' }; "codigo $($q.ExitCode) em $([int]$sw.Elapsed.TotalSeconds)s"
+Select-String "$e\saida.log" -Pattern '\[FOTOS\]' | Select-Object -Last 30 | %{ $_.Line }; if(!(Select-String "$e\saida.log" -Pattern '\[FOTOS\] FIM' -Quiet)){ Get-Content "$e\saida.log" -Tail 25 }
+"fotos no disco: $(@(Get-ChildItem "$e\jogo\screenshots" -Filter *.png -ErrorAction SilentlyContinue).Count)"; 'FOTOS TERMINOU'

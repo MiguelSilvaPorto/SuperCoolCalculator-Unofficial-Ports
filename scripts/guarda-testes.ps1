@@ -1,0 +1,7 @@
+# Puts the review tests, agent tasks and the study robot into the branch tools/game-tests. Paths with the user name are made neutral.
+$s="$env:TEMP\claude\s\983406654098\scratchpad\port"; $doc=[Environment]::GetFolderPath('MyDocuments'); $e="$doc\Projetos\SCC-original-estudo"; $w="$doc\Projetos\SuperCoolCalculator-Unofficial-Ports\.worktrees\testes"
+if(!(Test-Path "$w\.git")){ 'TESTES: pasta da branch nao existe'; return }
+$l=@(); Get-ChildItem $s -File | %{ $p= if($_.Extension -eq '.java'){'game-tests'}elseif($_.Extension -eq '.ps1'){'scripts'}elseif($_.Extension -eq '.md'){'agent-tasks'}elseif($_.Extension -eq '.tsv'){'data'}; if($p){ $l+=,@($_.FullName,"$p\$($_.Name)") } }
+foreach($q in 'src','src2'){ if(Test-Path "$e\robo\$q"){ Get-ChildItem "$e\robo\$q" -Recurse -Filter *.java | %{ $l+=,@($_.FullName,"study-robot\$q\$($_.Name)") } } }; Get-ChildItem $e -Filter *.ps1 | %{ $l+=,@($_.FullName,"study-robot\$($_.Name)") }
+foreach($x in $l){ $d="$w\$($x[1])"; New-Item -ItemType Directory -Force (Split-Path $d) | Out-Null; $t=[IO.File]::ReadAllText($x[0]) -replace '(?i)C:([\\/])Users[\\/]Miguel( |%20)Silva( |%20)Porto','C:$1Users$1USER'; [IO.File]::WriteAllText($d,$t) }
+git -C $w add -A; if(git -C $w status --porcelain){ git -C $w commit -qm "Update game tests, agent tasks and study robot`n`nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"; "TESTES: salvo $(git -C $w rev-parse --short HEAD)" }else{ 'TESTES: nada novo' }
