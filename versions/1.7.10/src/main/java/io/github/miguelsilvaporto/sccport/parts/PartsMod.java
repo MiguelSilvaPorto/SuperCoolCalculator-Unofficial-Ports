@@ -107,6 +107,7 @@ public class PartsMod {
         itemSettingsCard = new ItemSettingsCard().setCreativeTab(tab());
         GameRegistry.registerItem(itemSettingsCard, "settings_card");
 
+        PartsRecipes.register();
         PartsNetwork.init();
         NetworkRegistry.INSTANCE.registerGuiHandler(instance, new PartsGuiHandler());
         FMLCommonHandler.instance()

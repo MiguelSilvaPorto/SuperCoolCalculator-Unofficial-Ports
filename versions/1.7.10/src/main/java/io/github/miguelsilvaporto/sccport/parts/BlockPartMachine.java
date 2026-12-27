@@ -19,7 +19,6 @@ import net.minecraft.util.IIcon;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.ForgeDirection;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -128,7 +127,9 @@ public abstract class BlockPartMachine extends BlockContainer {
     @Override
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
         float hitY, float hitZ) {
-        if (player == null || world == null || player.isSneaking() || NetworkBlocks.placesPart(player)
+        if (player == null || world == null
+            || player.isSneaking()
+            || NetworkBlocks.placesPart(player)
             || player.getCurrentEquippedItem() != null) {
             return false;
         }

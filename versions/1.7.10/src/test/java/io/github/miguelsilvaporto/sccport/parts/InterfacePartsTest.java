@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,9 +26,9 @@ import net.minecraft.util.ObjectIntIdentityMap;
 import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.util.RegistrySimple;
 
-import cpw.mods.fml.common.registry.RegistryDelegate;
 import org.junit.jupiter.api.Test;
 
+import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.iface.InterfaceEngine;
 import io.github.miguelsilvaporto.sccport.storage.BulkStorage;
@@ -37,7 +36,6 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkScanner;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageAccess;
-import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
 
 /** Tests of the Interface network glue, subnet view and NBT conservation. */
@@ -246,8 +244,10 @@ class InterfacePartsTest {
         world.put(2, 0, 0, connector, true);
 
         NetworkView view = NetworkScanner.scan(world, 2, 0, 0);
-        assertEquals(1, view.storages()
-            .size());
+        assertEquals(
+            1,
+            view.storages()
+                .size());
 
         InterfaceEngine engine = new InterfaceEngine();
         assertTrue(engine.setTemplateItem(0, stack(a, 1)));
@@ -485,27 +485,44 @@ class InterfacePartsTest {
         tile.writeToNBT(saved);
         TileEntityInterface loaded = new TileEntityInterface();
         loaded.readFromNBT(saved);
-        assertEquals(70, loaded.engine()
-            .held(0));
-        assertEquals(33, loaded.engine()
-            .amount(0));
-        assertTrue(loaded.engine()
-            .templateMatches(0, stack(a, 1, 5)));
-        assertTrue(loaded.engine()
-            .templateMatches(1, stack(a, 1, 2)));
-        assertFalse(loaded.engine()
-            .templateMatches(1, stack(a, 1, 3)));
-        assertEquals("ingot*", loaded.engine()
-            .templateOrePattern(2));
-        assertEquals("water", loaded.engine()
-            .templateFluidName(3));
+        assertEquals(
+            70,
+            loaded.engine()
+                .held(0));
+        assertEquals(
+            33,
+            loaded.engine()
+                .amount(0));
+        assertTrue(
+            loaded.engine()
+                .templateMatches(0, stack(a, 1, 5)));
+        assertTrue(
+            loaded.engine()
+                .templateMatches(1, stack(a, 1, 2)));
+        assertFalse(
+            loaded.engine()
+                .templateMatches(1, stack(a, 1, 3)));
+        assertEquals(
+            "ingot*",
+            loaded.engine()
+                .templateOrePattern(2));
+        assertEquals(
+            "water",
+            loaded.engine()
+                .templateFluidName(3));
         assertEquals(tile.placedBy(), loaded.placedBy());
-        assertEquals(1, loaded.returns()
-            .size());
-        assertEquals(3, loaded.returns()
-            .get(0).stackSize);
-        assertEquals(70, loaded.bufferSnapshot()
-            .get(0).stackSize);
+        assertEquals(
+            1,
+            loaded.returns()
+                .size());
+        assertEquals(
+            3,
+            loaded.returns()
+                .get(0).stackSize);
+        assertEquals(
+            70,
+            loaded.bufferSnapshot()
+                .get(0).stackSize);
 
         // The buffer drops as normal-stack chunks and never disappears when there is no storage.
         List<ItemStack> leftovers = io.github.miguelsilvaporto.sccport.parts.InterfaceNetwork
@@ -516,8 +533,10 @@ class InterfacePartsTest {
             assertTrue(leftover.stackSize <= 64);
         }
         assertEquals(70, total);
-        assertEquals(0, loaded.engine()
-            .held(0));
+        assertEquals(
+            0,
+            loaded.engine()
+                .held(0));
     }
 
     @Test

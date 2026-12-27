@@ -155,8 +155,7 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
         filter.load(tag);
         mode = modeOf(tag.getString("mode"));
         order = orderOf(tag.getString("order"));
-        every = tag.hasKey("every") ? Math.max(MIN_EVERY, Math.min(MAX_EVERY, tag.getInteger("every")))
-            : DEFAULT_EVERY;
+        every = tag.hasKey("every") ? Math.max(MIN_EVERY, Math.min(MAX_EVERY, tag.getInteger("every"))) : DEFAULT_EVERY;
     }
 
     @Override
@@ -275,9 +274,7 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
                 .entrySet()) {
                 ItemKey key = stock.getKey();
                 Long amount = stock.getValue();
-                if (key != null && amount != null
-                    && amount.longValue() > 0L
-                    && key.getItem() == item) {
+                if (key != null && amount != null && amount.longValue() > 0L && key.getItem() == item) {
                     return key;
                 }
             }
@@ -287,8 +284,8 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
         return null;
     }
 
-    private boolean tryPlace(final World world, NetworkView view, ItemKey key, final int tx, final int ty,
-        final int tz, ForgeDirection direction) {
+    private boolean tryPlace(final World world, NetworkView view, ItemKey key, final int tx, final int ty, final int tz,
+        ForgeDirection direction) {
         ItemStack prototype = key.toStack(1);
         if (prototype == null || !(prototype.getItem() instanceof ItemBlock)) {
             return false;
@@ -299,8 +296,7 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
             return false;
         }
         Block existing = world.getBlock(tx, ty, tz);
-        if (existing != null && !existing.isAir(world, tx, ty, tz)
-            && !existing.isReplaceable(world, tx, ty, tz)) {
+        if (existing != null && !existing.isAir(world, tx, ty, tz) && !existing.isReplaceable(world, tx, ty, tz)) {
             return false;
         }
         if (!block.canPlaceBlockAt(world, tx, ty, tz)) {
@@ -335,13 +331,7 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
         }, sink);
         if (done) {
             try {
-                world.playSoundEffect(
-                    tx + 0.5D,
-                    ty + 0.5D,
-                    tz + 0.5D,
-                    block.stepSound.getBreakSound(),
-                    0.7F,
-                    1.0F);
+                world.playSoundEffect(tx + 0.5D, ty + 0.5D, tz + 0.5D, block.stepSound.getBreakSound(), 0.7F, 1.0F);
             } catch (Throwable ignored) {
                 // Sound is optional.
             }
@@ -414,13 +404,8 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
             readState(pkt.func_148857_g());
         }
         if (worldObj != null && worldObj.isRemote) {
-            worldObj.markBlockRangeForRenderUpdate(
-                xCoord - 1,
-                yCoord - 1,
-                zCoord - 1,
-                xCoord + 1,
-                yCoord + 1,
-                zCoord + 1);
+            worldObj
+                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }
     }
 }

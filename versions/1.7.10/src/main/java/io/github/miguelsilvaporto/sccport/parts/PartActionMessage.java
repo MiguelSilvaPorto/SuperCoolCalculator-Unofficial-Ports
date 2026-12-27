@@ -156,8 +156,7 @@ public final class PartActionMessage implements IMessage {
                     return;
                 }
                 try {
-                    tile.setItem(
-                        io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec.decodeKey(message.text));
+                    tile.setItem(io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec.decodeKey(message.text));
                 } catch (Throwable ignored) {
                     // Malformed key leaves the item unchanged.
                 }
@@ -177,7 +176,9 @@ public final class PartActionMessage implements IMessage {
                     tile.setEvery(message.b);
                     return;
                 case PartsActions.COLLECTOR_SET_FILTER:
-                    tile.setFilterEntry(message.a, message.text == null || message.text.isEmpty() ? null : message.text);
+                    tile.setFilterEntry(
+                        message.a,
+                        message.text == null || message.text.isEmpty() ? null : message.text);
                     return;
                 case PartsActions.COLLECTOR_SET_BLACKLIST:
                     tile.setFilterBlacklist(message.b != 0);
@@ -192,7 +193,9 @@ public final class PartActionMessage implements IMessage {
                     tile.setEvery(message.b);
                     return;
                 case PartsActions.CONSTRUCTOR_SET_FILTER:
-                    tile.setFilterEntry(message.a, message.text == null || message.text.isEmpty() ? null : message.text);
+                    tile.setFilterEntry(
+                        message.a,
+                        message.text == null || message.text.isEmpty() ? null : message.text);
                     return;
                 case PartsActions.CONSTRUCTOR_CYCLE_MODE:
                     tile.cycleMode();
@@ -213,7 +216,9 @@ public final class PartActionMessage implements IMessage {
                     tile.setEvery(message.b);
                     return;
                 case PartsActions.DESTRUCTOR_SET_FILTER:
-                    tile.setFilterEntry(message.a, message.text == null || message.text.isEmpty() ? null : message.text);
+                    tile.setFilterEntry(
+                        message.a,
+                        message.text == null || message.text.isEmpty() ? null : message.text);
                     return;
                 case PartsActions.DESTRUCTOR_SET_BLACKLIST:
                     tile.setBlacklist(message.b != 0);

@@ -9,7 +9,6 @@ package io.github.miguelsilvaporto.sccport.parts.client;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
@@ -105,24 +104,22 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
         railControls.add(listButton);
         int x = left + IMAGE_W - 8 - 30;
         int y = top + DestructorMenu.EVERY_Y;
-        controls.add(
-            new SccButton("-1", new Runnable() {
+        controls.add(new SccButton("-1", new Runnable() {
 
-                @Override
-                public void run() {
-                    changeEvery(-(isShiftKeyDown() ? 10 : 1));
-                }
-            }).glyph("minus")
-                .bounds(x, y, 14, 14));
-        controls.add(
-            new SccButton("+1", new Runnable() {
+            @Override
+            public void run() {
+                changeEvery(-(isShiftKeyDown() ? 10 : 1));
+            }
+        }).glyph("minus")
+            .bounds(x, y, 14, 14));
+        controls.add(new SccButton("+1", new Runnable() {
 
-                @Override
-                public void run() {
-                    changeEvery(isShiftKeyDown() ? 10 : 1);
-                }
-            }).glyph("plus")
-                .bounds(x + 16, y, 14, 14));
+            @Override
+            public void run() {
+                changeEvery(isShiftKeyDown() ? 10 : 1);
+            }
+        }).glyph("plus")
+            .bounds(x + 16, y, 14, 14));
         turnButton = new SccButton("", new Runnable() {
 
             @Override
@@ -182,7 +179,12 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
         int top = guiTop;
         SccGui.panel(left, top, IMAGE_W, IMAGE_H, SccGui.BG);
         SccGui.header(left + 1, top + 1, IMAGE_W - 2, 14);
-        StarFx.stage(left + 7, top + DestructorMenu.STAGE_Y, IMAGE_W - 14, DestructorMenu.STAGE_H, frameRgb(),
+        StarFx.stage(
+            left + 7,
+            top + DestructorMenu.STAGE_Y,
+            IMAGE_W - 14,
+            DestructorMenu.STAGE_H,
+            frameRgb(),
             menu.x() * 31L + menu.y() * 17L + menu.z());
         SccGui.slotGrid(left + DestructorMenu.TOOL_X, top + DestructorMenu.TOOL_Y, 1, 1);
         SccGui.slotGrid(left + FILTER_X, top + FILTER_Y, 9, 1);
@@ -211,12 +213,16 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
         if ("working".equals(status)) {
             return SccGui.ACCENT;
         }
-        if ("redstone".equals(status) || "protected".equals(status) || "own".equals(status)
+        if ("redstone".equals(status) || "protected".equals(status)
+            || "own".equals(status)
             || "offline".equals(status)) {
             return SccGui.BAD;
         }
-        if ("filtered".equals(status) || "full".equals(status) || "tool".equals(status)
-            || "spent".equals(status) || "unbreakable".equals(status) || "inventory".equals(status)) {
+        if ("filtered".equals(status) || "full".equals(status)
+            || "tool".equals(status)
+            || "spent".equals(status)
+            || "unbreakable".equals(status)
+            || "inventory".equals(status)) {
             return SccGui.WARN;
         }
         return SccGui.MUTED;
@@ -275,7 +281,11 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
             IMAGE_W - 84,
             SccGui.TEXT);
 
-        FilterGridUi.drawEntries(itemRender, fontRendererObj, tile == null ? null : tile.filter(), left + FILTER_X,
+        FilterGridUi.drawEntries(
+            itemRender,
+            fontRendererObj,
+            tile == null ? null : tile.filter(),
+            left + FILTER_X,
             top + FILTER_Y);
 
         SccGui.clippedText(
@@ -314,18 +324,16 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
                 height);
             return;
         }
-        if (overToolSlot(mouseX, mouseY) && (mc == null || mc.thePlayer == null
-            || mc.thePlayer.inventory.getItemStack() == null)) {
+        if (overToolSlot(mouseX, mouseY)
+            && (mc == null || mc.thePlayer == null || mc.thePlayer.inventory.getItemStack() == null)) {
             List<String> lines = new ArrayList<String>();
-            lines.add(
-                EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.gui.destructor.tool.tip"));
+            lines.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.gui.destructor.tool.tip"));
             SccGui.tooltip(fontRendererObj, lines, mouseX, mouseY, width, height);
             return;
         }
         if (overEvery(mouseX, mouseY)) {
             List<String> lines = new ArrayList<String>();
-            lines.add(
-                EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.gui.constructor.every.tip"));
+            lines.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.gui.constructor.every.tip"));
             SccGui.tooltip(fontRendererObj, lines, mouseX, mouseY, width, height);
         }
     }
@@ -341,9 +349,7 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
     private void changeEvery(int delta) {
         TileEntityDestructor tile = tile();
         int current = tile == null ? TileEntityDestructor.DEFAULT_EVERY : tile.every();
-        int next = Math.max(
-            TileEntityDestructor.MIN_EVERY,
-            Math.min(TileEntityDestructor.MAX_EVERY, current + delta));
+        int next = Math.max(TileEntityDestructor.MIN_EVERY, Math.min(TileEntityDestructor.MAX_EVERY, current + delta));
         if (tile != null) {
             tile.setEvery(next);
         }
@@ -382,8 +388,7 @@ public class GuiDestructor extends SccContainerScreen<DestructorMenu> {
                 return;
             }
             if (mouseButton == 0) {
-                ItemStack carried = mc == null || mc.thePlayer == null ? null
-                    : mc.thePlayer.inventory.getItemStack();
+                ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
                 if (carried != null && carried.stackSize > 0 && carried.getItem() != null) {
                     String entry = ItemFilter.entryFor(carried);
                     if (entry != null) {

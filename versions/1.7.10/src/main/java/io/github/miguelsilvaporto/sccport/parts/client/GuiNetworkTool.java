@@ -7,7 +7,6 @@
 package io.github.miguelsilvaporto.sccport.parts.client;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.client.gui.GuiScreen;
@@ -54,37 +53,35 @@ public class GuiNetworkTool extends SccContainerScreen<NetworkToolMenu> {
         controls.clear();
         final int left = guiLeft;
         final int top = guiTop;
-        controls.add(
-            new SccButton(StatCollector.translateToLocal("scc.gui.report.copy"), new Runnable() {
+        controls.add(new SccButton(StatCollector.translateToLocal("scc.gui.report.copy"), new Runnable() {
 
-                @Override
-                public void run() {
-                    StringBuilder text = new StringBuilder(raw.length());
-                    for (NetworkReport.Row row : rows) {
-                        text.append(row.text)
-                            .append('\n');
-                    }
-                    GuiScreen.setClipboardString(text.toString());
-                    copied = true;
-                    SccButton.clickSound();
+            @Override
+            public void run() {
+                StringBuilder text = new StringBuilder(raw.length());
+                for (NetworkReport.Row row : rows) {
+                    text.append(row.text)
+                        .append('\n');
                 }
-            }).icon("copy")
-                .describe(
-                    StatCollector.translateToLocal("scc.gui.report.copy"),
-                    "",
-                    StatCollector.translateToLocal("scc.gui.report.copy.tip"))
-                .bounds(left + 6, top + ySize - 20, 90, 15));
-        controls.add(
-            new SccButton(StatCollector.translateToLocal("scc.gui.report.close"), new Runnable() {
+                GuiScreen.setClipboardString(text.toString());
+                copied = true;
+                SccButton.clickSound();
+            }
+        }).icon("copy")
+            .describe(
+                StatCollector.translateToLocal("scc.gui.report.copy"),
+                "",
+                StatCollector.translateToLocal("scc.gui.report.copy.tip"))
+            .bounds(left + 6, top + ySize - 20, 90, 15));
+        controls.add(new SccButton(StatCollector.translateToLocal("scc.gui.report.close"), new Runnable() {
 
-                @Override
-                public void run() {
-                    if (mc != null) {
-                        mc.displayGuiScreen(null);
-                    }
+            @Override
+            public void run() {
+                if (mc != null) {
+                    mc.displayGuiScreen(null);
                 }
-            }).icon("close")
-                .bounds(left + xSize - 66, top + ySize - 20, 60, 15));
+            }
+        }).icon("close")
+            .bounds(left + xSize - 66, top + ySize - 20, 60, 15));
     }
 
     @Override
@@ -142,7 +139,13 @@ public class GuiNetworkTool extends SccContainerScreen<NetworkToolMenu> {
         int y = top + TOP_PAD;
         for (int i = scroll; i < rows.size() && i < scroll + visible; i++) {
             NetworkReport.Row row = rows.get(i);
-            SccGui.clippedText(fontRendererObj, row.text, left + 8, y + (i - scroll) * LINE, xSize - 22, colorOf(row.tone));
+            SccGui.clippedText(
+                fontRendererObj,
+                row.text,
+                left + 8,
+                y + (i - scroll) * LINE,
+                xSize - 22,
+                colorOf(row.tone));
         }
         if (maxScroll() > 0) {
             SccGui.verticalScrollbar(

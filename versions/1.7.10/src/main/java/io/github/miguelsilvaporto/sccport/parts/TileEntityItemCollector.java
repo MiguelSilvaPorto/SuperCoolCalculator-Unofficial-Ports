@@ -201,10 +201,8 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
         if (tag == null) {
             return;
         }
-        range = tag.hasKey("range") ? Math.max(MIN_RANGE, Math.min(MAX_RANGE, tag.getInteger("range")))
-            : DEFAULT_RANGE;
-        every = tag.hasKey("every") ? Math.max(MIN_EVERY, Math.min(MAX_EVERY, tag.getInteger("every")))
-            : DEFAULT_EVERY;
+        range = tag.hasKey("range") ? Math.max(MIN_RANGE, Math.min(MAX_RANGE, tag.getInteger("range"))) : DEFAULT_RANGE;
+        every = tag.hasKey("every") ? Math.max(MIN_EVERY, Math.min(MAX_EVERY, tag.getInteger("every"))) : DEFAULT_EVERY;
         collected = Math.max(0L, tag.getLong("collected"));
         filter.load(tag);
         nextSweep = 0L;
@@ -235,13 +233,8 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
             readState(pkt.func_148857_g());
         }
         if (worldObj != null && worldObj.isRemote) {
-            worldObj.markBlockRangeForRenderUpdate(
-                xCoord - 1,
-                yCoord - 1,
-                zCoord - 1,
-                xCoord + 1,
-                yCoord + 1,
-                zCoord + 1);
+            worldObj
+                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }
     }
 }

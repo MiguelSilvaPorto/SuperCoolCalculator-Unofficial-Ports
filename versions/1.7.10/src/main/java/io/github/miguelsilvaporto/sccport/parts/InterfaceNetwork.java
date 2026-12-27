@@ -61,7 +61,8 @@ public final class InterfaceNetwork {
         if (engine == null || view == null) {
             return null;
         }
-        if (view.storages().isEmpty()) {
+        if (view.storages()
+            .isEmpty()) {
             return engine.step(Collections.<IInventory>emptyList());
         }
         List<IInventory> list = inventories(view);
@@ -77,7 +78,8 @@ public final class InterfaceNetwork {
         if (engine == null || stack == null || stack.stackSize <= 0) {
             return stack == null ? null : stack.copy();
         }
-        if (view == null || view.storages().isEmpty()) {
+        if (view == null || view.storages()
+            .isEmpty()) {
             return stack.copy();
         }
         List<IInventory> list = inventories(view);
@@ -100,7 +102,8 @@ public final class InterfaceNetwork {
                 continue;
             }
             ItemStack remainder = stack;
-            if (view != null && !view.storages().isEmpty()) {
+            if (view != null && !view.storages()
+                .isEmpty()) {
                 try {
                     remainder = view.insert(stack.copy(), false);
                 } catch (Throwable ignored) {
@@ -119,7 +122,8 @@ public final class InterfaceNetwork {
         if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
             return null;
         }
-        if (view == null || view.storages().isEmpty()) {
+        if (view == null || view.storages()
+            .isEmpty()) {
             return stack.copy();
         }
         try {

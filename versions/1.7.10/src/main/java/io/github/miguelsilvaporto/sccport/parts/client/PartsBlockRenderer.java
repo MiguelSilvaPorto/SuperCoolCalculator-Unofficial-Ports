@@ -28,8 +28,8 @@ import io.github.miguelsilvaporto.sccport.terminal.client.BlockModelRenderer;
 @SideOnly(Side.CLIENT)
 public final class PartsBlockRenderer implements ISimpleBlockRenderingHandler {
 
-    private static final double[][] FULL_UV = new double[][] { { 0, 0, 16, 16 }, { 0, 0, 16, 16 },
-        { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 } };
+    private static final double[][] FULL_UV = new double[][] { { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 },
+        { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 } };
 
     private static final double[][] WALL_UV = BlockModelRenderer.uvs(
         new double[] { 2, 14, 14, 16 },
@@ -70,7 +70,14 @@ public final class PartsBlockRenderer implements ISimpleBlockRenderingHandler {
                     false,
                     2);
             } else if (block instanceof BlockWallRedstoneEmitter) {
-                drawWall(tessellator, 0.0D, 0.0D, 0.0D, ((BlockWallRedstoneEmitter) block).rendererIcons(metadata), 2, false);
+                drawWall(
+                    tessellator,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    ((BlockWallRedstoneEmitter) block).rendererIcons(metadata),
+                    2,
+                    false);
             } else {
                 drawEmitter(
                     tessellator,
@@ -99,27 +106,12 @@ public final class PartsBlockRenderer implements ISimpleBlockRenderingHandler {
         }
         Tessellator tessellator = Tessellator.instance;
         if (block instanceof BlockItemCollector) {
-            drawEmitter(
-                tessellator,
-                x,
-                y,
-                z,
-                ((BlockItemCollector) block).rendererIcons(metadata),
-                true,
-                brightness);
+            drawEmitter(tessellator, x, y, z, ((BlockItemCollector) block).rendererIcons(metadata), true, brightness);
             return true;
         }
         if (block instanceof BlockToggleBus) {
             int mask = CableWiring.armMaskForRender(world, x, y, z);
-            drawToggle(
-                tessellator,
-                x,
-                y,
-                z,
-                ((BlockToggleBus) block).rendererIcons(metadata),
-                mask,
-                true,
-                brightness);
+            drawToggle(tessellator, x, y, z, ((BlockToggleBus) block).rendererIcons(metadata), mask, true, brightness);
             return true;
         }
         if (block instanceof BlockWallRedstoneEmitter) {
@@ -136,21 +128,14 @@ public final class PartsBlockRenderer implements ISimpleBlockRenderingHandler {
             return true;
         }
         if (block instanceof BlockRedstoneEmitter) {
-            drawEmitter(
-                tessellator,
-                x,
-                y,
-                z,
-                ((BlockRedstoneEmitter) block).rendererIcons(metadata),
-                true,
-                brightness);
+            drawEmitter(tessellator, x, y, z, ((BlockRedstoneEmitter) block).rendererIcons(metadata), true, brightness);
             return true;
         }
         return false;
     }
 
-    private static void drawEmitter(Tessellator tessellator, double x, double y, double z, IIcon[] icons, boolean shaded,
-        int brightness) {
+    private static void drawEmitter(Tessellator tessellator, double x, double y, double z, IIcon[] icons,
+        boolean shaded, int brightness) {
         for (double[] box : BlockRedstoneEmitter.MODEL_BOXES) {
             BlockModelRenderer.drawBox(
                 tessellator,
@@ -189,8 +174,7 @@ public final class PartsBlockRenderer implements ISimpleBlockRenderingHandler {
 
     private static void drawToggle(Tessellator tessellator, double x, double y, double z, IIcon[] icons, int mask,
         boolean shaded, int brightness) {
-        BlockModelRenderer
-            .drawBox(tessellator, x, y, z, CableBoxes.core(), FULL_UV, icons, 2, shaded, brightness);
+        BlockModelRenderer.drawBox(tessellator, x, y, z, CableBoxes.core(), FULL_UV, icons, 2, shaded, brightness);
         for (int side = 0; side < 6; side++) {
             if ((mask & (1 << side)) != 0) {
                 BlockModelRenderer

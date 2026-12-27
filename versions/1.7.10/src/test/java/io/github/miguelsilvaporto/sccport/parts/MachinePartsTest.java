@@ -16,7 +16,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
@@ -27,9 +26,9 @@ import net.minecraft.util.ObjectIntIdentityMap;
 import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.util.RegistrySimple;
 
-import cpw.mods.fml.common.registry.RegistryDelegate;
 import org.junit.jupiter.api.Test;
 
+import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.storage.ConductiveNode;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -102,8 +101,10 @@ public class MachinePartsTest {
         filter.set(1, "!i:" + registryName(b));
         assertTrue(filter.accepts(new ItemStack(a, 1, 0)));
         assertFalse(filter.accepts(new ItemStack(b, 1, 0)));
-        assertEquals(1, filter.positiveEntries()
-            .size());
+        assertEquals(
+            1,
+            filter.positiveEntries()
+                .size());
         filter.set(0, null);
         filter.set(1, null);
         assertTrue(filter.isEmpty());
@@ -204,10 +205,8 @@ public class MachinePartsTest {
 
         TestStore small = new TestStore(4L);
         small.add(keyA, 2L);
-        boolean delivered = PartMachineLogic.deliverDrops(
-            small,
-            java.util.Arrays.asList(new ItemStack(a, 3, 0)),
-            new PartMachineLogic.Sink() {
+        boolean delivered = PartMachineLogic
+            .deliverDrops(small, java.util.Arrays.asList(new ItemStack(a, 3, 0)), new PartMachineLogic.Sink() {
 
                 @Override
                 public void drop(ItemStack stack) {}
@@ -220,7 +219,8 @@ public class MachinePartsTest {
 
     @Test
     public void toolWearAndDurabilityStopRulesHold() {
-        Item tool = item().setMaxStackSize(1).setMaxDamage(3);
+        Item tool = item().setMaxStackSize(1)
+            .setMaxDamage(3);
         ItemStack stack = new ItemStack(tool, 1, 0);
         assertFalse(PartMachineLogic.toolSpent(stack));
         ItemStack worn1 = PartMachineLogic.damageTool(stack);
@@ -228,8 +228,10 @@ public class MachinePartsTest {
         ItemStack worn2 = PartMachineLogic.damageTool(worn1);
         assertEquals(2, worn2.getItemDamage());
         assertTrue(PartMachineLogic.toolSpent(worn2));
-        assertEquals(2, PartMachineLogic.damageTool(worn2)
-            .getItemDamage());
+        assertEquals(
+            2,
+            PartMachineLogic.damageTool(worn2)
+                .getItemDamage());
         ItemStack plain = new ItemStack(item(), 1, 0);
         assertFalse(PartMachineLogic.toolSpent(plain));
         assertNull(PartMachineLogic.damageTool(null));
@@ -258,10 +260,13 @@ public class MachinePartsTest {
         loaded.readFromNBT(tag);
         assertEquals(8, loaded.range());
         assertEquals(100, loaded.every());
-        assertTrue(loaded.filter()
-            .blacklist());
-        assertEquals("i:" + registryName(a), loaded.filter()
-            .entry(0));
+        assertTrue(
+            loaded.filter()
+                .blacklist());
+        assertEquals(
+            "i:" + registryName(a),
+            loaded.filter()
+                .entry(0));
 
         NBTTagCompound settings = tile.copySettings();
         TileEntityItemCollector other = new TileEntityItemCollector();
@@ -269,8 +274,9 @@ public class MachinePartsTest {
         assertTrue(other.pasteSettings(settings));
         assertEquals(8, other.range());
         assertEquals(100, other.every());
-        assertTrue(other.filter()
-            .blacklist());
+        assertTrue(
+            other.filter()
+                .blacklist());
     }
 
     @Test
@@ -301,14 +307,18 @@ public class MachinePartsTest {
         assertEquals(TileEntityConstructor.MODE_PLACE, loaded.mode());
         assertEquals(TileEntityConstructor.ORDER_FIRST, loaded.order());
         assertEquals(100, loaded.every());
-        assertEquals("i:" + registryName(a), loaded.filter()
-            .entry(2));
+        assertEquals(
+            "i:" + registryName(a),
+            loaded.filter()
+                .entry(2));
 
         NBTTagCompound settings = loaded.copySettings();
         TileEntityConstructor other = new TileEntityConstructor();
         assertTrue(other.pasteSettings(settings));
-        assertEquals("i:" + registryName(a), other.filter()
-            .entry(2));
+        assertEquals(
+            "i:" + registryName(a),
+            other.filter()
+                .entry(2));
         assertEquals(100, other.every());
         assertFalse(other.pasteSettings(null));
     }
@@ -319,31 +329,42 @@ public class MachinePartsTest {
         assertEquals(10, tile.every());
         assertEquals(1, tile.getSizeInventory());
         assertNull(tile.getStackInSlot(0));
-        Item tool = item().setMaxStackSize(1).setMaxDamage(32);
+        Item tool = item().setMaxStackSize(1)
+            .setMaxDamage(32);
         ItemStack toolStack = new ItemStack(tool, 1, 4);
         tile.setInventorySlotContents(0, new ItemStack(tool, 5, 4));
         assertNotNull(tile.getStackInSlot(0));
         assertEquals(1, tile.getStackInSlot(0).stackSize);
-        assertEquals(4, tile.getStackInSlot(0).getItemDamage());
+        assertEquals(
+            4,
+            tile.getStackInSlot(0)
+                .getItemDamage());
         tile.setEvery(500);
         assertEquals(100, tile.every());
         Item a = item();
         assertTrue(tile.addFilter(new ItemStack(a, 3, 0)));
-        assertEquals("i:" + registryName(a), tile.filter()
-            .entry(0));
+        assertEquals(
+            "i:" + registryName(a),
+            tile.filter()
+                .entry(0));
         tile.setBlacklist(true);
         NBTTagCompound tag = new NBTTagCompound();
         tile.writeToNBT(tag);
         TileEntityDestructor loaded = new TileEntityDestructor();
         loaded.readFromNBT(tag);
         assertEquals(100, loaded.every());
-        assertTrue(loaded.filter()
-            .blacklist());
-        assertEquals("i:" + registryName(a), loaded.filter()
-            .entry(0));
+        assertTrue(
+            loaded.filter()
+                .blacklist());
+        assertEquals(
+            "i:" + registryName(a),
+            loaded.filter()
+                .entry(0));
         assertNotNull(loaded.tool());
-        assertEquals(4, loaded.tool()
-            .getItemDamage());
+        assertEquals(
+            4,
+            loaded.tool()
+                .getItemDamage());
         NBTTagCompound settings = tile.copySettings();
         assertFalse(settings.hasKey("tool"));
         TileEntityDestructor other = new TileEntityDestructor();
@@ -351,11 +372,14 @@ public class MachinePartsTest {
         other.setInventorySlotContents(0, otherTool);
         assertTrue(other.pasteSettings(settings));
         assertEquals(100, other.every());
-        assertTrue(other.filter()
-            .blacklist());
+        assertTrue(
+            other.filter()
+                .blacklist());
         assertNotNull(other.tool());
-        assertEquals(1, other.tool()
-            .getItemDamage());
+        assertEquals(
+            1,
+            other.tool()
+                .getItemDamage());
         ItemStack cut = loaded.decrStackSize(0, 1);
         assertNotNull(cut);
         assertNull(loaded.tool());

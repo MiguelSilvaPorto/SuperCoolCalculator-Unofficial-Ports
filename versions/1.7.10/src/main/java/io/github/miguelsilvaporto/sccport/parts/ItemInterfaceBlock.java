@@ -7,7 +7,6 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import net.minecraft.block.Block;
-import net.minecraft.util.StatCollector;
 
 public class ItemInterfaceBlock extends ItemPartsBlock {
 

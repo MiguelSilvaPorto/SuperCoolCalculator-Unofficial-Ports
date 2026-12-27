@@ -11,8 +11,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.item.ItemStack;
@@ -21,7 +21,6 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -31,10 +30,8 @@ import net.minecraftforge.fluids.IFluidHandler;
 
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.iface.InterfaceEngine;
-import io.github.miguelsilvaporto.sccport.iface.InterfaceItemView;
 import io.github.miguelsilvaporto.sccport.iface.InterfaceStepResult;
 import io.github.miguelsilvaporto.sccport.storage.BulkStorage;
-import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.SubnetStorage;
@@ -47,8 +44,8 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
  * of another network facing it. All item movement is the pure {@link InterfaceEngine}; fluids
  * go straight into or out of the network for the {@code f:} templates.
  */
-public class TileEntityInterface extends TileEntity implements ISidedInventory, IFluidHandler, SubnetStorage,
-    SettingsCardHost {
+public class TileEntityInterface extends TileEntity
+    implements ISidedInventory, IFluidHandler, SubnetStorage, SettingsCardHost {
 
     public static final int SLOTS = InterfaceEngine.SLOTS;
     public static final int MAX_AMOUNT = InterfaceEngine.MAX_AMOUNT;
@@ -177,7 +174,8 @@ public class TileEntityInterface extends TileEntity implements ISidedInventory, 
             return;
         }
         NetworkView view = networkView();
-        if (view == null || view.storages().isEmpty()) {
+        if (view == null || view.storages()
+            .isEmpty()) {
             engine.setNetwork(Collections.<IInventory>emptyList());
         } else {
             engine.setNetwork(InterfaceNetwork.inventories(view));
@@ -197,7 +195,8 @@ public class TileEntityInterface extends TileEntity implements ISidedInventory, 
         try {
             flushReturns();
             NetworkView view = networkView();
-            if (view != null && !view.storages().isEmpty()) {
+            if (view != null && !view.storages()
+                .isEmpty()) {
                 InterfaceStepResult result = InterfaceNetwork.step(engine, view);
                 if (result != null && result.worked()) {
                     markChanged();
@@ -213,7 +212,8 @@ public class TileEntityInterface extends TileEntity implements ISidedInventory, 
             return;
         }
         NetworkView view = networkView();
-        boolean online = view != null && !view.storages().isEmpty();
+        boolean online = view != null && !view.storages()
+            .isEmpty();
         if (!online && ++returnWait < RETURN_WAIT_PASSES) {
             return;
         }
@@ -236,12 +236,7 @@ public class TileEntityInterface extends TileEntity implements ISidedInventory, 
         if (worldObj == null || stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
             return;
         }
-        EntityItem entity = new EntityItem(
-            worldObj,
-            xCoord + 0.5D,
-            yCoord + 0.5D,
-            zCoord + 0.5D,
-            stack.copy());
+        EntityItem entity = new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack.copy());
         entity.delayBeforeCanPickup = 0;
         worldObj.spawnEntityInWorld(entity);
     }
@@ -253,7 +248,8 @@ public class TileEntityInterface extends TileEntity implements ISidedInventory, 
         }
         prepareNetwork();
         NetworkView view = networkView();
-        if (view == null || view.storages().isEmpty()) {
+        if (view == null || view.storages()
+            .isEmpty()) {
             return stack.copy();
         }
         return InterfaceNetwork.insert(engine, view, stack.copy(), simulate);
@@ -370,7 +366,8 @@ public class TileEntityInterface extends TileEntity implements ISidedInventory, 
         }
         prepareNetwork();
         NetworkView view = networkView();
-        if (view == null || view.storages().isEmpty()) {
+        if (view == null || view.storages()
+            .isEmpty()) {
             return false;
         }
         return InterfaceNetwork.insert(engine, view, stack.copy(), true) == null;
@@ -408,7 +405,8 @@ public class TileEntityInterface extends TileEntity implements ISidedInventory, 
 
     private TerminalFluids fluids() {
         NetworkView view = networkView();
-        if (view == null || view.storages().isEmpty()) {
+        if (view == null || view.storages()
+            .isEmpty()) {
             return null;
         }
         return new NetworkFluids(view);
@@ -693,13 +691,8 @@ public class TileEntityInterface extends TileEntity implements ISidedInventory, 
         }
         engine.readFromNBT(pkt.func_148857_g());
         if (worldObj != null && worldObj.isRemote) {
-            worldObj.markBlockRangeForRenderUpdate(
-                xCoord - 1,
-                yCoord - 1,
-                zCoord - 1,
-                xCoord + 1,
-                yCoord + 1,
-                zCoord + 1);
+            worldObj
+                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }
     }
 

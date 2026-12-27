@@ -15,13 +15,13 @@ import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
+import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
-import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityTerminalPanel;
-import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 
 /** Block entity of the Requester: six rows that keep a target amount in the network. */
 public class TileEntityRequester extends TileEntity implements SettingsCardHost {
@@ -496,13 +496,8 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
             readState(pkt.func_148857_g());
         }
         if (worldObj != null && worldObj.isRemote) {
-            worldObj.markBlockRangeForRenderUpdate(
-                xCoord - 1,
-                yCoord - 1,
-                zCoord - 1,
-                xCoord + 1,
-                yCoord + 1,
-                zCoord + 1);
+            worldObj
+                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }
     }
 }

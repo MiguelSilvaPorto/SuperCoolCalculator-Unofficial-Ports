@@ -197,9 +197,115 @@ come from those files unless marked **GUESS**. The 1.7.10 port lives in
 ## 8. Port test hooks and things to verify in game
 
 - Port tests cover the pure rules: Interface engine (refill/give-back, exact/ore/fluid templates,
-  insertion, subnet cycles, NBT, random conservation), Requester state/order backend, emitter
-  state, toggle-bus conduction, wrench/settings copy/paste, collector filter/range, constructor
-  placement/protection, destructor break/drops/protection, recipes/lang/resources.
+  insertion, subnet cycles, NBT, random conservation), Requester rows/limits/NBT/order backend,
+  emitter thresholds/metadata, toggle-bus metadata/conduction split, wrench metadata and
+  dismantle NBT conservation, settings-card configuration hooks (buffer/tool kept), machine
+  filters and conservation helpers, collector/constructor/destructor NBT, recipes and GUI ids.
 - In-game checks left to the reviewer: real pipes/hoppers/GregTech machines inserting/extracting
   from Interface, subtype views with two networks, chunk unload/restart in the middle of work,
   Forge protection mods cancelling place/break events, server/client screens and NEI overlap.
+
+## 9. What the 1.7.10 port implements (network-parts branch)
+
+- **Interface** (`BlockInterface`, `TileEntityInterface`, `InterfaceMenu`, `GuiInterface`):
+  176×190 window; 9 templates/9 buffer slots, 10-tick balance pass, input/output buffers, direct
+  network insert for slots without a template, subnet view via `SubnetStorage` (standalone or
+  cable-part Storage Connector facing the Interface; scanner refuses to merge the networks and
+  `StorageAccess` dedupes reads); cycle guard in `SubnetBulkStorage`; `f:` fluid templates drain
+  fluids from the network while `fill` sends any fluid into storage; NBT includes buffer, filter,
+  filter stacks, amounts, placedBy and returns. No security/rights tree: opens to any player, as
+  the port's existing blocks do; no whole-network item tag; no chemical/soul support; no fluid
+  buffering. Buffer slots are take-only in the menu; shift-click moves via the real network path.
+- **Requester** (`BlockRequester`, `TileEntityRequester`, `RequesterMenu`, `GuiRequester`):
+  six rows, `INTERVALS={5,10,30,60,120,300,600,1800}` s default index 3, `BATCHES={0,8,16,32,64,
+  128,256,512}`, amount default 64/max 999999999, batch 0..9999 rounds the missing amount and
+  caps one order at 100000. Every 20 ticks rows update stock and states (`off`, `ok`, `low`,
+  `order`, `missing`, `norecipe`, `jobfailed`, `noterminal`); enabled rows check their interval
+  and ask `RequesterOrders` for the gap. The shared `OrderWorker` plans with
+  `OrderPlanning.planCraft` against a stock/fluid snapshot on a worker thread and executes with
+  `CraftExecutor` on the server thread, returning leftovers to a ground drop; a plan/execute
+  failure backs off from 15 s/30 s doubling to 600 s. Planning uses the server recipe preparer
+  when ready, so unlike 1.7.3 no player has to be online; a terminal block must exist in the
+  network view. Item rows only (no fluid/substance rows, middle-click does nothing); item keys are
+  the port's `ItemKey`; quiet mode sends no chat notice; window is 240×219 with the same player
+  inventory coordinates, rows at `y=20+19i`, mouse-wheel/± buttons, expression typing on amount,
+  batch presets, interval selectors, toggle, right-click clear and quiet button. No item-picker
+  sub-window or popups/job bar.
+- **Redstone Emitter** (`BlockRedstoneEmitter`, `BlockWallRedstoneEmitter`,
+  `TileEntityRedstoneEmitter`, `EmitterMenu`, `GuiRedstoneEmitter`): item/amount (0..999999,
+  default 64)/mode (at least/at most), 10-tick stock check, lit metadata bit gives 15 power on
+  all sides; NBT item/amount/mode/have/lit. Full block uses the original 13-box model rendered by
+  `PartsBlockRenderer`; the wall form is a standalone 12×12 panel plate block using the original
+  panel/front textures and a full six-face facing, not a cable-hosted panel (the port's cable
+  panel parts do not host emitters). 176×202 window with rail mode buttons, stock bar, item slot
+  accepting the carried item (right-click clears), expression-typed amount, ±/wheel step
+  (Shift 16, Ctrl 64, Ctrl+Shift 1000), player inventory at y=120/y=178. No fluid/gas picker and no
+  light emission.
+- **Toggle Bus** (`BlockToggleBus`, `TileEntityToggleBus`): extends the port cable block with
+  metadata bit 2 = powered, conducts only when unpowered (`ConductiveNode`); block metadata is
+  recomputed on placement/neighbour change and network cache invalidated; rendered as a cable
+  core/arms by `PartsBlockRenderer` with `toggle_bus`/`toggle_bus_open` textures; drops itself.
+  It is not a host for cable connectors/terminal panels (right-click does nothing), unlike the
+  full cable bus.
+- **Wrench / Network Tool / Settings Card** (`ItemWrench`, `ItemNetworkTool`, `ItemSettingsCard`):
+  wrench turns Interface/Requester, wall emitter, Constructor and Destructor (metadata facing
+  cycles horizontally or through all six faces); shift-right-click dismantles any of the port's
+  part blocks (Interface, Requester, emitters, Toggle Bus, Collector, Constructor, Destructor),
+  fires Forge `BlockEvent.BreakEvent`, removes the tile before the block so `breakBlock` cannot
+  duplicate contents, writes the whole tile NBT into `scc_parts:be` on the dropped block item and
+  restores it on placement, then gives the item to the player (or drops it). It does not wrench
+  existing port blocks from other tasks (connectors, cables, terminals, panels) or forward to
+  other mods' wrenches. Network Tool builds a tone-tagged text report server-side
+  (`NetworkReport`: title, coordinates, node count/truncation, controller energy or "no
+  controller", storage count and slot usage, up to 24 block kinds, "nothing running" for jobs),
+  sends S2C `PartReportMessage`, and opens `GuiNetworkTool` (dynamic up to 300×240, scroll,
+  Copy, Close; no pause). It has no Stellar Distributor binding input and no terminal job list in
+  this port. Settings Card copies only configuration via `SettingsCardHost` (Interface
+  filter/templates/amounts, Requester rows+quiet, emitter item/amount/mode, Collector
+  range/every/filter, Constructor filter/mode/order/every, Destructor filter/every), never
+  matching stocks/tools/counters/buffers; paste requires the exact same block registry name,
+  preserves the target's current stock/tool and reports wrong block/mismatch/empty; sneak
+  right-click air clears the card; cable/toggle bus has no hook and is refused.
+- **Item Collector** (`BlockItemCollector`, `TileEntityItemCollector`, `ItemCollectorMenu`,
+  `GuiItemCollector`): 13-box cable-like standalone block, range 1..8 (default 3), every 1..100
+  ticks (default 10), 9-slot item filter with whitelist/blacklist and `!` deny entries; sweeps
+  `EntityItem`s without pickup delay in the cube, skips items tagged `scc_parts:thrownAt` for
+  200 ticks, inserts through `NetworkView.insert` leaving any remainder on the entity, counts
+  collected and syncs NBT. No claim/owner protection on pickup (`SccProtection` is not part of
+  the port), no in-world range box overlay, no search pattern box; filter is item registry names
+  (no tags/exact NBT). 176×220 window with rail filter-mode button, range/every ± and wheel,
+  filter grid click/right-click, player inv y=138/hotbar y=196.
+- **Constructor** (`BlockConstructor`, `TileEntityConstructor`, `ConstructorMenu`,
+  `GuiConstructor`): full-cube machine (the original eight-box model is not reproduced) with
+  six-way facing (`PartFrontTurn`, placed opposite the player's look/vertical look); mode
+  PLACE/DROP, order FIRST/ROUND/RANDOM, every 1..100 (default 10), 9-slot item filter (positive
+  entries only; tags/exact variants not available). Runs in front when not powered; place mode
+  checks replaceable target, `canPlaceBlockAt`, `canPlaceBlockOnSide` and Forge `PlaceEvent` via a
+  fake `[SCC]` player before taking one item; drop mode throws an `EntityItem` tagged fresh for
+  200 ticks. `PartMachineLogic.takeAndUse` takes one item from network stock, and on any failure
+  returns it to storage or a ground drop, so failed placements never destroy an item. Item
+  metadata is used when placing; two-part/bed special rules and tile-entity NBT restoration are
+  not implemented. 176×190 window with rail mode/order buttons, every ±/wheel, Turn (Shift
+  reverses), filter grid, player inv y=108/hotbar y=166; NBT and Settings Card hook cover filter,
+  mode, order, every (placed counter is not copied).
+- **Destructor** (`BlockDestructor`, `TileEntityDestructor`, `DestructorMenu`,
+  `GuiDestructor`): full-cube machine with six-way facing and a one-item `IInventory` tool slot;
+  every 1..100 (default 10), 9-slot filter (whitelist/blacklist, empty breaks all), tool slot
+  accepts any item, drops the tool when broken normally and puts it in the item's tile NBT when
+  wrenched. Refuses air/liquid/fire, hardness < 0, filtered blocks, network blocks of its own
+  network (`NetworkBlocks`/`ConductiveNode`), offline or storage-less networks, tile entities
+  whose `IInventory`/`IFluidHandler` holds items/fluid, tools at 1 durability, Forge
+  `BreakEvent` cancellations (fake `[SCC]` player and tool), and blocks the tool cannot harvest
+  (`ForgeHooks.canHarvestBlock` with fake player). Computes drops with Fortune/Silk Touch and
+  `Block.getDrops`, refuses unless every drop simulates into storage, then removes the block and
+  inserts every drop (spilling leftovers at the block), damages the tool by one point and counts
+  `broken`. Status strings are `idle`, `filtered`, `own`, `offline`, `inventory`, `unbreakable`,
+  `spent`, `protected`, `tool`, `full`, `redstone`, `working` and sync to the window. No Mending
+  from liquid XP (no XP network fluid in the port), no XP orbs, no special model (full cube).
+  176×204 window with rail filter-mode button, tool slot at (14,32), every ±/wheel, Turn,
+  filter grid, status line, player inv y=122/hotbar y=180.
+- **Recipes** (`PartsRecipes`, called from `PartsMod.preInit`): 11 recipes matching the original
+  JSONs (`interface`, `requester`, `redstone_emitter`, `wall_redstone_emitter`, `toggle_bus`,
+  `wrench`, `network_tool`, `settings_card`, `item_collector`, `constructor`, `destructor`) with
+  the port's cable, storage connector and storage terminal as the SCC ingredients. No recipe is
+  added for any other existing port block.

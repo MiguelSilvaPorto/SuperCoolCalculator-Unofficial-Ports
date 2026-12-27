@@ -102,42 +102,38 @@ public class GuiItemCollector extends SccContainerScreen<ItemCollectorMenu> {
         }).icon("list_white"));
         railControls.add(listButton);
         int x = left + IMAGE_W - 8 - 30;
-        controls.add(
-            new SccButton("-", new Runnable() {
+        controls.add(new SccButton("-", new Runnable() {
 
-                @Override
-                public void run() {
-                    changeRange(-1);
-                }
-            }).glyph("minus")
-                .bounds(x, top + ItemCollectorMenu.RANGE_Y, 14, 14));
-        controls.add(
-            new SccButton("+", new Runnable() {
+            @Override
+            public void run() {
+                changeRange(-1);
+            }
+        }).glyph("minus")
+            .bounds(x, top + ItemCollectorMenu.RANGE_Y, 14, 14));
+        controls.add(new SccButton("+", new Runnable() {
 
-                @Override
-                public void run() {
-                    changeRange(1);
-                }
-            }).glyph("plus")
-                .bounds(x + 16, top + ItemCollectorMenu.RANGE_Y, 14, 14));
-        controls.add(
-            new SccButton("-", new Runnable() {
+            @Override
+            public void run() {
+                changeRange(1);
+            }
+        }).glyph("plus")
+            .bounds(x + 16, top + ItemCollectorMenu.RANGE_Y, 14, 14));
+        controls.add(new SccButton("-", new Runnable() {
 
-                @Override
-                public void run() {
-                    changeEvery(-1);
-                }
-            }).glyph("minus")
-                .bounds(x, top + ItemCollectorMenu.EVERY_Y, 14, 14));
-        controls.add(
-            new SccButton("+", new Runnable() {
+            @Override
+            public void run() {
+                changeEvery(-1);
+            }
+        }).glyph("minus")
+            .bounds(x, top + ItemCollectorMenu.EVERY_Y, 14, 14));
+        controls.add(new SccButton("+", new Runnable() {
 
-                @Override
-                public void run() {
-                    changeEvery(1);
-                }
-            }).glyph("plus")
-                .bounds(x + 16, top + ItemCollectorMenu.EVERY_Y, 14, 14));
+            @Override
+            public void run() {
+                changeEvery(1);
+            }
+        }).glyph("plus")
+            .bounds(x + 16, top + ItemCollectorMenu.EVERY_Y, 14, 14));
     }
 
     private void refreshButtons(TileEntityItemCollector tile) {
@@ -171,7 +167,12 @@ public class GuiItemCollector extends SccContainerScreen<ItemCollectorMenu> {
         int top = guiTop;
         SccGui.panel(left, top, IMAGE_W, IMAGE_H, SccGui.BG);
         SccGui.header(left + 1, top + 1, IMAGE_W - 2, 14);
-        StarFx.stage(left + 7, top + ItemCollectorMenu.STAGE_Y, IMAGE_W - 14, ItemCollectorMenu.STAGE_H, frameRgb(),
+        StarFx.stage(
+            left + 7,
+            top + ItemCollectorMenu.STAGE_Y,
+            IMAGE_W - 14,
+            ItemCollectorMenu.STAGE_H,
+            frameRgb(),
             menu.x() * 31L + menu.y() * 17L + menu.z());
         SccGui.slotGrid(left + FILTER_X, top + FILTER_Y, 9, 1);
         SccGui.slotsAround(left + ItemCollectorMenu.INV_X, top + ItemCollectorMenu.INV_Y, 9, 3);
@@ -208,9 +209,7 @@ public class GuiItemCollector extends SccContainerScreen<ItemCollectorMenu> {
         SccGui.glyph("funnel", left + 16, top + ItemCollectorMenu.STAGE_Y + 9, 22, 22, frameRgb());
         SccGui.clippedText(
             fontRendererObj,
-            StatCollector.translateToLocalFormatted(
-                "scc.gui.collector.collected",
-                TerminalNumbers.grouped(collected)),
+            StatCollector.translateToLocalFormatted("scc.gui.collector.collected", TerminalNumbers.grouped(collected)),
             left + 46,
             top + ItemCollectorMenu.STAGE_Y + 4,
             IMAGE_W - 58,
@@ -252,7 +251,11 @@ public class GuiItemCollector extends SccContainerScreen<ItemCollectorMenu> {
             IMAGE_W - 16,
             SccGui.TEXT);
 
-        FilterGridUi.drawEntries(itemRender, fontRendererObj, tile == null ? null : tile.filter(), left + FILTER_X,
+        FilterGridUi.drawEntries(
+            itemRender,
+            fontRendererObj,
+            tile == null ? null : tile.filter(),
+            left + FILTER_X,
             top + FILTER_Y);
 
         SccButton.renderAll(controls, fontRendererObj, mouseX, mouseY);
@@ -285,21 +288,9 @@ public class GuiItemCollector extends SccContainerScreen<ItemCollectorMenu> {
             return;
         }
         if (overRange(mouseX, mouseY)) {
-            SccGui.tooltip(
-                fontRendererObj,
-                tooltipLine("scc.gui.collector.range.tip"),
-                mouseX,
-                mouseY,
-                width,
-                height);
+            SccGui.tooltip(fontRendererObj, tooltipLine("scc.gui.collector.range.tip"), mouseX, mouseY, width, height);
         } else if (overEvery(mouseX, mouseY)) {
-            SccGui.tooltip(
-                fontRendererObj,
-                tooltipLine("scc.gui.collector.every.tip"),
-                mouseX,
-                mouseY,
-                width,
-                height);
+            SccGui.tooltip(fontRendererObj, tooltipLine("scc.gui.collector.every.tip"), mouseX, mouseY, width, height);
         }
     }
 
@@ -320,7 +311,8 @@ public class GuiItemCollector extends SccContainerScreen<ItemCollectorMenu> {
     private void changeRange(int delta) {
         TileEntityItemCollector tile = tile();
         int current = tile == null ? TileEntityItemCollector.DEFAULT_RANGE : tile.range();
-        int next = Math.max(TileEntityItemCollector.MIN_RANGE, Math.min(TileEntityItemCollector.MAX_RANGE, current + delta));
+        int next = Math
+            .max(TileEntityItemCollector.MIN_RANGE, Math.min(TileEntityItemCollector.MAX_RANGE, current + delta));
         if (tile != null) {
             tile.setRange(next);
         }
@@ -368,8 +360,7 @@ public class GuiItemCollector extends SccContainerScreen<ItemCollectorMenu> {
                 return;
             }
             if (mouseButton == 0) {
-                ItemStack carried = mc == null || mc.thePlayer == null ? null
-                    : mc.thePlayer.inventory.getItemStack();
+                ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
                 if (carried != null && carried.stackSize > 0 && carried.getItem() != null) {
                     String entry = ItemFilter.entryFor(carried);
                     if (entry != null) {

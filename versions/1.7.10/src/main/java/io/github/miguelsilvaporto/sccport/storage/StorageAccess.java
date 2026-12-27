@@ -192,7 +192,9 @@ public final class StorageAccess {
             if (seen != null && !seen.add(new SubnetKey(subnet.getStorageIdentity()))) {
                 return new Target(null, TargetStatus.REFUSED);
             }
-            Storage storage = new Storage(subnet, new StorageKey(world.worldKey(), subnet.getStorageIdentity(), NO_SIDE));
+            Storage storage = new Storage(
+                subnet,
+                new StorageKey(world.worldKey(), subnet.getStorageIdentity(), NO_SIDE));
             return new Target(storage, subnet.getSlotCount() == 0 ? TargetStatus.REFUSED : TargetStatus.OK);
         }
         BulkStorage bulk;

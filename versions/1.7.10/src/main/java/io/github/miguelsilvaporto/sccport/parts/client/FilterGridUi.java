@@ -50,8 +50,13 @@ public final class FilterGridUi {
                 int x = gridX + slot * 18 + 1;
                 int y = gridY + 1;
                 if (icon != null && icon.getItem() != null) {
-                    itemRender.renderItemAndEffectIntoGUI(font, net.minecraft.client.Minecraft.getMinecraft()
-                        .getTextureManager(), icon, x, y);
+                    itemRender.renderItemAndEffectIntoGUI(
+                        font,
+                        net.minecraft.client.Minecraft.getMinecraft()
+                            .getTextureManager(),
+                        icon,
+                        x,
+                        y);
                     GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
                     if (entry.startsWith("!")) {
                         font.drawStringWithShadow("!", x + 11, y + 9, SccGui.BAD);
@@ -76,17 +81,14 @@ public final class FilterGridUi {
             boolean deny = entry.startsWith("!");
             ItemStack icon = ItemFilter.stackOfEntry(entry);
             if (icon != null) {
-                lines.add(
-                    (deny ? EnumChatFormatting.RED : EnumChatFormatting.WHITE)
-                        + icon.getDisplayName());
+                lines.add((deny ? EnumChatFormatting.RED : EnumChatFormatting.WHITE) + icon.getDisplayName());
             } else {
                 lines.add(EnumChatFormatting.RED + entry);
             }
             if (deny) {
                 lines.add(EnumChatFormatting.RED + StatCollector.translateToLocal("scc.gui.connector.filter.deny"));
                 lines.add(
-                    EnumChatFormatting.DARK_GRAY
-                        + StatCollector.translateToLocal("scc.gui.connector.filter.deny.tip"));
+                    EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gui.connector.filter.deny.tip"));
             }
         }
         if (helpKey != null) {

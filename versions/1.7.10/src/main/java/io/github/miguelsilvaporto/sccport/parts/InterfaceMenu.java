@@ -17,7 +17,6 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.iface.InterfaceEngine;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
-import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
 /** Container of the Interface window: nine take-only buffer slots and the player inventory. */
 public class InterfaceMenu extends Container {
@@ -237,8 +236,7 @@ public class InterfaceMenu extends Container {
                     continue;
                 }
                 for (int slot = 0; slot < SLOTS; slot++) {
-                    ((ICrafting) crafter)
-                        .sendSlotContents(this, slot, tile.menuStack(slot));
+                    ((ICrafting) crafter).sendSlotContents(this, slot, tile.menuStack(slot));
                 }
             }
         }
@@ -247,7 +245,6 @@ public class InterfaceMenu extends Container {
     /** Used by tests and the window to read live counts. */
     public List<ItemStack> bufferStacks() {
         TileEntityInterface tile = tile();
-        return tile == null ? java.util.Collections.<ItemStack>emptyList()
-            : tile.bufferSnapshot();
+        return tile == null ? java.util.Collections.<ItemStack>emptyList() : tile.bufferSnapshot();
     }
 }

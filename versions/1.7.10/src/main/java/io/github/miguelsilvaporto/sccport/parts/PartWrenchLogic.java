@@ -111,9 +111,7 @@ public final class PartWrenchLogic {
         int facing = facingOf(block, turned);
         if (player != null) {
             player.addChatMessage(
-                new ChatComponentTranslation(
-                    "scc.msg.wrench.turned",
-                    new ChatComponentTranslation(sideName(facing))));
+                new ChatComponentTranslation("scc.msg.wrench.turned", new ChatComponentTranslation(sideName(facing))));
         }
         return true;
     }

@@ -10,7 +10,6 @@ package io.github.miguelsilvaporto.sccport.parts;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
@@ -145,7 +144,8 @@ public class BlockWallRedstoneEmitter extends BlockRedstoneEmitter {
     }
 
     @Override
-    public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, List list, Entity collider) {
+    public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, List list,
+        Entity collider) {
         if (list == null) {
             return;
         }

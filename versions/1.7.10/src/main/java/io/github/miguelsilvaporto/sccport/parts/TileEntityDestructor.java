@@ -11,7 +11,6 @@ import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
@@ -272,13 +271,7 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
 
             @Override
             public void drop(ItemStack stack) {
-                PartMachineLogic.spawnDropped(
-                    world,
-                    xCoord + 0.5D,
-                    yCoord + 0.85D,
-                    zCoord + 0.5D,
-                    stack,
-                    false);
+                PartMachineLogic.spawnDropped(world, xCoord + 0.5D, yCoord + 0.85D, zCoord + 0.5D, stack, false);
             }
         });
         if (toolCopy != null && toolCopy.stackSize > 0) {
@@ -322,8 +315,7 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
             return;
         }
         filter.load(tag);
-        every = tag.hasKey("every") ? Math.max(MIN_EVERY, Math.min(MAX_EVERY, tag.getInteger("every")))
-            : DEFAULT_EVERY;
+        every = tag.hasKey("every") ? Math.max(MIN_EVERY, Math.min(MAX_EVERY, tag.getInteger("every"))) : DEFAULT_EVERY;
         broken = Math.max(0L, tag.getLong("broken"));
         status = tag.getString("state");
         tool = null;
@@ -366,13 +358,8 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
             readState(pkt.func_148857_g());
         }
         if (worldObj != null && worldObj.isRemote) {
-            worldObj.markBlockRangeForRenderUpdate(
-                xCoord - 1,
-                yCoord - 1,
-                zCoord - 1,
-                xCoord + 1,
-                yCoord + 1,
-                zCoord + 1);
+            worldObj
+                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }
     }
 

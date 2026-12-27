@@ -27,9 +27,9 @@ import net.minecraft.util.ObjectIntIdentityMap;
 import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.util.RegistrySimple;
 
-import cpw.mods.fml.common.registry.RegistryDelegate;
 import org.junit.jupiter.api.Test;
 
+import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkScanner;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -123,7 +123,8 @@ public class WrenchToolsTest {
         // The wall emitter turns through all six faces and keeps its lit bit.
         assertEquals(3, PartWrenchLogic.turnedMeta(wall, 2));
         assertEquals(0, PartWrenchLogic.turnedMeta(wall, 5));
-        assertEquals(3 | BlockWallRedstoneEmitter.META_WALL_LIT,
+        assertEquals(
+            3 | BlockWallRedstoneEmitter.META_WALL_LIT,
             PartWrenchLogic.turnedMeta(wall, 2 | BlockWallRedstoneEmitter.META_WALL_LIT));
         assertEquals(-1, PartWrenchLogic.turnedMeta(emitter, 0));
         assertEquals(-1, PartWrenchLogic.turnedMeta(toggle, 1));
@@ -147,12 +148,17 @@ public class WrenchToolsTest {
         assertNotNull(data);
         TileEntityInterface restored = new TileEntityInterface();
         assertTrue(PartBlockData.restore(restored, data));
-        assertTrue(restored.engine()
-            .hasTemplate(0));
-        assertEquals(1234, restored.engine()
-            .amount(0));
-        assertEquals(7, restored.engine()
-            .held(0));
+        assertTrue(
+            restored.engine()
+                .hasTemplate(0));
+        assertEquals(
+            1234,
+            restored.engine()
+                .amount(0));
+        assertEquals(
+            7,
+            restored.engine()
+                .held(0));
         assertEquals(owner, restored.placedBy());
         assertEquals(
             ItemKey.of(new ItemStack(item, 1, 0)),
@@ -162,8 +168,10 @@ public class WrenchToolsTest {
         // Restoring twice never doubles anything.
         TileEntityInterface second = new TileEntityInterface();
         assertTrue(PartBlockData.restore(second, data));
-        assertEquals(7, second.engine()
-            .held(0));
+        assertEquals(
+            7,
+            second.engine()
+                .held(0));
     }
 
     @Test
@@ -180,12 +188,17 @@ public class WrenchToolsTest {
         assertNotNull(data);
         TileEntityInterface loaded = new TileEntityInterface();
         assertTrue(PartBlockData.restore(loaded, data));
-        assertEquals(99, loaded.engine()
-            .amount(0));
-        assertEquals(5, loaded.engine()
-            .held(0));
-        assertTrue(loaded.engine()
-            .hasTemplate(0));
+        assertEquals(
+            99,
+            loaded.engine()
+                .amount(0));
+        assertEquals(
+            5,
+            loaded.engine()
+                .held(0));
+        assertTrue(
+            loaded.engine()
+                .hasTemplate(0));
         assertNull(PartBlockData.tagOf(new ItemStack(item, 1, 0)));
     }
 
@@ -202,19 +215,27 @@ public class WrenchToolsTest {
         TileEntityInterface destination = new TileEntityInterface();
         destination.addToBuffer(0, new ItemStack(item, 4, 0));
         assertTrue(destination.pasteSettings(copied));
-        assertTrue(destination.engine()
-            .hasTemplate(0));
-        assertEquals(321, destination.engine()
-            .amount(0));
-        assertEquals(4, destination.engine()
-            .held(0));
+        assertTrue(
+            destination.engine()
+                .hasTemplate(0));
+        assertEquals(
+            321,
+            destination.engine()
+                .amount(0));
+        assertEquals(
+            4,
+            destination.engine()
+                .held(0));
         assertEquals(
             ItemKey.of(new ItemStack(item, 1, 0)),
-            ItemKey.of(destination.engine()
-                .heldPrototype(0)));
+            ItemKey.of(
+                destination.engine()
+                    .heldPrototype(0)));
         assertFalse(destination.pasteSettings(null));
-        assertEquals(4, destination.engine()
-            .held(0));
+        assertEquals(
+            4,
+            destination.engine()
+                .held(0));
 
         TileEntityRequester requester = new TileEntityRequester();
         requester.setItem(0, ItemKey.of(new ItemStack(item, 1, 0)));
@@ -295,7 +316,10 @@ public class WrenchToolsTest {
             }
         }
         assertTrue(hasFailed);
-        assertEquals(1, NetworkReport.parseRows("bad line").size());
+        assertEquals(
+            1,
+            NetworkReport.parseRows("bad line")
+                .size());
     }
 
     private static final class TinyWorld implements StorageWorld {

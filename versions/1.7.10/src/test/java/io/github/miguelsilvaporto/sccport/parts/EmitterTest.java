@@ -24,9 +24,9 @@ import net.minecraft.util.ObjectIntIdentityMap;
 import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.util.RegistrySimple;
 
-import cpw.mods.fml.common.registry.RegistryDelegate;
 import org.junit.jupiter.api.Test;
 
+import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.storage.ConductiveNode;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkScanner;
@@ -112,9 +112,7 @@ public class EmitterTest {
         tile.setItem(key);
         assertEquals(key, tile.item());
         NBTTagCompound source = new NBTTagCompound();
-        source.setString(
-            "item",
-            io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec.encodeKey(key));
+        source.setString("item", io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec.encodeKey(key));
         source.setLong("amount", 512L);
         source.setInteger("mode", 1);
         source.setLong("have", 77L);
@@ -165,8 +163,9 @@ public class EmitterTest {
         assertFalse(BlockToggleBus.conductsMeta(BlockToggleBus.metaFor(true)));
         assertTrue(BlockToggleBus.conductsMeta(1));
         BlockToggleBus block = new BlockToggleBus();
-        assertTrue(block.getDrops(null, 0, 0, 0, 0, 0)
-            .size() == 1);
+        assertTrue(
+            block.getDrops(null, 0, 0, 0, 0, 0)
+                .size() == 1);
         assertTrue(TileEntityToggleBus.class.getInterfaces().length >= 0);
         assertTrue(ConductiveNode.class.isAssignableFrom(TileEntityToggleBus.class));
     }
@@ -259,8 +258,9 @@ public class EmitterTest {
         world.put(2, 0, 0, new BlockedTile(true));
         NetworkView left = NetworkScanner.scan(world, 0, 0, 0);
         assertEquals(1, left.nodeCount());
-        assertFalse(left.sites()
-            .contains(new NetworkView.Site(world.worldKey(), 2, 0, 0)));
+        assertFalse(
+            left.sites()
+                .contains(new NetworkView.Site(world.worldKey(), 2, 0, 0)));
         NetworkView right = NetworkScanner.scan(world, 2, 0, 0);
         assertEquals(1, right.nodeCount());
         NetworkView blocked = NetworkScanner.scan(world, 1, 0, 0);

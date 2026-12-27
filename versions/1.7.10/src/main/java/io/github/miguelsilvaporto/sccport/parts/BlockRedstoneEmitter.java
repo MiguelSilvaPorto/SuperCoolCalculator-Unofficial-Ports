@@ -230,7 +230,8 @@ public class BlockRedstoneEmitter extends BlockContainer {
     }
 
     @Override
-    public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, List list, Entity collider) {
+    public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, List list,
+        Entity collider) {
         if (list == null) {
             return;
         }

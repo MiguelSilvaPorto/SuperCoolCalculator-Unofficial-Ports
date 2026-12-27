@@ -47,8 +47,8 @@ public class ItemPartsBlock extends ItemBlock {
         try {
             TileEntity tile = world.getTileEntity(px, py, pz);
             if (tile == null && field_150939_a instanceof net.minecraft.block.ITileEntityProvider) {
-                tile = ((net.minecraft.block.ITileEntityProvider) field_150939_a).createNewTileEntity(world,
-                    world.getBlockMetadata(px, py, pz));
+                tile = ((net.minecraft.block.ITileEntityProvider) field_150939_a)
+                    .createNewTileEntity(world, world.getBlockMetadata(px, py, pz));
                 if (tile != null) {
                     tile.xCoord = px;
                     tile.yCoord = py;

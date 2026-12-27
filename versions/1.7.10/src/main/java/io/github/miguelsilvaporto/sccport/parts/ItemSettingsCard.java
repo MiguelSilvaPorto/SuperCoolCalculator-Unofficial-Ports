@@ -119,8 +119,9 @@ public class ItemSettingsCard extends Item {
         }
         boolean applied;
         try {
-            applied = ((SettingsCardHost) tile).pasteSettings((NBTTagCompound) card.getCompoundTag(SETTINGS)
-                .copy());
+            applied = ((SettingsCardHost) tile).pasteSettings(
+                (NBTTagCompound) card.getCompoundTag(SETTINGS)
+                    .copy());
         } catch (Throwable ignored) {
             applied = false;
         }
@@ -197,9 +198,11 @@ public class ItemSettingsCard extends Item {
         if (card == null) {
             line = StatCollector.translateToLocal("scc.tooltip.card.empty");
         } else {
-            line = StatCollector.translateToLocalFormatted("scc.tooltip.card.holds", sourceName(card.getString(SOURCE)));
+            line = StatCollector
+                .translateToLocalFormatted("scc.tooltip.card.holds", sourceName(card.getString(SOURCE)));
         }
-        if (line != null && !line.isEmpty() && !line.equals("scc.tooltip.card.empty")
+        if (line != null && !line.isEmpty()
+            && !line.equals("scc.tooltip.card.empty")
             && !line.startsWith("scc.tooltip.card.holds")) {
             tooltip.add(line);
         }

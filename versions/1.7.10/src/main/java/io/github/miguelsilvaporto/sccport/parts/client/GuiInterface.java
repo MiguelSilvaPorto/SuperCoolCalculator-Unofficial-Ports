@@ -68,8 +68,7 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
             return null;
         }
         try {
-            net.minecraft.tileentity.TileEntity tile = mc.theWorld
-                .getTileEntity(menu.x(), menu.y(), menu.z());
+            net.minecraft.tileentity.TileEntity tile = mc.theWorld.getTileEntity(menu.x(), menu.y(), menu.z());
             return tile instanceof TileEntityInterface ? (TileEntityInterface) tile : null;
         } catch (Throwable ignored) {
             return null;
@@ -147,12 +146,7 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
                 if (state != 3) {
                     float progress = (time * 0.06F + slot * 0.17F) % 1.0F;
                     int y = y4 + 1 + Math.round(progress * (y5 - y4 - 2));
-                    SccGui.rect(
-                        x - 1,
-                        y,
-                        x + 2,
-                        y + 2,
-                        StarFx.argb(0xFFFFFF, 0.85F * (1.0F - progress * 0.5F)));
+                    SccGui.rect(x - 1, y, x + 2, y + 2, StarFx.argb(0xFFFFFF, 0.85F * (1.0F - progress * 0.5F)));
                 }
             } else {
                 SccGui.rect(x, y4 + 2, x + 1, y5 - 1, StarFx.argb(SccGui.MUTED & 0xFFFFFF, 0.25F));
@@ -218,10 +212,14 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
         }
         StarFx.disc(left + 12, top + 22, 3, (set > 0 ? SccGui.ACCENT : SccGui.MUTED) | 0xFF000000);
         if (set > 0) {
-            StarFx.glow(left + 12, top + 22, 6, SccGui.ACCENT & 0xFFFFFF, 0.35F + 0.15F * (float) Math.sin(StarFx.time() * 0.15F));
+            StarFx.glow(
+                left + 12,
+                top + 22,
+                6,
+                SccGui.ACCENT & 0xFFFFFF,
+                0.35F + 0.15F * (float) Math.sin(StarFx.time() * 0.15F));
         }
-        int dot = set == 0 ? SccGui.MUTED
-            : (good == set ? SccGui.GOOD : (bad == set ? SccGui.BAD : SccGui.WARN));
+        int dot = set == 0 ? SccGui.MUTED : (good == set ? SccGui.GOOD : (bad == set ? SccGui.BAD : SccGui.WARN));
         StarFx.disc(left + 12, top + 66, 3, dot | 0xFF000000);
         if (set > 0 && good < set) {
             StarFx.glow(left + 12, top + 66, 6, dot & 0xFFFFFF, 0.35F);
@@ -249,7 +247,10 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
                     continue;
                 }
                 int target = Math.max(1, targetOf(tile.engine(), slot));
-                float fill = Math.min(1.0F, (float) tile.engine().held(slot) / target);
+                float fill = Math.min(
+                    1.0F,
+                    (float) tile.engine()
+                        .held(slot) / target);
                 StarFx.glassBar(
                     left + SLOT_X + slot * 18 + 1,
                     top + BUFFER_Y + 20,
@@ -263,7 +264,8 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
         // Buffer count text for values above 999 (the slot stack itself is capped at 64).
         if (tile != null) {
             for (int slot = 0; slot < 9; slot++) {
-                int held = tile.engine().held(slot);
+                int held = tile.engine()
+                    .held(slot);
                 if (held > 999) {
                     int x = left + SLOT_X + slot * 18;
                     int y = top + BUFFER_Y;
@@ -277,16 +279,20 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
             drawTemplateTooltip(template, tile, engine, mouseX, mouseY);
         } else if (engine != null) {
             int buffer = bufferAt(mouseX, mouseY);
-            if (buffer >= 0 && tile.engine().held(buffer) > 0) {
+            if (buffer >= 0 && tile.engine()
+                .held(buffer) > 0) {
                 List<String> lines = new ArrayList<String>();
-                ItemStack prototype = tile.engine().heldPrototype(buffer);
+                ItemStack prototype = tile.engine()
+                    .heldPrototype(buffer);
                 if (prototype != null) {
                     lines.add(EnumChatFormatting.WHITE + prototype.getDisplayName());
                 }
                 lines.add(
                     EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                         "scc.gui.interface.amount.have",
-                        TerminalNumbers.grouped(tile.engine().held(buffer))));
+                        TerminalNumbers.grouped(
+                            tile.engine()
+                                .held(buffer))));
                 SccGui.tooltip(fontRendererObj, lines, mouseX, mouseY, width, height);
             }
         }
@@ -319,9 +325,8 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
             Fluid fluid = FluidRegistry.getFluid(engine.templateFluidName(slot));
             String name = fluidName(fluid, engine.templateFluidName(slot));
             lines.add(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocalFormatted(
-                    "scc.gui.interface.template.fluid",
-                    name));
+                EnumChatFormatting.AQUA
+                    + StatCollector.translateToLocalFormatted("scc.gui.interface.template.fluid", name));
         } else if (kind == TemplateKind.EMPTY) {
             lines.add(EnumChatFormatting.WHITE + StatCollector.translateToLocal("scc.gui.interface.template.empty"));
         } else {
@@ -332,21 +337,19 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
             }
         }
         lines.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.gui.interface.template.tip"));
-        lines.add(
-            EnumChatFormatting.DARK_GRAY
-                + StatCollector.translateToLocal("scc.gui.interface.template.fluid.tip"));
+        lines
+            .add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gui.interface.template.fluid.tip"));
         if (kind != TemplateKind.EMPTY && kind != TemplateKind.FLUID && engine != null) {
             int amount = engine.amount(slot);
             lines.add(
-                EnumChatFormatting.GOLD + (amount > 0
-                    ? StatCollector.translateToLocalFormatted("scc.gui.interface.amount", amount)
-                    : StatCollector.translateToLocal("scc.gui.interface.amount.stack")));
+                EnumChatFormatting.GOLD
+                    + (amount > 0 ? StatCollector.translateToLocalFormatted("scc.gui.interface.amount", amount)
+                        : StatCollector.translateToLocal("scc.gui.interface.amount.stack")));
             lines.add(
                 EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                     "scc.gui.interface.amount.have",
                     TerminalNumbers.grouped(engine.held(slot))));
-            lines.add(
-                EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gui.interface.amount.tip"));
+            lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gui.interface.amount.tip"));
         }
         SccGui.tooltip(fontRendererObj, lines, mouseX, mouseY, width, height);
     }
@@ -419,8 +422,7 @@ public class GuiInterface extends SccContainerScreen<InterfaceMenu> {
                 return;
             }
             if (mouseButton == 0) {
-                ItemStack carried = mc == null || mc.thePlayer == null ? null
-                    : mc.thePlayer.inventory.getItemStack();
+                ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
                 if (carried == null || carried.stackSize <= 0 || carried.getItem() == null) {
                     return;
                 }

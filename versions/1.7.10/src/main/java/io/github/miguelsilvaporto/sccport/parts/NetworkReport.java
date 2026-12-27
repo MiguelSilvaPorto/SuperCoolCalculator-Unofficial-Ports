@@ -15,7 +15,6 @@ import java.util.Locale;
 import java.util.Map;
 
 import net.minecraft.block.Block;
-import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -53,23 +52,21 @@ public final class NetworkReport {
                 rows.add(new Row(line.charAt(0), line.substring(2)));
             } else if (!line.trim()
                 .isEmpty()) {
-                rows.add(new Row('n', line));
-            }
+                    rows.add(new Row('n', line));
+                }
         }
         return rows;
     }
 
     public static String report(World world, int x, int y, int z) {
         if (world == null) {
-            return line(new StringBuilder(), 'b', tr("scc.gui.tool.failed"))
-                .toString();
+            return line(new StringBuilder(), 'b', tr("scc.gui.tool.failed")).toString();
         }
         NetworkView view;
         try {
             view = NetworkCache.view(world, x, y, z);
         } catch (Throwable ignored) {
-            return line(new StringBuilder(), 'b', tr("scc.gui.tool.failed"))
-                .toString();
+            return line(new StringBuilder(), 'b', tr("scc.gui.tool.failed")).toString();
         }
         return report(view, x, y, z);
     }
@@ -108,7 +105,14 @@ public final class NetworkReport {
                     controller.xCoord + " / " + controller.yCoord + " / " + controller.zCoord));
         }
         line(out, 'a', tr("scc.gui.tool.storage.head"));
-        line(out, 'n', tr("scc.gui.tool.storages", TerminalNumbers.grouped(view.storages().size())));
+        line(
+            out,
+            'n',
+            tr(
+                "scc.gui.tool.storages",
+                TerminalNumbers.grouped(
+                    view.storages()
+                        .size())));
         long[] slotUsage = view.slotUsage();
         if (slotUsage != null && slotUsage.length >= 2 && slotUsage[1] > 0L) {
             long percent = slotUsage[0] * 100L / Math.max(1L, slotUsage[1]);
@@ -147,8 +151,9 @@ public final class NetworkReport {
                 public int compare(Map.Entry<String, Integer> left, Map.Entry<String, Integer> right) {
                     int byCount = right.getValue()
                         .compareTo(left.getValue());
-                    return byCount != 0 ? byCount : left.getKey()
-                        .compareTo(right.getKey());
+                    return byCount != 0 ? byCount
+                        : left.getKey()
+                            .compareTo(right.getKey());
                 }
             });
             for (int i = 0; i < entries.size(); i++) {

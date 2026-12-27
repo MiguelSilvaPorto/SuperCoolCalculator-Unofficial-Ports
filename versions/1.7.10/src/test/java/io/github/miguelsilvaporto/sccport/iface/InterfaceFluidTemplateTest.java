@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import org.junit.jupiter.api.Test;
@@ -82,8 +81,10 @@ class InterfaceFluidTemplateTest {
         assertTrue(engine.setFilterEntry(2, "t:ingot*@" + entry.substring(2)));
         assertEquals(TemplateKind.ORE_DICT, engine.templateKind(2));
         assertEquals("ingot*", engine.templateOrePattern(2));
-        assertEquals(item, engine.templateIcon(2)
-            .getItem());
+        assertEquals(
+            item,
+            engine.templateIcon(2)
+                .getItem());
 
         // The window never creates deny entries; a deny string is read as its positive rule.
         assertTrue(engine.setFilterEntry(3, "!" + entry));

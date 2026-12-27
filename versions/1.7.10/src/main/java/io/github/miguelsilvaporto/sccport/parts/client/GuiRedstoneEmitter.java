@@ -116,24 +116,22 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
                 setModeClient(RedstoneEmitterLogic.MODE_AT_MOST);
             }
         }).icon("at_most"));
-        minusButton = addControl(
-            new SccButton("-", new Runnable() {
+        minusButton = addControl(new SccButton("-", new Runnable() {
 
-                @Override
-                public void run() {
-                    changeAmountClient(-AmountInput.step(isShiftKeyDown(), isCtrlKeyDown()));
-                }
-            }).glyph("minus")
-                .bounds(left + 8, top + AMOUNT_Y, 14, 14));
-        plusButton = addControl(
-            new SccButton("+", new Runnable() {
+            @Override
+            public void run() {
+                changeAmountClient(-AmountInput.step(isShiftKeyDown(), isCtrlKeyDown()));
+            }
+        }).glyph("minus")
+            .bounds(left + 8, top + AMOUNT_Y, 14, 14));
+        plusButton = addControl(new SccButton("+", new Runnable() {
 
-                @Override
-                public void run() {
-                    changeAmountClient(AmountInput.step(isShiftKeyDown(), isCtrlKeyDown()));
-                }
-            }).glyph("plus")
-                .bounds(left + IMAGE_W - 22, top + AMOUNT_Y, 14, 14));
+            @Override
+            public void run() {
+                changeAmountClient(AmountInput.step(isShiftKeyDown(), isCtrlKeyDown()));
+            }
+        }).glyph("plus")
+            .bounds(left + IMAGE_W - 22, top + AMOUNT_Y, 14, 14));
     }
 
     private SccButton addControl(SccButton button) {
@@ -173,7 +171,13 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
         int top = guiTop;
         SccGui.panel(left, top, IMAGE_W, IMAGE_H, SccGui.BG);
         SccGui.header(left + 1, top + 1, IMAGE_W - 2, 14);
-        StarFx.stage(left + 7, top + STAGE_Y, IMAGE_W - 14, STAGE_H, frameRgb(), menu.x() * 31L + menu.y() * 17L + menu.z());
+        StarFx.stage(
+            left + 7,
+            top + STAGE_Y,
+            IMAGE_W - 14,
+            STAGE_H,
+            frameRgb(),
+            menu.x() * 31L + menu.y() * 17L + menu.z());
         SccGui.inset(left + SLOT_X - 1, top + SLOT_Y - 1, 18, 18);
         SccGui.rect(left + SLOT_X, top + SLOT_Y, left + SLOT_X + 16, top + SLOT_Y + 16, SccGui.INSET_BG);
         drawBarFrame(left, top);
@@ -276,9 +280,8 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
         SccGui.rect(targetX - 1, top + BAR_Y - 1, targetX + 1, top + BAR_Y + BAR_H + 1, SccGui.ACCENT);
         SccGui.rect(targetX - 2, top + BAR_Y - 2, targetX + 2, top + BAR_Y - 1, SccGui.ACCENT);
 
-        String haveText = StatCollector.translateToLocalFormatted(
-            "scc.gui.emitter.have",
-            TerminalNumbers.grouped(have));
+        String haveText = StatCollector
+            .translateToLocalFormatted("scc.gui.emitter.have", TerminalNumbers.grouped(have));
         SccGui.clippedText(fontRendererObj, haveText, left + BAR_X, top + BAR_Y + BAR_H + 4, BAR_W - 30, SccGui.MUTED);
         String signalText = StatCollector.translateToLocal(lit ? "scc.gui.emitter.on" : "scc.gui.emitter.off");
         SccGui.clippedText(
@@ -334,8 +337,7 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
                 }
                 lines.add(EnumChatFormatting.GRAY + haveText);
                 String threshold = StatCollector.translateToLocalFormatted(
-                    mode == RedstoneEmitterLogic.MODE_AT_LEAST ? "scc.gui.emitter.atleast"
-                        : "scc.gui.emitter.atmost",
+                    mode == RedstoneEmitterLogic.MODE_AT_LEAST ? "scc.gui.emitter.atleast" : "scc.gui.emitter.atmost",
                     TerminalNumbers.grouped(amount));
                 lines.add(EnumChatFormatting.GOLD + threshold);
                 lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gui.emitter.clear"));
@@ -414,8 +416,7 @@ public class GuiRedstoneEmitter extends SccContainerScreen<EmitterMenu> {
                 return;
             }
             if (mouseButton == 0) {
-                ItemStack carried = mc == null || mc.thePlayer == null ? null
-                    : mc.thePlayer.inventory.getItemStack();
+                ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
                 if (carried != null && carried.stackSize > 0 && carried.getItem() != null) {
                     setItemClient(carried);
                 }

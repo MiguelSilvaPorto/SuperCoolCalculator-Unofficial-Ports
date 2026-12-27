@@ -200,8 +200,9 @@ public final class RequesterOrders {
                 }
                 return;
             }
-            if (result != null && result.getHomeless() != null && !result.getHomeless()
-                .isEmpty()) {
+            if (result != null && result.getHomeless() != null
+                && !result.getHomeless()
+                    .isEmpty()) {
                 dropHomeless(tile, result.getHomeless());
             }
             row.jobFails = Math.min(row.jobFails + 1, 30);
@@ -238,7 +239,6 @@ public final class RequesterOrders {
                 continue;
             }
             long remaining = amountValue.longValue();
-            ItemKey ignored = key;
             while (remaining > 0L) {
                 int chunk = (int) Math.min(64L, remaining);
                 net.minecraft.entity.item.EntityItem entity = new net.minecraft.entity.item.EntityItem(

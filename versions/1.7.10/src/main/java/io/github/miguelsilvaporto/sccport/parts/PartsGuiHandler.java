@@ -18,8 +18,7 @@ public final class PartsGuiHandler implements IGuiHandler {
         if (player == null || world == null || world.isRemote || !world.blockExists(x, y, z)) {
             return null;
         }
-        if (player instanceof EntityPlayerMP
-            && player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
+        if (player instanceof EntityPlayerMP && player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
             return null;
         }
         if (id == PartsMod.GUI_INTERFACE) {

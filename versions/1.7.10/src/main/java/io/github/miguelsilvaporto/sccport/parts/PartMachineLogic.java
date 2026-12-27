@@ -26,6 +26,7 @@ import net.minecraftforge.fluids.FluidTankInfo;
 import net.minecraftforge.fluids.IFluidHandler;
 
 import com.mojang.authlib.GameProfile;
+
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.storage.ConductiveNode;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -154,7 +155,8 @@ public final class PartMachineLogic {
         }
     }
 
-    public static boolean spawnDropped(World world, double x, double y, double z, ItemStack stack, boolean machineThrown) {
+    public static boolean spawnDropped(World world, double x, double y, double z, ItemStack stack,
+        boolean machineThrown) {
         if (world == null || world.isRemote || stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
             return false;
         }

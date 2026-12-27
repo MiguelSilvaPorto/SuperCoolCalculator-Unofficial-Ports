@@ -106,65 +106,58 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
         for (int i = 0; i < TileEntityRequester.ROWS; i++) {
             final int row = i;
             int y = top + rowY(i) + 1;
-            toggles[i] = addControl(
-                new SccButton("", new Runnable() {
-
-                    @Override
-                    public void run() {
-                        toggleClient(row);
-                    }
-                }).bounds(left + 8, y, 12, 12));
-            minuses[i] = addControl(
-                new SccButton("", new Runnable() {
-
-                    @Override
-                    public void run() {
-                        adjustAmountClient(row, -1);
-                    }
-                }).glyph("minus")
-                    .bounds(left + 63, y, 12, 12));
-            pluses[i] = addControl(
-                new SccButton("", new Runnable() {
-
-                    @Override
-                    public void run() {
-                        adjustAmountClient(row, 1);
-                    }
-                }).glyph("plus")
-                    .bounds(left + 120, y, 12, 12));
-            intervalPrevs[i] = addControl(
-                new SccButton("<", new Runnable() {
-
-                    @Override
-                    public void run() {
-                        stepIntervalClient(row, -1);
-                    }
-                }).bounds(left + 133, y, 11, 12));
-            intervalNexts[i] = addControl(
-                new SccButton(">", new Runnable() {
-
-                    @Override
-                    public void run() {
-                        stepIntervalClient(row, 1);
-                    }
-                }).bounds(left + 170, y, 11, 12));
-            batches[i] = addControl(
-                new SccButton("", new Runnable() {
-
-                    @Override
-                    public void run() {
-                        stepBatchClient(row, 1);
-                    }
-                }).bounds(left + BATCH_X, y, BATCH_W, 12));
-        }
-        quietButton = addControl(
-            new SccButton("", new Runnable() {
+            toggles[i] = addControl(new SccButton("", new Runnable() {
 
                 @Override
                 public void run() {
-                    quietClient();
+                    toggleClient(row);
                 }
-            }).bounds(left + IMAGE_W - 22, top + 2, 15, 11));
+            }).bounds(left + 8, y, 12, 12));
+            minuses[i] = addControl(new SccButton("", new Runnable() {
+
+                @Override
+                public void run() {
+                    adjustAmountClient(row, -1);
+                }
+            }).glyph("minus")
+                .bounds(left + 63, y, 12, 12));
+            pluses[i] = addControl(new SccButton("", new Runnable() {
+
+                @Override
+                public void run() {
+                    adjustAmountClient(row, 1);
+                }
+            }).glyph("plus")
+                .bounds(left + 120, y, 12, 12));
+            intervalPrevs[i] = addControl(new SccButton("<", new Runnable() {
+
+                @Override
+                public void run() {
+                    stepIntervalClient(row, -1);
+                }
+            }).bounds(left + 133, y, 11, 12));
+            intervalNexts[i] = addControl(new SccButton(">", new Runnable() {
+
+                @Override
+                public void run() {
+                    stepIntervalClient(row, 1);
+                }
+            }).bounds(left + 170, y, 11, 12));
+            batches[i] = addControl(new SccButton("", new Runnable() {
+
+                @Override
+                public void run() {
+                    stepBatchClient(row, 1);
+                }
+            }).bounds(left + BATCH_X, y, BATCH_W, 12));
+        }
+        quietButton = addControl(new SccButton("", new Runnable() {
+
+            @Override
+            public void run() {
+                quietClient();
+            }
+        }).bounds(left + IMAGE_W - 22, top + 2, 15, 11));
     }
 
     private SccButton addControl(SccButton button) {
@@ -344,7 +337,8 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
         if (rowIndex >= 0 && tile != null) {
             RequesterRow row = rowOf(tile, rowIndex);
             if (overSlot(mouseX, mouseY, rowIndex) || overAmount(mouseX, mouseY, rowIndex)
-                || overInterval(mouseX, mouseY, rowIndex) || overBatch(mouseX, mouseY, rowIndex)) {
+                || overInterval(mouseX, mouseY, rowIndex)
+                || overBatch(mouseX, mouseY, rowIndex)) {
                 SccGui.tooltip(
                     fontRendererObj,
                     rowTooltip(row, rowIndex, overAmount(mouseX, mouseY, rowIndex)),
@@ -388,7 +382,8 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
             toggles[i].icon(row.enabled ? "pause" : "play", row.enabled)
                 .describe(
                     StatCollector.translateToLocal("scc.gui.requester.row.toggle"),
-                    StatCollector.translateToLocal(row.enabled ? "scc.gui.requester.row.on" : "scc.gui.requester.row.off"),
+                    StatCollector
+                        .translateToLocal(row.enabled ? "scc.gui.requester.row.on" : "scc.gui.requester.row.off"),
                     StatCollector.translateToLocal("scc.gui.requester.row.toggle.tip"));
             minuses[i].describe(
                 StatCollector.translateToLocal("scc.gui.emitter.less"),
@@ -417,7 +412,8 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
             quietButton.glyph(quiet ? "sound_off" : "sound")
                 .describe(
                     StatCollector.translateToLocal("scc.gui.requester.quiet"),
-                    StatCollector.translateToLocal(quiet ? "scc.gui.requester.quiet.on" : "scc.gui.requester.quiet.off"),
+                    StatCollector
+                        .translateToLocal(quiet ? "scc.gui.requester.quiet.on" : "scc.gui.requester.quiet.off"),
                     "");
         }
     }
@@ -439,11 +435,9 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
                 TerminalNumbers.grouped(row.have),
                 TerminalNumbers.grouped(row.amount)));
         lines.add(
-            EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
-                "scc.gui.requester.target",
-                TerminalNumbers.grouped(row.amount)));
-        lines.add(
-            EnumChatFormatting.GOLD + StatCollector.translateToLocal("scc.gui.requester.state." + row.state));
+            EnumChatFormatting.GRAY + StatCollector
+                .translateToLocalFormatted("scc.gui.requester.target", TerminalNumbers.grouped(row.amount)));
+        lines.add(EnumChatFormatting.GOLD + StatCollector.translateToLocal("scc.gui.requester.state." + row.state));
         if (row.lastFail != null && !row.lastFail.isEmpty()) {
             lines.add(EnumChatFormatting.RED + row.lastFail);
         }
@@ -569,14 +563,12 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
                 return;
             }
             if (overAmount(mouseX, mouseY, row) && mouseButton == 0) {
-                setAmountClientFromTypingCancel(row);
                 amountInput.begin(rowOf(tile(), row).amount);
                 typingRow = row;
                 return;
             }
             if (overSlot(mouseX, mouseY, row)) {
-                ItemStack carried = mc == null || mc.thePlayer == null ? null
-                    : mc.thePlayer.inventory.getItemStack();
+                ItemStack carried = mc == null || mc.thePlayer == null ? null : mc.thePlayer.inventory.getItemStack();
                 if (carried != null && carried.stackSize > 0 && carried.getItem() != null) {
                     setItemClient(row, carried);
                 }
@@ -588,15 +580,6 @@ public class GuiRequester extends SccContainerScreen<RequesterMenu> {
             }
         }
         super.mouseClicked(mouseX, mouseY, mouseButton);
-    }
-
-    private void setAmountClientFromTypingCancel(int row) {
-        // Starting to type on another row commits any previous input first.
-        if (amountInput.active() && typingRow >= 0 && typingRow != row) {
-            commitAmountInput();
-            amountInput.cancel();
-            typingRow = -1;
-        }
     }
 
     private void commitAmountInput() {
