@@ -131,7 +131,11 @@ public class StellarExoItem extends ItemArmor implements StellarGearItem, ISpeci
         double ratio = 0.0D;
         if (player != null) {
             ItemStack[] worn = player.getLastActiveItems();
-            ratio = GearProtection.exoRatio(GearProtection.exoDefense(worn), GearProtection.exoToughness(worn), damage);
+            double defense = GearProtection.exoDefense(worn);
+            ratio = GearProtection.pieceRatio(
+                GearProtection.exoRatio(defense, GearProtection.exoToughness(worn), damage),
+                StellarGear.EXO_DEFENSE[armorType],
+                defense);
         }
         return new ArmorProperties(0, Math.max(0.0D, Math.min(0.8D, ratio)), Integer.MAX_VALUE);
     }

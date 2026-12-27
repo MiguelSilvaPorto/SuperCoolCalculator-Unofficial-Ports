@@ -174,4 +174,18 @@ class GearProtectionTest {
         assertEquals(1.0F, GearProtection.coreHeatFactor(true, false, true), 0.0F);
         assertEquals(1.0F, GearProtection.coreHeatFactor(true, true, false), 0.0F);
     }
+
+    @Test
+    void fourPiecesTogetherProtectLikeOneSuit() {
+        for (int tier = 0; tier <= StellarGear.MAX_TIER; tier++) {
+            double suit = GearProtection.exoRatio(20.0D, 4.0D * StellarGear.EXO_TOUGHNESS[tier], 10.0D);
+            double sum = 0.0D;
+            for (int defense : StellarGear.EXO_DEFENSE) {
+                sum += GearProtection.pieceRatio(suit, defense, 20.0D);
+            }
+            org.junit.jupiter.api.Assertions.assertEquals(suit, sum, 1.0E-9D);
+            org.junit.jupiter.api.Assertions.assertTrue(sum <= 0.8D, "never immune");
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(0.0D, GearProtection.pieceRatio(0.5D, 3.0D, 0.0D));
+    }
 }

@@ -37,6 +37,18 @@ public final class GearProtection {
         return Math.max(0.0D, Math.min(0.8D, reduced / 25.0D));
     }
 
+    /**
+     * Share of one worn piece in the whole suit's ratio. Forge asks every piece and adds the answers up, so a piece
+     * that
+     * answers for the whole suit would make the player immune.
+     */
+    public static double pieceRatio(double suitRatio, double pieceDefense, double suitDefense) {
+        if (!(suitDefense > 0.0D) || !(pieceDefense > 0.0D)) {
+            return 0.0D;
+        }
+        return Math.max(0.0D, Math.min(0.8D, suitRatio)) * Math.min(1.0D, pieceDefense / suitDefense);
+    }
+
     public static double exoDefense(ItemStack[] armor) {
         if (armor == null) {
             return 0.0D;
