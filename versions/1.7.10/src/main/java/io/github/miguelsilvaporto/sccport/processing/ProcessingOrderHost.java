@@ -79,6 +79,23 @@ public interface ProcessingOrderHost {
         return -1L;
     }
 
+    /**
+     * True when the calculator chunk at these coordinates is loaded but the machine slot once
+     * offered there is gone (calculator broken or turned). False while the chunk is unloaded or
+     * when the host cannot tell.
+     */
+    default boolean machineSlotGone(int x, int y, int z, String machineId) {
+        return false;
+    }
+
+    /**
+     * False only when the chunk holding this ledger machine is known to be unloaded. True for
+     * world-free hosts and for a loaded chunk where the machine must be treated as gone.
+     */
+    default boolean machineLoaded(String machineId) {
+        return true;
+    }
+
     /** Progress shown in the calculator window. */
     void progress(int x, int y, int z, boolean working, String status, String message, long delivered, long target,
         long runsDone, long runsPlanned);
