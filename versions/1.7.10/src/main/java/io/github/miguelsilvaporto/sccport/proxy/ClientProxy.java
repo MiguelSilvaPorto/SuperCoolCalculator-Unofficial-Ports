@@ -23,6 +23,7 @@ import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
 import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorRenderer;
 import io.github.miguelsilvaporto.sccport.client.gear.GearClient;
+import io.github.miguelsilvaporto.sccport.client.nei.NeiRecipeBridge;
 import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarForge;
@@ -146,6 +147,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void postInit() {
         PanelItemRenderer.registerAll();
+        NeiRecipeBridge.ensure();
     }
 
     @Override

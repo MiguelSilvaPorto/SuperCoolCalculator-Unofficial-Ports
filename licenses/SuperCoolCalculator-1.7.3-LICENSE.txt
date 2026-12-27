@@ -928,3 +928,15 @@ The sky objects, Sky Harvester and Star Quarry (task sky-harvest; 1.7.10 port):
   x/assets/scc/lang/en_us.json and pt_br.json
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_sky/lang/pt_BR.lang
+- Star Forge, Star Anvil and Sky Harvester NEI recipe pages adapted from
+  x/de/scc/calculator/compat/jei/StarForgingCategory.java,
+  x/de/scc/calculator/compat/jei/StarAnvilCategory.java,
+  x/de/scc/calculator/compat/emi/StarForgingEmi.java, and the JEI/matter strings from
+  x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/nei/NeiRecipeAdapter.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiPage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiRecipePages.java
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/pt_BR.lang

@@ -430,9 +430,21 @@ class ForgeRecipesTest {
         ForgeCrafting.Definition shield = ForgeCrafting.byId(defs, "star_shield");
         assertNotNull(shield);
         assertEquals(Arrays.asList("GSG", "GHG", " S "), shield.pattern());
-        assertEquals("minecraft:shield", shield.key().get('H').label());
-        assertEquals("scc:stellar_steel_ingot", shield.key().get('S').label());
-        assertEquals("minecraft:gold_ingot", shield.key().get('G').label());
+        assertEquals(
+            "minecraft:shield",
+            shield.key()
+                .get('H')
+                .label());
+        assertEquals(
+            "scc:stellar_steel_ingot",
+            shield.key()
+                .get('S')
+                .label());
+        assertEquals(
+            "minecraft:gold_ingot",
+            shield.key()
+                .get('G')
+                .label());
 
         ForgeCrafting.Definition forge = ForgeCrafting.byId(defs, "star_forge");
         assertEquals(Arrays.asList("OSO", "DBD", "OCO"), forge.pattern());
@@ -776,14 +788,25 @@ class ForgeRecipesTest {
                 String id = family + "_" + tiers[i].id();
                 ForgeRecipe recipe = ForgeRecipes.byId(id);
                 assertNotNull(recipe, id);
-                assertEquals("scc:" + previous, recipe.input().label(), id);
+                assertEquals(
+                    "scc:" + previous,
+                    recipe.input()
+                        .label(),
+                    id);
                 assertEquals(1, recipe.inputCount(), id);
-                assertSame(matters[i], recipe.matter().fixedItem(), id);
+                assertSame(
+                    matters[i],
+                    recipe.matter()
+                        .fixedItem(),
+                    id);
                 assertEquals(matterCounts[i], recipe.matterCount(), id);
                 assertEquals(energies[i], recipe.energy(), id);
                 assertEquals(tiers[i], recipe.tier(), id);
                 assertEquals(events[i], recipe.event(), id);
-                assertNotNull(recipe.result().getItem(), id);
+                assertNotNull(
+                    recipe.result()
+                        .getItem(),
+                    id);
                 previous = id;
             }
         }

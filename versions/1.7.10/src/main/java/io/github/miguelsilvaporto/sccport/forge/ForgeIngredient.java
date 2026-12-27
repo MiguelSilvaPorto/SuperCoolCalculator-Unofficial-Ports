@@ -1,5 +1,6 @@
 package io.github.miguelsilvaporto.sccport.forge;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -129,6 +130,58 @@ public final class ForgeIngredient {
             return resolved;
         }
         return fallback;
+    }
+
+    /**
+     * Candidate stacks for recipe viewers: the same order and acceptance as
+     * {@link #matches(ItemStack)}, with the requested stack count. The first stack is the
+     * preferred display stack; ore entries and registry alternatives follow. Wildcard damage is
+     * normalised to 0 only for display.
+     */
+    public List<ItemStack> displayStacks(int count) {
+        int amount = Math.max(1, Math.min(64, count));
+        List<ItemStack> result = new ArrayList<ItemStack>();
+        if (fixed != null) {
+            addStack(result, fixed, amount, 0);
+        } else {
+            boolean primary = false;
+            if (oreName != null) {
+                List<ItemStack> entries = ores(oreName);
+                if (!entries.isEmpty()) {
+                    primary = true;
+                    for (ItemStack entry : entries) {
+                        if (entry == null || entry.getItem() == null) {
+                            continue;
+                        }
+                        int damage = entry.getItemDamage() == OreDictionary.WILDCARD_VALUE ? 0 : entry.getItemDamage();
+                        addStack(result, entry.getItem(), amount, damage);
+                    }
+                }
+            }
+            for (String name : registryNames) {
+                Item resolved = resolve(name);
+                if (resolved != null) {
+                    primary = true;
+                    addStack(result, resolved, amount, 0);
+                }
+            }
+            if (!primary && fallback != null) {
+                addStack(result, fallback, amount, 0);
+            }
+        }
+        if (result.isEmpty() && sampleItem() != null) {
+            addStack(result, sampleItem(), amount, 0);
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    private static void addStack(List<ItemStack> list, Item item, int count, int damage) {
+        for (ItemStack existing : list) {
+            if (existing.getItem() == item && existing.getItemDamage() == damage) {
+                return;
+            }
+        }
+        list.add(new ItemStack(item, count, damage));
     }
 
     private Item registryItem() {

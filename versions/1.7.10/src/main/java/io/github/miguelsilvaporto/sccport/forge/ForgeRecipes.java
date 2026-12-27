@@ -14,20 +14,20 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.config.Configuration;
 
+import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterBlocks;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNames;
-import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
-import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
-import io.github.miguelsilvaporto.sccport.tier.StorageTier;
-import io.github.miguelsilvaporto.sccport.vault.VaultKind;
-import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.gear.GearModules;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 import io.github.miguelsilvaporto.sccport.gear.StellarModuleItem;
+import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
+import io.github.miguelsilvaporto.sccport.tier.StorageTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
+import io.github.miguelsilvaporto.sccport.vault.VaultKind;
+import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 
 /**
  * Forging reactions (the Star Forge table) and crafting-table recipes of the Star Forge package,
@@ -1233,11 +1233,8 @@ public final class ForgeRecipes {
                 "etfuturum:shield",
                 "battlegear2:shield"));
         list.add(
-            ForgeCrafting.shaped(
-                "star_shield",
-                new ItemStack(starShield, 1),
-                Arrays.asList("GSG", "GHG", " S "),
-                shieldKey));
+            ForgeCrafting
+                .shaped("star_shield", new ItemStack(starShield, 1), Arrays.asList("GSG", "GHG", " S "), shieldKey));
 
         Map<Character, ForgeIngredient> lensKey = new LinkedHashMap<Character, ForgeIngredient>();
         lensKey.put('A', amethystShard());
