@@ -1,5 +1,4 @@
 param($W)
 # effects and modules of the original that no code of the port uses
-$q="$W\versions\1.7.10\src\main\java"; $src=Get-ChildItem $q -Recurse -Filter *.java
-foreach($n in 'GearEffect','StellarModule'){ $f=$src | ?{ $_.Name -eq "$n.java" } | Select-Object -First 1; if(!$f){ "$n nao existe"; continue }
- $falta=foreach($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName),'(?m)^    ([A-Z_]+)\((Kind|")')){ $e=$m.Groups[1].Value; if(-not ($src | ?{ $_.Name -ne "$n.java" } | Select-String -Pattern "$n\.$e\b" -Quiet)){ $e } }; "$n sem uso: $($falta -join ', ')" }
+$q="$W\versions\1.7.10\src\main\java\io\github\miguelsilvaporto\sccport"; $all=@{}; Get-ChildItem $q -Recurse -Filter *.java | %{ $all[$_.Name]=[IO.File]::ReadAllText($_.FullName) }
+foreach($d in @('GearEffect','\b([A-Z][A-Z_]+)\(Kind\.'),@('StellarModule','\b([A-Z][A-Z_]+)\("')){ $n=$d[0]; $l=@([regex]::Matches($all["$n.java"],$d[1]) | %{ $_.Groups[1].Value }); $f=@($l | ?{ $e=$_; -not @($all.Keys | ?{ $_ -ne "$n.java" -and [regex]::IsMatch($all[$_],"\b$n\.$e\b") }).Count }); "$n $($l.Count) nomes, SEM USO $($f.Count): $($f -join ', ')" }
