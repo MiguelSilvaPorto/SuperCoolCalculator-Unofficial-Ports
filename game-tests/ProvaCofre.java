@@ -79,7 +79,7 @@ public class ProvaCofre {
     }
     /** Leaves one of every block with something in it; the next start of the server must find it all. */
     static void religar() throws Exception {
-        int bx = x + 32, by = 190, n = 0, achou = 0; StringBuilder b = new StringBuilder(); List<Block> l = new ArrayList<Block>(); for (Object k : Block.blockRegistry.getKeys()) if (String.valueOf(k).startsWith("scc_unofficial:")) l.add(Block.getBlockFromName(String.valueOf(k))); Collections.sort(l, new Comparator<Block>() { public int compare(Block a, Block b) { return a.getUnlocalizedName().compareTo(b.getUnlocalizedName()); } });
+        int bx = x + 32, by = 190, n = 0, achou = 0; StringBuilder b = new StringBuilder(); List<Block> l = new ArrayList<Block>(); for (Object k : Block.blockRegistry.getKeys()) if (String.valueOf(k).startsWith("scc_")) l.add(Block.getBlockFromName(String.valueOf(k))); Collections.sort(l, new Comparator<Block>() { public int compare(Block a, Block b) { return a.getUnlocalizedName().compareTo(b.getUnlocalizedName()); } });
         for (Block k : l) { int px = bx + (n % 8) * 3, pz = z + (n / 8) * 3; n++; TileEntity t = w.getTileEntity(px, by, pz); if (w.getBlock(px, by, pz) == k) { achou++; b.append(resumo(k, t)).append(" "); } }
         if (achou > 0) { ok("depois de religar: blocos no lugar", n, achou); diz("conteudo depois de religar: " + b); }
         else diz("primeira vez: nada para conferir, deixo " + n + " blocos");
