@@ -385,6 +385,7 @@ final class OrderSafetyWorld {
 
         @Override
         public String refusal(TaughtRecipe recipe) {
+            world.refusalsAsked++;
             TaughtRecipe refused = calculator.machine.refused;
             if (recipe != null && refused != null
                 && refused.output()
@@ -433,6 +434,8 @@ final class OrderSafetyWorld {
     final class FakeHost implements ProcessingOrderHost {
 
         final FakeNetwork network;
+        /** Slots for all orders of one tick, or null for new ones on every call. */
+        List<MachineSlot> shared;
 
         FakeHost(FakeNetwork network) {
             this.network = network;
@@ -472,6 +475,9 @@ final class OrderSafetyWorld {
 
         @Override
         public List<MachineSlot> machines() {
+            if (shared != null) {
+                return shared;
+            }
             List<MachineSlot> slots = new ArrayList<MachineSlot>();
             if (!chunkLoaded(network.anchorX, network.anchorZ)) {
                 return slots;
@@ -554,6 +560,8 @@ final class OrderSafetyWorld {
     final TestStore player = new TestStore();
     private final Set<Long> loadedChunkKeys = new HashSet<Long>();
     long ticks;
+    /** How often a machine was asked whether it takes a recipe. */
+    long refusalsAsked;
     boolean powered = true;
 
     FakeNetwork network(String key, int anchorX, int anchorY, int anchorZ) {

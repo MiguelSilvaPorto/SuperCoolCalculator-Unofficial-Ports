@@ -1053,9 +1053,11 @@ public final class ProcessingOrderJob {
                     rebuilt.put(slotId, slot);
                 }
             }
+            if (!sameMachines(indexedSlots, slots)) {
+                candidateCache.clear();
+            }
             indexedSlots = new ArrayList<ProcessingOrderHost.MachineSlot>(slots);
             slotsByIdCache = rebuilt;
-            candidateCache.clear();
         }
         Map<String, ProcessingOrderHost.MachineSlot> slotsById = slotsByIdCache;
         nextReadyKinds.clear();
@@ -1075,6 +1077,40 @@ public final class ProcessingOrderJob {
         }
         for (int i = 0; i < first.size(); i++) {
             if (first.get(i) != second.get(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The game makes new slot objects every tick. The choice of machines stays good as long as the same machines stand
+     * at the same places with the same settings.
+     */
+    private static boolean sameMachines(List<ProcessingOrderHost.MachineSlot> first,
+        List<ProcessingOrderHost.MachineSlot> second) {
+        if (first.size() != second.size()) {
+            return false;
+        }
+        for (int i = 0; i < first.size(); i++) {
+            ProcessingOrderHost.MachineSlot a = first.get(i);
+            ProcessingOrderHost.MachineSlot b = second.get(i);
+            if (a == b) {
+                continue;
+            }
+            if (a == null || b == null
+                || a.x != b.x
+                || a.y != b.y
+                || a.z != b.z
+                || a.machineX != b.machineX
+                || a.machineY != b.machineY
+                || a.machineZ != b.machineZ
+                || a.settings != b.settings
+                || a.tier != b.tier
+                || a.redstonePowered != b.redstonePowered
+                || a.target == null
+                || b.target == null
+                || !safeIdentity(a.target, "").equals(safeIdentity(b.target, ""))) {
                 return false;
             }
         }
