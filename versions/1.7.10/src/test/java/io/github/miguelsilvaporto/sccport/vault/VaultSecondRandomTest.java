@@ -148,6 +148,9 @@ class VaultSecondRandomTest {
     private int referencedDrops;
     private int oldFormatChecks;
     private int passChecks;
+    private int emergencyChecks;
+    private int copiedItems;
+    private int keptChecks;
 
     @Test
     void afterEveryCrashTheWorldIsWhatWasSaved() throws Exception {
@@ -171,9 +174,16 @@ class VaultSecondRandomTest {
         assertTrue(referencedDrops > SEEDS / 10, "items naming files " + referencedDrops);
         assertEquals(SEEDS, oldFormatChecks, "old-format checks " + oldFormatChecks);
         assertEquals(SEEDS, passChecks, "foreign pass checks " + passChecks);
+        assertTrue(emergencyChecks > 0, "emergency limit checks " + emergencyChecks);
+        assertTrue(copiedItems > SEEDS / 20, "copied carried items " + copiedItems);
+        assertTrue(keptChecks > 0, "held copied files kept " + keptChecks);
     }
 
     private void play(int number) throws Exception {
+        if (number % 250 == 0) {
+            VaultRandomEmergency.check(temp, number);
+            emergencyChecks++;
+        }
         seed = number;
         random = new Random(seed);
         // One folder for all games; vault files are real, chunk tags live in memory.
@@ -479,7 +489,11 @@ class VaultSecondRandomTest {
         }
         // Sometimes the item is still there afterwards: a creative player, or a second paste of a copied area.
         int index = random.nextInt(hands.size());
-        Held held = random.nextInt(4) == 0 ? hands.get(index) : hands.remove(index);
+        boolean copy = random.nextInt(4) == 0;
+        Held held = copy ? hands.get(index) : hands.remove(index);
+        if (copy) {
+            copiedItems++;
+        }
         TileEntityVaultStorage tile = bring(held, dimension, x, 64, 1);
         check(held.contents, tile, "placed");
         state.live.put(spot, held.contents.copy());
@@ -821,6 +835,21 @@ class VaultSecondRandomTest {
                         ? 1
                         : 0;
             }
+        }
+        for (Held held : savedHands) {
+            if (held.item == null || held.item.stackTagCompound == null) {
+                continue;
+            }
+            NBTTagCompound blockTag = held.item.stackTagCompound.getCompoundTag("BlockEntityTag");
+            if (!blockTag.hasKey("storeId", 8)) {
+                continue;
+            }
+            assertTrue(
+                VaultContentFiles
+                    .file(game.folder(), blockTag.getString("storeId"), blockTag.getLong("storeVersion"))
+                    .isFile(),
+                "the cleaner moved a file named by a held copy");
+            keptChecks++;
         }
         crash();
     }
