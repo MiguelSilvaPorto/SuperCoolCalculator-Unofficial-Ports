@@ -6,15 +6,28 @@
  */
 package io.github.miguelsilvaporto.sccport.gravity;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.IMerchant;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.passive.EntityAmbientCreature;
 import net.minecraft.entity.passive.EntityWaterMob;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
@@ -26,6 +39,9 @@ import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
 import io.github.miguelsilvaporto.sccport.sparks.Sparks;
 
 public class StarLassoItem extends GadgetItem {
+
+    private static final Field[] UNREADABLE = new Field[0];
+    private static final ConcurrentHashMap<Class<?>, Field[]> FIELDS = new ConcurrentHashMap<Class<?>, Field[]>();
 
     public StarLassoItem() {
         super("star_lasso");
@@ -110,7 +126,7 @@ public class StarLassoItem extends GadgetItem {
             return false;
         }
         living.setDead();
-        closeWindows(world);
+        closeWindows(world, living);
         Gadgets.pay(player, lasso, cost);
         double middle = living.boundingBox.minY + living.height / 2.0F;
         Sparks.burst(
@@ -186,13 +202,164 @@ public class StarLassoItem extends GadgetItem {
     }
 
     /** Somebody may look into the saddlebags or trade with the creature right now; what he takes would exist twice. */
-    private static void closeWindows(World world) {
+    private static void closeWindows(World world, Entity target) {
+        if (world == null || world.playerEntities == null || target == null) {
+            return;
+        }
         for (Object each : world.playerEntities.toArray()) {
             EntityPlayer other = (EntityPlayer) each;
-            if (other.openContainer != null && other.openContainer != other.inventoryContainer) {
+            Container open = other.openContainer;
+            if (open == null || open == other.inventoryContainer) {
+                continue;
+            }
+            if (belongsTo(open, target, other)) {
                 other.closeScreen();
             }
         }
+    }
+
+    /**
+     * Finds the creature in the open window: its fields and its slots' inventories, one or two levels deep. A
+     * merchant serving the window's player counts when the creature is that merchant. Without readable fields,
+     * only players within eight blocks are close enough to be looking into the creature.
+     */
+    private static boolean belongsTo(Container open, Entity target, EntityPlayer player) {
+        Boolean found = scan(open, target, player, 2);
+        if (found == null) {
+            return withinEightBlocks(player, target);
+        }
+        if (found.booleanValue()) {
+            return true;
+        }
+        if (open.inventorySlots == null) {
+            return false;
+        }
+        Set<Object> inventories = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+        inventories.add(open);
+        for (Object each : open.inventorySlots.toArray()) {
+            if (!(each instanceof Slot)) {
+                continue;
+            }
+            IInventory inventory = ((Slot) each).inventory;
+            if (inventory == null || inventory == player.inventory || !inventories.add(inventory)) {
+                continue;
+            }
+            found = scan(inventory, target, player, 2);
+            if (found == null) {
+                return withinEightBlocks(player, target);
+            }
+            if (found.booleanValue()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True or false when the fields could be read, null when a class in the way could not. */
+    private static Boolean scan(Object owner, Entity target, EntityPlayer player, int depth) {
+        Field[] fields = fieldsOf(owner.getClass());
+        if (fields == null) {
+            return null;
+        }
+        for (Field field : fields) {
+            Object value;
+            try {
+                value = field.get(owner);
+            } catch (Throwable error) {
+                return null;
+            }
+            if (value == null) {
+                continue;
+            }
+            if (refersToCreature(value, target, player)) {
+                return Boolean.TRUE;
+            }
+            if (depth > 1 && mayHoldCreature(value)) {
+                Boolean nested = scan(value, target, player, depth - 1);
+                if (nested == null) {
+                    return null;
+                }
+                if (nested.booleanValue()) {
+                    return Boolean.TRUE;
+                }
+            }
+        }
+        return Boolean.FALSE;
+    }
+
+    /**
+     * The creature itself, or a merchant wrapper serving the player while the caught creature is also that
+     * merchant's customer. Another villager, whose customer is its own trader, does not match.
+     */
+    private static boolean refersToCreature(Object value, Entity target, EntityPlayer player) {
+        if (value == target) {
+            return true;
+        }
+        if (!(value instanceof IMerchant) || value instanceof Entity) {
+            return false;
+        }
+        IMerchant merchant = (IMerchant) value;
+        try {
+            EntityPlayer customer = merchant.getCustomer();
+            if (customer == null || customer != player) {
+                return false;
+            }
+            return target instanceof IMerchant && ((IMerchant) target).getCustomer() == customer;
+        } catch (Throwable error) {
+            return false;
+        }
+    }
+
+    private static boolean mayHoldCreature(Object value) {
+        if (value instanceof EntityPlayer || value instanceof World) {
+            return false;
+        }
+        Class<?> type = value.getClass();
+        if (type.isArray() || type.isEnum()) {
+            return false;
+        }
+        String name = type.getName();
+        return !name.startsWith("java.") && !name.startsWith("javax.")
+            && !name.startsWith("sun.")
+            && !name.startsWith("com.sun.")
+            && !name.startsWith("jdk.");
+    }
+
+    private static boolean withinEightBlocks(EntityPlayer player, Entity target) {
+        return player.getDistanceToEntity(target) < 8.0F;
+    }
+
+    /** Fields of the class and its superclasses, cached per class; null when the class cannot be read. */
+    private static Field[] fieldsOf(Class<?> type) {
+        Field[] cached = FIELDS.get(type);
+        if (cached != null) {
+            return cached == UNREADABLE ? null : cached;
+        }
+        Field[] fields;
+        try {
+            List<Field> found = new ArrayList<Field>();
+            for (Class<?> current = type; current != null
+                && current != Object.class; current = current.getSuperclass()) {
+                for (Field field : current.getDeclaredFields()) {
+                    if (Modifier.isStatic(field.getModifiers()) || field.getType()
+                        .isPrimitive()) {
+                        continue;
+                    }
+                    if (field.isSynthetic() && current.getEnclosingClass() != null
+                        && field.getType() == current.getEnclosingClass()) {
+                        continue;
+                    }
+                    field.setAccessible(true);
+                    found.add(field);
+                }
+            }
+            fields = found.toArray(new Field[found.size()]);
+        } catch (Throwable error) {
+            fields = UNREADABLE;
+        }
+        Field[] existing = FIELDS.putIfAbsent(type, fields);
+        Field[] stored = existing == null ? fields : existing;
+        return stored == UNREADABLE ? null : stored;
     }
 
     @Override

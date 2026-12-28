@@ -11,9 +11,17 @@ import java.util.Random;
 import java.util.UUID;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.passive.EntityHorse;
+import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.AnimalChest;
 import net.minecraft.inventory.Container;
+import net.minecraft.inventory.ContainerChest;
+import net.minecraft.inventory.ContainerHorseInventory;
+import net.minecraft.inventory.ContainerMerchant;
+import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
@@ -28,6 +36,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.gear.GearWirelessCharging;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 
 class LassoAndStarTest {
 
@@ -206,11 +215,7 @@ class LassoAndStarTest {
         assertEquals(1, count(true));
     }
 
-    @Test
-    void catchingACreatureClosesEveryOpenWindow() {
-        bubbles(5, 1);
-        GravityTestWorld.Cow cow = cow();
-        GravityTestWorld.Player other = world.player("Rui", 1.5D, 64.0D, 0.5D);
+    private Container ownInventory(GravityTestWorld.Player owner) {
         Container inventory = new Container() {
 
             @Override
@@ -218,17 +223,134 @@ class LassoAndStarTest {
                 return true;
             }
         };
-        Container open = new Container() {
+        owner.inventoryContainer = inventory;
+        return inventory;
+    }
 
-            @Override
-            public boolean canInteractWith(EntityPlayer player) {
-                return true;
-            }
-        };
-        other.inventoryContainer = inventory;
-        other.openContainer = open;
+    private EntityVillager villager(double x, double z) {
+        EntityVillager villager = new EntityVillager(world);
+        villager.setPosition(x, 64.0D, z);
+        world.entities.add(villager);
+        return villager;
+    }
+
+    @Test
+    void catchingAVillagerClosesItsTradeWindow() {
+        bubbles(5, 1);
+        EntityVillager villager = villager(2.5D, 2.5D);
+        GravityTestWorld.Player trader = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        Container inventory = ownInventory(trader);
+        villager.setCustomer(trader);
+        trader.openContainer = new ContainerMerchant(trader.inventory, villager, world);
+        assertTrue(StarLassoItem.tryCatch(player, lasso, villager));
+        assertSame(inventory, trader.openContainer, "the trade window of the caught villager closes");
+    }
+
+    @Test
+    void catchingAHorseClosesItsChest() {
+        bubbles(5, 1);
+        EntityHorse horse = new EntityHorse(world);
+        horse.setPosition(2.5D, 64.0D, 2.5D);
+        horse.setChested(true);
+        world.entities.add(horse);
+        GravityTestWorld.Player rider = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        Container inventory = ownInventory(rider);
+        rider.openContainer = new ContainerHorseInventory(rider.inventory, new AnimalChest("HorseChest", 17), horse);
+        assertTrue(StarLassoItem.tryCatch(player, lasso, horse));
+        assertSame(inventory, rider.openContainer, "the chest window of the caught horse closes");
+    }
+
+    @Test
+    void aForeignContainerWithTheCreatureInAPrivateFieldCloses() {
+        bubbles(5, 1);
+        GravityTestWorld.Cow cow = cow();
+        GravityTestWorld.Player other = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        Container inventory = ownInventory(other);
+        other.openContainer = new HoldsCreature(cow);
+        GravityTestWorld.Player nested = world.player("Sol", 1.5D, 64.0D, 1.5D);
+        Container nestedInventory = ownInventory(nested);
+        nested.openContainer = new HoldsCreatureIndirectly(cow);
         assertTrue(StarLassoItem.tryCatch(player, lasso, cow));
-        assertSame(inventory, other.openContainer, "a window that still says yes is closed too");
+        assertSame(inventory, other.openContainer, "a foreign container holding the creature closes");
+        assertSame(nestedInventory, nested.openContainer, "and one that holds it one field deeper");
+    }
+
+    @Test
+    void catchingACreatureLeavesAChestOpen() {
+        bubbles(5, 1);
+        GravityTestWorld.Cow cow = cow();
+        GravityTestWorld.Player other = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        ownInventory(other);
+        Container chest = new ContainerChest(other.inventory, new InventoryBasic("Chest", false, 27));
+        other.openContainer = chest;
+        assertTrue(StarLassoItem.tryCatch(player, lasso, cow));
+        assertSame(chest, other.openContainer, "a chest has nothing of the creature");
+    }
+
+    @Test
+    void catchingACreatureLeavesOurTerminalOpen() {
+        bubbles(5, 1);
+        GravityTestWorld.Cow cow = cow();
+        GravityTestWorld.Player other = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        ownInventory(other);
+        ContainerTerminal terminal = new ContainerTerminal(other, world, 0, 63, 0, false);
+        other.openContainer = terminal;
+        assertTrue(StarLassoItem.tryCatch(player, lasso, cow));
+        assertSame(terminal, other.openContainer, "the terminal belongs to no creature");
+    }
+
+    @Test
+    void catchingAVillagerLeavesAnotherVillagersWindowOpen() {
+        bubbles(5, 1);
+        EntityVillager caught = villager(2.5D, 2.5D);
+        EntityVillager otherVillager = villager(5.5D, 5.5D);
+        GravityTestWorld.Player other = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        ownInventory(other);
+        otherVillager.setCustomer(other);
+        Container trade = new ContainerMerchant(other.inventory, otherVillager, world);
+        other.openContainer = trade;
+        assertTrue(StarLassoItem.tryCatch(player, lasso, caught));
+        assertSame(trade, other.openContainer, "a second villager's trade window stays open");
+    }
+
+    private static final class HoldsCreature extends Container {
+
+        @SuppressWarnings("unused")
+        private final Entity creature;
+
+        HoldsCreature(Entity creature) {
+            this.creature = creature;
+        }
+
+        @Override
+        public boolean canInteractWith(EntityPlayer player) {
+            return true;
+        }
+    }
+
+    private static final class HoldsCreatureIndirectly extends Container {
+
+        @SuppressWarnings("unused")
+        private final CreatureHolder holder;
+
+        HoldsCreatureIndirectly(Entity creature) {
+            this.holder = new CreatureHolder(creature);
+        }
+
+        @Override
+        public boolean canInteractWith(EntityPlayer player) {
+            return true;
+        }
+    }
+
+    private static final class CreatureHolder {
+
+        @SuppressWarnings("unused")
+        private final Entity creature;
+
+        CreatureHolder(Entity creature) {
+            this.creature = creature;
+        }
     }
 
     @Test
