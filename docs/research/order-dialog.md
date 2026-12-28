@@ -136,9 +136,12 @@ behaviour, layout rules, text keys and sound were adapted.
   `OrderDialogModelTest` checks the 999/1000 ms boundary for both plan and max requests,
   and `OrderLangTest` requires the key in both language files.
 - **Other entry points**: `OrderMaxPlanner`, tree requests and order requests also run on
-  `OrderWorker`; availability checks use the same worker pool. The legacy controller
-  upgrade/standing-order seams (`ControllerJoin`, `StandingOrders`) still call the pure
-  planner synchronously from their own tick callbacks and were not moved in this change.
+  `OrderWorker`; availability checks use the same worker pool. `StandingOrders.tick` and
+  `ControllerJoin`/`UpgradeRun` planning also submit to the shared `OrderWorker` (or an
+  injected test worker) and their completions are drained by `OrderServer.tickServer()`
+  under the same five-millisecond budget. Stale rule/controller/input answers are discarded
+  and an in-flight submission is not duplicated; see `StandingOrdersAsyncTest`,
+  `ControllerJoinTest` and the real-plans note.
 - **Plan answer**: includes the preparation state key when recipes are not ready; rate
   limiting answers `BUSY`; all failures carry `scc_order.reason.*` keys. Large orders are
   planned asynchronously; plan answers are bounded to 30,000 bytes.
