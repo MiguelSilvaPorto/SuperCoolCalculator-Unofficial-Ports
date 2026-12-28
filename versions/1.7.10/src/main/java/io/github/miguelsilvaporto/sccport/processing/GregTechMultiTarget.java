@@ -11,6 +11,8 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -18,8 +20,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -707,8 +707,11 @@ public class GregTechMultiTarget implements StructuredTarget {
 
     private String normalPrecheck(TaughtRecipe recipe, int runs, boolean ghostCircuit) {
         boolean needsItems = !recipe.consumedPerRun()
-            .isEmpty() || !recipe.toolKeys()
-                .isEmpty() || recipe.circuit() != null || recipe.specialItem() != null;
+            .isEmpty()
+            || !recipe.toolKeys()
+                .isEmpty()
+            || recipe.circuit() != null
+            || recipe.specialItem() != null;
         List<MultiblockStructure.Part> buses = usableInputBusParts();
         if (needsItems && buses.isEmpty()) {
             String firstItem = firstRequiredItem(recipe);
@@ -1060,7 +1063,8 @@ public class GregTechMultiTarget implements StructuredTarget {
         boolean circuit = recipe.circuit() != null && !ghostCircuit;
         boolean special = recipe.specialItem() != null && !hasSpecialSlot();
         if (recipe.toolKeys()
-            .isEmpty() && !circuit && !special) {
+            .isEmpty() && !circuit
+            && !special) {
             return Collections.emptySet();
         }
         Set<ItemKey> wanted = new LinkedHashSet<ItemKey>(recipe.toolKeys());
@@ -1087,18 +1091,17 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     /** With input separation another bus's tool is not visible; say so instead of duplicating it. */
-    private String separatedToolElsewhere(TaughtRecipe recipe, boolean ghostCircuit,
-        MultiblockStructure.Part chosen) {
+    private String separatedToolElsewhere(TaughtRecipe recipe, boolean ghostCircuit, MultiblockStructure.Part chosen) {
         return separatedToolElsewhere(recipe, ghostCircuit, chosen, inputSeparationEnabled());
     }
 
-    private String separatedToolElsewhere(TaughtRecipe recipe, boolean ghostCircuit,
-        MultiblockStructure.Part chosen, boolean separated) {
+    private String separatedToolElsewhere(TaughtRecipe recipe, boolean ghostCircuit, MultiblockStructure.Part chosen,
+        boolean separated) {
         return separatedToolElsewhere(recipe, ghostCircuit, chosen, separated, usableInputBusParts());
     }
 
-    private String separatedToolElsewhere(TaughtRecipe recipe, boolean ghostCircuit,
-        MultiblockStructure.Part chosen, boolean separated, List<MultiblockStructure.Part> buses) {
+    private String separatedToolElsewhere(TaughtRecipe recipe, boolean ghostCircuit, MultiblockStructure.Part chosen,
+        boolean separated, List<MultiblockStructure.Part> buses) {
         if (!separated || chosen == null) {
             return null;
         }
@@ -1126,13 +1129,11 @@ public class GregTechMultiTarget implements StructuredTarget {
         Map<ItemKey, Integer> consumed = new LinkedHashMap<ItemKey, Integer>();
         for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
             .entrySet()) {
-            long count = entry.getValue() == null ? 0L : entry.getValue()
-                .longValue();
+            long count = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
             if (entry.getKey() != null && count > 0L) {
-                addCount(
-                    consumed,
-                    entry.getKey(),
-                    (int) Math.min(Integer.MAX_VALUE, count));
+                addCount(consumed, entry.getKey(), (int) Math.min(Integer.MAX_VALUE, count));
             }
         }
         return consumed;
@@ -1150,8 +1151,9 @@ public class GregTechMultiTarget implements StructuredTarget {
             Map.Entry<ItemKey, Long> only = consumed.entrySet()
                 .iterator()
                 .next();
-            long count = only.getValue() == null ? 0L : only.getValue()
-                .longValue();
+            long count = only.getValue() == null ? 0L
+                : only.getValue()
+                    .longValue();
             int need = multiply((int) Math.min(Integer.MAX_VALUE, count), runs);
             return Collections.singletonMap(only.getKey(), Integer.valueOf(need));
         }
@@ -1160,13 +1162,11 @@ public class GregTechMultiTarget implements StructuredTarget {
             addCount(needed, tool, 1);
         }
         for (Map.Entry<ItemKey, Long> entry : consumed.entrySet()) {
-            long count = entry.getValue() == null ? 0L : entry.getValue()
-                .longValue();
+            long count = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
             if (entry.getKey() != null && count > 0L) {
-                addCount(
-                    needed,
-                    entry.getKey(),
-                    multiply((int) Math.min(Integer.MAX_VALUE, count), runs));
+                addCount(needed, entry.getKey(), multiply((int) Math.min(Integer.MAX_VALUE, count), runs));
             }
         }
         return needed;
@@ -1180,8 +1180,8 @@ public class GregTechMultiTarget implements StructuredTarget {
      * The bus that takes the whole round, or null. The one that already holds the tools comes
      * first: after a repair GregTech may list the buses in another order.
      */
-    private MultiblockStructure.Part fittingBus(TaughtRecipe recipe, int runs, boolean ghostCircuit,
-        boolean separated, List<MultiblockStructure.Part> buses) {
+    private MultiblockStructure.Part fittingBus(TaughtRecipe recipe, int runs, boolean ghostCircuit, boolean separated,
+        List<MultiblockStructure.Part> buses) {
         Set<ItemKey> wanted = wantedTools(recipe, ghostCircuit);
         if (wanted.isEmpty()) {
             Map<ItemKey, Long> consumed = recipe.consumedPerRun();
@@ -1189,13 +1189,13 @@ public class GregTechMultiTarget implements StructuredTarget {
                 Map.Entry<ItemKey, Long> only = consumed.entrySet()
                     .iterator()
                     .next();
-                long count = only.getValue() == null ? 0L : only.getValue()
-                    .longValue();
+                long count = only.getValue() == null ? 0L
+                    : only.getValue()
+                        .longValue();
                 if (only.getKey() != null && count > 0L) {
                     int need = multiply((int) Math.min(Integer.MAX_VALUE, count), runs);
                     for (MultiblockStructure.Part part : buses) {
-                        if ((!ghostCircuit || part.circuitSlot >= 0)
-                            && busHasRoom(part.meta, only.getKey(), need)) {
+                        if ((!ghostCircuit || part.circuitSlot >= 0) && busHasRoom(part.meta, only.getKey(), need)) {
                             return part;
                         }
                     }
@@ -1259,7 +1259,8 @@ public class GregTechMultiTarget implements StructuredTarget {
             return null;
         }
         for (MultiblockStructure.Part part : buses) {
-            ItemKey selected = part == chosen || part.circuitSlot < 0 ? null : circuitInSlot(part.meta, part.circuitSlot);
+            ItemKey selected = part == chosen || part.circuitSlot < 0 ? null
+                : circuitInSlot(part.meta, part.circuitSlot);
             if (selected != null && !selected.equals(recipe.circuit())) {
                 return Localized
                     .key("scc_processing.refusal.other_circuit", Integer.valueOf(part.number), describeItem(selected));
@@ -1580,8 +1581,9 @@ public class GregTechMultiTarget implements StructuredTarget {
             Map.Entry<ItemKey, Integer> only = counts.entrySet()
                 .iterator()
                 .next();
-            int need = only.getValue() == null ? 0 : only.getValue()
-                .intValue();
+            int need = only.getValue() == null ? 0
+                : only.getValue()
+                    .intValue();
             return need <= 0 || busHasRoom(bus, only.getKey(), need);
         }
         int circuit = busCircuitSlot(bus);
@@ -2241,8 +2243,9 @@ public class GregTechMultiTarget implements StructuredTarget {
                 .iterator()
                 .next();
             ItemKey key = only.getKey();
-            int remaining = only.getValue() == null ? 0 : only.getValue()
-                .intValue();
+            int remaining = only.getValue() == null ? 0
+                : only.getValue()
+                    .intValue();
             return outputBusFullFor(buses, key, remaining) ? key : null;
         }
         List<ItemStack[]> simulated = new ArrayList<ItemStack[]>(buses.size());
@@ -2820,8 +2823,11 @@ public class GregTechMultiTarget implements StructuredTarget {
             return RoundPlan.refused(pre, true);
         }
         boolean needsBus = !recipe.consumedPerRun()
-            .isEmpty() || !recipe.toolKeys()
-                .isEmpty() || recipe.circuit() != null || recipe.specialItem() != null;
+            .isEmpty()
+            || !recipe.toolKeys()
+                .isEmpty()
+            || recipe.circuit() != null
+            || recipe.specialItem() != null;
         MultiblockStructure.Part chosen = needsBus ? fittingBus(recipe, runs, ghostCircuit) : null;
         if (needsBus && chosen == null) {
             return RoundPlan.refused(Localized.key("scc_processing.refusal.no_input_bus_room"), true);
@@ -2834,15 +2840,11 @@ public class GregTechMultiTarget implements StructuredTarget {
             }
             for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
                 .entrySet()) {
-                long count = entry.getValue() == null ? 0L : entry.getValue()
-                    .longValue();
+                long count = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
                 if (entry.getKey() != null && count > 0L) {
-                    itemRequests.add(
-                        request(
-                            ref,
-                            false,
-                            entry.getKey(),
-                            (int) Math.min(Integer.MAX_VALUE, count)));
+                    itemRequests.add(request(ref, false, entry.getKey(), (int) Math.min(Integer.MAX_VALUE, count)));
                 }
             }
         }

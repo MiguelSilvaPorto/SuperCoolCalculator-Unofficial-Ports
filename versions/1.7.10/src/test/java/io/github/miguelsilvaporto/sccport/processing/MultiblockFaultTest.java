@@ -431,9 +431,7 @@ class MultiblockFaultTest {
         assertTrue(engine.start(ghost, 1));
         engine.tick(plant.offered());
         assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status(), engine.message());
-        assertEquals(
-            key(circuit, 2),
-            ItemKey.of(bus.getStackInSlot(bus.getCircuitSlot())));
+        assertEquals(key(circuit, 2), ItemKey.of(bus.getStackInSlot(bus.getCircuitSlot())));
         FakeBus old = bus;
         FakeBus fresh = plant.copy(old);
         plant.inputs.set(0, fresh);
@@ -1139,8 +1137,7 @@ class MultiblockFaultTest {
                                         one.stackSize = 1;
                                         source.setInventorySlotContents(
                                             sourceSlot,
-                                            stack.stackSize == 1 ? null
-                                                : stack(tool, stack.stackSize - 1));
+                                            stack.stackSize == 1 ? null : stack(tool, stack.stackSize - 1));
                                         dest.setInventorySlotContents(slot, one);
                                         break;
                                     }

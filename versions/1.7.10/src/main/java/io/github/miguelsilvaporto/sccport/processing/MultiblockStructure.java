@@ -161,11 +161,7 @@ public final class MultiblockStructure {
         this.updateField = GregTechRecipes.findField(controllerMeta, "mUpdate");
         this.changedField = GregTechRecipes.findField(controllerMeta, "mStructureChanged");
         this.listFields = listFields(controllerMeta);
-        rebuild(
-            readBool(machineField),
-            readInt(updateField, 0),
-            readBool(changedField),
-            readLists(controllerMeta));
+        rebuild(readBool(machineField), readInt(updateField, 0), readBool(changedField), readLists(controllerMeta));
     }
 
     private static Field[] listFields(Object meta) {
@@ -371,8 +367,7 @@ public final class MultiblockStructure {
             if (watcher == controllerMeta) {
                 continue;
             }
-            if (isMultiBlock(watcher) && LiveTiles.current(tileOf(watcher))
-                && listsPartCached(watcher, part.meta)) {
+            if (isMultiBlock(watcher) && LiveTiles.current(tileOf(watcher)) && listsPartCached(watcher, part.meta)) {
                 return true;
             }
         }
@@ -381,7 +376,8 @@ public final class MultiblockStructure {
 
     private static boolean partHasAnotherLiveController(Object part, Object controllerMeta) {
         Collection<?> watchers = rawWatchers(part);
-        return !watchersOnlySelfOrNone(watchers, controllerMeta) && anyOtherLiveController(watchers, part, controllerMeta);
+        return !watchersOnlySelfOrNone(watchers, controllerMeta)
+            && anyOtherLiveController(watchers, part, controllerMeta);
     }
 
     private static boolean watchersOnlySelfOrNone(Collection<?> watchers, Object controllerMeta) {
@@ -394,7 +390,8 @@ public final class MultiblockStructure {
             if (watchers instanceof List) {
                 only = ((List<?>) watchers).get(0);
             } else {
-                only = watchers.iterator().next();
+                only = watchers.iterator()
+                    .next();
             }
             return only == controllerMeta;
         }
@@ -564,7 +561,8 @@ public final class MultiblockStructure {
         boolean nowMachine = readBool(machineField);
         int nowUpdate = readInt(updateField, 0);
         boolean nowChanged = readBool(changedField);
-        if (nowMachine == machine && nowUpdate == update && nowChanged == structureChanged
+        if (nowMachine == machine && nowUpdate == update
+            && nowChanged == structureChanged
             && rawListSignature() == listSignature) {
             return true;
         }

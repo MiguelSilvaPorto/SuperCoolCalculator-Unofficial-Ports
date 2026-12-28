@@ -719,13 +719,13 @@ public final class ProcessingEngine {
         StructuredTarget bound = structuredOf(machine);
         if (bound != null && bound.replaced()) {
             unbindReplaced();
-        } else if (bound != null && safeAvailable(machine)
-            && (!bound.fullyLoaded() || !structuredLedgerLoaded(bound))) {
-            // Nothing may be moved while a part is unloaded: what is remembered of it is a copy.
-            message = Localized.key("scc_processing.refusal.chunk_unloaded");
-            status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
-            return;
-        }
+        } else
+            if (bound != null && safeAvailable(machine) && (!bound.fullyLoaded() || !structuredLedgerLoaded(bound))) {
+                // Nothing may be moved while a part is unloaded: what is remembered of it is a copy.
+                message = Localized.key("scc_processing.refusal.chunk_unloaded");
+                status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
+                return;
+            }
         if (bound != null && safeAvailable(machine) && !bound.hasController()) {
             // The controller is gone; every remaining ledger entry is looked up by its
             // coordinates so items in the old buses and hatches still come back.

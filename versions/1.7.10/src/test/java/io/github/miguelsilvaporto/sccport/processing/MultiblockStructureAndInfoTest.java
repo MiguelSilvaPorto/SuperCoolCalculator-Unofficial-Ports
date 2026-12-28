@@ -122,7 +122,9 @@ class MultiblockStructureAndInfoTest {
             assertTrue(structure.refresh(tile));
         }
         assertEquals(0, tile.metaProbes, "controller is not probed while flags and lists are unchanged");
-        assertEquals(0, inputTile.metaProbes + outputTile.metaProbes + inHatchTile.metaProbes + outHatchTile.metaProbes,
+        assertEquals(
+            0,
+            inputTile.metaProbes + outputTile.metaProbes + inHatchTile.metaProbes + outHatchTile.metaProbes,
             "parts are not probed while flags and lists are unchanged");
 
         FakeBus added = new FakeBus(1);
@@ -267,8 +269,8 @@ class MultiblockStructureAndInfoTest {
         assertNotNull(refusal);
         assertTrue(refusal.contains("shared_hatch"), refusal);
         assertNotNull(
-            TestMultiTarget.wrapPart(new FakePartTile(sharedBus), "shared-bus", TYPE, first.map).refusal(
-                itemRecipe(item("shared_ctrl_out2"), item("shared_ctrl_in2"))));
+            TestMultiTarget.wrapPart(new FakePartTile(sharedBus), "shared-bus", TYPE, first.map)
+                .refusal(itemRecipe(item("shared_ctrl_out2"), item("shared_ctrl_in2"))));
     }
 
     @Test

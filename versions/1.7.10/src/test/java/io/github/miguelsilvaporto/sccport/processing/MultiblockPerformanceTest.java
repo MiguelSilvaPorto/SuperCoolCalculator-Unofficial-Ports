@@ -112,11 +112,8 @@ class MultiblockPerformanceTest {
             target.stallReason(recipe);
             times[3] += System.nanoTime() - t;
             t = System.nanoTime();
-            TestMultiTarget part = TestMultiTarget.wrapPart(
-                firstBusTiles.get(machine),
-                "perf-part-" + machine,
-                TYPE,
-                controller.map);
+            TestMultiTarget part = TestMultiTarget
+                .wrapPart(firstBusTiles.get(machine), "perf-part-" + machine, TYPE, controller.map);
             times[4] += System.nanoTime() - t;
             t = System.nanoTime();
             part.available();
@@ -152,12 +149,21 @@ class MultiblockPerformanceTest {
         double msPerTick = elapsed / 1_000_000.0 / MEASURED;
         double probesPerTick = (probesAfter - beforeProbes) / (double) MEASURED;
         System.out.println(
-            "PERF ms/tick=" + msPerTick + " probes/tick=" + probesPerTick + " worldLoaded=" + world.blockExists(0, 64, 0)
-                + " wrap=" + (times[0] / 1000000.0 / MEASURED)
-                + " avail=" + (times[1] / 1000000.0 / MEASURED)
-                + " stall=" + (times[3] / 1000000.0 / MEASURED)
-                + " wrapPart=" + (times[4] / 1000000.0 / MEASURED)
-                + " partAvail=" + (times[5] / 1000000.0 / MEASURED));
+            "PERF ms/tick=" + msPerTick
+                + " probes/tick="
+                + probesPerTick
+                + " worldLoaded="
+                + world.blockExists(0, 64, 0)
+                + " wrap="
+                + (times[0] / 1000000.0 / MEASURED)
+                + " avail="
+                + (times[1] / 1000000.0 / MEASURED)
+                + " stall="
+                + (times[3] / 1000000.0 / MEASURED)
+                + " wrapPart="
+                + (times[4] / 1000000.0 / MEASURED)
+                + " partAvail="
+                + (times[5] / 1000000.0 / MEASURED));
         assertTrue(probesPerTick <= 0.0, "getMetaTileEntity probes per tick: " + probesPerTick);
         assertTrue(msPerTick < 0.5, "milliseconds per tick: " + msPerTick);
     }
