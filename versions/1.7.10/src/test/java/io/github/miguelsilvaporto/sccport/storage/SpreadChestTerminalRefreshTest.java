@@ -252,17 +252,194 @@ class SpreadChestTerminalRefreshTest {
         world.time++;
         container.detectAndSendChanges();
         boolean sentList = false;
+        boolean sentDone = false;
         int lastReading = -1;
         for (IMessage message : QuietNetwork.SENT) {
             if (message instanceof TerminalReadingMessage) {
                 lastReading = ((TerminalReadingMessage) message).getPercent();
+                if (!((TerminalReadingMessage) message).isReading()) {
+                    sentDone = true;
+                }
             }
             if (message instanceof TerminalListMessage) {
                 sentList = true;
             }
         }
         assertTrue(sentList, "the final list was sent after the reading finished");
+        assertTrue(sentDone, "the reading state was explicitly ended");
         assertTrue(lastReading >= 0, "progress was shown");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void closingWhileReadingEndsTheReadingState() throws Exception {
+        SpreadChestFixture fixture = SpreadChestFixture.closedLogsToPlanks(128);
+        FakeWorld world = FakeWorld.create();
+        EntityPlayerMP player = (EntityPlayerMP) UNSAFE.allocateInstance(EntityPlayerMP.class);
+        player.worldObj = world;
+        player.inventory = new InventoryPlayer(null);
+        ContainerTerminal container = new ContainerTerminal(player, world, 0, 64, 0, false);
+        Field serverSide = ContainerTerminal.class.getDeclaredField("serverSide");
+        serverSide.setAccessible(true);
+        UNSAFE.putBoolean(container, UNSAFE.objectFieldOffset(serverSide), true);
+        Field views = NetworkCache.class.getDeclaredField("VIEWS");
+        views.setAccessible(true);
+        ((Map<Object, Object>) views.get(null)).put(new NetworkView.Site(world, 0, 64, 0), fixture.view);
+        world.time = 0L;
+        container.detectAndSendChanges();
+        assertTrue(fixture.view.isDiscovering());
+        QuietNetwork.SENT.clear();
+        container.onContainerClosed(player);
+        boolean sentDone = false;
+        for (IMessage message : QuietNetwork.SENT) {
+            if (message instanceof TerminalReadingMessage && !((TerminalReadingMessage) message).isReading()) {
+                sentDone = true;
+            }
+        }
+        assertTrue(sentDone, "closing the terminal ends the reading state");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aTerminalWithoutStoragesShowsNoReadingLine() throws Exception {
+        FakeWorld world = FakeWorld.create();
+        EntityPlayerMP player = (EntityPlayerMP) UNSAFE.allocateInstance(EntityPlayerMP.class);
+        player.worldObj = world;
+        player.inventory = new InventoryPlayer(null);
+        ContainerTerminal container = new ContainerTerminal(player, world, 0, 64, 0, false);
+        Field serverSide = ContainerTerminal.class.getDeclaredField("serverSide");
+        serverSide.setAccessible(true);
+        UNSAFE.putBoolean(container, UNSAFE.objectFieldOffset(serverSide), true);
+        world.time = 0L;
+        container.detectAndSendChanges();
+        boolean sentList = false;
+        for (IMessage message : QuietNetwork.SENT) {
+            if (message instanceof TerminalReadingMessage) {
+                assertTrue(!((TerminalReadingMessage) message).isReading(), "an empty world never starts reading");
+            }
+            if (message instanceof TerminalListMessage) {
+                sentList = true;
+                assertTrue(!((TerminalListMessage) message).hasNetwork(), "there is no network to show");
+            }
+        }
+        assertTrue(sentList, "the terminal still receives an empty list");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void anEmptyNetworkFinishesReadingAndShowsAnEmptyList() throws Exception {
+        FakeStorageWorld storage = emptyStorage(40);
+        NetworkView view = storage.connected();
+        FakeWorld world = FakeWorld.create();
+        EntityPlayerMP player = (EntityPlayerMP) UNSAFE.allocateInstance(EntityPlayerMP.class);
+        player.worldObj = world;
+        player.inventory = new InventoryPlayer(null);
+        ContainerTerminal container = new ContainerTerminal(player, world, 0, 64, 0, false);
+        Field serverSide = ContainerTerminal.class.getDeclaredField("serverSide");
+        serverSide.setAccessible(true);
+        UNSAFE.putBoolean(container, UNSAFE.objectFieldOffset(serverSide), true);
+        putView(world, view);
+        QuietNetwork.SENT.clear();
+        world.time = 0L;
+        container.detectAndSendChanges();
+        assertTrue(view.isDiscovering(), "the empty network is still being read");
+        int ticks = 0;
+        while (view.isDiscovering() && ticks < 20) {
+            ticks++;
+            world.time++;
+            container.detectAndSendChanges();
+        }
+        int doneAt = -1;
+        boolean sentList = false;
+        for (int i = 0; i < QuietNetwork.SENT.size(); i++) {
+            IMessage message = QuietNetwork.SENT.get(i);
+            if (message instanceof TerminalReadingMessage && !((TerminalReadingMessage) message).isReading()) {
+                doneAt = i;
+            }
+            if (message instanceof TerminalListMessage) {
+                sentList = true;
+                assertEquals(doneAt >= 0 && doneAt < i, true, "the reading ends before the empty list");
+                assertTrue(((TerminalListMessage) message).hasNetwork(), "the network exists, its stock is empty");
+            }
+        }
+        assertTrue(sentList, "the empty network's list was sent");
+        assertTrue(doneAt >= 0, "the reading state ended");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void networkBrokenWhileReadingEndsTheReadingLine() throws Exception {
+        SpreadChestFixture fixture = SpreadChestFixture.closedLogsToPlanks(128);
+        FakeWorld world = FakeWorld.create();
+        EntityPlayerMP player = (EntityPlayerMP) UNSAFE.allocateInstance(EntityPlayerMP.class);
+        player.worldObj = world;
+        player.inventory = new InventoryPlayer(null);
+        ContainerTerminal container = new ContainerTerminal(player, world, 0, 64, 0, false);
+        Field serverSide = ContainerTerminal.class.getDeclaredField("serverSide");
+        serverSide.setAccessible(true);
+        UNSAFE.putBoolean(container, UNSAFE.objectFieldOffset(serverSide), true);
+        putView(world, fixture.view);
+        world.time = 0L;
+        container.detectAndSendChanges();
+        assertTrue(fixture.view.isDiscovering());
+        NetworkCache.clear();
+        QuietNetwork.SENT.clear();
+        world.time = 1L;
+        container.detectAndSendChanges();
+        boolean sentDone = false;
+        boolean sentList = false;
+        for (IMessage message : QuietNetwork.SENT) {
+            if (message instanceof TerminalReadingMessage && !((TerminalReadingMessage) message).isReading()) {
+                sentDone = true;
+            }
+            if (message instanceof TerminalListMessage) {
+                sentList = true;
+                assertTrue(!((TerminalListMessage) message).hasNetwork(), "the broken network has no stock");
+            }
+        }
+        assertTrue(sentDone, "the reading line ends when the network disappears");
+        assertTrue(sentList, "the terminal reports the now empty network");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void readingLineEndsWhenTheNetworkKeepsChangingBeforeDiscoveryFinishes() throws Exception {
+        FakeWorld world = FakeWorld.create();
+        EntityPlayerMP player = (EntityPlayerMP) UNSAFE.allocateInstance(EntityPlayerMP.class);
+        player.worldObj = world;
+        player.inventory = new InventoryPlayer(null);
+        ContainerTerminal container = new ContainerTerminal(player, world, 0, 64, 0, false);
+        Field serverSide = ContainerTerminal.class.getDeclaredField("serverSide");
+        serverSide.setAccessible(true);
+        UNSAFE.putBoolean(container, UNSAFE.objectFieldOffset(serverSide), true);
+        putView(world, emptyStorage(40).connected());
+        QuietNetwork.SENT.clear();
+        world.time = 0L;
+        container.detectAndSendChanges();
+        for (int tick = 1; tick < 30; tick++) {
+            NetworkView replacement = emptyStorage(40).connected();
+            putView(world, replacement);
+            world.time++;
+            container.detectAndSendChanges();
+        }
+        int firstDone = -1;
+        boolean readingAfterDone = false;
+        for (int i = 0; i < QuietNetwork.SENT.size(); i++) {
+            IMessage message = QuietNetwork.SENT.get(i);
+            if (!(message instanceof TerminalReadingMessage)) {
+                continue;
+            }
+            TerminalReadingMessage reading = (TerminalReadingMessage) message;
+            if (!reading.isReading()) {
+                if (firstDone < 0) {
+                    firstDone = i;
+                }
+            } else if (firstDone >= 0) {
+                readingAfterDone = true;
+            }
+        }
+        assertTrue(firstDone >= 0, "the terminal gives up the reading line when the view keeps changing");
+        assertTrue(!readingAfterDone, "it does not start the reading line again while the view keeps changing");
     }
 
     @Test
@@ -320,5 +497,26 @@ class SpreadChestTerminalRefreshTest {
             assertTrue(seen, "the open terminal showed the change at " + chestCount + " chests");
             assertTrue(ticks <= 2, "the terminal showed it in at most two ticks: " + ticks);
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void putView(FakeWorld world, NetworkView view) throws Exception {
+        Field views = NetworkCache.class.getDeclaredField("VIEWS");
+        views.setAccessible(true);
+        ((Map<Object, Object>) views.get(null)).put(new NetworkView.Site(world, 0, 64, 0), view);
+    }
+
+    private static FakeStorageWorld emptyStorage(int connectors) {
+        FakeStorageWorld storage = new FakeStorageWorld();
+        storage.cable(0, 0, 0);
+        for (int i = 0; i < connectors; i++) {
+            if (i > 0) {
+                storage.cable(i, 0, 0);
+            }
+            storage.putConnector(i, 0, 1, 3);
+            SilentStorageScheduleTest.SilentTile tile = new SilentStorageScheduleTest.SilentTile(27);
+            storage.tile(i, 0, 2, tile);
+        }
+        return storage;
     }
 }

@@ -242,6 +242,16 @@ public final class NetworkView implements ItemStore {
         return discoveryTotalSlots;
     }
 
+    /** True when the first read has taken longer than its work estimate allows for. */
+    public boolean discoveryOverdue(int waitedTicks) {
+        if (!discoveryActive) {
+            return false;
+        }
+        long turns = (discoveryRemainingSlots() + DISCOVERY_SLOT_BUDGET - 1L) / DISCOVERY_SLOT_BUDGET;
+        long limit = Math.min(600L, Math.max(20L, turns + 10L));
+        return waitedTicks > limit;
+    }
+
     public int discoveryPercent() {
         if (!discoveryActive) {
             return 100;

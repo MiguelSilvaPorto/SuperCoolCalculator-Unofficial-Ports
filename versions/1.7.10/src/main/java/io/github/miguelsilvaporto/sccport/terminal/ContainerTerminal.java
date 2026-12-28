@@ -85,6 +85,9 @@ public class ContainerTerminal extends SccContainer {
     private boolean wasDiscovering;
     private int lastReadingPercent = -1;
     private boolean lastReadingSent;
+    private long lastReadingSentAt = Long.MIN_VALUE;
+    private int readingTicks;
+    private boolean readingTimedOut;
     private boolean headChanged = true;
     private long nextPoll;
     private int columns = TerminalLayout.DEFAULT_COLUMNS;
@@ -304,6 +307,10 @@ public class ContainerTerminal extends SccContainer {
     public void onContainerClosed(EntityPlayer p) {
         super.onContainerClosed(p);
         if (serverSide && world != null) {
+            endReading();
+            readingTicks = 0;
+            readingTimedOut = false;
+            wasDiscovering = false;
             NetworkView view = NetworkCache.peek(world, x, y, z);
             if (view == null) {
                 view = shown;
@@ -353,19 +360,17 @@ public class ContainerTerminal extends SccContainer {
                     System.nanoTime() - start);
             }
             if (active.isDiscovering()) {
-                shown = active;
-                wasDiscovering = true;
-                sendReading(active);
-                listCheckWanted = true;
+                showReading(active, now);
                 return;
             }
+            readingTicks = 0;
+            readingTimedOut = false;
             if (wasDiscovering) {
+                endReading();
                 wasDiscovering = false;
                 feed.restart();
                 listCheckWanted = true;
                 nextPoll = now;
-                lastReadingSent = false;
-                lastReadingPercent = -1;
             }
             StockLog log = StockLog.of(active);
             if (active.version() != log.version()) {
@@ -380,16 +385,41 @@ public class ContainerTerminal extends SccContainer {
         }
     }
 
-    private void sendReading(NetworkView network) {
+    private void showReading(NetworkView network, long now) {
+        shown = network;
+        wasDiscovering = true;
+        readingTicks++;
+        if (!readingTimedOut && network.discoveryOverdue(readingTicks)) {
+            readingTimedOut = true;
+            endReading();
+        }
+        if (!readingTimedOut) {
+            sendReading(network, now);
+        }
+        listCheckWanted = true;
+    }
+
+    private void sendReading(NetworkView network, long now) {
         if (!(player instanceof EntityPlayerMP)) {
             return;
         }
         int percent = network.discoveryPercent();
-        if (!lastReadingSent || percent != lastReadingPercent) {
+        if (!lastReadingSent || percent != lastReadingPercent || now - lastReadingSentAt >= 10L) {
             lastReadingSent = true;
             lastReadingPercent = percent;
+            lastReadingSentAt = now;
             SccPort.network.sendTo(new TerminalReadingMessage(x, y, z, true, percent), (EntityPlayerMP) player);
         }
+    }
+
+    /** Explicitly ends the client's reading line when a reading message was shown. */
+    private void endReading() {
+        if (player instanceof EntityPlayerMP && lastReadingSent) {
+            SccPort.network.sendTo(new TerminalReadingMessage(x, y, z, false, 0), (EntityPlayerMP) player);
+        }
+        lastReadingSent = false;
+        lastReadingPercent = -1;
+        lastReadingSentAt = Long.MIN_VALUE;
     }
 
     /** A click changed the network; the list goes out with the next tick, once for all clicks. */
@@ -491,16 +521,30 @@ public class ContainerTerminal extends SccContainer {
         }
         long start = System.nanoTime();
         NetworkView network = NetworkCache.view(world, x, y, z);
+        if (network == null) {
+            endReading();
+            wasDiscovering = false;
+            readingTicks = 0;
+            readingTimedOut = false;
+            spent(start);
+            return;
+        }
         network.focus(x, y, z);
         network.windowOpened(this);
         long now = world.getTotalWorldTime();
         if (network.isDiscovering()) {
-            shown = network;
-            wasDiscovering = true;
-            sendReading(network);
-            listCheckWanted = true;
+            showReading(network, now);
             spent(start);
             return;
+        }
+        readingTicks = 0;
+        readingTimedOut = false;
+        if (wasDiscovering) {
+            endReading();
+            wasDiscovering = false;
+            feed.restart();
+            listCheckWanted = true;
+            nextPoll = now;
         }
         StockLog log = StockLog.of(network);
         boolean looked = log.look(network, now);
