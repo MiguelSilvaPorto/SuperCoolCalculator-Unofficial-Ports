@@ -424,8 +424,12 @@ public class ContainerTerminal extends Container {
         syncFluidList(new NetworkFluids(network));
         Map<ItemKey, Long> current = network.list();
         OrderServer.terminalPolled((EntityPlayerMP) player, world, x, y, z, network, current);
-        for (ItemKey key : unencodable) {
-            current.remove(key);
+        if (!unencodable.isEmpty()) {
+            // The shared snapshot is unmodifiable; filter a copy only when something cannot be encoded.
+            current = new LinkedHashMap<ItemKey, Long>(current);
+            for (ItemKey key : unencodable) {
+                current.remove(key);
+            }
         }
         boolean hasNetwork = !network.storages()
             .isEmpty();

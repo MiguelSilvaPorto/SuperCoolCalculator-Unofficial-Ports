@@ -99,6 +99,39 @@ final class InterfaceTemplate {
         return 64;
     }
 
+    /** Exact key for an exact template, or null for loose/ore templates. */
+    ItemKey exactKey() {
+        return kind == TemplateKind.EXACT ? exactKey : null;
+    }
+
+    /** Same as {@link #matches(ItemStack, OreLookup)} without building an ItemStack for item rules. */
+    boolean matchesKey(ItemKey key, OreLookup oreLookup) {
+        if (key == null || key.getItem() == null) {
+            return false;
+        }
+        if (kind == TemplateKind.ITEM) {
+            return icon != null && key.getItem() == icon.getItem();
+        }
+        if (kind == TemplateKind.EXACT) {
+            return exactKey != null && exactKey.equals(key);
+        }
+        if (kind == TemplateKind.ORE_DICT) {
+            if (orePattern == null || oreLookup == null) {
+                return false;
+            }
+            List<String> names = oreLookup.namesOf(key.toStack(1));
+            if (names == null) {
+                return false;
+            }
+            for (String name : names) {
+                if (globMatches(orePattern, name)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     boolean matches(ItemStack stack, OreLookup oreLookup) {
         if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
             return false;

@@ -23,6 +23,7 @@ final class BreakingTrialStorage implements BulkStorage {
     private final BulkStorage delegate;
     private final Map<Integer, ItemKey> extraKeys = new HashMap<Integer, ItemKey>();
     private final Map<Integer, Long> extraCounts = new HashMap<Integer, Long>();
+    private final Map<ItemKey, Long> extraByKey = new HashMap<ItemKey, Long>();
     private long totalExtra;
 
     BreakingTrialStorage(BulkStorage delegate) {
@@ -56,6 +57,71 @@ final class BreakingTrialStorage implements BulkStorage {
     private long virtualInSlot(int slot) {
         Long value = extraCounts.get(Integer.valueOf(slot));
         return value == null ? 0L : value.longValue();
+    }
+
+    @Override
+    public boolean isKeyed() {
+        return delegate.isKeyed();
+    }
+
+    @Override
+    public long countKey(ItemKey key) {
+        if (key == null) {
+            return 0L;
+        }
+        long total = delegate.countKey(key);
+        Long extra = extraByKey.get(key);
+        return total + (extra == null ? 0L : extra.longValue());
+    }
+
+    @Override
+    public boolean containsKey(ItemKey key) {
+        return key != null && (delegate.containsKey(key) || extraByKey.containsKey(key));
+    }
+
+    @Override
+    public long roomKey(ItemKey key) {
+        long room = delegate.roomKey(key);
+        if (room < 0L) {
+            return -1L;
+        }
+        if (delegate.totalCapacity() >= 0L) {
+            return Math.max(0L, room - totalExtra);
+        }
+        return room;
+    }
+
+    @Override
+    public long insertKey(ItemKey key, long amount, boolean simulate) {
+        if (key == null || amount <= 0L) {
+            return 0L;
+        }
+        long actual;
+        try {
+            actual = delegate.insertKey(key, amount, true);
+        } catch (Throwable ignored) {
+            return 0L;
+        }
+        long accepted;
+        if (delegate.totalCapacity() >= 0L) {
+            accepted = Math.min(amount, Math.max(0L, actual - totalExtra));
+        } else {
+            accepted = Math.min(amount, actual);
+        }
+        if (accepted <= 0L) {
+            return 0L;
+        }
+        if (!simulate) {
+            Long old = extraByKey.get(key);
+            extraByKey.put(key, Long.valueOf((old == null ? 0L : old.longValue()) + accepted));
+            totalExtra += accepted;
+        }
+        return accepted;
+    }
+
+    @Override
+    public long extractKey(ItemKey key, long amount, boolean simulate) {
+        return 0L;
     }
 
     @Override

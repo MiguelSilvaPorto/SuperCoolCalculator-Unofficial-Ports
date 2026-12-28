@@ -1,12 +1,19 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.Deflater;
+import java.util.zip.DeflaterOutputStream;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 
@@ -27,10 +34,12 @@ public final class VaultItemStore extends BulkInventory {
 
         private final ItemKey key;
         private long count;
+        private int slot;
 
-        Entry(ItemKey key, long count) {
+        Entry(ItemKey key, long count, int slot) {
             this.key = key;
             this.count = count;
+            this.slot = slot;
         }
 
         public ItemKey key() {
@@ -40,14 +49,75 @@ public final class VaultItemStore extends BulkInventory {
         public long count() {
             return count;
         }
+
+        /** Current slot number; entries swap when one is removed, so callers must not remember it. */
+        public int slot() {
+            return slot;
+        }
+    }
+
+    /** The contents at one moment, made in one short pass; may be read by any thread. */
+    static final class Snapshot {
+
+        private final ItemKey[] keys;
+        private final long[] counts;
+        private final List<NBTTagCompound> unreadable;
+        private final long stored;
+
+        Snapshot(List<Entry> content, List<NBTTagCompound> unreadable, long stored) {
+            keys = new ItemKey[content.size()];
+            counts = new long[keys.length];
+            for (int i = 0; i < keys.length; i++) {
+                Entry entry = content.get(i);
+                keys[i] = entry.key;
+                counts[i] = entry.count;
+            }
+            // the rows themselves are never changed, only the list
+            this.unreadable = new ArrayList<NBTTagCompound>(unreadable);
+            this.stored = stored;
+        }
+
+        long stored() {
+            return stored;
+        }
+
+        NBTTagCompound toTag() {
+            NBTTagList list = new NBTTagList();
+            for (int i = 0; i < keys.length; i++) {
+                if (counts[i] > 0L) {
+                    list.appendTag(row(keys[i], counts[i]));
+                }
+            }
+            for (NBTTagCompound raw : unreadable) {
+                list.appendTag(raw.copy());
+            }
+            NBTTagCompound target = new NBTTagCompound();
+            target.setTag("entries", list);
+            return target;
+        }
+    }
+
+    private static NBTTagCompound row(ItemKey key, long count) {
+        NBTTagCompound row = new NBTTagCompound();
+        row.setLong("n", count);
+        NBTTagCompound item = new NBTTagCompound();
+        key.writeToNBTTag(item, 1);
+        row.setTag("it", item);
+        return row;
+    }
+
+    Snapshot snapshot() {
+        return new Snapshot(content, unreadable, stored);
     }
 
     private final Runnable changed;
     private final List<Entry> content = new ArrayList<Entry>();
-    private final Map<ItemKey, Entry> byKey = new LinkedHashMap<ItemKey, Entry>();
+    private final Map<ItemKey, Entry> byKey = new HashMap<ItemKey, Entry>();
     private final List<NBTTagCompound> unreadable = new ArrayList<NBTTagCompound>();
     private long capacity;
     private long stored;
+    private long version;
+    private boolean damaged;
 
     public VaultItemStore(long capacity, Runnable changed) {
         this.capacity = capacity;
@@ -78,10 +148,32 @@ public final class VaultItemStore extends BulkInventory {
     }
 
     public long room() {
+        if (damaged) {
+            return 0L;
+        }
         if (capacity < 0L) {
             return Long.MAX_VALUE - stored;
         }
         return Math.max(0L, capacity - stored);
+    }
+
+    /** True when the backing file was damaged and the vault refuses work without deleting it. */
+    public boolean isDamaged() {
+        return damaged;
+    }
+
+    public boolean damaged() {
+        return damaged;
+    }
+
+    /** Puts the store into the damaged state: every read and write refuses work from now on. */
+    public void markDamaged() {
+        damaged = true;
+        content.clear();
+        byKey.clear();
+        unreadable.clear();
+        stored = 0L;
+        version++;
     }
 
     public long stored() {
@@ -99,7 +191,7 @@ public final class VaultItemStore extends BulkInventory {
     public List<Entry> entries() {
         List<Entry> copy = new ArrayList<Entry>(content.size());
         for (Entry entry : content) {
-            copy.add(new Entry(entry.key, entry.count));
+            copy.add(new Entry(entry.key, entry.count, entry.slot));
         }
         return Collections.unmodifiableList(copy);
     }
@@ -115,7 +207,7 @@ public final class VaultItemStore extends BulkInventory {
 
     /** Adds up to {@code amount} of one key and returns what was accepted (long). */
     public long insertKey(ItemKey key, long amount, boolean simulate) {
-        if (key == null || amount <= 0L) {
+        if (key == null || amount <= 0L || damaged) {
             return 0L;
         }
         long room = room();
@@ -132,7 +224,7 @@ public final class VaultItemStore extends BulkInventory {
         }
         if (!simulate) {
             if (existing == null) {
-                existing = new Entry(key, 0L);
+                existing = new Entry(key, 0L, content.size());
                 content.add(existing);
                 byKey.put(key, existing);
             }
@@ -145,7 +237,7 @@ public final class VaultItemStore extends BulkInventory {
 
     /** Removes up to {@code amount} of one key and returns the amount removed (long). */
     public long extractKey(ItemKey key, long amount, boolean simulate) {
-        if (key == null || amount <= 0L) {
+        if (key == null || amount <= 0L || damaged) {
             return 0L;
         }
         Entry existing = byKey.get(key);
@@ -160,12 +252,24 @@ public final class VaultItemStore extends BulkInventory {
             existing.count -= moved;
             stored -= moved;
             if (existing.count <= 0L) {
-                content.remove(existing);
-                byKey.remove(key);
+                removeEntry(existing, key);
             }
             touched();
         }
         return moved;
+    }
+
+    /** Removes a kind in constant time by swapping the last entry into its slot. */
+    private void removeEntry(Entry entry, ItemKey key) {
+        int index = entry.slot;
+        int last = content.size() - 1;
+        if (index != last) {
+            Entry moved = content.get(last);
+            content.set(index, moved);
+            moved.slot = index;
+        }
+        content.remove(last);
+        byKey.remove(key);
     }
 
     public void clear() {
@@ -173,10 +277,57 @@ public final class VaultItemStore extends BulkInventory {
         byKey.clear();
         unreadable.clear();
         stored = 0L;
+        version++;
     }
 
     private void touched() {
+        version++;
         changed.run();
+    }
+
+    @Override
+    public long contentVersion() {
+        return version;
+    }
+
+    @Override
+    public long roomKey(ItemKey key) {
+        if (key == null || isDamaged()) {
+            return 0L;
+        }
+        return room();
+    }
+
+    @Override
+    public boolean isKeyed() {
+        return true;
+    }
+
+    @Override
+    public long countKey(ItemKey key) {
+        return countOf(key);
+    }
+
+    @Override
+    public boolean containsKey(ItemKey key) {
+        return key != null && byKey.containsKey(key);
+    }
+
+    @Override
+    public boolean visitKeys(KeyVisitor visitor) {
+        if (visitor == null) {
+            return true;
+        }
+        for (int i = 0; i < content.size(); i++) {
+            Entry entry = content.get(i);
+            if (entry.count <= 0L) {
+                continue;
+            }
+            if (!visitor.accept(entry.key, entry.count)) {
+                break;
+            }
+        }
+        return true;
     }
 
     @Override
@@ -302,13 +453,7 @@ public final class VaultItemStore extends BulkInventory {
             if (entry.count <= 0L) {
                 continue;
             }
-            NBTTagCompound row = new NBTTagCompound();
-            row.setLong("n", entry.count);
-            NBTTagCompound item = new NBTTagCompound();
-            entry.key.toStack(1)
-                .writeToNBT(item);
-            row.setTag("it", item);
-            list.appendTag(row);
+            list.appendTag(row(entry.key, entry.count));
         }
         for (NBTTagCompound raw : unreadable) {
             list.appendTag(raw.copy());
@@ -317,10 +462,20 @@ public final class VaultItemStore extends BulkInventory {
     }
 
     public void load(NBTTagCompound source) {
+        load(source, -1L);
+    }
+
+    /**
+     * Loads a store whose file version is known, so the next change gets a version newer than
+     * the file on disk (the chunk and the external file can then be matched after a crash).
+     */
+    public void load(NBTTagCompound source, long restoredVersion) {
         content.clear();
         byKey.clear();
         unreadable.clear();
         stored = 0L;
+        version = restoredVersion >= 0L ? restoredVersion : version + 1L;
+        damaged = false;
         if (source == null) {
             return;
         }
@@ -402,7 +557,7 @@ public final class VaultItemStore extends BulkInventory {
             }
             existing.count += add;
         } else {
-            existing = new Entry(key, add);
+            existing = new Entry(key, add, content.size());
             content.add(existing);
             byKey.put(key, existing);
         }
@@ -418,42 +573,117 @@ public final class VaultItemStore extends BulkInventory {
         NBTTagCompound full = new NBTTagCompound();
         save(full);
         List<NBTTagCompound> parts = new ArrayList<NBTTagCompound>();
-        if (wrappedCompressedSize(full) <= maxCompressedBytes) {
+        NBTTagList rows = full.getTagList("entries", 10);
+        int count = rows.tagCount();
+        if (count <= 0) {
             parts.add(full);
             return parts;
         }
-        NBTTagList rows = new NBTTagList();
-        NBTTagList fullRows = full.getTagList("entries", 10);
-        for (int i = 0; i < fullRows.tagCount(); i++) {
-            NBTTagCompound row = fullRows.getCompoundTagAt(i);
-            NBTTagList candidate = copyList(rows);
-            candidate.appendTag(row.copy());
-            NBTTagCompound probe = new NBTTagCompound();
-            probe.setTag("entries", candidate);
-            if (rows.tagCount() > 0 && wrappedCompressedSize(probe) > maxCompressedBytes) {
-                NBTTagCompound part = new NBTTagCompound();
-                part.setTag("entries", rows);
-                parts.add(part);
-                rows = new NBTTagList();
+        // One streaming compression pass with flushes after each row gives a safe upper bound
+        // for the compressed size of a part: a finished part stream is never larger than the
+        // flushed stream. The level is fast and slightly larger than the default packet
+        // compression, and a margin covers the small NBTTagList/gzip header. This makes the
+        // whole split linear in the NBT bytes with no per-part recompression.
+        int margin = Math.min(1024, Math.max(64, maxCompressedBytes / 4));
+        int limit = Math.max(32, maxCompressedBytes - margin);
+        Deflater deflater = new Deflater(Deflater.BEST_SPEED, true);
+        CountingOutputStream counter = new CountingOutputStream();
+        ReusableByteArray rowBytes = new ReusableByteArray(1024);
+        DataOutputStream rowOut = new DataOutputStream(rowBytes);
+        List<int[]> ranges = new ArrayList<int[]>();
+        int start = 0;
+        int inPart = 0;
+        try {
+            DeflaterOutputStream compressed = new DeflaterOutputStream(counter, deflater, 4096, true);
+            for (int i = 0; i < count; i++) {
+                rowBytes.resetBuffer();
+                CompressedStreamTools.write(rows.getCompoundTagAt(i), rowOut);
+                rowOut.flush();
+                byte[] bytes = rowBytes.buffer();
+                int total = rowBytes.length();
+                // CompressedStreamTools.write prefixes a root compound with id 10 and an empty
+                // name (3 bytes); inside the entries list only the compound payload is written.
+                int offset = total > 3 ? 3 : total;
+                int length = total - offset;
+                compressed.write(bytes, offset, length);
+                compressed.flush();
+                if (inPart > 0 && counter.count > limit) {
+                    ranges.add(new int[] { start, i });
+                    deflater.reset();
+                    counter.count = 0L;
+                    compressed = new DeflaterOutputStream(counter, deflater, 4096, true);
+                    compressed.write(bytes, offset, length);
+                    compressed.flush();
+                    start = i;
+                    inPart = 1;
+                } else {
+                    inPart++;
+                }
             }
-            rows.appendTag(row.copy());
+        } catch (IOException impossible) {
+            parts.clear();
+            parts.add(full);
+            return parts;
+        } finally {
+            deflater.end();
         }
-        if (rows.tagCount() > 0) {
+        if (inPart > 0) {
+            ranges.add(new int[] { start, count });
+        }
+        if (ranges.size() <= 1) {
+            parts.add(full);
+            return parts;
+        }
+        for (int r = 0; r < ranges.size(); r++) {
+            int[] range = ranges.get(r);
+            NBTTagList list = new NBTTagList();
+            for (int i = range[0]; i < range[1]; i++) {
+                list.appendTag(rows.getCompoundTagAt(i));
+            }
             NBTTagCompound part = new NBTTagCompound();
-            part.setTag("entries", rows);
+            part.setTag("entries", list);
             parts.add(part);
         }
         return parts;
     }
 
-    private static NBTTagList copyList(NBTTagList source) {
-        NBTTagList copy = new NBTTagList();
-        for (int i = 0; i < source.tagCount(); i++) {
-            copy.appendTag(
-                source.getCompoundTagAt(i)
-                    .copy());
+    private static final class ReusableByteArray extends ByteArrayOutputStream {
+
+        ReusableByteArray(int size) {
+            super(size);
         }
-        return copy;
+
+        void resetBuffer() {
+            count = 0;
+        }
+
+        byte[] buffer() {
+            return buf;
+        }
+
+        int length() {
+            return count;
+        }
+    }
+
+    private static final class CountingOutputStream extends OutputStream {
+
+        long count;
+
+        @Override
+        public void write(int value) {
+            count++;
+        }
+
+        @Override
+        public void write(byte[] buffer, int offset, int length) {
+            count += length;
+        }
+
+        @Override
+        public void write(byte[] buffer) {
+            count += buffer.length;
+        }
     }
 
     private static int wrappedCompressedSize(NBTTagCompound store) {

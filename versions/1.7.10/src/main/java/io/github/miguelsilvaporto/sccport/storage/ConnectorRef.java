@@ -160,7 +160,9 @@ public final class ConnectorRef {
     }
 
     public boolean hidden(ItemKey key) {
-        return key != null && hidden(key.toStack(1));
+        return key != null && state.hidesFiltered()
+            && !state.filter()
+                .acceptsKey(key);
     }
 
     private StorageAccess.ItemVisibility visibility() {
@@ -180,6 +182,14 @@ public final class ConnectorRef {
     private StorageAccess.Storage unseen(Set<Object> seen) {
         return StorageAccess.inspect(world, targetX(), targetY(), targetZ(), targetSide(), seen, visibility())
             .storage();
+    }
+
+    /** Read-side storage with the shared dedup set, or null when this connector does not read. */
+    StorageAccess.Storage readStorage(Set<Object> seen) {
+        if (!alive() || !reads()) {
+            return null;
+        }
+        return unseen(seen);
     }
 
     /**

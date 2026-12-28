@@ -55,6 +55,97 @@ public final class ConnectorInventory extends BulkInventory implements TransferN
     }
 
     @Override
+    public boolean isKeyed() {
+        BulkStorage storage = active();
+        return storage != null && storage.isKeyed();
+    }
+
+    @Override
+    public long countKey(ItemKey key) {
+        BulkStorage storage = active();
+        if (storage == null || key == null || connector.hidden(key)) {
+            return 0L;
+        }
+        return storage.countKey(key);
+    }
+
+    @Override
+    public boolean containsKey(ItemKey key) {
+        BulkStorage storage = active();
+        return storage != null && key != null && storage.isKeyed() && storage.containsKey(key);
+    }
+
+    @Override
+    public long insertKey(ItemKey key, long amount, boolean simulate) {
+        BulkStorage storage = active();
+        if (storage == null || key == null || amount <= 0L || !storage.isKeyed() || !canImportInto()) {
+            return 0L;
+        }
+        if (!connector.state()
+            .filter()
+            .acceptsKey(key)) {
+            return 0L;
+        }
+        return storage.insertKey(key, amount, simulate);
+    }
+
+    @Override
+    public long extractKey(ItemKey key, long amount, boolean simulate) {
+        BulkStorage storage = active();
+        if (storage == null || key == null
+            || amount <= 0L
+            || !storage.isKeyed()
+            || !canExportFrom()
+            || connector.hidden(key)) {
+            return 0L;
+        }
+        return storage.extractKey(key, amount, simulate);
+    }
+
+    @Override
+    public long contentVersion() {
+        BulkStorage storage = active();
+        return storage == null ? 0L : storage.contentVersion();
+    }
+
+    @Override
+    public long roomKey(ItemKey key) {
+        BulkStorage storage = active();
+        if (storage == null || key == null || !storage.isKeyed() || !canImportInto()) {
+            return 0L;
+        }
+        if (!connector.state()
+            .filter()
+            .acceptsKey(key)) {
+            return 0L;
+        }
+        return storage.roomKey(key);
+    }
+
+    @Override
+    public boolean visitKeys(final KeyVisitor visitor) {
+        final BulkStorage storage = active();
+        if (storage == null || visitor == null || !storage.isKeyed()) {
+            return false;
+        }
+        final boolean hide = connector.state()
+            .hidesFiltered();
+        return storage.visitKeys(new KeyVisitor() {
+
+            @Override
+            public boolean accept(ItemKey key, long count) {
+                if (key == null || count <= 0L) {
+                    return true;
+                }
+                if (hide && connector.hidden(key)) {
+                    return true;
+                }
+                return visitor.accept(key, count);
+            }
+        });
+    }
+
+    @Override
     public boolean canExportFrom() {
         return connector != null && connector.alive() && connector.reads();
     }
@@ -244,6 +335,32 @@ public final class ConnectorInventory extends BulkInventory implements TransferN
                 .accepts(to)))) {
             throw new IllegalStateException("connector does not allow the planned change");
         }
+        if (storage.isKeyed()) {
+            long taken = take > 0L ? moveKeyed(storage, fromKey, take, false) : 0L;
+            long added = taken == take && add > 0L ? moveKeyed(storage, toKey, add, true) : 0L;
+            if (taken != take || added != add) {
+                if (added > 0L) {
+                    moveKeyed(storage, toKey, added, false);
+                }
+                if (taken > 0L) {
+                    moveKeyed(storage, fromKey, taken, true);
+                }
+                throw new IllegalStateException(
+                    "storage did not take the planned change at " + slot
+                        + ": out "
+                        + taken
+                        + " of "
+                        + take
+                        + ", in "
+                        + added
+                        + " of "
+                        + add);
+            }
+            if (taken > 0L || added > 0L) {
+                storage.contentChanged();
+            }
+            return;
+        }
         long taken = take > 0L ? move(storage, slot, from, fromKey, take, false) : 0L;
         long added = taken == take && add > 0L ? move(storage, slot, to, toKey, add, true) : 0L;
         if (taken != take || added != add) {
@@ -267,6 +384,14 @@ public final class ConnectorInventory extends BulkInventory implements TransferN
         if (taken > 0L || added > 0L) {
             storage.contentChanged();
         }
+    }
+
+    private static long moveKeyed(BulkStorage storage, ItemKey key, long amount, boolean in) {
+        if (key == null || amount <= 0L) {
+            return 0L;
+        }
+        long moved = in ? storage.insertKey(key, amount, false) : storage.extractKey(key, amount, false);
+        return Math.max(0L, Math.min(amount, moved));
     }
 
     /** Moves one kind: first at the planned slot, then where else it lies, and for adding last in empty slots. */

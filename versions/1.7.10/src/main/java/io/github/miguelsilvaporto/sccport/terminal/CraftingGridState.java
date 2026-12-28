@@ -171,6 +171,39 @@ public final class CraftingGridState {
         return copy;
     }
 
+    /**
+     * Replaces the nine grid stacks in one change notification: the revision only rises when at
+     * least one slot really changed. Used by the batch and budgeted crafting loops so a tick of
+     * work produces one client sync instead of one per slot.
+     */
+    public boolean replaceGrid(ItemStack[] stacks) {
+        boolean changed = false;
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack next = stacks == null || i >= stacks.length ? null : normalize(stacks[i]);
+            ItemStack current = normalize(grid[i]);
+            if (!sameContent(current, next)) {
+                changed = true;
+                grid[i] = next == null ? null : next.copy();
+            }
+        }
+        if (changed) {
+            touch();
+        }
+        return changed;
+    }
+
+    private static boolean sameContent(ItemStack first, ItemStack second) {
+        if (first == null || second == null) {
+            return first == second;
+        }
+        if (first.stackSize != second.stackSize) {
+            return false;
+        }
+        ItemKey firstKey = ItemKey.of(first);
+        ItemKey secondKey = ItemKey.of(second);
+        return firstKey != null && firstKey.equals(secondKey);
+    }
+
     /** Empties the grid and returns its stacks (used when the block or panel is broken). */
     public List<ItemStack> drain() {
         List<ItemStack> dropped = new ArrayList<ItemStack>();

@@ -29,6 +29,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     private StorageTier tierHint;
     protected long fillUsed;
     protected long fillTotal;
+    protected int countedBytes;
 
     protected TileEntityVaultStorage() {}
 
@@ -87,6 +88,35 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     /** Reads the kind-specific store compound. */
     protected abstract void loadStoreFrom(NBTTagCompound store);
 
+    /** Writes the store part of the chunk tag; a large item vault overrides this with a file reference. */
+    protected void writeStoreToTag(NBTTagCompound tag) {
+        NBTTagCompound store = new NBTTagCompound();
+        saveStoreTo(store);
+        tag.setTag("store", store);
+        if (worldObj != null) {
+            countInChunk(VaultContentFiles.compressedSize(store));
+        }
+    }
+
+    /** Reads the store part of the chunk tag; a large item vault overrides this with a file reference. */
+    protected void readStoreFromTag(NBTTagCompound tag) {
+        if (tag != null && tag.hasKey("store")) {
+            loadStoreFrom(tag.getCompoundTag("store"));
+        }
+    }
+
+    /** Notes what this vault holds inside its chunk; returns what all vaults of the chunk hold there now. */
+    protected long countInChunk(int bytes) {
+        int change = bytes - countedBytes;
+        countedBytes = bytes;
+        return VaultContentClaims.chunkBytes(worldObj, xCoord >> 4, zCoord >> 4, change);
+    }
+
+    /** True when the store is unreadable; the tile refuses work and never deletes the file. */
+    public boolean storeDamaged() {
+        return false;
+    }
+
     /** Called whenever content changed; no per-tick work. */
     protected void onStoreChanged() {
         recomputeFill();
@@ -114,6 +144,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     @Override
     public void invalidate() {
         super.invalidate();
+        countInChunk(0);
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
@@ -122,6 +153,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     @Override
     public void onChunkUnload() {
         super.onChunkUnload();
+        countInChunk(0);
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }
@@ -205,9 +237,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         // first of all: a store that is filled with the size of a smaller tier would cut off what does not fit
         readTier(tag);
         state.load(tag.getCompoundTag("Connector"));
-        if (tag.hasKey("store")) {
-            loadStoreFrom(tag.getCompoundTag("store"));
-        }
+        readStoreFromTag(tag);
         recomputeFill();
         if (worldObj != null && !worldObj.isRemote) {
             updateFillMetadata();
@@ -229,9 +259,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         state.save(stateTag);
         tag.setTag("Connector", stateTag);
         if (includeStore) {
-            NBTTagCompound store = new NBTTagCompound();
-            saveStoreTo(store);
-            tag.setTag("store", store);
+            writeStoreToTag(tag);
         }
     }
 

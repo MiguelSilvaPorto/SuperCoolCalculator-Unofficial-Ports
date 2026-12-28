@@ -68,9 +68,12 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
     private int odRetry;
     private transient double odAcc;
 
+    /** How long one tick may work; a test makes it shorter. */
+    transient long workNanosBudget = 10_000_000L;
     private int cooldown;
     private int next;
     private long broken;
+    private transient int carryBlocks;
     private transient long lastWorkedAt = Long.MIN_VALUE;
     private transient int glow;
     private transient boolean active;
@@ -119,6 +122,11 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
 
     public long brokenSinceLoad() {
         return broken;
+    }
+
+    /** Blocks left over from a pass that reached its time budget; they run on the next tick. */
+    public int pendingBlocks() {
+        return carryBlocks;
     }
 
     public String status() {
@@ -718,6 +726,8 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                 odAcc -= whole;
                 int budget = (int) Math.min((long) whole, Math.max(1L, (long) Math.ceil(currentRate())));
                 if (budget > 0) {
+                    budget += carryBlocks;
+                    carryBlocks = 0;
                     NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
                     if (!CrafterPower.powered(worldObj, view)) {
                         setStatus("shed");
@@ -734,12 +744,15 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                     cooldown = delay;
                     run = true;
                 }
-                if (run) {
+                // What a full tick left over goes on between two operations; it is no operation of its own.
+                if (run || carryBlocks > 0) {
+                    int budget = (run ? blocksPerOperation() : 0) + carryBlocks;
+                    carryBlocks = 0;
                     NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
                     if (!CrafterPower.powered(worldObj, view)) {
                         setStatus("shed");
                     } else {
-                        work(view, blocksPerOperation());
+                        work(view, budget);
                     }
                 }
             }
@@ -874,10 +887,18 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
         boolean energyOk = BreakingToolWear.charge(tool, worldObj, view, blocksThisPass, grade);
         ItemStack simTool = withBonusFortune(tool);
         int remaining = blocksThisPass;
+        int done = 0;
         boolean any = false;
         long now = worldObj.getTotalWorldTime();
+        long deadline = System.nanoTime() + workNanosBudget;
 
         while (remaining > 0) {
+            if (done >= 16 && System.nanoTime() >= deadline) {
+                // Never more than one operation, or a machine too fast for the server would pile up work for ever.
+                carryBlocks = Math.min(remaining, Math.max(blocksPerOperation(), (int) Math.ceil(currentRate())));
+                remaining = 0;
+                break;
+            }
             boolean broke = false;
             for (int offset = 0; offset < FILTER_SLOTS && remaining > 0; offset++) {
                 int slot = Math.floorMod(next + offset, FILTER_SLOTS);
@@ -895,6 +916,7 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                 }
                 next = (slot + 1) % FILTER_SLOTS;
                 remaining--;
+                done++;
                 broken++;
                 any = true;
                 broke = true;
