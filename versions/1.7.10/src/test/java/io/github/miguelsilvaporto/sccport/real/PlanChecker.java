@@ -24,6 +24,7 @@ public final class PlanChecker {
 
     private final Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();
     private final Map<FluidKey, Long> fluids = new HashMap<FluidKey, Long>();
+    private final Map<FluidKey, Long> producedFluids = new HashMap<FluidKey, Long>();
     private final CraftPlan plan;
     private final FluidStore stored;
 
@@ -83,9 +84,22 @@ public final class PlanChecker {
                 Long used = fluids.get(fluid.getKey());
                 fluids.put(fluid.getKey(), (used == null ? 0L : used) + fluid.getValue());
             }
+            for (Map.Entry<FluidKey, Long> fluid : recipe.getFluidOutputs()
+                .entrySet()) {
+                if (fluid.getKey() == null || fluid.getValue() == null) {
+                    continue;
+                }
+                Long added = producedFluids.get(fluid.getKey());
+                long fluidAmount = Math.multiplyExact(fluid.getValue()
+                    .longValue(), step.getTimes());
+                producedFluids
+                    .put(fluid.getKey(), Long.valueOf((added == null ? 0L : added.longValue()) + fluidAmount));
+            }
         }
         for (Map.Entry<FluidKey, Long> fluid : fluids.entrySet()) {
-            if (fluid.getValue() > stored.getAmount(fluid.getKey())) {
+            long produced = producedFluids.containsKey(fluid.getKey()) ? producedFluids.get(fluid.getKey())
+                .longValue() : 0L;
+            if (fluid.getValue() > stored.getAmount(fluid.getKey()) + produced) {
                 return "too little of " + fluid;
             }
         }
@@ -93,23 +107,29 @@ public final class PlanChecker {
         return gained >= amount ? null : "gives only " + gained;
     }
 
-    /** Every slot of every run is paid by an accepted item, and nothing else is taken. */
+    /**
+     * Every slot of every run is paid by an accepted consumed item or by a tool use, and nothing
+     * else is taken. A slot that accepts both a single-use item and a real tool is flexible: the
+     * planner may pay it with either.
+     */
     private static String fits(CraftStep step) {
         Map<ItemKey, Long> left = new LinkedHashMap<ItemKey, Long>(step.getItemsUsed());
         List<Ingredient> slots = step.getRecipe()
             .getIngredients();
-        long needed = 0L;
+        long flexible = 0L;
+        long fixed = 0L;
         for (Ingredient slot : slots) {
             if (isTool(slot)) {
-                continue;
-            }
-            needed += step.getTimes();
-            boolean accepted = false;
-            for (ItemKey key : left.keySet()) {
-                accepted |= slot.matches(key.toStack(1));
-            }
-            if (!accepted) {
-                return "slot " + slot.getAccepted() + " is not paid";
+                flexible += step.getTimes();
+            } else {
+                fixed += step.getTimes();
+                boolean accepted = false;
+                for (ItemKey key : left.keySet()) {
+                    accepted |= slot.matches(key.toStack(1));
+                }
+                if (!accepted) {
+                    return "slot " + slot.getAccepted() + " is not paid";
+                }
             }
         }
         long used = 0L;
@@ -125,7 +145,20 @@ public final class PlanChecker {
                 return entry + " is not part of the recipe";
             }
         }
-        return used == needed ? null : used + " items used instead of " + needed;
+        long tools = 0L;
+        for (Long count : step.getToolUses()
+            .values()) {
+            tools += count == null ? 0L : count.longValue();
+        }
+        if (tools > flexible) {
+            return tools + " tool uses for " + flexible + " tool slots";
+        }
+        if (used < fixed) {
+            return "only " + used + " consumed items for " + fixed + " fixed slots";
+        }
+        long total = used + tools;
+        long expected = (long) slots.size() * step.getTimes();
+        return total == expected ? null : total + " slot payments instead of " + expected;
     }
 
     private static boolean isTool(Ingredient ingredient) {
