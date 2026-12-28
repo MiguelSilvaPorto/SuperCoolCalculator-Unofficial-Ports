@@ -33,6 +33,26 @@ class SpreadChestFastPathTest {
     }
 
     @Test
+    void movedSlotWithoutNoticeIsFoundByTheSameTake() {
+        Item item = TestItems.item(64);
+        ItemKey key = ItemKey.of(TestItems.stack(item, 1));
+        TileEntityChest chest = new TileEntityChest();
+        chest.setInventorySlotContents(0, TestItems.stack(item, 10));
+        NetworkView view = oneInventory(chest);
+        assertEquals(Long.valueOf(10L), view.list().get(key));
+
+        ItemStack moved = chest.getStackInSlot(0);
+        chest.setInventorySlotContents(0, null);
+        chest.setInventorySlotContents(5, moved);
+
+        ItemStack got = view.extract(key, 10, false);
+        assertNotNull(got, "the visible stack moved to another slot must still be takeable");
+        assertEquals(10, got.stackSize);
+        assertNull(chest.getStackInSlot(5));
+        assertEquals(0L, view.count(key));
+    }
+
+    @Test
     void changedSlotBetweenPlanAndTakeReReadsOnlyThatChest() {
         SpreadChestFixture fixture = SpreadChestFixture.logsToPlanks(128);
         ItemKey logKey = ItemKey.of(new ItemStack(fixture.log, 1));

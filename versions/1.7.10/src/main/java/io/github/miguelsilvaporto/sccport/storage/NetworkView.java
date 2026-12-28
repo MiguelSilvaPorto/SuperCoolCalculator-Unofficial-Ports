@@ -1605,13 +1605,38 @@ public final class NetworkView implements ItemStore {
             if (slots == null || slots.length == 0) {
                 continue;
             }
-            StorageLogic.SlotExtraction result = StorageLogic.extractKnownSlots(bulk, slots, key, remaining, simulate);
-            if (result.taken > 0) {
-                taken += (int) result.taken;
-                remaining -= (int) result.taken;
-            }
-            if (!simulate) {
-                reconcileAfterExtract(source, bulk, slots, result, key);
+            for (int attempt = 0; attempt < 2 && remaining > 0; attempt++) {
+                long expected = 0L;
+                for (int i = 0; i < slots.length; i++) {
+                    int slot = slots[i];
+                    SlotState state = source.slotStates != null && slot >= 0 && slot < source.slotStates.length
+                        ? source.slotStates[slot]
+                        : null;
+                    if (state != null) {
+                        expected += state.count;
+                    }
+                }
+                int before = remaining;
+                StorageLogic.SlotExtraction result = StorageLogic.extractKnownSlots(bulk, slots, key, remaining, simulate);
+                if (result.taken > 0) {
+                    taken += (int) result.taken;
+                    remaining -= (int) result.taken;
+                }
+                if (simulate) {
+                    break;
+                }
+                boolean reconciled = reconcileAfterExtract(source, bulk, slots, result, key);
+                if (!reconciled && remaining > 0 && result.taken < Math.min((long) before, expected)) {
+                    source.reconcileWith(bulk);
+                    reconciled = true;
+                }
+                if (!reconciled || remaining <= 0) {
+                    break;
+                }
+                slots = source.slotsFor(key);
+                if (slots == null || slots.length == 0) {
+                    break;
+                }
             }
         }
         if (taken <= 0) {
@@ -1681,8 +1706,9 @@ public final class NetworkView implements ItemStore {
     /**
      * Corrects the shared stock after extracting from known slots. A slot that no longer held what
      * the stock remembered makes that one chest read again; everything else is applied as a delta.
+     * Returns true when the source was read again and its slot index is fresh.
      */
-    private void reconcileAfterExtract(Source source, BulkStorage bulk, int[] slots, StorageLogic.SlotExtraction result,
+    private boolean reconcileAfterExtract(Source source, BulkStorage bulk, int[] slots, StorageLogic.SlotExtraction result,
         ItemKey key) {
         boolean mismatch = result.storageFailed;
         boolean[] changed = new boolean[slots.length];
@@ -1714,13 +1740,14 @@ public final class NetworkView implements ItemStore {
         }
         if (mismatch) {
             source.reconcileWith(bulk);
-            return;
+            return true;
         }
         for (int i = 0; i < result.changes.size(); i++) {
             StorageLogic.SlotChange change = result.changes.get(i);
             SlotState now = source.readSlot(bulk, change.slot);
             source.updateSlot(change.slot, now);
         }
+        return false;
     }
 
     /** A click, take or put uses the latest announced changes before it decides. */
