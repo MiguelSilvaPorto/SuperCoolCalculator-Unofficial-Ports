@@ -298,9 +298,7 @@ class VaultBlockDropsTest {
             TileEntityItemVault vault = (TileEntityItemVault) block.createNewTileEntity(world, 0);
             Item item = VaultTestSupport.item(64);
             for (int i = 0; i < KINDS; i++) {
-                assertEquals(
-                    2L,
-                    vault.insertKey(ItemKey.of(VaultTestSupport.stack(item, 1, 0, "k", i)), 2L, false));
+                assertEquals(2L, vault.insertKey(ItemKey.of(VaultTestSupport.stack(item, 1, 0, "k", i)), 2L, false));
             }
             vault.state()
                 .setPriority(77);
@@ -349,7 +347,11 @@ class VaultBlockDropsTest {
             TileEntityItemVault restored = (TileEntityItemVault) block.createNewTileEntity(world, 0);
             world.put(0, 12, 0, block, restored);
             block.onBlockPlacedBy(world, 0, 12, 0, null, drop);
-            assertEquals(77, restored.state().priority(), mode + ": the restored vault lost its settings");
+            assertEquals(
+                77,
+                restored.state()
+                    .priority(),
+                mode + ": the restored vault lost its settings");
             assertEquals(2L * KINDS + 1L, restored.stored(), mode + ": the restored vault lost contents");
             assertEquals(1L, restored.countOf(extra), mode + ": the change prepared before dismantling is there");
         }
@@ -366,9 +368,7 @@ class VaultBlockDropsTest {
             TileEntityItemVault vault = (TileEntityItemVault) block.createNewTileEntity(world, 0);
             Item item = VaultTestSupport.item(64);
             for (int i = 0; i < KINDS; i++) {
-                assertEquals(
-                    2L,
-                    vault.insertKey(ItemKey.of(VaultTestSupport.stack(item, 1, 0, "k", i)), 2L, false));
+                assertEquals(2L, vault.insertKey(ItemKey.of(VaultTestSupport.stack(item, 1, 0, "k", i)), 2L, false));
             }
             vault.state()
                 .setPriority(77);
@@ -399,7 +399,11 @@ class VaultBlockDropsTest {
                 TileEntityItemVault next = (TileEntityItemVault) block.createNewTileEntity(world, 0);
                 world.put(0, 12 + i, 0, block, next);
                 block.onBlockPlacedBy(world, 0, 12 + i, 0, null, drop);
-                assertEquals(77, next.state().priority(), mode + ": an inline part lost its settings");
+                assertEquals(
+                    77,
+                    next.state()
+                        .priority(),
+                    mode + ": an inline part lost its settings");
                 restored += next.stored();
             }
             assertEquals(2L * KINDS + 1L, restored, mode + ": the inline parts lost or doubled contents");

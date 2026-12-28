@@ -67,8 +67,9 @@ class NetworkVisibilityChangeTest {
     void aFilterThatHidesThenShowsAKindBetweenPlanningAndTakingUpdatesTheSlotIndex() throws Exception {
         SpreadChestFixture fixture = SpreadChestFixture.logsToPlanks(128);
         ConnectorRef ref = fixture.view.storages()
-            .get(fixture.view.storages()
-                .size() - 1);
+            .get(
+                fixture.view.storages()
+                    .size() - 1);
         SpreadChestFixture.ExternalChest spot = chestFor(fixture, ref);
         int chestIndex = fixture.spots.indexOf(spot);
         Item target = fixture.kinds.get(chestIndex * SpreadChestFixture.KINDS_PER_CHEST + 5);
@@ -93,27 +94,15 @@ class NetworkVisibilityChangeTest {
                 "the filter hides the target kind from the planned stock");
             assertEquals(0L, fixture.view.count(targetKey));
             assertNull(fixture.view.extract(targetKey, 1, false), "a hidden slot must not be taken from");
-            assertEquals(
-                5,
-                spot.chest.getStackInSlot(5)
-                    .stackSize,
-                "taking a hidden kind must leave the chest alone");
+            assertEquals(5, spot.chest.getStackInSlot(5).stackSize, "taking a hidden kind must leave the chest alone");
 
             state.filter()
                 .set(0, "i:" + targetName);
             ItemStack taken = fixture.view.extract(targetKey, 3, false);
             assertNotNull(taken, "a kind the filter shows again must be found by the index");
             assertEquals(3, taken.stackSize);
-            assertEquals(
-                2,
-                spot.chest.getStackInSlot(5)
-                    .stackSize,
-                "the taken items came out of the shown slot");
-            assertEquals(
-                5,
-                spot.chest.getStackInSlot(6)
-                    .stackSize,
-                "the other slot stayed untouched");
+            assertEquals(2, spot.chest.getStackInSlot(5).stackSize, "the taken items came out of the shown slot");
+            assertEquals(5, spot.chest.getStackInSlot(6).stackSize, "the other slot stayed untouched");
             assertEquals(
                 Long.valueOf(2L),
                 fixture.view.list()
@@ -134,8 +123,9 @@ class NetworkVisibilityChangeTest {
     void aFlowThatStopsAndResumesReadingBetweenPlanningAndTakingKeepsTheIndexHonest() {
         SpreadChestFixture fixture = SpreadChestFixture.logsToPlanks(128);
         ConnectorRef ref = fixture.view.storages()
-            .get(fixture.view.storages()
-                .size() - 1);
+            .get(
+                fixture.view.storages()
+                    .size() - 1);
         SpreadChestFixture.ExternalChest spot = chestFor(fixture, ref);
         int chestIndex = fixture.spots.indexOf(spot);
         Item target = fixture.kinds.get(chestIndex * SpreadChestFixture.KINDS_PER_CHEST + 4);
@@ -178,21 +168,15 @@ class NetworkVisibilityChangeTest {
         assertEquals(4, taken.stackSize);
         assertEquals(
             6,
-            chosenSpot.chest.getStackInSlot(20)
-                .stackSize,
+            chosenSpot.chest.getStackInSlot(20).stackSize,
             "the newly higher store priority chest is taken from first");
-        assertEquals(
-            10,
-            firstSpot.chest.getStackInSlot(20)
-                .stackSize,
-            "the formerly first chest keeps its logs");
+        assertEquals(10, firstSpot.chest.getStackInSlot(20).stackSize, "the formerly first chest keeps its logs");
 
         ItemStack left = fixture.view.insert(new ItemStack(fixture.log, 3), false);
         assertNull(left);
         assertEquals(
             9,
-            chosenSpot.chest.getStackInSlot(20)
-                .stackSize,
+            chosenSpot.chest.getStackInSlot(20).stackSize,
             "the newly higher store priority chest receives the insert");
         assertEquals(10, firstSpot.chest.getStackInSlot(20).stackSize);
 
@@ -205,8 +189,7 @@ class NetworkVisibilityChangeTest {
         assertEquals(2, second.stackSize);
         assertEquals(
             8,
-            firstSpot.chest.getStackInSlot(20)
-                .stackSize,
+            firstSpot.chest.getStackInSlot(20).stackSize,
             "the connector with its own take priority is used first");
         assertEquals(9, chosenSpot.chest.getStackInSlot(20).stackSize);
         assertEquals(logsInChests(fixture), fixture.view.count(logKey));
@@ -246,16 +229,31 @@ class NetworkVisibilityChangeTest {
             "the hidden drawers stay out of the planned stock");
         assertEquals(0L, view.count(keyA));
         assertNull(view.extract(keyA, 1, false), "a hidden drawer slot must not be taken from");
-        assertEquals(1000, drawers.drawer(0).getStoredItemCount());
-        assertEquals(2000, drawers.drawer(2).getStoredItemCount());
+        assertEquals(
+            1000,
+            drawers.drawer(0)
+                .getStoredItemCount());
+        assertEquals(
+            2000,
+            drawers.drawer(2)
+                .getStoredItemCount());
 
         filter.set(0, "i:" + TestItems.id(itemA));
         ItemStack taken = view.extract(keyA, 1200, false);
         assertNotNull(taken, "a drawer shown again must be found without rereading its storage");
         assertEquals(1200, taken.stackSize);
-        assertNull(drawers.drawer(0).getStoredItemPrototype(), "the first drawer was emptied");
-        assertEquals(1800, drawers.drawer(2).getStoredItemCount());
-        assertEquals(500, drawers.drawer(1).getStoredItemCount());
+        assertNull(
+            drawers.drawer(0)
+                .getStoredItemPrototype(),
+            "the first drawer was emptied");
+        assertEquals(
+            1800,
+            drawers.drawer(2)
+                .getStoredItemCount());
+        assertEquals(
+            500,
+            drawers.drawer(1)
+                .getStoredItemCount());
         assertEquals(
             Long.valueOf(1800L),
             view.list()
