@@ -1,5 +1,6 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.io.File;
 import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,6 +15,9 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.storage.IPlayerFileData;
+import net.minecraft.world.storage.ISaveHandler;
+import net.minecraft.world.storage.WorldInfo;
 
 import sun.misc.Unsafe;
 
@@ -39,12 +43,88 @@ final class VaultBlockWorld extends World {
     private Map<Long, TileEntity> tiles;
     private Map<Long, Integer> metadata;
     private GameRules rules;
+    private ISaveHandler saveHandlerOverride;
+
+    private static final class TestSaveHandler implements ISaveHandler {
+
+        private final File directory;
+
+        TestSaveHandler(File directory) {
+            this.directory = directory;
+        }
+
+        @Override
+        public WorldInfo loadWorldInfo() {
+            return null;
+        }
+
+        @Override
+        public void checkSessionLock() {}
+
+        @Override
+        public net.minecraft.world.chunk.storage.IChunkLoader getChunkLoader(
+            net.minecraft.world.WorldProvider provider) {
+            return null;
+        }
+
+        @Override
+        public void saveWorldInfoWithPlayer(WorldInfo info, net.minecraft.nbt.NBTTagCompound tag) {}
+
+        @Override
+        public void saveWorldInfo(WorldInfo info) {}
+
+        @Override
+        public IPlayerFileData getSaveHandler() {
+            return null;
+        }
+
+        @Override
+        public void flush() {}
+
+        @Override
+        public File getWorldDirectory() {
+            return directory;
+        }
+
+        @Override
+        public File getMapFileFromName(String name) {
+            return null;
+        }
+
+        @Override
+        public String getWorldDirectoryName() {
+            return directory == null ? "test" : directory.getName();
+        }
+    }
 
     private VaultBlockWorld() {
         super(null, "", (WorldSettings) null, (WorldProvider) null, null);
     }
 
     static VaultBlockWorld create() {
+        return create(null);
+    }
+
+    /** A world of its own dimension in a shared world folder, as every WorldServer of one game has. */
+    static VaultBlockWorld create(File worldDirectory, final int dimension) {
+        VaultBlockWorld world = create(worldDirectory);
+        WorldProvider provider = new WorldProvider() {
+
+            @Override
+            public String getDimensionName() {
+                return "test " + dimension;
+            }
+        };
+        provider.setDimension(dimension);
+        try {
+            UNSAFE.putObject(world, UNSAFE.objectFieldOffset(World.class.getField("provider")), provider);
+        } catch (NoSuchFieldException e) {
+            throw new IllegalStateException(e);
+        }
+        return world;
+    }
+
+    static VaultBlockWorld create(File worldDirectory) {
         try {
             VaultBlockWorld world = (VaultBlockWorld) UNSAFE.allocateInstance(VaultBlockWorld.class);
             world.blocks = new HashMap<Long, Block>();
@@ -53,14 +133,49 @@ final class VaultBlockWorld extends World {
             world.rules = new GameRules();
             world.isRemote = false;
             world.rand = new Random(0x5CC0L);
+            if (worldDirectory != null) {
+                world.saveHandlerOverride = new TestSaveHandler(worldDirectory);
+            }
             return world;
         } catch (InstantiationException e) {
             throw new IllegalStateException(e);
         }
     }
 
+    @Override
+    public ISaveHandler getSaveHandler() {
+        return saveHandlerOverride != null ? saveHandlerOverride : super.getSaveHandler();
+    }
+
     private static long key(int x, int y, int z) {
         return ((long) x & 0x3FFFFFFL) << 38 | ((long) y & 0xFFFL) << 26 | (z & 0x3FFFFFFL);
+    }
+
+    /** The tile entities of one chunk by position, as the chunk holds them. */
+    Map<net.minecraft.world.ChunkPosition, TileEntity> tilesIn(int chunkX, int chunkZ) {
+        Map<net.minecraft.world.ChunkPosition, TileEntity> found = new HashMap<net.minecraft.world.ChunkPosition, TileEntity>();
+        for (TileEntity tile : tiles.values()) {
+            if (tile.xCoord >> 4 == chunkX && tile.zCoord >> 4 == chunkZ) {
+                found.put(new net.minecraft.world.ChunkPosition(tile.xCoord & 15, tile.yCoord, tile.zCoord & 15), tile);
+            }
+        }
+        return found;
+    }
+
+    /** The end of loading a chunk: only now the blocks of it can be asked for. */
+    void appear(TileEntity tile, Block block) {
+        long key = key(tile.xCoord, tile.yCoord, tile.zCoord);
+        blocks.put(Long.valueOf(key), block);
+        metadata.put(Long.valueOf(key), Integer.valueOf(0));
+        tiles.put(Long.valueOf(key), tile);
+    }
+
+    /** Takes a tile entity away with its chunk: nothing is broken. */
+    void vanish(TileEntity tile) {
+        long key = key(tile.xCoord, tile.yCoord, tile.zCoord);
+        blocks.remove(Long.valueOf(key));
+        metadata.remove(Long.valueOf(key));
+        tiles.remove(Long.valueOf(key));
     }
 
     void put(int x, int y, int z, Block block, TileEntity tile) {
@@ -102,7 +217,10 @@ final class VaultBlockWorld extends World {
 
     @Override
     public void removeTileEntity(int x, int y, int z) {
-        tiles.remove(Long.valueOf(key(x, y, z)));
+        TileEntity removed = tiles.remove(Long.valueOf(key(x, y, z)));
+        if (removed != null) {
+            removed.invalidate();
+        }
     }
 
     @Override
@@ -137,8 +255,26 @@ final class VaultBlockWorld extends World {
         return rules;
     }
 
+    /** What lies on the ground; every question for entities is answered with all of it. */
+    java.util.List<Entity> entities;
+
+    @Override
+    @SuppressWarnings("rawtypes")
+    public java.util.List getEntitiesWithinAABB(Class type, net.minecraft.util.AxisAlignedBB box) {
+        return entities == null ? new java.util.ArrayList<Entity>() : entities;
+    }
+
+    @Override
+    public void checkSessionLock() {}
+
     @Override
     public void markBlockForUpdate(int x, int y, int z) {}
+
+    @Override
+    public void markTileEntityChunkModified(int x, int y, int z, TileEntity tile) {}
+
+    @Override
+    public void func_147453_f(int x, int y, int z, Block block) {}
 
     @Override
     public void markBlockRangeForRenderUpdate(int x1, int y1, int z1, int x2, int y2, int z2) {}

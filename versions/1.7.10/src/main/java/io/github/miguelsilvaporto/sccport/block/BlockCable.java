@@ -115,7 +115,7 @@ public class BlockCable extends BlockContainer {
         if (world.isRemote) {
             world.markBlockRangeForRenderUpdate(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
         } else {
-            NetworkCache.invalidate(world);
+            NetworkCache.neighborChanged(world, x, y, z, neighbour);
         }
     }
 

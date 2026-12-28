@@ -2,8 +2,12 @@ package io.github.miguelsilvaporto.sccport.vault;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
@@ -11,6 +15,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -93,6 +99,37 @@ public final class VaultStorage {
         ControllerHooks.setBatteryProvider(new Batteries());
     }
 
+    /** On every server tick; looks only whether something waits to be written. */
+    public static void tickServer() {
+        VaultContentWriter.tick();
+        VaultContentCleaner.tick();
+    }
+
+    /** Looks once for files of vaults that are long gone. */
+    public static void serverStarted(World world) {
+        VaultContentCleaner.start(VaultContentFiles.directory(world));
+    }
+
+    /** The line for operators in {@code /scc status}. */
+    public static IChatComponent status(World world) {
+        long[] files = VaultContentCleaner.count(VaultContentFiles.directory(world));
+        return new ChatComponentTranslation(
+            "scc.vault.status",
+            Long.valueOf(files[0]),
+            Long.valueOf(files[1]),
+            Integer.valueOf(VaultContentWriter.size()),
+            Long.valueOf(VaultContentWriter.failures()),
+            Long.valueOf(files[2]),
+            Long.valueOf(files[3]));
+    }
+
+    /** The worlds are saved: writes what is left and forgets everything about their folder. */
+    public static void serverStopped() {
+        VaultContentCleaner.stop();
+        VaultContentWriter.finish();
+        VaultContentClaims.clear();
+    }
+
     public static TileEntityEnergyVault newEnergyTile(StorageTier tier) {
         return RfEnergyBridge.newTile(tier);
     }
@@ -116,8 +153,15 @@ public final class VaultStorage {
         }
         List<NBTTagCompound> parts = new ArrayList<NBTTagCompound>();
         if (tile instanceof TileEntityItemVault) {
+            TileEntityItemVault itemVault = (TileEntityItemVault) tile;
+            NBTTagCompound reference = itemVault.referenceForDrop();
+            if (reference != null) {
+                result.add(withStoreReference(block, reference));
+                return result;
+            }
+            // Small contents, or no file can be written: the items carry everything themselves.
             parts.addAll(
-                ((TileEntityItemVault) tile).itemStore()
+                itemVault.itemStore()
                     .splitStore(MAX_DROP_COMPRESSED_BYTES));
         } else if (tile instanceof TileEntityFluidVault) {
             parts.addAll(
@@ -149,6 +193,14 @@ public final class VaultStorage {
             return false;
         }
         NBTTagCompound blockTag = root.getCompoundTag("BlockEntityTag");
+        if (tile instanceof TileEntityItemVault
+            && (blockTag.hasKey("storeId", 8) || blockTag.hasKey("storeDamaged", 1))) {
+            boolean applied = ((TileEntityItemVault) tile).applyStoreReference(blockTag);
+            if (applied) {
+                tile.afterStoreLoaded();
+            }
+            return applied;
+        }
         if (!blockTag.hasKey("store")) {
             return false;
         }
@@ -169,6 +221,15 @@ public final class VaultStorage {
         return stack;
     }
 
+    /** Dropped item for an external store: it follows the file id instead of copying the huge NBT. */
+    static ItemStack withStoreReference(Block block, NBTTagCompound blockEntityTag) {
+        ItemStack stack = new ItemStack(block, 1, 0);
+        NBTTagCompound root = new NBTTagCompound();
+        root.setTag("BlockEntityTag", blockEntityTag);
+        stack.stackTagCompound = root;
+        return stack;
+    }
+
     /** Total contents shown on an item tooltip, or 0 when the item has no saved store. */
     public static long storedInItem(ItemStack stack) {
         if (stack == null || stack.stackTagCompound == null) {
@@ -179,6 +240,9 @@ public final class VaultStorage {
             return 0L;
         }
         NBTTagCompound blockTag = root.getCompoundTag("BlockEntityTag");
+        if (blockTag.hasKey("storeId", 8)) {
+            return Math.max(0L, blockTag.getLong("storeUsed"));
+        }
         if (!blockTag.hasKey("store")) {
             return 0L;
         }
@@ -235,6 +299,34 @@ public final class VaultStorage {
 
     public static final class Batteries implements ControllerHooks.BatteryProvider {
 
+        private static final Map<NetworkView, Map<Scope, List<BatteryPool.Entry>>> CACHE = Collections
+            .synchronizedMap(new WeakHashMap<NetworkView, Map<Scope, List<BatteryPool.Entry>>>());
+
+        private static final class Scope {
+
+            private final Object worldKey;
+            private final int dimension;
+
+            Scope(Object worldKey, int dimension) {
+                this.worldKey = worldKey;
+                this.dimension = dimension;
+            }
+
+            @Override
+            public boolean equals(Object obj) {
+                if (!(obj instanceof Scope)) {
+                    return false;
+                }
+                Scope other = (Scope) obj;
+                return dimension == other.dimension && Objects.equals(worldKey, other.worldKey);
+            }
+
+            @Override
+            public int hashCode() {
+                return System.identityHashCode(worldKey) * 31 + dimension;
+            }
+        }
+
         @Override
         public List<BatteryPool.Entry> batteries(World world, NetworkView view) {
             if (world == null || view == null) {
@@ -248,6 +340,16 @@ public final class VaultStorage {
         public List<BatteryPool.Entry> batteries(StorageWorld world, NetworkView view, int dimension) {
             if (world == null || view == null) {
                 return Collections.emptyList();
+            }
+            Scope scope = new Scope(world.worldKey(), dimension);
+            synchronized (CACHE) {
+                Map<Scope, List<BatteryPool.Entry>> forView = CACHE.get(view);
+                if (forView != null) {
+                    List<BatteryPool.Entry> cached = forView.get(scope);
+                    if (cached != null) {
+                        return cached;
+                    }
+                }
             }
             List<BatteryPool.Entry> entries = new ArrayList<BatteryPool.Entry>();
             for (NetworkView.Site site : view.sites()) {
@@ -275,7 +377,20 @@ public final class VaultStorage {
                 String blockKey = dimension + ":" + x + "," + y + "," + z;
                 entries.add(new BatteryPool.Entry(new BatteryEndpoint(energy, blockKey), blockKey, typeKey));
             }
-            return entries;
+            List<BatteryPool.Entry> result = Collections.unmodifiableList(entries);
+            synchronized (CACHE) {
+                Map<Scope, List<BatteryPool.Entry>> forView = CACHE.get(view);
+                if (forView == null) {
+                    forView = new HashMap<Scope, List<BatteryPool.Entry>>();
+                    CACHE.put(view, forView);
+                }
+                List<BatteryPool.Entry> existing = forView.get(scope);
+                if (existing != null) {
+                    return existing;
+                }
+                forView.put(scope, result);
+            }
+            return result;
         }
     }
 

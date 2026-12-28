@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
@@ -25,12 +26,21 @@ import io.github.miguelsilvaporto.sccport.storage.StorageAccess;
 /** Pure glue between a live {@link NetworkView} and the {@link InterfaceEngine}. */
 public final class InterfaceNetwork {
 
+    /** Last built inventory list per view; wrappers keep reading the live connector states. */
+    private static final WeakHashMap<NetworkView, List<IInventory>> INVENTORIES = new WeakHashMap<NetworkView, List<IInventory>>();
+
     private InterfaceNetwork() {}
 
     /** Network storages in store priority order, each storage once, subnet views included. */
     public static List<IInventory> inventories(NetworkView view) {
         if (view == null) {
             return Collections.emptyList();
+        }
+        synchronized (INVENTORIES) {
+            List<IInventory> cached = INVENTORIES.get(view);
+            if (cached != null) {
+                return cached;
+            }
         }
         List<IInventory> result = new ArrayList<IInventory>();
         Set<StorageAccess.StorageKey> seen = new HashSet<StorageAccess.StorageKey>();
@@ -53,7 +63,15 @@ public final class InterfaceNetwork {
             }
             result.add(new ConnectorInventory(connector));
         }
-        return result;
+        List<IInventory> unmodifiable = Collections.unmodifiableList(result);
+        synchronized (INVENTORIES) {
+            List<IInventory> existing = INVENTORIES.get(view);
+            if (existing != null) {
+                return existing;
+            }
+            INVENTORIES.put(view, unmodifiable);
+        }
+        return unmodifiable;
     }
 
     /** One balance pass over the live network; false when there is no network at all. */
