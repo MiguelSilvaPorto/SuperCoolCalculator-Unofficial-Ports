@@ -10,6 +10,7 @@ import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
@@ -35,17 +36,31 @@ public final class LiftClient implements GravityLift.ClientPass {
     private boolean lastJump;
     private boolean lastSneak;
     private int cooldown;
+    private Entity ridePlayer;
+    private World rideWorld;
+    private int rideDimension;
 
     void start(LiftRide next) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        start(next, minecraft.thePlayer, minecraft.theWorld == null ? 0 : minecraft.theWorld.provider.dimensionId);
+    }
+
+    void start(LiftRide next, Entity player, int dimensionId) {
         ride = next;
         rideTicks = 0;
+        ridePlayer = player;
+        rideWorld = player == null ? null : player.worldObj;
+        rideDimension = dimensionId;
     }
 
     @Override
     public boolean passes(Entity entity, int x, int y, int z) {
         // In single player the server thread has its own list; this one is about the player of this game.
+        Minecraft minecraft = Minecraft.getMinecraft();
         LiftRide now = ride;
-        return now != null && entity == Minecraft.getMinecraft().thePlayer
+        return now != null && entity == minecraft.thePlayer
+            && minecraft.theWorld != null
+            && !stale(minecraft.thePlayer, minecraft.theWorld.provider.dimensionId)
             && now.passes(x, y, z, GravityLift.feet(entity));
     }
 
@@ -72,9 +87,25 @@ public final class LiftClient implements GravityLift.ClientPass {
         boolean sneaked = sneak && !lastSneak;
         lastJump = jump;
         lastSneak = sneak;
+        tick(
+            player,
+            minecraft.theWorld.provider.dimensionId,
+            jumped,
+            sneaked,
+            minecraft.currentScreen == null);
+    }
+
+    /** One tick of the ride and of the keys; independent of the game so that it can be tested. */
+    void tick(EntityPlayer player, int dimensionId, boolean jumped, boolean sneaked, boolean screenClosed) {
         if (ride != null) {
-            drive(player);
-        } else if ((jumped || sneaked) && cooldown <= 0 && minecraft.currentScreen == null) {
+            if (stale(player, dimensionId)) {
+                ride = null;
+            } else {
+                drive(player);
+            }
+            return;
+        }
+        if ((jumped || sneaked) && cooldown <= 0 && screenClosed) {
             int[] lift = liftFor(player);
             if (lift != null) {
                 cooldown = 6;
@@ -83,14 +114,22 @@ public final class LiftClient implements GravityLift.ClientPass {
         }
     }
 
-    private void drive(EntityPlayerSP player) {
+    /** A different world, dimension or respawned player is no longer the rider of this ride. */
+    private boolean stale(EntityPlayer player, int dimensionId) {
+        return player != ridePlayer || player.worldObj != rideWorld
+            || rideWorld == null
+            || dimensionId != rideDimension;
+    }
+
+    private void drive(EntityPlayer player) {
         LiftRide now = ride;
         World world = player.worldObj;
         double feet = GravityLift.feet(player);
         rideTicks++;
         if (LiftDrive
             .ended(now, rideTicks, player.posX, feet, player.posZ, player.onGround, world.getTotalWorldTime())) {
-            if (now.up && feet < now.targetY && feet > now.targetY - 1.0D) {
+            boolean arrived = now.up && feet >= now.targetY - 0.05D;
+            if (arrived && feet < now.targetY) {
                 player.setPosition(player.posX, now.targetY + player.yOffset - player.ySize, player.posZ);
             }
             player.motionX *= 0.3D;
@@ -124,7 +163,7 @@ public final class LiftClient implements GravityLift.ClientPass {
     }
 
     /** The lift under the feet, or the one at the foot of the beam the player floats in. */
-    static int[] liftFor(EntityPlayerSP player) {
+    static int[] liftFor(EntityPlayer player) {
         World world = player.worldObj;
         double feet = GravityLift.feet(player);
         int x = MathHelper.floor_double(player.posX);

@@ -357,7 +357,7 @@ public final class GravityTestWorld extends World {
         super(null, "", (WorldSettings) null, (WorldProvider) null, null);
     }
 
-    static GravityTestWorld create() {
+    public static GravityTestWorld create() {
         try {
             GravityTestWorld world = (GravityTestWorld) UNSAFE.allocateInstance(GravityTestWorld.class);
             world.blocks = new HashMap<String, Block>();
