@@ -61,4 +61,14 @@ public final class Ingredient {
         }
         return false;
     }
+
+    /** True when this slot is a tool that can be paid by wear instead of a consumed item. */
+    public boolean isToolTemplate() {
+        for (ItemStack template : accepted) {
+            if (ToolLogic.isToolStack(template)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

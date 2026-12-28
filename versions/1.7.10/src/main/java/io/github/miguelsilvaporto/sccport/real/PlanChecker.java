@@ -5,8 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import net.minecraft.item.ItemStack;
-
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
@@ -74,7 +72,7 @@ public final class PlanChecker {
                     .isEmpty(); slot++) {
                 Ingredient ingredient = recipe.getIngredients()
                     .get(slot);
-                if (isTool(ingredient) && !holds(ingredient)) {
+                if (ingredient.isToolTemplate() && !holds(ingredient)) {
                     return "no tool for slot " + slot + " of " + step;
                 }
             }
@@ -121,7 +119,7 @@ public final class PlanChecker {
         long flexible = 0L;
         long fixed = 0L;
         for (Ingredient slot : slots) {
-            if (isTool(slot)) {
+            if (slot.isToolTemplate()) {
                 flexible += step.getTimes();
             } else {
                 fixed += step.getTimes();
@@ -161,16 +159,6 @@ public final class PlanChecker {
         long total = used + tools;
         long expected = (long) slots.size() * step.getTimes();
         return total == expected ? null : total + " slot payments instead of " + expected;
-    }
-
-    private static boolean isTool(Ingredient ingredient) {
-        for (ItemStack accepted : ingredient.getAccepted()) {
-            if (accepted.getItem() instanceof RealRecipes.RealItem
-                && ((RealRecipes.RealItem) accepted.getItem()).gtTool) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private boolean holds(Ingredient tool) {
