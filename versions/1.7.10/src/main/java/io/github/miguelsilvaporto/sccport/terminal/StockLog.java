@@ -61,6 +61,10 @@ public final class StockLog {
         }
         lookedAt = tick;
         Map<ItemKey, Long> stock = network.list();
+        long afterList = network.version();
+        if (afterList != version) {
+            version = afterList;
+        }
         look(stock, version, tick);
         return true;
     }
@@ -89,6 +93,10 @@ public final class StockLog {
     /** Tick from which the next look is allowed again after an expensive comparison. */
     long resumeTick() {
         return pauseUntil;
+    }
+
+    boolean paused(long tick) {
+        return tick < pauseUntil;
     }
 
     /** Rises when the stock was seen to change; stays the same while nothing happens. */

@@ -50,10 +50,24 @@ public final class CraftExecutor {
             }
         }
         Map<ItemKey, Long> available = items.list();
+        boolean refreshed = false;
         for (Map.Entry<ItemKey, Long> entry : plan.getItemsTaken()
             .entrySet()) {
             Long have = available.get(entry.getKey());
             if (entry.getValue() > (have == null ? 0L : have)) {
+                if (!refreshed && items instanceof NetworkView) {
+                    NetworkView view = (NetworkView) items;
+                    if (view.isRefreshing()) {
+                        refreshed = true;
+                        if (view.readMissing()) {
+                            available = items.list();
+                            have = available.get(entry.getKey());
+                            if (entry.getValue() <= (have == null ? 0L : have)) {
+                                continue;
+                            }
+                        }
+                    }
+                }
                 return ExecutionResult.failure(
                     Localized.key(
                         "scc.craft.msg.missing_item_count",

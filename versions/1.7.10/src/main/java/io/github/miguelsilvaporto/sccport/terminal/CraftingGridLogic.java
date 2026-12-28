@@ -20,6 +20,7 @@ import net.minecraft.item.ItemStack;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 
 /**
@@ -384,6 +385,54 @@ public final class CraftingGridLogic {
         }
     }
 
+    /**
+     * Puts a returned leftover into the grid while it has room: matching pattern slots first,
+     * then any empty slot. Returns the part that did not fit.
+     */
+    static ItemStack putIntoGrid(InventoryCrafting matrix, CraftingGridState state, ItemStack stack) {
+        ItemStack rest = normalize(stack);
+        if (rest == null || matrix == null) {
+            return rest;
+        }
+        ItemKey key = ItemKey.of(rest);
+        for (int pass = 0; pass < 2 && rest != null; pass++) {
+            for (int slot = 0; slot < CraftingGridState.SLOTS && rest != null; slot++) {
+                if (matrix.getStackInSlot(slot) != null) {
+                    continue;
+                }
+                if (pass == 0 && (key == null || state == null || !key.equals(state.patternKey(slot)))) {
+                    continue;
+                }
+                int limit = maxStack(rest);
+                int amount = Math.min(limit, rest.stackSize);
+                if (amount <= 0) {
+                    return rest;
+                }
+                ItemStack placed = rest.copy();
+                placed.stackSize = amount;
+                matrix.setInventorySlotContents(slot, placed);
+                if (amount >= rest.stackSize) {
+                    rest = null;
+                } else {
+                    rest.stackSize -= amount;
+                }
+            }
+        }
+        return rest;
+    }
+
+    private static boolean hasEmptyPattern(InventoryCrafting matrix, CraftingGridState state) {
+        if (state == null) {
+            return false;
+        }
+        for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
+            if (matrix.getStackInSlot(slot) == null && state.patternKey(slot) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Pulls one pattern item for every empty grid slot that remembers one. */
     public static void refillFromNetwork(CraftingGridState state, ItemStore network) {
         if (state == null || network == null) {
@@ -536,6 +585,12 @@ public final class CraftingGridLogic {
                 return held;
             }
             refillMatrix(matrix, state, network);
+            if (network instanceof NetworkView && hasEmptyPattern(matrix, state)) {
+                NetworkView view = (NetworkView) network;
+                if (view.isRefreshing() && view.readMissing()) {
+                    refillMatrix(matrix, state, network);
+                }
+            }
             given = normalize(given);
             if (given != null && held != null) {
                 if (sameItem(held, given) && held.stackSize + given.stackSize <= maxStack(held)) {

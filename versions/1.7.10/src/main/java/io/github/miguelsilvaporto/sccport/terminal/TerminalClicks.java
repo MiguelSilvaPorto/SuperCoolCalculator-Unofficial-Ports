@@ -9,6 +9,7 @@ import net.minecraft.item.ItemStack;
 import io.github.miguelsilvaporto.sccport.storage.InventoryStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 
 /**
@@ -157,7 +158,7 @@ public final class TerminalClicks {
             if (maxTake <= 0) {
                 return null;
             }
-            ItemStack taken = storage.extract(target, maxTake, false);
+            ItemStack taken = extractFresh(storage, target, maxTake, false);
             if (taken != null) {
                 sound[0] = Sound.TAKEN;
             }
@@ -169,17 +170,47 @@ public final class TerminalClicks {
         if (maxStack <= 0) {
             return null;
         }
-        ItemStack available = storage.extract(target, maxStack, true);
+        ItemStack available = extractFresh(storage, target, maxStack, true);
         int upToStack = available == null ? 0 : available.stackSize;
         if (upToStack <= 0) {
             return null;
         }
         int amount = (upToStack + 1) / 2;
-        ItemStack taken = storage.extract(target, amount, false);
+        ItemStack taken = extractFresh(storage, target, amount, false);
         if (taken != null) {
             sound[0] = Sound.TAKEN;
         }
         return taken;
+    }
+
+    /**
+     * Before a click gives up on a short extraction, finishes the missing part of the network
+     * when it fits in one turn and tries the rest once more.
+     */
+    private static ItemStack extractFresh(ItemStore storage, ItemKey target, int amount, boolean simulate) {
+        ItemStack taken = storage.extract(target, amount, simulate);
+        int got = taken == null ? 0 : taken.stackSize;
+        if (got >= amount || !(storage instanceof NetworkView)) {
+            return taken;
+        }
+        NetworkView view = (NetworkView) storage;
+        if (!view.isRefreshing()) {
+            return taken;
+        }
+        boolean fresh = view.readMissing();
+        if (!fresh) {
+            return taken;
+        }
+        if (got <= 0) {
+            return storage.extract(target, amount, simulate);
+        }
+        ItemStack more = storage.extract(target, amount - got, simulate);
+        if (more == null || more.stackSize <= 0) {
+            return taken;
+        }
+        ItemStack combined = taken.copy();
+        combined.stackSize = got + more.stackSize;
+        return combined;
     }
 
     private static boolean moveStorageToPlayer(ItemStore storage, IInventory playerMain, ItemKey target) {
@@ -196,7 +227,7 @@ public final class TerminalClicks {
         if (fits <= 0) {
             return false;
         }
-        ItemStack extracted = storage.extract(target, fits, false);
+        ItemStack extracted = extractFresh(storage, target, fits, false);
         if (extracted == null) {
             return false;
         }

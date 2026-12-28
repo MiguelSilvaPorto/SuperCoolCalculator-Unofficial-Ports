@@ -3,12 +3,17 @@ package io.github.miguelsilvaporto.sccport.storage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.minecraft.item.ItemStack;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingGridLogic;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
+import io.github.miguelsilvaporto.sccport.terminal.ShiftCraftSession;
 
 /**
  * A shift click with its ingredients spread over many ordinary chests must be cheap: the chests
@@ -38,6 +43,139 @@ class SpreadChestCraftingTest {
         WorkLoad.clear();
         WorkLoad.load(null);
         SpreadChestFixture.CountingChest.resetCounters();
+    }
+
+    @Test
+    void outsideChangeBetweenGroupPlanAndTakeConservesEveryItem() {
+        final SpreadChestFixture fixture = SpreadChestFixture.planksToChests(128, 14);
+        final long external = 7L;
+        final ItemStore mutating = new ItemStore() {
+
+            private boolean mutated;
+
+            @Override
+            public java.util.Map<ItemKey, Long> list() {
+                return fixture.view.list();
+            }
+
+            @Override
+            public long count(ItemKey key) {
+                return fixture.view.count(key);
+            }
+
+            @Override
+            public ItemStack insert(ItemStack input, boolean simulate) {
+                return fixture.view.insert(input, simulate);
+            }
+
+            @Override
+            public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+                ItemStack result = fixture.view.extract(key, amount, simulate);
+                if (simulate && !mutated) {
+                    mutated = true;
+                    fixture.spots.get(0).chest.setInventorySlotContents(20, new ItemStack(fixture.planks, 7));
+                }
+                return result;
+            }
+        };
+        ShiftCraftSession session = CraftingGridLogic
+            .startShiftCraft(fixture.grid, fixture.finder, fixture.player, fixture.homeless, null);
+        int guard = 0;
+        while (!session.isDone() && guard++ < 500) {
+            session.step(mutating, System.nanoTime() + WorkLoad.slice(WorkLoad.Kind.CRAFTING));
+            fixture.view.list();
+        }
+        assertTrue(session.isDone(), "the click ended");
+        long chestPlanks = 0L;
+        for (SpreadChestFixture.ExternalChest spot : fixture.spots) {
+            for (int slot = 0; slot < spot.chest.getSizeInventory(); slot++) {
+                ItemStack stack = spot.chest.getStackInSlot(slot);
+                if (stack != null && stack.getItem() == fixture.planks) {
+                    chestPlanks += stack.stackSize;
+                }
+            }
+        }
+        long gridPlanks = 0L;
+        for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
+            ItemStack stack = fixture.grid.stack(slot);
+            if (stack != null && stack.getItem() == fixture.planks) {
+                gridPlanks += stack.stackSize;
+            }
+        }
+        long resultChests = fixture.countInPlayer(fixture.resultChest);
+        assertEquals(0L, chestPlanks, "the plan and take used every real plank");
+        assertEquals(224L, resultChests);
+        assertEquals(1L, gridPlanks);
+        assertEquals(
+            14L * 128L + 8L,
+            resultChests * 8L + chestPlanks + gridPlanks + external,
+            "nothing was lost or doubled");
+        assertEquals(0, fixture.countInPlayer(fixture.planks));
+        assertTrue(fixture.homeless.isEmpty());
+    }
+
+    @Test
+    void shiftClickAfterOutsideChangesTo128ChestsUsesEveryPlankEvenBeforeTheNetworkReadThemAll() {
+        assertOutsideChangesAreUsedByShiftClick(128, 6);
+    }
+
+    @Test
+    void shiftClickAfterOutsideChangesTo512ChestsUsesEveryPlankEvenBeforeTheNetworkReadThemAll() {
+        assertOutsideChangesAreUsedByShiftClick(512, 3);
+    }
+
+    private static void assertOutsideChangesAreUsedByShiftClick(int chestCount, int partialTurns) {
+        SpreadChestFixture fixture = SpreadChestFixture.planksToChests(chestCount, 0);
+        ItemStack planks = new ItemStack(fixture.planks, 14);
+        for (SpreadChestFixture.ExternalChest spot : fixture.spots) {
+            spot.chest.setInventorySlotContents(20, planks.copy());
+        }
+        for (int turn = 0; turn < partialTurns; turn++) {
+            fixture.view.list();
+        }
+        long seenAtClick = fixture.view.list()
+            .get(ItemKey.of(new ItemStack(fixture.planks, 1)));
+        long total = 14L * chestCount;
+        assertTrue(
+            seenAtClick > 0L && seenAtClick < total,
+            "the click must happen before the network read everything: " + seenAtClick + " of " + total);
+        SpreadChestFixture.TickResult result = fixture.runUntilDone(2000, false, true);
+        if (chestCount > 128) {
+            assertTrue(result.ticks > 1, "the large pass went on in turns instead of ending the click");
+        }
+        long expectedCrafts = (total + 8L) / 8L;
+        assertEquals(expectedCrafts, fixture.session.craftsDone());
+        assertEquals(0, fixture.countInPlayer(fixture.planks));
+        assertTrue(fixture.session.isDone());
+        long planksLeft = 0L;
+        for (SpreadChestFixture.ExternalChest spot : fixture.spots) {
+            for (int slot = 0; slot < spot.chest.getSizeInventory(); slot++) {
+                ItemStack stack = spot.chest.getStackInSlot(slot);
+                if (stack != null && stack.getItem() == fixture.planks) {
+                    planksLeft += stack.stackSize;
+                }
+            }
+        }
+        assertEquals(0L, planksLeft, "all planks in the chests were used");
+        long resultChests = fixture.countInPlayer(fixture.resultChest);
+        long gridPlanks = 0L;
+        for (int slot = 0; slot < io.github.miguelsilvaporto.sccport.terminal.CraftingGridState.SLOTS; slot++) {
+            net.minecraft.item.ItemStack stored = fixture.grid.stack(slot);
+            if (stored != null && stored.getItem() == fixture.planks) {
+                gridPlanks += stored.stackSize;
+            }
+        }
+        assertEquals(0L, gridPlanks);
+        assertEquals(total + 8L, resultChests * 8L + planksLeft + gridPlanks);
+        ItemKey plankKey = ItemKey.of(new ItemStack(fixture.planks, 1));
+        for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
+            if (slot == 4) {
+                assertEquals(null, fixture.grid.patternKey(slot));
+            } else {
+                assertEquals(plankKey, fixture.grid.patternKey(slot), "the pattern of slot " + slot + " stays");
+            }
+        }
+        assertEquals(chestCount * SpreadChestFixture.KINDS_PER_CHEST * 5L, countKinds(fixture));
     }
 
     @Test

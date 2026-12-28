@@ -73,40 +73,62 @@ final class SpreadChestFixture {
         planks = new Item().setMaxStackSize(64);
         resultChest = new Item().setMaxStackSize(64);
         Item extra = planksMode ? planks : log;
-        int branches = Math.max(1, (chestCount + 31) / 32);
-        int spineTop = 2 + 6 * branches;
-        for (int z = 2; z <= spineTop; z++) {
-            world.cable(0, 0, z);
-        }
-        for (int branch = 0; branch < branches; branch++) {
-            int cz = 4 + 6 * branch;
-            for (int a = 1; a <= 32 && chests.size() < chestCount; a++) {
-                world.cable(a, 0, cz);
-                if ((a & 1) != 0) {
-                    continue;
+        if (chestCount > 1024) {
+            // A straight chain keeps the node count below the scanner limit for thousands of chests.
+            for (int i = 0; i < chestCount; i++) {
+                world.cable(i, 0, 0);
+                world.putConnector(i, 0, 1, 3);
+                CountingChest chest = new CountingChest();
+                int index = chests.size();
+                world.chest(i, 0, 2, index, chest);
+                int kindsHere = kindsPerChest[index];
+                for (int slot = 0; slot < kindsHere; slot++) {
+                    Item item = new Item().setMaxStackSize(64);
+                    kinds.add(item);
+                    chest.setInventorySlotContents(slot, new ItemStack(item, 5));
                 }
-                for (int side = -1; side <= 1 && chests.size() < chestCount; side += 2) {
-                    int connectorZ = cz + side;
-                    int chestZ = cz + 2 * side;
-                    world.putConnector(a, 0, connectorZ, side < 0 ? 2 : 3);
-                    CountingChest chest = new CountingChest();
-                    int index = chests.size();
-                    world.chest(a, 0, chestZ, index, chest);
-                    int kindsHere = kindsPerChest[index];
-                    for (int slot = 0; slot < kindsHere; slot++) {
-                        Item item = new Item().setMaxStackSize(64);
-                        kinds.add(item);
-                        chest.setInventorySlotContents(slot, new ItemStack(item, 5));
+                if (extraCount > 0) {
+                    chest.setInventorySlotContents(20, new ItemStack(extra, extraCount));
+                }
+                chests.add(chest);
+                spots.add(new ExternalChest(i, 2, chest));
+            }
+        } else {
+            int branches = Math.max(1, (chestCount + 31) / 32);
+            int spineTop = 2 + 6 * branches;
+            for (int z = 2; z <= spineTop; z++) {
+                world.cable(0, 0, z);
+            }
+            for (int branch = 0; branch < branches; branch++) {
+                int cz = 4 + 6 * branch;
+                for (int a = 1; a <= 32 && chests.size() < chestCount; a++) {
+                    world.cable(a, 0, cz);
+                    if ((a & 1) != 0) {
+                        continue;
                     }
-                    if (extraCount > 0) {
-                        chest.setInventorySlotContents(20, new ItemStack(extra, extraCount));
+                    for (int side = -1; side <= 1 && chests.size() < chestCount; side += 2) {
+                        int connectorZ = cz + side;
+                        int chestZ = cz + 2 * side;
+                        world.putConnector(a, 0, connectorZ, side < 0 ? 2 : 3);
+                        CountingChest chest = new CountingChest();
+                        int index = chests.size();
+                        world.chest(a, 0, chestZ, index, chest);
+                        int kindsHere = kindsPerChest[index];
+                        for (int slot = 0; slot < kindsHere; slot++) {
+                            Item item = new Item().setMaxStackSize(64);
+                            kinds.add(item);
+                            chest.setInventorySlotContents(slot, new ItemStack(item, 5));
+                        }
+                        if (extraCount > 0) {
+                            chest.setInventorySlotContents(20, new ItemStack(extra, extraCount));
+                        }
+                        chests.add(chest);
+                        spots.add(new ExternalChest(a, chestZ, chest));
                     }
-                    chests.add(chest);
-                    spots.add(new ExternalChest(a, chestZ, chest));
                 }
             }
         }
-        view = NetworkScanner.scan(world, 0, 0, 2);
+        view = NetworkScanner.scan(world, 0, 0, chestCount > 1024 ? 0 : 2);
         if (view.nodeCount() == 0 || view.storages()
             .size() != chestCount) {
             throw new IllegalStateException(

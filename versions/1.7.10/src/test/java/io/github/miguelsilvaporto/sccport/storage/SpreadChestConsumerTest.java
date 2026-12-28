@@ -162,6 +162,51 @@ class SpreadChestConsumerTest {
     }
 
     @Test
+    void terminalClickThatWouldOtherwiseTakeOnlyPartReadsTheMissingPart() {
+        SpreadChestFixture fixture = SpreadChestFixture.planksToChests(128, 0);
+        ItemStack one = new ItemStack(fixture.planks, 1);
+        for (SpreadChestFixture.ExternalChest spot : fixture.spots) {
+            spot.chest.setInventorySlotContents(20, one.copy());
+        }
+        fixture.view.list();
+        ItemStack cursor = TerminalClicks.apply(
+            fixture.view,
+            fixture.player,
+            null,
+            TerminalClick.storage(TerminalClick.BUTTON_LEFT, false, ItemKey.of(one)));
+        assertNotNull(cursor);
+        assertEquals(64, cursor.stackSize, "the terminal click read the unread chests before taking");
+        assertEquals(128 - 64, countInChests(fixture, fixture.planks));
+    }
+
+    @Test
+    void orderThatWouldOtherwiseFailForMissingItemsReadsTheMissingPart() {
+        SpreadChestFixture fixture = SpreadChestFixture.planksToChests(128, 0);
+        ItemStack logs = new ItemStack(fixture.log, 10);
+        for (SpreadChestFixture.ExternalChest spot : fixture.spots) {
+            spot.chest.setInventorySlotContents(20, logs.copy());
+        }
+        for (int turn = 0; turn < 4; turn++) {
+            fixture.view.list();
+        }
+        ItemKey logKey = ItemKey.of(new ItemStack(fixture.log, 1));
+        Map<ItemKey, Long> fullStock = new LinkedHashMap<ItemKey, Long>();
+        fullStock.put(logKey, Long.valueOf(1280L));
+        CraftPlan plan = CraftPlanner.plan(
+            new ItemStack(fixture.planks, 1),
+            2304,
+            fullStock,
+            logToPlanks(fixture.log, fixture.planks),
+            FluidStore.empty(),
+            FluidOption.AUTO);
+        assertTrue(plan.isPossible(), "the plan needs 576 logs from all 128 chests");
+        ExecutionResult result = CraftExecutor.execute(plan, fixture.view, FluidStore.empty());
+        assertTrue(result.isSuccess(), "order failed: " + result.getReason());
+        assertEquals(1280 - 576, countInChests(fixture, fixture.log));
+        assertEquals(2304, countInChests(fixture, fixture.planks));
+    }
+
+    @Test
     void orderOn128SpreadChestsIsMeasured() throws Exception {
         final SpreadChestFixture fixture = SpreadChestFixture.logsToPlanks(128);
         final Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>(fixture.view.list());
