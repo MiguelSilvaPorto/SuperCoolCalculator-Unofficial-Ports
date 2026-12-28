@@ -49,7 +49,8 @@ class StatusCommandTest {
                 "scc.cmd.status.recipes",
                 "scc.cmd.status.included",
                 "scc.cmd.status.left",
-                "scc.cmd.status.assembly"),
+                "scc.cmd.status.assembly",
+                "scc.vault.status"),
             keys);
         MachineRecipeStats.Summary summary = MachineRecipeCatalog.status();
         assertTrue(
@@ -81,13 +82,16 @@ class StatusCommandTest {
 
         final List<IChatComponent> messages = new ArrayList<IChatComponent>();
         new CommandNetwork().processCommand(sender(true, messages), new String[] { "status" });
-        assertEquals(6, messages.size());
+        assertEquals(7, messages.size());
         ChatComponentTranslation lists = (ChatComponentTranslation) messages.get(1);
         assertEquals(Long.valueOf(1L), lists.getFormatArgs()[1]);
         ChatComponentTranslation recipes = (ChatComponentTranslation) messages.get(2);
         assertEquals(Long.valueOf(1L), recipes.getFormatArgs()[0]);
         ChatComponentTranslation left = (ChatComponentTranslation) messages.get(4);
         assertEquals(Long.valueOf(1L), left.getFormatArgs()[2], "no_input refusal is shown");
+        ChatComponentTranslation vault = (ChatComponentTranslation) messages.get(6);
+        assertEquals("scc.vault.status", vault.getKey());
+        assertEquals(6, vault.getFormatArgs().length, "file counts, waiting writes and failures are shown");
     }
 
     @Test
