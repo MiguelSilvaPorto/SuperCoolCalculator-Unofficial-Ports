@@ -29,29 +29,22 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
-import io.github.miguelsilvaporto.sccport.block.BlockCable;
-import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
-import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
+import io.github.miguelsilvaporto.sccport.block.ItemStorageConnector;
+import io.github.miguelsilvaporto.sccport.block.ItemTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.ItemBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
-import io.github.miguelsilvaporto.sccport.parts.BlockInterface;
-import io.github.miguelsilvaporto.sccport.parts.PartBlockData;
-import io.github.miguelsilvaporto.sccport.parts.TileEntityInterface;
 import io.github.miguelsilvaporto.sccport.processing.ItemProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
 import io.github.miguelsilvaporto.sccport.settings.client.SettingsTooltipHandler;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
-import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityWirelessReceiver;
+import io.github.miguelsilvaporto.sccport.tier.StorageTier;
 import io.github.miguelsilvaporto.sccport.transfer.TransferSettings;
 import io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage;
 import io.github.miguelsilvaporto.sccport.vault.VaultKind;
 import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
-import io.github.miguelsilvaporto.sccport.tier.StorageTier;
-import io.github.miguelsilvaporto.sccport.block.ItemStorageConnector;
-import io.github.miguelsilvaporto.sccport.block.ItemTransferCalculator;
 
 class SettingsItemBehaviorTest {
 
@@ -84,13 +77,8 @@ class SettingsItemBehaviorTest {
                 continue;
             }
             world.putBlock(WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z, block, meta, tile);
-            List<ItemStack> drops = block.getDrops(
-                world,
-                WrenchTestSupport.X,
-                WrenchTestSupport.Y,
-                WrenchTestSupport.Z,
-                meta,
-                0);
+            List<ItemStack> drops = block
+                .getDrops(world, WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z, meta, 0);
             ItemStack own = null;
             Item ownItem = Item.getItemFromBlock(block);
             for (ItemStack stack : drops) {
@@ -99,13 +87,16 @@ class SettingsItemBehaviorTest {
                     break;
                 }
             }
-            String label = block.getClass().getName();
+            String label = block.getClass()
+                .getName();
             assertNotNull(own, label + " must drop its own item");
             assertNull(own.getTagCompound(), label + " default item must be plain NBT-free");
             assertFalse(BlockSettings.hasSavedSettings(own), label + " default item must not show saved settings");
             if (!(block instanceof BlockVaultStorage)) {
-                assertTrue(own.getItem()
-                    .getItemStackLimit() >= 2, label + " default item must stay stackable");
+                assertTrue(
+                    own.getItem()
+                        .getItemStackLimit() >= 2,
+                    label + " default item must stay stackable");
             }
             checked++;
         }
@@ -113,17 +104,22 @@ class SettingsItemBehaviorTest {
 
         // Defaults of the root-format items too.
         Item transferItem = Item.getItemFromBlock(SccPort.transferCalculator);
-        assertNull(ItemTransferCalculator.stackFor(transferItem, new TransferSettings())
-            .getTagCompound());
+        assertNull(
+            ItemTransferCalculator.stackFor(transferItem, new TransferSettings())
+                .getTagCompound());
         Item processingItem = Item.getItemFromBlock(SccPort.processingCalculator);
-        assertNull(ItemProcessingCalculator.stackFor(processingItem, new TileEntityProcessingCalculator().captureState())
-            .getTagCompound());
-        Item breakingItem = Item.getItemFromBlock(io.github.miguelsilvaporto.sccport.breaking.BreakingBlocks.block(
-            io.github.miguelsilvaporto.sccport.tier.SccTier.BASIC));
-        assertNull(ItemBreakingCalculator.stackFor(breakingItem, new TileEntityBreakingCalculator().captureState())
-            .getTagCompound());
-        assertNull(ItemStorageConnector.createStack(new ConnectorState())
-            .getTagCompound());
+        assertNull(
+            ItemProcessingCalculator.stackFor(processingItem, new TileEntityProcessingCalculator().captureState())
+                .getTagCompound());
+        Item breakingItem = Item.getItemFromBlock(
+            io.github.miguelsilvaporto.sccport.breaking.BreakingBlocks
+                .block(io.github.miguelsilvaporto.sccport.tier.SccTier.BASIC));
+        assertNull(
+            ItemBreakingCalculator.stackFor(breakingItem, new TileEntityBreakingCalculator().captureState())
+                .getTagCompound());
+        assertNull(
+            ItemStorageConnector.createStack(new ConnectorState())
+                .getTagCompound());
     }
 
     @Test
@@ -155,10 +151,15 @@ class SettingsItemBehaviorTest {
             }
         }
         assertEquals(7, bufferCount, "legacy buffer restored once, never doubled");
-        assertEquals(1, placed.returns()
-            .size(), "legacy returns list restored once");
-        assertEquals(2, placed.returns()
-            .get(0).stackSize);
+        assertEquals(
+            1,
+            placed.returns()
+                .size(),
+            "legacy returns list restored once");
+        assertEquals(
+            2,
+            placed.returns()
+                .get(0).stackSize);
     }
 
     @Test
@@ -216,9 +217,11 @@ class SettingsItemBehaviorTest {
 
         // Both language files have the key and a real translation each.
         Path root = moduleRoot();
-        String en = langValue(root.resolve("src/main/resources/assets/scc_unofficial/lang/en_US.lang"),
+        String en = langValue(
+            root.resolve("src/main/resources/assets/scc_unofficial/lang/en_US.lang"),
             "scc.tip.settings_saved");
-        String pt = langValue(root.resolve("src/main/resources/assets/scc_unofficial/lang/pt_BR.lang"),
+        String pt = langValue(
+            root.resolve("src/main/resources/assets/scc_unofficial/lang/pt_BR.lang"),
             "scc.tip.settings_saved");
         assertNotNull(en);
         assertNotNull(pt);

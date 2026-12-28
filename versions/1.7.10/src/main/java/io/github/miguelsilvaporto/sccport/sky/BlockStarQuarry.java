@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
@@ -20,8 +19,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.IIcon;
-import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
@@ -30,6 +29,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Six-tier Star Quarry core: front faces the player, area lies behind it. */
@@ -257,8 +257,8 @@ public class BlockStarQuarry extends SettingsBlockContainer {
     @Override
     protected void restoreItemContents(TileEntity tile, ItemStack stack) {
         if (tile instanceof TileEntityStarQuarry) {
-            ((TileEntityStarQuarry) tile).applyItemExtras(
-                io.github.miguelsilvaporto.sccport.settings.BlockSettings.blockEntityTagOf(stack));
+            ((TileEntityStarQuarry) tile)
+                .applyItemExtras(io.github.miguelsilvaporto.sccport.settings.BlockSettings.blockEntityTagOf(stack));
         }
     }
 

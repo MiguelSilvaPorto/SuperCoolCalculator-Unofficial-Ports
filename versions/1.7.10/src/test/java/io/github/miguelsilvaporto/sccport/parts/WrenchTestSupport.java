@@ -34,8 +34,8 @@ import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.profiler.Profiler;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
@@ -58,6 +58,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.mojang.authlib.GameProfile;
+
 import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
@@ -81,6 +82,8 @@ import io.github.miguelsilvaporto.sccport.crafter.TileEntityGreatCrafter;
 import io.github.miguelsilvaporto.sccport.deco.DecoBlocks;
 import io.github.miguelsilvaporto.sccport.deco.Starlight;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorBlocks;
+import io.github.miguelsilvaporto.sccport.fluid.FluidKey;
+import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.forge.BlockFocusPylon;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarForge;
@@ -95,8 +98,6 @@ import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.sky.TileEntitySkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.TileEntityStarQuarry;
-import io.github.miguelsilvaporto.sccport.fluid.FluidKey;
-import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.BlockCraftingTerminal;
@@ -1197,7 +1198,8 @@ final class WrenchTestSupport {
                 player.posY = Y + 1.0D;
                 player.posZ = Z + 0.5D;
                 player.entityUniqueID = UUID.randomUUID();
-                field(EntityPlayer.class, "field_146106_i").set(player, new GameProfile(player.entityUniqueID, "tester"));
+                field(EntityPlayer.class, "field_146106_i")
+                    .set(player, new GameProfile(player.entityUniqueID, "tester"));
                 return player;
             } catch (InstantiationException e) {
                 throw new IllegalStateException(e);

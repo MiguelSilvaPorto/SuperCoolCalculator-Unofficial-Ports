@@ -127,7 +127,8 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
 
     @Override
     public NBTTagCompound captureSettings() {
-        if (mode == MODE_PLACE && order == ORDER_FIRST && every == DEFAULT_EVERY
+        if (mode == MODE_PLACE && order == ORDER_FIRST
+            && every == DEFAULT_EVERY
             && filter.isEmpty()
             && !filter.blacklist()) {
             return null;

@@ -3,7 +3,6 @@ package io.github.miguelsilvaporto.sccport.vault;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -36,10 +35,13 @@ class VaultPickBlockTest {
         assertNotNull(picked);
         assertEquals(0L, VaultStorage.storedInItem(picked), "picking must not copy contents");
         assertEquals(4321L, tile.stored(), "picking must not empty the block");
-        assertFalse(picked.hasTagCompound() && picked.getTagCompound()
-            .hasKey("BlockEntityTag") && picked.getTagCompound()
-                .getCompoundTag("BlockEntityTag")
-                .hasKey("store"), "picked item must not carry a saved store");
+        assertFalse(
+            picked.hasTagCompound() && picked.getTagCompound()
+                .hasKey("BlockEntityTag")
+                && picked.getTagCompound()
+                    .getCompoundTag("BlockEntityTag")
+                    .hasKey("store"),
+            "picked item must not carry a saved store");
 
         VaultBlockWorld emptyWorld = VaultBlockWorld.create();
         TileEntityItemVault empty = (TileEntityItemVault) block.createNewTileEntity(emptyWorld, 0);

@@ -14,8 +14,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -94,11 +92,7 @@ class ControllerPlacementJoinTest {
             WrenchTestSupport.Z,
             picked);
         NetworkCache.clear();
-        NetworkView viewB = NetworkCache.view(
-            worldB,
-            WrenchTestSupport.X,
-            WrenchTestSupport.Y,
-            WrenchTestSupport.Z);
+        NetworkView viewB = NetworkCache.view(worldB, WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z);
         assertNotNull(viewB, "empty network view");
         assertSame(placed, ControllerRules.lead(worldB, viewB), "the only controller leads");
         assertEquals(expected, settings(placed), "settings restored on placement");
@@ -124,11 +118,7 @@ class ControllerPlacementJoinTest {
             WrenchTestSupport.Z,
             picked);
         NetworkCache.clear();
-        NetworkView viewC = NetworkCache.view(
-            worldC,
-            WrenchTestSupport.X,
-            WrenchTestSupport.Y,
-            WrenchTestSupport.Z);
+        NetworkView viewC = NetworkCache.view(worldC, WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z);
         assertNotNull(viewC, "occupied network view");
         assertSame(existing, ControllerRules.lead(worldC, viewC), "existing controller leads by position");
         assertNotSame(placedC, ControllerRules.lead(worldC, viewC), "placed controller must not lead");
@@ -147,16 +137,18 @@ class ControllerPlacementJoinTest {
             "resting controller's rules must not replace the leader's");
         invokeBill(placedC);
         assertTrue(placedC.isResting(), "the second controller rests after the bill");
-        assertFalse(placedC.leadAt()
-            .isEmpty(), "resting controller reports the leader position");
+        assertFalse(
+            placedC.leadAt()
+                .isEmpty(),
+            "resting controller reports the leader position");
     }
 
     private static void placeCable(WrenchTestSupport.WorldTest world, int x, int y, int z) {
         world.putBlock(x, y, z, SccPort.cable, BlockCable.META_CABLE, new TileEntityCable(true));
     }
 
-    private static TileEntityCalculatorController placeController(WrenchTestSupport.WorldTest world, int x, int y, int z,
-        ItemStack stack) {
+    private static TileEntityCalculatorController placeController(WrenchTestSupport.WorldTest world, int x, int y,
+        int z, ItemStack stack) {
         TileEntityCalculatorController tile = new TileEntityCalculatorController();
         world.putBlock(x, y, z, SccPort.calculatorController, 0, tile);
         world.getBlock(x, y, z)
@@ -174,8 +166,8 @@ class ControllerPlacementJoinTest {
         return null;
     }
 
-    private static void configure(TileEntityCalculatorController controller, String tag, int compressMode,
-        int timeout, int energy) {
+    private static void configure(TileEntityCalculatorController controller, String tag, int compressMode, int timeout,
+        int energy) {
         String key = "i:" + WrenchTestSupport.itemName(WrenchTestSupport.SAMPLE);
         controller.applyRecipeRule("pick\t" + key + "\trecipe-" + tag, "tester");
         controller.applyStandingRule(
@@ -193,10 +185,14 @@ class ControllerPlacementJoinTest {
 
     private static NBTTagCompound settings(TileEntityCalculatorController controller) {
         NBTTagCompound out = new NBTTagCompound();
-        out.setString("recipeRules", controller.recipeRules()
-            .encode());
-        out.setString("standingOrders", controller.standingOrders()
-            .encode());
+        out.setString(
+            "recipeRules",
+            controller.recipeRules()
+                .encode());
+        out.setString(
+            "standingOrders",
+            controller.standingOrders()
+                .encode());
         out.setInteger("compressMode", controller.compressMode());
         out.setInteger("orderTimeout", controller.orderTimeoutSeconds());
         out.setString("upgradePriority", String.valueOf(getField(controller, "upgradePriority")));

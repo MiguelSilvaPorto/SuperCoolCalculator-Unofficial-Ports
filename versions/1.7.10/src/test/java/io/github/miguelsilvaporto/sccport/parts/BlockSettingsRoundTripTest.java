@@ -39,18 +39,10 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
-import io.github.miguelsilvaporto.sccport.processing.TaughtRecipe;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorPos;
 import io.github.miguelsilvaporto.sccport.distributor.TileEntityStellarDistributor;
-import io.github.miguelsilvaporto.sccport.parts.SettingsCardHost;
-import io.github.miguelsilvaporto.sccport.parts.TileEntityConstructor;
-import io.github.miguelsilvaporto.sccport.parts.TileEntityDestructor;
-import io.github.miguelsilvaporto.sccport.parts.TileEntityInterface;
-import io.github.miguelsilvaporto.sccport.parts.TileEntityItemCollector;
-import io.github.miguelsilvaporto.sccport.parts.TileEntityRedstoneEmitter;
-import io.github.miguelsilvaporto.sccport.parts.TileEntityRequester;
 import io.github.miguelsilvaporto.sccport.processing.RecipeIngredient;
-import io.github.miguelsilvaporto.sccport.processing.RecipeBook;
+import io.github.miguelsilvaporto.sccport.processing.TaughtRecipe;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.sky.BlockSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.QuarryEngine;
@@ -59,12 +51,10 @@ import io.github.miguelsilvaporto.sccport.sky.TileEntityStarQuarry;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.BlockMonitor;
-import io.github.miguelsilvaporto.sccport.terminal.CalculatorMonitorState;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
 import io.github.miguelsilvaporto.sccport.terminal.ItemMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.ItemTerminalPanel;
 import io.github.miguelsilvaporto.sccport.terminal.MonitorKind;
-import io.github.miguelsilvaporto.sccport.terminal.StorageMonitorState;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalMod;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityCraftingTerminal;
@@ -123,13 +113,17 @@ class BlockSettingsRoundTripTest {
                 Long old = items.get(entry.getKey());
                 items.put(
                     entry.getKey(),
-                    Long.valueOf((old == null ? 0L : old.longValue()) + entry.getValue().longValue()));
+                    Long.valueOf(
+                        (old == null ? 0L : old.longValue()) + entry.getValue()
+                            .longValue()));
             }
             for (Map.Entry<String, Long> entry : other.fluids.entrySet()) {
                 Long old = fluids.get(entry.getKey());
                 fluids.put(
                     entry.getKey(),
-                    Long.valueOf((old == null ? 0L : old.longValue()) + entry.getValue().longValue()));
+                    Long.valueOf(
+                        (old == null ? 0L : old.longValue()) + entry.getValue()
+                            .longValue()));
             }
             energy += other.energy;
         }
@@ -143,9 +137,14 @@ class BlockSettingsRoundTripTest {
                 .append(fluids)
                 .append(", items=[");
             for (Map.Entry<ItemKey, Long> entry : items.entrySet()) {
-                out.append(WrenchTestSupport.itemName(entry.getKey().getItem()))
+                out.append(
+                    WrenchTestSupport.itemName(
+                        entry.getKey()
+                            .getItem()))
                     .append('@')
-                    .append(entry.getKey().getDamage())
+                    .append(
+                        entry.getKey()
+                            .getDamage())
                     .append('x')
                     .append(entry.getValue())
                     .append(';');
@@ -310,8 +309,12 @@ class BlockSettingsRoundTripTest {
                 TileEntityProcessingCalculator p = (TileEntityProcessingCalculator) tile;
                 List<RecipeIngredient> ingredients = new ArrayList<RecipeIngredient>();
                 ingredients.add(new RecipeIngredient(ItemKey.of(WrenchTestSupport.sampleStack(1)), 1, false));
-                TaughtRecipe recipe = new TaughtRecipe("roundtrip", TaughtRecipe.ANY_MACHINE,
-                    ItemKey.of(WrenchTestSupport.sampleStack(1)), 1, ingredients);
+                TaughtRecipe recipe = new TaughtRecipe(
+                    "roundtrip",
+                    TaughtRecipe.ANY_MACHINE,
+                    ItemKey.of(WrenchTestSupport.sampleStack(1)),
+                    1,
+                    ingredients);
                 p.recipeBook()
                     .set(p.tier(), 0, recipe);
                 p.settings()
@@ -381,8 +384,11 @@ class BlockSettingsRoundTripTest {
                 TileEntityCalculatorController c = (TileEntityCalculatorController) tile;
                 String key = "i:" + WrenchTestSupport.itemName(WrenchTestSupport.SAMPLE);
                 c.applyRecipeRule("pick\t" + key + "\trecipe-x", "tester");
-                c.applyStandingRule("+i:" + WrenchTestSupport.itemName(WrenchTestSupport.SAMPLE) + "\ti:"
-                    + WrenchTestSupport.itemName(WrenchTestSupport.SAMPLE) + "\t0\t1000\t2");
+                c.applyStandingRule(
+                    "+i:" + WrenchTestSupport.itemName(WrenchTestSupport.SAMPLE)
+                        + "\ti:"
+                        + WrenchTestSupport.itemName(WrenchTestSupport.SAMPLE)
+                        + "\t0\t1000\t2");
                 c.setCompressMode(2);
                 c.setOrderTimeoutSeconds(120);
                 setControllerPriority(c, "fluids");
@@ -393,8 +399,14 @@ class BlockSettingsRoundTripTest {
             public NBTTagCompound apply(TileEntity tile) {
                 TileEntityCalculatorController c = (TileEntityCalculatorController) tile;
                 NBTTagCompound out = new NBTTagCompound();
-                out.setString("recipeRules", c.recipeRules().encode());
-                out.setString("standingOrders", c.standingOrders().encode());
+                out.setString(
+                    "recipeRules",
+                    c.recipeRules()
+                        .encode());
+                out.setString(
+                    "standingOrders",
+                    c.standingOrders()
+                        .encode());
                 out.setInteger("compressMode", c.compressMode());
                 out.setInteger("orderTimeout", c.orderTimeoutSeconds());
                 out.setString("upgradePriority", getControllerPriority(c));
@@ -446,10 +458,14 @@ class BlockSettingsRoundTripTest {
             public NBTTagCompound apply(TileEntity tile) {
                 TileEntitySkyHarvester h = (TileEntitySkyHarvester) tile;
                 NBTTagCompound out = new NBTTagCompound();
-                out.setBoolean("Photon", h.core()
-                    .photonMode());
-                out.setBoolean("BeamsHidden", h.core()
-                    .beamsHidden());
+                out.setBoolean(
+                    "Photon",
+                    h.core()
+                        .photonMode());
+                out.setBoolean(
+                    "BeamsHidden",
+                    h.core()
+                        .beamsHidden());
                 return out;
             }
         }, null, false);
@@ -499,25 +515,38 @@ class BlockSettingsRoundTripTest {
         }, false);
         CASES.put(io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry.class, quarry);
 
-        Case receiver = new Case("wireless receiver", noAugment(), new java.util.function.Function<TileEntity, NBTTagCompound>() {
+        Case receiver = new Case(
+            "wireless receiver",
+            noAugment(),
+            new java.util.function.Function<TileEntity, NBTTagCompound>() {
 
-            @Override
-            public NBTTagCompound apply(TileEntity tile) {
-                TileEntityWirelessReceiver r = (TileEntityWirelessReceiver) tile;
-                NBTTagCompound out = new NBTTagCompound();
-                if (r.link() != null) {
-                    out.setInteger("x", r.link()
-                        .x());
-                    out.setInteger("y", r.link()
-                        .y());
-                    out.setInteger("z", r.link()
-                        .z());
-                    out.setInteger("dim", r.link()
-                        .dimension());
+                @Override
+                public NBTTagCompound apply(TileEntity tile) {
+                    TileEntityWirelessReceiver r = (TileEntityWirelessReceiver) tile;
+                    NBTTagCompound out = new NBTTagCompound();
+                    if (r.link() != null) {
+                        out.setInteger(
+                            "x",
+                            r.link()
+                                .x());
+                        out.setInteger(
+                            "y",
+                            r.link()
+                                .y());
+                        out.setInteger(
+                            "z",
+                            r.link()
+                                .z());
+                        out.setInteger(
+                            "dim",
+                            r.link()
+                                .dimension());
+                    }
+                    return out;
                 }
-                return out;
-            }
-        }, null, false);
+            },
+            null,
+            false);
         CASES.put(io.github.miguelsilvaporto.sccport.terminal.BlockWirelessReceiver.class, receiver);
 
         Case monitor = new Case("monitor", new java.util.function.BiConsumer<Block, TileEntity>() {
@@ -549,8 +578,10 @@ class BlockSettingsRoundTripTest {
                 if (m.monitorKind() == MonitorKind.CALCULATOR) {
                     NBTTagCompound out = m.calculatorState()
                         .wallSettings();
-                    out.setString("Report", m.calculatorState()
-                        .report());
+                    out.setString(
+                        "Report",
+                        m.calculatorState()
+                            .report());
                     return out;
                 }
                 return new NBTTagCompound();
@@ -558,29 +589,41 @@ class BlockSettingsRoundTripTest {
         }, null, false);
         CASES.put(BlockMonitor.class, monitor);
 
-        Case wirelessTransmitter = new Case("wireless transmitter", noAugment(), new java.util.function.Function<TileEntity, NBTTagCompound>() {
+        Case wirelessTransmitter = new Case(
+            "wireless transmitter",
+            noAugment(),
+            new java.util.function.Function<TileEntity, NBTTagCompound>() {
 
-            @Override
-            public NBTTagCompound apply(TileEntity tile) {
-                return new NBTTagCompound();
-            }
-        }, null, false);
+                @Override
+                public NBTTagCompound apply(TileEntity tile) {
+                    return new NBTTagCompound();
+                }
+            },
+            null,
+            false);
         CASES.put(io.github.miguelsilvaporto.sccport.terminal.BlockWirelessTransmitter.class, wirelessTransmitter);
 
-        Case antenna = new Case("network antenna", noAugment(), new java.util.function.Function<TileEntity, NBTTagCompound>() {
+        Case antenna = new Case(
+            "network antenna",
+            noAugment(),
+            new java.util.function.Function<TileEntity, NBTTagCompound>() {
 
-            @Override
-            public NBTTagCompound apply(TileEntity tile) {
-                return new NBTTagCompound();
-            }
-        }, null, false);
+                @Override
+                public NBTTagCompound apply(TileEntity tile) {
+                    return new NBTTagCompound();
+                }
+            },
+            null,
+            false);
         CASES.put(io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna.class, antenna);
 
         // Parts with SettingsCardHost, and the plain storage/crafting terminals.
         CASES.put(io.github.miguelsilvaporto.sccport.parts.BlockInterface.class, settingsCardCase("interface"));
         CASES.put(io.github.miguelsilvaporto.sccport.parts.BlockRequester.class, settingsCardCase("requester"));
         CASES.put(io.github.miguelsilvaporto.sccport.parts.BlockRedstoneEmitter.class, settingsCardCase("emitter"));
-        CASES.put(io.github.miguelsilvaporto.sccport.parts.BlockWallRedstoneEmitter.class, CASES.get(io.github.miguelsilvaporto.sccport.parts.BlockRedstoneEmitter.class));
+        CASES.put(
+            io.github.miguelsilvaporto.sccport.parts.BlockWallRedstoneEmitter.class,
+            CASES.get(io.github.miguelsilvaporto.sccport.parts.BlockRedstoneEmitter.class));
         CASES.put(io.github.miguelsilvaporto.sccport.parts.BlockItemCollector.class, settingsCardCase("collector"));
         CASES.put(io.github.miguelsilvaporto.sccport.parts.BlockConstructor.class, settingsCardCase("constructor"));
         CASES.put(io.github.miguelsilvaporto.sccport.parts.BlockDestructor.class, settingsCardCase("destructor"));
@@ -738,7 +781,10 @@ class BlockSettingsRoundTripTest {
 
     private static WrenchTestSupport.Scenario prepare(Block block, Case c) {
         WrenchTestSupport.Scenario scenario = WrenchTestSupport.scenario(block);
-        assertNotNull(scenario.tile, "fixture made no tile for " + block.getClass().getName());
+        assertNotNull(
+            scenario.tile,
+            "fixture made no tile for " + block.getClass()
+                .getName());
         c.augment.accept(block, scenario.tile);
         return scenario;
     }
@@ -751,7 +797,9 @@ class BlockSettingsRoundTripTest {
                 continue;
             }
             if (!CASES.containsKey(block.getClass())) {
-                missing.add(block.getClass().getName());
+                missing.add(
+                    block.getClass()
+                        .getName());
             }
         }
         assertTrue(missing.isEmpty(), "tile-entity blocks without settings/contents case: " + missing);
@@ -765,7 +813,10 @@ class BlockSettingsRoundTripTest {
                 continue;
             }
             Case c = CASES.get(block.getClass());
-            assertNotNull(c, "missing case for " + block.getClass().getName());
+            assertNotNull(
+                c,
+                "missing case for " + block.getClass()
+                    .getName());
             if (c.custom) {
                 for (Mode mode : Mode.values()) {
                     verifyCableRoundTrip(block, c, mode);
@@ -793,7 +844,10 @@ class BlockSettingsRoundTripTest {
         if (mode == Mode.WRENCH) {
             float hitY = scenario.tile instanceof TileEntityCable ? 0.05F : 0.5F;
             boolean used = WrenchTestSupport.useWrench(scenario, true, 0, 0.5F, hitY, 0.5F);
-            assertTrue(used, "wrench refused " + scenario.block.getClass().getName());
+            assertTrue(
+                used,
+                "wrench refused " + scenario.block.getClass()
+                    .getName());
             return WrenchTestSupport.received(scenario.player);
         }
         return breakByExplosion(scenario);
@@ -811,10 +865,15 @@ class BlockSettingsRoundTripTest {
             throw new IllegalStateException(e);
         }
         try {
-            block.dropBlockAsItemWithChance(scenario.world, WrenchTestSupport.X, WrenchTestSupport.Y,
-                WrenchTestSupport.Z, scenario.meta, 1.0F, 0);
-            block.onBlockExploded(scenario.world, WrenchTestSupport.X, WrenchTestSupport.Y,
-                WrenchTestSupport.Z, null);
+            block.dropBlockAsItemWithChance(
+                scenario.world,
+                WrenchTestSupport.X,
+                WrenchTestSupport.Y,
+                WrenchTestSupport.Z,
+                scenario.meta,
+                1.0F,
+                0);
+            block.onBlockExploded(scenario.world, WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z, null);
         } finally {
             try {
                 @SuppressWarnings("unchecked")
@@ -841,8 +900,8 @@ class BlockSettingsRoundTripTest {
         return collected;
     }
 
-    private static void assertRoundTrip(Block block, Case c, NBTTagCompound expectedSettings,
-        Contents expectedContents, List<ItemStack> drops, Mode mode) {
+    private static void assertRoundTrip(Block block, Case c, NBTTagCompound expectedSettings, Contents expectedContents,
+        List<ItemStack> drops, Mode mode) {
         Item blockItem = Item.getItemFromBlock(block);
         List<ItemStack> main = new ArrayList<ItemStack>();
         Contents actual = new Contents();
@@ -855,30 +914,68 @@ class BlockSettingsRoundTripTest {
         }
         assertFalse(
             main.isEmpty(),
-            block.getClass().getName() + " (" + mode + ") dropped no block item; drops=" + drops);
+            block.getClass()
+                .getName() + " ("
+                + mode
+                + ") dropped no block item; drops="
+                + drops);
         NBTTagCompound restored = null;
         for (ItemStack stack : main) {
             WorldHolder holder = placeStack(block, stack);
-            assertNotNull(holder.tile, block.getClass().getName() + " (" + mode + ") placed no tile");
+            assertNotNull(
+                holder.tile,
+                block.getClass()
+                    .getName() + " ("
+                    + mode
+                    + ") placed no tile");
             NBTTagCompound got = c.settings.apply(holder.tile);
             if (restored == null) {
                 restored = got;
             } else {
-                assertEquals(restored, got, block.getClass().getName() + " split item settings differ");
+                assertEquals(
+                    restored,
+                    got,
+                    block.getClass()
+                        .getName() + " split item settings differ");
             }
             Contents placed = c.contents == null ? contentsOf(holder.tile) : c.contents.apply(holder.tile);
             actual.add(placed);
         }
-        assertEquals(expectedSettings, restored,
-            block.getClass().getName() + " (" + mode + ") settings after break/place");
-        assertEquals(expectedContents.toString(), actual.toString(),
-            block.getClass().getName() + " (" + mode + ") contents after break/place");
-        assertEquals(expectedContents.items, actual.items,
-            block.getClass().getName() + " (" + mode + ") item contents");
-        assertEquals(expectedContents.fluids, actual.fluids,
-            block.getClass().getName() + " (" + mode + ") fluid contents");
-        assertEquals(expectedContents.energy, actual.energy,
-            block.getClass().getName() + " (" + mode + ") energy contents");
+        assertEquals(
+            expectedSettings,
+            restored,
+            block.getClass()
+                .getName() + " ("
+                + mode
+                + ") settings after break/place");
+        assertEquals(
+            expectedContents.toString(),
+            actual.toString(),
+            block.getClass()
+                .getName() + " ("
+                + mode
+                + ") contents after break/place");
+        assertEquals(
+            expectedContents.items,
+            actual.items,
+            block.getClass()
+                .getName() + " ("
+                + mode
+                + ") item contents");
+        assertEquals(
+            expectedContents.fluids,
+            actual.fluids,
+            block.getClass()
+                .getName() + " ("
+                + mode
+                + ") fluid contents");
+        assertEquals(
+            expectedContents.energy,
+            actual.energy,
+            block.getClass()
+                .getName() + " ("
+                + mode
+                + ") energy contents");
     }
 
     private static final class WorldHolder {
@@ -913,8 +1010,10 @@ class BlockSettingsRoundTripTest {
         }
         world.putBlock(WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z, block, meta, tile);
         block.onBlockPlacedBy(world, WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z, player, stack);
-        return new WorldHolder(world, player, world.getTileEntity(WrenchTestSupport.X, WrenchTestSupport.Y,
-            WrenchTestSupport.Z));
+        return new WorldHolder(
+            world,
+            player,
+            world.getTileEntity(WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -932,15 +1031,19 @@ class BlockSettingsRoundTripTest {
         }
         TerminalPanelState storage = cable.getPanel(3);
         if (storage != null && storage.monitorState() != null) {
-            out.setTag("StorageMonitor", storage.monitorState()
-                .wallSettings());
+            out.setTag(
+                "StorageMonitor",
+                storage.monitorState()
+                    .wallSettings());
         }
         TerminalPanelState calc = cable.getPanel(5);
         if (calc != null && calc.calculatorState() != null) {
             NBTTagCompound tag = calc.calculatorState()
                 .wallSettings();
-            tag.setString("Report", calc.calculatorState()
-                .report());
+            tag.setString(
+                "Report",
+                calc.calculatorState()
+                    .report());
             out.setTag("CalculatorMonitor", tag);
         }
         return out;
@@ -951,8 +1054,9 @@ class BlockSettingsRoundTripTest {
         TerminalPanelState crafting = cable.getPanel(1);
         if (crafting != null && crafting.gridState() != null) {
             for (int i = 0; i < CraftingGridState.SLOTS; i++) {
-                out.add(crafting.gridState()
-                    .stack(i));
+                out.add(
+                    crafting.gridState()
+                        .stack(i));
             }
         }
         return out;
@@ -1001,44 +1105,92 @@ class BlockSettingsRoundTripTest {
         assertFalse(storagePanel.isEmpty(), "cable (" + mode + ") dropped no storage monitor item");
         assertFalse(craftingMonitorPanel.isEmpty(), "cable (" + mode + ") dropped no crafting monitor item");
         assertFalse(calculatorMonitorPanel.isEmpty(), "cable (" + mode + ") dropped no calculator monitor item");
-        assertEquals(expectedGrid.toString(), gridDrops.toString(),
-            "cable (" + mode + ") crafting grid drops");
+        assertEquals(expectedGrid.toString(), gridDrops.toString(), "cable (" + mode + ") crafting grid drops");
 
         WrenchTestSupport.WorldTest world = WrenchTestSupport.WorldTest.create();
         WrenchTestSupport.TestPlayer player = WrenchTestSupport.TestPlayer.create(world);
         int meta = BlockCable.META_CABLE;
         TileEntity tile = ((net.minecraft.block.ITileEntityProvider) block).createNewTileEntity(world, meta);
         world.putBlock(WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z, block, meta, tile);
-        block.onBlockPlacedBy(world, WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z, player,
-            mainCable);
+        block.onBlockPlacedBy(world, WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z, player, mainCable);
         // Re-attach each part on the side the fixture used.
         ItemStorageConnector connectorItem = new ItemStorageConnector(SccPort.storageConnector);
         assertTrue(
-            connectorItem.onItemUse(connector.get(0).copy(), player, world, WrenchTestSupport.X,
-                WrenchTestSupport.Y, WrenchTestSupport.Z, 2, 0.5F, 0.5F, 0.5F),
+            connectorItem.onItemUse(
+                connector.get(0)
+                    .copy(),
+                player,
+                world,
+                WrenchTestSupport.X,
+                WrenchTestSupport.Y,
+                WrenchTestSupport.Z,
+                2,
+                0.5F,
+                0.5F,
+                0.5F),
             "connector item did not attach to cable (" + mode + ")");
         ItemTerminalPanel wallCraftingItem = new ItemTerminalPanel(TerminalMod.wallCraftingTerminal);
         assertTrue(
-            wallCraftingItem.onItemUse(craftingPanel.get(0).copy(), player, world, WrenchTestSupport.X,
-                WrenchTestSupport.Y, WrenchTestSupport.Z, 1, 0.5F, 0.5F, 0.5F),
+            wallCraftingItem.onItemUse(
+                craftingPanel.get(0)
+                    .copy(),
+                player,
+                world,
+                WrenchTestSupport.X,
+                WrenchTestSupport.Y,
+                WrenchTestSupport.Z,
+                1,
+                0.5F,
+                0.5F,
+                0.5F),
             "crafting panel item did not attach to cable (" + mode + ")");
         ItemMonitor storageItem = new ItemMonitor(TerminalMod.storageMonitor);
         assertTrue(
-            storageItem.onItemUse(storagePanel.get(0).copy(), player, world, WrenchTestSupport.X,
-                WrenchTestSupport.Y, WrenchTestSupport.Z, 3, 0.5F, 0.5F, 0.5F),
+            storageItem.onItemUse(
+                storagePanel.get(0)
+                    .copy(),
+                player,
+                world,
+                WrenchTestSupport.X,
+                WrenchTestSupport.Y,
+                WrenchTestSupport.Z,
+                3,
+                0.5F,
+                0.5F,
+                0.5F),
             "storage monitor item did not attach to cable (" + mode + ")");
         ItemMonitor craftingMonitorItem = new ItemMonitor(TerminalMod.craftingMonitor);
         assertTrue(
-            craftingMonitorItem.onItemUse(craftingMonitorPanel.get(0).copy(), player, world,
-                WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z, 4, 0.5F, 0.5F, 0.5F),
+            craftingMonitorItem.onItemUse(
+                craftingMonitorPanel.get(0)
+                    .copy(),
+                player,
+                world,
+                WrenchTestSupport.X,
+                WrenchTestSupport.Y,
+                WrenchTestSupport.Z,
+                4,
+                0.5F,
+                0.5F,
+                0.5F),
             "crafting monitor item did not attach to cable (" + mode + ")");
         ItemMonitor calculatorItem = new ItemMonitor(TerminalMod.calculatorMonitor);
         assertTrue(
-            calculatorItem.onItemUse(calculatorMonitorPanel.get(0).copy(), player, world,
-                WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z, 5, 0.5F, 0.5F, 0.5F),
+            calculatorItem.onItemUse(
+                calculatorMonitorPanel.get(0)
+                    .copy(),
+                player,
+                world,
+                WrenchTestSupport.X,
+                WrenchTestSupport.Y,
+                WrenchTestSupport.Z,
+                5,
+                0.5F,
+                0.5F,
+                0.5F),
             "calculator monitor item did not attach to cable (" + mode + ")");
-        TileEntityCable restored = (TileEntityCable) world.getTileEntity(WrenchTestSupport.X,
-            WrenchTestSupport.Y, WrenchTestSupport.Z);
+        TileEntityCable restored = (TileEntityCable) world
+            .getTileEntity(WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z);
         assertNotNull(restored, "cable (" + mode + ") was not placed");
         assertEquals(expectedSettings, cableSettings(restored), "cable (" + mode + ") settings after reattach");
         Contents restoredGrid = cableGridContents(restored);
@@ -1060,15 +1212,15 @@ class BlockSettingsRoundTripTest {
                 VaultItemStore store = ((TileEntityItemVault) tile).itemStore();
                 for (VaultItemStore.Entry entry : store.entries()) {
                     Long old = out.items.get(entry.key());
-                    out.items.put(
-                        entry.key(),
-                        Long.valueOf((old == null ? 0L : old.longValue()) + entry.count()));
+                    out.items.put(entry.key(), Long.valueOf((old == null ? 0L : old.longValue()) + entry.count()));
                 }
             } else if (tile instanceof TileEntityFluidVault) {
                 VaultFluidStore store = ((TileEntityFluidVault) tile).fluidStore();
                 for (VaultFluidStore.Entry entry : store.entries()) {
-                    out.addFluid(entry.key()
-                        .getName(), entry.amount());
+                    out.addFluid(
+                        entry.key()
+                            .getName(),
+                        entry.amount());
                 }
             } else if (tile instanceof TileEntityEnergyVault) {
                 out.energy += ((TileEntityEnergyVault) tile).storedExact();
@@ -1094,8 +1246,9 @@ class BlockSettingsRoundTripTest {
             TileEntityTerminalPanel panel = (TileEntityTerminalPanel) tile;
             if (panel.gridState() != null) {
                 for (int i = 0; i < CraftingGridState.SLOTS; i++) {
-                    out.add(panel.gridState()
-                        .stack(i));
+                    out.add(
+                        panel.gridState()
+                            .stack(i));
                 }
             }
             return out;

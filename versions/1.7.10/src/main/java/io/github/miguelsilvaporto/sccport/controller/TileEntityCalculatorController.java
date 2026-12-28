@@ -34,8 +34,8 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.craft.AutoCompress;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
-import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -117,7 +117,6 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         return standingOrders;
     }
 
-    /** Applies one recipe-rule op line; returns null or a message key ("bad", "full"). */
     @Override
     public NBTTagCompound captureSettings() {
         NBTTagCompound tag = new NBTTagCompound();
@@ -192,6 +191,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         markDirty();
     }
 
+    /** Applies one recipe-rule op line; returns null or a message key ("bad", "full"). */
     public String applyRecipeRule(String op, String by) {
         String result = recipeRules.apply(op, by, System.currentTimeMillis());
         if (result == null) {
