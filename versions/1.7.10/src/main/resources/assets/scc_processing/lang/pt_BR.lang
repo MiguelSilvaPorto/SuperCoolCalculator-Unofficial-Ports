@@ -219,6 +219,7 @@ scc_processing.refusal.output_hatch_full=A escotilha de saída do multibloco Gre
 scc_processing.refusal.no_steam_hatch=O multibloco a vapor não tem escotilha de vapor
 scc_processing.refusal.other_circuit=O barramento de entrada %s tem o circuito %s selecionado, que se misturaria com esta receita. Limpe-o ou ligue a separação de entradas
 scc_processing.refusal.tool_other_bus=A ferramenta %s está no barramento de entrada %s, que a separação de entradas não combina; mova-a para o barramento da receita
+scc_processing.refusal.controller_circuit=O controlador tem o circuito %s selecionado, que se misturaria com esta receita. Limpe-o ou ligue a separação de entradas
 scc_processing.msg.cannot_clear=A máquina não devolve nosso %s
 scc_processing.refusal.chunk_unloaded=O chunk do multibloco não está carregado
 scc_processing.refusal.not_multiblock_tile=Este bloco não faz parte de um multibloco GregTech

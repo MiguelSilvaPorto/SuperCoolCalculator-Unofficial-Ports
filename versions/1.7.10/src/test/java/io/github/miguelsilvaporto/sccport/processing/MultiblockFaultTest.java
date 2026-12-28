@@ -802,6 +802,44 @@ class MultiblockFaultTest {
     }
 
     @Test
+    void circuitInTheControllerSlotMustMatchTheRecipeCircuit() {
+        Plant plant = new Plant();
+        Item circuit = item("programmed_circuit");
+        plant.controller.meta.setInventorySlotContents(1, stack(circuit, 1, 7));
+        TaughtRecipe ghost = new TaughtRecipe(
+            "fault-controller-circuit",
+            TYPE,
+            key(plate),
+            1,
+            Arrays.asList(new RecipeIngredient(key(ingot), 1, false), RecipeIngredient.tool(key(tool))),
+            Collections.singletonList(new RecipeFluid(fkey(water), 500)),
+            null,
+            Collections.singletonList(new RecipeFluid(fkey(steam), 500)),
+            false,
+            key(circuit, 2),
+            null,
+            -1,
+            -1);
+        TestMultiTarget target = TestMultiTarget.wrap(plant.controller, "plant");
+        String refusal = target.refusal(ghost);
+        assertNotNull(refusal);
+        assertTrue(refusal.contains("controller_circuit") || refusal.contains("other_circuit"), refusal);
+
+        stock(1);
+        ProcessingEngine engine = engine();
+        assertTrue(engine.start(ghost, 1));
+        engine.tick(plant.offered());
+        assertEquals(ProcessingEngine.Status.FAILED_IMPOSSIBLE, engine.status(), engine.message());
+        assertEquals(key(circuit, 7), ItemKey.of(plant.controller.meta.getStackInSlot(1)));
+        assertEquals(1, store.count(key(ingot)));
+        assertEquals(0, countIn(plant.inputs.get(0), ingot));
+        assertEquals(0, countIn(plant.inputs.get(0), tool));
+
+        plant.controller.meta.setInventorySlotContents(1, stack(circuit, 1, 2));
+        assertNull(target.refusal(ghost));
+    }
+
+    @Test
     void anotherCircuitInAnotherBusIsRefusedWithoutInputSeparation() {
         Plant plant = new Plant();
         FakeBus other = plant.inputs.get(1);

@@ -1044,6 +1044,11 @@ public class GregTechMultiTarget implements StructuredTarget {
      * belongs to this recipe too and could turn the items into something else.
      */
     private String foreignCircuit(TaughtRecipe recipe, MultiblockStructure.Part chosen) {
+        ItemKey inController = controllerItem();
+        if (inController != null && GregTechRecipes.isCircuitStack(inController.toStack(1))
+            && !inController.equals(recipe.circuit())) {
+            return Localized.key("scc_processing.refusal.controller_circuit", describeItem(inController));
+        }
         if (inputSeparationEnabled()) {
             return null;
         }
