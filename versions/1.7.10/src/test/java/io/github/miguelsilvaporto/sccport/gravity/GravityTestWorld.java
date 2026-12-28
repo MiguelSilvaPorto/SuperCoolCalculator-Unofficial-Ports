@@ -22,6 +22,7 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.item.Item;
@@ -258,6 +259,68 @@ public final class GravityTestWorld extends World {
         }
     }
 
+    static final class PlayerMP extends EntityPlayerMP {
+
+        boolean sneaking;
+        boolean alive;
+        boolean failAlive;
+        String name;
+        UUID id;
+
+        private PlayerMP() {
+            super(null, null, null, null);
+        }
+
+        @Override
+        public boolean isEntityAlive() {
+            if (failAlive) {
+                throw new IllegalStateException("test failure");
+            }
+            return alive && !isDead;
+        }
+
+        @Override
+        public boolean isSneaking() {
+            return sneaking;
+        }
+
+        @Override
+        public UUID getUniqueID() {
+            return id;
+        }
+
+        @Override
+        public String getCommandSenderName() {
+            return name;
+        }
+
+        @Override
+        public float getEyeHeight() {
+            return 1.62F;
+        }
+
+        @Override
+        public ItemStack getEquipmentInSlot(int slot) {
+            return null;
+        }
+
+        @Override
+        public void addChatMessage(IChatComponent component) {}
+
+        @Override
+        public boolean canCommandSenderUseCommand(int level, String command) {
+            return false;
+        }
+
+        @Override
+        public ChunkCoordinates getPlayerCoordinates() {
+            return new ChunkCoordinates();
+        }
+
+        @Override
+        protected void fall(float distance) {}
+    }
+
     private Map<String, Block> blocks;
     private Map<String, Integer> metas;
     private Map<String, TileEntity> tiles;
@@ -334,6 +397,28 @@ public final class GravityTestWorld extends World {
     private void addPlayer(Player player) {
         playerEntities.add(player);
         entities.add(player);
+    }
+
+    PlayerMP playerMP(String name, double x, double y, double z) {
+        try {
+            PlayerMP player = (PlayerMP) UNSAFE.allocateInstance(PlayerMP.class);
+            player.worldObj = this;
+            put(Entity.class, "boundingBox", player, AxisAlignedBB.getBoundingBox(0, 0, 0, 0, 0, 0));
+            player.width = 0.6F;
+            player.height = 1.8F;
+            player.name = name;
+            player.id = UUID.nameUUIDFromBytes(("mp:" + name).getBytes());
+            player.alive = true;
+            player.capabilities = new PlayerCapabilities();
+            player.inventory = new InventoryPlayer(player);
+            player.setPosition(x, y, z);
+            player.setEntityId(950000 + playerEntities.size());
+            playerEntities.add(player);
+            entities.add(player);
+            return player;
+        } catch (InstantiationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static ItemStack full(Item item) {

@@ -13,6 +13,9 @@ import java.util.Random;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
+import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -23,6 +26,8 @@ import org.junit.jupiter.api.Test;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.embedded.EmbeddedChannel;
 
 class GravityLiftTest {
 
@@ -318,5 +323,112 @@ class GravityLiftTest {
         Field counter = NetHandlerPlayServer.class.getDeclaredField("floatingTickCount");
         assertEquals(int.class, counter.getType());
         assertNotNull(counter);
+    }
+
+    /** Mirrors the vanilla check: one increment per C03 packet, kicked above eighty. */
+    private static final class FlightCheck extends NetHandlerPlayServer {
+
+        private static final Field COUNTER = counter();
+        boolean kicked;
+
+        FlightCheck(NetworkManager manager, GravityTestWorld.PlayerMP player) {
+            super(null, manager, player);
+        }
+
+        private static Field counter() {
+            try {
+                Field field = NetHandlerPlayServer.class.getDeclaredField("floatingTickCount");
+                field.setAccessible(true);
+                return field;
+            } catch (NoSuchFieldException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+
+        @Override
+        public void processPlayer(C03PacketPlayer packet) {
+            try {
+                int count = COUNTER.getInt(this) + 1;
+                COUNTER.setInt(this, count);
+                if (count > 80) {
+                    kicked = true;
+                }
+            } catch (IllegalAccessException e) {
+                throw new AssertionError(e);
+            }
+        }
+    }
+
+    private EmbeddedChannel channel;
+    private GravityTestWorld.PlayerMP rider;
+    private FlightCheck flight;
+
+    private void connectRider() throws Exception {
+        world.lift(0, 10, 0);
+        world.lift(0, 30, 0);
+        final ChannelInboundHandlerAdapter sink = new ChannelInboundHandlerAdapter();
+        channel = new EmbeddedChannel(sink);
+        String sinkName = channel.pipeline()
+            .context(sink)
+            .name();
+        channel.pipeline()
+            .addBefore(sinkName, "packet_handler", new ChannelInboundHandlerAdapter());
+        NetworkManager manager = new NetworkManager(false);
+        Field field = NetworkManager.class.getDeclaredField("channel");
+        field.setAccessible(true);
+        field.set(manager, channel);
+        rider = world.playerMP("Ana", 0.5D, 11.0D, 0.5D);
+        flight = new FlightCheck(manager, rider);
+    }
+
+    private void deliver(int packets) {
+        for (int i = 0; i < packets; i++) {
+            assertTrue(channel.writeInbound(new C03PacketPlayer()));
+            Packet queued = (Packet) channel.readInbound();
+            assertNotNull(queued);
+            queued.processPacket(flight);
+        }
+    }
+
+    @Test
+    void aStalledConnectionDoesNotKickARider() throws Exception {
+        ControllerConfig.get()
+            .setPower(false);
+        connectRider();
+        assertTrue(GravityLift.start(rider, 0, 10, 0, true));
+        deliver(81);
+        assertFalse(flight.kicked, "81 C03 packets in one server tick must not kick a rider");
+        GravityLift.tick(rider);
+    }
+
+    @Test
+    void theFlightCheckOfAThrowingPlayerStaysAsItWas() throws Exception {
+        ControllerConfig.get()
+            .setPower(false);
+        connectRider();
+        deliver(81);
+        assertTrue(flight.kicked, "a player who does not ride is checked as before");
+    }
+
+    @Test
+    void thePacketGuardIsPutBackOnRideEndAndAfterAnException() throws Exception {
+        ControllerConfig.get()
+            .setPower(false);
+        connectRider();
+        assertTrue(GravityLift.start(rider, 0, 10, 0, true));
+        assertNotNull(channel.pipeline().get("scc_gravity:flight_guard"));
+        GravityLift.clear();
+        assertNull(channel.pipeline().get("scc_gravity:flight_guard"));
+        assertTrue(GravityLift.start(rider, 0, 10, 0, true));
+        assertNotNull(channel.pipeline().get("scc_gravity:flight_guard"));
+        rider.failAlive = true;
+        try {
+            GravityLift.tick(rider);
+            org.junit.jupiter.api.Assertions.fail("the test failure must reach the caller");
+        } catch (IllegalStateException expected) {
+            // expected: the ride must still be put back
+        }
+        assertNull(channel.pipeline().get("scc_gravity:flight_guard"));
+        assertNull(GravityLift.rideOf(rider.id));
     }
 }
