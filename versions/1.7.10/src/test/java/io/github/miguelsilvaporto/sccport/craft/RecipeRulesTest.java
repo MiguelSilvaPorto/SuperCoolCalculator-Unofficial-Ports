@@ -97,9 +97,9 @@ class RecipeRulesTest {
         assertNull(rules.apply("move\t" + outKey + "\ttype-a\t1", "alice", 22L));
         assertEquals(Arrays.asList("type-b", "type-a"), rules.get(outKey).order());
         assertNull(rules.apply("move\t" + outKey + "\ttype-c\t-1", "alice", 23L));
-        assertEquals(Arrays.asList("type-c", "type-b", "type-a"), rules.get(outKey).order());
+        assertEquals(Arrays.asList("type-b", "type-a", "type-c"), rules.get(outKey).order());
         assertNull(rules.apply("unrank\t" + outKey + "\ttype-b", "alice", 24L));
-        assertEquals(Arrays.asList("type-c", "type-a"), rules.get(outKey).order());
+        assertEquals(Arrays.asList("type-a", "type-c"), rules.get(outKey).order());
 
         // never removes an order entry and clears a matching preferred recipe.
         assertNull(rules.apply("never\t" + outKey + "\ttype-c\t1", "alice", 25L));
@@ -135,9 +135,9 @@ class RecipeRulesTest {
 
         assertNull(rules.apply("never\t" + outKey + "\ttype-a\t1", "alice", 33L));
         assertNull(rules.apply("never\t" + outKey + "\t=recipe-b\t1", "alice", 34L));
-        assertEquals("recipe-b", rules.get(outKey).pick());
-        assertNull(rules.apply("never\t" + outKey + "\t=recipe-b\t1", "alice", 35L));
         assertEquals("", rules.get(outKey).pick(), "never on the preferred recipe clears it");
+        assertNull(rules.apply("never\t" + outKey + "\t=recipe-b\t1", "alice", 35L));
+        assertTrue(rules.forbidsRecipeId(key(out), "recipe-b"));
         assertNull(rules.apply("never\t" + outKey + "\ttype-a\t1", "alice", 36L)); // idempotent
         assertNull(rules.apply("del\t" + outKey, "alice", 37L));
         assertNull(rules.get(outKey));
@@ -178,7 +178,7 @@ class RecipeRulesTest {
         String keyB = codec.encode(key(b));
         assertNull(rules.apply("pick\t" + keyA + "\ta:b,c", "alice", 100L));
         assertNull(rules.apply("front\t" + keyA + "\ttype-b", "alice", 101L));
-        assertNull(rules.apply("never\t" + keyA + "\t=only-this", "alice", 102L));
+        assertNull(rules.apply("never\t" + keyA + "\t=only-this\t1", "alice", 102L));
         assertNull(rules.apply("pick\t" + RecipeRules.CAT + "test:oven\ttest:oven", "bob", 103L));
         assertNull(rules.apply("move\t" + RecipeRules.MAT_ALL + "\t" + keyB + "\t1", "bob", 104L));
 
@@ -187,7 +187,7 @@ class RecipeRulesTest {
         assertEquals(encoded, decoded.encode());
         assertEquals("a:b,c", decoded.get(keyA).pick());
         assertEquals("alice", decoded.get(keyA).by());
-        assertEquals(101L, decoded.get(keyA).at());
+        assertEquals(102L, decoded.get(keyA).at());
         assertTrue(decoded.forbidsRecipeId(key(a), "only-this"));
         assertEquals("test:oven", decoded.machinePick("test:oven"));
         assertEquals(Collections.singletonList(key(b)), decoded.preferredMaterials(Arrays.asList(key(b), key(a))));

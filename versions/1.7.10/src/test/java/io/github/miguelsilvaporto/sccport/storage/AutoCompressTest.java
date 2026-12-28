@@ -148,7 +148,7 @@ class AutoCompressTest {
         assertEquals(100L, keep256.count(nuggetKey));
 
         // Unpack is the exact reverse.
-        NetworkView unpack = viewWith(new int[] { 0, 2 }, ingot);
+        NetworkView unpack = viewWith(new int[] { 2 }, ingot);
         assertEquals(2, AutoCompress.unpack(unpack, table, nuggetKey, 2));
         assertEquals(0L, unpack.count(ingotKey));
         assertEquals(18L, unpack.count(nuggetKey));

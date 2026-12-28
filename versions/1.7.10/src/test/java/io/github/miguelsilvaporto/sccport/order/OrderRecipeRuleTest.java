@@ -250,7 +250,7 @@ class OrderRecipeRuleTest {
 
     @Test
     void ruleRequestMessageRoundTripsAndRejectsBadInput() {
-        Item target = resolver.item();
+        Item target = OrderTestSupport.registeredItem();
         ItemStack stack = OrderTestSupport.stack(target, 1);
         OrderTreeRequestMessage out = OrderTreeRequestMessage
             .rule(12, 64, -3, 55, stack, 2, OrderLimits.MAX_RECIPE_PAGE, "front\tkey\ttest:furnace");

@@ -562,7 +562,7 @@ public final class OrderRecipePickerModel {
                 }
                 if (button == 1) {
                     boolean turnOn = !data.isForbiddenRecipe() && !forbidsRecipeId(data.getRecipeId());
-                    return new Pick(false, null, Action.NEVER_RECIPE, typeId, null, null, turnOn);
+                    return new Pick(false, data.getRecipeId(), Action.NEVER_RECIPE, typeId, null, null, turnOn);
                 }
                 return new Pick(false, null, Action.FRONT, typeId, null, null, false);
             }

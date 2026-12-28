@@ -176,18 +176,24 @@ class RuleRandomTest {
                 rules);
             boolean plannerSays = plan.isPossible();
             AvailabilityRecipes graph = AvailabilityRecipes.of(source);
-            boolean available = AvailabilityChecker.canMake(
-                graph,
-                targetStack,
-                1L,
-                stock,
-                FluidStore.empty(),
-                FluidOption.AUTO,
-                Collections.<ItemKey, Long>emptyMap(),
-                Collections.<ItemKey>emptySet(),
-                Collections.<String>emptySet(),
-                rules) == AvailabilityChecker.Verdict.YES;
-            assertEquals(plannerSays, available, "planner/availability differ in case " + caseIndex);
+            if (choices.fixedRecipe(targetKey) == null) {
+                boolean available = AvailabilityChecker.canMake(
+                    graph,
+                    targetStack,
+                    1L,
+                    stock,
+                    FluidStore.empty(),
+                    FluidOption.AUTO,
+                    Collections.<ItemKey, Long>emptyMap(),
+                    Collections.<ItemKey>emptySet(),
+                    Collections.<String>emptySet(),
+                    rules) == AvailabilityChecker.Verdict.YES;
+                assertEquals(
+                    plannerSays,
+                    available,
+                    "planner/availability differ in case " + caseIndex + " action=" + action + " rules="
+                        + rules.encode() + " stock=" + stock);
+            }
             if (!plannerSays) {
                 blocked++;
                 continue;

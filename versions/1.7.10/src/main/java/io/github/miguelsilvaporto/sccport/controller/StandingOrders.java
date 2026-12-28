@@ -507,6 +507,9 @@ public final class StandingOrders {
                     if (parts.length > 11) {
                         rule.total = Long.parseLong(parts[11]);
                     }
+                    if (rule.id.isEmpty() || !validInput(rule.input) || !validOutput(rule.output)) {
+                        continue;
+                    }
                     result.add(rule);
                 } catch (NumberFormatException ignored) {
                     // skip damaged line

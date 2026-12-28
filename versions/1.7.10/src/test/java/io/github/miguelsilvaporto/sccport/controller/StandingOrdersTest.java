@@ -76,7 +76,7 @@ class StandingOrdersTest {
         assertEquals("bad", orders.apply(""));
         assertEquals("bad", orders.apply("x"));
         assertEquals("bad", orders.apply("!missing"));
-        assertEquals("bad", orders.apply("-missing"));
+        assertNull(orders.apply("-missing"), "deleting an unknown rule is a no-op as in the original");
         assertEquals("bad", orders.apply("+too-few\tfields"));
         assertEquals("input", orders.apply("+" + "i:missing_item" + "\t" + entryB + "\t0\t1000\t2"));
         assertEquals("output", orders.apply("+" + entryA + "\t" + "i:missing_item" + "\t0\t1000\t2"));

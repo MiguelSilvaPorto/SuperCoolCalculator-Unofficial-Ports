@@ -19,6 +19,9 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.IFluidContainerItem;
 
 import cpw.mods.fml.common.registry.RegistryDelegate;
+import net.minecraft.util.ObjectIntIdentityMap;
+import net.minecraft.util.RegistryNamespaced;
+import net.minecraft.util.RegistrySimple;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
@@ -102,6 +105,38 @@ final class OrderTestSupport {
         @Override
         public Fluid fluid(String name) {
             return fluids.get(name);
+        }
+    }
+
+    private static final java.util.concurrent.atomic.AtomicInteger NEXT_GLOBAL_ID = new java.util.concurrent.atomic.AtomicInteger(
+        45000);
+
+    /** Returns an item also registered in the real Minecraft item registry for packet tests. */
+    static Item registeredItem() {
+        Item item = new Item().setMaxStackSize(64);
+        int id = NEXT_GLOBAL_ID.getAndIncrement();
+        String name = "scc_order_test:item" + id;
+        try {
+            RegistryNamespaced registry = Item.itemRegistry;
+            Field objectsField = RegistrySimple.class.getDeclaredField("registryObjects");
+            objectsField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<String, Item> objects = (Map<String, Item>) objectsField.get(registry);
+            objects.put(name, item);
+            Field idMapField = RegistryNamespaced.class.getDeclaredField("underlyingIntegerMap");
+            idMapField.setAccessible(true);
+            ObjectIntIdentityMap idMap = (ObjectIntIdentityMap) idMapField.get(registry);
+            idMap.func_148746_a(item, id);
+            Field delegateField = Item.class.getField("delegate");
+            @SuppressWarnings("unchecked")
+            RegistryDelegate.Delegate<Item> delegate = (RegistryDelegate.Delegate<Item>) delegateField.get(item);
+            Field nameField = delegate.getClass()
+                .getDeclaredField("name");
+            nameField.setAccessible(true);
+            nameField.set(delegate, name);
+            return item;
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Could not register order test item", e);
         }
     }
 
