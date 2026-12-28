@@ -230,7 +230,8 @@ final class ToolLogic {
     }
 
     private static ToolKind describe(ItemStack template, boolean trusted) {
-        if (!isValid(template) || template.getItemDamage() == OreDictionary.WILDCARD_VALUE || isFluidContainer(template)) {
+        if (!isValid(template) || template.getItemDamage() == OreDictionary.WILDCARD_VALUE
+            || isFluidContainer(template)) {
             return null;
         }
         // The callback works on a copy, so the recipe template stays untouched.

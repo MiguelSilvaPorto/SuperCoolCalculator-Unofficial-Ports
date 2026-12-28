@@ -73,8 +73,7 @@ class RealRecordingLoaderTest {
     @Test
     void loadsModelsEnvironmentStockAndPlanResults() throws IOException {
         Path folder = Files.createTempDirectory("scc-recording-test");
-        String[] items = new String[] {
-            "0\tfixture:raw\t0\tnull\tRaw Dust\t0/false/64\t\tjava.lang.Object\t0\t0\t-\t0",
+        String[] items = new String[] { "0\tfixture:raw\t0\tnull\tRaw Dust\t0/false/64\t\tjava.lang.Object\t0\t0\t-\t0",
             "1\tfixture:out\t0\tnull\tTable Out\t0/false/64\t\tjava.lang.Object\t0\t0\t-\t0",
             "2\tfixture:part\t0\tnull\tPart\t0/false/64\t\tjava.lang.Object\t0\t0\t-\t0",
             "3\tfixture:done\t0\tnull\tDone\t0/false/64\t\tjava.lang.Object\t0\t0\t-\t0",
@@ -101,8 +100,12 @@ class RealRecordingLoaderTest {
         assertEquals(Arrays.asList("fixture:machine"), real.machineTypesForAge("HV"));
 
         MachineRecipeIndex index = real.recordedModelsFor(Collections.singletonList("fixture:machine"));
-        assertEquals(1, index.models().size());
-        MachineRecipe model = index.models().get(0);
+        assertEquals(
+            1,
+            index.models()
+                .size());
+        MachineRecipe model = index.models()
+            .get(0);
         assertEquals("fixture:machine", model.machineType());
         assertEquals("fixture.map", model.mapName());
         assertEquals(7, model.ordinal());
@@ -112,20 +115,52 @@ class RealRecordingLoaderTest {
         assertEquals(5, model.specialValue());
         assertNull(model.specialItem());
         assertEquals(1, model.itemInputCount());
-        assertEquals(real.key(2), model.itemInput(0).item(0));
-        assertEquals(1, model.itemInput(0).count(0));
-        assertFalse(model.itemInput(0).tool());
-        assertEquals(-1, model.itemInput(0).slot());
+        assertEquals(
+            real.key(2),
+            model.itemInput(0)
+                .item(0));
+        assertEquals(
+            1,
+            model.itemInput(0)
+                .count(0));
+        assertFalse(
+            model.itemInput(0)
+                .tool());
+        assertEquals(
+            -1,
+            model.itemInput(0)
+                .slot());
         assertEquals(1, model.fluidInputCount());
-        assertEquals(real.fluidKey("water"), model.fluidInput(0).fluid(0));
-        assertEquals(1000, model.fluidInput(0).amount(0));
+        assertEquals(
+            real.fluidKey("water"),
+            model.fluidInput(0)
+                .fluid(0));
+        assertEquals(
+            1000,
+            model.fluidInput(0)
+                .amount(0));
         assertEquals(1, model.itemOutputCount());
-        assertEquals(real.key(3), model.itemOutput(0).item());
-        assertEquals(10000, model.itemOutput(0).chance());
+        assertEquals(
+            real.key(3),
+            model.itemOutput(0)
+                .item());
+        assertEquals(
+            10000,
+            model.itemOutput(0)
+                .chance());
         assertEquals(1, model.fluidOutputCount());
-        assertEquals(real.fluidKey("water"), model.fluidOutput(0).fluid());
-        assertEquals(1000, model.fluidOutput(0).amount());
-        assertEquals(10000, model.fluidOutput(0).chance());
+        assertEquals(
+            real.fluidKey("water"),
+            model.fluidOutput(0)
+                .fluid());
+        assertEquals(
+            1000,
+            model.fluidOutput(0)
+                .amount());
+        assertEquals(
+            10000,
+            model.fluidOutput(0)
+                .chance());
 
         PlanEnvironment environment = real.environmentForAge("HV");
         assertNotNull(environment.machineTiming("fixture:machine", 100, 32));
@@ -138,11 +173,21 @@ class RealRecordingLoaderTest {
         Map<ItemKey, Long> stock = real.recordedStock();
         assertEquals(Long.valueOf(100000L), stock.get(real.key(0)));
         assertEquals(Long.valueOf(5L), stock.get(real.key(2)));
-        assertEquals(Integer.valueOf(0), real.recordedStockNumbers().get(real.key(0)));
+        assertEquals(
+            Integer.valueOf(0),
+            real.recordedStockNumbers()
+                .get(real.key(0)));
         Map<String, List<net.minecraft.item.ItemStack>> ore = real.recordedOreDictionary();
         assertEquals(1, ore.size());
-        assertEquals(real.key(0), ItemKey.of(ore.get("dustFixture").get(0)));
-        assertEquals(1, ore.get("dustFixture").get(0).stackSize);
+        assertEquals(
+            real.key(0),
+            ItemKey.of(
+                ore.get("dustFixture")
+                    .get(0)));
+        assertEquals(
+            1,
+            ore.get("dustFixture")
+                .get(0).stackSize);
 
         RecipeSource source = real.sourceForMachines(real.machineTypesForAge("HV"));
         CraftPlan tablePlan = CraftPlanner.plan(
@@ -160,8 +205,16 @@ class RealRecordingLoaderTest {
             environment,
             null);
         assertTrue(tablePlan.isPossible(), "missing=" + tablePlan.getMissingItems());
-        assertEquals(1, tablePlan.getSteps().size());
-        assertEquals("fixture:table-id", tablePlan.getSteps().get(0).getRecipe().getId());
+        assertEquals(
+            1,
+            tablePlan.getSteps()
+                .size());
+        assertEquals(
+            "fixture:table-id",
+            tablePlan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getId());
 
         CraftPlan machinePlan = CraftPlanner.plan(
             real.stack(3),
@@ -178,8 +231,16 @@ class RealRecordingLoaderTest {
             environment,
             null);
         assertTrue(machinePlan.isPossible(), "missing=" + machinePlan.getMissingItems());
-        assertEquals(1, machinePlan.getSteps().size());
-        assertEquals("fixture:machine", machinePlan.getSteps().get(0).getRecipe().getMachineType());
+        assertEquals(
+            1,
+            machinePlan.getSteps()
+                .size());
+        assertEquals(
+            "fixture:machine",
+            machinePlan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getMachineType());
 
         List<RealRecipes.RecordedPlan> plans = real.recordedPlans();
         assertEquals(1, plans.size());

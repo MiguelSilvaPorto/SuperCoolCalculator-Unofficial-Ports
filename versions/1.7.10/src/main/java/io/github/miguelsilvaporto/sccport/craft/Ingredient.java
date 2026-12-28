@@ -44,8 +44,9 @@ public final class Ingredient {
     public List<ItemStack> getAccepted() {
         List<ItemStack> copies = new ArrayList<ItemStack>(accepted.size());
         for (int i = 0; i < accepted.size(); i++) {
-            copies.add(accepted.get(i)
-                .copy());
+            copies.add(
+                accepted.get(i)
+                    .copy());
         }
         return copies;
     }

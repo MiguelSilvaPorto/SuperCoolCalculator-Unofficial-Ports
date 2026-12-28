@@ -384,8 +384,7 @@ public final class CraftRecipe {
             // output; applying an item's crafting-table container callback again would give a
             // second empty cell (or bucket) per machine run. Only crafting-table recipes return
             // container items from getContainerItem.
-            this.leftovers = this.machineType == null
-                ? Collections.unmodifiableList(findLeftovers(ingredientCopies))
+            this.leftovers = this.machineType == null ? Collections.unmodifiableList(findLeftovers(ingredientCopies))
                 : Collections.<ItemStack>emptyList();
         } else {
             List<ItemStack> copies = new ArrayList<ItemStack>(storedLeftovers.size());

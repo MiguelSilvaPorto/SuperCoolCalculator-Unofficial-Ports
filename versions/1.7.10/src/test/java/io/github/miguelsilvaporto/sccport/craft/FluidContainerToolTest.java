@@ -183,7 +183,10 @@ class FluidContainerToolTest {
             ToolLogic.isToolStack(template),
             "a material tool template must be recognized although its item implements IFluidContainerItem");
         assertNotNull(ToolLogic.describeKnown(concrete), "a concrete, usable tool must have a tool kind");
-        assertEquals(ToolKind.WearMode.NBT_WEAR, ToolLogic.describeKnown(concrete).getMode());
+        assertEquals(
+            ToolKind.WearMode.NBT_WEAR,
+            ToolLogic.describeKnown(concrete)
+                .getMode());
 
         Item material = TestItems.item();
         Item target = TestItems.item();
@@ -201,13 +204,22 @@ class FluidContainerToolTest {
             .plan(new ItemStack(target, 1, 0), 1L, stock(new ItemStack(material, 2, 0)), source);
 
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems() + " tools=" + plan.getTools());
-        assertEquals(2, plan.getSteps().size());
-        assertEquals(1, plan.getTools().size());
-        ToolSummary summary = plan.getTools().get(0);
+        assertEquals(
+            2,
+            plan.getSteps()
+                .size());
+        assertEquals(
+            1,
+            plan.getTools()
+                .size());
+        ToolSummary summary = plan.getTools()
+            .get(0);
         assertEquals(1L, summary.getToolsCrafted());
         assertEquals(1L, summary.getUsesNeeded());
         assertEquals(0L, summary.getToolsTaken());
-        assertFalse(plan.getMissingItems().containsKey(ItemKey.of(template)));
+        assertFalse(
+            plan.getMissingItems()
+                .containsKey(ItemKey.of(template)));
     }
 
     /** A filled container whose empty container is a different item named by the container callback. */
@@ -323,7 +335,11 @@ class FluidContainerToolTest {
                 + plan.getMissingFluids()
                 + " steps="
                 + plan.getSteps());
-        assertEquals(0L, plan.getItemsTaken().getOrDefault(ItemKey.of(filled), 0L).longValue());
+        assertEquals(
+            0L,
+            plan.getItemsTaken()
+                .getOrDefault(ItemKey.of(filled), 0L)
+                .longValue());
         assertCount(plan.getItemsLeft(), new ItemStack(out, 1, 0), 1L);
     }
 }
