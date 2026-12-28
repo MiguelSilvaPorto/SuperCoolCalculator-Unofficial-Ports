@@ -267,7 +267,10 @@ public class SccPort {
             VaultStorage.baseItem(VaultKind.FLUID),
             VaultStorage.baseItem(VaultKind.ENERGY),
             Item.getItemFromBlock(processingCalculator),
-            io.github.miguelsilvaporto.sccport.breaking.BreakingBlocks.item(SccTier.BASIC));
+            io.github.miguelsilvaporto.sccport.breaking.BreakingBlocks.item(SccTier.BASIC),
+            io.github.miguelsilvaporto.sccport.parts.PartsMod.blockRequester == null ? null
+                : Item.getItemFromBlock(io.github.miguelsilvaporto.sccport.parts.PartsMod.blockRequester),
+            io.github.miguelsilvaporto.sccport.logic.LogicBlocks.item());
         ForgeRecipes.register(config, Item.getItemFromBlock(cable));
         if (config.hasChanged()) {
             config.save();

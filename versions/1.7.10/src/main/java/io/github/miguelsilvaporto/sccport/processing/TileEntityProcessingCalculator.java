@@ -74,6 +74,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
     private long externalEtaTicks = -1L;
     private int externalStepMachines;
     private String externalMachineLines = "";
+    private transient long logicHoldUntil;
 
     public TileEntityProcessingCalculator() {
         this(SccTier.BASIC);
@@ -132,6 +133,16 @@ public class TileEntityProcessingCalculator extends TileEntity {
 
     public boolean hasExternalTask() {
         return externalActive;
+    }
+
+    /** Pauses this calculator until the given world time; called by Logic Calculator calc nodes. */
+    public void holdByLogic(long until) {
+        logicHoldUntil = until;
+    }
+
+    /** True while a Logic Calculator keeps this calculator paused. */
+    public boolean logicPaused() {
+        return worldObj != null && worldObj.getTotalWorldTime() < logicHoldUntil;
     }
 
     /** Progress of an asynchronous order job driving the machine in front of this block. */
@@ -719,6 +730,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         engineCooldown = Math.max(0, cooldownTicks() - 1);
         engine.applySettings(settings);
         engine.setRedstonePowered(redstonePowered());
+        engine.setLogicPaused(logicPaused());
         try {
             // Its own chunk is loaded (the tile ticks); if the machine's chunk is unloaded,
             // leave the engine untouched and resume when that chunk comes back.

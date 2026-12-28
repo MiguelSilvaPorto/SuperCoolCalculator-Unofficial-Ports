@@ -182,6 +182,7 @@ public final class ProcessingEngine {
     private Status status = Status.IDLE;
     private Phase phase = Phase.IDLE;
     private Status stopStatus = Status.IDLE;
+    private boolean logicPaused;
     private String message = "";
     private ItemKey problemItem;
     private MachineTarget machine;
@@ -296,6 +297,15 @@ public final class ProcessingEngine {
 
     public TaughtRecipe recipe() {
         return recipe;
+    }
+
+    /** Logic Calculator pause: no new batch is prepared, results still come out. */
+    public void setLogicPaused(boolean value) {
+        logicPaused = value;
+    }
+
+    public boolean logicPaused() {
+        return logicPaused;
     }
 
     public Status status() {
@@ -772,6 +782,21 @@ public final class ProcessingEngine {
         }
         if (machine != null && lingeringMachineId != null && !lingeringMachineId.isEmpty()) {
             adoptLingering(machine);
+        }
+        if (logicPaused && phase == Phase.PREPARE) {
+            if (machine != null) {
+                refreshOwnership(machine);
+                collectOutputs(machine, true);
+            }
+            if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
+                if (!flushPending()) {
+                    status = Status.STORAGE_FULL;
+                    return;
+                }
+            }
+            status = Status.WAITING_MACHINE;
+            message = "Paused by Logic Calculator";
+            return;
         }
         switch (phase) {
             case PREPARE:
@@ -2318,7 +2343,8 @@ public final class ProcessingEngine {
             return;
         }
 
-        if (pipelineAllowed() && !busy
+        if (pipelineAllowed() && !logicPaused
+            && !busy
             && runsSent < runsPlanned
             && foreign == null
             && stall == null

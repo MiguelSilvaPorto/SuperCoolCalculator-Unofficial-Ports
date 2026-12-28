@@ -27,6 +27,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
+import io.github.miguelsilvaporto.sccport.logic.LogicJobLog;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundRules;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -181,6 +182,14 @@ public final class ProcessingOrders {
             if (job.isFinished()) {
                 data.store.remove(job);
                 removed = true;
+                LogicJobLog.note(
+                    world,
+                    job.anchorX(),
+                    job.anchorY(),
+                    job.anchorZ(),
+                    job.target(),
+                    job.state() == ProcessingOrderJob.State.DONE,
+                    job.state() == ProcessingOrderJob.State.CANCELLED);
                 tellFailure(job);
                 tellSound(world, job);
             }

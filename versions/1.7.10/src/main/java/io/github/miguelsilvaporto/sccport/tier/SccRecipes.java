@@ -54,7 +54,10 @@ public final class SccRecipes {
         ENDER_PEARL("ender_pearl"),
         ENDER_EYE("ender_eye"),
         NETHER_STAR("nether_star"),
-        COMPARATOR("comparator");
+        COMPARATOR("comparator"),
+        GOLD_INGOT("gold_ingot"),
+        REPEATER("repeater"),
+        QUARTZ("quartz");
 
         private final String id;
 
@@ -92,6 +95,12 @@ public final class SccRecipes {
                     return Items.nether_star;
                 case COMPARATOR:
                     return Items.comparator;
+                case GOLD_INGOT:
+                    return Items.gold_ingot;
+                case REPEATER:
+                    return Items.repeater;
+                case QUARTZ:
+                    return Items.quartz;
                 default:
                     throw new IllegalStateException("unknown vanilla ingredient " + this);
             }
@@ -312,6 +321,24 @@ public final class SccRecipes {
     public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
         Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage,
         Item processingCalculatorItem, Item breakingCalculatorItem) {
+        return definitions(
+            cableItem,
+            connectorItem,
+            terminalItem,
+            transferCalculatorItem,
+            itemStorage,
+            fluidStorage,
+            energyStorage,
+            processingCalculatorItem,
+            breakingCalculatorItem,
+            null,
+            null);
+    }
+
+    /** All blocks including Breaking and Logic Calculators and the Requester ingredient. */
+    public static List<Definition> definitions(Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage,
+        Item processingCalculatorItem, Item breakingCalculatorItem, Item requesterItem, Item logicCalculatorItem) {
         if (cableItem == null || connectorItem == null) {
             throw new IllegalArgumentException("cable and connector items are required");
         }
@@ -474,6 +501,22 @@ public final class SccRecipes {
                     breakingKey));
         }
 
+        // logic_calculator.json: GCG / PRP / GQG -> Logic Calculator.
+        if (logicCalculatorItem != null && requesterItem != null) {
+            Map<Character, Ingredient> logicKey = new LinkedHashMap<Character, Ingredient>();
+            logicKey.put('G', Ingredient.vanilla(Vanilla.GOLD_INGOT));
+            logicKey.put('C', Ingredient.vanilla(Vanilla.COMPARATOR));
+            logicKey.put('P', Ingredient.vanilla(Vanilla.REPEATER));
+            logicKey.put('R', Ingredient.item(requesterItem));
+            logicKey.put('Q', Ingredient.vanilla(Vanilla.QUARTZ));
+            list.add(
+                shaped(
+                    "logic_calculator",
+                    new ItemStack(logicCalculatorItem, 1),
+                    Arrays.asList("GCG", "PRP", "GQG"),
+                    logicKey));
+        }
+
         return Collections.unmodifiableList(list);
     }
 
@@ -566,6 +609,25 @@ public final class SccRecipes {
     public static void register(Configuration config, Item cableItem, Item connectorItem, Item terminalItem,
         Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage,
         Item processingCalculatorItem, Item breakingCalculatorItem) {
+        register(
+            config,
+            cableItem,
+            connectorItem,
+            terminalItem,
+            transferCalculatorItem,
+            itemStorage,
+            fluidStorage,
+            energyStorage,
+            processingCalculatorItem,
+            breakingCalculatorItem,
+            null,
+            null);
+    }
+
+    /** All blocks including Logic Calculator and Requester ingredient. */
+    public static void register(Configuration config, Item cableItem, Item connectorItem, Item terminalItem,
+        Item transferCalculatorItem, Item itemStorage, Item fluidStorage, Item energyStorage,
+        Item processingCalculatorItem, Item breakingCalculatorItem, Item requesterItem, Item logicCalculatorItem) {
         List<Definition> all = definitions(
             cableItem,
             connectorItem,
@@ -575,7 +637,9 @@ public final class SccRecipes {
             fluidStorage,
             energyStorage,
             processingCalculatorItem,
-            breakingCalculatorItem);
+            breakingCalculatorItem,
+            requesterItem,
+            logicCalculatorItem);
         for (Definition definition : enabled(config, all)) {
             registerDefinition(definition);
         }

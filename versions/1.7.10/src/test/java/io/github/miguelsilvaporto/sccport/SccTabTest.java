@@ -25,6 +25,8 @@ class SccTabTest {
         }
         assertEquals(SccTab.ORDER.length, SccTab.place("scc_parts:something_new"));
 
+        assertTrue(SccTab.place("scc_parts:requester") < SccTab.place("scc_logic:logic_calculator"));
+        assertTrue(SccTab.place("scc_logic:logic_calculator") < SccTab.place("scc_parts:interface"));
         String[] breaking = { "scc_unofficial:wall_transfer_calculator_singularity", "scc_breaking:breaking_calculator",
             "scc_breaking:breaking_calculator_red_dwarf", "scc_breaking:breaking_calculator_yellow_star",
             "scc_breaking:breaking_calculator_blue_giant", "scc_breaking:breaking_calculator_neutron_star",
