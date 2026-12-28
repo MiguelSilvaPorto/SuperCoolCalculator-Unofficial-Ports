@@ -968,7 +968,7 @@ public final class CraftPlanner {
                         counter.toolsBroken,
                         counter.toolsReturned));
             }
-            List<CraftStep> compacted = compactSteps(state.steps);
+            List<CraftStep> compacted = compactSteps(state.steps, state);
             return new CraftPlan(
                 null,
                 fluid,
@@ -1355,7 +1355,7 @@ public final class CraftPlanner {
                         counter.toolsBroken,
                         counter.toolsReturned));
             }
-            List<CraftStep> compacted = compactSteps(state.steps);
+            List<CraftStep> compacted = compactSteps(state.steps, state);
             return new CraftPlan(
                 targetKey,
                 null,
@@ -5256,7 +5256,7 @@ public final class CraftPlanner {
         });
     }
 
-    private static List<CraftStep> compactSteps(List<CraftStep> steps) {
+    private static List<CraftStep> compactSteps(List<CraftStep> steps, State state) {
         if (steps.size() < 2) {
             return steps;
         }
@@ -5283,7 +5283,8 @@ public final class CraftPlanner {
         if (merged.size() == steps.size()) {
             return steps;
         }
-        return orderSteps(merged);
+        List<CraftStep> ordered = orderSteps(merged, state);
+        return ordered == null ? steps : ordered;
     }
 
     private static CraftStep mergeSteps(CraftStep first, CraftStep second) {
@@ -5326,100 +5327,151 @@ public final class CraftPlanner {
             tools);
     }
 
-    private static List<CraftStep> orderSteps(List<CraftStep> steps) {
+    /**
+     * Orders merged steps by actually running them on the plan's initial stock: a step is ready
+     * only when all its items and tools are there. Selecting the earliest ready step keeps the
+     * planner's order as much as possible. Unlike waiting for every producer of an item, this also
+     * handles one recipe that produces an item another recipe needs and uses what that recipe
+     * makes in return (sticks and a saw, for example).
+     */
+    private static List<CraftStep> orderSteps(List<CraftStep> steps, State state) {
         int size = steps.size();
-        Map<ItemKey, List<Integer>> producers = new LinkedHashMap<ItemKey, List<Integer>>();
-        ToolKind[] producedTools = new ToolKind[size];
-        ItemStack[] producedStacks = new ItemStack[size];
-        for (int i = 0; i < size; i++) {
-            CraftRecipe recipe = steps.get(i)
-                .getRecipe();
-            ItemKey output = recipe.getOutputKey();
-            if (output != null) {
-                List<Integer> list = producers.get(output);
-                if (list == null) {
-                    list = new ArrayList<Integer>();
-                    producers.put(output, list);
-                }
-                list.add(Integer.valueOf(i));
-                ItemStack stack = output.toStack(1);
-                producedStacks[i] = stack;
-                producedTools[i] = ToolLogic.describeKnown(stack);
+        Map<ItemKey, Long> available = new LinkedHashMap<ItemKey, Long>();
+        for (Map.Entry<ItemKey, Long> entry : state.taken.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
+                .longValue() > 0L) {
+                addMap(available, entry.getKey(), entry.getValue()
+                    .longValue());
             }
         }
-        int[] waiting = new int[size];
-        List<List<Integer>> dependents = new ArrayList<List<Integer>>(size);
-        for (int i = 0; i < size; i++) {
-            dependents.add(new ArrayList<Integer>());
-        }
-        for (int i = 0; i < size; i++) {
-            Set<Integer> seen = new LinkedHashSet<Integer>();
-            for (ItemKey used : steps.get(i)
-                .getItemsUsed()
-                .keySet()) {
-                List<Integer> list = producers.get(used);
-                if (list == null) {
-                    continue;
-                }
-                for (Integer producer : list) {
-                    int p = producer.intValue();
-                    if (p != i && seen.add(producer)) {
-                        dependents.get(p)
-                            .add(Integer.valueOf(i));
-                    }
-                }
-            }
-            CraftStep step = steps.get(i);
-            if (!step.getToolUses()
-                .isEmpty() || !step.getRecipe()
-                    .getTools()
-                    .isEmpty()) {
-                for (int p = 0; p < size; p++) {
-                    if (p == i || producedStacks[p] == null) {
-                        continue;
-                    }
-                    boolean needed = false;
-                    ToolKind produced = producedTools[p];
-                    if (produced != null && step.getToolUses()
-                        .containsKey(produced)) {
-                        needed = true;
-                    }
-                    if (!needed) {
-                        for (Ingredient tool : step.getRecipe()
-                            .getTools()) {
-                            if (tool.matches(producedStacks[p])) {
-                                needed = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (needed && seen.add(Integer.valueOf(p))) {
-                        dependents.get(p)
-                            .add(Integer.valueOf(i));
-                    }
-                }
-            }
-            waiting[i] = seen.size();
-        }
-        PriorityQueue<Integer> ready = new PriorityQueue<Integer>();
-        for (int i = 0; i < size; i++) {
-            if (waiting[i] == 0) {
-                ready.add(Integer.valueOf(i));
+        for (Map.Entry<ItemKey, Long> entry : state.missingItems.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
+                .longValue() > 0L) {
+                addMap(available, entry.getKey(), entry.getValue()
+                    .longValue());
             }
         }
+        Set<ToolKind> heldTools = new HashSet<ToolKind>();
+        for (ItemKey key : new ArrayList<ItemKey>(available.keySet())) {
+            ToolKind kind = toolKindOf(key);
+            if (kind != null) {
+                heldTools.add(kind);
+            }
+        }
+        ItemStack[] outputs = new ItemStack[size];
+        ToolKind[] outputTools = new ToolKind[size];
+        Set<ToolKind> producedToolKinds = new HashSet<ToolKind>();
+        for (int i = 0; i < size; i++) {
+            ItemKey output = steps.get(i)
+                .getRecipe()
+                .getOutputKey();
+            if (output == null) {
+                continue;
+            }
+            ItemStack stack = output.toStack(1);
+            outputs[i] = stack;
+            ToolKind kind = toolKindOf(output);
+            outputTools[i] = kind;
+            if (kind != null) {
+                producedToolKinds.add(kind);
+            }
+        }
+        boolean[] done = new boolean[size];
         List<CraftStep> ordered = new ArrayList<CraftStep>(size);
-        while (!ready.isEmpty()) {
-            int index = ready.poll()
-                .intValue();
-            ordered.add(steps.get(index));
-            for (Integer dependent : dependents.get(index)) {
-                int d = dependent.intValue();
-                if (--waiting[d] == 0) {
-                    ready.add(dependent);
+        for (int count = 0; count < size; count++) {
+            int pick = -1;
+            for (int i = 0; i < size; i++) {
+                if (!done[i] && stepReady(steps.get(i), i, outputs, available, heldTools, producedToolKinds)) {
+                    pick = i;
+                    break;
                 }
             }
+            if (pick < 0) {
+                return null;
+            }
+            CraftStep step = steps.get(pick);
+            done[pick] = true;
+            for (Map.Entry<ItemKey, Long> entry : step.getItemsUsed()
+                .entrySet()) {
+                long left = countOf(available, entry.getKey()) - entry.getValue()
+                    .longValue();
+                if (left > 0L) {
+                    available.put(entry.getKey(), Long.valueOf(left));
+                } else {
+                    available.remove(entry.getKey());
+                }
+            }
+            ItemKey output = step.getRecipe()
+                .getOutputKey();
+            if (output != null) {
+                addMap(
+                    available,
+                    output,
+                    Math.multiplyExact(step.getTimes(), (long) step.getRecipe()
+                        .getOutputCount()));
+            }
+            if (outputTools[pick] != null) {
+                heldTools.add(outputTools[pick]);
+            }
+            ordered.add(step);
         }
-        return ordered.size() == size ? ordered : steps;
+        return ordered;
+    }
+
+    private static ToolKind toolKindOf(ItemKey key) {
+        if (key == null || key.getItem() == null) {
+            return null;
+        }
+        try {
+            return ToolLogic.describeKnown(key.toStack(1));
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static boolean stepReady(CraftStep step, int index, ItemStack[] outputs, Map<ItemKey, Long> available,
+        Set<ToolKind> heldTools, Set<ToolKind> producedToolKinds) {
+        for (Map.Entry<ItemKey, Long> entry : step.getItemsUsed()
+            .entrySet()) {
+            if (countOf(available, entry.getKey()) < entry.getValue()
+                .longValue()) {
+                return false;
+            }
+        }
+        for (ToolKind kind : step.getToolUses()
+            .keySet()) {
+            if (producedToolKinds.contains(kind) && !heldTools.contains(kind)) {
+                return false;
+            }
+        }
+        for (Ingredient tool : step.getRecipe()
+            .getTools()) {
+            boolean madeByStep = false;
+            for (int i = 0; i < outputs.length; i++) {
+                if (i != index && outputs[i] != null && tool.matches(outputs[i])) {
+                    madeByStep = true;
+                    break;
+                }
+            }
+            if (!madeByStep) {
+                // A kept tool with no craft step is already in stock.
+                continue;
+            }
+            boolean held = false;
+            for (Map.Entry<ItemKey, Long> entry : available.entrySet()) {
+                if (entry.getValue()
+                    .longValue() > 0L && tool.matches(
+                        entry.getKey()
+                            .toStack(1))) {
+                    held = true;
+                    break;
+                }
+            }
+            if (!held) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static final class StepKey {

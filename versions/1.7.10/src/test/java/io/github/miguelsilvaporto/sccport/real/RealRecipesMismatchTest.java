@@ -53,6 +53,21 @@ class RealRecipesMismatchTest {
         assertMatchesReference("G2", 88296);
     }
 
+    @Test
+    void framedDrawersG3PlanKeepsEveryStepOrderedForItsInputs() {
+        assertPlanPassesChecker("G3", 4321);
+    }
+
+    @Test
+    void storageUpgradeG3PlanKeepsEveryStepOrderedForItsInputs() {
+        assertPlanPassesChecker("G3", 93101);
+    }
+
+    @Test
+    void steamCompressorG1PlanKeepsEveryStepOrderedForItsInputs() {
+        assertPlanPassesChecker("G1", 6512);
+    }
+
     private static void assertPlanPassesChecker(String networkName, int target) {
         RealRecipes real = RealRecipes.loadConfigured();
         RealRecipes.Network network = real.network(networkName);
