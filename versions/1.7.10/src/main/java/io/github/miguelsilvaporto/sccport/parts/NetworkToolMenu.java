@@ -5,10 +5,10 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.Container;
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.item.ItemStack;
 
-public class NetworkToolMenu extends Container {
+public class NetworkToolMenu extends SccContainer {
 
     @Override
     public boolean canInteractWith(EntityPlayer player) {

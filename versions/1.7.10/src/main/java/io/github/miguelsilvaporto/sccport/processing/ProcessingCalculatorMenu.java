@@ -7,14 +7,14 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.inventory.Container;
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 /** Container of the Processing Calculator: player inventory plus ghost recipe display. */
-public final class ProcessingCalculatorMenu extends Container {
+public final class ProcessingCalculatorMenu extends SccContainer {
 
     public static final int INV_Y = 148;
     public static final int HOTBAR_Y = 206;

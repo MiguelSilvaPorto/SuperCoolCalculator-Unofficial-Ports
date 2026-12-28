@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -36,7 +36,7 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMes
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
 
 /** Container of the storage terminal; owns the server side list snapshot and polling. */
-public class ContainerTerminal extends Container {
+public class ContainerTerminal extends SccContainer {
 
     public static final int GRID_COLUMNS = TerminalLayout.DEFAULT_COLUMNS;
     public static final int GRID_ROWS = TerminalLayout.DEFAULT_ROWS;

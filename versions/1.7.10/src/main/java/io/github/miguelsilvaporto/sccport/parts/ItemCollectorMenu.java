@@ -7,12 +7,12 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.Container;
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
-public class ItemCollectorMenu extends Container {
+public class ItemCollectorMenu extends SccContainer {
 
     public static final int STAGE_Y = 18;
     public static final int STAGE_H = 42;

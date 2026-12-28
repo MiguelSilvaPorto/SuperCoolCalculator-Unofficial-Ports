@@ -10,7 +10,7 @@ import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
@@ -19,7 +19,7 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.forge.ForgeContainerTransfer;
 
 /** 176x190 socket window: 8 rod slots in two 2x2 groups plus the player inventory. */
-public final class ContainerEnergizingSocket extends Container {
+public final class ContainerEnergizingSocket extends SccContainer {
 
     public static final int WIDTH = 176;
     public static final int HEIGHT = 190;
@@ -107,23 +107,6 @@ public final class ContainerEnergizingSocket extends Container {
     @SuppressWarnings("unchecked")
     private List<Slot> slotList() {
         return (List<Slot>) (List<?>) inventorySlots;
-    }
-
-    /** The number keys of 1.7.10 put a whole stack into an empty slot, whatever the limit of the slot is. */
-    @Override
-    public ItemStack slotClick(int slotId, int button, int mode, EntityPlayer player) {
-        if (mode == 2 && slotId >= 0 && slotId < MACHINE_SLOTS && button >= 0 && button < 9) {
-            Slot slot = (Slot) inventorySlots.get(slotId);
-            ItemStack held = player.inventory.mainInventory[button];
-            if (held != null && held.stackSize > 1 && !slot.getHasStack()) {
-                if (slot.isItemValid(held)) {
-                    slot.putStack(held.splitStack(1));
-                    player.inventory.markDirty();
-                }
-                return null;
-            }
-        }
-        return super.slotClick(slotId, button, mode, player);
     }
 
     @Override
