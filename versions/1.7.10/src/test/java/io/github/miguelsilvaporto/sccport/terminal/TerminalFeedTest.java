@@ -291,12 +291,14 @@ class TerminalFeedTest {
         TerminalFeed.Part part = feed.next(Long.MAX_VALUE, false);
         assertNotNull(part);
         assertTrue(part.loading());
-        Set<ItemKey> received = new HashSet<ItemKey>(part.encoded()
-            .getIncluded()
-            .keySet());
-        List<ItemKey> sent = new ArrayList<ItemKey>(part.encoded()
-            .getIncluded()
-            .keySet());
+        Set<ItemKey> received = new HashSet<ItemKey>(
+            part.encoded()
+                .getIncluded()
+                .keySet());
+        List<ItemKey> sent = new ArrayList<ItemKey>(
+            part.encoded()
+                .getIncluded()
+                .keySet());
         assertTrue(sent.size() > 0);
         long version = 1L;
         long tick = 0L;
@@ -305,8 +307,11 @@ class TerminalFeedTest {
             tick++;
             version++;
             ItemKey changed = sent.get((int) (tick % sent.size()));
-            stock.put(changed, Long.valueOf(stock.get(changed)
-                .longValue() + 1L));
+            stock.put(
+                changed,
+                Long.valueOf(
+                    stock.get(changed)
+                        .longValue() + 1L));
             log.look(stock, version, tick);
             feed.follow(log);
             part = feed.next(Long.MAX_VALUE, false);
@@ -314,12 +319,14 @@ class TerminalFeedTest {
             parts++;
             assertTrue(parts < 100, "the loading list did not end");
             assertTrue(part.loading(), "part " + parts + " was marked as a real change");
-            received.addAll(part.encoded()
-                .getIncluded()
-                .keySet());
-            sent.addAll(part.encoded()
-                .getIncluded()
-                .keySet());
+            received.addAll(
+                part.encoded()
+                    .getIncluded()
+                    .keySet());
+            sent.addAll(
+                part.encoded()
+                    .getIncluded()
+                    .keySet());
         }
         assertTrue(parts > 1, "the test needs a loading list of several parts, was " + parts);
     }

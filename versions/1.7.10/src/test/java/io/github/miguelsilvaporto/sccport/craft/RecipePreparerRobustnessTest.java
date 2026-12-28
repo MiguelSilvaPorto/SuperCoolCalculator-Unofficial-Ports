@@ -174,7 +174,13 @@ class RecipePreparerRobustnessTest {
             }
         });
         cache.prepare();
-        RecipePreparer preparer = new RecipePreparer(input, new File(tempDir, "settle-cache.cache"), names, null, 2, 10);
+        RecipePreparer preparer = new RecipePreparer(
+            input,
+            new File(tempDir, "settle-cache.cache"),
+            names,
+            null,
+            2,
+            10);
         preparer.start();
         // The list object, its size and its last recipe stay the same; only a middle recipe changes.
         input.recipes.set(1, new ShapedRecipes(1, 1, new ItemStack[] { stack(baseMid, 1) }, stack(outNew, 1)));

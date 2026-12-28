@@ -254,9 +254,8 @@ public final class ShiftCraftSession {
                     // way with everything back in its place, and calculate again.
                     group.giveBack(network, playerMain, homeless);
                     CraftingGridLogic.Consume prepared = CraftingGridLogic.prepareConsume(matrix);
-                    if (prepared != null
-                        && CraftingGridLogic
-                            .executeConsume(matrix, prepared, playerMain, network, homeless, listener)) {
+                    if (prepared != null && CraftingGridLogic
+                        .executeConsume(matrix, prepared, playerMain, network, homeless, listener)) {
                         crafts++;
                         CraftingGridLogic.refillMatrix(matrix, state, network);
                         give(given);
