@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.controller.client.ControllerRulesPanel
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerSyncClient;
 import io.github.miguelsilvaporto.sccport.controller.client.ControllerUi;
 import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 import io.github.miguelsilvaporto.sccport.window.TextFit;
@@ -199,6 +200,10 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         int y = place.backgroundTop;
         int w = place.backgroundRight - x;
         int h = place.backgroundBottom - y;
+        // Item pictures lie in front of plain drawing, so the tip has to ignore the depth.
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDisable(GL11.GL_LIGHTING);
         SccGui.rect(x, y, x + w, y + h, 0xF0100010);
         SccGui.rect(x, y, x + w, y + 1, 0x505000FF);
         SccGui.rect(x, y + h - 1, x + w, y + h, 0x5028007F);
@@ -211,6 +216,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 place.top + i * TooltipLayout.LINE_HEIGHT,
                 0xFFFFFFFF);
         }
+        GL11.glPopAttrib();
     }
 
     @Override
@@ -329,13 +335,13 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                     .rect(barX + 1, barY + 1, barX + 1 + fill, barY + barH - 1, online ? SccGui.ACCENT : SccGui.MUTED);
             }
         }
-        String energyText = powerOn
-            ? ControllerText
-                .tr("scc.gui.controller.energy.buffer.short", "%s / %s FE", SccGui.num(stored), SccGui.num(capacity))
-            : ControllerText.tr("scc.gui.controller.off", "no power needed");
-        SccGui.fitted(
+        String numbers = SccGui.num(stored) + " / " + SccGui.num(capacity) + " FE";
+        String brief = TerminalNumbers.shortNumber(stored) + " / " + TerminalNumbers.shortNumber(capacity) + " FE";
+        SccGui.firstFitting(
             fontRendererObj,
-            energyText,
+            powerOn ? new String[] { ControllerText
+                .tr("scc.gui.controller.energy.buffer.short", "%s / %s FE", SccGui.num(stored), SccGui.num(capacity)),
+                numbers, brief } : new String[] { ControllerText.tr("scc.gui.controller.off", "no power needed") },
             barX + 3,
             barY + ControllerTabsLayout.ENERGY_TEXT_DY,
             barW - 6,

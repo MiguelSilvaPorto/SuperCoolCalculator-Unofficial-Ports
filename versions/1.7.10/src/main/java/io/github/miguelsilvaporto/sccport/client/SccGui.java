@@ -323,6 +323,16 @@ public final class SccGui extends Gui {
         fittedResult(font, text, x, y, maxWidth, color);
     }
 
+    /**
+     * Draws the first of the texts that fits at the font's own size, the last one cut if none does. For numbers:
+     * a shrunk pixel font loses strokes and 8, 0 and 6 can no longer be told apart.
+     */
+    public static void firstFitting(FontRenderer font, String[] texts, int x, int y, int maxWidth, int color) {
+        if (font != null) {
+            clipped(font, TextFit.firstFitting(texts, maxWidth, widthOf(font)), x, y, maxWidth, color);
+        }
+    }
+
     /** Same as {@link #fitted} and says whether the text had to be cut (show the full text in a tooltip). */
     public static boolean fittedResult(FontRenderer font, String text, int x, int y, int maxWidth, int color) {
         if (font == null) {
