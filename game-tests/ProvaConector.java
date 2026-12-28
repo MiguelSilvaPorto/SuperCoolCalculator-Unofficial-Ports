@@ -160,7 +160,7 @@ public class ProvaCliente {
     static long baldes(Item it) { long n = 0; IInventory a = (IInventory) sw().getTileEntity(X + 1, Y, Z + 1); for (int i = 0; i < 27; i++) if (a.getStackInSlot(i) != null && a.getStackInSlot(i).getItem() == it) n += a.getStackInSlot(i).stackSize; return n; }
     static String estado() { return "agua " + tq(X - 1, Y, Z + 1).mb() + " lava " + tq(X, Y + 1, Z + 1).mb() + " vazios " + baldes(Items.bucket) + " mao " + cursor(sp().inventory.getItemStack()); }
 
-    static void olha(double x, double y, double z, float yaw, float pitch) { s(() -> { sw().setBlock((int) Math.floor(x), (int) Math.floor(y) - 1, (int) Math.floor(z), Blocks.glass); sp().playerNetServerHandler.setPlayerLocation(x, y, z, yaw, pitch); }); c(50, () -> {}); }
+    static void olha(double x, double y, double z, float yaw, float pitch) { s(() -> { sp().capabilities.isFlying = true; sp().sendPlayerAbilities(); sp().playerNetServerHandler.setPlayerLocation(X + x, Y + y, Z + z, yaw, pitch); }); c(50, () -> {}); }
     static void montar() {
         s(() -> { EntityPlayerMP p = sp(); p.addStat(net.minecraft.stats.AchievementList.openInventory, 1); X = (int) Math.floor(p.posX); Z = (int) Math.floor(p.posZ) + 3; sw().setWorldTime(6000); sw().getGameRules().setOrCreateGameRule("doMobSpawning", "false"); for (Object q : new ArrayList<Object>(sw().loadedEntityList)) if (q instanceof net.minecraft.entity.EntityLiving) ((net.minecraft.entity.Entity) q).setDead(); for (int i = 0; i < 36; i++) p.inventory.mainInventory[i] = null;
             for (int a = 0; a <= 8; a++) sw().setBlock(X + a, Y, Z, SccPort.cable, 1, 3);
@@ -168,11 +168,11 @@ public class ProvaCliente {
             sw().setBlock(X + 4, Y + 1, Z, SccPort.storageConnector, 1, 3); bau(X + 4, Y + 2, Z);
             for (int a = 0; a <= 8; a++) sw().setBlock(X + a, Y, Z + 6, SccPort.cable, 1, 3); for (int a = 0; a <= 8; a += 2) bau(X + a, Y, Z + 7);
             p.inventory.mainInventory[0] = new ItemStack(SccPort.storageConnector, 16); p.inventory.currentItem = 0; p.inventoryContainer.detectAndSendChanges(); });
-        olha(X + 4.5, Y + 3, Z - 3.5, 0F, 35F); c(10, () -> { diz("conector solto, entre o cabo e o bau"); foto("cn-1"); });
-        olha(X + 6.5, Y + 1, Z - 1.2, 30F, 30F); c(10, () -> foto("cn-2"));
+        olha(4.5, 3, -3.5, 0F, 35F); c(10, () -> { diz("conector solto, entre o cabo e o bau"); foto("cn-1"); });
+        olha(6.5, 1, -1.2, 30F, 30F); c(10, () -> foto("cn-2"));
         for (int a = 0; a <= 8; a += 2) { final int k = a; s(() -> { sp().playerNetServerHandler.setPlayerLocation(X + k + 0.5, Y, Z + 4.2, 0F, 40F); }); c(15, () -> { mc().thePlayer.inventory.currentItem = 0; mc().playerController.onPlayerRightClick(mc().thePlayer, mc().theWorld, mc().thePlayer.getHeldItem(), X + k, Y, Z + 7, 2, net.minecraft.util.Vec3.createVectorHelper(X + k + 0.5, Y + 0.5, Z + 7)); }); }
-        olha(X + 4.5, Y + 3, Z + 2.8, 0F, 35F); c(10, () -> { diz("conector preso no proprio cabo, encostado no bau"); foto("cn-3"); });
-        olha(X + 6.5, Y + 1, Z + 4.8, 30F, 30F); c(10, () -> foto("cn-4"));
+        olha(4.5, 3, 2.8, 0F, 35F); c(10, () -> { diz("conector preso no proprio cabo, encostado no bau"); foto("cn-3"); });
+        olha(6.5, 1, 4.8, 30F, 30F); c(10, () -> foto("cn-4"));
         c(20, () -> {});
     }
     static void lista(String n, boolean vidro, boolean painel) { c(5, () -> { boolean v = false, p = false; StringBuilder b = new StringBuilder(); for (TerminalEntry e : vista()) { Item i = e.getKey().toStack(1).getItem(); if (i == Item.getItemFromBlock(Blocks.glass)) v = true; if (i == Item.getItemFromBlock(Blocks.glass_pane)) p = true; b.append(e.getKey().toStack(1).getDisplayName()).append(' ').append(e.getCount()).append(", "); } diz("lista " + n + ": " + b); ok("vidro na lista, " + n, vidro, v); ok("painel na lista, " + n, painel, p); foto("li-" + n.replace(' ', '-')); }); }
