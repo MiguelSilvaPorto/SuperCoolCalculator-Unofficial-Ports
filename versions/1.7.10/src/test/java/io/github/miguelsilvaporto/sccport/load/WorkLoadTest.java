@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import cpw.mods.fml.relauncher.FMLInjectionData;
 
 /** Budgets, and networks that are slowed down instead of the server. */
 class WorkLoadTest {
@@ -95,6 +98,19 @@ class WorkLoadTest {
 
     @Test
     void settingsAreReadWithinSafeLimits(@TempDir Path folder) throws Exception {
+        // Configuration works out its name relative to the game folder, which a test does not have.
+        Field home = FMLInjectionData.class.getDeclaredField("minecraftHome");
+        home.setAccessible(true);
+        Object before = home.get(null);
+        home.set(null, folder.toFile());
+        try {
+            readSettings(folder);
+        } finally {
+            home.set(null, before);
+        }
+    }
+
+    private static void readSettings(Path folder) throws Exception {
         File file = folder.resolve("limits.cfg")
             .toFile();
         WorkLoad.load(file);

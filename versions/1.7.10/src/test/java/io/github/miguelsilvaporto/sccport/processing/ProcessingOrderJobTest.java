@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.FakeMachine;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -317,6 +318,7 @@ class ProcessingOrderJobTest {
                 turns.done(job, tick, 1L, 1_000_000L);
             }
             most = Math.max(most, now);
+            WorkLoad.tick();
         }
         assertTrue(most <= 2, most + " orders in one tick");
         for (Map.Entry<Long, Integer> look : looks.entrySet()) {

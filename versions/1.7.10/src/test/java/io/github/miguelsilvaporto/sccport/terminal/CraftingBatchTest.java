@@ -754,6 +754,47 @@ class CraftingBatchTest {
     }
 
     @Test
+    void twoPlayersAtOneNetworkShareItsStockExactly() {
+        for (int stock = 0; stock < 120; stock += 7) {
+            Store store = new Store();
+            store.put(one(stick, 1), 2L * stock);
+            store.put(one(board, 1), stock);
+            World2[] players = { new World2(), new World2() };
+            ShiftCraftSession[] sessions = new ShiftCraftSession[2];
+            for (int i = 0; i < 2; i++) {
+                players[i].store = store;
+                players[i].player = new TestInventory(36);
+                players[i].state.setStackAndPattern(0, one(stick, 1));
+                players[i].state.setStackAndPattern(1, one(board, 1));
+                players[i].state.setStackAndPattern(2, one(stick, 1));
+                sessions[i] = CraftingGridLogic.startShiftCraft(
+                    players[i].state,
+                    finder(),
+                    players[i].player,
+                    players[i].homeless,
+                    // Told about each craft, and the other one goes on between two steps.
+                    players[i]);
+            }
+            while (!sessions[0].isDone() || !sessions[1].isDone()) {
+                sessions[0].step(store, System.nanoTime());
+                sessions[1].step(store, System.nanoTime());
+            }
+            assertEquals(stock + 2, sessions[0].craftsDone() + sessions[1].craftsDone());
+            assertEquals(0L, store.total());
+            int pearls = 0;
+            for (World2 player : players) {
+                assertFalse(player.state.hasItems());
+                assertTrue(player.homeless.isEmpty());
+                for (int slot = 0; slot < 36; slot++) {
+                    ItemStack stack = player.player.getStackInSlot(slot);
+                    pearls += stack == null ? 0 : stack.stackSize;
+                }
+            }
+            assertEquals(3 * (stock + 2), pearls);
+        }
+    }
+
+    @Test
     void aCancelledClickKeepsWhatIsDone() {
         World2 world = new World2();
         world.player = new TestInventory(36);
@@ -925,13 +966,13 @@ class CraftingBatchTest {
     }
 
     @Test
-    void onlyTwentyRequestsOfOnePlayerCountInOneTick() {
+    void onlyFortyRequestsOfOnePlayerCountInOneTick() {
         RequestLimit limit = new RequestLimit();
         int allowed = 0;
         for (int i = 0; i < 1000; i++) {
             allowed += limit.allow(5L) ? 1 : 0;
         }
-        assertEquals(20, allowed);
+        assertEquals(40, allowed);
         assertTrue(limit.allow(6L));
     }
 }

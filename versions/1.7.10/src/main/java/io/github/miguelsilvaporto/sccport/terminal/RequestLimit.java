@@ -3,8 +3,8 @@ package io.github.miguelsilvaporto.sccport.terminal;
 /** Lets a limited number of requests through in one tick and drops the others. */
 public final class RequestLimit {
 
-    /** More than a fast hand or a sweep over the slots needs, far less than a macro can send. */
-    public static final int PER_TICK = 20;
+    /** More than a sweep over all slots needs, also when a slow line delivers two ticks at once. */
+    public static final int PER_TICK = 40;
 
     private long tick = Long.MIN_VALUE;
     private int used;
