@@ -371,8 +371,7 @@ class ManyMachinesTest {
         while (!job.isFinished() && rounds++ < 200) {
             tickRound(host, machines, job);
             assertEquals(before, totalItems(host, job, machines));
-            if (job.state() == ProcessingOrderJob.State.RUNNING && job.stock()
-                .count(key(stick)) > 0
+            if (job.state() == ProcessingOrderJob.State.RUNNING && host.storage.count(key(stick)) > 0
                 && (first.runsFinished < 16 || second.runsFinished < 16)
                 && (first.running || second.running || first.inputs.size() > 0 || second.inputs.size() > 0)) {
                 sawPartialTable = true;
