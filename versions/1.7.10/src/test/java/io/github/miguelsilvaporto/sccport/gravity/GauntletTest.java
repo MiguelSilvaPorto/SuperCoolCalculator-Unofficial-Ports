@@ -161,6 +161,18 @@ class GauntletTest {
     }
 
     @Test
+    void aLiftedBlockDropsAsWhenBrokenByHand() {
+        world.setBlock(0, 64, 3, GravityTestWorld.THREE, 2, 3);
+        assertTrue(Gauntlet.liftBlock(player, glove, 0, 64, 3));
+        run(5);
+        guard(false, true);
+        Gauntlet.use(player, glove);
+        run(100);
+        assertEquals(0, world.placed(GravityTestWorld.THREE));
+        assertEquals(3, world.lying(GravityTestWorld.LOOT), "all three drops appear, not one other item");
+    }
+
+    @Test
     void aFullPlaceGivesTheItem() {
         LiftedBlockEntity block = new LiftedBlockEntity(
             world,

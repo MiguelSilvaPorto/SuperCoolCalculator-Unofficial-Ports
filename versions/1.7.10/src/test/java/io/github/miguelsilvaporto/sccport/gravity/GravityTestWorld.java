@@ -26,6 +26,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.profiler.Profiler;
@@ -84,6 +85,7 @@ public final class GravityTestWorld extends World {
     static final Block BEDROCK = block(new Plain(Material.rock, -1.0F, STONE_ITEM), "gravity_test:bedrock");
     static final Block SAND = block(new Sand(), "gravity_test:sand");
     static final Block CHEST = block(new Chest(), "gravity_test:chest");
+    static final Block THREE = block(new Three(), "gravity_test:three");
     static final BlockGravityLift LIFT = new BlockGravityLift();
     static final GravityGauntletItem GAUNTLET = named(new GravityGauntletItem(), "gravity_test:gauntlet");
     static final StarLassoItem LASSO = named(new StarLassoItem(), "gravity_test:lasso");
@@ -99,6 +101,12 @@ public final class GravityTestWorld extends World {
         EntityList.addMapping(Homeless.class, "gravity_test_homeless", 205);
         EntityList.addMapping(LiftedBlockEntity.class, "gravity_test_block", 203);
         EntityList.addMapping(LittleStarEntity.class, "gravity_test_star", 204);
+        register(
+            Item.itemRegistry,
+            Item.class,
+            new ItemBlock(THREE),
+            "gravity_test:three",
+            Block.getIdFromBlock(THREE));
     }
 
     static final class Plain extends Block {
@@ -144,6 +152,20 @@ public final class GravityTestWorld extends World {
         @Override
         public boolean hasTileEntity(int meta) {
             return true;
+        }
+    }
+
+    static final class Three extends Block {
+
+        Three() {
+            super(Material.plants);
+            setHardness(0.5F);
+        }
+
+        @Override
+        public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int meta, int fortune) {
+            return new ArrayList<ItemStack>(
+                Arrays.asList(new ItemStack(LOOT), new ItemStack(LOOT), new ItemStack(LOOT)));
         }
     }
 
@@ -676,10 +698,15 @@ public final class GravityTestWorld extends World {
 
     @SuppressWarnings("unchecked")
     private static synchronized void register(RegistryNamespaced registry, Class<?> type, Object object, String name) {
+        register(registry, type, object, name, IDS.getAndIncrement());
+    }
+
+    private static synchronized void register(RegistryNamespaced registry, Class<?> type, Object object, String name,
+        int id) {
         try {
             ((Map<String, Object>) field(RegistrySimple.class, "registryObjects").get(registry)).put(name, object);
             ((ObjectIntIdentityMap) field(RegistryNamespaced.class, "underlyingIntegerMap").get(registry))
-                .func_148746_a(object, IDS.getAndIncrement());
+                .func_148746_a(object, id);
             ((Map<Object, String>) field(RegistryNamespaced.class, "field_148758_b").get(registry)).put(object, name);
             Object delegate = type.getField("delegate")
                 .get(object);

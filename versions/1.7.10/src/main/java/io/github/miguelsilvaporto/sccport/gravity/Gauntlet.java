@@ -272,14 +272,15 @@ public final class Gauntlet {
     /** What is left of the block when it cannot be placed again; empty means that it must not be lifted. */
     static List<ItemStack> itemForm(World world, int x, int y, int z, Block block, int meta) {
         List<ItemStack> result = new ArrayList<ItemStack>();
-        Item item = Item.getItemFromBlock(block);
-        if (item != null && !(block instanceof BlockSnow)) {
-            result.add(new ItemStack(item, 1, block.damageDropped(meta)));
-            return result;
-        }
         for (ItemStack each : block.getDrops(world, x, y, z, meta, 0)) {
             if (each != null && each.getItem() != null && each.stackSize > 0) {
                 result.add(each);
+            }
+        }
+        if (result.isEmpty() && !(block instanceof BlockSnow)) {
+            Item item = Item.getItemFromBlock(block);
+            if (item != null) {
+                result.add(new ItemStack(item, 1, block.damageDropped(meta)));
             }
         }
         return result;
