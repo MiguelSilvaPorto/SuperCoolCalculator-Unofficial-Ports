@@ -58,6 +58,7 @@ Stricter than the original, so that nothing is lost or doubled:
   open saddlebags are closed in the same moment;
 - the bubble stays full when the creature would end inside a wall, when a hostile one would vanish because of "peaceful", or when
   another mod forbids it;
+- a wall in front of a carried thing stops it, and so does an unloaded chunk;
 - a landing block asks the protection mods for the exact place, also after its thrower has left;
 - a boss is everything with a boss bar, also from other mods.
 
