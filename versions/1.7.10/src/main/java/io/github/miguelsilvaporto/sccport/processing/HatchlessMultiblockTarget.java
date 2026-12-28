@@ -1267,7 +1267,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
     }
 
     public Object controllerTile() {
-        return currentHost();
+        return hostTile();
     }
 
     public boolean formed() {
@@ -1276,7 +1276,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
 
     @Override
     public String structureBlockName() {
-        Object current = currentHost();
+        Object current = hostTile();
         if (current instanceof TileEntity) {
             TileEntity tile = (TileEntity) current;
             if (tile.getWorldObj() != null) {
@@ -1321,7 +1321,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
     @Override
     public List<StructureLine> structureLines() {
         List<StructureLine> result = new ArrayList<StructureLine>();
-        Object current = currentHost();
+        Object current = hostTile();
         if (!(current instanceof TileEntity)) {
             return result;
         }

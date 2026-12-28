@@ -35,6 +35,8 @@ import net.minecraft.world.chunk.IChunkProvider;
 
 import org.junit.jupiter.api.Test;
 
+import gregtech.test.FakeHatchless.FakeBaseMetaTileEntity;
+import gregtech.test.FakeHatchless.FakeMTECokeOvenMeta;
 import gregtech.test.FakeMultiTile;
 import gregtech.test.FakeMultiTile.FakeBus;
 import gregtech.test.FakeMultiTile.FakeHatch;
@@ -223,6 +225,26 @@ class MultiblockStructureAndInfoTest {
         assertTrue(
             MachineTargets.wrap(orphanTile, "orphan-hint", "gregtech:gt.blockmachines") instanceof GregTechMultiTarget,
             "orphan hatch is not treated as a chest");
+    }
+
+    @Test
+    void hatchlessInfoUsesTheWorldTileForAPlainMetaObject() {
+        FakeMTECokeOvenMeta meta = new FakeMTECokeOvenMeta();
+        FakeBaseMetaTileEntity tile = new FakeBaseMetaTileEntity(meta);
+        MapWorld world = MapWorld.create();
+        world.put(3, 6, 5, TEST_BLOCK, tile);
+        HatchlessMultiblockTarget target = HatchlessMultiblockTarget.wrap(tile, "real-coke-oven");
+        assertNotNull(target);
+        assertEquals(TEST_BLOCK_NAME, target.structureBlockName());
+        List<StructuredTarget.StructureLine> lines = target.structureLines();
+        assertEquals(1, lines.size());
+        assertEquals(MultiblockStructure.Role.CONTROLLER, lines.get(0).role);
+        assertEquals(1, lines.get(0).number);
+        assertEquals(3, lines.get(0).x);
+        assertEquals(6, lines.get(0).y);
+        assertEquals(5, lines.get(0).z);
+        assertTrue(lines.get(0).usable);
+        assertEquals("scc_processing.structure.formed", target.structureStateKey());
     }
 
     @Test
