@@ -49,7 +49,8 @@ final class VaultSavedChunks {
         return lowest;
     }
 
-    private static List<Long> savedVersions(File directory, String place, String id) {
+    /** All versions of {@code id} the saved chunk of a place refers to; null when it cannot be read. */
+    static List<Long> savedVersions(File directory, String place, String id) {
         String[] parts = place.split(",", 5);
         if (parts.length != 5) {
             return null;

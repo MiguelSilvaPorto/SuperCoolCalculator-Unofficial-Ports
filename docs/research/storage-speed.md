@@ -31,68 +31,69 @@ Three places were considered:
 | `WorldSavedData` | Lives in the world directory, has a save hook, easy to look up | All vaults share one file and one rewrite: a damaged file loses every vault, and saving one vault rewrites all of them. There is no per-vault last-good copy. |
 | Per-world file per vault | One file per vault under `<world>/scc_vault/<id>.dat`; only the changed vault is written; a damaged file affects only that vault; one last-good backup per vault | Needs a safe write order, a claim table so copies cannot share a file, and a decision for a crash between the file save and the chunk save. Those are handled below. |
 
-The per-vault file was chosen for large item vaults. Small vaults stay inline in the chunk NBT,
-so ordinary storage has no extra file cost. A store moves to its own file when it has more than
-512 kinds or its wrapped compressed tag exceeds 60 KiB. The decision is made on write; the chunk
-keeps only a reference (`storeId` and `storeVersion`) once the file exists.
+The per-vault file was chosen for large item vaults. Small vaults stay in the chunk, so ordinary storage has no
+extra file. A store moves to its own file when it has more than 512 kinds, when its compressed tag is larger than
+8 KiB, or when all vaults of the chunk together would hold more than 256 KiB in it. The chunk then keeps only a
+reference, `storeId` and `storeVersion`. (The first limit was 60 KiB per vault: 18 such vaults in one chunk pass
+1 MB, and the game then does not save the chunk at all and says nothing.)
 
-### File layout and safe write
+### Files that never change
 
 ```
-<world>/scc_vault/<uuid>.dat       newest complete copy
-<world>/scc_vault/<uuid>.dat.bak   previous complete copy (last good)
-<world>/scc_vault/<uuid>.dat.tmp   temporary file while writing (never read)
+<world>/scc_vault/<id>.<version>.dat    one complete version, never changed again
+<world>/scc_vault/<id>.<version>.keep   somebody else than the chunk of the vault refers to this version
+<world>/scc_vault/<id>.<version>.tmp    being written, never read
+<world>/scc_vault/old/                  put away by the clean-up, still found when asked for
 ```
 
-The root NBT contains `format` (1), `id`, `version` (the vault's content version) and `store`.
-Writing an external store does:
+A file starts with an uncompressed header (owner, id, version); the contents follow as compressed NBT with the check
+sum of gzip. A save writes `.tmp`, flushes it to the disk and renames it. An unchanged vault writes nothing. The
+first design kept one main file and one backup and moved them around. Two saves without a saved chunk then left no
+file with the contents the chunk meant, and an item and a placed block shared one file. With versions that never
+change, whatever the disk refers to after a crash is there as it was.
 
-1. Serialize the new store to memory and compress it.
-2. Write and flush `*.dat.tmp`, calling `FileDescriptor.sync()` when the file system supports it.
-3. If a non-empty main file exists, move it to `*.dat.bak` (replacing the older backup).
-4. Atomically move `*.dat.tmp` to `*.dat`, falling back to a replace move where atomic move is not
-   supported.
-5. Mark the in-memory store version as saved.
+Rules:
 
-The file is written **only** when `contentVersion()` differs from the saved version. An unchanged
-vault costs no I/O on autosave and does not create a new backup. The old single-file drop item
-format still works: a vault dropped before this change splits its compressed store into parts of
-at most 28,000 compressed bytes, so it still fits a 1.7.10 item packet. A dropped large vault now
-becomes one reference item (`storeId`, `storeUsed`, optional `storeDamaged`), not hundreds of parts.
+- **Loading** takes exactly the version asked for. Only when that file is gone or broken it takes the nearest older
+  one, then the nearest newer one, writes an error into the log and tells the operators. A file held by another
+  program is asked again after a few seconds. When there is nothing to load, the vault refuses all work, keeps the
+  reference and changes nothing.
+- **Without a world** (the game reads a tile entity before it gives it a world) the reference is only remembered and
+  written back; the file is looked for in `validate()`.
+- **An id belongs to one place**, a position in a dimension, written into its files. A placed item, a copied area or
+  a carried block reads the contents and takes a new id with its next save. So two vaults never write under one id,
+  whether they are loaded together or not. The version number is never used twice.
+- **Old versions** are deleted during play only when the region file itself refers to a newer one (a queued chunk may
+  still get lost). Two versions behind that one stay. A version with a `.keep` always stays: it was given to a dropped
+  item, or to anybody who called `writeToNBT` without saving a chunk.
+- **A write that fails** is tried three times. Then the contents go into the chunk after all, up to 640 KiB for all
+  vaults of the chunk. Beyond that they wait in memory and are tried again, at first after 5 seconds and at most
+  after 5 minutes, and once more when the server stops. The operators get a message at most every 10 minutes.
+- **Breaking** makes sure that a file can be made and hands a snapshot of the contents to another thread; the item
+  carries the reference. If no file can be made, the contents are split over several items as before. Until the file
+  is complete its contents are read from memory. Saving a chunk and picking up a vault item wait for the thread.
+- **Clean-up** (`VaultContentCleaner`): after a start one file per second is looked at. It goes to `scc_vault/old`
+  when it is at least 30 days old, no vault loaded since the start has its id, the saved chunk of its place does not
+  refer to it, and no item can: an item counts as gone 30 days after it was placed. When any of this cannot be told,
+  the file stays, so the file of an item that burned stays for ever. `/scc status` shows the numbers.
 
-### Crash between the two saves
+### What a player loses at worst in a crash
 
-`storeVersion` is written into the chunk tag as well as into the file. On load the chunk's
-version tells the vault which save commit the world actually reached:
+The same as with a chest: what was changed since the chunk and the player were last saved (the game saves every 45
+seconds). If only one of the two was saved, items that moved between them are missing or there twice, as with a
+chest. Nothing older is lost, and no vault is locked. `VaultFileRandomTest` checks this with 500 random games.
 
-| Crash point | Files on disk | Chunk on disk | What load does |
-| --- | --- | --- | --- |
-| While writing `.tmp` | Main and backup untouched; `.tmp` partial | Old version (or inline store) | Ignores `.tmp`; loads main (old good), or inline store if it was a migration. |
-| After moving main to `.bak`, before moving `.tmp` to main | Main missing, backup old good, `.tmp` complete or partial | Old version | Loads the backup (old good), copies it back to main, ignores `.tmp`. The uncommitted new save is lost, exactly like a chest whose chunk did not save. |
-| After moving `.tmp` to main, before the chunk is committed | Main new, backup old | Old `storeVersion` | Main is newer than the chunk references; loads the backup matching the old version and puts the backup back at main. The uncommitted newer file is rolled back just like an uncommitted chest save, which prevents items moved between the old chest and the newer vault from existing in both. |
-| After the chunk is committed | Main new, backup old | New `storeVersion` | Loads main; backup stays as the last-good copy for the next save. |
-| First migration from an inline chunk store | External file written, chunk still inline until its save | Inline store | Until the chunk saves, the inline store is still the authoritative copy. A crash leaves that old chunk intact and the external file is an unreferenced orphan; the next load migrates again without loss. Once the chunk carries the reference, the store is external. |
-| Main cut off or unreadable, backup good | Damaged main, good backup | Matching or older | Loads the backup and repairs main; logs the recovery. |
-| Both copies damaged | Damaged main/backup | Any | The tile reports `damaged()` / `storeDamaged()`, `itemStore().isDamaged()`, refuses every insert/extract (returns zero), and saves only the damaged marker. Neither file is deleted or overwritten and no exception escapes. |
+It can be worse in these cases:
 
-`FileDescriptor.sync()` is best effort and directories are not fsynced (Java/Windows do not expose
-that portably). On a file system that ignores fsync the last few milliseconds of a save can still
-be lost on power loss, the same limit Minecraft's own region files have.
+| Case | What happens |
+| --- | --- |
+| The folder cannot be written, the vaults of one chunk hold more than 640 KiB, and the server crashes before it works again | The vault goes back to its last written version; the operators were told before. |
+| The server crashes in the fraction of a second in which the file of a vault just broken is written, and the item reached a saved player without being picked up from the ground | The item gets the nearest older version, or stays locked if there is none. |
+| A version on the disk is damaged from outside | The nearest version, with a message. |
+| The disk ignores the flush and the power fails | The last seconds, as with the region files of the game. |
 
-### One owner per content id (no shared vaults)
-
-`VaultContentClaims` keeps a weak map from world to content id → live tile. A copied chunk tag,
-world edit, creative pick-block or backup item can create a second tile pointing at the same id:
-
-- the first live owner keeps the id;
-- a second live owner at any position gets a fresh UUID and a copy of the valid store file;
-- `invalidate()` and `onChunkUnload()` release the claim, so a broken and placed vault (and a tier
-  upgrade) follows the same id;
-- a damaged reference stays damaged and is never overwritten by the second owner's copy.
-
-Creative pick-block calls `flushForDrop()` first and returns a reference item without emptying the
-original vault. Placing the copy while the original is alive therefore clones the file; breaking
-the original releases the claim so placing it follows the original id.
+A chunk save writes the file of a changed vault on the server thread, because the chunk may not reach the disk first.
+For 50,000 kinds with large NBT this still takes some hundred milliseconds per save in which the vault changed.
 
 ## Keyed storage and operation counts
 
@@ -114,13 +115,13 @@ Every `NetworkView` owns one mutable `LinkedHashMap` wrapped once in
 `Collections.unmodifiableMap`, plus a rising `version`. Every reader (terminal, monitor,
 availability, order trigger, transfer with crafting, requester) receives that same object.
 
-- A keyed source remembers its `contentVersion`. A change recomputes that source and applies only
-  the differences to the shared map; a mutation made through the view is applied directly as a
-  delta.
-- A foreign source is walked in slices of at most 64 slots under a 256-slot and 2 ms wall budget
-  per `list()` call; the cursor advances in turns until the storage has been checked. The first
-  listing builds the snapshot once so callers see the existing network immediately; later
-  refreshes and a mutation through the view use the budgeted walk.
+- A keyed source remembers its `contentVersion`. A mutation made through the view is applied as a delta only when it
+  raised the version by exactly one; otherwise something else changed the storage too, and it is read again.
+- Foreign storages are read in passes, in the order of the connectors, with 256 slots and 2 ms per `list()` call. At
+  the start of every pass each connector is asked again what stands in front of it, so a chest placed later, a chest
+  whose chunk was loaded again and the decision of the filter per slot are never older than one pass. A running pass
+  is always finished; changes meanwhile are seen by the next one. All connectors of a pass share one set of counted
+  slots, so two connectors on one storage never count it twice.
 - `NetworkCache` only drops a view when a network node or connector-relevant block changes. A
   redstone block beside a cable has no tile entity and is not a network site, so a redstone pulse
   keeps the view and its hits/misses counters unchanged (covered by a counted test).
@@ -128,8 +129,9 @@ availability, order trigger, transfer with crafting, requester) receives that sa
 ## Time budgets and turns in machines
 
 - **Item Collector:** sweeps at most 64 entities and 1.5 ms per tick, rotating its cursor; if more
-  entities remain it runs again next tick. When the network accepts nothing it stops asking for
-  the rest of the sweep, so a full network is not asked once per item on the floor.
+  entities remain it runs again next tick. A kind that no storage takes is
+  not asked for again in the same sweep and does not stand in the way of the others; after 16 refused kinds
+  the network counts as full for this sweep.
 - **Interface:** `InterfaceNetwork.inventories(view)` builds the network inventory list once per
   view (cached weakly) instead of rebuilding it on every pipe slot question. Keyed templates run
   through `visitKeys`/`extractKey` without slot scans; non-keyed windows keep the 32-slot window and
@@ -143,7 +145,7 @@ availability, order trigger, transfer with crafting, requester) receives that sa
   of kinds and never calls `getPrototype`.
 - **Breaking Calculator:** work runs under a 10 ms deadline (small batches finish in one tick;
   after 16 blocks a paused/loaded machine carries the rest); blocks left in the operation budget
-  are carried to the next tick (`pendingBlocks()`), while the cached plan and trial storage avoid
+  are carried to the next tick (`pendingBlocks()`), at most one operation and without adding one, while the cached plan and trial storage avoid
   rescanning the network. Trial storage forwards keyed operations so a large keyed network is not
   scanned per block.
 - **Controller and batteries:** controller lists, recount by power factor and upgrade surveys
@@ -194,4 +196,5 @@ kinds=1000 nbt=yes count=0,0016ms extract=0,0160ms insert=0,0137ms hash=0,000065
 
 The 50,000-kind split time is dominated by the deliberately heavy 13-gene NBT benchmark; normal
 items are much smaller. It is linear in the NBT bytes and no longer tries candidate splits, so
-even this worst shape finishes in seconds rather than freezing.
+even this worst shape finishes in seconds rather than freezing. A vault is only split when no file can be written;
+otherwise breaking takes a snapshot and one item, below 50 ms (`breakingFiftyThousandKindsDoesNotStopTheServer`).

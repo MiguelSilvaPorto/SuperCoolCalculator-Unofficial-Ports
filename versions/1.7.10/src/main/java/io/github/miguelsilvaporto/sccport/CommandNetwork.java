@@ -11,6 +11,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
+import net.minecraftforge.common.DimensionManager;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
@@ -19,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.processing.MachineRecipeStats;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkScanner;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 
 /** Debug command: {@code /scc network [x y z]} reports nodes, connectors, truncation and asleep chunks. */
 public class CommandNetwork extends CommandBase {
@@ -206,5 +208,6 @@ public class CommandNetwork extends CommandBase {
                 "scc.cmd.status.assembly",
                 Long.valueOf(totals.assemblyLineRecipes()),
                 Long.valueOf(totals.assemblyLineSupported())));
+        sender.addChatMessage(VaultStorage.status(DimensionManager.getWorld(0)));
     }
 }

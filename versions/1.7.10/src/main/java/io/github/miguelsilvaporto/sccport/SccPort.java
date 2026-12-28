@@ -7,6 +7,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.config.Configuration;
 
@@ -276,6 +277,7 @@ public class SccPort {
 
     @Mod.EventHandler
     public void serverStarted(FMLServerStartedEvent event) {
+        VaultStorage.serverStarted(DimensionManager.getWorld(0));
         OrderServer.serverStarted();
         ProcessingOrders.serverStarted();
         RecipePreparer.serverStarted(recipeCacheFile());

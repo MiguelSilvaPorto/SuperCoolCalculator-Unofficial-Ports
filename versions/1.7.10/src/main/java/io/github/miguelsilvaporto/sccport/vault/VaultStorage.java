@@ -15,6 +15,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -100,10 +102,30 @@ public final class VaultStorage {
     /** On every server tick; looks only whether something waits to be written. */
     public static void tickServer() {
         VaultContentWriter.tick();
+        VaultContentCleaner.tick();
+    }
+
+    /** Looks once for files of vaults that are long gone. */
+    public static void serverStarted(World world) {
+        VaultContentCleaner.start(VaultContentFiles.directory(world));
+    }
+
+    /** The line for operators in {@code /scc status}. */
+    public static IChatComponent status(World world) {
+        long[] files = VaultContentCleaner.count(VaultContentFiles.directory(world));
+        return new ChatComponentTranslation(
+            "scc.vault.status",
+            Long.valueOf(files[0]),
+            Long.valueOf(files[1]),
+            Integer.valueOf(VaultContentWriter.size()),
+            Long.valueOf(VaultContentWriter.failures()),
+            Long.valueOf(files[2]),
+            Long.valueOf(files[3]));
     }
 
     /** The worlds are saved: writes what is left and forgets everything about their folder. */
     public static void serverStopped() {
+        VaultContentCleaner.stop();
         VaultContentWriter.finish();
         VaultContentClaims.clear();
     }
