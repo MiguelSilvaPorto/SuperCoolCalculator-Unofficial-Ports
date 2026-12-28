@@ -8,14 +8,15 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
+
 /** Container of the own-recipe editor: only the player inventory, every recipe field is a ghost. */
-public final class CustomRecipeMenu extends Container {
+public final class CustomRecipeMenu extends SccContainer {
 
     public static final int INV_Y = 124;
     public static final int HOTBAR_Y = 182;

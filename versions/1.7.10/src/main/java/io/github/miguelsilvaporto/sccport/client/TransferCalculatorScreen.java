@@ -336,7 +336,7 @@ public final class TransferCalculatorScreen extends SccContainerScreen<TransferC
     }
 
     private void sendAction(int action, int a, int b, int c, ItemStack stack) {
-        TransferCalculatorNetwork.sendAction(menu.x(), menu.y(), menu.z(), action, a, b, c, stack);
+        TransferCalculatorNetwork.sendAction(menu.x(), menu.y(), menu.z(), action, a, b, c, stack, mc.thePlayer);
     }
 
     private void setPage(int value) {

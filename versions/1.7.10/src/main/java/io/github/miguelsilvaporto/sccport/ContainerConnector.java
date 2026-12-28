@@ -4,12 +4,12 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorStatus;
 
@@ -18,7 +18,7 @@ import io.github.miguelsilvaporto.sccport.storage.ConnectorStatus;
  * are ghost slots drawn and edited by the screen, as in the original. Slot layout adapted from
  * Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), StorageConnectorMenu.java.
  */
-public class ContainerConnector extends Container {
+public class ContainerConnector extends SccContainer {
 
     public static final int INV_Y = 188;
     public static final int HOTBAR_Y = 246;

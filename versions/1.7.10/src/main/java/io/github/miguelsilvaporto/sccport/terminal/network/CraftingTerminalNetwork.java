@@ -1,11 +1,13 @@
 package io.github.miguelsilvaporto.sccport.terminal.network;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
 
 /** Packet channel of the terminal additions (crafting grid actions and transfers). */
@@ -51,13 +53,11 @@ public final class CraftingTerminalNetwork {
         }
     }
 
-    public static void sendTransfer(int x, int y, int z, ItemStack[] targets) {
+    public static void sendTransfer(int x, int y, int z, ItemStack[] targets, EntityPlayer player) {
         if (channel == null) {
             init();
         }
-        if (channel != null) {
-            channel.sendToServer(new CraftingTransferMessage(x, y, z, targets));
-        }
+        NetworkMessageGuard.sendToServer(channel, new CraftingTransferMessage(x, y, z, targets), player);
     }
 
     public static void requestMonitorReport(int x, int y, int z, int side) {

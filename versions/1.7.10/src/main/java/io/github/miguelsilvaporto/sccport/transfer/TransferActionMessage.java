@@ -14,6 +14,7 @@ import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.netty.buffer.ByteBuf;
@@ -25,6 +26,7 @@ import io.netty.buffer.ByteBuf;
  */
 public final class TransferActionMessage implements IMessage {
 
+    private static final int MAX_BYTES = NetworkMessageGuard.MAX_BYTES;
     public static final int CYCLE_MODE = 1;
     public static final int CYCLE_REDSTONE = 2;
     public static final int TOGGLE_BLACKLIST = 3;
@@ -68,6 +70,10 @@ public final class TransferActionMessage implements IMessage {
     @Override
     public void fromBytes(ByteBuf buf) {
         try {
+            if (buf == null || buf.readableBytes() > MAX_BYTES) {
+                valid = false;
+                return;
+            }
             x = buf.readInt();
             y = buf.readInt();
             z = buf.readInt();

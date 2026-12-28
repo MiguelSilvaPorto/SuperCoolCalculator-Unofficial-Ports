@@ -344,3 +344,4 @@ scc.jei.matter=Star matter. A Sky Harvester pulls it out of the sky - put a lens
 scc.nei.harvester=Sky Harvester
 scc.nei.harvester.rate=%s ticks per item
 scc.nei.open_all=Click: show all recipes of this kind
+scc.msg.network.too_large=That request is too large to send (%s bytes; the limit is %s bytes).
