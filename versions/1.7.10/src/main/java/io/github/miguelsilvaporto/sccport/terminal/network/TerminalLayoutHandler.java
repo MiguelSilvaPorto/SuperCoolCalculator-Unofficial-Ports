@@ -7,6 +7,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 
 /** Server side handler of a terminal resize request. */
@@ -28,6 +29,15 @@ public final class TerminalLayoutHandler implements IMessageHandler<TerminalLayo
             }
             if (container.getX() != message.getX() || container.getY() != message.getY()
                 || container.getZ() != message.getZ()) {
+                return null;
+            }
+            if (!SccSecurity.check(
+                player,
+                container.getWorld(),
+                container.getX(),
+                container.getY(),
+                container.getZ(),
+                SccSecurity.Right.TAKE)) {
                 return null;
             }
             container.applyLayoutFromClient(message.getColumns(), message.getRows());

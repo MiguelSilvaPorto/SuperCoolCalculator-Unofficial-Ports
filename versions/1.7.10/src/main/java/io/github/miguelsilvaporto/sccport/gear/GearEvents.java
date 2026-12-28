@@ -295,7 +295,8 @@ public class GearEvents {
             }
             if (!event.drops.isEmpty() && StellarGear.active(stack, GearEffect.NETWORK)
                 && StellarGear.hasEnergy(stack, StellarGear.FE_NETWORK)) {
-                io.github.miguelsilvaporto.sccport.storage.NetworkView view = GearLink.view(player, stack);
+                io.github.miguelsilvaporto.sccport.storage.NetworkView view = GearLink
+                    .view(player, stack, io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.PUT);
                 if (view != null) {
                     int moved = GearNetworkDrops.insertInto(view, event.drops);
                     if (moved > 0) {

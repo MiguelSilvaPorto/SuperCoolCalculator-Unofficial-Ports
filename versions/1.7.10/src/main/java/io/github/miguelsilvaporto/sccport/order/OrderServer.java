@@ -45,6 +45,7 @@ import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -390,7 +391,13 @@ public final class OrderServer {
         }
         ContainerTerminal container = OrderValidation
             .openTerminal(player, message.getX(), message.getY(), message.getZ());
-        if (container == null) {
+        if (container == null || !SccSecurity.check(
+            player,
+            container.getWorld(),
+            container.getX(),
+            container.getY(),
+            container.getZ(),
+            SccSecurity.Right.ORDER)) {
             return;
         }
         ItemStack targetStack = OrderValidation.validTarget(message.getTargetStack());
@@ -550,7 +557,13 @@ public final class OrderServer {
         }
         final ContainerTerminal container = OrderValidation
             .openTerminal(player, message.getX(), message.getY(), message.getZ());
-        if (container == null) {
+        if (container == null || !SccSecurity.check(
+            player,
+            container.getWorld(),
+            container.getX(),
+            container.getY(),
+            container.getZ(),
+            SccSecurity.Right.ORDER)) {
             return;
         }
         final ItemStack targetStack = OrderValidation.validTarget(message.getTargetStack());
@@ -817,6 +830,12 @@ public final class OrderServer {
         ContainerTerminal container = OrderValidation
             .openTerminal(player, message.getX(), message.getY(), message.getZ());
         if (container == null) {
+            return;
+        }
+        SccSecurity.Right right = message.getOperation() == OrderTreeRequestMessage.OP_RULE ? SccSecurity.Right.BUILD
+            : SccSecurity.Right.ORDER;
+        if (!SccSecurity
+            .check(player, container.getWorld(), container.getX(), container.getY(), container.getZ(), right)) {
             return;
         }
         World world = container.getWorld();

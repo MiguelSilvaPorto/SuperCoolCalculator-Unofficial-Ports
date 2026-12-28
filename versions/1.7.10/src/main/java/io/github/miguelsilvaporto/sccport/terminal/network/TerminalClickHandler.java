@@ -9,6 +9,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -73,8 +74,18 @@ public final class TerminalClickHandler implements IMessageHandler<TerminalClick
             if (world == null || world.isRemote) {
                 return null;
             }
-            NetworkView network = NetworkCache.view(world, container.getX(), container.getY(), container.getZ());
             ItemStack cursor = player.inventory.getItemStack();
+            SccSecurity.Right right = null;
+            if (area == TerminalClick.AREA_STORAGE) {
+                right = cursor != null ? SccSecurity.Right.PUT : SccSecurity.Right.TAKE;
+            } else if (message.isShift()) {
+                right = SccSecurity.Right.PUT;
+            }
+            if (right != null
+                && !SccSecurity.check(player, world, container.getX(), container.getY(), container.getZ(), right)) {
+                return null;
+            }
+            NetworkView network = NetworkCache.view(world, container.getX(), container.getY(), container.getZ());
             TerminalClicks.Result outcome = TerminalClicks
                 .applyWithSound(network, container.getPlayerMainInventory(), cursor, click);
             player.inventory.setItemStack(outcome.getCursor());

@@ -87,7 +87,8 @@ public final class PanelItemRenderer implements IItemRenderer {
         if (block instanceof BlockWallTransferCalculator || block instanceof BlockWallProcessingCalculator) {
             return panel(0.2D, 2.0D, 0.95D, 90.0F);
         }
-        if (block instanceof BlockTerminalPanel || block instanceof BlockWallRedstoneEmitter) {
+        if (block instanceof BlockTerminalPanel || block instanceof BlockWallRedstoneEmitter
+            || block instanceof io.github.miguelsilvaporto.sccport.security.BlockSecurityTerminal) {
             return panel(0.2D, 2.0D, 0.95D, 25.0F);
         }
         if (block instanceof BlockMonitor) {

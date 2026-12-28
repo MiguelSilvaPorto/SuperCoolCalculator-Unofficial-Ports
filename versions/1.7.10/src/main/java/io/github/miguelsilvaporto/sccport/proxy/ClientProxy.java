@@ -67,6 +67,8 @@ import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderTreeClientState;
+import io.github.miguelsilvaporto.sccport.security.SecurityView;
+import io.github.miguelsilvaporto.sccport.security.client.GuiSecurityTerminal;
 import io.github.miguelsilvaporto.sccport.settings.client.SettingsTooltipHandler;
 import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.ContainerStarQuarry;
@@ -382,6 +384,17 @@ public class ClientProxy extends CommonProxy {
                 if (gui != null) {
                     gui.handleLayoutMessage(message);
                 }
+            }
+        });
+    }
+
+    @Override
+    public void handleSecurityView(final SecurityView view) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                GuiSecurityTerminal.receive(view);
             }
         });
     }

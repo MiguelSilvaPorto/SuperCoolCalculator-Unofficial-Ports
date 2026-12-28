@@ -10,7 +10,9 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
 
 /** Server side handler for a NEI recipe transfer into the shared crafting grid. */
 public final class CraftingTransferHandler implements IMessageHandler<CraftingTransferMessage, IMessage> {
@@ -30,6 +32,34 @@ public final class CraftingTransferHandler implements IMessageHandler<CraftingTr
                 return null;
             }
             if (!container.canInteractWith(player)) {
+                return null;
+            }
+            if (!SccSecurity.check(
+                player,
+                container.getWorld(),
+                container.getX(),
+                container.getY(),
+                container.getZ(),
+                SccSecurity.Right.TAKE)) {
+                return null;
+            }
+            boolean gridOccupied = false;
+            CraftingGridState state = container.gridState();
+            if (state != null) {
+                for (ItemStack stack : state.snapshotGrid()) {
+                    if (stack != null) {
+                        gridOccupied = true;
+                        break;
+                    }
+                }
+            }
+            if (gridOccupied && !SccSecurity.check(
+                player,
+                container.getWorld(),
+                container.getX(),
+                container.getY(),
+                container.getZ(),
+                SccSecurity.Right.PUT)) {
                 return null;
             }
             List<ItemStack> dropped = container.handleRecipeTransfer(message.getTargets());

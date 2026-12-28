@@ -2,13 +2,16 @@ package io.github.miguelsilvaporto.sccport.block;
 
 import java.util.Arrays;
 
+import net.minecraft.block.Block;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -28,6 +31,10 @@ public class TileEntityCable extends TileEntity {
     private final ConnectorState[] parts = new ConnectorState[6];
     private final TerminalPanelState[] panels = new TerminalPanelState[6];
     private boolean hasMonitorPanel;
+    private String facadeName;
+    private int facadeMeta;
+    private transient Block facadeBlock;
+    private transient boolean facadeResolved;
 
     public TileEntityCable() {}
 
@@ -41,6 +48,55 @@ public class TileEntityCable extends TileEntity {
 
     public void setHasCable(boolean value) {
         hasCable = value;
+    }
+
+    /** The block this cable looks like, or null when it has no facade. */
+    public Block facadeBlock() {
+        if (!facadeResolved) {
+            facadeResolved = true;
+            facadeBlock = facadeName == null ? null : FacadeBlocks.blockFromName(facadeName);
+        }
+        return facadeBlock;
+    }
+
+    public int facadeMeta() {
+        return facadeMeta;
+    }
+
+    public boolean hasFacade() {
+        return facadeBlock() != null;
+    }
+
+    /** Stores the facade look; returns false when the block has no registry name. */
+    public boolean setFacade(Block block, int meta) {
+        String name = block == null ? null : FacadeBlocks.nameOf(block);
+        if (name == null || name.isEmpty()) {
+            return false;
+        }
+        facadeName = name;
+        facadeMeta = Math.max(0, meta);
+        facadeBlock = block;
+        facadeResolved = true;
+        markDirty();
+        return true;
+    }
+
+    public void clearFacade() {
+        facadeName = null;
+        facadeMeta = 0;
+        facadeBlock = null;
+        facadeResolved = true;
+        markDirty();
+    }
+
+    /** Keeps this tile entity when the block only switches between plain and covered cable. */
+    @Override
+    public boolean shouldRefresh(Block oldBlock, Block newBlock, int oldMeta, int newMeta, World world, int x, int y,
+        int z) {
+        if (oldBlock instanceof BlockCable && newBlock instanceof BlockCable) {
+            return false;
+        }
+        return super.shouldRefresh(oldBlock, newBlock, oldMeta, newMeta, world, x, y, z);
     }
 
     public ConnectorState getPart(int side) {
@@ -217,6 +273,10 @@ public class TileEntityCable extends TileEntity {
 
     public void readState(NBTTagCompound tag, boolean includePanelContents) {
         hasCable = tag.getBoolean("Cable");
+        facadeName = tag.hasKey("FacadeBlock", 8) ? tag.getString("FacadeBlock") : null;
+        facadeMeta = tag.getInteger("FacadeMeta");
+        facadeBlock = null;
+        facadeResolved = false;
         Arrays.fill(parts, null);
         Arrays.fill(panels, null);
         NBTTagList panelList = tag.getTagList("Panels", 10);
@@ -263,6 +323,10 @@ public class TileEntityCable extends TileEntity {
 
     public void writeState(NBTTagCompound tag, boolean includePanelContents) {
         tag.setBoolean("Cable", hasCable);
+        if (facadeName != null && !facadeName.isEmpty()) {
+            tag.setString("FacadeBlock", facadeName);
+            tag.setInteger("FacadeMeta", facadeMeta);
+        }
         NBTTagList panelList = new NBTTagList();
         for (int side = 0; side < 6; side++) {
             TerminalPanelState state = panels[side];

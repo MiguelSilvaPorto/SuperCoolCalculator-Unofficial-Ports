@@ -15,6 +15,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.terminal.BlockNetworkAntenna;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalMod;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityNetworkAntenna;
@@ -45,6 +46,10 @@ public final class WirelessAccess {
             return false;
         }
         World antennaWorld = antenna.getWorldObj();
+        if (!SccSecurity
+            .check(player, antennaWorld, antenna.xCoord, antenna.yCoord, antenna.zCoord, SccSecurity.Right.TAKE)) {
+            return false;
+        }
         player.openGui(
             TerminalMod.instance,
             crafting ? TerminalMod.GUI_WIRELESS_CRAFTING_TERMINAL : TerminalMod.GUI_WIRELESS_TERMINAL,

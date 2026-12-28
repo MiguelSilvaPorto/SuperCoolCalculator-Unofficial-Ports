@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.block;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
@@ -18,6 +19,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.GuiHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -122,6 +124,15 @@ public class BlockCable extends SettingsBlockContainer {
 
     @Override
     public void breakBlock(World world, int x, int y, int z, net.minecraft.block.Block block, int metadata) {
+        // A facade swaps the block between plain and covered cable: keep the tile entity and all
+        // parts/panels. The chunk has already written the replacement block at this position.
+        Block replacement = world.getBlock(x, y, z);
+        if (replacement instanceof BlockCable && replacement != block) {
+            if (!world.isRemote) {
+                NetworkCache.invalidate(world);
+            }
+            return;
+        }
         if (!world.isRemote) {
             TileEntityCable cable = cableAt(world, x, y, z);
             if (cable != null) {
@@ -145,6 +156,35 @@ public class BlockCable extends SettingsBlockContainer {
         }
     }
 
+    /** Swaps the plain cable block and the opaque covered variant, keeping the tile entity. */
+    public static boolean applyCovered(World world, int x, int y, int z, boolean covered) {
+        if (world == null || world.isRemote) {
+            return false;
+        }
+        Block current = world.getBlock(x, y, z);
+        if (!(current instanceof BlockCable)) {
+            return false;
+        }
+        Block target = covered ? SccPort.cableCovered : SccPort.cable;
+        if (target == null) {
+            return false;
+        }
+        if (current == target) {
+            return true;
+        }
+        int meta = world.getBlockMetadata(x, y, z);
+        if (!world.setBlock(x, y, z, target, meta, 3)) {
+            return false;
+        }
+        TileEntityCable cable = cableAt(world, x, y, z);
+        if (cable != null) {
+            cable.markPartChanged();
+        }
+        NetworkCache.invalidate(world);
+        world.notifyBlocksOfNeighborChange(x, y, z, target);
+        return true;
+    }
+
     @Override
     public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
@@ -162,6 +202,9 @@ public class BlockCable extends SettingsBlockContainer {
                 if (panel != null) {
                     drops.add(panelItem(panel));
                 }
+            }
+            if (cable.hasFacade()) {
+                drops.add(FacadeItem.of(cable.facadeBlock(), cable.facadeMeta()));
             }
         }
         return drops;
@@ -184,6 +227,9 @@ public class BlockCable extends SettingsBlockContainer {
                 break;
             case TerminalPanelState.KIND_CALCULATOR_MONITOR:
                 stack = new ItemStack(TerminalMod.calculatorMonitor, 1, 0);
+                break;
+            case TerminalPanelState.KIND_SECURITY:
+                stack = new ItemStack(SccPort.securityTerminal, 1, 0);
                 break;
             default:
                 stack = new ItemStack(TerminalMod.wallTerminal, 1, 0);
@@ -245,7 +291,9 @@ public class BlockCable extends SettingsBlockContainer {
                 player.openGui(SccPort.instance, GuiHandler.BASE + part, world, x, y, z);
             } else if (cable.getPanel(part) != null) {
                 TerminalPanelState panel = cable.getPanel(part);
-                if (panel.storageMonitor()) {
+                if (panel.security()) {
+                    player.openGui(SccPort.instance, SccPort.GUI_SECURITY_BASE + part, world, x, y, z);
+                } else if (panel.storageMonitor()) {
                     MonitorActions.useStorage(world, player, x, y, z, part, MonitorKind.STORAGE);
                 } else if (panel.calculatorMonitor()) {
                     MonitorActions.useCalculator(world, player, x, y, z, part);
@@ -382,6 +430,7 @@ public class BlockCable extends SettingsBlockContainer {
                         .drainAndForgetPatterns();
                 }
                 if (!cable.hasCable() && cable.partCount() == 0) {
+                    dropOrphanFacade(world, x, y, z, cable, drop);
                     world.setBlockToAir(x, y, z);
                 } else {
                     cable.markPartChanged();
@@ -400,6 +449,7 @@ public class BlockCable extends SettingsBlockContainer {
                     dropStack(world, x, y, z, ItemStorageConnector.createStack(removed));
                 }
                 if (!cable.hasCable() && cable.partCount() == 0) {
+                    dropOrphanFacade(world, x, y, z, cable, drop);
                     world.setBlockToAir(x, y, z);
                 } else {
                     cable.markPartChanged();
@@ -425,6 +475,16 @@ public class BlockCable extends SettingsBlockContainer {
             return true;
         }
         return false;
+    }
+
+    private static void dropOrphanFacade(World world, int x, int y, int z, TileEntityCable cable, boolean drop) {
+        if (cable == null || !cable.hasFacade()) {
+            return;
+        }
+        if (drop) {
+            dropStack(world, x, y, z, FacadeItem.of(cable.facadeBlock(), cable.facadeMeta()));
+        }
+        cable.clearFacade();
     }
 
     private static void dropStack(World world, int x, int y, int z, ItemStack stack) {

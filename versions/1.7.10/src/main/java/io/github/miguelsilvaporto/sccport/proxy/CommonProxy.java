@@ -15,6 +15,7 @@ import io.github.miguelsilvaporto.sccport.order.OrderRecentMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderRecipesMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderResultMessage;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeMessage;
+import io.github.miguelsilvaporto.sccport.security.SecurityView;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.sparks.SparkMessage;
 import io.github.miguelsilvaporto.sccport.sparks.SparkNetwork;
@@ -60,6 +61,9 @@ public class CommonProxy {
     public void handleControllerSync(ControllerSyncMessage message) {}
 
     public void openController(World world, int x, int y, int z) {}
+
+    /** Client side Security Terminal view update; the server proxy ignores packets. */
+    public void handleSecurityView(SecurityView view) {}
 
     public void openStarChart() {}
 

@@ -87,3 +87,24 @@ scc.msg.fluid.notank=No tank in the network takes that.
 scc.msg.fluid.toolittle=Less than one bucket of it in the network.
 scc.msg.fluid.nobucket=This fluid has no bucket.
 scc.msg.fluid.noempty=No empty bucket in the network.
+
+# Security Terminal window (Super Cool Calculator 1.7.3, MIT)
+scc.gui.security.add=Add
+scc.gui.security.add.tip=Add this player with all four rights. Take rights away afterwards by clicking the boxes.
+scc.gui.security.addhint=Player name
+scc.gui.security.claim=Claim network
+scc.gui.security.claim.tip=This network has no owner, so right now everyone may do everything on it. That happens when the controller was placed by a machine rather than by hand. Claiming makes it yours.
+scc.gui.security.empty=Nobody except the owner has rights here. Type a name below to add somebody.
+scc.gui.security.off=Rights are switched off on this server - nothing in this list has any effect yet.
+scc.gui.security.on=Rights are enforced on this server.
+scc.gui.security.owner=Owner: %s
+scc.gui.security.owner.none=nobody
+scc.gui.security.players=Players
+scc.gui.security.refresh=Refresh
+scc.gui.security.refresh.tip=Ask the server for the list again.
+scc.gui.security.remove=Remove %s from this network
+scc.gui.security.right.build=Build: may open and change the blocks of this network.
+scc.gui.security.right.order=Order: may start crafting jobs on this network.
+scc.gui.security.right.put=Put: may put items and fluids into the network's storage.
+scc.gui.security.right.take=Take: may take items and fluids out of the network's storage.
+scc.gui.security.title=Security Terminal

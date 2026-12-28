@@ -17,6 +17,7 @@ public final class TerminalPanelState {
     public static final int KIND_STORAGE_MONITOR = 2;
     public static final int KIND_CRAFTING_MONITOR = 3;
     public static final int KIND_CALCULATOR_MONITOR = 4;
+    public static final int KIND_SECURITY = 5;
 
     private final int kind;
     private final CraftingGridState grid;
@@ -35,7 +36,7 @@ public final class TerminalPanelState {
     }
 
     private static int normalizeKind(int kind) {
-        return kind >= KIND_TERMINAL && kind <= KIND_CALCULATOR_MONITOR ? kind : KIND_TERMINAL;
+        return kind >= KIND_TERMINAL && kind <= KIND_SECURITY ? kind : KIND_TERMINAL;
     }
 
     public int kind() {
@@ -60,6 +61,10 @@ public final class TerminalPanelState {
 
     public boolean calculatorMonitor() {
         return kind == KIND_CALCULATOR_MONITOR;
+    }
+
+    public boolean security() {
+        return kind == KIND_SECURITY;
     }
 
     public MonitorKind monitorKind() {

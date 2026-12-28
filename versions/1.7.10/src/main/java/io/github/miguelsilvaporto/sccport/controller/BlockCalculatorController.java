@@ -4,6 +4,7 @@ import java.util.ArrayList;
 
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -86,10 +87,30 @@ public class BlockCalculatorController extends SettingsBlockContainer {
     }
 
     @Override
+    public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
+        super.onBlockPlacedBy(world, x, y, z, placer, stack);
+        if (world == null || world.isRemote || !(placer instanceof EntityPlayer)) {
+            return;
+        }
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (tile instanceof TileEntityCalculatorController) {
+            EntityPlayer player = (EntityPlayer) placer;
+            String name = player.getGameProfile() == null ? player.getCommandSenderName()
+                : player.getGameProfile()
+                    .getName();
+            ((TileEntityCalculatorController) tile).setOwner(player.getUniqueID(), name);
+        }
+    }
+
+    @Override
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int sideIndex, float hitX,
         float hitY, float hitZ) {
         if (player == null || world == null || NetworkBlocks.placesPart(player)) {
             return false;
+        }
+        if (!world.isRemote && !io.github.miguelsilvaporto.sccport.security.SccSecurity
+            .check(player, world, x, y, z, io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.BUILD)) {
+            return true;
         }
         if (world.isRemote) {
             // the window is client code; naming it here would stop a dedicated server from starting

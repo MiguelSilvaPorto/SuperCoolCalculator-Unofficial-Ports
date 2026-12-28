@@ -547,61 +547,68 @@ All keys exist in both languages; `%s` placeholders match.
 
 ### 5.1 Files and responsibilities
 
-- `facade/FacadeItem.java` — item, NBT block+meta, display name, tooltip, right-click apply
-  (security BUILD check, messages, sound, stack shrink), helper `of`, `blockOf`, `blank`.
-- `facade/FacadeBlocks.java` — coverable block test (`ITileEntityProvider`/`hasTileEntity`,
-  liquid/air/replaceable, cable, full block bounds), `toStack` / `fromStack` helpers,
-  registry name resolution.
-- `facade/FacadeRecipe.java` — `IRecipe`: cross blank/block (4 nuggets + full block → 4
-  facades; empty centre → 4 blank), shapeless blank facade + block → 1 facade of block
+- `facade/FacadeItem.java` — item, NBT `FacadeBlock`/`FacadeMeta`, display name, tooltip,
+  right-click apply (BUILD check, messages, sound, stack shrink), helpers `of`, `stackFor`,
+  `lookOf`, `isBlank`, `blank`.
+- `facade/FacadeBlocks.java` — coverable block test (no cable, no `ITileEntityProvider`/
+  `hasTileEntity`, no liquid/air/replaceable, full block bounds), `lookFromStack`, `nameOf`,
+  `blockFromName`; `FacadeLook` value class.
+- `facade/FacadeRecipe.java` — `IRecipe`: cross blank/block (4 nuggets + full block -> 4
+  facades; empty centre -> 4 blank), shapeless blank facade + block -> 1 facade of block
   (stamped facades are not accepted: the 1.7.3 written rule, avoids losing the old block).
-  Switchable via recipe config key `facade`.
-- `facade/FacadeHost.java` — implemented by `TileEntityCable` (get/set/clear facade block +
-  meta, NBT `FacadeBlock`/`FacadeMeta`, covered flag).
+  Iron nugget is OreDictionary `nuggetIron` with iron-ingot fallback for packs without it.
+  Switchable via recipe config key `facade` (`FacadeRecipes`).
 - `block/BlockCable.java`, `block/TileEntityCable.java`, `block/BlockCableCovered.java` —
-  facade storage, drops (`FacadeItem.of` added), `getPickBlock` (cable/part item as
-  original), swapping to/from `BlockCableCovered` preserving the tile entity, covered
-  collision/selection full cube, light 15, opaque for neighbours; renderer draws facade cube +
-  parts/panels on top with rim (lift 0.03125, shrink 0.009375); xray while holding wrench.
-- `client/FacadeItemRenderer.java` — `IItemRenderer` frame + stamped cube.
-- `parts/PartWrenchLogic.java` — shift-click removes facade first (checkBreak, sound, message,
-  item goes to inventory through `WrenchDrops`/direct list).
-- `security/SccSecurity.java` — `Right` enum, parse/show, may/mayId/mayManage/check/
-  checkBreak/mayJoin/inReach, controller lookup via `NetworkCache`/`NetworkView`, owner/rights
-  helpers; all decisions are pure enough to unit test with fake worlds/controllers where
-  possible and with real tile entities in bootstrap tests.
+  facade storage (NBT `FacadeBlock`/`FacadeMeta`, cached resolved block), drops include the
+  facade item, `getPickBlock` returns cable/part item, swapping to/from `BlockCableCovered`
+  preserves the tile entity via `shouldRefresh` and the shared cable base class; covered
+  variant has full collision/selection box, light opacity 15, opaque/normal cube flags;
+  `CableRenderer` draws the facade cube (block icons + `colorMultiplier`) and lifts/shrinks
+  connectors and panels so they stay visible; holding the wrench shows the cable x-ray.
+- `parts/PartWrenchLogic.java` — wrench turn checks BUILD; shift-click checks `checkBreak`
+  and removes a facade first (message, sound, facade item to inventory, parts/panels stay).
+- `security/SccSecurity.java` — `Right` enum, parse/show, `may`/`mayId`/`mayManage`/`check`/
+  `checkNear`/`checkBreak`/`mayJoin`/`inReach`, controller lookup via `NetworkCache`/
+  `NetworkView`; `Trusted` value class. `inReach` uses block coordinates and loaded chunk
+  distance <= 144.
 - `controller/TileEntityCalculatorController.java` — owner, ownerName, rights/names maps,
-  `trust/untrust/trusts/trusted/effectiveRights/rightsOf/trustList`, NBT save/load,
-  `captureSettings`/`applySettings` untouched for owner/rights (never copied to item or
-  paste), viewer sync drops players who lost BUILD.
+  `trust`/`untrust`/`trusts`/`trusted`/`effectiveRights`/`rightsOf`/`trustList` (owner is
+  protected from trust rows), NBT save/load, `captureSettings`/`applySettings` exclude
+  owner/rights (never copied to item or paste), viewer sync drops players who lost BUILD.
 - `controller/BlockCalculatorController.java` — `onBlockPlacedBy` sets owner; `onBlockActivated`
-  enforces BUILD (security check) before opening; break protection via `BlockEvent.BreakEvent`.
+  enforces BUILD before opening; break protection via `BlockEvent.BreakEvent`.
 - `controller/ControllerConfig.java`, `ControllerCommandLogic.java` — `security` setting
-  (default false) and command list/suggestions/help.
+  (default false) and command list/suggestions/help; settings persistence.
 - `security/BlockSecurityTerminal.java`, `security/TileEntitySecurityTerminal.java`,
   `security/ItemSecurityTerminal.java`, `security/ContainerSecurity.java`,
-  `security/SecurityGuiHandler` (in `GuiHandler`), `security/SecurityNetwork.java`,
+  `security/SecurityView.java`, `security/SecurityNetwork.java`,
   `security/SecurityActionMessage.java`, `security/SecurityViewMessage.java`,
-  `security/SecurityEntry.java`, `security/SecurityView.java` — block/panel, textures,
-  GUI, packets, server handlers.
-- `terminal/TerminalPanelState.java` — new kind `KIND_SECURITY = 5`, `security()` helper,
-  serialization.
-- `terminal/BlockSecurityTerminal` standalone rendering via extended
-  `TerminalPanelRenderer` (`PanelModel` interface) and `PanelItemRenderer` hook.
-- `security/client/GuiSecurityTerminal.java` — the 248×202 window described in §3.4.
+  `security/SecurityServer.java`, `security/SecurityRecipes.java`,
+  `security/client/GuiSecurityTerminal.java` — block/panel, textures, GUI, packets and server
+  handlers. The GUI uses own channel `scc_security`, only mutates through validated actions,
+  requires an open matching `ContainerSecurity`, reach and controller; team controls/keys
+  omitted because 1.7.10/GTNH has no FTB Teams.
+- `terminal/TerminalPanelState.java` — `KIND_SECURITY = 5`, `security()` helper, serialization;
+  `terminal/PanelModel.java` (panel facing/icons/side mapping) lets `BlockSecurityTerminal`
+  share `TerminalPanelRenderer` and `PanelItemRenderer`; `GuiHandler` maps
+  `GUI_SECURITY` (14) and `GUI_SECURITY_BASE + side` (15..20), clear of `Sky` GUI ids 12/13.
 - Enforcement hooks: see §5.2.
-- `CommandNetwork.java` / `SccHelp.java` — `/scc trust|untrust|rights`, help topics, settings.
+- `CommandNetwork.java` / `SccHelp.java` — `/scc trust|untrust|rights`, help topics and
+  owner/operator rules; tab completion for online players.
 - `SccPort.java`, `GuiHandler.java`, `NetworkBlocks.java`, `SccTab.java`, `BlockIcons.java`,
-  `NetworkEvents.java`, `ItemWrench` path, `TerminalPanelRenderer`, `CableRenderer`,
-  `PanelItemRenderer` — registration and shared wiring.
-- Recipes: Security Terminal shaped recipe added to `SccRecipes` (`security_terminal`);
-  facade custom recipe added with config key `facade`; NEI page data added (facade recipes
-  page); `NeiRecipePagesTest` extended for the new page and tab items.
-- Lang: new keys in `scc_unofficial/lang/en_US.lang` and `pt_BR.lang` for tile/items/tips/
-  messages/settings/help and in `scc_terminals/lang` for GUI; guide chapter texts where the
-  manual describes facade/security. No team keys (no teams in 1.7.10/GTNH).
-- License: `licenses/SuperCoolCalculator-1.7.3-LICENSE.txt` lists every file that took over
-  code/textures from 1.7.3.
+  `NetworkEvents.java`, `PartsGuiHandler.java`, `TerminalGuiHandler.java`, `CableRenderer`,
+  `TerminalPanelRenderer`, `PanelItemRenderer` — registration and shared wiring.
+- Recipes: Security Terminal shaped recipe (`SecurityRecipes`, key `security_terminal`:
+  IRI/GDG/III with iron/redstone/gold/storage terminal); facade custom recipe added with
+  config key `facade`.
+- NEI pages: `nei/NeiPage` and `nei/NeiRecipePages` add `Kind.FACADE` pages (blank cross +
+  cross/stamp pages for stone, planks, glass and stonebrick, with `scc.jei.facade` text) and
+  `client/nei/NeiRecipeAdapter` renders them; no CraftingManager or NEI types in page data.
+- Lang: new keys in `scc_unofficial/lang/en_US.lang` and `pt_BR.lang` for tile/item/tips/
+  messages/rights/settings/help/NEI and in `scc_terminals/lang` for the Security Terminal
+  GUI. No unused team keys.
+- License: `licenses/SuperCoolCalculator-1.7.3-LICENSE.txt` lists copied textures, adapted
+  Java files and texts for this task.
 
 ### 5.2 Server checks in the port (every window and packet that exists)
 
@@ -613,77 +620,90 @@ operating the menu/block they opened (existing checks) and then calls `SccSecuri
 | `GuiHandler` storage terminal | TAKE |
 | `GuiHandler` connector part/standalone | BUILD |
 | `GuiHandler` transfer calculator, processing calculator | BUILD |
-| `GuiHandler` star anvil, star forge, sky harvester, star quarry | BUILD (when in a network; outside a network the check passes as before) |
-| `GuiHandler` security terminal/panel | `mayManage` (owner or OP) + reach ≤ 12; no controller/not owner messages |
+| `GuiHandler` star anvil, star forge, sky harvester, star quarry | BUILD (`checkNear` for anvil/forge, so only a touching network is checked; outside a network the check passes as before) |
+| `GuiHandler` security terminal/panel | `mayManage` (owner or OP) + reach <= 12; no controller/not owner messages |
+| `PartsGuiHandler` interface, requester, emitter, collector, constructor, destructor | BUILD |
 | `TerminalGuiHandler` crafting terminal, wall terminal panels (standalone and on cable), calculator monitor | TAKE |
 | `TerminalGuiHandler` wireless terminal/crafting terminal | TAKE on the resolved antenna network |
-| `TerminalClickHandler` | PUT when inserting cursor/storage or shift-click player→storage, TAKE when extracting/shift storage→player; local player-slot moves need no network right |
-| `TerminalFluidClickHandler` | PUT when pouring into network, TAKE when taking from network |
-| `CraftingActionHandler`, `CraftingTransferHandler`, `CraftingGridRequestHandler` | TAKE when taking result/grid items from network, PUT when returning grid/items to network; grid request requires the container's right (TAKE or PUT if the player has one) |
-| `TerminalResyncHandler`, `TerminalLayoutHandler` | container right (TAKE) |
-| `Order*RequestHandler` / `OrderServer` | ORDER for plan/order/tree/recipes/fix/rules/recent/available actions on a terminal/network |
-| `ModNetwork` `ConnectorActionMessage` | BUILD |
+| `TerminalClickHandler` | PUT when inserting cursor into storage or shift-clicking player->storage; TAKE when extracting; local player-slot moves need no network right |
+| `TerminalFluidClickHandler` | PUT for carried container store/empty; TAKE for row fill/extract; other carried clicks classified by fluid/button |
+| `CraftingActionHandler`, `CraftingTransferHandler`, `CraftingGridRequestHandler` | TAKE for result/grid/request; PUT for clear and for transfer with occupied grid |
+| `TerminalResyncHandler`, `TerminalLayoutHandler` | TAKE |
+| `Order*RequestHandler` / `OrderServer`, `RecentOrders`, `AvailableServer` | ORDER for plan, order, recipes/tree/fixes, recent and available requests; BUILD for recipe-rule actions (`OP_RULE`) |
+| `ConnectorActionMessage` | BUILD |
 | `ControllerActionMessage` | ORDER for `rule:*` standing rules, BUILD for all other actions; `onBlockActivated` BUILD |
 | `TransferActionMessage` | BUILD |
-| `ProcessingActionMessage` | BUILD for settings/modules/cancel, ORDER for START_RECIPE? (port mapping: BUILD on calculator, ORDER when starting a job via orders if applicable — see code) |
+| `ProcessingActionMessage` | BUILD |
 | `CustomRecipeMessage` | BUILD |
 | `BreakingActionMessage` | BUILD |
 | `DistributorActionMessage` | BUILD |
-| `ForgeActionMessage` | BUILD |
+| `ForgeActionMessage` | BUILD (`checkNear`) |
 | `PartActionMessage` | BUILD on the part block |
 | `SkyActionMessage` | BUILD on the harvester/quarry |
 | `MonitorReportRequestHandler` | TAKE on the monitor |
-| `MonitorEvents` left-click monitor + `MonitorActions` useStorage/useCalculator/useCrafting | TAKE (hand-out/take), PUT for storing into network |
-| `Tools` scanner refresh | TAKE on the scanned network; pocket/brush packets touch only the player's own items (no network right) |
-| `Gear` packets | only the player's own gear (no network right) |
-| Block right-click: terminal/crafting terminal/wall panel/monitor/cable panel | TAKE for terminal-style panels, BUILD for connectors/parts/cable body; security terminal own mayManage |
-| Block right-click: controller, connector, parts, transfer/processing/breaking/sky/quarry/distributor/forge blocks | BUILD (or their internal right for actions) |
-| Block break (`BlockEvent.BreakEvent`) | `checkBreak`: BUILD, controller owner/OP |
-| Block place of SCC block next to a network (`PlayerInteractEvent`/`onBlockPlacedBy`) | `mayJoin` BUILD on every other controller |
+| `MonitorActions` useStorage/useCalculator/leftClickStorage/report/reportCalculator | TAKE (hand-out/take/open) or PUT when storing a held item/container into the network |
+| `MonitorEvents` left-click monitor | TAKE (via `leftClickStorage`) |
+| `Tools` scanner refresh/open | TAKE on the scanned network; pocket/brush packets touch only the player's own items |
+| `Gear` packets | only the player's own gear; `GearLink` linking requires PUT and linked views use TAKE/PUT |
+| Block right-click (`NetworkEvents`) | terminal/crafting terminal/wall panel/monitor/cable panel TAKE; connectors/parts/cable body/controller/connector/transfer/processing/breaking/sky/quarry/distributor/forge blocks BUILD; security terminal/panel skipped here and validated by `SecurityServer.openTerminal` |
+| Block break (`BlockEvent.BreakEvent` + creative left click) | `checkBreak`: BUILD, controller owner/OP |
+| Block place of SCC block next to a network (`BlockEvent.PlaceEvent`) | `mayJoin` BUILD on every other controller; internal cable swaps skipped |
 | Facade apply/remove | BUILD (`check` / `checkBreak`) |
-| Wrench turn/dismantle | BUILD (`checkBreak` for dismantle; wrench turn tied to block interaction check) |
-| `/scc trust/untrust/rights` | owner or OP + controller within 12 blocks |
-| Network scan / storage connector internal transfers | Not a player action; network automation is not restricted (same as 1.7.3; it checks only player-driven access, interface placedBy etc. where present in port) |
+| Wrench turn/dismantle | BUILD (turn and dismantle via `checkBreak`) |
+| `/scc trust/untrust/rights` | owner or OP + controller within 12 blocks; owner cannot be trusted/untrusted away; target must be online for the command |
+| Network scan / storage connector internal transfers | Not a player action; network automation is not restricted (same as 1.7.3) |
 
 Default behaviour without changing anything: `security=false` in config, so all checks pass
 exactly as before this task. A controller without owner is also open (as 1.7.3). OP (level 2)
 and the controller owner always pass all checks and can always manage the Security Terminal;
 the owner cannot be added as a trusted player or have rights removed, and the controller
-cannot be broken by non-owner/non-OP while security is on.
+cannot be broken by non-owner/non-OP while security is on. `PlayerInteractEvent` denial sets
+`useBlock/useItem = DENY` (the 1.7.10 Forge contract) and only the cancel flag when available.
 
 ### 5.3 Tests in the port
 
-- `facade/FacadeTest`: coverable rules (full vanilla block, GT-like casing full block, slab,
-  tile entity, liquid, cable rejected), facade item NBT blank/stamped/meta preserved, recipe
-  matching (blank cross, stamped cross, stamp blank, reject stamped stamp, reject wrong
-  shape), drops include facade, pick block returns cable/part, random breaks/restarts never
-  lose or duplicate the facade item.
-- `facade/FacadeRenderRulesTest`: covered block opaque/light 15/full hitbox, uncovered light 0
-  and custom hitbox, xray only with wrench.
-- `security/SccSecurityTest`: parse/show, rights bits, owner/op bypass, no controller/no owner
-  open, checkBreak controller rule, mayJoin, inReach distance/loaded, trust/untrust/remove
-  rules (owner protected, 256 limit, unknown, add sets bits, set toggles, remove), NBT
-  round-trip, settings default and persistence, owner/rights never copied to item/settings,
-  server-side checks reject forged/invalid actions, viewer sync drops rights-less player,
-  random grant/revoke NBT reload never loses entries or grants access to strangers.
-- Tests for enforcement: terminal take/put/order mapping, connector BUILD, controller action
-  rights, GUI open denials, wrench facade removal, break protection, block placement join
-  check, facades never duplicated when broken or restarted (random Test).
-- `NeiRecipePagesTest`, `TranslationTest`, `SccTabTest`, `ServerSideTest`,
-  `RenamedMethodsTest`, `SubscribedEventsTest`, `LoadingBlocksTest` updated/run.
+- `facade/FacadeTest`: coverable rules (full block accepted; slab, air, liquid, tile metadata
+  and cable rejected), facade NBT blank/stamped/meta/invalid-name round-trip, cable tile
+  facade NBT round-trip, cross and stamp recipe truth table (blank, stamped, metadata, wrong
+  corners/edges, stamped restamp rejected, double facade rejected), covered swap preserving
+  the tile and drops containing the facade once, apply/wrench-remove conservation with parts
+  and panels present, BUILD right security denial/allowance, blank/non-cable messages.
+- `facade` covered flags are also exercised by `block/BlockCableCovered` in the full wrench
+  fixture (`parts/WrenchAllBlocksTest` now includes `BlockCableCovered` and
+  `BlockSecurityTerminal`).
+- `security/SecuritySystemTest`: right bits/parse/show, owner/operator/security-off/no-owner
+  rules, `mayManage`, `mayId`, block-coordinate `inReach` boundary and unloaded chunks,
+  `checkBreak` controller-vs-block rule, `mayJoin`, controller owner/trust protection and
+  NBT round-trip, action/view message wire validation and round-trip, `openTerminal`
+  owner/op/stranger/reach/unloaded/no-controller/standalone/cable-panel cases,
+  forged action position/side/container/out-of-reach rejections, set/remove/unknown add,
+  claim ownership and no stealing, GUI handler window checks, config default/persistence and
+  command logic, Security panel state NBT, `NetworkEvents` TAKE/BUILD right-click violations,
+  controller `watch` BUILD action and unwatch.
+- `nei/NeiRecipePagesTest`: facade page count/ids/slots/NBT results, catalyst and usage lookup,
+  tab order length 223 and coverage for facade/security_terminal, custom `FacadeRecipe`
+  allowance, plus the existing recipe/NEI/translation/bytecode guards.
+- `SccHelpTest`, `TranslationTest`, `SccTabTest`, `ServerSideTest`, `RenamedMethodsTest`,
+  `SubscribedEventsTest`, `LoadingBlocksTest`, `GuiHandlerWindowsTest`, `ChannelNameTest`
+  run with the new content.
 
 ### 5.4 Known differences (honest list)
 
 - Facade works on the cable host (cable + parts + in-cable panels); standalone devices do not
-  take a facade (original allowed on any block with `COVERED`).
+  take a facade (original allowed on any block with `COVERED`). The 1.7.3 tooltip/message
+  texts and the NEI facade text are kept verbatim for parity; the tooltip/message mention
+  network devices that this port does not cover as facade hosts.
 - Custom-shader/TESR-looking block models are not reproduced as facade; icons of arbitrary
   full blocks are drawn on a full cube (GT casings and vanilla blocks look right).
 - No cross-mod facade colour registry; biome tint uses `Block.colorMultiplier` at the cable
   position.
 - No off-hand wrench xray (1.7.10 has no off-hand); main hand only.
 - No FTB Teams / WTHIT / JEI; Security Terminal shows players only; NEI pages are read-only
-  page data.
+  page data. The security window has no team button/team rows and no FTB messages.
 - Message action bar uses chat.
-- Facade item rendering uses `IItemRenderer` with a simple frame + cube, not the exact
-  modern baked model (matches proportions/textures from the 1.7.3 model numbers).
+- Facade item uses its 2D frame icon + the normal item name/tooltip; no custom item renderer.
 - Waterlogging is absent; security terminal/panels are dry blocks.
+- Security Terminal GUI uses own channel `scc_security` and server-pushed view; team keys and
+  `ADD_TEAM`/`SET_TEAM`/`REMOVE_TEAM` actions are not present. Offline trusted names resolve
+  from the server profile cache without blocking HTTP lookups; an uncached name reports
+  "No player called ...".

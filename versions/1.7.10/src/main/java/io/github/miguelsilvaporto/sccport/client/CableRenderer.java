@@ -86,6 +86,11 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
     private void renderCableWorld(IBlockAccess world, int x, int y, int z, Block block, RenderBlocks renderer) {
         boolean hasCable = BlockCable.hasCable(world.getBlockMetadata(x, y, z));
         int mask = hasCable ? CableWiring.armMaskForRender(world, x, y, z) : 0;
+        TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
+        if (cable != null && cable.hasFacade() && !wrenchHeld()) {
+            drawFacade(world, x, y, z, block, cable);
+            return;
+        }
         IIcon[] cableIcons = cableIcons();
         if (hasCable) {
             drawModel(x, y, z, CORE_BOX, CORE_UV, cableIcons, 2, true);
@@ -95,7 +100,6 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                 }
             }
         }
-        TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
         if (cable == null) {
             return;
         }
@@ -120,11 +124,144 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                 if (hasCable) {
                     drawModel(x, y, z, MONITOR_NECK_BOX, MONITOR_NECK_UV, cableIcons, side, true);
                 }
+            } else if (panel.security()) {
+                drawModel(x, y, z, PANEL_PLATE_BOX, PANEL_PLATE_UV, securityPanelIcons(), side, true);
+                if (hasCable) {
+                    drawModel(x, y, z, PANEL_NECK_BOX, PANEL_NECK_UV, cableIcons, side, true);
+                }
             } else {
                 drawModel(x, y, z, PANEL_PLATE_BOX, PANEL_PLATE_UV, panelIcons(panel.crafting()), side, true);
                 if (hasCable) {
                     drawModel(x, y, z, PANEL_NECK_BOX, PANEL_NECK_UV, cableIcons, side, true);
                 }
+            }
+        }
+    }
+
+    private static boolean wrenchHeld() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        if (mc == null || mc.thePlayer == null) {
+            return false;
+        }
+        net.minecraft.item.ItemStack held = mc.thePlayer.getCurrentEquippedItem();
+        return held != null && held.getItem() instanceof io.github.miguelsilvaporto.sccport.parts.ItemWrench;
+    }
+
+    /** Full cube of the facade block followed by connectors/panels lifted slightly above it. */
+    private static void drawFacade(IBlockAccess world, int x, int y, int z, Block block, TileEntityCable cable) {
+        Block facade = cable.facadeBlock();
+        int meta = cable.facadeMeta();
+        if (facade == null) {
+            return;
+        }
+        drawFacadeCube(world, x, y, z, block, facade, meta);
+        float lift = 0.03125F;
+        float shrink = 1.0F - 2.0F * 0.009375F;
+        ConnectorState[] parts = cable.parts();
+        for (int side = 0; side < 6; side++) {
+            if (parts[side] != null) {
+                drawModel(x, y, z, PLATE_BOX, PLATE_UV, plateIcons(), side, true, lift, shrink);
+            }
+        }
+        TerminalPanelState[] panels = cable.panels();
+        for (int side = 0; side < 6; side++) {
+            if (panels == null || side >= panels.length || panels[side] == null) {
+                continue;
+            }
+            TerminalPanelState panel = panels[side];
+            if (panel.monitor()) {
+                drawModel(
+                    x,
+                    y,
+                    z,
+                    MONITOR_PLATE_BOX,
+                    MONITOR_PLATE_UV,
+                    monitorIcons(panel.monitorKind()),
+                    side,
+                    true,
+                    lift,
+                    shrink);
+            } else if (panel.security()) {
+                drawModel(x, y, z, PANEL_PLATE_BOX, PANEL_PLATE_UV, securityPanelIcons(), side, true, lift, shrink);
+            } else {
+                drawModel(
+                    x,
+                    y,
+                    z,
+                    PANEL_PLATE_BOX,
+                    PANEL_PLATE_UV,
+                    panelIcons(panel.crafting()),
+                    side,
+                    true,
+                    lift,
+                    shrink);
+            }
+        }
+    }
+
+    private static void drawFacadeCube(IBlockAccess world, int x, int y, int z, Block block, Block facade, int meta) {
+        IIcon[] icons = new IIcon[6];
+        for (int side = 0; side < 6; side++) {
+            try {
+                icons[side] = facade.getIcon(side, meta);
+            } catch (RuntimeException | LinkageError ignored) {
+                icons[side] = null;
+            }
+            if (icons[side] == null) {
+                icons[side] = BlockIcons.cable;
+            }
+        }
+        int color = 0xFFFFFF;
+        try {
+            color = facade.colorMultiplier(world, x, y, z);
+        } catch (RuntimeException ignored) {
+            color = 0xFFFFFF;
+        }
+        int renderColor = 0xFFFFFF;
+        try {
+            renderColor = facade.getRenderColor(meta);
+        } catch (RuntimeException ignored) {
+            renderColor = 0xFFFFFF;
+        }
+        float tintR = ((color >> 16) & 255) / 255.0F * (((renderColor >> 16) & 255) / 255.0F);
+        float tintG = ((color >> 8) & 255) / 255.0F * (((renderColor >> 8) & 255) / 255.0F);
+        float tintB = (color & 255) / 255.0F * ((renderColor & 255) / 255.0F);
+        if (tintR <= 0.0F && tintG <= 0.0F && tintB <= 0.0F) {
+            tintR = 1.0F;
+            tintG = 1.0F;
+            tintB = 1.0F;
+        }
+        double[][][] faces = { { { 0, 0, 1 }, { 0, 0, 0 }, { 1, 0, 0 }, { 1, 0, 1 } },
+            { { 0, 1, 0 }, { 0, 1, 1 }, { 1, 1, 1 }, { 1, 1, 0 } },
+            { { 1, 1, 0 }, { 1, 0, 0 }, { 0, 0, 0 }, { 0, 1, 0 } },
+            { { 0, 1, 1 }, { 0, 0, 1 }, { 1, 0, 1 }, { 1, 1, 1 } },
+            { { 0, 1, 0 }, { 0, 0, 0 }, { 0, 0, 1 }, { 0, 1, 1 } },
+            { { 1, 1, 1 }, { 1, 0, 1 }, { 1, 0, 0 }, { 1, 1, 0 } } };
+        double[][] uv = { { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 },
+            { 0, 0, 16, 16 } };
+        Tessellator tessellator = Tessellator.instance;
+        int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
+        tessellator.setBrightness(brightness);
+        for (int side = 0; side < 6; side++) {
+            IIcon icon = icons[side];
+            if (icon == null) {
+                continue;
+            }
+            ForgeDirection normal = ForgeDirection.getOrientation(side);
+            tessellator.setNormal(normal.offsetX, normal.offsetY, normal.offsetZ);
+            float shade = SHADE[side];
+            tessellator.setColorOpaque_F(shade * tintR, shade * tintG, shade * tintB);
+            double[] f = uv[side];
+            double[] cornerU = { f[0], f[0], f[2], f[2] };
+            double[] cornerV = { f[1], f[3], f[3], f[1] };
+            for (int corner = 0; corner < 4; corner++) {
+                double[] p = faces[side][corner];
+                tessellator.addVertexWithUV(
+                    x + p[0],
+                    y + p[1],
+                    z + p[2],
+                    icon.getInterpolatedU(cornerU[corner]),
+                    icon.getInterpolatedV(cornerV[corner]));
             }
         }
     }
@@ -191,6 +328,12 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             BlockIcons.connectorBack, BlockIcons.connectorSide, BlockIcons.connectorSide };
     }
 
+    private static IIcon[] securityPanelIcons() {
+        return new IIcon[] { BlockIcons.securityTerminalBottom, BlockIcons.securityTerminalTop,
+            BlockIcons.securityTerminalFront, BlockIcons.securityTerminalBack, BlockIcons.securityTerminalSideL,
+            BlockIcons.securityTerminalSideR };
+    }
+
     private static IIcon[] panelIcons(boolean crafting) {
         if (crafting) {
             return new IIcon[] { BlockIcons.craftingTerminalBottom, BlockIcons.craftingTerminalTop,
@@ -234,6 +377,11 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
     /** Draws one model box made for the north side, turned to {@code facing}. The tessellator must be drawing. */
     private static void drawModel(double x, double y, double z, double[] box, double[][] uv, IIcon[] icons, int facing,
         boolean shaded) {
+        drawModel(x, y, z, box, uv, icons, facing, shaded, 0.0F, 1.0F);
+    }
+
+    private static void drawModel(double x, double y, double z, double[] box, double[][] uv, IIcon[] icons, int facing,
+        boolean shaded, float lift, float shrink) {
         double x1 = box[0] / 16.0D;
         double y1 = box[1] / 16.0D;
         double z1 = box[2] / 16.0D;
@@ -259,7 +407,7 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             double[] cornerU = { uv[side][0], uv[side][0], uv[side][2], uv[side][2] };
             double[] cornerV = { uv[side][1], uv[side][3], uv[side][3], uv[side][1] };
             for (int corner = 0; corner < 4; corner++) {
-                double[] point = turn(faces[side][corner], facing);
+                double[] point = liftShrink(turn(faces[side][corner], facing), facing, lift, shrink);
                 tessellator.addVertexWithUV(
                     x + point[0],
                     y + point[1],
@@ -268,6 +416,17 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                     icons[side].getInterpolatedV(cornerV[corner]));
             }
         }
+    }
+
+    private static double[] liftShrink(double[] p, int facing, float lift, float shrink) {
+        if (lift == 0.0F && shrink == 1.0F) {
+            return p;
+        }
+        ForgeDirection normal = ForgeDirection.getOrientation(facing);
+        double x = 0.5D + (p[0] - 0.5D) * (normal.offsetX == 0 ? shrink : 1.0F);
+        double y = 0.5D + (p[1] - 0.5D) * (normal.offsetY == 0 ? shrink : 1.0F);
+        double z = 0.5D + (p[2] - 0.5D) * (normal.offsetZ == 0 ? shrink : 1.0F);
+        return new double[] { x + normal.offsetX * lift, y + normal.offsetY * lift, z + normal.offsetZ * lift };
     }
 
     private static double[] turn(double[] p, int facing) {

@@ -71,7 +71,7 @@ public final class MonitorEvents {
         if (state == null || !state.hasWatch()) {
             return;
         }
-        event.setCanceled(true);
+        io.github.miguelsilvaporto.sccport.NetworkEvents.deny(event);
         if (!world.isRemote) {
             MonitorActions.leftClickStorage(world, player, x, y, z, side);
         }

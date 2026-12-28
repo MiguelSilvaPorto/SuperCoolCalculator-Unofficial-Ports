@@ -62,6 +62,7 @@ import com.mojang.authlib.GameProfile;
 import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.BlockCableCovered;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
@@ -94,6 +95,7 @@ import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.BlockWallProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.security.BlockSecurityTerminal;
 import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.sky.TileEntitySkyHarvester;
@@ -190,15 +192,21 @@ final class WrenchTestSupport {
         saveStatics();
 
         BlockCable cable = new BlockCable();
+        BlockCableCovered cableCovered = new BlockCableCovered();
+        BlockSecurityTerminal securityTerminal = new BlockSecurityTerminal();
         BlockStorageConnector connector = new BlockStorageConnector();
         BlockStorageTerminal storageTerminal = new BlockStorageTerminal();
         BlockCalculatorController controller = new BlockCalculatorController();
         add(cable);
+        add(cableCovered);
+        add(securityTerminal);
         add(connector);
         add(storageTerminal);
         add(controller);
 
         SccPort.cable = cable;
+        SccPort.cableCovered = cableCovered;
+        SccPort.securityTerminal = securityTerminal;
         SccPort.storageConnector = connector;
         SccPort.storageTerminal = storageTerminal;
         SccPort.calculatorController = controller;
@@ -345,6 +353,14 @@ final class WrenchTestSupport {
     private static void saveStatics() {
         // Restore after the single class that uses this fixture has finished.
         saveStatic("SccPort.cable", () -> SccPort.cable, v -> SccPort.cable = (BlockCable) v);
+        saveStatic(
+            "SccPort.cableCovered",
+            () -> SccPort.cableCovered,
+            v -> SccPort.cableCovered = (BlockCableCovered) v);
+        saveStatic(
+            "SccPort.securityTerminal",
+            () -> SccPort.securityTerminal,
+            v -> SccPort.securityTerminal = (BlockSecurityTerminal) v);
         saveStatic(
             "SccPort.storageConnector",
             () -> SccPort.storageConnector,

@@ -37,7 +37,9 @@ public final class NetworkBlocks {
         ItemStack held = player == null ? null : player.getCurrentEquippedItem();
         return held != null && (held.getItem() instanceof ItemCable || held.getItem() instanceof ItemStorageConnector
             || held.getItem() instanceof ItemTerminalPanel
-            || held.getItem() instanceof ItemMonitor);
+            || held.getItem() instanceof ItemMonitor
+            || held.getItem() instanceof io.github.miguelsilvaporto.sccport.facade.FacadeItem
+            || held.getItem() instanceof io.github.miguelsilvaporto.sccport.security.ItemSecurityTerminal);
     }
 
     public static boolean isNetworkBlock(Block block) {
@@ -51,6 +53,7 @@ public final class NetworkBlocks {
             || block instanceof BlockStorageTerminal
             || block instanceof BlockCraftingTerminal
             || block instanceof BlockTerminalPanel
+            || block instanceof io.github.miguelsilvaporto.sccport.security.BlockSecurityTerminal
             || block instanceof BlockTransferCalculator
             || block instanceof BlockProcessingCalculator
             || block instanceof BlockBreakingCalculator

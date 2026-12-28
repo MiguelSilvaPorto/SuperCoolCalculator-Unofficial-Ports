@@ -11,6 +11,7 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
@@ -55,6 +56,18 @@ public final class TerminalFluidClickHandler implements IMessageHandler<Terminal
                 return null;
             }
             ItemStack cursor = player.inventory.getItemStack();
+            SccSecurity.Right right = SccSecurity.Right.TAKE;
+            if (message.getMode() == TerminalFluidClickMessage.MODE_CARRIED) {
+                right = SccSecurity.Right.PUT;
+            } else if (cursor != null && !message.isShift()) {
+                FluidContainerAccess.ItemFluid in = ForgeFluidContainerAccess.INSTANCE.fluidOf(cursor);
+                if (in == null || (in.getAmount() > 0L && fluid != null && !fluid.equals(in.getKey()))) {
+                    right = SccSecurity.Right.PUT;
+                }
+            }
+            if (!SccSecurity.check(player, world, container.getX(), container.getY(), container.getZ(), right)) {
+                return null;
+            }
             if (message.getMode() == TerminalFluidClickMessage.MODE_CARRIED && fluid != null) {
                 FluidContainerAccess.ItemFluid inCursor = ForgeFluidContainerAccess.INSTANCE.fluidOf(cursor);
                 if (inCursor == null || !inCursor.getKey()

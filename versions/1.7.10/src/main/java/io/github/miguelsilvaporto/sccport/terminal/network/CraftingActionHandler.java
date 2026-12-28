@@ -10,6 +10,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSounds;
 
@@ -44,6 +45,12 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
             }
             int slot = message.getSlot();
             if (action == CraftingActionMessage.ACTION_GRID && (slot < 0 || slot >= 9)) {
+                return null;
+            }
+            SccSecurity.Right right = action == CraftingActionMessage.ACTION_CLEAR ? SccSecurity.Right.PUT
+                : SccSecurity.Right.TAKE;
+            if (!SccSecurity
+                .check(player, container.getWorld(), container.getX(), container.getY(), container.getZ(), right)) {
                 return null;
             }
             List<ItemStack> dropped = container.handleCraftingAction(action, slot, button, message.isShift());
