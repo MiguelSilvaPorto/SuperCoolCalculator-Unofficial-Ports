@@ -31,6 +31,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderRecipeData;
+import io.github.miguelsilvaporto.sccport.craft.ToolMaterials;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeRequestMessage;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -490,10 +491,19 @@ public final class OrderTreePanel {
                     iconX + 1,
                     rowY + 2));
             int textX = iconX + 20;
-            String text = SccGui.num(node.getAmount()) + "\u00d7 "
-                + node.getItem()
-                    .toStack(1)
-                    .getDisplayName();
+            String itemName = node.getItem()
+                .toStack(1)
+                .getDisplayName();
+            if (node.isTool()) {
+                String material = ToolMaterials.materialName(node.getItem());
+                if (material != null && !material.trim()
+                    .isEmpty() && !itemName.toLowerCase(java.util.Locale.ROOT)
+                        .contains(
+                            material.toLowerCase(java.util.Locale.ROOT))) {
+                    itemName = material + " " + itemName;
+                }
+            }
+            String text = SccGui.num(node.getAmount()) + "\u00d7 " + itemName;
             if (node.getPart() > 0) {
                 text = text + "  (" + node.getPart() + "/" + node.getParts() + ")";
             }
@@ -501,7 +511,9 @@ public final class OrderTreePanel {
                 text = text + "  \u21b5";
             }
             if (node.isTool()) {
-                text = text + "  " + I18n.format("scc.gui.tree.tool");
+                boolean made = node.getRecipeId() != null;
+                text = text + "  "
+                    + I18n.format(made ? "scc.gui.tree.tool.made" : "scc.gui.tree.tool.used");
             }
             int rightEdge = x + OrderTreeModel.WIDTH - 14;
             if (model.hasSwap(row)) {
@@ -678,7 +690,15 @@ public final class OrderTreePanel {
             lines.add(EnumChatFormatting.YELLOW + I18n.format("scc.gui.tree.repeat"));
         }
         if (node.isTool()) {
-            lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.tree.tool.tip"));
+            boolean made = node.getRecipeId() != null;
+            lines.add(
+                EnumChatFormatting.GRAY
+                    + I18n.format(made ? "scc.gui.tree.tool.made.tip" : "scc.gui.tree.tool.used.tip"));
+            String material = ToolMaterials.materialName(node.getItem());
+            if (material != null && !material.trim()
+                .isEmpty()) {
+                lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.tree.tool.material", material));
+            }
         }
         if (node.isFixedRecipe()) {
             lines.add(EnumChatFormatting.GOLD + I18n.format("scc.gui.tree.fixed"));

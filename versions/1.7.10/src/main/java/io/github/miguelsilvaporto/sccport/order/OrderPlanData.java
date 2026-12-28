@@ -21,6 +21,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
+import io.github.miguelsilvaporto.sccport.craft.ToolDetail;
 import io.github.miguelsilvaporto.sccport.craft.ToolSummary;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -175,24 +176,46 @@ public final class OrderPlanData {
     public static final class Tool {
 
         private final ItemKey template;
+        private final String material;
         private final long usesNeeded;
         private final long toolsTaken;
         private final long toolsCrafted;
         private final long toolsBroken;
         private final long toolsReturned;
+        private final List<ItemAmount> cost;
 
         public Tool(ItemKey template, long usesNeeded, long toolsTaken, long toolsCrafted, long toolsBroken,
             long toolsReturned) {
+            this(
+                template,
+                null,
+                usesNeeded,
+                toolsTaken,
+                toolsCrafted,
+                toolsBroken,
+                toolsReturned,
+                Collections.<ItemAmount>emptyList());
+        }
+
+        public Tool(ItemKey template, String material, long usesNeeded, long toolsTaken, long toolsCrafted,
+            long toolsBroken, long toolsReturned, List<ItemAmount> cost) {
             this.template = template;
+            this.material = material;
             this.usesNeeded = usesNeeded;
             this.toolsTaken = toolsTaken;
             this.toolsCrafted = toolsCrafted;
             this.toolsBroken = toolsBroken;
             this.toolsReturned = toolsReturned;
+            this.cost = immutable(cost);
         }
 
         public ItemKey getTemplate() {
             return template;
+        }
+
+        /** Material named by the tool, or null when it names none. */
+        public String getMaterial() {
+            return material;
         }
 
         public long getUsesNeeded() {
@@ -213,6 +236,16 @@ public final class OrderPlanData {
 
         public long getToolsReturned() {
             return toolsReturned;
+        }
+
+        /** Materials consumed to make the crafted copies of this tool. */
+        public List<ItemAmount> getCost() {
+            return cost;
+        }
+
+        /** True when this tool is only taken from storage and used, never crafted. */
+        public boolean isUsedOnly() {
+            return toolsTaken > 0L && toolsCrafted == 0L;
         }
     }
 
@@ -521,29 +554,61 @@ public final class OrderPlanData {
             }
         }
         List<Tool> tools = new ArrayList<Tool>();
-        for (ToolSummary summary : plan.getTools()) {
-            if (summary == null || summary.getKind() == null) {
-                continue;
+        if (!plan.getToolDetails()
+            .isEmpty()) {
+            for (ToolDetail detail : plan.getToolDetails()) {
+                if (detail == null || detail.getTool() == null) {
+                    continue;
+                }
+                List<ItemAmount> cost = new ArrayList<ItemAmount>();
+                for (Map.Entry<ItemKey, Long> entry : detail.getCost()
+                    .entrySet()) {
+                    if (entry.getKey() != null && entry.getValue() != null
+                        && entry.getValue()
+                            .longValue() > 0L) {
+                        cost.add(
+                            new ItemAmount(
+                                entry.getKey(),
+                                entry.getValue()
+                                    .longValue()));
+                    }
+                }
+                tools.add(
+                    new Tool(
+                        detail.getTool(),
+                        detail.getMaterial(),
+                        detail.getUsesNeeded(),
+                        detail.getToolsTaken(),
+                        detail.getToolsCrafted(),
+                        detail.getToolsBroken(),
+                        detail.getToolsReturned(),
+                        cost));
             }
-            ItemKey template = null;
-            try {
-                ItemStack stack = summary.getKind()
-                    .getTemplate();
-                template = ItemKey.of(stack);
-            } catch (RuntimeException e) {
-                template = null;
+        } else {
+            for (ToolSummary summary : plan.getTools()) {
+                if (summary == null || summary.getKind() == null) {
+                    continue;
+                }
+                ItemKey template = null;
+                try {
+                    ItemStack stack = summary.getKind()
+                        .getTemplate();
+                    template = ItemKey.of(stack);
+                } catch (RuntimeException e) {
+                    template = null;
+                }
+                if (template == null) {
+                    continue;
+                }
+                tools.add(
+                    new Tool(
+                        template,
+                        summary.getUsesNeeded(),
+                        summary.getToolsTaken(),
+                        summary.getToolsCrafted(),
+                        summary.getToolsBroken(),
+                        summary.getToolsReturned()));
             }
-            if (template == null) {
-                continue;
-            }
-            tools.add(
-                new Tool(
-                    template,
-                    summary.getUsesNeeded(),
-                    summary.getToolsTaken(),
-                    summary.getToolsCrafted(),
-                    summary.getToolsBroken(),
-                    summary.getToolsReturned()));
         }
         List<FluidAmount> fluidsUsed = new ArrayList<FluidAmount>();
         for (Map.Entry<FluidKey, Long> entry : plan.getFluidUsed()

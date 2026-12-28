@@ -22,7 +22,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 public final class OrderPlanCodec {
 
     private static final int MAGIC = 0x53434F50;
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
     private static final int MAX_DECOMPRESSED_BYTES = 8 * 1024 * 1024;
     private static final int MAX_LIST_ENTRIES = 1000000;
     private static final int MAX_TEXT_CHARS = 512;
@@ -144,11 +144,13 @@ public final class OrderPlanCodec {
         OrderWire.writeVarInt(out, list.size());
         for (OrderPlanData.Tool tool : list) {
             OrderWire.writeKey(out, tool.getTemplate(), resolver);
+            writeText(out, tool.getMaterial(), "tool material");
             OrderWire.writeVarLong(out, tool.getUsesNeeded());
             OrderWire.writeVarLong(out, tool.getToolsTaken());
             OrderWire.writeVarLong(out, tool.getToolsCrafted());
             OrderWire.writeVarLong(out, tool.getToolsBroken());
             OrderWire.writeVarLong(out, tool.getToolsReturned());
+            writeItemAmounts(out, tool.getCost(), resolver);
         }
     }
 
@@ -310,14 +312,24 @@ public final class OrderPlanCodec {
         int count = readCount(in);
         List<OrderPlanData.Tool> list = new ArrayList<OrderPlanData.Tool>(Math.min(count, 1024));
         for (int i = 0; i < count; i++) {
+            ItemKey template = OrderWire.readKey(in, resolver);
+            String material = readText(in);
+            long uses = readNonNegative(in);
+            long taken = readNonNegative(in);
+            long crafted = readNonNegative(in);
+            long broken = readNonNegative(in);
+            long returned = readNonNegative(in);
+            List<OrderPlanData.ItemAmount> cost = readItemAmounts(in, resolver);
             list.add(
                 new OrderPlanData.Tool(
-                    OrderWire.readKey(in, resolver),
-                    readNonNegative(in),
-                    readNonNegative(in),
-                    readNonNegative(in),
-                    readNonNegative(in),
-                    readNonNegative(in)));
+                    template,
+                    material,
+                    uses,
+                    taken,
+                    crafted,
+                    broken,
+                    returned,
+                    cost));
         }
         return list;
     }

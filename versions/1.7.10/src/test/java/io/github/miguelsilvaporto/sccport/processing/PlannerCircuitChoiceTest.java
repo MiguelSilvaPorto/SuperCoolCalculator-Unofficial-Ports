@@ -427,22 +427,25 @@ class PlannerCircuitChoiceTest {
                 Long.valueOf(1L),
                 plan.getItemsTaken()
                     .get(key(fixture.glass)));
+            // A made mould costs its full 2 steel, so the glass+wire table tube is cheaper
+            // for one circuit; with a mould already in storage the machine wins again.
             assertEquals(
-                Long.valueOf(2L),
+                Long.valueOf(1L),
                 plan.getItemsTaken()
-                    .get(key(fixture.steel)));
+                    .get(key(fixture.copper)));
+            assertFalse(
+                plan.getItemsTaken()
+                    .containsKey(key(fixture.steel)));
             assertEquals(
                 Long.valueOf(1L),
                 plan.getItemsLeft()
                     .get(key(fixture.circuit)));
             assertEquals(
-                Long.valueOf(1L),
-                plan.getItemsLeft()
-                    .get(key(fixture.moldBall)));
-            assertTrue(
+                0L,
                 plan.getSteps()
                     .stream()
-                    .anyMatch(step -> step.getRecipe() == fixture.moldRecipe && step.getTimes() == 1L));
+                    .filter(step -> step.getRecipe() == fixture.moldRecipe)
+                    .count());
         }
         // With the mould already in storage, nothing steel is spent and the mould is reused.
         Fixture fixture2 = new Fixture();
@@ -453,6 +456,10 @@ class PlannerCircuitChoiceTest {
         assertFalse(
             reused.getItemsTaken()
                 .containsKey(key(fixture2.steel)));
+        assertEquals(
+            fixture2.tubeMachine,
+            stepFor(reused, key(fixture2.vacuumTube)).getRecipe(),
+            "with the mould in storage the tube machine needs only glass");
     }
 
     @Test

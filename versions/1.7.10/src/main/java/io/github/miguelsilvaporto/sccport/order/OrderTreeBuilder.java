@@ -25,6 +25,7 @@ import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeIdentity;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.craft.ToolDetail;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Builds {@link OrderTreeData.Node} trees for preview, wish trees and fixed choices. */
@@ -41,6 +42,7 @@ public final class OrderTreeBuilder {
     private final Map<ItemKey, Long> missing;
     private final Map<ItemKey, List<CraftStep>> stepsByOutput = new LinkedHashMap<ItemKey, List<CraftStep>>();
     private final Set<ItemKey> expanded = new LinkedHashSet<ItemKey>();
+    private final List<ToolDetail> toolDetails;
     private final boolean planPossible;
     private int nodes;
 
@@ -50,6 +52,7 @@ public final class OrderTreeBuilder {
         this.plan = plan;
         this.stock = stock == null ? Collections.<ItemKey, Long>emptyMap() : stock;
         this.missing = plan == null ? Collections.<ItemKey, Long>emptyMap() : plan.getMissingItems();
+        this.toolDetails = plan == null ? Collections.<ToolDetail>emptyList() : plan.getToolDetails();
         this.planPossible = plan != null && plan.isPossible();
         if (plan != null) {
             for (CraftStep step : plan.getSteps()) {
@@ -159,6 +162,23 @@ public final class OrderTreeBuilder {
         List<CraftStep> steps = stepsByOutput.get(item);
         if (steps != null && !steps.isEmpty()) {
             return craftFromPlan(item, safeAmount, root, tool, ingredientKey, fixedIngredient, fixedAny, depth, steps);
+        }
+        if (tool) {
+            ToolDetail detail = toolDetailFor(item);
+            if (detail != null && detail.getToolsTaken() > 0L && detail.getToolsCrafted() == 0L) {
+                return leaf(
+                    item,
+                    safeAmount,
+                    OrderTreeData.NodeKind.STORAGE,
+                    true,
+                    ingredientKey,
+                    fixedIngredient,
+                    fixedAny,
+                    0,
+                    0,
+                    0,
+                    0);
+            }
         }
         if (planPossible) {
             OrderTreeData.NodeKind kind;
@@ -476,6 +496,8 @@ public final class OrderTreeBuilder {
         ItemKey chosen;
         if (fixed != null && fixed.isItem()) {
             chosen = fixed.getItem();
+        } else if (tool) {
+            chosen = pickToolItem(ingredient, step);
         } else {
             chosen = pickIngredientItem(ingredient, step);
         }
@@ -536,6 +558,38 @@ public final class OrderTreeBuilder {
             node.getParts(),
             node.getChildren(),
             node.getOmittedChildren());
+    }
+
+    private ItemKey pickToolItem(Ingredient ingredient, CraftStep step) {
+        ItemKey best = null;
+        long bestScore = -1L;
+        for (ToolDetail detail : toolDetails) {
+            if (detail == null || detail.getTool() == null) {
+                continue;
+            }
+            if (!ingredient.matches(detail.getTool()
+                .toStack(1))) {
+                continue;
+            }
+            long score = detail.getToolsCrafted() * 2L + detail.getToolsTaken();
+            if (score > bestScore) {
+                bestScore = score;
+                best = detail.getTool();
+            }
+        }
+        if (best != null) {
+            return best;
+        }
+        return pickIngredientItem(ingredient, step);
+    }
+
+    private ToolDetail toolDetailFor(ItemKey key) {
+        for (ToolDetail detail : toolDetails) {
+            if (detail != null && key != null && key.equals(detail.getTool())) {
+                return detail;
+            }
+        }
+        return null;
     }
 
     private ItemKey pickIngredientItem(Ingredient ingredient, CraftStep step) {
