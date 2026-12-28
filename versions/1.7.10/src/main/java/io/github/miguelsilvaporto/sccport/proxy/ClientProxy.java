@@ -147,6 +147,8 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void preInit() {
         super.preInit();
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
+            .register(SccPort.facade, "item/facade_frame");
         GearClient.init();
         SkyClient.init();
         TerminalFluidIcons.registerReloadListener();

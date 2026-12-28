@@ -11,6 +11,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 
+import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
@@ -31,6 +32,9 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
+import io.github.miguelsilvaporto.sccport.facade.FacadeLook;
+import io.github.miguelsilvaporto.sccport.itemmodel.FacadeCube;
 import io.github.miguelsilvaporto.sccport.itemmodel.FirstPersonUse;
 import io.github.miguelsilvaporto.sccport.itemmodel.ItemModelCatalog;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelBatch;
@@ -46,6 +50,9 @@ public final class ItemModelRenderer implements IItemRenderer {
     private static final FloatBuffer MATRIX_BUFFER = ByteBuffer.allocateDirect(64)
         .order(ByteOrder.nativeOrder())
         .asFloatBuffer();
+    /** Scratch state for the stamped block cube; client rendering is single-threaded. */
+    private static final IIcon[] FACADE_ICONS = new IIcon[6];
+    private static final float[] FACADE_ICON_UV = new float[6 * 4];
 
     private static final int PUSH_ATTRIB_BITS = GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
         | GL11.GL_DEPTH_BUFFER_BIT
@@ -166,6 +173,7 @@ public final class ItemModelRenderer implements IItemRenderer {
         float designR = design < 0 ? 1.0F : (design >> 16 & 255) / 255.0F;
         float designG = design < 0 ? 1.0F : (design >> 8 & 255) / 255.0F;
         float designB = design < 0 ? 1.0F : (design & 255) / 255.0F;
+        int boundTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 
         GL11.glPushAttrib(PUSH_ATTRIB_BITS);
         GL11.glPushMatrix();
@@ -227,12 +235,123 @@ public final class ItemModelRenderer implements IItemRenderer {
             if (stack.hasEffect()) {
                 drawGlint(view, textureManager, inventory);
             }
+            if (stack.getItem() instanceof FacadeItem) {
+                drawFacadeCube(stack, inventory, textureManager);
+            }
         } finally {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glDepthMask(true);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, boundTexture);
             GL11.glPopMatrix();
             GL11.glPopAttrib();
         }
+    }
+
+    /**
+     * Draws the stamped block cube of the facade item in the current model matrix; a blank facade,
+     * a missing icon or an icon/colour that throws leaves only the frame drawn.
+     */
+    private static void drawFacadeCube(ItemStack stack, boolean inventory, TextureManager textureManager) {
+        FacadeLook look = FacadeItem.lookOf(stack);
+        if (look == null) {
+            return;
+        }
+        Block block = look.block();
+        int meta = look.meta();
+        if (!resolveFacadeIcons(block, meta, FACADE_ICONS)) {
+            return;
+        }
+        int color;
+        try {
+            color = block.getRenderColor(meta);
+        } catch (RuntimeException | LinkageError error) {
+            return;
+        }
+        try {
+            for (int face = 0; face < FacadeCube.FACE_COUNT; face++) {
+                IIcon icon = FACADE_ICONS[face];
+                FACADE_ICON_UV[face * 4] = icon.getInterpolatedU(0.0D);
+                FACADE_ICON_UV[face * 4 + 1] = icon.getInterpolatedU(16.0D);
+                FACADE_ICON_UV[face * 4 + 2] = icon.getInterpolatedV(0.0D);
+                FACADE_ICON_UV[face * 4 + 3] = icon.getInterpolatedV(16.0D);
+            }
+        } catch (RuntimeException | LinkageError error) {
+            return;
+        }
+        float tintR = ((color >> 16) & 255) / 255.0F;
+        float tintG = ((color >> 8) & 255) / 255.0F;
+        float tintB = (color & 255) / 255.0F;
+        if (tintR <= 0.0F && tintG <= 0.0F && tintB <= 0.0F) {
+            tintR = 1.0F;
+            tintG = 1.0F;
+            tintB = 1.0F;
+        }
+
+        textureManager.bindTexture(TextureMap.locationBlocksTexture);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_CULL_FACE);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_ALPHA_TEST);
+        GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glDepthMask(true);
+        GL11.glDepthFunc(GL11.GL_LEQUAL);
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        if (inventory) {
+            tessellator.setBrightness(0xF000F0);
+        }
+        for (int face = 0; face < FacadeCube.FACE_COUNT; face++) {
+            IIcon icon = FACADE_ICONS[face];
+            float shade = FacadeCube.SHADE[face];
+            float red = shade * tintR;
+            float green = shade * tintG;
+            float blue = shade * tintB;
+            int n = face * FacadeCube.VERTICES_PER_FACE * 3;
+            tessellator.setNormal(
+                FacadeCube.NORMAL_VECTORS[n],
+                FacadeCube.NORMAL_VECTORS[n + 1],
+                FacadeCube.NORMAL_VECTORS[n + 2]);
+            double u0 = FACADE_ICON_UV[face * 4];
+            double u1 = FACADE_ICON_UV[face * 4 + 1];
+            double v0 = FACADE_ICON_UV[face * 4 + 2];
+            double v1 = FACADE_ICON_UV[face * 4 + 3];
+            for (int corner = 0; corner < FacadeCube.VERTICES_PER_FACE; corner++) {
+                int p = (face * FacadeCube.VERTICES_PER_FACE + corner) * 3;
+                double u = corner == 0 || corner == 1 ? u0 : u1;
+                double v = corner == 0 || corner == 3 ? v0 : v1;
+                tessellator.setColorOpaque_F(red, green, blue);
+                tessellator.addVertexWithUV(
+                    FacadeCube.POSITIONS[p],
+                    FacadeCube.POSITIONS[p + 1],
+                    FacadeCube.POSITIONS[p + 2],
+                    u,
+                    v);
+            }
+        }
+        tessellator.draw();
+    }
+
+    /**
+     * Resolves the six block icons into {@code out}; false when the block has no icon or looking
+     * one up throws, so the facade keeps the frame alone.
+     */
+    static boolean resolveFacadeIcons(Block block, int meta, IIcon[] out) {
+        if (block == null || out == null || out.length < 6) {
+            return false;
+        }
+        try {
+            for (int face = 0; face < 6; face++) {
+                IIcon icon = block.getIcon(face, meta);
+                if (icon == null) {
+                    return false;
+                }
+                out[face] = icon;
+            }
+        } catch (RuntimeException | LinkageError error) {
+            return false;
+        }
+        return true;
     }
 
     /** Draws the enchantment glint over the same cached vertices; UV matrix is done on the CPU. */

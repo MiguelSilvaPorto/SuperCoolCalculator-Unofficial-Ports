@@ -1385,6 +1385,8 @@ Textures copied from x/assets/scc/textures/:
   -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/facade.png
 - x/assets/scc/textures/item/facade_frame.png
   -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/facade_frame.png
+- x/assets/scc/models/item/facade_frame.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/facade_frame.json
 - x/assets/scc/textures/block/security_terminal_front.png
   -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/security_terminal_front.png
 - x/assets/scc/textures/block/security_terminal_back.png
@@ -1400,7 +1402,9 @@ Textures copied from x/assets/scc/textures/:
 Java (adapted code, layout, colours, messages or rules):
 - de/scc/calculator/network/FacadeItem.java, Facades.java, FacadeRecipe.java,
   FacadeDisplayRecipes.java, FacadeShell.java, FacadeFaces.java,
-  client/CableFacadeRenderer.java
+  client/CableFacadeRenderer.java, client/FacadeItemRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/itemmodel/ItemModelRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/itemmodel/FacadeCube.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadeItem.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadeBlocks.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadeLook.java
