@@ -9,7 +9,7 @@ package io.github.miguelsilvaporto.sccport.parts;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
@@ -29,7 +29,7 @@ import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Item Collector: cable-like node that vacuums dropped items into the network. */
-public class BlockItemCollector extends BlockContainer {
+public class BlockItemCollector extends SettingsBlockContainer {
 
     @SideOnly(Side.CLIENT)
     private IIcon iconSide;
@@ -156,13 +156,16 @@ public class BlockItemCollector extends BlockContainer {
     @Override
     public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
-        drops.add(new ItemStack(this, 1, 0));
+        drops.add(
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings
+                .stackFor(this, world == null ? null : world.getTileEntity(x, y, z)));
         return drops;
     }
 
     @Override
     public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
-        return new ItemStack(this, 1, 0);
+        return io.github.miguelsilvaporto.sccport.settings.BlockSettings
+            .stackFor(this, world == null ? null : world.getTileEntity(x, y, z));
     }
 
     @Override

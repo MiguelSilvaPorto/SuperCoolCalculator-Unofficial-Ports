@@ -83,6 +83,14 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
     }
 
     @Override
+    public NBTTagCompound captureSettings() {
+        if (range == DEFAULT_RANGE && every == DEFAULT_EVERY && filter.isEmpty() && !filter.blacklist()) {
+            return null;
+        }
+        return copySettings();
+    }
+
+    @Override
     public NBTTagCompound copySettings() {
         NBTTagCompound tag = new NBTTagCompound();
         tag.setInteger("range", range);

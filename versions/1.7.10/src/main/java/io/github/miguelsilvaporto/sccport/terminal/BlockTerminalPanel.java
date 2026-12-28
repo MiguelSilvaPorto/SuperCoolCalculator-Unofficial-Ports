@@ -10,7 +10,7 @@ package io.github.miguelsilvaporto.sccport.terminal;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
@@ -38,7 +38,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
  * the side of a Network Cable. The block is also a network node, so a panel placed next to a
  * cable joins that network without any chunk loading.
  */
-public class BlockTerminalPanel extends BlockContainer {
+public class BlockTerminalPanel extends SettingsBlockContainer {
 
     /** Render id assigned by the client proxy before the game renders blocks. */
     public static int renderId = 0;

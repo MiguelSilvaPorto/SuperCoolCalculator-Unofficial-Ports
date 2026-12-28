@@ -35,6 +35,7 @@ import io.github.miguelsilvaporto.sccport.craft.AutoCompress;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -44,7 +45,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkView;
  * {@code CalculatorControllerBlockEntity} and {@code NetworkUpgrade}.
  */
 @Optional.Interface(iface = "cofh.api.energy.IEnergyReceiver", modid = "CoFHAPI|energy", striprefs = true)
-public class TileEntityCalculatorController extends TileEntity implements IEnergyReceiver {
+public class TileEntityCalculatorController extends TileEntity implements IEnergyReceiver, BlockSettingsHost {
 
     public static final int BILL_EVERY = 20;
     public static final long RESULT_TICKS = 12000L;
@@ -117,6 +118,80 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     }
 
     /** Applies one recipe-rule op line; returns null or a message key ("bad", "full"). */
+    @Override
+    public NBTTagCompound captureSettings() {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (compressMode != 0) {
+            tag.setInteger("cmpmode", compressMode);
+        }
+        if (orderTimeout != 0) {
+            tag.setInteger("ordertimeout", orderTimeout);
+        }
+        if (!standingOrders.isEmpty()) {
+            tag.setString("rules", standingOrders.encode());
+        }
+        if (!recipeRules.isEmpty()) {
+            tag.setString("reciperules", recipeRules.encode());
+        }
+        if (upgradePriority != null && !upgradePriority.isEmpty()) {
+            tag.setString("UpgradePriority", upgradePriority);
+        }
+        return tag.hasNoTags() ? null : tag;
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settings) {
+        NBTTagCompound tag = settings == null ? new NBTTagCompound() : settings;
+        compressMode = Math.max(0, Math.min(3, tag.getInteger("cmpmode")));
+        orderTimeout = Math.max(-1, Math.min(604800, tag.getInteger("ordertimeout")));
+        standingOrders.loadEncoded(tag.getString("rules"));
+        recipeRules.loadFrom(RecipeRules.decode(tag.getString("reciperules")));
+        upgradePriority = tag.getString("UpgradePriority");
+        markDirty();
+        if (worldObj != null && !worldObj.isRemote) {
+            NetworkCache.invalidate(worldObj);
+        }
+    }
+
+    public NBTTagCompound captureItemExtras() {
+        NBTTagCompound tag = new NBTTagCompound();
+        int storedEnergy = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, energy.stored()));
+        if (storedEnergy > 0) {
+            tag.setInteger("energy", storedEnergy);
+        }
+        if (run != null) {
+            NBTTagCompound runTag = new NBTTagCompound();
+            run.save(runTag, RegistryItemCodec.INSTANCE);
+            if (!runTag.hasNoTags()) {
+                tag.setTag("upgradeRun", runTag);
+            }
+        }
+        return tag;
+    }
+
+    public void applyItemExtras(NBTTagCompound blockTag) {
+        if (blockTag == null) {
+            return;
+        }
+        if (blockTag.hasKey("energy", 99)) {
+            energy.applyConfig(ControllerConfig.get());
+            energy.setStored(Math.max(0, blockTag.getInteger("energy")));
+            stored = energy.stored();
+            capacity = energy.capacity();
+            transfer = energy.transfer();
+        }
+        if (blockTag.hasKey("upgradeRun", 10)) {
+            run = UpgradeRun.load(
+                blockTag.getCompoundTag("upgradeRun"),
+                RegistryItemCodec.INSTANCE,
+                new ControllerWorldAdapter(this),
+                new ControllerDynamicStorage(this),
+                new ControllerCraftingAdapter(this),
+                ControllerHooks.stones());
+        }
+        markDirty();
+    }
+
     public String applyRecipeRule(String op, String by) {
         String result = recipeRules.apply(op, by, System.currentTimeMillis());
         if (result == null) {

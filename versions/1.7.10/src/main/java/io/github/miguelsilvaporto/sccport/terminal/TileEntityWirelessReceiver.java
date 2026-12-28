@@ -11,12 +11,13 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
 
 /** Wireless Receiver: remembers the transmitter it is bound to and validates it without chunk loads. */
-public class TileEntityWirelessReceiver extends TileEntity {
+public class TileEntityWirelessReceiver extends TileEntity implements BlockSettingsHost {
 
     private WirelessLink link;
 
@@ -35,6 +36,43 @@ public class TileEntityWirelessReceiver extends TileEntity {
             markDirty();
             changed();
         }
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        if (link == null) {
+            return null;
+        }
+        NBTTagCompound tag = new NBTTagCompound();
+        TileEntityWirelessReceiver.writeTag(tag, link);
+        return tag;
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settings) {
+        WirelessLink loaded = TileEntityWirelessReceiver.readTag(settings);
+        if (loaded == null) {
+            unlink();
+        } else {
+            link(loaded.x(), loaded.y(), loaded.z(), loaded.dimension());
+        }
+    }
+
+    @Override
+    public void writeSettingsToItem(net.minecraft.item.ItemStack stack) {
+        NBTTagCompound tag = captureSettings();
+        stack.setTagCompound(tag == null ? null : (NBTTagCompound) tag.copy());
+    }
+
+    @Override
+    public NBTTagCompound settingsFromItem(net.minecraft.item.ItemStack stack) {
+        if (stack == null || !stack.hasTagCompound()) {
+            return null;
+        }
+        NBTTagCompound root = (NBTTagCompound) stack.getTagCompound()
+            .copy();
+        root.removeTag("display");
+        return root.hasNoTags() ? null : root;
     }
 
     public void unlink() {

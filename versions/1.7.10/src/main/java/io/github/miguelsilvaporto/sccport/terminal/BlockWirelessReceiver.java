@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
@@ -35,7 +35,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
 
 /** Wireless Receiver: continues a network at the place it is bound to a Wireless Transmitter. */
-public class BlockWirelessReceiver extends BlockContainer {
+public class BlockWirelessReceiver extends SettingsBlockContainer {
 
     public static int renderId = 0;
 
@@ -113,10 +113,6 @@ public class BlockWirelessReceiver extends BlockContainer {
         super.onBlockPlacedBy(world, x, y, z, placer, stack);
         if (world == null || world.isRemote) {
             return;
-        }
-        TileEntity tile = world.getTileEntity(x, y, z);
-        if (tile instanceof TileEntityWirelessReceiver) {
-            ((TileEntityWirelessReceiver) tile).copyLinkFromItem(stack);
         }
         NetworkCache.invalidate(world);
     }
@@ -231,20 +227,6 @@ public class BlockWirelessReceiver extends BlockContainer {
             }
         }
         return stack;
-    }
-
-    @Override
-    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
-        if (world != null && !world.isRemote
-            && (player == null || player.capabilities == null || !player.capabilities.isCreativeMode)) {
-            dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
-        }
-        return super.removedByPlayer(world, player, x, y, z, willHarvest);
-    }
-
-    @Override
-    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
-        // removedByPlayer already dropped the receiver link while the tile entity existed.
     }
 
     @Override

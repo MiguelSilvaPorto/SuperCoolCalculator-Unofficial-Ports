@@ -169,6 +169,7 @@ scc.msg.upgrade.needmany=This machine replaces several blocks - hold %s of these
 scc.msg.upgrade.failed=The block could not be replaced.
 scc.msg.upgrade.done=Upgraded to %s.
 scc.tip.calculator_controller=The heart of a network - and the only place power goes in.
+scc.tip.settings_saved=Saved settings
 scc.gui.controller.title=Calculator Controller
 scc.gui.controller.tab.blocks=Blocks
 scc.gui.controller.tab.map=Map

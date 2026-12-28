@@ -126,6 +126,16 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
     }
 
     @Override
+    public NBTTagCompound captureSettings() {
+        if (mode == MODE_PLACE && order == ORDER_FIRST && every == DEFAULT_EVERY
+            && filter.isEmpty()
+            && !filter.blacklist()) {
+            return null;
+        }
+        return copySettings();
+    }
+
+    @Override
     public NBTTagCompound copySettings() {
         NBTTagCompound tag = new NBTTagCompound();
         writeConfig(tag);

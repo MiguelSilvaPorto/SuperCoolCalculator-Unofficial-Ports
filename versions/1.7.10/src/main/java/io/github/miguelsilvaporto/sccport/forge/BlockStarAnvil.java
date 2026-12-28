@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Random;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
@@ -35,7 +35,7 @@ import io.github.miguelsilvaporto.sccport.sparks.Sparks;
  * stored in metadata 0..3 (0 south, 1 west, 2 north, 3 east) and placed clockwise from the
  * player's horizontal look direction.
  */
-public class BlockStarAnvil extends BlockContainer {
+public class BlockStarAnvil extends SettingsBlockContainer {
 
     public BlockStarAnvil() {
         super(Material.anvil);

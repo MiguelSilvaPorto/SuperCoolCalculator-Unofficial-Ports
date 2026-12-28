@@ -47,6 +47,7 @@ import io.github.miguelsilvaporto.sccport.processing.DistributorClassifier;
 import io.github.miguelsilvaporto.sccport.processing.DistributorEndpoint;
 import io.github.miguelsilvaporto.sccport.processing.DistributorEngine;
 import io.github.miguelsilvaporto.sccport.processing.EnergyInfo;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.sky.SkyPower;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -54,7 +55,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 
 /** Tile entity of all six Stellar Distributor tiers. */
-public class TileEntityStellarDistributor extends TileEntity implements IInventory {
+public class TileEntityStellarDistributor extends TileEntity implements IInventory, BlockSettingsHost {
 
     public static final int SLOT_RANGE = 0;
     public static final int SLOT_FE = 1;
@@ -423,6 +424,50 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
     // ---------------------------------------------------------------------------------------
     // Settings and range
     // ---------------------------------------------------------------------------------------
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        if (!linked && !batteries && reserve == 0 && links.isEmpty() && excluded.isEmpty()) {
+            return null;
+        }
+        NBTTagCompound tag = new NBTTagCompound();
+        if (linked) {
+            tag.setBoolean("Linked", true);
+        }
+        if (batteries) {
+            tag.setBoolean("Batteries", true);
+        }
+        if (reserve != 0) {
+            tag.setInteger("Reserve", reserve);
+        }
+        if (!links.isEmpty()) {
+            tag.setTag("Links", writePosList(links));
+        }
+        if (!excluded.isEmpty()) {
+            tag.setTag("Excluded", writePosList(excluded));
+        }
+        return tag;
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settings) {
+        NBTTagCompound tag = settings == null ? new NBTTagCompound() : settings;
+        linked = tag.getBoolean("Linked");
+        batteries = tag.getBoolean("Batteries");
+        reserve = clampReserve(tag.getInteger("Reserve"));
+        links.clear();
+        readPosList(tag.getTagList("Links", 10), links);
+        excluded.clear();
+        readPosList(tag.getTagList("Excluded", 10), excluded);
+        dirty = true;
+        lastScan = Long.MIN_VALUE;
+        lastPublish = Long.MIN_VALUE;
+        targets.clear();
+        skippedRows.clear();
+        engineInput.clear();
+        rows = Collections.emptyList();
+        markDirty();
+    }
 
     public boolean linkedMode() {
         return linked;

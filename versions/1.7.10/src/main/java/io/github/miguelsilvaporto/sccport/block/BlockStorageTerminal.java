@@ -1,7 +1,7 @@
 package io.github.miguelsilvaporto.sccport.block;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
@@ -20,7 +20,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Storage Terminal: opens the storage network screen. */
-public class BlockStorageTerminal extends BlockContainer {
+public class BlockStorageTerminal extends SettingsBlockContainer {
 
     /** Render id assigned by the client proxy before the game renders blocks. */
     public static int renderId = 0;
@@ -79,6 +79,7 @@ public class BlockStorageTerminal extends BlockContainer {
 
     @Override
     public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
+        super.onBlockPlacedBy(world, x, y, z, placer, stack);
         int rotation = MathHelper.floor_double((double) (placer.rotationYaw * 4.0F / 360.0F) + 0.5D) & 3;
         int front;
         switch (rotation) {

@@ -9,7 +9,7 @@ package io.github.miguelsilvaporto.sccport.distributor;
 import java.util.ArrayList;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
@@ -27,7 +27,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** One tier of the Stellar Distributor. Metadata bit 0 marks the working (active) state. */
-public class BlockStellarDistributor extends BlockContainer {
+public class BlockStellarDistributor extends SettingsBlockContainer {
 
     public static final int META_ACTIVE = 1;
 
@@ -204,7 +204,10 @@ public class BlockStellarDistributor extends BlockContainer {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
         net.minecraft.item.Item item = DistributorBlocks.item(tier);
         if (item != null) {
-            drops.add(new ItemStack(item, 1, 0));
+            ItemStack stack = new ItemStack(item, 1, 0);
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings
+                .attach(world == null ? null : world.getTileEntity(x, y, z), stack);
+            drops.add(stack);
         }
         return drops;
     }

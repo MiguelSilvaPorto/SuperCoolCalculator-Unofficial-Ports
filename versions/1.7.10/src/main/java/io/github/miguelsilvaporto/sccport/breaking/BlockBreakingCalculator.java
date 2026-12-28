@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
@@ -40,7 +40,7 @@ import io.github.miguelsilvaporto.sccport.tier.Upgradable;
  * bits 0..2 are the horizontal facing (ForgeDirection ordinals, north default). It implements
  * {@link Upgradable} so upgrade stones and the controller can raise its tier and keep settings.
  */
-public class BlockBreakingCalculator extends BlockContainer implements Upgradable {
+public class BlockBreakingCalculator extends SettingsBlockContainer implements Upgradable {
 
     public static final int META_ACTIVE = 8;
     private static final int META_FACING_MASK = 7;
@@ -264,18 +264,6 @@ public class BlockBreakingCalculator extends BlockContainer implements Upgradabl
             return 3;
         }
         return 0;
-    }
-
-    @Override
-    public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
-        super.onBlockPlacedBy(world, x, y, z, placer, stack);
-        if (world == null || stack == null || !stack.hasTagCompound()) {
-            return;
-        }
-        TileEntity tile = world.blockExists(x, y, z) ? world.getTileEntity(x, y, z) : null;
-        if (tile instanceof TileEntityBreakingCalculator) {
-            ((TileEntityBreakingCalculator) tile).applyState(stack.getTagCompound());
-        }
     }
 
     @Override

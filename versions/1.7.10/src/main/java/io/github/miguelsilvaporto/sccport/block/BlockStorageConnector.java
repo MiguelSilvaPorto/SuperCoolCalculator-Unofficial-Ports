@@ -3,7 +3,7 @@ package io.github.miguelsilvaporto.sccport.block;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -26,7 +26,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
  * cable is added to this block the connector is moved into the cable tile entity with it. Adapted
  * from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX), StorageConnectorBlock and StorageConnectorBlockEntity.
  */
-public class BlockStorageConnector extends BlockContainer {
+public class BlockStorageConnector extends SettingsBlockContainer {
 
     public static final int STANDALONE_GUI_SIDE = 6;
 
@@ -140,20 +140,6 @@ public class BlockStorageConnector extends BlockContainer {
             player.openGui(SccPort.instance, GuiHandler.BASE + STANDALONE_GUI_SIDE, world, x, y, z);
         }
         return true;
-    }
-
-    @Override
-    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
-        if (world != null && !world.isRemote
-            && (player == null || player.capabilities == null || !player.capabilities.isCreativeMode)) {
-            dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
-        }
-        return super.removedByPlayer(world, player, x, y, z, willHarvest);
-    }
-
-    @Override
-    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
-        // removedByPlayer already dropped the connector settings while the tile entity existed.
     }
 
     @Override

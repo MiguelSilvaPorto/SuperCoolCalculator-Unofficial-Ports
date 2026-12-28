@@ -29,6 +29,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterPower;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.BulkStorage;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -41,7 +42,7 @@ import io.github.miguelsilvaporto.sccport.tier.BreakingGrade;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** The server block entity of one Breaking Calculator. */
-public class TileEntityBreakingCalculator extends TileEntity implements IInventory {
+public class TileEntityBreakingCalculator extends TileEntity implements IInventory, BlockSettingsHost {
 
     public static final int FILTER_SLOTS = BreakingFilters.SLOTS;
     public static final int GLOW_TICKS = 25;
@@ -527,9 +528,73 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
 
     /** State carried by the dropped block item (filters and settings, never the tool). */
     public NBTTagCompound captureState() {
+        if (!hasItemSettings()) {
+            return null;
+        }
         NBTTagCompound tag = new NBTTagCompound();
-        writeSettings(tag);
+        tag.setString(
+            "tier",
+            grade.tier()
+                .id());
+        tag.setInteger("redstone", redstone);
+        tag.setBoolean("keepTool", keepTool);
+        if (overdriveOn) {
+            tag.setBoolean("overdrive", true);
+        }
+        if (odStep > 0) {
+            tag.setInteger("odStep", odStep);
+        }
+        if (odCredit > 0) {
+            tag.setInteger("odCredit", odCredit);
+        }
+        if (odStarved) {
+            tag.setBoolean("odStarved", true);
+        }
+        NBTTagList list = new NBTTagList();
+        for (String entry : filters) {
+            list.appendTag(new NBTTagString(entry == null ? "" : entry));
+        }
+        tag.setTag("filterEntries", list);
         return tag;
+    }
+
+    private boolean hasItemSettings() {
+        if (redstone != 0 || !keepTool || overdriveOn || odStep > 0 || odCredit > 0 || odStarved) {
+            return true;
+        }
+        for (String entry : filters) {
+            if (entry != null && !entry.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        return captureState();
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settingsTag) {
+        applyState(settingsTag);
+    }
+
+    @Override
+    public void writeSettingsToItem(ItemStack stack) {
+        NBTTagCompound tag = captureState();
+        stack.setTagCompound(tag == null ? null : (NBTTagCompound) tag.copy());
+    }
+
+    @Override
+    public NBTTagCompound settingsFromItem(ItemStack stack) {
+        if (stack == null || !stack.hasTagCompound()) {
+            return null;
+        }
+        NBTTagCompound root = (NBTTagCompound) stack.getTagCompound()
+            .copy();
+        root.removeTag("display");
+        return root.hasNoTags() ? null : root;
     }
 
     private void writeSettings(NBTTagCompound tag) {

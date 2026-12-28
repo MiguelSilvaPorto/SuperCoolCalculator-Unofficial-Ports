@@ -3,7 +3,7 @@ package io.github.miguelsilvaporto.sccport.forge;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.item.EntityItem;
@@ -26,7 +26,7 @@ import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
  * XxRonaldxX), {@code star/StarForgeBlock.java}. Metadata bit 0 is formed, bit 1 is lit while
  * charging; light is 8 when idle and 15 while charging.
  */
-public class BlockStarForge extends BlockContainer {
+public class BlockStarForge extends SettingsBlockContainer {
 
     public static final int META_FORMED = 1;
     public static final int META_LIT = 2;

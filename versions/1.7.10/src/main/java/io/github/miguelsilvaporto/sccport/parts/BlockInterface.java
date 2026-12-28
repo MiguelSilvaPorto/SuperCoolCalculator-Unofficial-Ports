@@ -8,7 +8,7 @@ package io.github.miguelsilvaporto.sccport.parts;
 
 import java.util.ArrayList;
 
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
@@ -30,7 +30,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.terminal.BlockTerminalPanel;
 
 /** Interface: full metal block, facing the opposite of the placer's horizontal look. */
-public class BlockInterface extends BlockContainer {
+public class BlockInterface extends SettingsBlockContainer {
 
     @SideOnly(Side.CLIENT)
     private IIcon iconFront;
@@ -182,12 +182,15 @@ public class BlockInterface extends BlockContainer {
     @Override
     public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
-        drops.add(new ItemStack(this, 1, 0));
+        drops.add(
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings
+                .stackFor(this, world == null ? null : world.getTileEntity(x, y, z)));
         return drops;
     }
 
     @Override
     public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
-        return new ItemStack(this, 1, 0);
+        return io.github.miguelsilvaporto.sccport.settings.BlockSettings
+            .stackFor(this, world == null ? null : world.getTileEntity(x, y, z));
     }
 }

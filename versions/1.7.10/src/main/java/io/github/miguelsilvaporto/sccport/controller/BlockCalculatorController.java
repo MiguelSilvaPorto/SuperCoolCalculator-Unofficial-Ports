@@ -1,11 +1,17 @@
 package io.github.miguelsilvaporto.sccport.controller;
 
-import net.minecraft.block.BlockContainer;
+import java.util.ArrayList;
+
+import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.IIcon;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
@@ -18,7 +24,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
  * like the original's controller and opens its window on right click. Adapted from Super Cool
  * Calculator 1.7.3 (MIT, XxRonaldxX), {@code CalculatorControllerBlock.java}.
  */
-public class BlockCalculatorController extends BlockContainer {
+public class BlockCalculatorController extends SettingsBlockContainer {
 
     public static final int META_ACTIVE = 1;
 
@@ -105,6 +111,46 @@ public class BlockCalculatorController extends BlockContainer {
     public void onNeighborBlockChange(World world, int x, int y, int z, net.minecraft.block.Block neighbour) {
         if (world != null && !world.isRemote) {
             NetworkCache.invalidate(world);
+        }
+    }
+
+    @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
+        TileEntity tile = world == null ? null : world.getTileEntity(x, y, z);
+        ItemStack stack = BlockSettings.stackFor(this, tile);
+        if (tile instanceof TileEntityCalculatorController) {
+            NBTTagCompound extras = ((TileEntityCalculatorController) tile).captureItemExtras();
+            if (!extras.hasNoTags()) {
+                NBTTagCompound blockTag = BlockSettings.blockEntityTagOf(stack);
+                if (blockTag == null) {
+                    blockTag = new NBTTagCompound();
+                }
+                if (extras.hasKey("energy", 99)) {
+                    blockTag.setInteger("energy", extras.getInteger("energy"));
+                }
+                if (extras.hasKey("upgradeRun", 10)) {
+                    blockTag.setTag(
+                        "upgradeRun",
+                        extras.getCompoundTag("upgradeRun")
+                            .copy());
+                }
+                BlockSettings.putBlockEntityTag(stack, blockTag);
+            }
+        }
+        drops.add(stack);
+        return drops;
+    }
+
+    @Override
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
+        return BlockSettings.stackFor(this, world == null ? null : world.getTileEntity(x, y, z));
+    }
+
+    @Override
+    protected void restoreItemContents(TileEntity tile, ItemStack stack) {
+        if (tile instanceof TileEntityCalculatorController) {
+            ((TileEntityCalculatorController) tile).applyItemExtras(BlockSettings.blockEntityTagOf(stack));
         }
     }
 

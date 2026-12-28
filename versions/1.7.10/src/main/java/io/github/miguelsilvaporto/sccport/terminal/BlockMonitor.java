@@ -6,10 +6,11 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
@@ -32,7 +33,7 @@ import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Storage Monitor or Crafting Monitor wall block; can also be hosted on a cable by ItemMonitor. */
-public class BlockMonitor extends BlockContainer {
+public class BlockMonitor extends SettingsBlockContainer {
 
     public static int renderId = 0;
 
@@ -252,8 +253,18 @@ public class BlockMonitor extends BlockContainer {
     }
 
     @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
+        drops.add(
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings
+                .stackFor(this, world == null ? null : world.getTileEntity(x, y, z)));
+        return drops;
+    }
+
+    @Override
     public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
-        return new ItemStack(this, 1, 0);
+        return io.github.miguelsilvaporto.sccport.settings.BlockSettings
+            .stackFor(this, world == null ? null : world.getTileEntity(x, y, z));
     }
 
     @Override

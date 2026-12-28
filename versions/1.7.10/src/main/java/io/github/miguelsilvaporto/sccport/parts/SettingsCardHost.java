@@ -8,12 +8,27 @@ package io.github.miguelsilvaporto.sccport.parts;
 
 import net.minecraft.nbt.NBTTagCompound;
 
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
+
 /** Implemented by part tile entities that copy configuration without duplicating stock. */
-public interface SettingsCardHost {
+public interface SettingsCardHost extends BlockSettingsHost {
 
     /** Configuration only: no stored items, cooldowns or ownership. */
     NBTTagCompound copySettings();
 
     /** Applies configuration while keeping this block's current stored items. */
     boolean pasteSettings(NBTTagCompound settings);
+
+    @Override
+    default NBTTagCompound captureSettings() {
+        NBTTagCompound settings = copySettings();
+        return settings == null || settings.hasNoTags() ? null : settings;
+    }
+
+    @Override
+    default void applySettings(NBTTagCompound settings) {
+        if (settings != null) {
+            pasteSettings(settings);
+        }
+    }
 }

@@ -1,9 +1,10 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
@@ -31,7 +32,7 @@ import io.github.miguelsilvaporto.sccport.tier.Upgradable;
  * hardness 2.0, resistance 6.0, fill state 0..4, comparator output, contents kept in the dropped
  * item, right click opens the storage window and tier stones upgrade it keeping contents.
  */
-public class BlockVaultStorage extends BlockContainer implements Upgradable {
+public class BlockVaultStorage extends SettingsBlockContainer implements Upgradable {
 
     public static final int MAX_FILL = 4;
 
@@ -189,7 +190,11 @@ public class BlockVaultStorage extends BlockContainer implements Upgradable {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
         TileEntity tile = world == null ? null : world.getTileEntity(x, y, z);
         if (tile instanceof TileEntityVaultStorage) {
-            drops.addAll(VaultStorage.dropStacks(this, (TileEntityVaultStorage) tile));
+            List<ItemStack> stacks = VaultStorage.dropStacks(this, (TileEntityVaultStorage) tile);
+            for (ItemStack stack : stacks) {
+                io.github.miguelsilvaporto.sccport.settings.BlockSettings.attach(tile, stack);
+                drops.add(stack);
+            }
         } else {
             drops.add(new ItemStack(this, 1, 0));
         }
@@ -198,36 +203,24 @@ public class BlockVaultStorage extends BlockContainer implements Upgradable {
 
     @Override
     public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
-        TileEntity tile = world == null ? null : world.getTileEntity(x, y, z);
-        if (tile instanceof TileEntityVaultStorage && !((TileEntityVaultStorage) tile).emptyStore()) {
-            java.util.List<ItemStack> drops = VaultStorage.dropStacks(this, (TileEntityVaultStorage) tile);
-            if (!drops.isEmpty() && drops.get(0) != null) {
-                return drops.get(0);
-            }
-        }
-        return new ItemStack(this, 1, 0);
-    }
-
-    /**
-     * Takes the drops while the tile entity still exists. Forge 1.7.10 removes the block and its
-     * tile entity before calling harvestBlock/getDrops, so waiting until then would drop an empty
-     * block and lose everything stored inside.
-     */
-    @Override
-    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
-        if (world != null && !world.isRemote) {
-            TileEntity tile = world.getTileEntity(x, y, z);
-            boolean creative = player != null && player.capabilities != null && player.capabilities.isCreativeMode;
-            if (!creative || tile instanceof TileEntityVaultStorage && !((TileEntityVaultStorage) tile).emptyStore()) {
-                dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
-            }
-        }
-        return super.removedByPlayer(world, player, x, y, z, willHarvest);
+        return io.github.miguelsilvaporto.sccport.settings.BlockSettings
+            .stackFor(this, world == null ? null : world.getTileEntity(x, y, z));
     }
 
     @Override
-    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
-        // removedByPlayer already dropped everything while the block entity was present.
+    protected void restoreItemContents(TileEntity tile, ItemStack stack) {
+        if (tile instanceof TileEntityVaultStorage) {
+            VaultStorage.applyItemStore(stack, (TileEntityVaultStorage) tile);
+        }
+    }
+
+    @Override
+    protected boolean shouldDropBlockItem(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest,
+        TileEntity tile) {
+        if (super.shouldDropBlockItem(world, player, x, y, z, willHarvest, tile)) {
+            return true;
+        }
+        return tile instanceof TileEntityVaultStorage && !((TileEntityVaultStorage) tile).emptyStore();
     }
 
     @Override

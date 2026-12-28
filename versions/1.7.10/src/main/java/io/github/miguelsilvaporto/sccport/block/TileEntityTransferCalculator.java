@@ -34,6 +34,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageAccess;
 import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
@@ -52,7 +53,8 @@ import io.github.miguelsilvaporto.sccport.transfer.TransferWorker;
  * and never loads a chunk.
  */
 @Optional.Interface(iface = "cofh.api.energy.IEnergyReceiver", modid = "CoFHAPI|energy", striprefs = true)
-public class TileEntityTransferCalculator extends TileEntity implements TransferWorker.Host, IEnergyReceiver {
+public class TileEntityTransferCalculator extends TileEntity
+    implements TransferWorker.Host, IEnergyReceiver, BlockSettingsHost {
 
     private static final int[][] HORIZONTAL = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
 
@@ -82,6 +84,42 @@ public class TileEntityTransferCalculator extends TileEntity implements Transfer
 
     public TransferSettings settings() {
         return settings;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        NBTTagCompound tag = settings.writeToNBT();
+        return tag.equals(new TransferSettings().writeToNBT()) ? null : tag;
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound tag) {
+        settings.readFromNBT(tag);
+        worker.engine()
+            .resetCursors();
+        worker.clearStatus();
+        inlet.reset();
+        cachedNetwork = null;
+        cachedView = null;
+        syncRevision++;
+        markDirty();
+    }
+
+    @Override
+    public void writeSettingsToItem(ItemStack stack) {
+        NBTTagCompound tag = captureSettings();
+        stack.setTagCompound(tag == null ? null : (NBTTagCompound) tag.copy());
+    }
+
+    @Override
+    public NBTTagCompound settingsFromItem(ItemStack stack) {
+        if (stack == null || !stack.hasTagCompound()) {
+            return null;
+        }
+        NBTTagCompound root = (NBTTagCompound) stack.getTagCompound()
+            .copy();
+        root.removeTag("display");
+        return root.hasNoTags() ? null : root;
     }
 
     public TransferWorker worker() {

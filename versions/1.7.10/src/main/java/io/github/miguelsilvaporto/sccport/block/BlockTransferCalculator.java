@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
@@ -41,7 +41,7 @@ import io.github.miguelsilvaporto.sccport.transfer.TransferSettings;
  * of the same family so {@link Upgradable} can swap them while the tile entity keeps every
  * setting.
  */
-public class BlockTransferCalculator extends BlockContainer implements Upgradable {
+public class BlockTransferCalculator extends SettingsBlockContainer implements Upgradable {
 
     public static final int META_ACTIVE = 8;
     private static final int META_FACING_MASK = 7;
@@ -273,18 +273,6 @@ public class BlockTransferCalculator extends BlockContainer implements Upgradabl
             return 3;
         }
         return 0;
-    }
-
-    @Override
-    public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
-        super.onBlockPlacedBy(world, x, y, z, placer, stack);
-        if (world == null || stack == null || !stack.hasTagCompound()) {
-            return;
-        }
-        TileEntity tile = world.getTileEntity(x, y, z);
-        if (tile instanceof TileEntityTransferCalculator) {
-            ((TileEntityTransferCalculator) tile).readSettingsFromStack(stack);
-        }
     }
 
     @Override

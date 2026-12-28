@@ -48,6 +48,22 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
     }
 
     @Override
+    public NBTTagCompound captureSettings() {
+        if (quiet) {
+            return copySettings();
+        }
+        for (RequesterRow row : rows) {
+            if (row.item != null || row.amount != RequesterRow.DEFAULT_AMOUNT
+                || row.interval != RequesterRow.DEFAULT_INTERVAL
+                || row.batch != 0
+                || row.enabled) {
+                return copySettings();
+            }
+        }
+        return null;
+    }
+
+    @Override
     public NBTTagCompound copySettings() {
         NBTTagCompound tag = new NBTTagCompound();
         NBTTagList list = new NBTTagList();

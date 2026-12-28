@@ -18,6 +18,11 @@ public final class PartBlockData {
 
     private PartBlockData() {}
 
+    /** True when the item carries legacy whole-tile data under {@link #KEY}. */
+    public static boolean hasLegacy(ItemStack stack) {
+        return tagOf(stack) != null;
+    }
+
     public static NBTTagCompound capture(TileEntity tile) {
         if (tile == null) {
             return null;

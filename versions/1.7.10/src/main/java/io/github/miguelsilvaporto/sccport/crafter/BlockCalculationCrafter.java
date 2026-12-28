@@ -2,7 +2,7 @@ package io.github.miguelsilvaporto.sccport.crafter;
 
 import java.util.List;
 
-import net.minecraft.block.BlockContainer;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -19,7 +19,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.Upgradable;
 
 /** Calculation Crafter core block (six tiers, 1.4.1 style wiring through the own mod). */
-public class BlockCalculationCrafter extends BlockContainer implements Upgradable {
+public class BlockCalculationCrafter extends SettingsBlockContainer implements Upgradable {
 
     private final SccTier tier;
     private final String textureName;
@@ -158,7 +158,7 @@ public class BlockCalculationCrafter extends BlockContainer implements Upgradabl
     @Override
     public void onBlockPlacedBy(World world, int x, int y, int z, net.minecraft.entity.EntityLivingBase placer,
         ItemStack stack) {
-        // Tile entity tier comes from the block; nothing to restore.
+        super.onBlockPlacedBy(world, x, y, z, placer, stack);
     }
 
     @Override
