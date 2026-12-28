@@ -58,10 +58,10 @@ final class GravityProtection {
         return !spawnProtected(player, world, x, y, z) && guard.allowsBreaking(player, world, x, y, z, block, meta);
     }
 
-    /** For a block still in flight; its thrower may have left the game. */
+    /** For a block or creature still in flight; its thrower may have left the game. */
     static boolean mayPlace(UUID owner, String name, World world, int x, int y, int z) {
         if (owner == null) {
-            return true;
+            return false;
         }
         EntityPlayer actor = null;
         for (Object each : (List<?>) world.playerEntities) {
@@ -69,12 +69,12 @@ final class GravityProtection {
                 actor = (EntityPlayer) each;
             }
         }
-        if (actor == null && !(world instanceof WorldServer)) {
-            return true;
-        }
-        if (actor == null) {
+        if (actor == null && world instanceof WorldServer) {
             actor = FakePlayerFactory
                 .get((WorldServer) world, new GameProfile(owner, name == null || name.isEmpty() ? "[SCC]" : name));
+        }
+        if (actor == null) {
+            return guard.allowsPlacing(null, world, x, y, z);
         }
         return mayPlace(actor, world, x, y, z);
     }

@@ -13,8 +13,10 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.World;
 
@@ -340,9 +342,63 @@ class LassoAndStarTest {
         assertFalse(Gadgets.ownedByOther(player, read));
     }
 
+    private static MovingObjectPosition blockHit(int x, int y, int z, double hitX, double hitY, double hitZ) {
+        return new MovingObjectPosition(x, y, z, 1, Vec3.createVectorHelper(hitX, hitY, hitZ));
+    }
+
+    private static void allowPlacing() {
+        GravityProtection.guard = new GravityProtection.Guard() {
+
+            @Override
+            public boolean allowsPlacing(EntityPlayer who, World where, int x, int y, int z) {
+                return true;
+            }
+
+            @Override
+            public boolean allowsBreaking(EntityPlayer who, World where, int x, int y, int z, Block block, int meta) {
+                return true;
+            }
+        };
+    }
+
+    @Test
+    void aGrenadeWithoutAThrowerNeverOpensInAClaim() {
+        forbid();
+        GravityGrenadeEntity grenade = new GravityGrenadeEntity(world);
+        grenade.setPosition(0.5D, 65.0D, 5.5D);
+        world.entities.add(grenade);
+        grenade.onImpact(blockHit(0, 64, 5, 0.5D, 65.0D, 5.5D));
+        assertTrue(grenade.isDead, "an unknown thrower is refused, not trusted");
+        assertEquals(0, grenade.well());
+    }
+
+    @Test
+    void aGrenadeRemembersItsThrowerWhenHeIsGone() {
+        GravityTestWorld.Player owner = world.player("Owner", 0.5D, 64.0D, 0.5D);
+        GravityGrenadeEntity thrown = new GravityGrenadeEntity(world, owner);
+        NBTTagCompound tag = new NBTTagCompound();
+        thrown.writeEntityToNBT(tag);
+        world.entities.remove(owner);
+        world.playerEntities.remove(owner);
+        forbid();
+        GravityGrenadeEntity denied = new GravityGrenadeEntity(world);
+        denied.readEntityFromNBT(tag);
+        denied.setPosition(0.5D, 65.0D, 5.5D);
+        denied.onImpact(blockHit(0, 64, 5, 0.5D, 65.0D, 5.5D));
+        assertTrue(denied.isDead, "the owner saved in the item still asks for protection");
+        assertEquals(0, denied.well());
+        allowPlacing();
+        GravityGrenadeEntity allowed = new GravityGrenadeEntity(world);
+        allowed.readEntityFromNBT(tag);
+        allowed.setPosition(0.5D, 65.0D, 5.5D);
+        allowed.onImpact(blockHit(0, 64, 5, 0.5D, 65.0D, 5.5D));
+        assertFalse(allowed.isDead);
+        assertEquals(1, allowed.well());
+    }
+
     @Test
     void theGrenadePullsForThreeSecondsAndHurtsNobody() {
-        GravityGrenadeEntity grenade = new GravityGrenadeEntity(world);
+        GravityGrenadeEntity grenade = new GravityGrenadeEntity(world, player);
         grenade.setPosition(0.5D, 65.0D, 5.5D);
         world.entities.add(grenade);
         GravityTestWorld.Cow cow = cow();
