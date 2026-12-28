@@ -116,8 +116,8 @@ plan took 12.7 s. Sampling profiles and counters showed:
   ingredients, caches `ingredientReachable` and `slotTypes`, checks blocked machine tools
   with cached small type arrays instead of rebuilding maps per recipe, and skips the
   optional collecting `tryPossible` probe when the ingredient cannot be reached (keeping its
-  single visit for identical search behaviour). `canMakeFluid` avoids impossible collecting
-  probes, and fluid recipes skip the impossible collecting branch.
+  single visit for identical search behaviour). `canMakeFluid` short-circuits impossible
+  collecting probes.
 - **Searching below an already better answer:** shared ordered recipe lists, recipe lower
   bounds, tool cost bounds and sorted tool options let the existing ceilings and limits cut
   branches before running recipes. Removing duplicate stock/reachability work also stopped
@@ -142,6 +142,25 @@ identical). A probe of that same 300-target run after the changes reported:
 PROBE totalMs=5173.9 medianMs=3.72 p95Ms=84.48 worstMs=323.89
 PROBE cpuTotalMs=4906.3 cpuMedianMs=0.00 cpuP95Ms=78.13 cpuWorstMs=312.50
 ```
+
+The final `RealRecipesBenchmarkTest` run (`scc.real.benchmark.count=300`, seed `97287841`,
+`scc.real.benchmark.timing=true`) printed:
+
+```text
+REAL BENCH seed=97287841 targets=300 possible=131 impossible=169 wrong=6 limits=0
+provenLeastMaterial=26 cheaperThanReference=4 referenceGaveUp=49
+medianMs=3.60 p95Ms=77.21 worstMs=390.44
+```
+
+The timing assertions passed (median 3.60 < 20 ms, p95 77.21 < 200 ms, worst 390.44 < 500
+ms). The same run still reports six `wrong` comparisons against the slow reference solver:
+C3 2x Cupronickel Wire and G1 Stencil Table have tool-crafting step order that
+`PlanChecker` rejects (the tools are crafted later in the compacted step list), and G2
+Energetic Silver Dust, C2 Magnetic Iron Shard, C2 Electrum Shard and G2 Tin Alloy Shard
+use a costlier recipe than the reference solver finds. Those six plans and their material
+costs are identical in the pre-change snapshot and in both parents of the merge, so they
+are pre-existing reference-comparison mismatches, not introduced by the speed work; the
+plans were deliberately left unchanged to keep every answer exact.
 
 The starting 30-target baseline was `medianMs=100.90 p95Ms=2081.30 worstMs=12732.50` with
 0 wrong answers; the 30-target post-change probe was `medianMs=20.35 p95Ms=219.48
