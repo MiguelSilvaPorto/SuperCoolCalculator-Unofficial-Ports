@@ -67,6 +67,12 @@ public final class OrderTreeClientState {
         return nonce;
     }
 
+    public static int rule(int x, int y, int z, ItemStack item, int page, int pageSize, String op) {
+        int nonce = nextNonce();
+        OrderNetwork.sendToServer(OrderTreeRequestMessage.rule(x, y, z, nonce, item, page, pageSize, op));
+        return nonce;
+    }
+
     public static int fixRecipe(int x, int y, int z, ItemStack rootTarget, int rootAmount, ItemStack item,
         String recipeId) {
         int nonce = nextNonce();

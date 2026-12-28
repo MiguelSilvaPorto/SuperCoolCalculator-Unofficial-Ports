@@ -17,6 +17,8 @@ public final class OrderTreeRequestMessage implements IMessage {
     public static final byte OP_FIX_RECIPE = 2;
     public static final byte OP_FIX_INGREDIENT = 3;
     public static final byte OP_INGREDIENT = 4;
+    public static final byte OP_RULE = 5;
+    public static final int MAX_RULE_OP_CHARS = 4096;
 
     public static final byte CHOICE_AUTO = 0;
     public static final byte CHOICE_ITEM = 1;
@@ -36,6 +38,7 @@ public final class OrderTreeRequestMessage implements IMessage {
     private int pageSize;
     private String recipeId;
     private String ingredientKey;
+    private String ruleOp;
     private byte choiceKind;
     private ItemStack choiceItem;
     private boolean choicePresent;
@@ -117,6 +120,21 @@ public final class OrderTreeRequestMessage implements IMessage {
             || choiceKind < CHOICE_AUTO
             || choiceKind > CHOICE_ANY
             || (choiceKind == CHOICE_ITEM && !message.choicePresent)) {
+            message.valid = false;
+        }
+        return message;
+    }
+
+    public static OrderTreeRequestMessage rule(int x, int y, int z, int nonce, ItemStack item, int page, int pageSize,
+        String op) {
+        OrderTreeRequestMessage message = new OrderTreeRequestMessage(x, y, z, nonce, OP_RULE);
+        message.item = item == null ? null : item.copy();
+        message.itemPresent = item != null && item.getItem() != null;
+        message.page = page;
+        message.pageSize = pageSize;
+        message.ruleOp = op;
+        if (!message.itemPresent || page < 0 || pageSize < 1 || pageSize > OrderLimits.MAX_RECIPE_PAGE || op == null
+            || op.isEmpty() || op.length() > MAX_RULE_OP_CHARS) {
             message.valid = false;
         }
         return message;
@@ -230,6 +248,23 @@ public final class OrderTreeRequestMessage implements IMessage {
                         return;
                     }
                     break;
+                case OP_RULE:
+                    if (!readItem(buf)) {
+                        valid = false;
+                        return;
+                    }
+                    page = buf.readInt();
+                    pageSize = buf.readInt();
+                    if (page < 0 || pageSize < 1 || pageSize > OrderLimits.MAX_RECIPE_PAGE) {
+                        valid = false;
+                        return;
+                    }
+                    ruleOp = ByteBufUtils.readUTF8String(buf);
+                    if (ruleOp == null || ruleOp.isEmpty() || ruleOp.length() > MAX_RULE_OP_CHARS) {
+                        valid = false;
+                        return;
+                    }
+                    break;
                 default:
                     valid = false;
                     return;
@@ -303,6 +338,12 @@ public final class OrderTreeRequestMessage implements IMessage {
             buf.writeBoolean(item != null);
             OrderPacketStacks.write(buf, item);
             ByteBufUtils.writeUTF8String(buf, ingredientKey == null ? "" : ingredientKey);
+        } else if (operation == OP_RULE) {
+            buf.writeBoolean(item != null);
+            OrderPacketStacks.write(buf, item);
+            buf.writeInt(page);
+            buf.writeInt(pageSize);
+            ByteBufUtils.writeUTF8String(buf, ruleOp == null ? "" : ruleOp);
         }
     }
 
@@ -356,6 +397,10 @@ public final class OrderTreeRequestMessage implements IMessage {
 
     public String getIngredientKey() {
         return ingredientKey;
+    }
+
+    public String getRuleOp() {
+        return ruleOp;
     }
 
     public byte getChoiceKind() {

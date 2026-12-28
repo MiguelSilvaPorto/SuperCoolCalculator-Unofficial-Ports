@@ -19,6 +19,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -78,7 +79,7 @@ public final class OrderPlanning {
             machineTools,
             Collections.<String>emptySet(),
             RecipeChoices.NONE,
-            null);
+            (BooleanSupplier) null);
     }
 
     /** Plans with held tools and machine types whose selectable circuit slot is free. */
@@ -96,14 +97,24 @@ public final class OrderPlanning {
             machineTools,
             freeCircuitTypes,
             RecipeChoices.NONE,
-            null);
+            (BooleanSupplier) null);
     }
 
     /** Plans with the player's fixed recipe and ingredient choices. */
     public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         RecipeChoices choices) {
-        return planCraft(target, amount, liveStock, source, fluids, option, seedStock, machineTools, choices, null);
+        return planCraft(
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            choices,
+            (BooleanSupplier) null);
     }
 
     /** Same plan with a cancellation check; a cancelled search throws CancellationException. */
@@ -156,7 +167,7 @@ public final class OrderPlanning {
             machineTools,
             freeCircuitTypes,
             choices,
-            null);
+            (BooleanSupplier) null);
     }
 
     /** Plans with free ghost-circuit machine types and a cancellation check. */
@@ -181,6 +192,63 @@ public final class OrderPlanning {
     public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         Set<String> freeCircuitTypes, RecipeChoices choices, BooleanSupplier cancellation) {
+        return planCraft(
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            RecipeRules.EMPTY,
+            cancellation);
+    }
+
+    /** Plan with player choices, network recipe rules and fixed tools. */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        RecipeChoices choices, RecipeRules rules) {
+        return planCraft(
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            Collections.<String>emptySet(),
+            choices,
+            rules,
+            null);
+    }
+
+    /** Plan with held tools, free ghost-circuit types, player choices and network rules. */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, RecipeRules rules) {
+        return planCraft(
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            rules,
+            null);
+    }
+
+    /** Full plan with held tools, free ghost-circuit types, player choices, network rules and cancellation. */
+    public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, RecipeRules rules, BooleanSupplier cancellation) {
         if (target == null) {
             throw new IllegalArgumentException("target");
         }
@@ -198,6 +266,7 @@ public final class OrderPlanning {
             machineTools,
             freeCircuitTypes,
             choices == null ? RecipeChoices.NONE : choices,
+            rules == null ? RecipeRules.EMPTY : rules,
             cancellation);
     }
 
@@ -232,7 +301,7 @@ public final class OrderPlanning {
             machineTools,
             Collections.<String>emptySet(),
             RecipeChoices.NONE,
-            null);
+            (BooleanSupplier) null);
     }
 
     /** Plan answer with held tools and machine types whose selectable circuit slot is free. */
@@ -251,7 +320,7 @@ public final class OrderPlanning {
             machineTools,
             freeCircuitTypes,
             RecipeChoices.NONE,
-            null);
+            (BooleanSupplier) null);
     }
 
     /** Plan answer that obeys the player's fixed choices and marks pinned missing plans. */
@@ -269,7 +338,7 @@ public final class OrderPlanning {
             seedStock,
             machineTools,
             choices,
-            null);
+            (BooleanSupplier) null);
     }
 
     /** Same plan answer with a cancellation check; a cancelled search throws CancellationException. */
@@ -325,7 +394,7 @@ public final class OrderPlanning {
             machineTools,
             freeCircuitTypes,
             choices,
-            null);
+            (BooleanSupplier) null);
     }
 
     /** Plan answer with free ghost-circuit machine types and a cancellation check. */
@@ -351,6 +420,47 @@ public final class OrderPlanning {
     public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
         Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices choices, BooleanSupplier cancellation) {
+        return planAnswer(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            RecipeRules.EMPTY,
+            cancellation);
+    }
+
+    /** Plan answer obeying the network's recipe rules. */
+    public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices choices, RecipeRules rules) {
+        return planAnswer(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            rules,
+            null);
+    }
+
+    /** Full plan answer with network rules and cancellation. */
+    public static OrderPlanData planAnswer(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices choices, RecipeRules rules,
+        BooleanSupplier cancellation) {
         ItemKey targetKey = target == null ? null : ItemKey.of(target);
         Map<ItemKey, Long> live = liveStock == null ? Collections.<ItemKey, Long>emptyMap() : liveStock;
         if (target == null || targetKey == null) {
@@ -370,8 +480,10 @@ public final class OrderPlanning {
             machineTools,
             freeCircuitTypes,
             safeChoices,
+            rules == null ? RecipeRules.EMPTY : rules,
             cancellation);
-        boolean pinned = plan != null && !plan.isPossible() && safeChoices.hasChoices();
+        boolean pinned = plan != null && !plan.isPossible()
+            && (safeChoices.hasChoices() || rules != null && !rules.isEmpty());
         return OrderPlanData.fromPlan(plan, live, planning, targetKey, amount, nonce, pinned);
     }
 }

@@ -20,7 +20,9 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.order.OrderChoices;
@@ -116,6 +118,7 @@ public final class RequesterOrders {
         final int amount = (int) Math.min(wanted, MAX_ORDER);
         final ItemKey key = row.item;
         final RecipeChoices choices = OrderChoices.choicesFor(world, tile.owner());
+        final RecipeRules rules = ControllerRules.recipeRules(world, view);
         final int token = ++row.requestId;
         row.inFlight = true;
         row.waiting = 600;
@@ -137,7 +140,8 @@ public final class RequesterOrders {
                     FluidOption.AUTO,
                     Collections.<ItemKey, Long>emptyMap(),
                     Collections.<ItemKey>emptySet(),
-                    choices);
+                    choices,
+                    rules);
             }
         }, new OrderWorker.Done<CraftPlan>() {
 

@@ -1,20 +1,25 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
  * Client-side recipe picker model adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX)
- * RecipePicker: Automatic card, recipe cards with ingredient grids, paging for server recipes.
+ * RecipePicker: Automatic card, recipe cards with ingredient grids, paging for server recipes,
+ * network rule docs (badge, never/dim, rank) and the original Shift/right/Ctrl/machine clicks.
  * See licenses/SuperCoolCalculator-1.7.3-LICENSE.txt.
  */
 package io.github.miguelsilvaporto.sccport.order.client;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.order.OrderRecipeData;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
-/** Pure layout, paging and click rules of the recipe picker inside the craft tree panel. */
+/** Pure layout, paging, rule state and click rules of the recipe picker inside the craft tree. */
 @SideOnly(Side.CLIENT)
 public final class OrderRecipePickerModel {
 
@@ -88,14 +93,41 @@ public final class OrderRecipePickerModel {
         }
     }
 
+    public enum Action {
+        PICK,
+        FRONT,
+        NEVER_TYPE,
+        NEVER_RECIPE,
+        PICK_MACHINE
+    }
+
     public static final class Pick {
 
         public final boolean automatic;
         public final String recipeId;
+        public final Action action;
+        public final String typeId;
+        public final String machineCategory;
+        public final String machineNext;
+        public final boolean neverOn;
 
         private Pick(boolean automatic, String recipeId) {
+            this(automatic, recipeId, Action.PICK, null, null, null, false);
+        }
+
+        private Pick(boolean automatic, String recipeId, Action action, String typeId, String machineCategory,
+            String machineNext, boolean neverOn) {
             this.automatic = automatic;
             this.recipeId = recipeId;
+            this.action = action;
+            this.typeId = typeId;
+            this.machineCategory = machineCategory;
+            this.machineNext = machineNext;
+            this.neverOn = neverOn;
+        }
+
+        public boolean isRuleAction() {
+            return action != null && action != Action.PICK;
         }
     }
 
@@ -117,6 +149,10 @@ public final class OrderRecipePickerModel {
     private boolean loading;
     private String errorKey;
     private int scroll;
+    private boolean hasRule;
+    private String preferredRecipe;
+    private List<String> ruleOrder = Collections.emptyList();
+    private List<String> ruleNever = Collections.emptyList();
     private final List<CardLayout> cards = new ArrayList<CardLayout>();
     private int contentH;
     private static final int AUTOMATIC_Y = 0;
@@ -146,6 +182,10 @@ public final class OrderRecipePickerModel {
         this.loading = false;
         this.errorKey = null;
         this.scroll = 0;
+        this.hasRule = false;
+        this.preferredRecipe = null;
+        this.ruleOrder = Collections.emptyList();
+        this.ruleNever = Collections.emptyList();
         this.cards.clear();
         this.contentH = 0;
     }
@@ -227,6 +267,35 @@ public final class OrderRecipePickerModel {
         return scroll;
     }
 
+    public boolean hasRule() {
+        return hasRule;
+    }
+
+    public String getPreferredRecipe() {
+        return preferredRecipe;
+    }
+
+    public List<String> getRuleOrder() {
+        return ruleOrder;
+    }
+
+    public List<String> getRuleNever() {
+        return ruleNever;
+    }
+
+    /** True when a type is listed as never for this item in the network rule. */
+    public boolean forbidsType(String typeId) {
+        return typeId != null && ruleNever.contains(typeId);
+    }
+
+    /** True when this exact recipe id is listed as never for this item in the network rule. */
+    public boolean forbidsRecipeId(String recipeId) {
+        if (recipeId == null) {
+            return false;
+        }
+        return ruleNever.contains(RecipeRules.recipeEntry(recipeId));
+    }
+
     public List<CardLayout> cards() {
         return cards;
     }
@@ -262,9 +331,9 @@ public final class OrderRecipePickerModel {
         return page > 0;
     }
 
-    /** Automatic is shown as the active choice unless a fixed recipe or fixed card exists. */
+    /** Automatic is shown as the active choice unless a fixed recipe or a network preferred recipe exists. */
     public boolean isAutomaticFixed() {
-        if (fixedRecipeId != null) {
+        if (fixedRecipeId != null || preferredRecipe != null) {
             return false;
         }
         for (CardLayout layout : cards) {
@@ -274,6 +343,19 @@ public final class OrderRecipePickerModel {
             }
         }
         return true;
+    }
+
+    /** The recipe shown as fixed for the item: the network pick wins over the player's own choice. */
+    public String effectiveFixedRecipe() {
+        if (preferredRecipe != null) {
+            for (CardLayout layout : cards) {
+                OrderRecipeData.Card card = layout.card();
+                if (preferredRecipe.equals(card.getRecipeId()) && !card.isForbidden()) {
+                    return preferredRecipe;
+                }
+            }
+        }
+        return fixedRecipeId;
     }
 
     public boolean hasNext() {
@@ -304,6 +386,10 @@ public final class OrderRecipePickerModel {
             return true;
         }
         errorKey = null;
+        hasRule = data.hasRule();
+        preferredRecipe = data.getPreferredRecipe();
+        ruleOrder = data.getRuleOrder();
+        ruleNever = data.getRuleNever();
         boolean samePage = page == data.getPage();
         page = data.getPage();
         totalCount = data.getTotalCount();
@@ -428,38 +514,126 @@ public final class OrderRecipePickerModel {
         return mouseX >= sx && mouseX < sx + 18 && mouseY >= sy && mouseY < sy + 18;
     }
 
-    /** Left click inside the picker: may pick Automatic/a recipe, request a page, or close. */
+    /** Left click inside the picker without modifier keys. */
     public Pick click(double mouseX, double mouseY, int button) {
+        return click(mouseX, mouseY, button, false, false);
+    }
+
+    /**
+     * Click inside the picker. Shift+left sends FRONT, right-click toggles NEVER_RECIPE (or
+     * NEVER_TYPE when Ctrl is held or the type is already never), and clicking a machine cycles
+     * the machine pin, as in the original RecipePicker.
+     */
+    public Pick click(double mouseX, double mouseY, int button, boolean shift, boolean ctrl) {
         if (!open) {
             return null;
         }
-        if (in(mouseX, mouseY, closeButton())) {
+        if (in(mouseX, mouseY, closeButton()) && button == 0) {
             close();
             return null;
         }
-        if (button != 0) {
+        if (!overPanel(mouseX, mouseY)) {
+            close();
             return null;
         }
         if (loading || errorKey != null) {
-            if (!overPanel(mouseX, mouseY)) {
-                close();
-            }
             return null;
         }
         CardLayout card = cardAt(mouseX, mouseY);
         if (card != null) {
-            return new Pick(
-                false,
-                card.card()
-                    .getRecipeId());
+            OrderRecipeData.Card data = card.card();
+            if (data.isMachineChoosable() && machineHovered(card, mouseX, mouseY)) {
+                String next = nextMachine(data);
+                return new Pick(
+                    false,
+                    null,
+                    Action.PICK_MACHINE,
+                    null,
+                    data.getMachineType(),
+                    next,
+                    false);
+            }
+            if (button == 1 || shift) {
+                String typeId = recipeType(data);
+                boolean toggleType = button == 1 && (ctrl || data.isForbiddenType() || forbidsType(typeId));
+                if (toggleType) {
+                    boolean turnOn = !data.isForbiddenType() && !forbidsType(typeId);
+                    return new Pick(false, null, Action.NEVER_TYPE, typeId, null, null, turnOn);
+                }
+                if (button == 1) {
+                    boolean turnOn = !data.isForbiddenRecipe() && !forbidsRecipeId(data.getRecipeId());
+                    return new Pick(false, null, Action.NEVER_RECIPE, typeId, null, null, turnOn);
+                }
+                return new Pick(false, null, Action.FRONT, typeId, null, null, false);
+            }
+            if (button == 1) {
+                return null;
+            }
+            if (button == 0) {
+                return new Pick(false, data.getRecipeId());
+            }
+            return null;
         }
-        if (overAutomatic(mouseX, mouseY)) {
+        if (overAutomatic(mouseX, mouseY) && button == 0) {
             return new Pick(true, null);
         }
-        if (!overPanel(mouseX, mouseY)) {
-            close();
-        }
         return null;
+    }
+
+    private static String nextMachine(OrderRecipeData.Card card) {
+        List<String> choices = card.getMachineChoices();
+        if (choices == null || choices.isEmpty()) {
+            return null;
+        }
+        String current = card.getMachinePick();
+        if (current == null || !choices.contains(current)) {
+            return choices.get(0);
+        }
+        int index = choices.indexOf(current);
+        return index >= 0 && index + 1 < choices.size() ? choices.get(index + 1) : null;
+    }
+
+    /** The recipe type key used by the rules (crafting recipes use minecraft:crafting). */
+    public static String recipeType(OrderRecipeData.Card card) {
+        if (card == null) {
+            return RecipeRules.CRAFTING_TYPE;
+        }
+        String type = card.getMachineType();
+        return type == null || type.isEmpty() ? RecipeRules.CRAFTING_TYPE : type;
+    }
+
+    /**
+     * Converts a rule action returned by {@link #click(double, double, int, boolean, boolean)} into
+     * the wire op text applied by the controller, or null for a normal pick.
+     */
+    public static String actionOp(Pick pick, String encodedItemKey) {
+        if (pick == null || !pick.isRuleAction() || encodedItemKey == null || encodedItemKey.isEmpty()) {
+            return null;
+        }
+        switch (pick.action) {
+            case FRONT:
+                return "front\t" + encodedItemKey + "\t" + pick.typeId;
+            case NEVER_TYPE:
+                return "never\t" + encodedItemKey + "\t" + pick.typeId + "\t" + (pick.neverOn ? "1" : "0");
+            case NEVER_RECIPE:
+                return "never\t" + encodedItemKey + "\t" + RecipeRules.recipeEntry(pick.recipeId) + "\t"
+                    + (pick.neverOn ? "1" : "0");
+            case PICK_MACHINE:
+                return "pick\t@" + pick.machineCategory + "\t" + (pick.machineNext == null ? "" : pick.machineNext);
+            default:
+                return null;
+        }
+    }
+
+    /** Keys shown in the network-rule badge tooltip, without the item key markup. */
+    public List<String> ruleSummaryKeys() {
+        Set<String> values = new LinkedHashSet<String>();
+        if (preferredRecipe != null) {
+            values.add(preferredRecipe);
+        }
+        values.addAll(ruleOrder);
+        values.addAll(ruleNever);
+        return new ArrayList<String>(values);
     }
 
     public static Pick automaticPick() {

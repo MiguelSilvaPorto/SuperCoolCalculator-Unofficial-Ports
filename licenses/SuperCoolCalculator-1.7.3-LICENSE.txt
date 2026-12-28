@@ -1212,3 +1212,74 @@ Guide Book / SCC Manual (guide-book task):
   -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/pt_BR.lang
 - docs/research/guide-book.md (study, chapter map, omitted features and verification notes)
+
+Controller Map, Rules and Recipes tabs (rules task):
+- de/scc/calculator/network/RecipeRules.java (rule keys, limits, pick/order/never/material
+  entries, ops, import, wire marks, encode/decode and rule queries)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/RecipeRules.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerRules.java
+- de/scc/calculator/client/RecipeRulesClient.java, network/RecipeRulePayload.java (rule actions,
+  terminal edit semantics and per-network sync idea)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/RecipeRules.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerSyncMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderTreeRequestMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderServer.java
+- de/scc/calculator/client/screen/RecipePicker.java (badge, red/dim cards, rank, machine cycle,
+  Shift-click/right-click/Ctrl-right-click and tooltips)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecipeData.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecipeBuilder.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecipeCodec.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderRecipePickerModel.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderTreePanel.java
+- de/scc/calculator/client/screen/CalculatorControllerScreen.java (tabs, rail buttons, map,
+  timeout/compress controls, footer rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/GuiCalculatorController.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerSyncData.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerSyncClient.java
+- de/scc/calculator/client/screen/ControllerRulesPanel.java (standing order list/editor, statuses,
+  thresholds, furnace result and messages)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerRulesPanel.java
+- de/scc/calculator/client/screen/ControllerRecipeRulesPanel.java, ControllerMaterialPanel.java
+  (recipe rule list/editor, material cards, tag chooser and click handling)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerRecipesPanel.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerUi.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerItemPickerModel.java
+- de/scc/calculator/client/screen/ConstellationView.java, ConstellationScreen.java (map idea, pan,
+  zoom, turn, fit, top view, tooltips) adapted to the live 1.7.10 NetworkView snapshot
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerMapView.java
+- de/scc/calculator/network/StandingOrders.java (rule model, validation, loop protection, limits,
+  statuses, inflow/overflow, smelt output and NBT format)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/StandingOrders.java
+- de/scc/calculator/network/AutoCompress.java (reversible 9x/4x table, keep modes and atomic
+  pack/unpack idea)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/AutoCompress.java
+- de/scc/calculator/network/OrderTimeouts.java (choices, names, clamp, next and tick precedence)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/OrderTimeouts.java
+- de/scc/calculator/network/CraftJob.java (patience/idle timeout applied to waiting orders)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingOrderJob.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingOrders.java
+- de/scc/calculator/calc/CraftSim.java, CraftJob.java, ProcessingCalculatorBlockEntity.java (network
+  rule hooks in recipe/machine/material selection)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/CraftPlanner.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/AvailabilityChecker.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanning.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderMaxPlanner.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderTreePlanner.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderTreeBuilder.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/AvailableServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/RequesterOrders.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferOrders.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/TransferCalculatorOrders.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerJoin.java
+- x/assets/scc/lang/en_us.json and pt_br.json (controller rules/recipes/material/compress/timeout,
+  picker rule/machine, constellation map and message texts adapted for the 1.7.10 port)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_order/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_order/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_processing/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_processing/lang/pt_BR.lang
+- docs/research/controller-rules.md (study, control inventory, rule semantics, port decisions and
+  reviewer checklist)

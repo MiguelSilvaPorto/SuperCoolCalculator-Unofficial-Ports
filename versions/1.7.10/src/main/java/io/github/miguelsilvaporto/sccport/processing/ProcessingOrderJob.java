@@ -21,6 +21,7 @@ import net.minecraftforge.oredict.OreDictionary;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
+import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
@@ -292,6 +293,11 @@ public final class ProcessingOrderJob {
     private int shownZ = Integer.MIN_VALUE;
     private long lastDelivered;
     private long lastTarget;
+    private int patienceTicks;
+    private int idleTicks;
+    private int lastSeenStep = -1;
+    private long lastSeenDelivered = -1L;
+    private long lastSeenRuns = -1L;
 
     private ProcessingOrderJob(long id, int anchorX, int anchorY, int anchorZ, String playerName, ItemKey target,
         long amount, List<Step> steps, Map<ItemKey, Long> initialTake, VirtualItemStore stock,
@@ -315,6 +321,11 @@ public final class ProcessingOrderJob {
      */
     public static ProcessingOrderJob create(long id, int anchorX, int anchorY, int anchorZ, String playerName,
         CraftPlan plan) {
+        return create(id, anchorX, anchorY, anchorZ, playerName, plan, 0);
+    }
+
+    public static ProcessingOrderJob create(long id, int anchorX, int anchorY, int anchorZ, String playerName,
+        CraftPlan plan, int patienceTicks) {
         if (plan == null || !plan.isPossible()
             || plan.getSteps()
                 .isEmpty()) {
@@ -338,7 +349,7 @@ public final class ProcessingOrderJob {
                 take.put(entry.getKey(), entry.getValue());
             }
         }
-        return new ProcessingOrderJob(
+        ProcessingOrderJob job = new ProcessingOrderJob(
             id,
             anchorX,
             anchorY,
@@ -350,6 +361,8 @@ public final class ProcessingOrderJob {
             take,
             stock,
             new ProcessingEngine(stock));
+        job.patienceTicks = Math.max(0, patienceTicks);
+        return job;
     }
 
     /** Extracts the plan's initial items from storage into the job pool, all or nothing. */
@@ -487,6 +500,15 @@ public final class ProcessingOrderJob {
         return state;
     }
 
+    /** Resolved patience in ticks; 0 means no timeout. */
+    public int patienceTicks() {
+        return patienceTicks;
+    }
+
+    public int idleTicks() {
+        return idleTicks;
+    }
+
     public boolean isFinished() {
         return state == State.DONE || state == State.CANCELLED || state == State.FAILED;
     }
@@ -565,6 +587,20 @@ public final class ProcessingOrderJob {
         }
         if (state != State.RUNNING) {
             return;
+        }
+        if (patienceTicks > 0 && !OrderTimeouts.never(patienceTicks)) {
+            long runs = engine.isActive() ? engine.runsDone() : -1L;
+            if (stepIndex != lastSeenStep || lastDelivered != lastSeenDelivered || runs != lastSeenRuns) {
+                lastSeenStep = stepIndex;
+                lastSeenDelivered = lastDelivered;
+                lastSeenRuns = runs;
+                idleTicks = 0;
+            } else if (++idleTicks > patienceTicks) {
+                message = Localized.key("scc_processing.msg.timeout");
+                engine.reset();
+                startReturn(host, State.FAILED);
+                return;
+            }
         }
         List<ProcessingOrderHost.MachineSlot> slots = host.machines();
         if (slots == null) {
@@ -928,6 +964,8 @@ public final class ProcessingOrderJob {
         tag.setInteger("activeZ", activeZ);
         tag.setLong("lastDelivered", lastDelivered);
         tag.setLong("lastTarget", lastTarget);
+        tag.setInteger("patience", patienceTicks);
+        tag.setInteger("idle", idleTicks);
         return tag;
     }
 
@@ -978,6 +1016,8 @@ public final class ProcessingOrderJob {
         job.activeZ = tag.getInteger("activeZ");
         job.lastDelivered = tag.getLong("lastDelivered");
         job.lastTarget = tag.getLong("lastTarget");
+        job.patienceTicks = Math.max(0, tag.getInteger("patience"));
+        job.idleTicks = Math.max(0, tag.getInteger("idle"));
         return job;
     }
 }
