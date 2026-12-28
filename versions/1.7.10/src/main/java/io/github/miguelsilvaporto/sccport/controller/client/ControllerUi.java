@@ -30,6 +30,7 @@ import io.github.miguelsilvaporto.sccport.controller.StandingOrders;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.window.TextFit;
 
 /** Drawing and display helpers of the Map, Rules and Recipes tabs. */
 @SideOnly(Side.CLIENT)
@@ -412,12 +413,13 @@ public final class ControllerUi {
         SccGui.raised(x, y, w, h, top, bottom, hover ? SccGui.ACCENT : SccGui.BORDER);
         String text = label == null ? "" : label;
         int colour = !enabled ? SccGui.MUTED : (selected ? SccGui.BTN_SEL_TEXT : SccGui.TEXT);
-        int tx = x + (w - font.getStringWidth(text)) / 2;
-        int ty = y + (h - 8) / 2;
-        if (font.getStringWidth(text) > w - 4) {
-            SccGui.clipped(font, text, x + 1, ty, w - 2, colour);
+        TextFit.Fit fit = TextFit.single(text, Math.max(1, w - 4), SccGui.widthOf(font), true);
+        if (fit.cut) {
+            SccGui.clipped(font, text, x + 1, y + (h - 8) / 2, w - 2, colour);
         } else {
-            font.drawString(text, tx, ty, colour);
+            int tx = x + (w - fit.width(SccGui.widthOf(font))) / 2;
+            int ty = y + (h - fit.height(8)) / 2;
+            io.github.miguelsilvaporto.sccport.window.client.ClientFont.draw(font, fit, tx, ty, colour, false);
         }
     }
 }

@@ -31,6 +31,7 @@ import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 import io.github.miguelsilvaporto.sccport.window.TextFit;
+import io.github.miguelsilvaporto.sccport.window.TooltipLayout;
 import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 /**
@@ -187,6 +188,32 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
     }
 
     @Override
+    protected void drawHoveringText(List lines, int mouseX, int mouseY, FontRenderer font) {
+        if (lines == null || lines.isEmpty()) {
+            return;
+        }
+        FontRenderer textFont = font == null ? fontRendererObj : font;
+        TooltipLayout.Placement place = TooltipLayout.place(lines, width, height, mouseX, mouseY,
+            ClientFont.width(textFont));
+        int x = place.backgroundLeft;
+        int y = place.backgroundTop;
+        int w = place.backgroundRight - x;
+        int h = place.backgroundBottom - y;
+        SccGui.rect(x, y, x + w, y + h, 0xF0100010);
+        SccGui.rect(x, y, x + w, y + 1, 0x505000FF);
+        SccGui.rect(x, y + h - 1, x + w, y + h, 0x5028007F);
+        SccGui.rect(x, y + 1, x + 1, y + h - 1, 0x505000FF);
+        SccGui.rect(x + w - 1, y + 1, x + w, y + h - 1, 0x5028007F);
+        for (int i = 0; i < place.lines.size(); i++) {
+            textFont.drawStringWithShadow(
+                place.lines.get(i),
+                place.left,
+                place.top + i * TooltipLayout.LINE_HEIGHT,
+                0xFFFFFFFF);
+        }
+    }
+
+    @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
         left = Math.max(20, (width - W + 20) / 2);
@@ -291,21 +318,30 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         long stored = te == null ? 0L : te.stored();
         int capacity = te == null ? 0 : te.capacity();
         int barX = infoX;
-        int barY = top + 57;
+        int barY = top + ControllerTabsLayout.ENERGY_BAR_Y;
         int barW = infoW;
-        SccGui.inset(barX, barY, barW, 9);
+        int barH = ControllerTabsLayout.ENERGY_BAR_H;
+        SccGui.inset(barX, barY, barW, barH);
         if (powerOn && capacity > 0) {
-            int fill = (int) Math.min(barW - 2L, (long) (barW - 2) * Math.max(0L, stored) / Math.max(1, capacity));
+            int fill = (int) Math.min(
+                barW - 2L,
+                (long) (barW - 2) * Math.max(0L, stored) / Math.max(1, capacity));
             if (fill > 0) {
-                SccGui.rect(barX + 1, barY + 1, barX + 1 + fill, barY + 8, online ? SccGui.ACCENT : SccGui.MUTED);
+                SccGui.rect(barX + 1, barY + 1, barX + 1 + fill, barY + barH - 1, online ? SccGui.ACCENT : SccGui.MUTED);
             }
         }
         String energyText = powerOn
             ? ControllerText
                 .tr("scc.gui.controller.energy.buffer.short", "%s / %s FE", SccGui.num(stored), SccGui.num(capacity))
             : ControllerText.tr("scc.gui.controller.off", "no power needed");
-        SccGui.fitted(fontRendererObj, energyText, barX + 3, barY + 1, barW - 6, powerOn ? SccGui.TEXT : SccGui.MUTED);
-        if (mouseX >= barX && mouseX < barX + barW && mouseY >= barY && mouseY < barY + 9) {
+        SccGui.fitted(
+            fontRendererObj,
+            energyText,
+            barX + 3,
+            barY + ControllerTabsLayout.ENERGY_TEXT_DY,
+            barW - 6,
+            powerOn ? SccGui.TEXT : SccGui.MUTED);
+        if (mouseX >= barX && mouseX < barX + barW && mouseY >= barY && mouseY < barY + barH) {
             List<String> tip = new ArrayList<String>();
             tip.add(
                 ControllerText.tr(
@@ -370,7 +406,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         int contentH = showFoot ? H - 92 - 30 - 4 : H - 92 - 4;
         ControllerSyncData snapshot = snapshot();
         if (tab == TAB_BLOCKS) {
-            drawBlocks(te, contentY, contentH);
+            drawBlocks(te, contentY, contentH, mouseX, mouseY);
         } else if (tab == TAB_POWER) {
             drawPower(te, contentY, contentH, mouseX, mouseY);
         } else if (tab == TAB_MAP) {
@@ -533,13 +569,18 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 }
             }
             String help = ControllerText.tr("scc.constellation.help", "Drag: move - Wheel: zoom - Right-drag: turn");
-            SccGui.clipped(fontRendererObj, help, mx + 4, my + mh - 12, mw - 8, SccGui.MUTED);
+            List<String> helpLines = fontRendererObj.listFormattedStringToWidth(help, mw - 8);
+            int helpCount = Math.min(helpLines.size(), ControllerTabsLayout.MAP_HELP_MAX_LINES);
+            int helpTop = my + mh - 12 - (helpCount - 1) * 10;
+            for (int h = 0; h < helpCount; h++) {
+                SccGui.clipped(fontRendererObj, helpLines.get(h), mx + 4, helpTop + h * 10, mw - 8, SccGui.MUTED);
+            }
             if (data.getAsleepCount() > 0) {
                 String asleep = ControllerText.tr(
                     "scc.gui.controller.asleep",
                     "Part of the network is not loaded (%s area(s))",
                     Integer.valueOf(data.getAsleepCount()));
-                SccGui.clipped(fontRendererObj, asleep, mx + 4, my + 4, mw - 8, SccGui.WARN);
+                SccGui.fitted(fontRendererObj, asleep, mx + 4, my + 4, mw - 8, SccGui.WARN);
                 if (mouseX >= mx + 4 && mouseX < mx + mw - 4 && mouseY >= my + 4 && mouseY < my + 15) {
                     hoverTooltip = wrapTooltip(
                         "\u00a7e" + asleep,
@@ -554,7 +595,12 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                     "Big network: %s stars shown of %s blocks",
                     Integer.valueOf(sites.size()),
                     Integer.valueOf(sites.size()));
-                SccGui.clipped(fontRendererObj, trunc, mx + 4, my + mh - 22, mw - 8, SccGui.WARN);
+                int helpLinesCount = Math.min(
+                    fontRendererObj.listFormattedStringToWidth(help, mw - 8)
+                        .size(),
+                    ControllerTabsLayout.MAP_HELP_MAX_LINES);
+                int truncY = my + mh - 22 - Math.max(0, helpLinesCount - 1) * 10;
+                SccGui.clipped(fontRendererObj, trunc, mx + 4, truncY, mw - 8, SccGui.WARN);
             }
             if (sites.isEmpty()) {
                 SccGui.fitted(
@@ -639,24 +685,26 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 SccGui.MUTED);
         }
         int by = py + ph - 17;
-        boolean fitHover = in(mouseX, mouseY, px + 8, by, 84, 14);
+        boolean fitHover = in(mouseX, mouseY, px + ControllerTabsLayout.FULL_MAP_FIT_DX, by,
+            ControllerTabsLayout.FULL_MAP_FIT_W, ControllerTabsLayout.FULL_MAP_BUTTON_H);
         ControllerUi.drawButton(
             fontRendererObj,
-            px + 8,
+            px + ControllerTabsLayout.FULL_MAP_FIT_DX,
             by,
-            84,
-            14,
+            ControllerTabsLayout.FULL_MAP_FIT_W,
+            ControllerTabsLayout.FULL_MAP_BUTTON_H,
             ControllerText.tr("scc.constellation.btn.fit", "Fit to window"),
             false,
             true,
             fitHover);
-        boolean topHover = in(mouseX, mouseY, px + 96, by, 84, 14);
+        boolean topHover = in(mouseX, mouseY, px + ControllerTabsLayout.FULL_MAP_TOP_DX, by,
+            ControllerTabsLayout.FULL_MAP_TOP_W, ControllerTabsLayout.FULL_MAP_BUTTON_H);
         ControllerUi.drawButton(
             fontRendererObj,
-            px + 96,
+            px + ControllerTabsLayout.FULL_MAP_TOP_DX,
             by,
-            84,
-            14,
+            ControllerTabsLayout.FULL_MAP_TOP_W,
+            ControllerTabsLayout.FULL_MAP_BUTTON_H,
             ControllerText.tr("scc.constellation.btn.top", "Top view"),
             fullMapView.topView(),
             true,
@@ -960,7 +1008,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         }
     }
 
-    private void drawBlocks(TileEntityCalculatorController te, int contentY, int contentH) {
+    private void drawBlocks(TileEntityCalculatorController te, int contentY, int contentH, int mouseX, int mouseY) {
         List<String[]> rows = breakdownRows(te);
         int visible = Math.max(1, contentH / 12);
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() - visible)));
@@ -970,10 +1018,15 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             String name = ControllerText.blockName(row[0]);
             long count = parseLong(row[1]);
             long cost = parseLong(row[2]);
-            SccGui.clipped(fontRendererObj, count + "× " + name, left + 8, rowY, W - 90, SccGui.TEXT);
             String costText = formatRate(cost);
-            fontRendererObj
-                .drawString(costText, left + W - 12 - fontRendererObj.getStringWidth(costText), rowY, SccGui.MUTED);
+            int nameW = ControllerTabsLayout.blockNameWidth(ClientFont.width(fontRendererObj), costText);
+            String rowText = count + "× " + name;
+            SccGui.clipped(fontRendererObj, rowText, left + 8, rowY, nameW, SccGui.TEXT);
+            int costX = left + W - 12 - fontRendererObj.getStringWidth(costText);
+            fontRendererObj.drawString(costText, costX, rowY, SccGui.MUTED);
+            if (mouseX >= left + 8 && mouseX < left + W - 12 && mouseY >= rowY && mouseY < rowY + 12) {
+                hoverTooltip = Collections.singletonList("\u00a7f" + rowText + "  \u00a77" + costText);
+            }
         }
         if (rows.isEmpty()) {
             SccGui.fitted(
@@ -1164,18 +1217,18 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             } else {
                 text = ControllerText.tr(
                     "scc.gui.controller.upgrade.running",
-                    "Upgrading to %s - %s of %s",
+                    "To %s: %s of %s",
                     target == null ? "?" : ControllerText.shortTier(target),
                     Integer.valueOf(te.runDone()),
                     Integer.valueOf(Math.max(1, te.runTotalSteps())));
                 colour = SccGui.GOOD;
             }
             if (te.runSkipped() > 0) {
-                text = text + "  "
+                text = text + " "
                     + ControllerText
                         .tr("scc.gui.controller.upgrade.skipped", "(%s skipped)", Integer.valueOf(te.runSkipped()));
             }
-            SccGui.clipped(fontRendererObj, text, left + 8, footY + 3, W - 76, colour);
+            SccGui.fitted(fontRendererObj, text, left + 8, footY + 3, W - 76, colour);
             int barW = W - 76;
             SccGui.inset(left + 8, footY + 13, barW, 9);
             int progress = (int) Math
@@ -1218,12 +1271,21 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                     Integer.valueOf(te.runReached()),
                     Integer.valueOf(te.runBlocks()),
                     target == null ? "?" : ControllerText.tier(target));
-            SccGui.clipped(fontRendererObj, text, left + 8, footY + 3, W - 16, done ? SccGui.GOOD : SccGui.WARN);
+            List<String> lines = fontRendererObj.listFormattedStringToWidth(text, W - 16);
+            for (int i = 0; i < Math.min(2, lines.size()); i++) {
+                SccGui.clipped(
+                    fontRendererObj,
+                    (String) lines.get(i),
+                    left + 8,
+                    footY + 3 + i * 10,
+                    W - 16,
+                    done ? SccGui.GOOD : SccGui.WARN);
+            }
             return;
         }
         List<String> survey = surveyRows(te);
         if (survey.isEmpty()) {
-            SccGui.clipped(
+            SccGui.fitted(
                 fontRendererObj,
                 ControllerText.tr("scc.gui.controller.upgrade.none", "Nothing in this network can be upgraded."),
                 left + 8,
@@ -1232,7 +1294,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 SccGui.MUTED);
             return;
         }
-        SccGui.clipped(
+        SccGui.fitted(
             fontRendererObj,
             ControllerText.tr("scc.gui.controller.upgrade", "Upgrade the whole network to:"),
             left + 8,
@@ -1566,11 +1628,13 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 return;
             }
             int by = py + ph - 17;
-            if (in(mouseX, mouseY, px + 8, by, 84, 14)) {
+            if (in(mouseX, mouseY, px + ControllerTabsLayout.FULL_MAP_FIT_DX, by,
+                ControllerTabsLayout.FULL_MAP_FIT_W, ControllerTabsLayout.FULL_MAP_BUTTON_H)) {
                 fullMapView.fit();
                 return;
             }
-            if (in(mouseX, mouseY, px + 96, by, 84, 14)) {
+            if (in(mouseX, mouseY, px + ControllerTabsLayout.FULL_MAP_TOP_DX, by,
+                ControllerTabsLayout.FULL_MAP_TOP_W, ControllerTabsLayout.FULL_MAP_BUTTON_H)) {
                 fullMapView.toggleTopView();
                 return;
             }

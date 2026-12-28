@@ -99,7 +99,7 @@ public final class SccGui extends Gui {
                 "........" });
         GLYPHS.put(
             "minus",
-            new String[] { "........", "........", ".######.", ".######.", ".######.", ".######.", "........",
+            new String[] { "........", "........", "........", ".######.", ".######.", "........", "........",
                 "........" });
         GLYPHS.put(
             "check",
@@ -340,6 +340,10 @@ public final class SccGui extends Gui {
         TextFit.Fit fit = TextFit.clip(text, width, widthOf(font));
         font.drawString(fit.shown, x, y, color);
         return fit.cut;
+    }
+
+    static String[] glyphArt(String glyph) {
+        return GLYPHS.get(glyph);
     }
 
     public static boolean hasGlyph(String glyph) {

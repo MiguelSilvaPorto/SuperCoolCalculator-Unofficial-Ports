@@ -60,6 +60,7 @@ public final class ControllerMapView {
 
     public void open(ControllerSyncData data, int controllerX, int controllerY, int controllerZ, int left, int top,
         int width, int height, boolean fit) {
+        boolean firstOpen = this.data == null;
         this.data = data;
         this.controllerX = controllerX;
         this.controllerY = controllerY;
@@ -72,7 +73,7 @@ public final class ControllerMapView {
         this.centerY = controllerZ;
         this.selected = -1;
         rebuildLinks();
-        if (fit) {
+        if (fit || firstOpen) {
             fit();
         } else {
             layout();

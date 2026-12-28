@@ -19,6 +19,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.controller.ControllerSyncData;
+import io.github.miguelsilvaporto.sccport.controller.ControllerTabsLayout;
 import io.github.miguelsilvaporto.sccport.controller.StandingOrders;
 
 /** Rules tab: list of standing orders and the editor. */
@@ -229,6 +230,14 @@ public final class ControllerRulesPanel {
         }
     }
 
+    private static void editorSlot(int x, int y) {
+        if (ControllerTabsLayout.EDITOR_SLOT_LIGHT) {
+            SccGui.slotLight(x, y);
+        } else {
+            SccGui.slot(x, y);
+        }
+    }
+
     private static void drawSmallButton(int x, int y, boolean hover, String glyph, int colour) {
         SccGui.raised(
             x,
@@ -302,22 +311,28 @@ public final class ControllerRulesPanel {
             y + 1,
             w - 4,
             SccGui.ACCENT);
-        int rowY = y + 14;
-        SccGui.clipped(font, ControllerUi.tr("scc.gui.rules.input", "Input"), x + 2, rowY + 4, 40, SccGui.MUTED);
-        int inputSlotX = x + 42;
+        int rowY = y + ControllerTabsLayout.EDITOR_INPUT_Y;
+        SccGui.clipped(
+            font,
+            ControllerUi.tr("scc.gui.rules.input", "Input"),
+            x + ControllerTabsLayout.EDITOR_LABEL_X,
+            rowY + 4,
+            ControllerTabsLayout.EDITOR_LABEL_W,
+            SccGui.MUTED);
+        int inputSlotX = x + ControllerTabsLayout.EDITOR_SLOT_X;
         int inputSlotY = rowY;
-        SccGui.slot(inputSlotX, inputSlotY);
+        editorSlot(inputSlotX, inputSlotY);
         ItemStack inputIcon = StandingOrders.iconForInput(StandingOrders.inputEntry(input));
         if (inputIcon != null) {
             ControllerUi.drawItem(font, inputIcon, inputSlotX + 1, inputSlotY + 1);
         }
-        int fieldX = x + 64;
-        int fieldW = w - 66;
-        SccGui.textField(fieldX, rowY + 1, fieldW, 16, inputFocused);
+        int fieldX = x + ControllerTabsLayout.EDITOR_FIELD_X;
+        int fieldW = w - ControllerTabsLayout.EDITOR_FIELD_X - 2;
+        SccGui.textField(fieldX, rowY + 1, fieldW, ControllerTabsLayout.EDITOR_FIELD_H, inputFocused);
         if (input.isEmpty()) {
             SccGui.clipped(
                 font,
-                ControllerUi.tr("scc.gui.connector.filter.pattern", "tag, item or *"),
+                ControllerUi.tr("scc.gui.connector.filter.pattern", "tag, item or wildcard"),
                 fieldX + 4,
                 rowY + 5,
                 fieldW - 8,
@@ -325,26 +340,35 @@ public final class ControllerRulesPanel {
         } else {
             SccGui.clipped(font, input, fieldX + 4, rowY + 5, fieldW - 8, SccGui.TEXT);
         }
-        if (in(mouseX, mouseY, inputSlotX, inputSlotY, 18, 18) || in(mouseX, mouseY, x + 2, rowY, 40, 16)) {
+        if (in(mouseX, mouseY, inputSlotX, inputSlotY, ControllerTabsLayout.EDITOR_SLOT_SIZE,
+            ControllerTabsLayout.EDITOR_SLOT_SIZE)
+            || in(mouseX, mouseY, x + ControllerTabsLayout.EDITOR_LABEL_X, rowY,
+                ControllerTabsLayout.EDITOR_LABEL_W, 16)) {
             tooltip = wrap(
                 font,
                 "\u00a7f" + ControllerUi.tr("scc.gui.rules.input", "Input"),
                 "\u00a77" + ControllerUi.tr(
                     "scc.gui.rules.input.tip",
-                    "What the rule processes. Type an item id, an Ore Dictionary name or a pattern with *, or click the slot to pick an item. Right-click clears."));
+                    "What the rule processes. Type an item id, an Ore Dictionary name or a pattern with wildcards, or click the slot to pick an item. Right-click clears."));
         }
-        rowY += 24;
-        SccGui.clipped(font, ControllerUi.tr("scc.gui.rules.when", "When"), x + 2, rowY + 2, w - 4, SccGui.MUTED);
-        rowY += 12;
+        rowY += ControllerTabsLayout.EDITOR_INPUT_STEP;
+        SccGui.clipped(
+            font,
+            ControllerUi.tr("scc.gui.rules.when", "When"),
+            x + 2,
+            rowY + ControllerTabsLayout.EDITOR_WHEN_LABEL_DY,
+            w - 4,
+            SccGui.MUTED);
+        rowY += ControllerTabsLayout.EDITOR_WHEN_STEP;
         int half = (w - 4) / 2;
-        boolean hoverInflow = in(mouseX, mouseY, x, rowY, half, 14);
-        boolean hoverOverflow = in(mouseX, mouseY, x + half + 2, rowY, half, 14);
+        boolean hoverInflow = in(mouseX, mouseY, x, rowY, half, ControllerTabsLayout.EDITOR_MODE_H);
+        boolean hoverOverflow = in(mouseX, mouseY, x + half + 2, rowY, half, ControllerTabsLayout.EDITOR_MODE_H);
         ControllerUi.drawButton(
             font,
             x,
             rowY,
             half,
-            14,
+            ControllerTabsLayout.EDITOR_MODE_H,
             ControllerUi.tr("scc.gui.rules.mode.inflow", "It arrives"),
             mode == StandingOrders.MODE_INFLOW,
             true,
@@ -354,7 +378,7 @@ public final class ControllerRulesPanel {
             x + half + 2,
             rowY,
             half,
-            14,
+            ControllerTabsLayout.EDITOR_MODE_H,
             ControllerUi.tr("scc.gui.rules.mode.overflow", "Stock above"),
             mode == StandingOrders.MODE_OVERFLOW,
             true,
@@ -374,12 +398,12 @@ public final class ControllerRulesPanel {
                     "scc.gui.rules.mode.overflow.tip",
                     "Keeps this many of each matching item and processes everything above."));
         }
-        rowY += 18;
+        rowY += ControllerTabsLayout.EDITOR_MODE_STEP;
         if (mode == StandingOrders.MODE_OVERFLOW) {
             String keep = ControllerUi.tr("scc.gui.rules.threshold", "Keep %s", Long.valueOf(threshold));
             SccGui.clipped(font, keep, x + 2, rowY + 3, w - 70, SccGui.TEXT);
-            boolean lessHover = in(mouseX, mouseY, x + w - 68, rowY, 16, 14);
-            boolean moreHover = in(mouseX, mouseY, x + w - 16, rowY, 16, 14);
+            boolean lessHover = in(mouseX, mouseY, x + w - 68, rowY, 16, ControllerTabsLayout.EDITOR_OVERFLOW_H);
+            boolean moreHover = in(mouseX, mouseY, x + w - 16, rowY, 16, ControllerTabsLayout.EDITOR_OVERFLOW_H);
             drawSmallButton(x + w - 68, rowY, lessHover, "minus", SccGui.TEXT);
             drawSmallButton(x + w - 16, rowY, moreHover, "plus", SccGui.TEXT);
             if (in(mouseX, mouseY, x, rowY, w - 70, 16)) {
@@ -389,11 +413,17 @@ public final class ControllerRulesPanel {
                     "\u00a77"
                         + ControllerUi.tr("scc.gui.rules.threshold.tip", "Steps of 100 - Shift 800, Ctrl 6,400."));
             }
-            rowY += 18;
+            rowY += ControllerTabsLayout.EDITOR_OVERFLOW_STEP;
         }
-        SccGui.clipped(font, ControllerUi.tr("scc.gui.rules.output", "Result"), x + 2, rowY + 4, 40, SccGui.MUTED);
-        int outSlotX = x + 42;
-        SccGui.slot(outSlotX, rowY);
+        SccGui.clipped(
+            font,
+            ControllerUi.tr("scc.gui.rules.output", "Result"),
+            x + ControllerTabsLayout.EDITOR_LABEL_X,
+            rowY + 4,
+            ControllerTabsLayout.EDITOR_LABEL_W,
+            SccGui.MUTED);
+        int outSlotX = x + ControllerTabsLayout.EDITOR_SLOT_X;
+        editorSlot(outSlotX, rowY);
         ItemStack outIcon = output.startsWith("i:") ? ControllerUi.stackForEntry(output)
             : (StandingOrders.SMELT.equals(output) ? smeltIcon() : null);
         if (outIcon != null) {
@@ -412,7 +442,10 @@ public final class ControllerRulesPanel {
             StandingOrders.SMELT.equals(output),
             true,
             smeltHover);
-        if (in(mouseX, mouseY, outSlotX, rowY, 18, 18) || in(mouseX, mouseY, x + 2, rowY, 40, 16)) {
+        if (in(mouseX, mouseY, outSlotX, rowY, ControllerTabsLayout.EDITOR_SLOT_SIZE,
+            ControllerTabsLayout.EDITOR_SLOT_SIZE)
+            || in(mouseX, mouseY, x + ControllerTabsLayout.EDITOR_LABEL_X, rowY,
+                ControllerTabsLayout.EDITOR_LABEL_W, 16)) {
             tooltip = wrap(
                 font,
                 "\u00a7f" + ControllerUi.tr("scc.gui.rules.output", "Result"),
@@ -427,11 +460,11 @@ public final class ControllerRulesPanel {
                     "scc.gui.rules.smelt.tip",
                     "Whatever a furnace makes from each item - handy for names like ingotIron, where every item is processed on its own."));
         }
-        rowY += 20;
+        rowY += ControllerTabsLayout.EDITOR_OUTPUT_STEP;
         String maxText = ControllerUi.tr("scc.gui.rules.maxjobs", "Jobs at once: %s", Integer.valueOf(maxJobs));
         SccGui.clipped(font, maxText, x + 2, rowY + 3, w - 70, SccGui.TEXT);
-        boolean maxLess = in(mouseX, mouseY, x + w - 68, rowY, 16, 14);
-        boolean maxMore = in(mouseX, mouseY, x + w - 16, rowY, 16, 14);
+        boolean maxLess = in(mouseX, mouseY, x + w - 68, rowY, 16, ControllerTabsLayout.EDITOR_MAXJOBS_H);
+        boolean maxMore = in(mouseX, mouseY, x + w - 16, rowY, 16, ControllerTabsLayout.EDITOR_MAXJOBS_H);
         drawSmallButton(x + w - 68, rowY, maxLess, "minus", SccGui.TEXT);
         drawSmallButton(x + w - 16, rowY, maxMore, "plus", SccGui.TEXT);
         if (in(mouseX, mouseY, x, rowY, w - 70, 16)) {
@@ -442,25 +475,31 @@ public final class ControllerRulesPanel {
                     "scc.gui.rules.maxjobs.tip",
                     "How many jobs of this rule may run or wait at the same time (1-8)."));
         }
-        rowY += 17;
+        rowY += ControllerTabsLayout.EDITOR_MAXJOBS_STEP;
+        int priorityTop = rowY;
         String priority = ControllerUi.tr(
             "scc.gui.rules.priority",
             "Rule jobs come after your own orders: they never take ingredients a player's job needs, and at most 4 run at once.");
-        for (Object line : font.listFormattedStringToWidth(priority, w - 4)) {
-            if (rowY > y + h - (errorKey != null ? 30 : 20)) {
-                break;
-            }
-            SccGui.clipped(font, (String) line, x + 2, rowY, w - 4, SccGui.MUTED);
-            rowY += 10;
+        List<?> priorityLines = font.listFormattedStringToWidth(priority, w - 4);
+        int maxPriorityLines = ControllerTabsLayout
+            .editorPriorityMaxLines(mode == StandingOrders.MODE_OVERFLOW, errorKey != null, h);
+        int drawnPriority = Math.min(priorityLines.size(), maxPriorityLines);
+        for (int i = 0; i < drawnPriority; i++) {
+            SccGui.clipped(font, (String) priorityLines.get(i), x + 2, rowY, w - 4, SccGui.MUTED);
+            rowY += ControllerTabsLayout.EDITOR_PRIORITY_LINE_H;
+        }
+        if (priorityLines.size() > maxPriorityLines
+            && in(mouseX, mouseY, x, priorityTop, w - 4, drawnPriority * ControllerTabsLayout.EDITOR_PRIORITY_LINE_H)) {
+            tooltip = wrap(font, "\u00a77" + priority);
         }
         if (errorKey != null) {
-            SccGui.clipped(
-                font,
-                ControllerUi.tr("scc.msg.rules." + errorKey, errorKey),
-                x + 2,
-                y + h - 30,
-                w - 4,
-                SccGui.BAD);
+            String errorText = ControllerUi.tr("scc.msg.rules." + errorKey, errorKey);
+            List<?> errorLines = font.listFormattedStringToWidth(errorText, w - 4);
+            int shownErrors = Math.min(2, errorLines.size());
+            int errorY = y + h - ControllerTabsLayout.EDITOR_ERROR_DY - (shownErrors - 1) * 10;
+            for (int i = 0; i < shownErrors; i++) {
+                SccGui.clipped(font, (String) errorLines.get(i), x + 2, errorY + i * 10, w - 4, SccGui.BAD);
+            }
         }
         int by = y + h - 17;
         int saveW = 56;
@@ -548,10 +587,10 @@ public final class ControllerRulesPanel {
     }
 
     private boolean editorClick(int mouseX, int mouseY, int button, int x, int y, int w, int h) {
-        int rowY = y + 14;
-        int inputSlotX = x + 42;
-        int fieldX = x + 64;
-        int fieldW = w - 66;
+        int rowY = y + ControllerTabsLayout.EDITOR_INPUT_Y;
+        int inputSlotX = x + ControllerTabsLayout.EDITOR_SLOT_X;
+        int fieldX = x + ControllerTabsLayout.EDITOR_FIELD_X;
+        int fieldW = w - ControllerTabsLayout.EDITOR_FIELD_X - 2;
         if (in(mouseX, mouseY, fieldX, rowY + 1, fieldW, 16)) {
             inputFocused = true;
             return true;
@@ -575,32 +614,33 @@ public final class ControllerRulesPanel {
             }
             return true;
         }
-        rowY += 36;
+        rowY += ControllerTabsLayout.EDITOR_INPUT_STEP + ControllerTabsLayout.EDITOR_WHEN_STEP;
         int half = (w - 4) / 2;
-        if (in(mouseX, mouseY, x, rowY, half, 14)) {
+        if (in(mouseX, mouseY, x, rowY, half, ControllerTabsLayout.EDITOR_MODE_H)) {
             mode = StandingOrders.MODE_INFLOW;
             return true;
         }
-        if (in(mouseX, mouseY, x + half + 2, rowY, half, 14)) {
+        if (in(mouseX, mouseY, x + half + 2, rowY, half, ControllerTabsLayout.EDITOR_MODE_H)) {
             mode = StandingOrders.MODE_OVERFLOW;
             return true;
         }
-        rowY += 18;
+        rowY += ControllerTabsLayout.EDITOR_MODE_STEP;
         if (mode == StandingOrders.MODE_OVERFLOW) {
-            if (in(mouseX, mouseY, x + w - 68, rowY, 16, 14)) {
+            if (in(mouseX, mouseY, x + w - 68, rowY, 16, ControllerTabsLayout.EDITOR_OVERFLOW_H)) {
                 threshold = Math.max(0L, threshold - thresholdStep());
                 return true;
             }
-            if (in(mouseX, mouseY, x + w - 16, rowY, 16, 14)) {
+            if (in(mouseX, mouseY, x + w - 16, rowY, 16, ControllerTabsLayout.EDITOR_OVERFLOW_H)) {
                 threshold = Math.min(1000000000L, threshold + thresholdStep());
                 return true;
             }
-            rowY += 18;
+            rowY += ControllerTabsLayout.EDITOR_OVERFLOW_STEP;
         }
-        int outSlotX = x + 42;
-        int smeltX = x + 64;
-        int smeltW = w - 66;
-        if (in(mouseX, mouseY, outSlotX, rowY, 18, 18)) {
+        int outSlotX = x + ControllerTabsLayout.EDITOR_SLOT_X;
+        int smeltX = x + ControllerTabsLayout.EDITOR_FIELD_X;
+        int smeltW = w - ControllerTabsLayout.EDITOR_FIELD_X - 2;
+        if (in(mouseX, mouseY, outSlotX, rowY, ControllerTabsLayout.EDITOR_SLOT_SIZE,
+            ControllerTabsLayout.EDITOR_SLOT_SIZE)) {
             if (button == 0) {
                 inputFocused = false;
                 sink.openItemPicker(new ItemPick() {
@@ -624,12 +664,12 @@ public final class ControllerRulesPanel {
             errorKey = null;
             return true;
         }
-        rowY += 20;
-        if (in(mouseX, mouseY, x + w - 68, rowY, 16, 14)) {
+        rowY += ControllerTabsLayout.EDITOR_OUTPUT_STEP;
+        if (in(mouseX, mouseY, x + w - 68, rowY, 16, ControllerTabsLayout.EDITOR_MAXJOBS_H)) {
             maxJobs = Math.max(1, maxJobs - 1);
             return true;
         }
-        if (in(mouseX, mouseY, x + w - 16, rowY, 16, 14)) {
+        if (in(mouseX, mouseY, x + w - 16, rowY, 16, ControllerTabsLayout.EDITOR_MAXJOBS_H)) {
             maxJobs = Math.min(StandingOrders.MAX_JOBS, maxJobs + 1);
             return true;
         }

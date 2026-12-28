@@ -16,6 +16,7 @@ import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.controller.ControllerTabsLayout;
 import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 
 /** Pure state, search and hit testing of the item chooser overlay. */
@@ -98,11 +99,17 @@ public final class ControllerItemPickerModel {
     }
 
     public int[] craftableButton() {
-        return new int[] { left + WIDTH - 72, top + 19, 66, SEARCH_H };
+        return new int[] {
+            left + ControllerTabsLayout.pickerCraftableX(), top + 19,
+            ControllerTabsLayout.PICKER_CRAFTABLE_W, SEARCH_H
+        };
     }
 
     public int[] searchField() {
-        return new int[] { left + 7, top + 19, WIDTH - 82, SEARCH_H };
+        return new int[] {
+            left + ControllerTabsLayout.PICKER_SEARCH_X, top + 19,
+            ControllerTabsLayout.pickerSearchWidth(), SEARCH_H
+        };
     }
 
     public int gridX() {

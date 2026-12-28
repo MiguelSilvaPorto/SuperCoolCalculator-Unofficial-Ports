@@ -23,6 +23,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.controller.ControllerSyncData;
+import io.github.miguelsilvaporto.sccport.controller.ControllerTabsLayout;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -250,17 +251,20 @@ public final class ControllerRecipesPanel {
             }
         }
         if (list.isEmpty()) {
-            SccGui.fitted(
-                font,
-                ControllerUi.tr("scc.gui.reciperules.empty", "No recipe rules yet - the network plans as usual."),
-                x + 2,
-                y + 6,
-                w - 4,
-                SccGui.TEXT);
+            String empty = ControllerUi.tr(
+                "scc.gui.reciperules.empty",
+                "No recipe rules yet - the network plans as usual.");
+            List<?> emptyLines = font.listFormattedStringToWidth(empty, w - 4);
+            int ey = y + 6;
+            int shownEmpty = Math.min(emptyLines.size(), ControllerTabsLayout.RECIPE_EMPTY_MAX_LINES);
+            for (int i = 0; i < shownEmpty; i++) {
+                font.drawString((String) emptyLines.get(i), x + 2, ey, SccGui.TEXT);
+                ey += 10;
+            }
             String tip = ControllerUi.tr(
                 "scc.gui.reciperules.empty.tip",
                 "Rules apply to every order on this network: all players, Requesters and order lists. In the order window: click a recipe or machine to choose it, Shift-click a recipe card to try its recipe type first, right-click to never use that type. Or add a rule with the button on the left.");
-            int ty = y + 20;
+            int ty = ey + 4;
             for (Object line : font.listFormattedStringToWidth(tip, w - 6)) {
                 if (ty > y + h - 10) {
                     break;
@@ -404,15 +408,17 @@ public final class ControllerRecipesPanel {
         int listH = Math.max(18, h - (listY - y));
         List<String> entries = entries(openKey, rule, machine, data);
         if (entries.isEmpty()) {
-            SccGui.clipped(
-                font,
-                ControllerUi.tr(
-                    "scc.gui.reciperules.noentries",
-                    "The recipe book knows no recipe types here yet - open the order window once after the analysis."),
-                x + 2,
-                listY + 4,
-                w - 6,
-                SccGui.MUTED);
+            String noEntries = ControllerUi.tr(
+                "scc.gui.reciperules.noentries",
+                "The recipe book knows no recipe types here yet - open the order window once after the analysis.");
+            List<?> noEntryLines = font.listFormattedStringToWidth(noEntries, w - 6);
+            int ny = listY + 4;
+            int maxNoEntries = Math.max(1, (listH - 4) / 10);
+            int shownNoEntries = Math.min(noEntryLines.size(), maxNoEntries);
+            for (int i = 0; i < shownNoEntries; i++) {
+                SccGui.clipped(font, (String) noEntryLines.get(i), x + 2, ny, w - 6, SccGui.MUTED);
+                ny += 10;
+            }
             return;
         }
         int visible = Math.max(1, listH / ENTRY_ROW);
@@ -567,7 +573,7 @@ public final class ControllerRecipesPanel {
             "When a recipe accepts several kinds (any planks, any logs ...), the planner takes the first kind of the list that is in stock or can be made from stock. If none is enough, it chooses as before.");
         int introLines = 0;
         for (Object line : font.listFormattedStringToWidth(intro, w - 4)) {
-            if (introLines >= 4) {
+            if (introLines >= ControllerTabsLayout.MATERIAL_INTRO_MAX_LINES) {
                 break;
             }
             font.drawString((String) line, x, top, SccGui.MUTED);
@@ -606,7 +612,7 @@ public final class ControllerRecipesPanel {
         if (cards.size() > 1) {
             SccGui.verticalScrollbar(x + w - 3, top, Math.max(8, bottomY - top), cards.size(), 1, 1, materialScroll);
         }
-        int buttonW = Math.min(w - 4, 150);
+        int buttonW = Math.min(w - 4, ControllerTabsLayout.MATERIAL_BUTTON_W);
         boolean hoverButton = in(mouseX, mouseY, x, bottomY, buttonW, 15);
         ControllerUi.drawButton(
             font,
@@ -687,7 +693,7 @@ public final class ControllerRecipesPanel {
         int gx = x + 6;
         int gy = y + CARD_HEADER;
         if (entries.isEmpty()) {
-            SccGui.clipped(
+            SccGui.fitted(
                 font,
                 ControllerUi.tr("scc.gui.material.empty", "No preference yet - add a kind with +."),
                 gx,
@@ -747,7 +753,10 @@ public final class ControllerRecipesPanel {
         }
         String title = ControllerUi
             .tr("scc.gui.material.choosetag", "Ore Dictionary names of %s - which one?", itemName);
-        SccGui.clipped(font, title, x + 40, y + 4, w - 44, SccGui.ACCENT);
+        SccGui.fitted(font, title, x + 40, y + 4, w - 44, SccGui.ACCENT);
+        if (in(mouseX, mouseY, x + 40, y, w - 44, 16)) {
+            tooltip = wrap(font, "\u00a7f" + title);
+        }
         List<String> current = tagsFor(tagItem);
         int ty = y + 20;
         if (current.isEmpty()) {
