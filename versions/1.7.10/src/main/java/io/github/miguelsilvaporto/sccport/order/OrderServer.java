@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
@@ -79,7 +80,9 @@ public final class OrderServer {
         OrderLimits.CHOICE_REQUESTS_PER_WINDOW,
         OrderLimits.REQUEST_WINDOW_TICKS);
     private static final OrderRequestQueue REQUESTS = new OrderRequestQueue();
-    private static final OrderPlanTracker PLAN_TRACKER = new OrderPlanTracker();
+    static final OrderPlanTracker PLAN_TRACKER = new OrderPlanTracker();
+    /** Planning work on the server thread in one tick: queued requests and finished plans. */
+    static final long TICK_BUDGET_NANOS = 5_000_000L;
     private static final AtomicLong EPOCH = new AtomicLong();
     private static volatile OrderWorker worker;
     private static final Map<EntityPlayerMP, Boolean> OPENED = new WeakHashMap<EntityPlayerMP, Boolean>();
@@ -212,7 +215,12 @@ public final class OrderServer {
 
     /** Called from ContainerTerminal when a server side terminal closes. */
     public static void playerClosedTerminal(EntityPlayerMP player, World world, int x, int y, int z) {
-        if (player != null && world != null) {
+        if (player == null) {
+            return;
+        }
+        // A plan that is still being searched for is no longer wanted once the window is gone.
+        PLAN_TRACKER.cancel(player);
+        if (world != null) {
             AvailableServer.playerClosedTerminal(player, world, x, y, z);
         }
     }
@@ -324,15 +332,21 @@ public final class OrderServer {
 
     /** Called every server tick after recipe preparation; drains queued requests and worker results. */
     public static void tickServer() {
+        tickServer(TICK_BUDGET_NANOS, System::nanoTime);
+    }
+
+    /** Testable tick entry: planning handoff and completions share one budget for the tick. */
+    static void tickServer(long budgetNanos, LongSupplier clock) {
+        long start = clock.getAsLong();
         try {
-            REQUESTS.drain();
+            REQUESTS.drain(remainingBudget(budgetNanos, start, clock), clock);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Order request failed", e);
         }
         OrderWorker current = worker;
         if (current != null) {
             try {
-                current.drain();
+                current.drain(remainingBudget(budgetNanos, start, clock), clock);
             } catch (RuntimeException e) {
                 SccPort.LOG.warn("Order completion failed", e);
             }
@@ -381,6 +395,16 @@ public final class OrderServer {
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Available set tick failed", e);
         }
+    }
+
+    private static long remainingBudget(long budgetNanos, long start, LongSupplier clock) {
+        long elapsed = clock.getAsLong() - start;
+        return elapsed >= budgetNanos ? 0L : budgetNanos - elapsed;
+    }
+
+    static int pendingCompletions() {
+        OrderWorker current = worker;
+        return current == null ? 0 : current.pendingCompletions();
     }
 
     private static boolean isOnline(EntityPlayerMP player) {

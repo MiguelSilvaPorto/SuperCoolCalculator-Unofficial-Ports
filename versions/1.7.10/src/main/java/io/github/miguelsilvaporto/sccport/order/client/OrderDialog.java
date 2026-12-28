@@ -285,7 +285,7 @@ public final class OrderDialog {
 
         drawAmountRow(font, x, y, width);
         SccGui.rect(x + 8, y + 94, x + width - 8, y + 95, SccGui.BORDER);
-        drawPreview(font, x, y, width, height);
+        drawPreview(font, x, y, width, height, now);
         drawCosts(font, x, y, width, mouseX, mouseY);
 
         SccButton.renderAll(buttons, font, mouseX, mouseY);
@@ -348,7 +348,7 @@ public final class OrderDialog {
         }
     }
 
-    private void drawPreview(FontRenderer font, int x, int y, int width, int height) {
+    private void drawPreview(FontRenderer font, int x, int y, int width, int height, long now) {
         int top = y + 99;
         OrderPlanData plan = model.getPlan();
         if (model.getMaxErrorKey() != null) {
@@ -357,11 +357,17 @@ public final class OrderDialog {
         }
         if (plan == null) {
             if (model.previewAmount() > 0) {
-                fitted.text(I18n.format("scc.gui.order.preview.wait"), x + 8, top, width - 16, SccGui.MUTED);
+                String waitKey = model.isWaitingLong(now) ? "scc.gui.order.preview.working"
+                    : "scc.gui.order.preview.wait";
+                fitted.text(I18n.format(waitKey), x + 8, top, width - 16, SccGui.MUTED);
                 if (model.isConfirmWhenReady()) {
                     fitted.text(I18n.format("scc.gui.order.confirm.wait"), x + 8, top + 10, width - 16, SccGui.ACCENT);
                 }
             }
+            return;
+        }
+        if (model.isWaitingLong(now)) {
+            fitted.text(I18n.format("scc.gui.order.preview.working"), x + 8, top, width - 16, SccGui.MUTED);
             return;
         }
         if (plan.getKind() != OrderPlanData.Kind.PLAN) {
