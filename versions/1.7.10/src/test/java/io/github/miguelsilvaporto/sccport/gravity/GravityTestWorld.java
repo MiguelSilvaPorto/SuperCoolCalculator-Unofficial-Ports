@@ -95,6 +95,7 @@ public final class GravityTestWorld extends World {
         GravityContent.LITTLE_STAR = STAR;
         EntityList.addMapping(Cow.class, "gravity_test_cow", 201);
         EntityList.addMapping(Zombie.class, "gravity_test_zombie", 202);
+        EntityList.addMapping(Homeless.class, "gravity_test_homeless", 205);
         EntityList.addMapping(LiftedBlockEntity.class, "gravity_test_block", 203);
         EntityList.addMapping(LittleStarEntity.class, "gravity_test_star", 204);
     }
@@ -175,6 +176,14 @@ public final class GravityTestWorld extends World {
             getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(max);
             setHealth(now);
             return this;
+        }
+    }
+
+    /** Can be saved, but the game cannot build it again: it lacks the usual constructor. */
+    public static final class Homeless extends Cow {
+
+        Homeless(World world, int ignored) {
+            super(world);
         }
     }
 
