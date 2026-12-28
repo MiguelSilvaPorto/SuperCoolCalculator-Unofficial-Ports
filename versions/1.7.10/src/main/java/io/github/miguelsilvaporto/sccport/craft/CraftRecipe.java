@@ -24,7 +24,10 @@ public final class CraftRecipe {
     private final ItemKey outputKey;
     private final List<Ingredient> ingredients;
     private final List<Ingredient> tools;
+    private final List<Ingredient> ingredientsPublic;
+    private final List<Ingredient> toolsPublic;
     private final List<ItemStack> leftovers;
+    private volatile long selfPerRunCache = -1L;
     private final String machineType;
     private final Map<FluidKey, Long> fluidInputs;
     private final Map<FluidKey, Long> fluidOutputs;
@@ -307,8 +310,10 @@ public final class CraftRecipe {
         }
         this.output = output == null ? null : output.copy();
         this.outputKey = this.output == null ? null : ItemKey.of(this.output);
-        this.ingredients = Collections.unmodifiableList(ingredientCopies);
-        this.tools = Collections.unmodifiableList(toolCopies);
+        this.ingredients = ingredientCopies;
+        this.tools = toolCopies;
+        this.ingredientsPublic = Collections.unmodifiableList(ingredientCopies);
+        this.toolsPublic = Collections.unmodifiableList(toolCopies);
         this.fluidInputs = Collections.unmodifiableMap(fluidCopy);
         Map<FluidKey, Long> fluidOutputCopy = new LinkedHashMap<FluidKey, Long>();
         if (fluidOutputs != null) {
@@ -623,7 +628,7 @@ public final class CraftRecipe {
         Map<ItemKey, Long> counts = new LinkedHashMap<ItemKey, Long>();
         for (Ingredient ingredient : ingredients) {
             Set<ItemKey> seenInSlot = new LinkedHashSet<ItemKey>();
-            for (ItemStack accepted : ingredient.getAccepted()) {
+            for (ItemStack accepted : ingredient.accepted()) {
                 FluidContainerInfo fluidInfo = FluidContainerInfo.of(accepted);
                 ItemStack remainder;
                 if (fluidInfo != null) {
@@ -726,6 +731,11 @@ public final class CraftRecipe {
     }
 
     public List<Ingredient> getIngredients() {
+        return ingredientsPublic;
+    }
+
+    /** Read-only ingredient list for trusted planner code; callers must not mutate it. */
+    List<Ingredient> rawIngredients() {
         return ingredients;
     }
 
@@ -815,6 +825,11 @@ public final class CraftRecipe {
 
     /** Tools kept by the machine: required once, never consumed, not counted as ingredients. */
     public List<Ingredient> getTools() {
+        return toolsPublic;
+    }
+
+    /** Read-only tool list for trusted planner code; callers must not mutate it. */
+    List<Ingredient> rawTools() {
         return tools;
     }
 
@@ -825,19 +840,25 @@ public final class CraftRecipe {
 
     /** Number of own-output items consumed per run (each matching ingredient slot is one). */
     public long selfConsumedPerRun() {
-        ItemKey key = ItemKey.of(output);
+        long cached = selfPerRunCache;
+        if (cached >= 0L) {
+            return cached;
+        }
+        ItemKey key = outputKey;
         if (key == null) {
+            selfPerRunCache = 0L;
             return 0L;
         }
         long count = 0L;
         for (Ingredient ingredient : ingredients) {
-            for (ItemStack accepted : ingredient.getAccepted()) {
-                if (key.equals(ItemKey.of(accepted))) {
+            for (ItemStack accepted : ingredient.accepted()) {
+                if (key.equals(ItemKey.lookup(accepted))) {
                     count++;
                     break;
                 }
             }
         }
+        selfPerRunCache = count;
         return count;
     }
 
@@ -853,5 +874,10 @@ public final class CraftRecipe {
             copies.add(stack.copy());
         }
         return copies;
+    }
+
+    /** Read-only leftovers for trusted planner code; callers must not mutate the stacks. */
+    List<ItemStack> leftoversView() {
+        return leftovers;
     }
 }

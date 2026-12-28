@@ -160,7 +160,9 @@ public final class RecipeGraph {
             int index = machine.size;
             int firstSlot = slots.size;
             int seedSlotIndex = -1;
-            for (Ingredient ingredient : recipe.getIngredients()) {
+            List<Ingredient> recipeIngredients = recipe.rawIngredients();
+            for (int ii = 0; ii < recipeIngredients.size(); ii++) {
+                Ingredient ingredient = recipeIngredients.get(ii);
                 if (!fluidOnly && self > 0L && accepts(ingredient, output)) {
                     if (seedSlotIndex < 0) {
                         seedSlotIndex = addSlot(slots, index);
@@ -170,8 +172,9 @@ public final class RecipeGraph {
                 }
                 addIngredient(ingredient, false, index, slots, edgeNode, edgeSlot, edgeAmount, templates);
             }
-            for (Ingredient tool : recipe.getTools()) {
-                addIngredient(tool, true, index, slots, edgeNode, edgeSlot, edgeAmount, templates);
+            List<Ingredient> recipeTools = recipe.rawTools();
+            for (int ii = 0; ii < recipeTools.size(); ii++) {
+                addIngredient(recipeTools.get(ii), true, index, slots, edgeNode, edgeSlot, edgeAmount, templates);
             }
             int circuitIndex = -1;
             ItemStack circuit = isMachine ? recipe.getCircuit() : null;
@@ -202,7 +205,7 @@ public final class RecipeGraph {
                         fluid.getValue()
                             .longValue()));
             }
-            outputs.add(recipe.getOutput());
+            outputs.add(recipe.outputView());
             long gain = fluidOnly ? primaryFluidNet : (long) recipe.getOutputCount() - self;
             outCounts.add((int) Math.min(Integer.MAX_VALUE, Math.max(0L, gain)));
             machine.add(isMachine ? machineId(recipe.getMachineType()) : -1);
@@ -228,7 +231,7 @@ public final class RecipeGraph {
                     outAmounts.add(1);
                 }
             }
-            for (ItemStack leftover : recipe.getLeftovers()) {
+            for (ItemStack leftover : recipe.leftoversView()) {
                 outNodes.add(node(ItemKey.of(leftover)));
                 outAmounts.add(1);
             }
@@ -396,8 +399,9 @@ public final class RecipeGraph {
     }
 
     private static boolean accepts(Ingredient ingredient, ItemKey output) {
-        for (ItemStack accepted : ingredient.accepted()) {
-            if (output.equals(ItemKey.of(accepted))) {
+        List<ItemStack> accepted = ingredient.accepted();
+        for (int i = 0; i < accepted.size(); i++) {
+            if (output.equals(ItemKey.of(accepted.get(i)))) {
                 return true;
             }
         }
@@ -418,7 +422,9 @@ public final class RecipeGraph {
     private int addIngredient(Ingredient ingredient, boolean kept, int recipe, Ints slots, Ints edgeNode, Ints edgeSlot,
         Ints edgeAmount, Map<ItemKey, int[]> templates) {
         int slot = addSlot(slots, recipe);
-        for (ItemStack accepted : ingredient.accepted()) {
+        List<ItemStack> acceptedList = ingredient.accepted();
+        for (int ai = 0; ai < acceptedList.size(); ai++) {
+            ItemStack accepted = acceptedList.get(ai);
             if (accepted == null || accepted.getItem() == null) {
                 continue;
             }
