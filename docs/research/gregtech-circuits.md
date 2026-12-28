@@ -83,7 +83,9 @@ the real pack and what it prints.
 - `GTRecipe` fields used by the port: `mInputs`, `mOutputs`, `mFluidInputs`, `mFluidOutputs`,
   `mSpecialItems` (normally an `ItemStack`), `mEUt`, `mDuration`, `mSpecialValue`,
   `mEnabled`, `mHidden`, `mFakeRecipe`. `mSpecialValue` -100/-200/-300 (low gravity, cleanroom
-  etc.) is still skipped as not runnable by the calculator.
+  etc.) is kept in `MachineRecipe`: the reader, planner and validation accept these recipes;
+  the calculator does not model cleanroom/low-gravity environment, and the real machine still
+  enforces it at runtime.
 - Shapes/moulds/lenses can appear either as zero-size `mInputs` tools (ordinary input slots) or
   as `mSpecialItems` (special slot 3). The port reads `mSpecialItems` into
   `TaughtRecipe.specialItem()`; non-consumed `mInputs` tools remain regular tool keys.
@@ -91,9 +93,11 @@ the real pack and what it prints.
   any insertion. It simulates the intended input stacks (positive consumed counts, one of each
   tool, zero-size ghost circuit when the slot accepts it, real circuit otherwise, fluids,
   special slot), applies the machine's voltage / amperage power (`maxEUInput` or multiblock
-  `getMaxInputEu`), converts the recipe GT returns and compares output/count, consumed items,
-  fluids, tools, circuit, special item, EU/t and duration. Different output, different circuit
-  or too-low power are refused with a reason.
+  `getMaxInputEu`), reads the recipe GT returns through `GregTechRecipeReader.readRecipes` and
+  matches the `MachineRecipe` model (including alternatives, fluid-only outputs, multi-output
+  targets and special values) against output/count, consumed items, fluids, tools, circuit,
+  EU/t and duration. Different output, different circuit or too-low power are refused with a
+  reason.
 
 ## 4. Port behaviour (files changed)
 

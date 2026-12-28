@@ -252,7 +252,6 @@ public class CommandNetwork extends CommandBase {
                 Long.valueOf(totals.refused(MachineRecipeStats.Refusal.NO_INPUT)),
                 Long.valueOf(totals.refused(MachineRecipeStats.Refusal.NO_OUTPUT)),
                 Long.valueOf(totals.refused(MachineRecipeStats.Refusal.INPUT_CHANCE)),
-                Long.valueOf(totals.refused(MachineRecipeStats.Refusal.SPECIAL_REQUIREMENT)),
                 Long.valueOf(totals.refused(MachineRecipeStats.Refusal.FLUID_AMOUNT)),
                 Long.valueOf(totals.refused(MachineRecipeStats.Refusal.ALTERNATIVE_LIMIT)),
                 Long.valueOf(totals.refused(MachineRecipeStats.Refusal.MALFORMED))));

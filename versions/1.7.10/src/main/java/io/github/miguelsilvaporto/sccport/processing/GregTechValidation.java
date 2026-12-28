@@ -6,6 +6,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,15 +73,21 @@ final class GregTechValidation {
             if (found == null) {
                 return notFoundReason(recipe);
             }
-            TaughtRecipe actual = GregTechRecipes.convert(found, recipe.machineType(), mapName(map));
-            if (actual == null) {
-                return "GregTech found a recipe that cannot be planned";
+            MachineRecipeReadResult read = GregTechRecipeReader
+                .readRecipes(Collections.singletonList(found), recipe.machineType(), mapName(map));
+            if (read.models()
+                .isEmpty()) {
+                String reason = firstRefusal(read.stats());
+                return "GregTech found a recipe that cannot be planned"
+                    + (reason == null ? "" : " (" + reason + ")");
             }
-            if (!sameRecipe(recipe, actual)) {
-                String out = actual.outputCount() + "x " + describe(actual.output());
-                return "GregTech finds a different recipe (" + out + ") for these inputs";
+            for (MachineRecipe model : read.models()) {
+                if (matchesModel(recipe, model)) {
+                    return null;
+                }
             }
-            return null;
+            return "GregTech finds a different recipe (" + describeModel(read.models()
+                .get(0)) + ") for these inputs";
         } catch (NoSuchMethodException ignored) {
             return null;
         } catch (Throwable error) {
@@ -169,6 +176,177 @@ final class GregTechValidation {
                 + " with these inputs, fluids and special slot";
         }
         return "GregTech cannot find this recipe with these inputs, fluids and special slot";
+    }
+
+    private static String firstRefusal(MachineRecipeStats.ListStats stats) {
+        if (stats == null) {
+            return null;
+        }
+        for (MachineRecipeStats.Refusal refusal : MachineRecipeStats.Refusal.values()) {
+            if (stats.refused(refusal) > 0L) {
+                return refusal.name()
+                    .toLowerCase(java.util.Locale.ROOT);
+            }
+        }
+        return null;
+    }
+
+    private static String describeModel(MachineRecipe model) {
+        for (MachineRecipe.ItemOutput output : model.itemOutputs()) {
+            if (output.guaranteed()) {
+                return model.guaranteedOutputCount(output.item()) + "x " + describe(output.item());
+            }
+        }
+        for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
+            if (output.guaranteed()) {
+                return output.amount() + "mB " + output.fluid()
+                    .getName();
+            }
+        }
+        return "nothing";
+    }
+
+    private static boolean matchesModel(TaughtRecipe expected, MachineRecipe model) {
+        if (expected == null || model == null) {
+            return false;
+        }
+        if (expected.output() != null) {
+            if (model.guaranteedOutputCount(expected.output()) != expected.outputCount()) {
+                return false;
+            }
+        } else {
+            FluidKey main = expected.mainFluid();
+            if (main == null) {
+                return false;
+            }
+            long amount = 0L;
+            for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
+                if (output.guaranteed() && main.equals(output.fluid())) {
+                    amount += output.amount();
+                }
+            }
+            if (amount != expected.mainFluidAmount()) {
+                return false;
+            }
+        }
+        if (!fluidMap(expected.fluidOutputs()).equals(modelFluidOutputs(model))) {
+            return false;
+        }
+        Set<ItemKey> modelTools = new HashSet<ItemKey>();
+        ItemKey modelCircuit = null;
+        List<MachineRecipe.ItemInput> consumed = new ArrayList<MachineRecipe.ItemInput>();
+        for (int i = 0; i < model.itemInputCount(); i++) {
+            MachineRecipe.ItemInput input = model.itemInput(i);
+            if (input.tool()) {
+                ItemKey key = input.item(0);
+                if (modelCircuit == null && GregTechRecipes.isCircuitStack(key.toStack(1))) {
+                    modelCircuit = key;
+                } else if (model.specialItem() == null || !model.specialItem()
+                    .equals(key)) {
+                        modelTools.add(key);
+                    }
+            } else {
+                consumed.add(input);
+            }
+        }
+        if (!modelTools.equals(new HashSet<ItemKey>(expected.toolKeys()))) {
+            return false;
+        }
+        if (!Objects.equals(modelCircuit, expected.circuit())
+            || !Objects.equals(model.specialItem(), expected.specialItem())) {
+            return false;
+        }
+        if (!assignItemInputs(consumed, 0, new LinkedHashMap<ItemKey, Long>(expected.consumedPerRun()))) {
+            return false;
+        }
+        List<MachineRecipe.FluidInput> fluidSlots = new ArrayList<MachineRecipe.FluidInput>();
+        for (int i = 0; i < model.fluidInputCount(); i++) {
+            fluidSlots.add(model.fluidInput(i));
+        }
+        if (!assignFluidInputs(fluidSlots, 0, fluidMap(expected.fluidIngredients()))) {
+            return false;
+        }
+        if (expected.gtEut() >= 0 && model.euT() >= 0 && expected.gtEut() != model.euT()) {
+            return false;
+        }
+        if (expected.gtDuration() >= 0 && model.duration() >= 0 && expected.gtDuration() != model.duration()) {
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean assignItemInputs(List<MachineRecipe.ItemInput> slots, int index,
+        Map<ItemKey, Long> remaining) {
+        if (index >= slots.size()) {
+            return allZero(remaining);
+        }
+        MachineRecipe.ItemInput slot = slots.get(index);
+        for (int choice = 0; choice < slot.choiceCount(); choice++) {
+            ItemKey key = slot.item(choice);
+            int count = slot.count(choice);
+            Long have = remaining.get(key);
+            if (have == null || have.longValue() < count) {
+                continue;
+            }
+            long left = have.longValue() - count;
+            if (left > 0L) {
+                remaining.put(key, Long.valueOf(left));
+            } else {
+                remaining.remove(key);
+            }
+            if (assignItemInputs(slots, index + 1, remaining)) {
+                return true;
+            }
+            remaining.put(key, have);
+        }
+        return false;
+    }
+
+    private static boolean assignFluidInputs(List<MachineRecipe.FluidInput> slots, int index,
+        Map<FluidKey, Long> remaining) {
+        if (index >= slots.size()) {
+            return allZero(remaining);
+        }
+        MachineRecipe.FluidInput slot = slots.get(index);
+        for (int choice = 0; choice < slot.choiceCount(); choice++) {
+            FluidKey key = slot.fluid(choice);
+            int amount = slot.amount(choice);
+            Long have = remaining.get(key);
+            if (have == null || have.longValue() < amount) {
+                continue;
+            }
+            long left = have.longValue() - amount;
+            if (left > 0L) {
+                remaining.put(key, Long.valueOf(left));
+            } else {
+                remaining.remove(key);
+            }
+            if (assignFluidInputs(slots, index + 1, remaining)) {
+                return true;
+            }
+            remaining.put(key, have);
+        }
+        return false;
+    }
+
+    private static <K> boolean allZero(Map<K, Long> remaining) {
+        for (Long value : remaining.values()) {
+            if (value != null && value.longValue() > 0L) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Map<FluidKey, Long> modelFluidOutputs(MachineRecipe model) {
+        Map<FluidKey, Long> result = new LinkedHashMap<FluidKey, Long>();
+        for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
+            Long current = result.get(output.fluid());
+            result.put(
+                output.fluid(),
+                Long.valueOf((current == null ? 0L : current.longValue()) + output.amount()));
+        }
+        return result;
     }
 
     static boolean sameRecipe(TaughtRecipe expected, TaughtRecipe actual) {

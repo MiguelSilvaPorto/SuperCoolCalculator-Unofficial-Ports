@@ -411,14 +411,6 @@ public final class GregTechRecipeReader {
         }
 
         int special = intValue(access.specialValue, recipe, 0);
-        boolean specialProblem = special == -100 || special == -200 || special == -300;
-        if (specialProblem) {
-            if (hidden) {
-                stats.addHidden();
-            }
-            stats.refused(MachineRecipeStats.Refusal.SPECIAL_REQUIREMENT);
-            return null;
-        }
         if (inputChanceProblem) {
             if (hidden) {
                 stats.addHidden();

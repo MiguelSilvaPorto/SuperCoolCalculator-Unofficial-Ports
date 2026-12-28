@@ -18,8 +18,9 @@ list in the log and aggregated by `/scc status`.
   checks `mEnabled && !mFakeRecipe`, not `mHidden`; only `mFakeRecipe` is NEI-only decoration.
 - **14,061** recipes give only a fluid; **5,299** old-readable item recipes also give a fluid.
 - **378** recipes have no output.
-- **3,490** were refused for other reasons: chance-only outputs, alternative fluids, fluid
-  amounts over the old limit, input chances and special requirements.
+- **3,490** were refused by the old reader for other reasons: chance-only outputs,
+  alternative fluids, fluid amounts over the old limit, input chances and special
+  requirements. Special requirements (`-100/-200/-300`) are now read instead of refused.
 - **24,421** old-readable recipes have more than one guaranteed output.
 - **488** real assembly-line recipes exist in `GTRecipe$RecipeAssemblyLine.sAssemblylineRecipes`;
   the separate `gt.recipe.fakeAssemblylineProcess` map has 488 visual fake recipes.
@@ -104,8 +105,10 @@ accepted or refused bucket (`MachineRecipeStats.ListStats.balanced()`).
   `alternative_limit` instead of silently dropping alternatives.
 - **Inputs with chance:** any item or fluid input with `mInputChances`/`mFluidInputChances`
   below 10,000 is refused (`input_chance`) because GT consumes it probabilistically.
-- **Special requirements:** `mSpecialValue` -100/-200/-300 (low gravity / cleanroom) is refused
-  (`special_requirement`) until a target can guarantee the environment.
+- **Special requirements:** `mSpecialValue` -100/-200/-300 (low gravity / cleanroom) is kept in
+  the model and the recipe is read, planned and validated instead of being refused. The planner
+  does not model a cleanroom or low-gravity environment; the real multiblock checks its own
+  environment at runtime.
 - **Fluid amounts:** amounts above `RecipeFluid.MAX_AMOUNT` (1,000,000 mB) are refused
   (`fluid_amount`) rather than truncated.
 - **No input / no output:** refused (`no_input`, `no_output`), never dropped silently.
@@ -292,15 +295,16 @@ instead. No IC2 machine target is needed.
 `/scc status` (operators) and the per-list `Machine recipes <type>: ...` log lines report:
 lists known/read, raw recipes, item recipes/targets, hidden included, fluid-only/chance-only,
 alternatives, multi-output, and every left-out reason (`fake`, `disabled`, `no_input`,
-`no_output`, `input_chance`, `special_requirement`, `fluid_amount`, `alternative_limit`,
-`malformed`), plus the assembly-line count/supported count. Lists are only read on the
+`no_output`, `input_chance`, `fluid_amount`, `alternative_limit`, `malformed`), plus the
+assembly-line count/supported count. Cleanroom/low-gravity special values are accepted, not
+left out. Lists are only read on the
 background worker when a machine type is on a network or requested; `/scc status` only reads
 cached stats and the recipe-map registry.
 
 Tests cover real `GTRecipe` objects (multi-output, chance outputs including chance on the target
-item, hidden, fake/disabled, alternative items/fluids, input chance, special values, fluid
-amounts, fluid-only, chance-only, all refusal buckets and a 190,000-recipe scale benchmark
-measuring 41.2 MB / 1,349.3 ms), EnderIO real recipe objects and target slots, Railcraft
-readers/targets with headless fixtures, BloodMagic/LogisticsPipes/Witchery table recipes, and
-the status command. A live game/server run is the remaining integration check and is done by
-the reviewer. The full Gradle build ran 1,442 tests with 0 failures and 0 skipped.
+item, hidden, fake/disabled, alternative items/fluids, input chance, accepted cleanroom/low
+gravity special values, fluid amounts, fluid-only, chance-only, all refusal buckets, late map
+and late recipe refresh, and a 190,000-recipe scale benchmark), EnderIO real recipe objects and
+target slots, Railcraft readers/targets with headless fixtures, BloodMagic/LogisticsPipes/
+Witchery table recipes, and the status command. A live game/server run is checked with
+`docs/research/robots/ProvaCircuitoReal.java` on the reviewer's dedicated server.
