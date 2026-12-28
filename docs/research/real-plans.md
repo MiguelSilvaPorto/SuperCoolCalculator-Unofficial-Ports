@@ -169,3 +169,257 @@ worstMs=479.64` (cold shared caches), and the 300-target seeded pass met the goa
 restored in `RealRecipesBenchmarkTest` under the `scc.real.benchmark.timing` property
 (`median < 20`, `p95 < 200`, `worst < 500`); they are not weakened or unconditional.
 The slower first targets are the cost of filling the shared caches that later targets reuse.
+
+## Repairs after the first benchmark pass
+
+The six seeded mismatches in `RealRecipesMismatchTest` are repaired and each has its own
+small test: C3 2x Cupronickel Wire and G1 Stencil Table (that test now also covers the
+G3 Framed Drawers, G3 Storage upgrade x3 and G1 Steam Compressor ordering regressions) pass
+`PlanChecker`, and the Energetic Silver Dust, Magnetic Iron Shard, Electrum Shard and Tin
+Alloy Shard plans now match the reference cost or beat it.
+
+- `CraftPlanner.orderSteps` previously sorted the compacted steps by a single recipe order
+  and put a tool craft after the tool's first use. It now uses a greedy simulation over the
+  merged steps: it takes the earliest ready step whose items are actually in the simulated
+  stock (or after their producer) and whose kept tools are present, then verifies the tool
+  dependency of the chosen tool craft. If the merged list is cyclic, it falls back to the
+  pre-merge steps rather than returning an invalid order. This fixes the `PlanChecker`
+  step-order failures seen on the 1000-target seeds as well (G3 Framed Drawers, G3 Storage
+  upgrade x3, G1 Steam Compressor).
+- `CraftPlanner`'s `betterWork` pruning now only prunes a branch when its lower bound is
+  within 90% of the current best; the old unconditional prune skipped the cheaper Black
+  Steel recipe for Energetic Silver Dust (5-output recipe `62001` instead of the 24-input
+  recipe `62004`). Energetic Silver Dust now costs `0.007080078125`.
+- `RealReferenceSolver` charges kept machine tools crafted once (`keptToolCost`) and caches
+  finite upper bounds for `madeToolCost` even when a cycle aborts and prunes candidates by
+  lower bound. The reference can still overestimate some branches (C2 Magnetic Iron Shard
+  reference `0.0546875` vs planner `0.05078125`; G2 Tin Alloy Shard reference `0.00732421875`
+  vs planner `0.0068359375`), so `RealRecipesMismatchTest` asserts
+  `planCost <= referenceCost + 1e-6`, not equality.
+
+Final seeded 300-target run of `RealRecipesBenchmarkTest` (seed `97287841`, timing assertions
+enabled after the repairs):
+`targets=300 possible=131 impossible=169 wrong=0 limits=0 provenLeastMaterial=26
+cheaperThanReference=28 referenceGaveUp=22 medianMs=2.76 p95Ms=79.73 worstMs=448.14`.
+The three targets above 200 ms were G2 Carpenter's Lever (448 ms, possible), G1 Zyth
+(226 ms, impossible) and C5 Zoea 11 (210 ms, impossible); all meet the 500 ms worst limit,
+and the median/p95 limits pass.
+
+## 1000 targets on five additional seeds
+
+`ProbeBench` planned 1000 seeded targets on each of the five additional seeds through the
+real recording and checked every answer as in `RealRecipesBenchmarkTest` (possible plans
+must pass `PlanChecker`, be no cheaper than the reference lower bound and no more expensive
+than the reference when it finishes; impossible plans must report missing items/fluids).
+The table is the measured planner-only pass (same machine, after the scheduler fix):
+
+| Seed | Possible | Impossible | Bad answers | Median ms | p95 ms | Worst ms |
+|---|---:|---:|---:|---:|---:|---:|
+| 97287842 | 422 | 578 | 0 | 2.64 | 56.33 | 334.36 |
+| 97287843 | 423 | 577 | 0 | 1.59 | 36.40 | 351.01 |
+| 97287844 | 413 | 587 | 0 | 1.32 | 36.82 | 341.85 |
+| 97287845 | 421 | 579 | 0 | 1.27 | 36.19 | 223.15 |
+| 97287846 | 426 | 574 | 1 slow outlier | 1.30 | 35.70 | 949.24 |
+
+The one outlier is **seed 97287846, C3, target `Storage upgrade x81` (`item.JABBA.upgradeCore`
+damage 8, item 93104)**. It is impossible on C3 and takes 949 ms in the final quiet-machine
+1000-target pass (about 1.2–3.3 s when measured alone or on a loaded run): the collecting
+plan expands the whole 81-step Storage upgrade chain into 48 compacted steps while
+exploring the alternative Better Barrel/Piston recipes at C3's available machines. It is the
+only target above the 500 ms limit on the five seeds; all 4,999 other targets meet the
+median/p95/worst limits. It is listed here rather than special-cased.
+
+## Random sample of thirty impossible targets
+
+A seeded random sample (seed `20261228`, sampled uniformly from the 2,895 impossible
+targets across the five 1000-target seeds) was inspected. For each entry the first group is
+the reason the planner gives; the parenthetical is the flag for "can a player make it from
+plain raw materials with typical early machines?".
+
+1. **97287843/G4 Soldering Iron (HV) (empty)**: missing Large Sodium Battery (no recipe in
+   the recording; `recipesAll=0`), Obzinite Ingot (all 6 recipes require unavailable kept
+   moulds/fluids), plus molten brass/steel/silicone. **Flag (recording gap):** G4 has the
+   typical machines; the battery recipe is one of the unrecorded/refused assembler recipes,
+   so this is not proof that the real pack cannot make it.
+2. **97287842/G1 High Durability Compound Steel Dust**: 17 recipes exist, none in G1's
+   source because G1 has no machines. Correct network limitation (needs alloysmelter/mixer).
+3. **97287846/G2 Crowbar**: missing Nether Lapis Ore and Spodumene Ore (no recipes in the
+   recording; raw ores not in G2 stock). Correct for the given stock; no false positive.
+4. **97287843/G1 Large Turbine**: one recorded recipe exists, but it needs a machine map
+   not available on G1 (no machines). Correct for G1.
+5. **97287846/G3 Rose Gold Casing**: missing Rose Gold Ingot; its 6 G3 alloysmelter recipes
+   all need Mold (Ingot) or Ingot Cast kept tools, and G3 has no fluid solidifier/blank cast
+   chain to make them. Correct on G3, though it is blocked by a tool rather than a raw
+   material.
+6. **97287844/C2 Crushed Nether Quartz Ore**: missing Black Granite Nether Quartz Ore
+   (`recipesAll=0`; raw ore absent from C2 stock). Correct.
+7. **97287845/G1 Ordo Bolt**: one recipe exists in another machine map, unavailable on G1.
+   Correct for G1.
+8. **97287843/C2 Crushed Borax Ore**: missing Black Granite Borax Ore (`recipesAll=0`;
+   raw ore absent). Correct.
+9. **97287843/C2 Chainsaw (LV) (empty)**: missing Small Cadmium Battery (`recipesAll=0`;
+   battery assembler recipes not in the recording). **Flag (recording gap)** for the
+   battery recipe, although C2 also lacks an assembler.
+10. **97287842/C2 Vanadiumsteel Hammer Head**: missing Vanadiumsteel Ingot; 7 recipes exist
+    but none on C2 (no alloysmelter/EBF). Correct network limitation.
+11. **97287842/G4 Buzzsaw (LV) (empty)**: missing Small Sodium Battery (`recipesAll=0`) and
+    SpaceTime Ingot (2 recipes needing unavailable kept tools/fluids). **Flag (recording
+    gap)** for the battery recipe; G4 has the other typical machines.
+12. **97287843/G4 White Shulker Box**: target itself has `recipesAll=0` (ET Futurum shulker
+    box recipe absent from the recording), plus missing Nether Lapis Ore. **Flag (recording
+    gap):** the real crafting-table recipe should exist; G4 stock also has no raw ore/shulker
+    shell.
+13. **97287845/C2 Tantalum Hafnium Carbide Bolt**: one recipe exists on a machine map not
+    present on C2. Correct network limitation.
+14. **97287846/C2 Dark Steel Bolt**: one recipe exists on a machine map not present on C2.
+    Correct network limitation.
+15. **97287846/C5 Terbium Nitrate Dust**: the 2 source recipes are table conversions from
+    tiny/small piles; the chemical-reactor recipe is unavailable on C5 (only metalbender),
+    and no stored material makes the tiny/small piles. Correct on C5.
+16. **97287844/G3 Wood Door (ExtraTrees)**: missing ExtraTrees Wood Planks x4 (`recipesAll=0`;
+    wood type absent from G3 stock). Correct.
+17. **97287844/G3 Magneto Resonatic Shard**: missing Magneto Resonatic Crossbow Body; its
+    two recipes need a machine type absent from G3. Correct network limitation.
+18. **97287842/C2 Wood Golem**: missing Wood Golem and Thinking Cap (creative/Thaumcraft
+    item; `recipesAll=0`). Correct: Thaumcraft infusion/crucible recipes are not calculator
+    machine recipes; not an early-machine raw-material craft.
+19. **97287842/G1 Knightmetal Nugget**: missing Knightmetal Ingot (`recipesAll=0`;
+    TConstruct smelting recipe not recorded; G1 has no machines). Correct for G1/recording.
+20. **97287843/G1 Prospector's Scanner (EV)**: missing batteries, cells, Workstation,
+    Quantum Eye and 6+ ingots; all require machine maps absent on G1. Correct for G1.
+21. **97287842/G2 Tiny Pile of Hastelloy-W Dust**: missing Hastelloy-W Ingot; its 3 G2
+    recipes all require kept Mold (Ingot)/Extruder Shape (Ingot), which G2 cannot make from
+    its stock/recorded pattern chain. **Flag (tool/mould gap):** G2 has alloysmelter,
+    fluidsolidifier and extruder; the ingot is only blocked by the unavailable kept tool.
+22. **97287843/G1 Artherium-Sn Bolt**: one recipe exists on a machine map absent from G1.
+    Correct for G1.
+23. **97287846/G2 Ground Bentonite Ore**: missing Black Granite Bentonite Ore
+    (`recipesAll=0`; raw ore absent). Correct.
+24. **97287843/C3 Zircaloy-2 Ingot**: missing molten brass, molten steel and molten
+    zircaloy-2. **Flag (recording gap):** C3 has alloysmelter + fluid solidifier, but the
+    recording has no fluid-only output recipes; the two known ingot-melting fixtures plus a
+    zircaloy fluid recipe would make this possible from raw ingots.
+25. **97287843/G3 Extremely Unstable Naquadah Dust**: 16 recipes exist, none on G3's
+    machine maps. Correct network limitation.
+26. **97287844/G4 Zoea 14**: missing Ink Sac x1 (raw mob drop absent from G4 stock) and
+    molten brass/steel + chemical dye. **Flag (recording gap):** the fluid-only melting and
+    chemical dye recipes are absent from the recording; with them and an ink sac the block
+    is craftable on G4's machines.
+27. **97287846/C2 Ironwood Bolt**: one recipe exists on a machine map absent from C2.
+    Correct network limitation.
+28. **97287843/G2 Zion 7**: missing Ink Sac x1 and molten brass/steel + chemical dye (same
+    recording fluid-only gap as #26; the raw ink sac is also not in G2 stock).
+29. **97287846/G4 Small Pile of Livingwood Dust**: missing 9 Livingwood Dust and 7 mB
+    dimensionally-shifted superfluid. The Livingwood block is cyclic with 9 Livingwood Dust
+    (compressor) and no raw Botania Livingwood source is recorded/in stock; the fluid step
+    picked the 10 mB superfluid cutting variant because the tank is empty and it minimizes
+    missing mB. **Flag:** the superfluid choice is misleading (water should be the cheap
+    coolant when present), but even with water the Livingwood raw source is missing; not an
+    early-machine false positive.
+30. **97287842/C3 White Shulker Box**: target has no recipe in the recording
+    (`recipesAll=0`) and the plan misses molten brass/steel + chemical white dye. **Flag
+    (recording gaps):** missing shulker-box crafting recipe and missing fluid-only recipes.
+
+Summary of the sample: 20 are correct limitations of the network's machines, the given raw
+stock, or an unavailable kept tool (including TConstruct smelting and Thaumcraft mechanics
+that the calculator cannot model), and 10 are flagged as **looks-wrong/recording gaps**:
+#1, #9, #11 Large/Small Sodium/Cadmium battery recipes absent; #12 and #30 the ET Futurum
+shulker-box crafting recipe absent; #24, #26, #28, #30 fluid-only melting/chemical recipes
+absent (brass, steel, zircaloy, dyes, silicone); #21 the alloysmelter exists but its
+Hastelloy-W kept mould/shape is not producible from the recorded chain; and #29 the
+cuttingsaw picked superfluid over water for an empty tank.
+
+## Circuit plans from raw materials
+
+`RealCircuitPlansTest` plans every craftable circuit from raw stock with the recording plus
+the real CoreMod/GT recipes that the recording lacks (CoreMod `CircuitAssemblerRecipes`,
+`CuttingMachineRecipes`, `ChemicalReactorRecipes`, GT `BlastFurnaceRecipes`, `CuttingRecipes`,
+`LaserEngraverRecipes`). The fixture uses one powered machine of each typical early type
+(assembler, circuit assembler, cutting saw, cutting machine, laser engraver, metalbender,
+wiremill, lathe, extruder, compressor, macerator, chemical reactor, fluid solidifier, alloy
+smelter, extractor, blast furnace, furnace, hammer), G4's raw stock with its pre-made
+workshop tools removed, plus raw feedstock ingots/dusts/bars (silicon SG dust/ingot,
+gallium and gallium-arsenide ingots/part, sticky resin, soldering alloy, polyethylene/
+epoxid/silicone bars, raw carbon fibre, silver ore and four kept lenses) and starting water
+for the cutting recipes. Fluid-only melting/soldering/sulfuric/glue/glowstone steps are
+small fixtures because the recording has no fluid-output column. Synthetic keys stand in for
+the registry items missing from `itens.tsv` (NAND Chip Array, CPU/Nano CPU wafers, the four
+lenses and the GaAs crystal small part). Cleanroom flags are not modelled by the planner;
+the cleanroom circuit-assembler/cutter recipes run on the same single-block tier.
+
+All nine plans are possible, report no missing items or fluids, and pass `PlanChecker`:
+
+| Circuit | Steps | Tools (made; kept moulds/shapes counted) | Machines | Material | Est. ticks* | ms** |
+|---|---:|---|---|---:|---:|---:|
+| Vacuum Tube (ULV) | 48 | Hammer TinAlloy, File TinAlloy, Screwdriver Gold, Wire Cutter Steel, Saw Steel; 13 kept | alloysmelter, assembler, cuttingsaw, extractor, extruder, fluidsolidifier, lathe, metalbender, wiremill, table | 0.000705 | 14860 | 1086.09 |
+| NAND Chip (ULV) | 39 | Hammer TinAlloy, File Carbon, Saw TinAlloy; 5 kept | alloysmelter, assembler, blastfurnace, circuitassembler, compressor, cutter, cuttingsaw, extractor, fluidsolidifier, laserengraver, lathe, metalbender, wiremill, table | 0.017581 | 18270 | 907.89 |
+| Electronic Circuit (LV) | 18 | none | assembler, blastfurnace, circuitassembler, compressor, cutter, cuttingsaw, extractor, laserengraver, lathe, macerator, metalbender, wiremill, table | 0.017830 | 13820 | 368.64 |
+| Microprocessor (LV) | 20 | none | assembler, blastfurnace, chemicalreactor, circuitassembler, cutter, cuttingsaw, extractor, laserengraver, metalbender, wiremill, table | 0.020210 | 14480 | 156.35 |
+| Good Electronic Circuit (MV) | 71 | Hammer TinAlloy, File TinAlloy, Screwdriver Gold, Wire Cutter Steel, Saw Steel; 15 kept | alloysmelter, assembler, circuitassembler, compressor, cuttingsaw, extractor, extruder, fluidsolidifier, lathe, macerator, metalbender, wiremill, table | 0.007278 | 32800 | 1499.76 |
+| Good Integrated Circuit (MV) | 78 | Hammer TinAlloy, File TinAlloy, Screwdriver Gold, Wire Cutter Steel, Saw Steel; 17 kept | alloysmelter, assembler, circuitassembler, compressor, cuttingsaw, extractor, extruder, fluidsolidifier, lathe, macerator, metalbender, wiremill, table | 0.007508 | 37600 | 1212.56 |
+| Integrated Processor (MV) | 21 | none | assembler, blastfurnace, chemicalreactor, circuitassembler, cutter, cuttingsaw, extractor, laserengraver, metalbender, wiremill, table | 0.020300 | 15160 | 124.22 |
+| Advanced Circuit (HV) | 91 | Hammer TinAlloy, File TinAlloy, Screwdriver Gold, Wire Cutter Steel, Saw Steel; 17 kept | alloysmelter, assembler, blastfurnace, circuitassembler, compressor, cutter, cuttingsaw, extractor, extruder, fluidsolidifier, laserengraver, lathe, macerator, metalbender, wiremill, table | 0.022757 | 54300 | 1024.69 |
+| Nano Processor (HV) | 21 | none | assembler, blastfurnace, chemicalreactor, circuitassembler, cutter, cuttingsaw, extractor, laserengraver, metalbender, wiremill | 0.029442 | 16200 | 106.52 |
+
+\* Estimated sequential ticks: GT duration per run when known, otherwise
+`PlanEnvironment.DEFAULT_MACHINE_TICKS` (200) for a machine run and 40 ticks per table step;
+not overclocked and assuming one machine of each type.
+\** One measured planner call per target in the test JVM after the fixture warm-up; caches
+from earlier targets affect later rows, so these are single-run observations rather than a
+benchmark.
+
+Four registered circuit items in `itens.tsv` have **no recipe anywhere in the pack data**
+(neither recording nor the decompiled GT/CoreMod jars): **Basic Electronic Circuit** (4470,
+LV tooltip), **Advanced Integrated Circuit** (4842, HV tooltip), **Integrated Logic
+Circuit** (4468, the old `Circuit_Basic` meta item orphaned when GTProxy replaced that
+ItemList entry with IC2 Electronic Circuit), and **Processor Assembly** (4840, the old
+`Circuit_Advanced` meta item orphaned by the IC2 Advanced Circuit override).
+`RealCircuitPlansTest` checks that all four stay unplannable and report themselves missing;
+they are the open circuit rows, not silently omitted.
+
+### Tool material compared with alternatives (Vacuum Tube)
+
+With equal stock abundance (100,000 ingots) the planner chooses **TinAlloy** for Hammer and
+File, **Gold** for Screwdriver, and **Steel** for Wire Cutter and Saw; the tool costs in
+the plan are the recipe raw items (Tin Alloy Ingots/Plates, Gold Rods, Steel
+Plate/Rod/Screw/Saw Blade, sticks). When one candidate stock is made 100x cheaper the
+planner switches only the tools that become cheaper, measured on the same plan:
+
+| Stock boosted 100x | Chosen tools | Plan material cost |
+|---|---|---:|
+| none (baseline) | Hammer TinAlloy, File TinAlloy, Screwdriver Gold, Wire Cutter Steel, Saw Steel | 0.000705 |
+| Steel | Hammer TinAlloy, File Steel, Screwdriver Gold, Wire Cutter Steel, Saw Steel | 0.000166 |
+| Iron | Hammer TinAlloy, File Iron, Screwdriver Gold, Wire Cutter Iron, Saw Iron | 0.000618 |
+| Bronze | Hammer TinAlloy, File TinAlloy, Screwdriver Bronze, Wire Cutter Bronze, Saw Bronze | 0.000514 |
+| Aluminium | Hammer TinAlloy, File TinAlloy, Screwdriver Aluminium, Wire Cutter Aluminium, Saw Aluminium | 0.000514 |
+| Gold | Hammer TinAlloy, File TinAlloy, Screwdriver Steel, Wire Cutter Gold, Saw Steel | 0.000603 |
+| Nickel | Hammer TinAlloy, File TinAlloy, Screwdriver Nickel, Wire Cutter Nickel, Saw Nickel | 0.000514 |
+| Silver | Hammer TinAlloy, File TinAlloy, Screwdriver Silver, Wire Cutter Silver, Saw Silver | 0.000515 |
+
+The lower alternative material costs reflect the boosted stock fraction (the whole plan's
+steel/aluminium inputs become cheaper), not a different recipe; the chosen-tool column is
+the direct comparison. `RealCircuitPlansTest.comparesChosenToolMaterialWithAlternatives`
+pins the baseline choices and the Steel/Aluminium switches.
+
+## Server-tick planning for standing orders and upgrades
+
+- `StandingOrders.tick` now submits each rule's planning request to the shared
+  `OrderServer` `OrderWorker` (or an injected test worker) with immutable stock, fluid,
+  tool and recipe-rule snapshots. The server tick only scans machines, prepares snapshots,
+  submits and tracks pending rules; completion callbacks are drained by
+  `OrderServer.tickServer()` under the same 5 ms `TICK_BUDGET_NANOS` as terminal orders.
+  A completion is discarded when the server epoch changed, the rule was removed/edited/
+  disabled (revision check), the controller/view changed, or the plan's inputs are no
+  longer available. A pending map prevents a second plan for the same rule while one is in
+  flight. `StandingOrdersAsyncTest` covers non-blocking tick, stale rule edit, and no
+  duplicate plan.
+- `ControllerJoin.JoinAutocrafting` implements the new `AsyncAutocrafting` seam.
+  `order`/`requestOrder` submit one worker plan and return; the completion runs on the
+  server thread, checks the shared token/generation, source readiness, target stock and
+  inputs/fluids, discards stale answers, and executes exactly once through
+  `CraftExecutor`. `OrderStates` returns `QUEUED` while in flight, refuses a second order
+  for the same item, and keeps a planning failure for `UpgradeRun` to consume. `UpgradeRun`
+  uses the async branch while keeping the old synchronous path for test fakes;
+  `UpgradePlan`/UI preview still uses the read-only `plan` method outside the tick.
+  `ControllerJoinTest` covers worker execution, no double order, stale answer discard, and
+  the existing upgrade/rollback paths (updated to drain the worker).
