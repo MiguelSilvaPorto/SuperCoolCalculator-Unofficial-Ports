@@ -7,12 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
@@ -74,10 +78,29 @@ class RealRobotRecordingTest {
     }
 
     @Test
-    void repeatsTheRobotNinePlansExactly() {
+    void repeatsTheRobotNinePlansExactly() throws IOException {
         assumeTrue(RealRecipes.configuredFolder() != null, "scc.real.recipes not set");
         RealRecipes real = RealRecipes.loadConfigured();
         assumeTrue(real.completeRecording(), "scc.real.recipes is not a complete scc-gravacao recording");
+        long bytes = 0L;
+        try (Stream<Path> files = Files.walk(real.folder())) {
+            for (Path file : (Iterable<Path>) files::iterator) {
+                if (Files.isRegularFile(file)) {
+                    bytes += Files.size(file);
+                }
+            }
+        }
+        assertTrue(bytes > 0L && bytes < 60L * 1024L * 1024L, "scc-gravacao size in bytes=" + bytes);
+        for (String name : new String[] { "formato.tsv", "itens.tsv", "receitas.tsv.gz", "modelos.tsv.gz",
+            "oredict.tsv", "estoque.tsv", "maquinas.tsv", "circuitos.tsv", "planos.tsv" }) {
+            assertTrue(Files.exists(real.folder()
+                .resolve(name)), "missing recording file " + name);
+        }
+        assertTrue(real.recordedModelCount() > 0, "recorded machine models");
+        assertFalse(real.recordedMachines()
+            .isEmpty(), "recorded machine list");
+        assertFalse(real.recordedOreDictionary()
+            .isEmpty(), "recorded ore dictionary");
         List<RealRecipes.RecordedPlan> plans = real.recordedPlans();
         assertEquals(9, plans.size(), "robot plans");
         Map<String, RealRecipes.RecordedPlanResult> results = new HashMap<String, RealRecipes.RecordedPlanResult>();
