@@ -162,6 +162,14 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
         countedChecked = new boolean[size];
     }
 
+    /** Frees the shared counting state once the reading of the network has finished. */
+    void releaseCountOnce() {
+        countedSeen = null;
+        countedVisibility = null;
+        countedElsewhere = null;
+        countedChecked = null;
+    }
+
     private static final class SlotKey {
 
         private final Object identity;
@@ -349,6 +357,55 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
     @Override
     public int getSlotCount() {
         return ensureSlots() ? slotCount : 0;
+    }
+
+    /** One read for the snapshot: the raw stack and whether readers may see it right now. */
+    SnapshotRead readForSnapshot(int slot) {
+        int real = realSlot(slot);
+        if (real < 0) {
+            return new SnapshotRead(null, false);
+        }
+        if (countedElsewhere == null) {
+            ItemStack stack = readRaw(real);
+            return new SnapshotRead(stack, isNonEmpty(stack) && canExtract(real, stack));
+        }
+        if (slot < 0 || slot >= countedElsewhere.length) {
+            return new SnapshotRead(null, false);
+        }
+        if (countedChecked[slot]) {
+            ItemStack stack = readRaw(real);
+            return new SnapshotRead(stack, !countedElsewhere[slot] && isNonEmpty(stack));
+        }
+        countedChecked[slot] = true;
+        ItemStack stack = readRaw(real);
+        if (!isNonEmpty(stack)) {
+            countedElsewhere[slot] = countedSeen != null && !countedSeen.add(new SlotKey(identity, real));
+            return new SnapshotRead(stack, false);
+        }
+        if (countedVisibility != null && countedVisibility.hidden(stack)) {
+            countedElsewhere[slot] = true;
+            return new SnapshotRead(stack, false);
+        }
+        if (!canExtract(real, stack)) {
+            countedElsewhere[slot] = true;
+            return new SnapshotRead(stack, false);
+        }
+        boolean newSlot = countedSeen == null || countedSeen.add(new SlotKey(identity, real));
+        boolean newStack = countedSeen == null || countedSeen.add(stack);
+        boolean hidden = !newSlot || !newStack;
+        countedElsewhere[slot] = hidden;
+        return new SnapshotRead(stack, !hidden);
+    }
+
+    static final class SnapshotRead {
+
+        final ItemStack raw;
+        final boolean offered;
+
+        SnapshotRead(ItemStack raw, boolean offered) {
+            this.raw = raw;
+            this.offered = offered;
+        }
     }
 
     @Override

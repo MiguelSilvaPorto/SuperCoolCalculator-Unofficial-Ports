@@ -39,6 +39,12 @@ public final class CraftExecutor {
         if (items == null) {
             return ExecutionResult.failure(Localized.key("scc.craft.msg.storage_missing"));
         }
+        if (items instanceof NetworkView) {
+            NetworkView view = (NetworkView) items;
+            if (view.isDiscovering() && !view.readMissing()) {
+                return ExecutionResult.failure(Localized.key("scc.craft.msg.network_reading"));
+            }
+        }
         FluidStore tank = fluids == null ? FluidStore.empty() : fluids;
         // Look before touching anything. One listing is enough for all items (#348).
         for (Map.Entry<FluidKey, Long> entry : plan.getFluidUsed()

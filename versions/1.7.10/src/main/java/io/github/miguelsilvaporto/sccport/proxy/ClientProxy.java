@@ -91,6 +91,7 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.client.TerminalFluidIco
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessage;
 
 /** Client side GUI factory, block renderer and terminal message bridge. */
 @SideOnly(Side.CLIENT)
@@ -218,6 +219,20 @@ public class ClientProxy extends CommonProxy {
                 GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
                 if (gui != null) {
                     gui.handleListMessage(message);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void handleTerminalReading(final TerminalReadingMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                GuiTerminal gui = activeTerminal(message.getX(), message.getY(), message.getZ());
+                if (gui != null) {
+                    gui.handleReadingMessage(message);
                 }
             }
         });

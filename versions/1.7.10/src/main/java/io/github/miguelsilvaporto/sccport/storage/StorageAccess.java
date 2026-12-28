@@ -277,6 +277,10 @@ public final class StorageAccess {
         return new HashSet<Object>();
     }
 
+    static Set<Object> newSeen(int expectedEntries) {
+        return new HashSet<Object>(Math.max(16, expectedEntries));
+    }
+
     private static boolean isRefused(StorageWorld world, int x, int y, int z, TileEntity tile) {
         Set<String> refused = refusedTypes;
         if (refused.isEmpty()) {

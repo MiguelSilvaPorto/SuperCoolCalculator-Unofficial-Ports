@@ -52,14 +52,23 @@ public final class StockLog {
         long version = network.version();
         // Only a change this window's click caused may skip the wait: machines and pipes change
         // the version nearly every tick, and comparing the whole list then would never pause.
-        boolean clicked = touched && tracker.isStarted() && version != seenVersion;
+        boolean changed = tracker.isStarted() && version != seenVersion;
+        boolean clicked = touched && changed;
         if (lookedAt == tick && !clicked) {
             return true;
         }
         if (!clicked && tracker.isStarted() && tick < pauseUntil && tick > lookedAt) {
             return false;
         }
+        if (tracker.isStarted() && !changed) {
+            // Nothing changed and the network reads its storages on its own; a poll costs no read.
+            lookedAt = tick;
+            return !network.isDiscovering();
+        }
         lookedAt = tick;
+        if (network.isDiscovering()) {
+            return false;
+        }
         Map<ItemKey, Long> stock = network.list();
         long afterList = network.version();
         if (afterList != version) {

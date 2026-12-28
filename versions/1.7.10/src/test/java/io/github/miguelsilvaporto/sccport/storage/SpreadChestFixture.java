@@ -27,6 +27,7 @@ final class SpreadChestFixture {
 
         static long reads;
         static long writes;
+        long ownReads;
 
         static void resetCounters() {
             reads = 0L;
@@ -36,6 +37,7 @@ final class SpreadChestFixture {
         @Override
         public ItemStack getStackInSlot(int slot) {
             reads++;
+            ownReads++;
             return super.getStackInSlot(slot);
         }
 
@@ -195,16 +197,27 @@ final class SpreadChestFixture {
     }
 
     static SpreadChestFixture logsToPlanks(int chestCount) {
+        return open(closedLogsToPlanks(chestCount));
+    }
+
+    static SpreadChestFixture closedLogsToPlanks(int chestCount) {
         int[] kinds = new int[chestCount];
         for (int i = 0; i < chestCount; i++) {
             kinds[i] = KINDS_PER_CHEST;
         }
-        SpreadChestFixture fixture = new SpreadChestFixture(chestCount, kinds, false, 10, false);
+        return new SpreadChestFixture(chestCount, kinds, false, 10, false);
+    }
+
+    private static SpreadChestFixture open(SpreadChestFixture fixture) {
         fixture.openNetwork();
         return fixture;
     }
 
     static SpreadChestFixture logsAndKindsToPlanks(int chestCount, int totalKinds) {
+        return open(closedLogsAndKindsToPlanks(chestCount, totalKinds));
+    }
+
+    static SpreadChestFixture closedLogsAndKindsToPlanks(int chestCount, int totalKinds) {
         int[] kinds = new int[chestCount];
         int each = totalKinds / chestCount;
         int extra = totalKinds % chestCount;
@@ -214,9 +227,7 @@ final class SpreadChestFixture {
                 throw new IllegalArgumentException("too many kinds for the extra slot");
             }
         }
-        SpreadChestFixture fixture = new SpreadChestFixture(chestCount, kinds, false, 10, false);
-        fixture.openNetwork();
-        return fixture;
+        return new SpreadChestFixture(chestCount, kinds, false, 10, false);
     }
 
     static SpreadChestFixture slowLogsToPlanks(int chestCount) {

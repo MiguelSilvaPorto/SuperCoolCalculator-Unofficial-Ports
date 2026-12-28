@@ -477,6 +477,9 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         this.transfer = energy.transfer();
         if (leader == this) {
             try {
+                if (compressMode > 0 || !standingOrders.isEmpty()) {
+                    view.keepFresh(this);
+                }
                 standingOrders.tick(worldObj, view, this, worldObj.getTotalWorldTime(), recipeRules);
                 RecipePreparer preparer = RecipePreparer.current();
                 if (compressMode > 0 && preparer != null && preparer.isReady()) {

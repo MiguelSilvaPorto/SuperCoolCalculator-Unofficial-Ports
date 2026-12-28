@@ -5,7 +5,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -123,6 +125,24 @@ public final class NetworkView implements ItemStore {
     public static final int CLICK_REFRESH_SLOT_BUDGET = 4096;
     /** Wall-clock cap for one refresh call, so a slow foreign container cannot stall a tick. */
     private static final long REFRESH_NANOS_BUDGET = 2_000_000L;
+    /** Foreign slots read in one tick after a storage announced a change. */
+    private static final int NOTICE_SLOT_BUDGET = 2048;
+    private static final long NOTICE_NANOS_BUDGET = 4_000_000L;
+    /** Foreign slots read in one tick while the network is first discovered. */
+    private static final int DISCOVERY_SLOT_BUDGET = 1024;
+    private static final long DISCOVERY_NANOS_BUDGET = 1_200_000L;
+    /** Foreign slots read per tick while a window, order or other consumer waits. */
+    public static final int DEMAND_SLOT_BUDGET = 512;
+    private static final long DEMAND_NANOS_BUDGET = 2_000_000L;
+    /** Foreign slots read per tick by the cheap background round when nobody waits. */
+    static final int IDLE_SLOT_BUDGET = 64;
+    private static final long IDLE_NANOS_BUDGET = 2_000_000L;
+    /** Quiet time after a background round before the next idle round starts. */
+    static final long IDLE_REST_TICKS = 20L;
+    /** How long a consumer's freshness request stays alive without being renewed. */
+    private static final long DEMAND_HOLD_TICKS = 40L;
+    private static final int[] HORIZONTAL_DX = { -1, 1, 0, 0 };
+    private static final int[] HORIZONTAL_DZ = { 0, 0, -1, 1 };
 
     private final StorageWorld world;
     private final List<Site> sites = new ArrayList<Site>();
@@ -149,9 +169,157 @@ public final class NetworkView implements ItemStore {
     private int refreshPasses;
     private long completedPasses;
     private long lastRefreshTurn = Long.MIN_VALUE;
+    private boolean hasTicked;
+    private boolean sawNotice;
+    private long clock;
+    private int originX;
+    private int originY;
+    private int originZ;
+    private boolean originSet;
+    private final Map<Long, int[]> focuses = new LinkedHashMap<Long, int[]>();
+    /** One source for a position, or a list when several connectors reach it. */
+    private final Map<Long, Object> targetIndex = new HashMap<Long, Object>();
+    /** Only identities reached by more than one source; most storages use no memory here. */
+    private final IdentityHashMap<Object, List<Source>> identityIndex = new IdentityHashMap<Object, List<Source>>();
+    private final Map<Long, int[]> pendingNoticePositions = new LinkedHashMap<Long, int[]>();
+    private final Set<Source> dirtySources = new LinkedHashSet<Source>();
+    private final Set<Object> openWindows = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+    private boolean discoveryActive;
+    private final List<ConnectorRef> discoveryConnectors = new ArrayList<ConnectorRef>();
+    private int discoveryConnectorIndex;
+    private Set<Object> discoverySeen;
+    private Map<Object, Source> discoveryKeyed;
+    private IdentityHashMap<Object, Source> discoveryIdentity;
+    private Source discoveryCurrent;
+    private long discoveryTotalSlots;
+    private long discoveryDoneSlots;
+    private boolean scheduledPass;
+    private boolean scheduledPassDemand;
+    private boolean noticeFlushedThisTick;
+    private long fallbackServerTick;
+    private long lastDiscoveryTurn = Long.MIN_VALUE;
+    private final IdentityHashMap<Object, Long> freshOwners = new IdentityHashMap<Object, Long>();
+    private boolean demandWasActive;
+    private boolean demandPending;
+    private long idleRestUntil = Long.MIN_VALUE;
+    private int missingWaits;
 
     NetworkView(StorageWorld world) {
         this.world = world;
+    }
+
+    void setOrigin(int x, int y, int z) {
+        originX = x;
+        originY = y;
+        originZ = z;
+        originSet = true;
+    }
+
+    /** Marks where a player's window or consumer looks, so nearby storages are read first. */
+    public void focus(int x, int y, int z) {
+        long key = positionKey(x, y, z);
+        if (!focuses.containsKey(Long.valueOf(key))) {
+            focuses.put(Long.valueOf(key), new int[] { x, y, z });
+            if (discoveryActive && discoveryConnectorIndex < discoveryConnectors.size()) {
+                sortRemainingDiscovery();
+            }
+        }
+    }
+
+    private static long positionKey(int x, int y, int z) {
+        return ((long) x & 0x3FFFFFFL) << 38 | ((long) z & 0x3FFFFFFL) << 12 | ((long) y & 0xFFFL);
+    }
+
+    public boolean isDiscovering() {
+        return discoveryActive;
+    }
+
+    public long discoveryDoneSlots() {
+        return discoveryActive ? discoveryDoneSlots : discoveryTotalSlots;
+    }
+
+    public long discoveryTotalSlots() {
+        return discoveryTotalSlots;
+    }
+
+    /** True when the first read has taken longer than its work estimate allows for. */
+    public boolean discoveryOverdue(int waitedTicks) {
+        if (!discoveryActive) {
+            return false;
+        }
+        long turns = (discoveryRemainingSlots() + DISCOVERY_SLOT_BUDGET - 1L) / DISCOVERY_SLOT_BUDGET;
+        long limit = Math.min(600L, Math.max(20L, turns + 10L));
+        return waitedTicks > limit;
+    }
+
+    public int discoveryPercent() {
+        if (!discoveryActive) {
+            return 100;
+        }
+        if (discoveryTotalSlots <= 0L) {
+            return 0;
+        }
+        long percent = discoveryDoneSlots * 100L / discoveryTotalSlots;
+        if (percent < 0L) {
+            return 0;
+        }
+        if (percent > 99L) {
+            return 99;
+        }
+        return (int) percent;
+    }
+
+    /** Called by open terminal windows: everything is read in demand rounds while one is open. */
+    public void windowOpened(Object owner) {
+        if (owner != null && openWindows.add(owner)) {
+            boolean wasActive = hasDemand();
+            idleRestUntil = Long.MIN_VALUE;
+            if (!wasActive) {
+                demandPending = true;
+            }
+        }
+    }
+
+    public void windowClosed(Object owner) {
+        if (owner != null) {
+            openWindows.remove(owner);
+        }
+    }
+
+    /**
+     * Keeps this network on demand while a consumer is waiting for its stock. Consumers renew
+     * this every tick or every check; it lapses shortly after the last request so an abandoned
+     * consumer cannot keep the network at the expensive cadence.
+     */
+    public void keepFresh(Object owner) {
+        if (owner == null) {
+            return;
+        }
+        boolean wasActive = hasDemand();
+        freshOwners.put(owner, Long.valueOf(clock + DEMAND_HOLD_TICKS));
+        idleRestUntil = Long.MIN_VALUE;
+        if (!wasActive) {
+            demandPending = true;
+        }
+    }
+
+    private boolean hasDemand() {
+        if (!openWindows.isEmpty()) {
+            return true;
+        }
+        if (freshOwners.isEmpty()) {
+            return false;
+        }
+        Iterator<Map.Entry<Object, Long>> iterator = freshOwners.entrySet()
+            .iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next()
+                .getValue()
+                .longValue() <= clock) {
+                iterator.remove();
+            }
+        }
+        return !freshOwners.isEmpty();
     }
 
     public StorageWorld world() {
@@ -326,10 +494,101 @@ public final class NetworkView implements ItemStore {
     public Map<ItemKey, Long> list() {
         if (!snapshotBuilt) {
             buildSnapshot();
-        } else {
+            return readOnlySnapshot;
+        }
+        if (discoveryActive) {
+            return readOnlySnapshot;
+        }
+        checkKeyedVersions();
+        boolean noticed = false;
+        if (!noticeFlushedThisTick && (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty())) {
+            noticed = processDirtySources(CLICK_REFRESH_SLOT_BUDGET, System.nanoTime() + NOTICE_NANOS_BUDGET, true);
+        }
+        // The old callers (tests, simple tools) ask a list without ticking the network. They
+        // keep the bounded turns; once a tick or a real notice arrived, the notification path
+        // owns the refresh and a plain list stays read-only.
+        if (!hasTicked && !sawNotice && !noticed) {
             refreshBudgeted();
         }
         return readOnlySnapshot;
+    }
+
+    /** A tile beside a connector saved changes. Only mark the source; no storage is read here. */
+    public void noticeAt(int x, int y, int z) {
+        long key = positionKey(x, y, z);
+        if (!sourcesBuilt) {
+            pendingNoticePositions.put(Long.valueOf(key), new int[] { x, y, z });
+            return;
+        }
+        absorbNoticeAt(x, y, z, key);
+    }
+
+    private void absorbPendingNotices() {
+        if (pendingNoticePositions.isEmpty() || !sourcesBuilt) {
+            return;
+        }
+        List<int[]> pending = new ArrayList<int[]>(pendingNoticePositions.values());
+        pendingNoticePositions.clear();
+        for (int[] position : pending) {
+            absorbNoticeAt(position[0], position[1], position[2], positionKey(position[0], position[1], position[2]));
+        }
+    }
+
+    private void absorbNoticeAt(int x, int y, int z, long key) {
+        Set<Source> hit = Collections.newSetFromMap(new IdentityHashMap<Source, Boolean>());
+        collectTarget(key, hit);
+        try {
+            if (world != null && world.isLoaded(x, y, z)) {
+                Integer type = world.getChestType(x, y, z);
+                if (type != null) {
+                    for (int i = 0; i < HORIZONTAL_DX.length; i++) {
+                        int nx = x + HORIZONTAL_DX[i];
+                        int nz = z + HORIZONTAL_DZ[i];
+                        if (!world.isLoaded(nx, y, nz)) {
+                            continue;
+                        }
+                        Integer other = world.getChestType(nx, y, nz);
+                        if (type.equals(other)) {
+                            collectTarget(positionKey(nx, y, nz), hit);
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            // A neighbour that cannot be asked yet must not break the notice.
+        } catch (LinkageError e) {
+            // Same for a half-present optional mod.
+        }
+        if (hit.isEmpty()) {
+            return;
+        }
+        List<Source> expanded = new ArrayList<Source>(hit);
+        for (Source source : expanded) {
+            if (source.targetIdentity == null) {
+                continue;
+            }
+            List<Source> peers = identityIndex.get(source.targetIdentity);
+            if (peers != null) {
+                hit.addAll(peers);
+            }
+        }
+        for (Source source : hit) {
+            source.noticeSeq++;
+            dirtySources.add(source);
+            sawNotice = true;
+        }
+        noticeFlushedThisTick = false;
+    }
+
+    private void collectTarget(long key, Set<Source> hit) {
+        Object at = targetIndex.get(Long.valueOf(key));
+        if (at instanceof Source) {
+            hit.add((Source) at);
+        } else if (at instanceof List) {
+            @SuppressWarnings("unchecked")
+            List<Source> list = (List<Source>) at;
+            hit.addAll(list);
+        }
     }
 
     /** Rises with every change applied to the shared stock snapshot. */
@@ -337,9 +596,13 @@ public final class NetworkView implements ItemStore {
         return version;
     }
 
-    /** True while a pass still has storages it has not read in this turn of the network. */
+    /** True while a pass, a discovery, a demanded refresh or an announced change is still unread. */
     public boolean isRefreshing() {
-        return snapshotBuilt && (passRunning || passAgain);
+        return snapshotBuilt && (discoveryActive || passRunning
+            || passAgain
+            || demandPending
+            || !dirtySources.isEmpty()
+            || !pendingNoticePositions.isEmpty());
     }
 
     /** Rises whenever a whole pass over the foreign storages finishes. */
@@ -347,14 +610,60 @@ public final class NetworkView implements ItemStore {
         return completedPasses;
     }
 
+    /** One shared server-tick turn, for worlds that do not expose a clock in tests. */
+    void tickServer() {
+        long tick = world == null ? -1L : world.worldTick();
+        if (tick < 0L) {
+            tick = ++fallbackServerTick;
+        }
+        advanceRefresh(tick);
+    }
+
     /** One bounded refresh turn per game tick, shared by all open windows of this network. */
     public boolean advanceRefresh(long tick) {
-        if (!snapshotBuilt || lastRefreshTurn == tick) {
+        if (lastRefreshTurn == tick) {
             return false;
         }
         lastRefreshTurn = tick;
-        refreshBudgeted();
-        return true;
+        hasTicked = true;
+        clock = tick;
+        noticeFlushedThisTick = false;
+        boolean demand = hasDemand();
+        if (demand && !demandWasActive) {
+            idleRestUntil = Long.MIN_VALUE;
+            demandPending = true;
+            if (passRunning && scheduledPass && !scheduledPassDemand) {
+                restartScheduledPass();
+            }
+        }
+        demandWasActive = demand;
+        if (!snapshotBuilt) {
+            startIncrementalDiscovery();
+        } else if (!sourcesBuilt && !discoveryActive) {
+            ensureSources();
+        }
+        boolean did = false;
+        if (!discoveryActive && !noticeFlushedThisTick
+            && (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty())) {
+            did |= processDirtySources(NOTICE_SLOT_BUDGET, System.nanoTime() + NOTICE_NANOS_BUDGET, false);
+        }
+        if (discoveryActive) {
+            lastDiscoveryTurn = clock;
+            did |= discoveryStep(DISCOVERY_SLOT_BUDGET, System.nanoTime() + DISCOVERY_NANOS_BUDGET);
+            return did;
+        }
+        if (passRunning && !scheduledPass) {
+            return advanceOldPass(REFRESH_SLOT_BUDGET, System.nanoTime() + REFRESH_NANOS_BUDGET) || did;
+        }
+        if (!passRunning) {
+            refreshChangedSources();
+        }
+        if (did) {
+            did |= checkKeyedVersions();
+        } else {
+            did |= backgroundTick();
+        }
+        return did;
     }
 
     /**
@@ -366,49 +675,714 @@ public final class NetworkView implements ItemStore {
     public boolean readMissing() {
         if (!snapshotBuilt) {
             buildSnapshot();
-            return true;
-        }
-        if (!passRunning && !passAgain) {
+            missingWaits = 0;
             return true;
         }
         refreshCalls++;
+        boolean demand = hasDemand();
+        if (demand && passRunning && scheduledPass && !scheduledPassDemand) {
+            restartScheduledPass();
+        }
+        boolean did = false;
+        if (!discoveryActive && (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty())) {
+            boolean whole = dirtyTotalSlots() <= CLICK_REFRESH_SLOT_BUDGET;
+            did |= processDirtySources(
+                whole ? Integer.MAX_VALUE : NOTICE_SLOT_BUDGET,
+                whole ? Long.MAX_VALUE : System.nanoTime() + NOTICE_NANOS_BUDGET,
+                whole);
+            if (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty()) {
+                return waitOrFresh();
+            }
+        }
+        if (discoveryActive) {
+            boolean whole = discoveryRemainingSlots() <= CLICK_REFRESH_SLOT_BUDGET;
+            if (!whole && hasTicked && lastDiscoveryTurn == clock) {
+                return waitOrFresh();
+            }
+            if (!whole) {
+                lastDiscoveryTurn = clock;
+            }
+            did |= discoveryStep(
+                whole ? Integer.MAX_VALUE : DISCOVERY_SLOT_BUDGET,
+                whole ? Long.MAX_VALUE : System.nanoTime() + DISCOVERY_NANOS_BUDGET);
+            if (discoveryActive) {
+                return waitOrFresh();
+            }
+            demandPending = false;
+        }
+        if (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty()) {
+            boolean whole = dirtyTotalSlots() <= CLICK_REFRESH_SLOT_BUDGET;
+            did |= processDirtySources(
+                whole ? Integer.MAX_VALUE : NOTICE_SLOT_BUDGET,
+                whole ? Long.MAX_VALUE : System.nanoTime() + NOTICE_NANOS_BUDGET,
+                whole);
+            if (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty()) {
+                return waitOrFresh();
+            }
+        }
+        if (!passRunning && !passAgain && !demand) {
+            missingWaits = 0;
+            return true;
+        }
+        if (did && !passRunning) {
+            passAgain = false;
+            demandPending = false;
+            missingWaits = 0;
+            return true;
+        }
         refreshChangedSources();
         if (!passRunning) {
+            if (!passAgain && !demand) {
+                missingWaits = 0;
+                return true;
+            }
             if (!startPass()) {
-                return !passAgain;
+                passAgain = false;
+                demandPending = false;
+                missingWaits = 0;
+                return true;
             }
             passAgain = false;
         }
         boolean wholePass = foreignSlots(CLICK_REFRESH_SLOT_BUDGET) <= CLICK_REFRESH_SLOT_BUDGET;
-        int slotsLeft = wholePass ? Integer.MAX_VALUE : REFRESH_SLOT_BUDGET;
+        int turnBudget = demand ? DEMAND_SLOT_BUDGET : REFRESH_SLOT_BUDGET;
+        int slotsLeft = wholePass ? Integer.MAX_VALUE : turnBudget;
         long deadline = wholePass ? Long.MAX_VALUE : System.nanoTime() + REFRESH_NANOS_BUDGET;
-        while (true) {
+        while (passIndex < sources.size()) {
+            Source source = sources.get(passIndex);
+            if (!source.keyed) {
+                slotsLeft -= source.step(slotsLeft, deadline);
+                if (source.cursor < source.slotCount) {
+                    return waitOrFresh();
+                }
+                source.cursor = 0;
+                finishScheduledScan(source);
+            }
+            passIndex++;
+        }
+        passRunning = false;
+        passSeen = null;
+        passIndex = 0;
+        scheduledPass = false;
+        scheduledPassDemand = false;
+        passAgain = false;
+        completedPasses++;
+        demandPending = false;
+        missingWaits = 0;
+        return true;
+    }
+
+    /** Counts one bounded wait turn; after a generous number of unstable turns the read is forced. */
+    private boolean waitOrFresh() {
+        missingWaits++;
+        if (missingWaits < missingTurnLimit()) {
+            return false;
+        }
+        forceMissingNow();
+        missingWaits = 0;
+        return true;
+    }
+
+    private int missingTurnLimit() {
+        long slots = discoveryActive ? discoveryRemainingSlots() : foreignSlots(Integer.MAX_VALUE);
+        long perTurn = discoveryActive ? DISCOVERY_SLOT_BUDGET : DEMAND_SLOT_BUDGET;
+        long turns = (slots + perTurn - 1L) / perTurn;
+        long limit = 32L + 2L * turns;
+        return (int) Math.min(1000L, Math.max(64L, limit));
+    }
+
+    /** The last resort when a network changes or fails faster than a pass can finish. */
+    private void forceMissingNow() {
+        if (discoveryActive) {
+            while (discoveryActive) {
+                discoveryStep(Integer.MAX_VALUE, Long.MAX_VALUE);
+            }
+        }
+        if (!sourcesBuilt && !discoveryActive) {
+            ensureSources();
+        }
+        if (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty()) {
+            processDirtySources(Integer.MAX_VALUE, Long.MAX_VALUE, true);
+            if (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty()) {
+                acknowledgeAllNotices();
+            }
+        }
+        if (passRunning) {
             while (passIndex < sources.size()) {
                 Source source = sources.get(passIndex);
                 if (!source.keyed) {
-                    slotsLeft -= source.step(slotsLeft, deadline);
-                    if (source.cursor < source.slotCount) {
-                        return false;
-                    }
+                    source.step(Integer.MAX_VALUE, Long.MAX_VALUE);
+                    source.cursor = 0;
+                    finishScheduledScan(source);
                 }
                 passIndex++;
             }
             passRunning = false;
             passSeen = null;
-            if (!passAgain) {
-                completedPasses++;
-                return true;
+            passIndex = 0;
+            scheduledPass = false;
+            scheduledPassDemand = false;
+            completedPasses++;
+        }
+        passAgain = false;
+        demandPending = false;
+    }
+
+    private void restartScheduledPass() {
+        passRunning = false;
+        passSeen = null;
+        passIndex = 0;
+        scheduledPass = false;
+        scheduledPassDemand = false;
+        passAgain = false;
+        for (Source source : sources) {
+            source.cursor = 0;
+            source.scanChanged = false;
+        }
+    }
+
+    private boolean checkKeyedVersions() {
+        boolean did = false;
+        for (Source source : sources) {
+            if (source.keyed && source.bulk != null) {
+                long now = contentVersion(source.bulk);
+                if (now != source.storageVersion) {
+                    source.recomputeKeyed();
+                    did = true;
+                }
             }
-            if (!wholePass) {
+        }
+        return did;
+    }
+
+    private long dirtyTotalSlots() {
+        long total = 0L;
+        for (Source source : dirtySources) {
+            total += source.keyed ? 1L : Math.max(0, source.slotCount);
+            if (total > CLICK_REFRESH_SLOT_BUDGET) {
+                return total;
+            }
+        }
+        if (!pendingNoticePositions.isEmpty()) {
+            return CLICK_REFRESH_SLOT_BUDGET + 1L;
+        }
+        return total;
+    }
+
+    private long discoveryRemainingSlots() {
+        long left = 0L;
+        if (discoveryCurrent != null) {
+            left += discoveryCurrent.keyed ? 1L : Math.max(0, discoveryCurrent.slotCount - discoveryCurrent.cursor);
+        }
+        long unresolved = Math.max(0, discoveryConnectors.size() - discoveryConnectorIndex);
+        left += unresolved * 27L;
+        return left;
+    }
+
+    private void startIncrementalDiscovery() {
+        if (snapshotBuilt) {
+            return;
+        }
+        snapshot.clear();
+        discoveryConnectors.clear();
+        for (ConnectorRef connector : storages) {
+            discoveryConnectors.add(connector);
+        }
+        discoveryConnectors.sort((a, b) -> Long.compare(connectorDistance(a), connectorDistance(b)));
+        discoveryConnectorIndex = 0;
+        discoverySeen = StorageAccess.newSeen(Math.max(16, storages.size() * 32));
+        discoveryKeyed = new HashMap<Object, Source>();
+        discoveryIdentity = new IdentityHashMap<Object, Source>();
+        discoveryCurrent = null;
+        discoveryActive = true;
+        snapshotBuilt = true;
+        discoveryTotalSlots = discoveryConnectors.size();
+        discoveryDoneSlots = 0L;
+    }
+
+    private void sortRemainingDiscovery() {
+        if (discoveryConnectorIndex >= discoveryConnectors.size()) {
+            return;
+        }
+        List<ConnectorRef> remaining = new ArrayList<ConnectorRef>(
+            discoveryConnectors.subList(discoveryConnectorIndex, discoveryConnectors.size()));
+        remaining.sort((a, b) -> Long.compare(connectorDistance(a), connectorDistance(b)));
+        for (int i = 0; i < remaining.size(); i++) {
+            discoveryConnectors.set(discoveryConnectorIndex + i, remaining.get(i));
+        }
+    }
+
+    private long connectorDistance(ConnectorRef connector) {
+        int x = connector == null ? originX : connector.targetX();
+        int y = connector == null ? originY : connector.targetY();
+        int z = connector == null ? originZ : connector.targetZ();
+        if (!focuses.isEmpty()) {
+            long best = Long.MAX_VALUE;
+            for (int[] focus : focuses.values()) {
+                best = Math.min(best, distanceSq(x, y, z, focus[0], focus[1], focus[2]));
+            }
+            return best;
+        }
+        if (originSet) {
+            return distanceSq(x, y, z, originX, originY, originZ);
+        }
+        return 0L;
+    }
+
+    private static long distanceSq(int x, int y, int z, int ox, int oy, int oz) {
+        long dx = (long) x - ox;
+        long dy = (long) y - oy;
+        long dz = (long) z - oz;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    private boolean discoveryStep(int budget, long deadline) {
+        int remaining = budget;
+        boolean did = false;
+        while (true) {
+            if (discoveryCurrent == null) {
+                if (discoveryConnectorIndex >= discoveryConnectors.size()) {
+                    break;
+                }
+                if (remaining <= 0 && did) {
+                    break;
+                }
+                if (did && System.nanoTime() >= deadline) {
+                    break;
+                }
+                ConnectorRef connector = discoveryConnectors.get(discoveryConnectorIndex++);
+                if (connector == null || !connector.alive()) {
+                    discoveryDoneSlots++;
+                    did = true;
+                    continue;
+                }
+                StorageAccess.Storage storage = resolve(connector, discoverySeen);
+                BulkStorage bulk = storage == null ? null : storage.bulk();
+                if (bulk != null && keyed(bulk)) {
+                    Object key = storage.key();
+                    if (key == null) {
+                        key = connector;
+                    }
+                    Source existing = discoveryKeyed.get(key);
+                    if (existing != null) {
+                        if (!existing.connectors.contains(connector)) {
+                            existing.connectors.add(connector);
+                            indexConnector(existing, connector);
+                        }
+                        sourceByConnector.put(connector, existing);
+                        discoveryDoneSlots++;
+                        did = true;
+                        continue;
+                    }
+                    Source created = new Source(connector, bulk, true);
+                    discoveryKeyed.put(key, created);
+                    sources.add(created);
+                    sourceByConnector.put(connector, created);
+                    indexConnector(created, connector);
+                    indexIdentity(created);
+                    Map<ItemKey, Long> fresh = created.readKeyed();
+                    if (fresh != null) {
+                        replaceEntries(created, fresh);
+                        created.storageVersion = contentVersion(created.bulk);
+                    } else {
+                        created.refuseKeys();
+                    }
+                    if (created.keyed || created.bulk == null || created.slotCount <= 0) {
+                        releaseSourceDedup(created);
+                        discoveryDoneSlots++;
+                        did = true;
+                        if (created.keyed) {
+                            deadline = System.nanoTime() + DISCOVERY_NANOS_BUDGET;
+                        }
+                        if (System.nanoTime() >= deadline && remaining <= 0) {
+                            break;
+                        }
+                        continue;
+                    }
+                    discoveryCurrent = created;
+                    continue;
+                }
+                Source created = new Source(connector, bulk, false);
+                sources.add(created);
+                sourceByConnector.put(connector, created);
+                indexConnector(created, connector);
+                indexIdentity(created);
+                if (created.slotCount <= 0) {
+                    releaseSourceDedup(created);
+                    discoveryDoneSlots++;
+                    did = true;
+                    if (System.nanoTime() >= deadline && remaining <= 0) {
+                        break;
+                    }
+                    continue;
+                }
+                discoveryCurrent = created;
+                continue;
+            }
+            Source source = discoveryCurrent;
+            if (source.keyed) {
+                Map<ItemKey, Long> fresh = source.readKeyed();
+                if (fresh != null) {
+                    replaceEntries(source, fresh);
+                    source.storageVersion = contentVersion(source.bulk);
+                } else {
+                    source.refuseKeys();
+                }
+                releaseSourceDedup(source);
+                discoveryCurrent = null;
+                discoveryDoneSlots++;
+                did = true;
+                deadline = System.nanoTime() + DISCOVERY_NANOS_BUDGET;
+                continue;
+            }
+            if (source.slotCount <= 0) {
+                source.cursor = 0;
+                releaseSourceDedup(source);
+                discoveryCurrent = null;
+                discoveryDoneSlots++;
+                did = true;
+                continue;
+            }
+            if (remaining <= 0 && did) {
+                break;
+            }
+            int used = source.step(remaining <= 0 ? 1 : remaining, deadline);
+            remaining -= used;
+            did = did || used > 0;
+            if (source.cursor < source.slotCount) {
+                break;
+            }
+            source.cursor = 0;
+            releaseSourceDedup(source);
+            discoveryCurrent = null;
+            discoveryDoneSlots++;
+            if (did && System.nanoTime() >= deadline) {
+                break;
+            }
+        }
+        if (discoveryConnectorIndex >= discoveryConnectors.size() && discoveryCurrent == null) {
+            finishDiscovery();
+        }
+        return did;
+    }
+
+    private void indexConnector(Source source, ConnectorRef connector) {
+        if (connector == null) {
+            return;
+        }
+        Long key = Long.valueOf(positionKey(connector.targetX(), connector.targetY(), connector.targetZ()));
+        Object existing = targetIndex.get(key);
+        if (existing == null) {
+            targetIndex.put(key, source);
+        } else if (existing instanceof Source) {
+            if (existing != source) {
+                List<Source> list = new ArrayList<Source>(2);
+                list.add((Source) existing);
+                list.add(source);
+                targetIndex.put(key, list);
+            }
+        } else {
+            @SuppressWarnings("unchecked")
+            List<Source> list = (List<Source>) existing;
+            if (!list.contains(source)) {
+                list.add(source);
+            }
+        }
+    }
+
+    private void indexIdentity(Source source) {
+        Object id = source.targetIdentity;
+        if (id == null) {
+            return;
+        }
+        Source first = discoveryIdentity.get(id);
+        if (first == null) {
+            discoveryIdentity.put(id, source);
+            return;
+        }
+        if (first == source) {
+            return;
+        }
+        first.shared = true;
+        source.shared = true;
+        List<Source> peers = identityIndex.get(id);
+        if (peers == null) {
+            peers = new ArrayList<Source>(2);
+            peers.add(first);
+            identityIndex.put(id, peers);
+        }
+        if (!peers.contains(source)) {
+            peers.add(source);
+        }
+    }
+
+    private static void releaseSourceDedup(Source source) {
+        if (source.bulk instanceof InventoryBulkStorage) {
+            ((InventoryBulkStorage) source.bulk).releaseCountOnce();
+        }
+    }
+
+    private void finishDiscovery() {
+        discoveryActive = false;
+        discoveryDoneSlots = discoveryTotalSlots;
+        discoveryCurrent = null;
+        discoverySeen = null;
+        discoveryKeyed = null;
+        discoveryIdentity = null;
+        discoveryConnectors.clear();
+        sourcesBuilt = true;
+        absorbPendingNotices();
+        completedPasses++;
+        initSchedulesAfterDiscovery();
+    }
+
+    private void acknowledgeAllNotices() {
+        pendingNoticePositions.clear();
+        for (Source source : sources) {
+            source.noticeSeq = 0L;
+            source.readNoticeSeq = 0L;
+        }
+        dirtySources.clear();
+    }
+
+    private void initSchedulesAfterDiscovery() {
+        idleRestUntil = Long.MIN_VALUE;
+        demandPending = false;
+        passAgain = false;
+        for (Source source : sources) {
+            source.cursor = 0;
+            source.scanChanged = false;
+            source.lastReadTick = clock;
+        }
+    }
+
+    private boolean processDirtySources(int slotBudget, long deadline, boolean finishIfFits) {
+        if (!sourcesBuilt) {
+            if (pendingNoticePositions.isEmpty()) {
                 return false;
             }
-            passAgain = false;
-            if (!startPass()) {
-                return !passAgain;
-            }
-            slotsLeft = Integer.MAX_VALUE;
-            deadline = Long.MAX_VALUE;
+            ensureSources();
         }
+        absorbPendingNotices();
+        if (dirtySources.isEmpty()) {
+            return false;
+        }
+        long dirtySlots = dirtyTotalSlots();
+        if (finishIfFits && dirtySlots <= CLICK_REFRESH_SLOT_BUDGET) {
+            slotBudget = Integer.MAX_VALUE;
+            deadline = Long.MAX_VALUE;
+        } else if (slotBudget > NOTICE_SLOT_BUDGET) {
+            slotBudget = NOTICE_SLOT_BUDGET;
+        }
+        if (passRunning && !scheduledPass) {
+            passRunning = false;
+            passSeen = null;
+            passIndex = 0;
+            passAgain = false;
+        }
+        Set<Object> seen = StorageAccess.newSeen();
+        int usedBudget = 0;
+        boolean did = false;
+        boolean identitiesChanged = false;
+        for (int index = 0; index < sources.size(); index++) {
+            Source source = sources.get(index);
+            if (!dirtySources.contains(source)) {
+                continue;
+            }
+            int needed = source.keyed ? 1 : Math.max(0, source.slotCount);
+            if (slotBudget != Integer.MAX_VALUE && usedBudget > 0 && needed > slotBudget) {
+                break;
+            }
+            BulkStorage live = null;
+            boolean typeChanged = false;
+            for (ConnectorRef connector : source.connectors) {
+                if (connector == null || !connector.alive()) {
+                    continue;
+                }
+                StorageAccess.Storage storage = resolve(connector, seen);
+                if (storage == null) {
+                    continue;
+                }
+                BulkStorage found = storage.bulk();
+                if (found == null) {
+                    continue;
+                }
+                boolean keyedNow = keyed(found);
+                if (keyedNow != source.keyed) {
+                    typeChanged = true;
+                }
+                if (keyedNow && source.keyed && identity(found) != source.targetIdentity) {
+                    typeChanged = true;
+                }
+                live = found;
+                break;
+            }
+            if (typeChanged) {
+                restructure();
+                noticeFlushedThisTick = true;
+                return true;
+            }
+            if (source.keyed) {
+                long seq = source.noticeSeq;
+                if (live == null) {
+                    replaceEntries(source, new LinkedHashMap<ItemKey, Long>());
+                    source.bulk = null;
+                    source.targetIdentity = null;
+                    source.storageVersion = 0L;
+                    source.readNoticeSeq = seq;
+                    source.lastReadTick = clock;
+                    if (source.noticeSeq == seq) {
+                        dirtySources.remove(source);
+                    }
+                    did = true;
+                    continue;
+                }
+                source.bulk = live;
+                source.targetIdentity = identity(live);
+                source.recomputeKeyed();
+                source.readNoticeSeq = seq;
+                source.lastReadTick = clock;
+                if (source.keyed && source.noticeSeq == seq) {
+                    dirtySources.remove(source);
+                }
+                usedBudget += 1;
+                if (slotBudget != Integer.MAX_VALUE) {
+                    slotBudget -= 1;
+                }
+                did = true;
+            } else {
+                long seq = source.noticeSeq;
+                Object oldIdentity = source.targetIdentity;
+                source.reconcileWith(live);
+                identitiesChanged = identitiesChanged || oldIdentity != source.targetIdentity;
+                source.readNoticeSeq = seq;
+                source.lastReadTick = clock;
+                source.scanChanged = false;
+                if (source.noticeSeq == seq) {
+                    dirtySources.remove(source);
+                }
+                usedBudget += needed;
+                if (slotBudget != Integer.MAX_VALUE) {
+                    slotBudget -= needed;
+                }
+                did = true;
+            }
+        }
+        if (identitiesChanged) {
+            rebuildIndexes();
+        }
+        if (did) {
+            noticeFlushedThisTick = true;
+        }
+        return did;
+    }
+
+    private boolean backgroundTick() {
+        boolean did = checkKeyedVersions();
+        boolean demand = hasDemand();
+        int budget = demand ? DEMAND_SLOT_BUDGET : IDLE_SLOT_BUDGET;
+        long nanos = demand ? DEMAND_NANOS_BUDGET : IDLE_NANOS_BUDGET;
+        if (passRunning && scheduledPass) {
+            did |= stepScheduledPass(budget, System.nanoTime() + nanos);
+            return did;
+        }
+        if (passRunning) {
+            return did;
+        }
+        if (clock < idleRestUntil) {
+            return did;
+        }
+        if (!startPass()) {
+            return true;
+        }
+        scheduledPass = true;
+        scheduledPassDemand = demand;
+        passAgain = false;
+        did |= stepScheduledPass(budget, System.nanoTime() + nanos);
+        return did;
+    }
+
+    private boolean advanceOldPass(int slotBudget, long deadline) {
+        if (!passRunning) {
+            return false;
+        }
+        int slotsLeft = slotBudget;
+        while (passIndex < sources.size()) {
+            Source source = sources.get(passIndex);
+            if (!source.keyed) {
+                slotsLeft -= source.step(slotsLeft, deadline);
+                if (source.cursor < source.slotCount) {
+                    return true;
+                }
+            }
+            passIndex++;
+            if (slotsLeft <= 0 || System.nanoTime() >= deadline) {
+                return true;
+            }
+        }
+        passRunning = false;
+        passSeen = null;
+        passIndex = 0;
+        passAgain = false;
+        completedPasses++;
+        return true;
+    }
+
+    private boolean stepScheduledPass(int slotBudget, long deadline) {
+        if (!passRunning) {
+            return false;
+        }
+        int slotsLeft = slotBudget;
+        boolean did = false;
+        while (passIndex < sources.size()) {
+            if (slotsLeft <= 0 && did) {
+                break;
+            }
+            if (did && System.nanoTime() >= deadline) {
+                break;
+            }
+            Source source = sources.get(passIndex);
+            if (source.keyed) {
+                passIndex++;
+                continue;
+            }
+            if (source.cursor == 0) {
+                source.scanChanged = false;
+            }
+            int used = source.step(slotsLeft, deadline);
+            slotsLeft -= used;
+            did = did || used > 0;
+            if (source.cursor < source.slotCount) {
+                return did;
+            }
+            source.cursor = 0;
+            finishScheduledScan(source);
+            passIndex++;
+        }
+        if (passIndex >= sources.size()) {
+            passRunning = false;
+            passSeen = null;
+            passIndex = 0;
+            scheduledPass = false;
+            scheduledPassDemand = false;
+            passAgain = false;
+            completedPasses++;
+            demandPending = false;
+            if (hasDemand() && !sources.isEmpty()) {
+                if (startPass()) {
+                    scheduledPass = true;
+                    scheduledPassDemand = true;
+                }
+            } else {
+                idleRestUntil = clock + IDLE_REST_TICKS;
+            }
+        }
+        return did;
+    }
+
+    private void finishScheduledScan(Source source) {
+        source.scanChanged = false;
+        source.lastReadTick = clock;
     }
 
     /** Alias for {@link #version()} used by callers that name the stock a snapshot. */
@@ -431,7 +1405,18 @@ public final class NetworkView implements ItemStore {
             }
             return total;
         }
-        refreshBudgeted();
+        if (discoveryActive) {
+            Long value = snapshot.get(key);
+            return value == null ? 0L : value.longValue();
+        }
+        checkKeyedVersions();
+        boolean noticed = false;
+        if (!noticeFlushedThisTick && (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty())) {
+            noticed = processDirtySources(CLICK_REFRESH_SLOT_BUDGET, System.nanoTime() + NOTICE_NANOS_BUDGET, true);
+        }
+        if (!hasTicked && !sawNotice && !noticed) {
+            refreshBudgeted();
+        }
         Long value = snapshot.get(key);
         return value == null ? 0L : value.longValue();
     }
@@ -543,6 +1528,7 @@ public final class NetworkView implements ItemStore {
         if (input == null || input.stackSize <= 0 || input.getItem() == null) {
             return null;
         }
+        flushNoticesForOperation();
         ItemStack remaining = input.copy();
         ItemKey key = null;
         for (ConnectorRef connector : insertOrder(input)) {
@@ -600,6 +1586,7 @@ public final class NetworkView implements ItemStore {
         if (key == null || amount <= 0) {
             return null;
         }
+        flushNoticesForOperation();
         extractCalls++;
         int remaining = amount;
         int taken = 0;
@@ -663,13 +1650,39 @@ public final class NetworkView implements ItemStore {
             if (slots == null || slots.length == 0) {
                 continue;
             }
-            StorageLogic.SlotExtraction result = StorageLogic.extractKnownSlots(bulk, slots, key, remaining, simulate);
-            if (result.taken > 0) {
-                taken += (int) result.taken;
-                remaining -= (int) result.taken;
-            }
-            if (!simulate) {
-                reconcileAfterExtract(source, bulk, slots, result, key);
+            for (int attempt = 0; attempt < 2 && remaining > 0; attempt++) {
+                long expected = 0L;
+                for (int i = 0; i < slots.length; i++) {
+                    int slot = slots[i];
+                    SlotState state = source.slotStates != null && slot >= 0 && slot < source.slotStates.length
+                        ? source.slotStates[slot]
+                        : null;
+                    if (state != null) {
+                        expected += state.count;
+                    }
+                }
+                int before = remaining;
+                StorageLogic.SlotExtraction result = StorageLogic
+                    .extractKnownSlots(bulk, slots, key, remaining, simulate);
+                if (result.taken > 0) {
+                    taken += (int) result.taken;
+                    remaining -= (int) result.taken;
+                }
+                if (simulate) {
+                    break;
+                }
+                boolean reconciled = reconcileAfterExtract(source, bulk, slots, result, key);
+                if (!reconciled && remaining > 0 && result.taken < Math.min((long) before, expected)) {
+                    source.reconcileWith(bulk);
+                    reconciled = true;
+                }
+                if (!reconciled || remaining <= 0) {
+                    break;
+                }
+                slots = source.slotsFor(key);
+                if (slots == null || slots.length == 0) {
+                    break;
+                }
             }
         }
         if (taken <= 0) {
@@ -739,9 +1752,10 @@ public final class NetworkView implements ItemStore {
     /**
      * Corrects the shared stock after extracting from known slots. A slot that no longer held what
      * the stock remembered makes that one chest read again; everything else is applied as a delta.
+     * Returns true when the source was read again and its slot index is fresh.
      */
-    private void reconcileAfterExtract(Source source, BulkStorage bulk, int[] slots, StorageLogic.SlotExtraction result,
-        ItemKey key) {
+    private boolean reconcileAfterExtract(Source source, BulkStorage bulk, int[] slots,
+        StorageLogic.SlotExtraction result, ItemKey key) {
         boolean mismatch = result.storageFailed;
         boolean[] changed = new boolean[slots.length];
         for (int i = 0; i < result.changes.size(); i++) {
@@ -773,13 +1787,22 @@ public final class NetworkView implements ItemStore {
         }
         if (mismatch) {
             source.reconcileWith(bulk);
-            return;
+            return true;
         }
         for (int i = 0; i < result.changes.size(); i++) {
             StorageLogic.SlotChange change = result.changes.get(i);
             SlotRead now = source.readSlot(bulk, change.slot);
             source.updateSlot(change.slot, now);
         }
+        return false;
+    }
+
+    /** A click, take or put uses the latest announced changes before it decides. */
+    private void flushNoticesForOperation() {
+        if (!snapshotBuilt || discoveryActive || dirtySources.isEmpty() && pendingNoticePositions.isEmpty()) {
+            return;
+        }
+        processDirtySources(CLICK_REFRESH_SLOT_BUDGET, System.nanoTime() + NOTICE_NANOS_BUDGET, true);
     }
 
     private static int indexOf(int[] slots, int slot) {
@@ -837,6 +1860,10 @@ public final class NetworkView implements ItemStore {
             return;
         }
         if (!snapshotBuilt) {
+            version++;
+            return;
+        }
+        if (discoveryActive) {
             version++;
             return;
         }
@@ -899,7 +1926,7 @@ public final class NetworkView implements ItemStore {
             return;
         }
         sourcesBuilt = true;
-        Set<Object> seen = StorageAccess.newSeen();
+        Set<Object> seen = StorageAccess.newSeen(Math.max(16, storages.size() * 32));
         Map<Object, Source> keyedByStorage = new HashMap<Object, Source>();
         for (ConnectorRef connector : storages) {
             if (connector == null || !connector.alive()) {
@@ -916,6 +1943,59 @@ public final class NetworkView implements ItemStore {
             sourceByConnector.put(connector, foreign);
         }
         updateSharedSources();
+        rebuildIndexes();
+        absorbPendingNotices();
+    }
+
+    private void rebuildIndexes() {
+        targetIndex.clear();
+        identityIndex.clear();
+        if (!sourcesBuilt) {
+            return;
+        }
+        IdentityHashMap<Object, Source> firstByIdentity = new IdentityHashMap<Object, Source>();
+        for (Source source : sources) {
+            for (ConnectorRef connector : source.connectors) {
+                if (connector == null) {
+                    continue;
+                }
+                Long key = Long.valueOf(positionKey(connector.targetX(), connector.targetY(), connector.targetZ()));
+                Object existing = targetIndex.get(key);
+                if (existing == null) {
+                    targetIndex.put(key, source);
+                } else if (existing instanceof Source) {
+                    if (existing != source) {
+                        List<Source> list = new ArrayList<Source>(2);
+                        list.add((Source) existing);
+                        list.add(source);
+                        targetIndex.put(key, list);
+                    }
+                } else {
+                    @SuppressWarnings("unchecked")
+                    List<Source> list = (List<Source>) existing;
+                    if (!list.contains(source)) {
+                        list.add(source);
+                    }
+                }
+            }
+            Object id = source.targetIdentity;
+            if (id != null) {
+                Source first = firstByIdentity.get(id);
+                if (first == null) {
+                    firstByIdentity.put(id, source);
+                } else {
+                    List<Source> peers = identityIndex.get(id);
+                    if (peers == null) {
+                        peers = new ArrayList<Source>(2);
+                        peers.add(first);
+                        identityIndex.put(id, peers);
+                    }
+                    if (!peers.contains(source)) {
+                        peers.add(source);
+                    }
+                }
+            }
+        }
     }
 
     /** A storage reached by two connectors must not be corrected through one connector alone. */
@@ -975,6 +2055,7 @@ public final class NetworkView implements ItemStore {
 
     private void buildSnapshot() {
         ensureSources();
+        acknowledgeAllNotices();
         snapshot.clear();
         readAll();
         for (Source source : sources) {
@@ -986,12 +2067,21 @@ public final class NetworkView implements ItemStore {
             }
         }
         snapshotBuilt = true;
+        discoveryActive = false;
+        discoveryTotalSlots = 0L;
+        discoveryDoneSlots = 0L;
+        for (Source source : sources) {
+            discoveryTotalSlots += source.keyed ? 1L : Math.max(0, source.slotCount);
+        }
+        discoveryDoneSlots = discoveryTotalSlots;
+        initSchedulesAfterDiscovery();
     }
 
     private void readAll() {
         passRunning = false;
         passAgain = false;
         passSeen = null;
+        passIndex = 0;
         for (int i = 0; i < sources.size(); i++) {
             Source source = sources.get(i);
             source.signature = source.computeSignature();
@@ -1013,6 +2103,12 @@ public final class NetworkView implements ItemStore {
     private void restructure() {
         sources.clear();
         sourceByConnector.clear();
+        targetIndex.clear();
+        identityIndex.clear();
+        dirtySources.clear();
+        pendingNoticePositions.clear();
+        scheduledPass = false;
+        scheduledPassDemand = false;
         sourcesBuilt = false;
         ensureSources();
         readAll();
@@ -1028,6 +2124,8 @@ public final class NetworkView implements ItemStore {
             }
         }
         moveSnapshot(new LinkedHashMap<ItemKey, Long>(snapshot), fresh);
+        rebuildIndexes();
+        // A notice that arrived while the new view was read stays pending for the next turn.
     }
 
     private void refreshChangedSources() {
@@ -1113,7 +2211,9 @@ public final class NetworkView implements ItemStore {
      * they have to start together. Returns false when everything was read anew already.
      */
     private boolean startPass() {
-        Set<Object> seen = StorageAccess.newSeen();
+        scheduledPass = false;
+        int expected = Math.max(16, foreignSlots(Integer.MAX_VALUE) + sources.size() * 2);
+        Set<Object> seen = StorageAccess.newSeen(expected);
         passSeen = seen;
         List<Source> found = new ArrayList<Source>();
         List<BulkStorage> bulks = new ArrayList<BulkStorage>();
@@ -1148,6 +2248,7 @@ public final class NetworkView implements ItemStore {
             }
         }
         updateSharedSources();
+        rebuildIndexes();
         passRunning = true;
         passIndex = 0;
         refreshPasses++;
@@ -1271,6 +2372,10 @@ public final class NetworkView implements ItemStore {
         Object targetIdentity;
         /** Its storage is also reached through another connector. */
         boolean shared;
+        long noticeSeq;
+        long readNoticeSeq;
+        long lastReadTick;
+        boolean scanChanged;
 
         Source(ConnectorRef connector, BulkStorage bulk, boolean keyed) {
             this.connector = connector;
@@ -1413,6 +2518,7 @@ public final class NetworkView implements ItemStore {
                 slotStates = new SlotState[0];
                 slotOffered = new boolean[0];
                 slotShown = new boolean[0];
+                cursor = 0;
                 bulk = null;
                 targetIdentity = null;
                 markSlotsChanged();
@@ -1701,6 +2807,18 @@ public final class NetworkView implements ItemStore {
                 if (of.isCreative(slot)) {
                     return null;
                 }
+                if (of instanceof InventoryBulkStorage) {
+                    InventoryBulkStorage.SnapshotRead read = ((InventoryBulkStorage) of).readForSnapshot(slot);
+                    ItemStack stack = read.raw;
+                    if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
+                        return null;
+                    }
+                    ItemKey key = ItemKey.of(stack);
+                    if (key == null) {
+                        return null;
+                    }
+                    return new SlotRead(new SlotState(key, stack.stackSize), read.offered && visible(key));
+                }
                 long countInSlot = of.getCount(slot);
                 if (countInSlot > 0L) {
                     ItemStack prototype = of.getPrototype(slot);
@@ -1787,6 +2905,7 @@ public final class NetworkView implements ItemStore {
 
         void applySlotChange(SlotState old, SlotState state) {
             markSlotsChanged();
+            scanChanged = true;
             if (old != null && state != null && old.key.equals(state.key)) {
                 long delta = state.count - old.count;
                 if (delta != 0L) {

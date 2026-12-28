@@ -60,6 +60,7 @@ import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingRecipeCache;
 import io.github.miguelsilvaporto.sccport.terminal.StockLog;
@@ -73,6 +74,8 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncHan
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingHandler;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
 import io.github.miguelsilvaporto.sccport.tier.SccRecipes;
@@ -147,6 +150,7 @@ public class SccPort {
         network.registerMessage(TerminalResyncHandler.class, TerminalResyncMessage.class, 3, Side.SERVER);
         network.registerMessage(TerminalLayoutHandler.class, TerminalLayoutMessage.class, 4, Side.SERVER);
         network.registerMessage(TerminalLayoutSyncHandler.class, TerminalLayoutSyncMessage.class, 5, Side.CLIENT);
+        network.registerMessage(TerminalReadingHandler.class, TerminalReadingMessage.class, 8, Side.CLIENT);
 
         network.registerMessage(
             RecipeProgressMessage.Handler.class,
@@ -324,6 +328,7 @@ public class SccPort {
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
             WorkLoad.tick();
+            NetworkCache.tickServer();
             RecipePreparer.tickServer();
             recipeProgress.tick();
             OrderServer.tickServer();

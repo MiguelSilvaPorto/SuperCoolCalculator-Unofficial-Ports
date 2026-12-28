@@ -79,4 +79,9 @@ public final class WorldStorageWorld implements StorageWorld {
     public int dimension() {
         return world == null || world.provider == null ? 0 : world.provider.dimensionId;
     }
+
+    @Override
+    public long worldTick() {
+        return world == null ? -1L : world.getTotalWorldTime();
+    }
 }

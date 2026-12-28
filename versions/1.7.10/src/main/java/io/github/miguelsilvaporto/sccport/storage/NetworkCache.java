@@ -33,10 +33,12 @@ public final class NetworkCache {
         NetworkView cached = VIEWS.get(site);
         if (cached != null) {
             hits++;
+            cached.focus(x, y, z);
             return cached;
         }
         misses++;
         NetworkView view = NetworkScanner.scan(new WorldStorageWorld(world), x, y, z);
+        view.focus(x, y, z);
         cache(view, site);
         return view;
     }
@@ -70,10 +72,12 @@ public final class NetworkCache {
         NetworkView cached = VIEWS.get(site);
         if (cached != null) {
             hits++;
+            cached.focus(x, y, z);
             return cached;
         }
         misses++;
         NetworkView view = NetworkScanner.scan(world, x, y, z);
+        view.focus(x, y, z);
         cache(view, site);
         return view;
     }
@@ -161,6 +165,33 @@ public final class NetworkCache {
 
     private static boolean touchesChunk(NetworkView view, int chunkX, int chunkZ) {
         return view.touchesChunk(chunkX, chunkZ);
+    }
+
+    /** A tile that has just saved changes tells the connector beside it; nothing is read here. */
+    public static void noticeChanged(World world, int x, int y, int z, int tileX, int tileY, int tileZ) {
+        if (world == null || world.isRemote) {
+            return;
+        }
+        NetworkView view = VIEWS.get(new NetworkView.Site(world, x, y, z));
+        if (view != null) {
+            view.noticeAt(tileX, tileY, tileZ);
+        }
+    }
+
+    /** One shared turn for every cached network in a server tick. */
+    public static void tickServer() {
+        if (VIEWS.isEmpty()) {
+            return;
+        }
+        Set<NetworkView> views = Collections.newSetFromMap(new IdentityHashMap<NetworkView, Boolean>());
+        for (NetworkView view : VIEWS.values()) {
+            if (view != null) {
+                views.add(view);
+            }
+        }
+        for (NetworkView view : views) {
+            view.tickServer();
+        }
     }
 
     /**
