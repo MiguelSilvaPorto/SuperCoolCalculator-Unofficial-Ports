@@ -28,7 +28,7 @@ public final class SettingsTooltipHandler {
             return;
         }
         String line = StatCollector.translateToLocal("scc.tip.settings_saved");
-        if (line != null && !line.isEmpty() && !line.equals("scc.tip.settings_saved")) {
+        if (line != null && !line.isEmpty()) {
             List<String> tooltip = event.toolTip;
             tooltip.add(EnumChatFormatting.GRAY + line);
         }

@@ -572,6 +572,12 @@ final class WrenchTestSupport {
             map.putAll(snapshot);
         }
         restoreRegistries();
+        initialized = false;
+        BLOCKS.clear();
+        COVERED.clear();
+        SAVED_STATICS.clear();
+        SAVED_MAPS.clear();
+        SAVED_DELEGATE_NAMES.clear();
     }
 
     private static Block add(Block block) {

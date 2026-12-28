@@ -74,6 +74,9 @@ import io.github.miguelsilvaporto.sccport.terminal.TileEntityTerminalPanel;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityWirelessReceiver;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityWirelessTransmitter;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
+import io.github.miguelsilvaporto.sccport.transfer.RedstoneMode;
+import io.github.miguelsilvaporto.sccport.transfer.SideModes;
+import io.github.miguelsilvaporto.sccport.transfer.TransferMode;
 import io.github.miguelsilvaporto.sccport.vault.TileEntityEnergyVault;
 import io.github.miguelsilvaporto.sccport.vault.TileEntityFluidVault;
 import io.github.miguelsilvaporto.sccport.vault.TileEntityItemVault;
@@ -192,6 +195,11 @@ class BlockSettingsRoundTripTest {
             @Override
             public void accept(Block block, TileEntity tile) {
                 TileEntityCable c = (TileEntityCable) tile;
+                ConnectorState part = c.getPart(2);
+                if (part != null) {
+                    part.setExtractPriority(456);
+                    part.setFilterReads(true);
+                }
                 TerminalPanelState storage = c.getPanel(3);
                 if (storage != null && storage.monitorState() != null) {
                     storage.monitorState()
@@ -227,7 +235,11 @@ class BlockSettingsRoundTripTest {
         Case connector = new Case("storage connector", new java.util.function.BiConsumer<Block, TileEntity>() {
 
             @Override
-            public void accept(Block block, TileEntity tile) {}
+            public void accept(Block block, TileEntity tile) {
+                ConnectorState state = ((TileEntityStorageConnector) tile).state();
+                state.setExtractPriority(41);
+                state.setFilterReads(true);
+            }
         }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
 
             @Override
@@ -241,7 +253,46 @@ class BlockSettingsRoundTripTest {
         }, null, false);
         CASES.put(BlockStorageConnector.class, connector);
 
-        Case transfer = new Case("transfer calculator", noAugment(), new java.util.function.Function<TileEntity, NBTTagCompound>() {
+        Case transfer = new Case("transfer calculator", new java.util.function.BiConsumer<Block, TileEntity>() {
+
+            @Override
+            public void accept(Block block, TileEntity tile) {
+                io.github.miguelsilvaporto.sccport.transfer.TransferSettings s = ((TileEntityTransferCalculator) tile)
+                    .settings();
+                s.setMode(TransferMode.BOTH);
+                s.setRedstone(RedstoneMode.HIGH);
+                s.setCraftExports(true);
+                s.setOrderLoud(true);
+                s.sides()
+                    .set(SideModes.ITEMS, 0, SideModes.IN);
+                s.sides()
+                    .set(SideModes.FLUIDS, 1, SideModes.OUT);
+                s.sides()
+                    .set(SideModes.CHEMICALS, 2, SideModes.BOTH);
+                s.importList()
+                    .setFilter(0, WrenchTestSupport.sampleStack(1));
+                s.importList()
+                    .setExact(0, true);
+                s.importList()
+                    .setFilter(1, new ItemStack(WrenchTestSupport.SAMPLE, 1, 1));
+                s.importList()
+                    .setTag(1, "ingotIron");
+                s.importList()
+                    .setFilter(2, new ItemStack(WrenchTestSupport.SAMPLE, 1, 2));
+                s.importList()
+                    .setFluid(2, true);
+                s.importList()
+                    .setFilter(3, new ItemStack(WrenchTestSupport.SAMPLE, 1, 3));
+                s.importList()
+                    .setDeny(3, true);
+                s.importList()
+                    .setKeep(3, 5);
+                s.exportList()
+                    .setFilter(0, new ItemStack(WrenchTestSupport.SAMPLE, 1, 4));
+                s.exportList()
+                    .setExact(0, true);
+            }
+        }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
 
             @Override
             public NBTTagCompound apply(TileEntity tile) {
@@ -264,11 +315,34 @@ class BlockSettingsRoundTripTest {
                 p.recipeBook()
                     .set(p.tier(), 0, recipe);
                 p.settings()
-                    .setLockMode(io.github.miguelsilvaporto.sccport.processing.ProcessingSettings.LockMode.RESULT);
+                    .setAutoDrain(true);
+                p.settings()
+                    .setLockMode(io.github.miguelsilvaporto.sccport.processing.ProcessingSettings.LockMode.REDSTONE);
                 p.settings()
                     .setReverseInsert(true);
                 p.settings()
+                    .setFuelKeep(12);
+                p.settings()
+                    .setFuelFluidKeep(2000);
+                p.settings()
                     .setModules(io.github.miguelsilvaporto.sccport.processing.ProcessingSettings.MODULE_ALL);
+                p.settings()
+                    .setOwnBook(true);
+                p.settings()
+                    .setAlsoJei(true);
+                p.settings()
+                    .setFuelItem(false);
+                p.settings()
+                    .setFuelFluid(true);
+                p.settings()
+                    .sides()
+                    .set(SideModes.ITEMS, 0, SideModes.IN);
+                p.settings()
+                    .sides()
+                    .set(SideModes.FLUIDS, 1, SideModes.OUT);
+                p.settings()
+                    .sides()
+                    .set(SideModes.CHEMICALS, 2, SideModes.BOTH);
             }
         }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
 
@@ -287,6 +361,9 @@ class BlockSettingsRoundTripTest {
                 TileEntityBreakingCalculator b = (TileEntityBreakingCalculator) tile;
                 b.setOverdriveOn(true);
                 b.setFilterEntry(1, "t:stone");
+                setIntField(b, "odStep", 2);
+                setIntField(b, "odCredit", 3);
+                setBooleanField(b, "odStarved", true);
             }
         }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
 
@@ -528,6 +605,10 @@ class BlockSettingsRoundTripTest {
                 v.state()
                     .setPriority(91);
                 v.state()
+                    .setExtractPriority(92);
+                v.state()
+                    .setFilterReads(true);
+                v.state()
                     .filter()
                     .set(0, "i:" + WrenchTestSupport.itemName(WrenchTestSupport.SAMPLE));
             }
@@ -545,8 +626,26 @@ class BlockSettingsRoundTripTest {
         CASES.put(io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage.class, vault);
     }
 
-    private static Case settingsCardCase(String name) {
-        return new Case(name, noAugment(), new java.util.function.Function<TileEntity, NBTTagCompound>() {
+    private static Case settingsCardCase(final String name) {
+        return new Case(name, new java.util.function.BiConsumer<Block, TileEntity>() {
+
+            @Override
+            public void accept(Block block, TileEntity tile) {
+                if ("requester".equals(name)) {
+                    ((TileEntityRequester) tile).toggleQuiet();
+                } else if ("collector".equals(name)) {
+                    ((TileEntityItemCollector) tile).setFilterBlacklist(true);
+                } else if ("constructor".equals(name)) {
+                    TileEntityConstructor constructor = (TileEntityConstructor) tile;
+                    constructor.cycleMode();
+                    constructor.cycleOrder();
+                    constructor.filter()
+                        .setBlacklist(true);
+                } else if ("destructor".equals(name)) {
+                    ((TileEntityDestructor) tile).setBlacklist(true);
+                }
+            }
+        }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
 
             @Override
             public NBTTagCompound apply(TileEntity tile) {
@@ -591,13 +690,26 @@ class BlockSettingsRoundTripTest {
     }
 
     private static void setControllerPriority(TileEntityCalculatorController controller, String value) {
+        setField(controller, "upgradePriority", value);
+    }
+
+    private static void setField(Object target, String name, Object value) {
         try {
-            Field field = TileEntityCalculatorController.class.getDeclaredField("upgradePriority");
+            Field field = target.getClass()
+                .getDeclaredField(name);
             field.setAccessible(true);
-            field.set(controller, value);
+            field.set(target, value);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
+    }
+
+    private static void setIntField(Object target, String name, int value) {
+        setField(target, name, Integer.valueOf(value));
+    }
+
+    private static void setBooleanField(Object target, String name, boolean value) {
+        setField(target, name, Boolean.valueOf(value));
     }
 
     private static String getControllerPriority(TileEntityCalculatorController controller) {
