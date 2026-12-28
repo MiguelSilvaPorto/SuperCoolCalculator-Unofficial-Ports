@@ -476,7 +476,8 @@ public final class BladeAbilities {
                 return true;
             }
         }
-        NetworkView view = GearLink.view(player, stack);
+        NetworkView view = GearLink
+            .view(player, stack, io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.TAKE);
         if (view == null) {
             return false;
         }

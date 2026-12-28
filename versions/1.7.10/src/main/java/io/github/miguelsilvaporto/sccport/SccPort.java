@@ -30,6 +30,7 @@ import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.BlockCableCovered;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
@@ -49,6 +50,9 @@ import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorControl
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeProgressMessage;
 import io.github.miguelsilvaporto.sccport.craft.RecipeProgressSender;
+import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
+import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
+import io.github.miguelsilvaporto.sccport.facade.FacadeRecipes;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRecipes;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
@@ -60,6 +64,11 @@ import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
+import io.github.miguelsilvaporto.sccport.security.BlockSecurityTerminal;
+import io.github.miguelsilvaporto.sccport.security.ItemSecurityTerminal;
+import io.github.miguelsilvaporto.sccport.security.SecurityNetwork;
+import io.github.miguelsilvaporto.sccport.security.SecurityRecipes;
+import io.github.miguelsilvaporto.sccport.security.TileEntitySecurityTerminal;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingRecipeCache;
@@ -101,10 +110,17 @@ public class SccPort {
     public static final int GUI_STAR_ANVIL = 9;
     public static final int GUI_STAR_FORGE = 10;
     public static final int GUI_PROCESSING = 11;
+    public static final int GUI_SECURITY = 14;
+    /** Cable-side Security Terminal panels use GUI_SECURITY_BASE + side (15..20). */
+    public static final int GUI_SECURITY_BASE = 15;
 
     @Mod.Instance(MODID)
     public static SccPort instance;
     public static BlockCable cable;
+    public static BlockCableCovered cableCovered;
+    public static BlockCableCovered cableCoveredClear;
+    public static FacadeItem facade;
+    public static BlockSecurityTerminal securityTerminal;
     public static BlockStorageConnector storageConnector;
     public static BlockStorageTerminal storageTerminal;
     public static BlockTransferCalculator transferCalculator;
@@ -164,11 +180,24 @@ public class SccPort {
         tabStorage = new SccTab();
 
         cable = new BlockCable();
+        cableCovered = new BlockCableCovered();
+        cableCoveredClear = new BlockCableCovered(false, 0);
         storageConnector = new BlockStorageConnector();
         GameRegistry.registerBlock(cable, ItemCable.class, "cable");
+        GameRegistry.registerBlock(cableCovered, null, "cable_covered");
+        GameRegistry.registerBlock(cableCoveredClear, null, "cable_covered_clear");
         GameRegistry.registerBlock(storageConnector, ItemStorageConnector.class, "storage_connector");
         GameRegistry.registerTileEntity(TileEntityCable.class, MODID + ":cable");
         GameRegistry.registerTileEntity(TileEntityStorageConnector.class, MODID + ":storage_connector");
+
+        facade = new FacadeItem();
+        facade.setCreativeTab(tabStorage);
+        GameRegistry.registerItem(facade, "facade");
+
+        securityTerminal = new BlockSecurityTerminal();
+        securityTerminal.setCreativeTab(tabStorage);
+        GameRegistry.registerBlock(securityTerminal, ItemSecurityTerminal.class, "security_terminal");
+        GameRegistry.registerTileEntity(TileEntitySecurityTerminal.class, MODID + ":security_terminal");
 
         storageTerminal = new BlockStorageTerminal();
         GameRegistry.registerBlock(storageTerminal, "storage_terminal");
@@ -238,6 +267,7 @@ public class SccPort {
 
         NetworkRegistry.INSTANCE.registerGuiHandler(instance, new GuiHandler());
         ModNetwork.init();
+        SecurityNetwork.init();
         OrderNetwork.init();
         TransferCalculatorNetwork.init();
         ProcessingNetwork.init();
@@ -276,6 +306,8 @@ public class SccPort {
                 : Item.getItemFromBlock(io.github.miguelsilvaporto.sccport.parts.PartsMod.blockRequester),
             io.github.miguelsilvaporto.sccport.logic.LogicBlocks.item());
         ForgeRecipes.register(config, Item.getItemFromBlock(cable));
+        FacadeRecipes.register(config);
+        SecurityRecipes.register(config);
         if (config.hasChanged()) {
             config.save();
         }
@@ -322,6 +354,7 @@ public class SccPort {
         TransferOrders.shutdownShared();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
+        FacadePositions.clear();
     }
 
     @SubscribeEvent

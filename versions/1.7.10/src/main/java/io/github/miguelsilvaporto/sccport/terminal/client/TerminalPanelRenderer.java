@@ -17,7 +17,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import io.github.miguelsilvaporto.sccport.terminal.BlockTerminalPanel;
+import io.github.miguelsilvaporto.sccport.terminal.PanelModel;
 
 /** ISBRH of a standalone wall panel: a 12x12x1.8 plate oriented by its facing metadata. */
 @SideOnly(Side.CLIENT)
@@ -40,10 +40,10 @@ public final class TerminalPanelRenderer implements ISimpleBlockRenderingHandler
 
     @Override
     public void renderInventoryBlock(Block block, int metadata, int modelId, RenderBlocks renderer) {
-        if (!(block instanceof BlockTerminalPanel)) {
+        if (!(block instanceof PanelModel)) {
             return;
         }
-        BlockTerminalPanel panel = (BlockTerminalPanel) block;
+        PanelModel panel = (PanelModel) block;
         GL11.glPushMatrix();
         GL11.glRotatef(25.0F, 0.0F, 1.0F, 0.0F);
         GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
@@ -60,20 +60,20 @@ public final class TerminalPanelRenderer implements ISimpleBlockRenderingHandler
     @Override
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId,
         RenderBlocks renderer) {
-        if (!(block instanceof BlockTerminalPanel)) {
+        if (!(block instanceof PanelModel)) {
             return false;
         }
-        BlockTerminalPanel panel = (BlockTerminalPanel) block;
-        int facing = BlockTerminalPanel.facingOf(world.getBlockMetadata(x, y, z));
+        PanelModel panel = (PanelModel) block;
+        int facing = panel.panelFacing(world.getBlockMetadata(x, y, z));
         int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
         Tessellator tessellator = Tessellator.instance;
         BlockModelRenderer.drawBox(tessellator, x, y, z, PLATE, PLATE_UV, icons(panel), facing, true, brightness);
         return true;
     }
 
-    private static IIcon[] icons(BlockTerminalPanel panel) {
-        return new IIcon[] { panel.modelIcon(5), panel.modelIcon(4), panel.modelIcon(0), panel.modelIcon(1),
-            panel.modelIcon(2), panel.modelIcon(3) };
+    private static IIcon[] icons(PanelModel panel) {
+        return new IIcon[] { panel.panelIcon(5), panel.panelIcon(4), panel.panelIcon(0), panel.panelIcon(1),
+            panel.panelIcon(2), panel.panelIcon(3) };
     }
 
     @Override

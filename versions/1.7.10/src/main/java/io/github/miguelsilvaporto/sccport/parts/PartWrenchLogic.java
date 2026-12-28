@@ -25,9 +25,12 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarAnvil;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.security.BlockSecurityTerminal;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.TileEntityStarQuarry;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -79,6 +82,7 @@ public final class PartWrenchLogic {
             || block instanceof BlockWallRedstoneEmitter
             || block instanceof BlockMonitor
             || block instanceof BlockTerminalPanel
+            || block instanceof BlockSecurityTerminal
             || block instanceof BlockProcessingCalculator
             || block instanceof BlockTransferCalculator
             || block instanceof BlockConstructor
@@ -110,6 +114,9 @@ public final class PartWrenchLogic {
         }
         if (block instanceof BlockTerminalPanel) {
             return turnSix(metadata, BlockTerminalPanel.facingOf(metadata));
+        }
+        if (block instanceof BlockSecurityTerminal) {
+            return turnSix(metadata, BlockSecurityTerminal.facingOf(metadata));
         }
         if (block instanceof BlockProcessingCalculator) {
             return turnSix(metadata, BlockProcessingCalculator.facingOf(metadata));
@@ -197,6 +204,9 @@ public final class PartWrenchLogic {
         if (block instanceof BlockTerminalPanel) {
             return BlockTerminalPanel.facingOf(metadata);
         }
+        if (block instanceof BlockSecurityTerminal) {
+            return BlockSecurityTerminal.facingOf(metadata);
+        }
         if (block instanceof BlockProcessingCalculator) {
             return BlockProcessingCalculator.facingOf(metadata);
         }
@@ -263,6 +273,9 @@ public final class PartWrenchLogic {
         if (world.isRemote) {
             return true;
         }
+        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+            return true;
+        }
         world.setBlockMetadataWithNotify(x, y, z, turned, 3);
         NetworkCache.invalidate(world);
         afterTurn(world, x, y, z, block, turned);
@@ -324,10 +337,32 @@ public final class PartWrenchLogic {
         if (world.isRemote) {
             return true;
         }
+        if (!SccSecurity.checkBreak(player, world, x, y, z, world.getTileEntity(x, y, z))) {
+            return true;
+        }
         int metadata = world.getBlockMetadata(x, y, z);
         ItemStack tool = player.getCurrentEquippedItem();
         if (block instanceof BlockCable) {
             TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
+            if (cable != null && cable.hasFacade()) {
+                if (!PartProtection.canBreak(world, x, y, z, block, metadata, player, tool)) {
+                    return false;
+                }
+                Block facadeBlock = cable.facadeBlock();
+                int facadeMeta = cable.facadeMeta();
+                if (!BlockCable.applyCovered(world, x, y, z, false)) {
+                    return false;
+                }
+                TileEntityCable after = BlockCable.cableAt(world, x, y, z);
+                if (after != null) {
+                    after.clearFacade();
+                    after.markPartChanged();
+                }
+                PlayerItems.give(player, FacadeItem.of(facadeBlock, facadeMeta));
+                world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.click", 0.8F, 1.0F);
+                say(player, "scc.msg.wrench.facade");
+                return true;
+            }
             if (cable != null && side >= 0 && side < 6) {
                 int part = BlockCable.hitPartLocal(cable, BlockCable.hasCable(metadata), side, hitX, hitY, hitZ);
                 if (part >= 0 && (cable.getPart(part) != null || cable.getPanel(part) != null)) {

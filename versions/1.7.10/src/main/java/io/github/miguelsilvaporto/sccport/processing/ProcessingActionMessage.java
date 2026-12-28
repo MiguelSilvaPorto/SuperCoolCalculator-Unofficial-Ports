@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.transfer.SideModes;
 import io.netty.buffer.ByteBuf;
 
@@ -308,6 +309,9 @@ public final class ProcessingActionMessage implements IMessage {
                 }
                 TileEntity tile = world.getTileEntity(message.x, message.y, message.z);
                 if (!(tile instanceof TileEntityProcessingCalculator)) {
+                    return null;
+                }
+                if (!SccSecurity.check(player, world, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                     return null;
                 }
                 TileEntityProcessingCalculator calculator = (TileEntityProcessingCalculator) tile;

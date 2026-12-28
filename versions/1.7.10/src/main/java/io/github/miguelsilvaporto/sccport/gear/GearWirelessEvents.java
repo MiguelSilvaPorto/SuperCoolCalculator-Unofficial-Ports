@@ -63,7 +63,8 @@ public class GearWirelessEvents {
         for (int i = 0; i < armor.length; i++) {
             ItemStack stack = armor[i];
             if (stack != null && GearLink.linked(stack)) {
-                NetworkView view = GearLink.view(player, stack);
+                NetworkView view = GearLink
+                    .view(player, stack, io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.TAKE);
                 if (view != null) {
                     return view;
                 }
@@ -73,7 +74,8 @@ public class GearWirelessEvents {
         for (int i = 0; i < main.length; i++) {
             ItemStack stack = main[i];
             if (stack != null && GearLink.linked(stack)) {
-                NetworkView view = GearLink.view(player, stack);
+                NetworkView view = GearLink
+                    .view(player, stack, io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.TAKE);
                 if (view != null) {
                     return view;
                 }

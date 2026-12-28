@@ -26,7 +26,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 public final class SccTab extends CreativeTabs {
 
     static final String[] ORDER = { "guide", "cable", "storage_connector", "storage_terminal", "crafting_terminal",
-        "wall_terminal", "wall_crafting_terminal", "stellar_steel_ingot", "star_core_red_dwarf",
+        "wall_terminal", "wall_crafting_terminal", "security_terminal", "stellar_steel_ingot", "star_core_red_dwarf",
         "star_core_yellow_star", "star_core_blue_giant", "star_core_neutron_star", "star_core_singularity",
         "omni_mining_upgrade", "stellar_drill", "stellar_blade", "stellar_bow", "stellar_exo_helmet",
         "stellar_exo_chestplate", "stellar_exo_leggings", "stellar_exo_boots", "star_anvil", "gravity_gauntlet",
@@ -83,7 +83,8 @@ public final class SccTab extends CreativeTabs {
         "upgrade_neutron_star_to_singularity", "upgrade_basic_to_yellow_star", "upgrade_basic_to_blue_giant",
         "upgrade_basic_to_neutron_star", "upgrade_basic_to_singularity", "wireless_terminal",
         "wireless_crafting_terminal", "forge_overclock", "forge_regulator", "range_upgrade", "infinite_range_upgrade",
-        "dimensional_upgrade", "settings_card", "wrench", "network_tool", "portable_scanner", "design_brush" };
+        "dimensional_upgrade", "settings_card", "wrench", "facade", "network_tool", "portable_scanner",
+        "design_brush" };
 
     private static final Map<String, Integer> PLACE = new HashMap<String, Integer>();
 

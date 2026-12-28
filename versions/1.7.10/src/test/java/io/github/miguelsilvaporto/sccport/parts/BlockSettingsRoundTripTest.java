@@ -232,6 +232,8 @@ class BlockSettingsRoundTripTest {
             }
         }, true);
         CASES.put(io.github.miguelsilvaporto.sccport.block.BlockCable.class, cable);
+        CASES.put(io.github.miguelsilvaporto.sccport.block.BlockCableCovered.class, cable);
+        CASES.put(io.github.miguelsilvaporto.sccport.security.BlockSecurityTerminal.class, plainCase());
 
         Case connector = new Case("storage connector", new java.util.function.BiConsumer<Block, TileEntity>() {
 
@@ -1107,7 +1109,8 @@ class BlockSettingsRoundTripTest {
         Contents expectedGrid = cableGridContents(original);
         List<ItemStack> drops = breakBlock(scenario, mode);
 
-        Item cableItem = Item.getItemFromBlock(block);
+        Item cableItem = Item.getItemFromBlock(
+            block instanceof io.github.miguelsilvaporto.sccport.block.BlockCableCovered ? SccPort.cable : block);
         ItemStack mainCable = null;
         List<ItemStack> connector = new ArrayList<ItemStack>();
         List<ItemStack> craftingPanel = new ArrayList<ItemStack>();

@@ -19,6 +19,7 @@ import net.minecraft.world.storage.MapStorage;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Server side service of the recent orders list stored in the overworld saved data. */
@@ -131,7 +132,18 @@ public final class RecentOrders {
         if (player == null || message == null || !message.isValid()) {
             return;
         }
-        if (OrderValidation.openTerminal(player, message.getX(), message.getY(), message.getZ()) == null) {
+        io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal container = OrderValidation
+            .openTerminal(player, message.getX(), message.getY(), message.getZ());
+        if (container == null) {
+            return;
+        }
+        if (!SccSecurity.check(
+            player,
+            container.getWorld(),
+            container.getX(),
+            container.getY(),
+            container.getZ(),
+            SccSecurity.Right.ORDER)) {
             return;
         }
         if (!message.isForget()) {

@@ -12,6 +12,7 @@ import net.minecraft.tileentity.TileEntity;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.netty.buffer.ByteBuf;
 
 public final class PartActionMessage implements IMessage {
@@ -81,6 +82,9 @@ public final class PartActionMessage implements IMessage {
                 return null;
             }
             if (player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D) > 64.0D) {
+                return null;
+            }
+            if (!SccSecurity.check(player, player.worldObj, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                 return null;
             }
             try {

@@ -556,7 +556,7 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(228, order.length);
+        assertEquals(230, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
         assertEquals(3, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {
@@ -632,7 +632,9 @@ class NeiRecipePagesTest {
                 "crafting_monitor",
                 "routing_module",
                 "supply_module",
-                "pattern_module"));
+                "pattern_module",
+                "security_terminal",
+                "facade"));
 
         Set<String> missing = new HashSet<String>(tabNames);
         missing.removeAll(covered);
@@ -641,6 +643,108 @@ class NeiRecipePagesTest {
         Set<String> accidentallyCoveredExceptions = new HashSet<String>(NeiRecipePages.NO_WAY_EXCEPTIONS);
         accidentallyCoveredExceptions.retainAll(covered);
         assertEquals(Collections.emptySet(), accidentallyCoveredExceptions);
+    }
+
+    @Test
+    void facadePagesCoverBlankCrossAndTheFourSampleBlocks() {
+        NeiRecipePages index = new NeiRecipePages();
+        assertEquals(
+            9,
+            index.facade()
+                .size());
+        assertEquals(
+            9,
+            index.pages(NeiPage.Kind.FACADE)
+                .size());
+        NeiPage blank = findPage(index, "facade:cross:blank");
+        assertNotNull(blank);
+        assertEquals(NeiPage.Kind.FACADE, blank.kind());
+        assertEquals("facade", blank.resultName());
+        assertEquals(4, blank.result().stackSize);
+        assertEquals(
+            4,
+            blank.slots()
+                .size());
+        for (int i = 0; i < 4; i++) {
+            assertEquals(
+                "nuggetIron",
+                blank.slot(i)
+                    .label());
+        }
+        assertFalse(
+            blank.result()
+                .hasTagCompound());
+
+        String[] samples = { "stone", "planks", "glass", "stonebrick" };
+        for (String sample : samples) {
+            NeiPage cross = findPage(index, "facade:cross:" + sample);
+            NeiPage stamp = findPage(index, "facade:stamp:" + sample);
+            assertNotNull(cross, sample);
+            assertNotNull(stamp, sample);
+            assertEquals(
+                5,
+                cross.slots()
+                    .size(),
+                sample);
+            assertEquals(
+                2,
+                stamp.slots()
+                    .size(),
+                sample);
+            assertEquals(4, cross.result().stackSize, sample);
+            assertEquals(1, stamp.result().stackSize, sample);
+            assertEquals(
+                "minecraft:" + sample,
+                cross.result()
+                    .getTagCompound()
+                    .getString("FacadeBlock"),
+                sample);
+            assertEquals(
+                "minecraft:" + sample,
+                stamp.result()
+                    .getTagCompound()
+                    .getString("FacadeBlock"),
+                sample);
+            assertEquals(
+                "minecraft:" + sample,
+                cross.slot(4)
+                    .label(),
+                sample);
+            assertEquals(
+                "scc:facade",
+                stamp.slot(0)
+                    .label(),
+                sample);
+            assertEquals(
+                "minecraft:" + sample,
+                stamp.slot(1)
+                    .label(),
+                sample);
+        }
+
+        NeiPage first = index.facade()
+            .get(0);
+        assertEquals(NeiPage.Kind.FACADE, first.kind());
+        assertEquals(
+            9,
+            index.forUsage(
+                NeiPage.Kind.FACADE,
+                new ItemStack(
+                    first.result()
+                        .getItem(),
+                    1,
+                    0))
+                .size());
+        assertTrue(index.hasCatalyst(NeiPage.Kind.FACADE));
+        assertNotNull(index.catalyst(NeiPage.Kind.FACADE));
+        assertTrue(
+            index.isCatalyst(
+                NeiPage.Kind.FACADE,
+                new ItemStack(
+                    first.result()
+                        .getItem(),
+                    1,
+                    0)));
     }
 
     @Test
@@ -729,7 +833,8 @@ class NeiRecipePagesTest {
                 scanned++;
                 ClassNode node = new ClassNode();
                 new ClassReader(Files.readAllBytes(file)).accept(node, 0);
-                if (node.interfaces != null && node.interfaces.contains("net/minecraft/item/crafting/IRecipe")) {
+                if (node.interfaces != null && node.interfaces.contains("net/minecraft/item/crafting/IRecipe")
+                    && !"io/github/miguelsilvaporto/sccport/facade/FacadeRecipe".equals(node.name)) {
                     custom.add(node.name);
                 }
                 if ("net/minecraft/item/crafting/ShapedRecipes".equals(node.superName)

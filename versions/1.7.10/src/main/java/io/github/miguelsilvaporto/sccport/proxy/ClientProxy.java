@@ -20,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
+import io.github.miguelsilvaporto.sccport.client.FacadeXray;
 import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
 import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorRenderer;
@@ -67,6 +68,8 @@ import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderTreeClientState;
+import io.github.miguelsilvaporto.sccport.security.SecurityView;
+import io.github.miguelsilvaporto.sccport.security.client.GuiSecurityTerminal;
 import io.github.miguelsilvaporto.sccport.settings.client.SettingsTooltipHandler;
 import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.ContainerStarQuarry;
@@ -146,6 +149,8 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void preInit() {
         super.preInit();
+        io.github.miguelsilvaporto.sccport.client.itemmodel.ItemModelClient
+            .register(SccPort.facade, "item/facade_frame");
         GearClient.init();
         SkyClient.init();
         TerminalFluidIcons.registerReloadListener();
@@ -173,6 +178,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new StructureHintHud());
         MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.client.MultiblockNumberHud());
         MinecraftForge.EVENT_BUS.register(new SettingsTooltipHandler());
+        MinecraftForge.EVENT_BUS.register(FacadeXray.INSTANCE);
     }
 
     @Override
@@ -402,6 +408,17 @@ public class ClientProxy extends CommonProxy {
         });
     }
 
+    @Override
+    public void handleSecurityView(final SecurityView view) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                GuiSecurityTerminal.receive(view);
+            }
+        });
+    }
+
     private static void onClientThread(Runnable action) {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc == null) {
@@ -441,6 +458,7 @@ public class ClientProxy extends CommonProxy {
         NetworkHum.clear();
         GearLook.stopAll();
         JobSounds.reset();
+        FacadeXray.clear();
     }
 
     @SubscribeEvent
@@ -450,6 +468,7 @@ public class ClientProxy extends CommonProxy {
             PlacementGuess.tick(minecraft.theWorld, System.currentTimeMillis());
             NetworkHum.tick(minecraft);
             UpgradeFxClient.tick();
+            FacadeXray.tick(minecraft);
         }
     }
 

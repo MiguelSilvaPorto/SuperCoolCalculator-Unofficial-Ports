@@ -77,7 +77,7 @@ class ItemModelResourcesTest {
             "expected the copied gear models, got " + LIBRARY.allNodes()
                 .size());
         assertEquals(
-            400,
+            401,
             LIBRARY.loadedPaths()
                 .size(),
             "every copied model file must be reachable");

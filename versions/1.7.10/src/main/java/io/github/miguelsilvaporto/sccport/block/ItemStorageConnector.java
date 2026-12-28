@@ -14,6 +14,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
@@ -62,6 +63,18 @@ public class ItemStorageConnector extends ItemBlock {
         }
         if (!world.blockExists(placeX, placeY, placeZ)) {
             return false;
+        }
+        if (!world.isRemote) {
+            if (host && !SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return true;
+            }
+            if (!SccSecurity.mayJoin(player, world, placeX, placeY, placeZ)) {
+                player.addChatMessage(
+                    new net.minecraft.util.ChatComponentTranslation(
+                        "scc.msg.security.denied",
+                        new net.minecraft.util.ChatComponentTranslation("scc.right.build")));
+                return true;
+            }
         }
         boolean placed = placeConnector(world, placeX, placeY, placeZ, desiredFacing, stack);
         if (placed) {

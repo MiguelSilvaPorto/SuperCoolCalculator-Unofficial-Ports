@@ -23,6 +23,7 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.parts.PartBlockData;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
@@ -49,6 +50,9 @@ public class ItemMonitor extends ItemBlock {
         if (clickedCable && !player.isSneaking()) {
             TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
             if (cable != null && cable.getPart(side) == null && cable.getPanel(side) == null) {
+                if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                    return true;
+                }
                 if (world.isRemote) {
                     return true;
                 }

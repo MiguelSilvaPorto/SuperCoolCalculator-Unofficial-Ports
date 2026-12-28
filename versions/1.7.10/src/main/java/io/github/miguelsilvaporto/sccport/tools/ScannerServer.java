@@ -15,6 +15,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidAmount;
@@ -39,6 +40,12 @@ public final class ScannerServer {
 
     /** False when the block has neither an inventory nor a tank. */
     static boolean send(EntityPlayer player, World world, int x, int y, int z, int part, int face, boolean open) {
+        if (player == null || world == null) {
+            return false;
+        }
+        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.TAKE)) {
+            return false;
+        }
         ScannerContents.Result result;
         try {
             result = ScannerContents.read(world, x, y, z, part, face);

@@ -31,7 +31,8 @@ public final class NeiPage {
 
         STAR_FORGING,
         STAR_ANVIL,
-        HARVESTER
+        HARVESTER,
+        FACADE
     }
 
     public enum AnvilAction {

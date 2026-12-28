@@ -21,6 +21,7 @@ import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJobView;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -129,6 +130,17 @@ public final class MonitorActions {
         int heldSlot = player.inventory.currentItem;
         ItemStack held = heldSlot >= 0 && heldSlot < inventory.getSizeInventory() ? inventory.getStackInSlot(heldSlot)
             : null;
+        SccSecurity.Right right = SccSecurity.Right.TAKE;
+        if (held != null && held.getItem() != null) {
+            io.github.miguelsilvaporto.sccport.terminal.fluid.FluidContainerAccess.ItemFluid in = ForgeFluidContainerAccess.INSTANCE
+                .fluidOf(held);
+            if (in == null || in.getAmount() > 0L) {
+                right = SccSecurity.Right.PUT;
+            }
+        }
+        if (!SccSecurity.check(player, world, x, y, z, right)) {
+            return false;
+        }
         TerminalFluids fluids = view == null ? TerminalFluids.EMPTY : new NetworkFluids(view);
         MonitorClicks.Result outcome;
         if (held != null && held.getItem() != null) {
@@ -199,6 +211,9 @@ public final class MonitorActions {
         if (state == null || !state.hasWatch()) {
             return false;
         }
+        if (!SccSecurity.check(player, world, master.x(), master.y(), master.z(), SccSecurity.Right.TAKE)) {
+            return false;
+        }
         NetworkView view = NetworkCache.view(world, master.x(), master.y(), master.z());
         if (view != null && !ready(view, player, state)) {
             return true;
@@ -244,6 +259,9 @@ public final class MonitorActions {
         if (state == null) {
             return false;
         }
+        if (!SccSecurity.check(player, world, master.x(), master.y(), master.z(), SccSecurity.Right.TAKE)) {
+            return false;
+        }
         if (player.isSneaking()) {
             MonitorSlotGesture.cycle(state, world, master.x(), master.y(), master.z(), player);
             MonitorAccess.markDirty(world, master);
@@ -276,6 +294,9 @@ public final class MonitorActions {
         }
         CalculatorMonitorState state = MonitorAccess.calculatorState(world, master);
         if (state == null) {
+            return false;
+        }
+        if (!SccSecurity.check(player, world, master.x(), master.y(), master.z(), SccSecurity.Right.TAKE)) {
             return false;
         }
         NetworkView view = NetworkCache.view(world, master.x(), master.y(), master.z());
@@ -315,6 +336,9 @@ public final class MonitorActions {
         }
         if (world.isRemote) {
             return true;
+        }
+        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.TAKE)) {
+            return false;
         }
         NetworkView view = NetworkCache.view(world, x, y, z);
         if (view == null) {

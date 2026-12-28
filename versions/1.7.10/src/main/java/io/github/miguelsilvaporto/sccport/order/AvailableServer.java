@@ -35,6 +35,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeSource;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
@@ -221,6 +222,15 @@ public final class AvailableServer {
             || container.getY() != message.getY()
             || container.getZ() != message.getZ()
             || !container.canInteractWith(player)) {
+            return;
+        }
+        if (!SccSecurity.check(
+            player,
+            container.getWorld(),
+            container.getX(),
+            container.getY(),
+            container.getZ(),
+            SccSecurity.Right.ORDER)) {
             return;
         }
         Session session = SESSIONS.get(player);

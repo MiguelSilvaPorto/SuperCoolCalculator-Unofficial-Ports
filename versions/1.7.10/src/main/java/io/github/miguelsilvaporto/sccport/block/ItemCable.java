@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
@@ -42,6 +43,8 @@ public class ItemCable extends ItemBlock {
         if (clicked instanceof BlockStorageConnector) {
             if (world.isRemote) {
                 showCable(world, x, y, z);
+            } else if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return true;
             } else if (addCableToStandalone(world, x, y, z)) {
                 playPlaceSound(world, x, y, z);
                 consume(player, stack);
@@ -51,6 +54,8 @@ public class ItemCable extends ItemBlock {
         if (clicked instanceof BlockCable && !BlockCable.hasCable(world.getBlockMetadata(x, y, z))) {
             if (world.isRemote) {
                 showCable(world, x, y, z);
+            } else if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return true;
             } else if (addCableToHost(world, x, y, z)) {
                 playPlaceSound(world, x, y, z);
                 consume(player, stack);

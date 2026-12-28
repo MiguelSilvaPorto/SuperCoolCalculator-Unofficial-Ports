@@ -64,6 +64,10 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     private final RecipeRules recipeRules = new RecipeRules();
     private final StandingOrders standingOrders = new StandingOrders();
     private final Set<UUID> viewers = new LinkedHashSet<UUID>();
+    private UUID owner;
+    private String ownerName = "";
+    private final Map<UUID, Integer> rights = new LinkedHashMap<UUID, Integer>();
+    private final Map<UUID, String> names = new LinkedHashMap<UUID, String>();
     private ControllerSyncData.NetworkViewBase cachedNetworkBase;
     private long cachedNetworkBaseAt = Long.MIN_VALUE;
     private int compressMode;
@@ -270,6 +274,95 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Owner and rights (Security Terminal)
+    // ---------------------------------------------------------------------------------------
+
+    public UUID owner() {
+        return owner;
+    }
+
+    public String ownerName() {
+        return ownerName == null ? "" : ownerName;
+    }
+
+    public void setOwner(UUID id, String name) {
+        owner = id;
+        ownerName = name == null ? "" : name;
+        if (owner != null) {
+            rights.remove(owner);
+            names.remove(owner);
+        }
+        markDirty();
+    }
+
+    public int rightsOf(UUID playerId) {
+        if (playerId == null) {
+            return 0;
+        }
+        Integer bits = rights.get(playerId);
+        return bits == null ? 0 : bits.intValue() & io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.ALL;
+    }
+
+    /** No FTB Teams on 1.7.10/GTNH: effective rights are the player's own bits. */
+    public int effectiveRights(UUID playerId) {
+        return rightsOf(playerId);
+    }
+
+    public void trust(UUID playerId, String name, int bits) {
+        if (playerId == null || playerId.equals(owner)) {
+            return;
+        }
+        rights.put(playerId, Integer.valueOf(bits & io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.ALL));
+        names.put(playerId, name == null ? "" : name);
+        markDirty();
+        syncViewersNow();
+    }
+
+    public void untrust(UUID playerId) {
+        if (playerId == null || playerId.equals(owner)) {
+            return;
+        }
+        rights.remove(playerId);
+        names.remove(playerId);
+        markDirty();
+        syncViewersNow();
+    }
+
+    public boolean trusts(UUID playerId) {
+        return playerId != null && rights.containsKey(playerId);
+    }
+
+    public List<io.github.miguelsilvaporto.sccport.security.SccSecurity.Trusted> trusted() {
+        List<io.github.miguelsilvaporto.sccport.security.SccSecurity.Trusted> list = new ArrayList<io.github.miguelsilvaporto.sccport.security.SccSecurity.Trusted>(
+            rights.size());
+        for (Map.Entry<UUID, Integer> entry : rights.entrySet()) {
+            String name = names.get(entry.getKey());
+            list.add(
+                new io.github.miguelsilvaporto.sccport.security.SccSecurity.Trusted(
+                    entry.getKey(),
+                    name == null ? "" : name,
+                    entry.getValue()
+                        .intValue()));
+        }
+        return list;
+    }
+
+    public List<String> trustList() {
+        List<String> lines = new ArrayList<String>(rights.size());
+        for (Map.Entry<UUID, Integer> entry : rights.entrySet()) {
+            String name = names.get(entry.getKey());
+            lines.add(
+                (name == null || name.isEmpty() ? entry.getKey()
+                    .toString() : name)
+                    + ": "
+                    + io.github.miguelsilvaporto.sccport.security.SccSecurity.show(
+                        entry.getValue()
+                            .intValue()));
+        }
+        return lines;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -817,6 +910,16 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (view == null) {
             return false;
         }
+        if ("unwatch".equals(action)) {
+            viewers.remove(player.getUniqueID());
+            return true;
+        }
+        io.github.miguelsilvaporto.sccport.security.SccSecurity.Right required = action.startsWith("rule:")
+            ? io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.ORDER
+            : io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.BUILD;
+        if (!io.github.miguelsilvaporto.sccport.security.SccSecurity.check(player, view, required)) {
+            return false;
+        }
         ControllerConfig config = ControllerConfig.get();
         energy.applyConfig(config);
         if ("watch".equals(action)) {
@@ -998,6 +1101,11 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                 continue;
             }
             if (target instanceof EntityPlayerMP) {
+                if (!io.github.miguelsilvaporto.sccport.security.SccSecurity
+                    .may(target, view, io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.BUILD)) {
+                    iterator.remove();
+                    continue;
+                }
                 ControllerNetwork.sendSync((EntityPlayerMP) target, xCoord, yCoord, zCoord, data);
             }
         }
@@ -1380,6 +1488,28 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             run.save(runTag, RegistryItemCodec.INSTANCE);
             tag.setTag("UpgradeRun", runTag);
         }
+        if (owner != null) {
+            tag.setString("owner", owner.toString());
+            tag.setString("ownerName", ownerName);
+        }
+        if (!rights.isEmpty()) {
+            net.minecraft.nbt.NBTTagList list = new net.minecraft.nbt.NBTTagList();
+            for (Map.Entry<UUID, Integer> entry : rights.entrySet()) {
+                NBTTagCompound entryTag = new NBTTagCompound();
+                entryTag.setString(
+                    "id",
+                    entry.getKey()
+                        .toString());
+                String name = names.get(entry.getKey());
+                entryTag.setString("name", name == null ? "" : name);
+                entryTag.setInteger(
+                    "bits",
+                    entry.getValue()
+                        .intValue());
+                list.appendTag(entryTag);
+            }
+            tag.setTag("trusted", list);
+        }
     }
 
     @Override
@@ -1405,6 +1535,39 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                 new ControllerDynamicStorage(this),
                 new ControllerCraftingAdapter(this),
                 ControllerHooks.stones());
+        }
+        owner = null;
+        ownerName = "";
+        if (tag.hasKey("owner")) {
+            try {
+                owner = UUID.fromString(tag.getString("owner"));
+            } catch (IllegalArgumentException ignored) {
+                owner = null;
+            }
+            ownerName = tag.getString("ownerName");
+        }
+        rights.clear();
+        names.clear();
+        net.minecraft.nbt.NBTTagList trusted = tag.getTagList("trusted", 10);
+        for (int i = 0; i < trusted.tagCount(); i++) {
+            NBTTagCompound entryTag = trusted.getCompoundTagAt(i);
+            if (!entryTag.hasKey("id")) {
+                continue;
+            }
+            try {
+                UUID id = UUID.fromString(entryTag.getString("id"));
+                if (owner != null && owner.equals(id)) {
+                    continue;
+                }
+                rights.put(
+                    id,
+                    Integer.valueOf(
+                        entryTag.getInteger("bits")
+                            & io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.ALL));
+                names.put(id, entryTag.getString("name"));
+            } catch (IllegalArgumentException ignored) {
+                // A broken entry must not keep the rest of the trusted list from loading.
+            }
         }
     }
 

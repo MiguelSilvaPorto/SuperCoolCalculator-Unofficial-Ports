@@ -6,6 +6,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 
 /** Server side handler for the crafting grid snapshot request. */
@@ -24,6 +25,15 @@ public final class CraftingGridRequestHandler implements IMessageHandler<Craftin
         if (!container.isServerSide() || !container.matches(message.getX(), message.getY(), message.getZ())
             || !container.allowRequest()
             || !container.canInteractWith(player)) {
+            return null;
+        }
+        if (!SccSecurity.check(
+            player,
+            container.getWorld(),
+            container.getX(),
+            container.getY(),
+            container.getZ(),
+            SccSecurity.Right.TAKE)) {
             return null;
         }
         container.requestGridSync();

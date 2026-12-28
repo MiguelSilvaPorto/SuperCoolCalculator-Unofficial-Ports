@@ -9,6 +9,7 @@ import cpw.mods.fml.common.network.IGuiHandler;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 
 /** Server side container validation for all terminal addition GUI ids. */
 public final class TerminalGuiHandler implements IGuiHandler {
@@ -52,6 +53,9 @@ public final class TerminalGuiHandler implements IGuiHandler {
             if (player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
                 return null;
             }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.TAKE)) {
+                return null;
+            }
             return ContainerCraftingTerminal.forBlock(player, world, x, y, z, true);
         }
         if (id == GUI_WALL_TERMINAL || id == GUI_WALL_CRAFTING_TERMINAL) {
@@ -67,6 +71,9 @@ public final class TerminalGuiHandler implements IGuiHandler {
                 return null;
             }
             if (player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
+                return null;
+            }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.TAKE)) {
                 return null;
             }
             return crafting ? ContainerCraftingTerminal.forPanel(player, world, x, y, z, -1, true)
@@ -95,6 +102,9 @@ public final class TerminalGuiHandler implements IGuiHandler {
             if (crafting && panel.gridState() == null) {
                 return null;
             }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.TAKE)) {
+                return null;
+            }
             return crafting ? ContainerCraftingTerminal.forPanel(player, world, x, y, z, cableSide, true)
                 : new ContainerWallTerminal(player, world, x, y, z, cableSide, true);
         }
@@ -102,6 +112,9 @@ public final class TerminalGuiHandler implements IGuiHandler {
             boolean crafting = id == GUI_WIRELESS_CRAFTING_TERMINAL;
             if (io.github.miguelsilvaporto.sccport.wireless.WirelessAccess
                 .findValidTerminalStack(player, x, y, z, crafting) == null) {
+                return null;
+            }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.TAKE)) {
                 return null;
             }
             return crafting ? ContainerCraftingTerminal.forWireless(player, world, x, y, z, true)
@@ -114,6 +127,9 @@ public final class TerminalGuiHandler implements IGuiHandler {
             if (MonitorAccess.cellAt(world, x, y, z, -1, MonitorKind.CALCULATOR) == null) {
                 return null;
             }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.TAKE)) {
+                return null;
+            }
             return new ContainerCalculatorMonitor(player, world, x, y, z, -1);
         }
         if (id >= GUI_CALCULATOR_MONITOR_BASE && id < GUI_CALCULATOR_MONITOR_BASE + 6) {
@@ -122,6 +138,9 @@ public final class TerminalGuiHandler implements IGuiHandler {
                 return null;
             }
             if (MonitorAccess.cellAt(world, x, y, z, side, MonitorKind.CALCULATOR) == null) {
+                return null;
+            }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.TAKE)) {
                 return null;
             }
             return new ContainerCalculatorMonitor(player, world, x, y, z, side);
