@@ -209,7 +209,7 @@ public class GregTechMultiTarget implements StructuredTarget {
     @Override
     public boolean fullyLoaded() {
         if (structure == null) {
-            return true;
+            return !MultiblockStructure.controllerChunkUnloaded(meta);
         }
         if (chunkUnloaded()) {
             return false;
@@ -220,6 +220,11 @@ public class GregTechMultiTarget implements StructuredTarget {
             }
         }
         return true;
+    }
+
+    @Override
+    public boolean hasController() {
+        return structure != null;
     }
 
     private boolean controllerPresent() {
@@ -2524,11 +2529,14 @@ public class GregTechMultiTarget implements StructuredTarget {
      */
     private Object locate(LedgerEntry entry, Presence[] presence) {
         presence[0] = Presence.UNKNOWN;
-        if (structure == null || entry == null) {
+        if (entry == null) {
             return null;
         }
-        World world = LiveTiles.worldOf(controllerTile);
+        World world = LiveTiles.worldOf(controllerTile != null ? controllerTile : tile);
         if (world == null || !positioned(entry.y)) {
+            if (structure == null) {
+                return null;
+            }
             MultiblockStructure.Part part = structure.find(entry.role, entry.number);
             if (part == null || !LiveTiles.current(part.tile) || !LiveTiles.current(controllerTile)) {
                 return null;

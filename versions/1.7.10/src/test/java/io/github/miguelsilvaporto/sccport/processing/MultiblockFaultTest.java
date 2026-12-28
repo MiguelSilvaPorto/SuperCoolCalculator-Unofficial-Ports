@@ -414,6 +414,50 @@ class MultiblockFaultTest {
     }
 
     @Test
+    void restoredCancelWithoutAControllerReturnsItemsFromTheLedgerCoordinates() {
+        Plant plant = new Plant();
+        ProcessingEngine engine = loadedRound(plant, 1);
+        NBTTagCompound saved = engine.writeToNBT();
+        plant.collapse();
+        plant.world.remove(0, 64, 0);
+        // The calculator faces the first bus; its controller is gone, so the offered target
+        // is an orphan with no machine type.
+        FakePartTile front = (FakePartTile) plant.inputs.get(0).tile;
+        TestMultiTarget orphan = TestMultiTarget.wrapPart(front, "plant", null, null);
+        assertNull(orphan.structure());
+        ProcessingEngine restarted = engine();
+        restarted.readFromNBT(saved);
+        assertTrue(restarted.cancel());
+        for (int i = 0; i < 5 && restarted.isActive(); i++) {
+            restarted.tick(Collections.<MachineTarget>singletonList(orphan));
+        }
+        assertAllReturned(plant, restarted, 1);
+    }
+
+    @Test
+    void restoredOrderWithoutAControllerFinishesAndReturnsItems() {
+        Plant plant = new Plant();
+        ProcessingEngine engine = loadedRound(plant, 1);
+        NBTTagCompound saved = engine.writeToNBT();
+        plant.collapse();
+        plant.world.remove(0, 64, 0);
+        FakePartTile front = (FakePartTile) plant.inputs.get(0).tile;
+        TestMultiTarget orphan = TestMultiTarget.wrapPart(front, "plant", null, null);
+        ProcessingEngine restarted = engine();
+        restarted.readFromNBT(saved);
+        for (int i = 0; i < 5 && restarted.isActive(); i++) {
+            restarted.tick(Collections.<MachineTarget>singletonList(orphan));
+        }
+        assertTrue(restarted.isFinished(), restarted.status() + " " + restarted.message());
+        assertEquals(ProcessingEngine.Status.FAILED_MACHINE_GONE, restarted.status());
+        assertEquals(1, store.count(key(ingot)));
+        assertEquals(1, store.count(key(tool)));
+        assertEquals(500L, fluids.getAmount(fkey(water)));
+        assertEquals(0, plant.items());
+        assertEquals(0, plant.fluidAmount());
+    }
+
+    @Test
     void cancelWaitsWhileOnlyOneBusIsUnloaded() {
         Plant plant = new Plant();
         ProcessingEngine engine = loadedRound(plant, 1);

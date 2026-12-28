@@ -225,6 +225,11 @@ public interface StructuredTarget extends MachineTarget {
     /** True when the controller and all its parts are in loaded chunks. */
     boolean fullyLoaded();
 
+    /** False when this target is a detached part and no live controller is behind it. */
+    default boolean hasController() {
+        return true;
+    }
+
     /** Recipe types this machine runs now or after a change of its mode, the present one first. */
     List<String> machineTypes();
 

@@ -208,6 +208,32 @@ public final class MultiblockStructure {
         }
     }
 
+    /** True when a controller that lists or listed this part is in an unloaded chunk. */
+    static boolean controllerChunkUnloaded(Object partMeta) {
+        if (partMeta == null) {
+            return false;
+        }
+        for (Object watcher : rawWatchers(partMeta)) {
+            if (isMultiBlock(watcher)) {
+                Object tile = tileOf(watcher);
+                if (tile != null && !LiveTiles.chunkLoaded(tile)) {
+                    return true;
+                }
+            }
+        }
+        synchronized (BY_CONTROLLER) {
+            for (Object controller : BY_CONTROLLER.keySet()) {
+                if (isMultiBlock(controller) && listsPart(controller, partMeta)) {
+                    Object tile = tileOf(controller);
+                    if (tile != null && !LiveTiles.chunkLoaded(tile)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     private static MultiblockStructure forController(Object controllerTile, Object controllerMeta) {
         WeakReference<MultiblockStructure> reference = BY_CONTROLLER.get(controllerMeta);
         MultiblockStructure existing = reference == null ? null : reference.get();

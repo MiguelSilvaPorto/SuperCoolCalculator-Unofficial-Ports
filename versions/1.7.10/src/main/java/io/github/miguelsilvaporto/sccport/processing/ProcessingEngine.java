@@ -713,6 +713,12 @@ public final class ProcessingEngine {
             status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
             return;
         }
+        if (bound != null && safeAvailable(machine) && !structuredLedger.isEmpty() && !bound.hasController()) {
+            // The controller is gone; every remaining ledger entry is looked up by its
+            // coordinates so items in the old buses and hatches still come back.
+            stopBoundGone();
+            return;
+        }
         if (machine != null && !safeAvailable(machine)) {
             if (safeSalvageAfterGone(machine)) {
                 salvage(machine);
@@ -735,7 +741,8 @@ public final class ProcessingEngine {
                 if (offer == null || offer.target == null || !safeAvailable(offer.target)) {
                     continue;
                 }
-                if (restoredMachineId.equals(safeId(offer.target)) && safeMatches(offer.target)) {
+                if (restoredMachineId.equals(safeId(offer.target))
+                    && (safeMatches(offer.target) || recoverableUnknownType(offer.target))) {
                     Object currentOwner = safeOwner(offer.target);
                     if (currentOwner == null || Objects.equals(currentOwner, ownerKey)) {
                         if (safeClaim(offer.target)) {
@@ -792,6 +799,18 @@ public final class ProcessingEngine {
      * The chunk was loaded again and the world has a new tile entity in this place. The order goes
      * on exactly as after a restart of the server: the ledger stays, the new object is claimed.
      */
+    private boolean recoverableUnknownType(MachineTarget target) {
+        if (structuredLedger.isEmpty() || !(target instanceof StructuredTarget)) {
+            return false;
+        }
+        try {
+            String type = target.machineType();
+            return type == null || type.isEmpty();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private void unbindReplaced() {
         String id = safeId(machine);
         try {
