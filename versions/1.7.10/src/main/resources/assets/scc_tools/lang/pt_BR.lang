@@ -5,7 +5,7 @@ item.design_brush.name=Pincel de Padrões
 tile.energizing_socket.name=Soquete Energizante
 container.energizing_socket=Soquete Energizante
 key.scc.pocket=Bolso Estelar (toque: guardar, segure: retirar)
-key.categories.scc=Calculadora Super Cool
+key.categories.scc=SCC - Super Cool Calculator
 
 scc.pocket.best=Melhor ferramenta para %s: %s
 scc.pocket.empty=O bolso está vazio - toque a tecla com uma ferramenta na mão.

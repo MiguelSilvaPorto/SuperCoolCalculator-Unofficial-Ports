@@ -16,6 +16,8 @@ import io.github.miguelsilvaporto.sccport.tools.ToolsClientKeys;
 @SideOnly(Side.CLIENT)
 public final class ToolsClientEvents {
 
+    private boolean wasDown;
+
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event == null || event.phase != TickEvent.Phase.END) {
@@ -25,10 +27,16 @@ public final class ToolsClientEvents {
         if (mc == null || mc.thePlayer == null || mc.theWorld == null) {
             return;
         }
+        boolean pressed = false;
         while (ToolsClientKeys.POCKET.isPressed()) {
-            if (mc.currentScreen == null) {
-                GuiPocketWheel.open();
-            }
+            pressed = true;
+        }
+        // 1.7.10 tells only one binding of a key; the manual uses the same key inside windows.
+        boolean down = GuiPocketWheel.keyStillDown();
+        pressed |= down && !wasDown;
+        wasDown = down;
+        if (pressed && mc.currentScreen == null) {
+            GuiPocketWheel.open();
         }
     }
 }

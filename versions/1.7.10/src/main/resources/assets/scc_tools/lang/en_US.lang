@@ -5,7 +5,7 @@ item.design_brush.name=Design Brush
 tile.energizing_socket.name=Energizing Socket
 container.energizing_socket=Energizing Socket
 key.scc.pocket=Stellar Pocket (tap: put away, hold: pick)
-key.categories.scc=Super Cool Calculator
+key.categories.scc=SCC - Super Cool Calculator
 
 scc.pocket.best=Best tool for %s: %s
 scc.pocket.empty=The pocket is empty - tap the key with a tool in your hand.

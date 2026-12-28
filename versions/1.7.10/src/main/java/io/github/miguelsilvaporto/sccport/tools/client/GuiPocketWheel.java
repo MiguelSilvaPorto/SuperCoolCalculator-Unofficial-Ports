@@ -156,7 +156,7 @@ public final class GuiPocketWheel extends GuiScreen {
         return ToolsClientKeys.POCKET.getKeyCode();
     }
 
-    private static boolean keyStillDown() {
+    static boolean keyStillDown() {
         int code = keyCode();
         if (code > 0) {
             return Keyboard.isKeyDown(code);
