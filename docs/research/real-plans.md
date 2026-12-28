@@ -229,6 +229,14 @@ exploring the alternative Better Barrel/Piston recipes at C3's available machine
 only target above the 500 ms limit on the five seeds; all 4,999 other targets meet the
 median/p95/worst limits. It is listed here rather than special-cased.
 
+`CraftPlanner.runRecipe` now groups identical ingredient slots in one recipe run and supplies
+them together (`uses = times * count`), so a 3-lower -> 1-higher chain is linear in the chain
+length instead of expanding 3^depth times. `UpgradeChainSpeedTest` checks the same depth-4
+plan result (10 steps, 1 missing item, 609 missing logs) and a depth-8 timing assertion:
+before grouping the synthetic depth-8 chain took 354–455 ms after warm-up; after grouping it
+takes about 20 ms in the median. The real recording is not present on this machine, so the
+real `Storage upgrade x81` target has not been re-timed here.
+
 ## Random sample of thirty impossible targets
 
 A seeded random sample (seed `20261228`, sampled uniformly from the 2,895 impossible
@@ -345,7 +353,9 @@ for the cutting recipes. Fluid-only melting/soldering/sulfuric/glue/glowstone st
 small fixtures because the recording has no fluid-output column. Synthetic keys stand in for
 the registry items missing from `itens.tsv` (NAND Chip Array, CPU/Nano CPU wafers, the four
 lenses and the GaAs crystal small part). Cleanroom flags are not modelled by the planner;
-the cleanroom circuit-assembler/cutter recipes run on the same single-block tier.
+the cleanroom circuit-assembler/cutter recipes run on the same single-block tier. The GT
+reader and validation now accept `mSpecialValue` -100/-200/-300 instead of refusing those
+recipes; the real machine still checks the environment at runtime.
 
 All nine plans are possible, report no missing items or fluids, and pass `PlanChecker`:
 

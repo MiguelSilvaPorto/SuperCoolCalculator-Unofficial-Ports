@@ -2313,11 +2313,27 @@ public final class CraftPlanner {
             trial = supplied.state;
         }
         Contribution contribution = new Contribution();
+        List<IngredientGroup> groups = new ArrayList<IngredientGroup>();
         for (Ingredient ingredient : recipe.getIngredients()) {
             if (selfPerRun > 0L && ingredientIsOutput(ingredient, recipe)) {
                 continue;
             }
-            Outcome supplied = supplyIngredient(trial, ingredient, times, depth + 1);
+            IngredientGroup group = null;
+            for (IngredientGroup existing : groups) {
+                if (sameIngredient(existing.ingredient, ingredient)) {
+                    group = existing;
+                    break;
+                }
+            }
+            if (group == null) {
+                group = new IngredientGroup(ingredient);
+                groups.add(group);
+            }
+            group.count++;
+        }
+        for (IngredientGroup group : groups) {
+            long uses = Math.multiplyExact(times, (long) group.count);
+            Outcome supplied = supplyIngredient(trial, group.ingredient, uses, depth + 1);
             if (!supplied.isSuccess()) {
                 return supplied;
             }
@@ -2403,6 +2419,33 @@ public final class CraftPlanner {
 
     private PlanEnvironment.MachineTiming machineTiming(CraftRecipe recipe) {
         return environment.machineTiming(recipe.getMachineType(), recipe.getDurationTicks(), recipe.getEuPerTick());
+    }
+
+    private static boolean sameIngredient(Ingredient first, Ingredient second) {
+        if (first == second) {
+            return true;
+        }
+        List<ItemStack> left = first.accepted();
+        List<ItemStack> right = second.accepted();
+        if (left.size() != right.size()) {
+            return false;
+        }
+        for (int i = 0; i < left.size(); i++) {
+            if (!ToolLogic.sameStack(left.get(i), right.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static final class IngredientGroup {
+
+        final Ingredient ingredient;
+        int count;
+
+        IngredientGroup(Ingredient ingredient) {
+            this.ingredient = ingredient;
+        }
     }
 
     /** True when the recipe gives this very item, gives more of it than it takes, and has a machine. */
