@@ -27,7 +27,7 @@ class StandingOrdersTest {
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(40000);
 
-    private static Item registeredItem() {
+    static Item registeredItem() {
         Item item = new Item();
         int id = NEXT_ID.getAndIncrement();
         String name = "scc_standing_test:item" + id;
@@ -55,11 +55,11 @@ class StandingOrdersTest {
         }
     }
 
-    private static String entry(Item item) {
+    static String entry(Item item) {
         return "i:" + Item.itemRegistry.getNameForObject(item);
     }
 
-    private static String body(String input, String output, int mode, long threshold, int maxJobs) {
+    static String body(String input, String output, int mode, long threshold, int maxJobs) {
         return input + "\t" + output + "\t" + mode + "\t" + threshold + "\t" + maxJobs;
     }
 
