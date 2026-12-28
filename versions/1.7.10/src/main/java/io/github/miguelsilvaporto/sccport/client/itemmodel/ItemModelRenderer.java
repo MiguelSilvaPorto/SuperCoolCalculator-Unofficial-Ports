@@ -35,6 +35,8 @@ import io.github.miguelsilvaporto.sccport.itemmodel.FirstPersonUse;
 import io.github.miguelsilvaporto.sccport.itemmodel.ItemModelCatalog;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelBatch;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelNode;
+import io.github.miguelsilvaporto.sccport.tools.BrushDesigns;
+import io.github.miguelsilvaporto.sccport.tools.DesignBrushItem;
 
 @SideOnly(Side.CLIENT)
 public final class ItemModelRenderer implements IItemRenderer {
@@ -157,6 +159,10 @@ public final class ItemModelRenderer implements IItemRenderer {
         boolean inventory = context == ModelNode.CONTEXT_GUI;
         boolean frontGui = view.frontGui;
         int design = ItemModelClient.designColor(stack);
+        boolean brush = stack.getItem() instanceof DesignBrushItem;
+        if (brush) {
+            design = BrushDesigns.color(DesignBrushItem.design(stack));
+        }
         float designR = design < 0 ? 1.0F : (design >> 16 & 255) / 255.0F;
         float designG = design < 0 ? 1.0F : (design >> 8 & 255) / 255.0F;
         float designB = design < 0 ? 1.0F : (design & 255) / 255.0F;
@@ -186,7 +192,7 @@ public final class ItemModelRenderer implements IItemRenderer {
                 float r = shade;
                 float g = shade;
                 float b = shade;
-                if (batch.tintIndex == 1 && design >= 0) {
+                if ((batch.tintIndex == 1 || brush && batch.tintIndex == 0) && design >= 0) {
                     r *= designR;
                     g *= designG;
                     b *= designB;

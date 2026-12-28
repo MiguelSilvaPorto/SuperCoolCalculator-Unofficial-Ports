@@ -1,0 +1,61 @@
+# scc_tools English texts (items, blocks, windows, tooltips)
+item.stellar_pocket.name=Stellar Pocket
+item.portable_scanner.name=Portable Scanner
+item.design_brush.name=Design Brush
+tile.energizing_socket.name=Energizing Socket
+container.energizing_socket=Energizing Socket
+key.scc.pocket=Stellar Pocket (tap: put away, hold: pick)
+key.categories.scc=Super Cool Calculator
+
+scc.pocket.best=Best tool for %s: %s
+scc.pocket.empty=The pocket is empty - tap the key with a tool in your hand.
+scc.pocket.full=The Stellar Pocket is full.
+scc.pocket.hint.click=Click a tool or press 1-9 - the middle puts your tool away
+scc.pocket.hint.hold=Point at a tool and let go
+scc.pocket.invfull=No free inventory slot for the item in your hand.
+scc.pocket.nobetter=No better tool for %s in the pocket.
+scc.pocket.nofit=%s doesn't fit in the Stellar Pocket - only tools, weapons, gadgets and Stellar Gear.
+scc.pocket.none=You have no Stellar Pocket in your inventory.
+scc.pocket.open=Open pocket
+scc.pocket.putaway=Put away: %s
+scc.pocket.slot=Tools, weapons, gadgets and Stellar Gear only
+scc.pocket.tip.key=%s: tap to put the tool in your hand away (looking at a block: the best tool for it), hold to pick one
+scc.pocket.tip.more=... and %s more
+scc.pocket.tip.slots=%s / %s tools
+scc.pocket.tip.upgrade=More slots: Star Anvil with Star Shard + Stellar Steel Ingot (9 → 18 → 27)
+scc.pocket.anvil.title=Stellar Pocket (%s / %s tools)
+scc.pocket.anvil.ready=Ready: %s
+scc.pocket.anvil.need_template=Put Star Shard or Stellar Steel Ingot in the lower slot.
+scc.pocket.anvil.need_ingot=Put a Stellar Steel Ingot in your inventory.
+scc.pocket.anvil.need_shard=Put a Star Shard in your inventory.
+scc.pocket.anvil.max=Highest pocket size reached
+scc.pocket.anvil.waiting=Ready for %s slots
+
+scc.brush.standard=Standard
+scc.brush.gear_same=Already painted: %s
+scc.brush.painted_gear=%s painted: %s
+scc.brush.tip.design=Design: %s
+scc.brush.tip.choose=Right-click the air to choose a design
+scc.brush.tip.gear=Stellar Gear in the off hand (Backhand): right-click the air to paint it, or right-click the air to open the design window and paint carried gear.
+scc.brush.gui.standard=Standard gives gear back its own colour.
+scc.brush.gui.design=The brush keeps this design.
+scc.brush.gui.hint=Click Stellar Gear below to paint it with the brush.
+scc.brush.gui.no_gear=You carry no Stellar Gear that could be painted.
+
+scc.tip.portable_scanner=Right-click any block with an inventory or tank to see what is inside - sorted and searchable, like a terminal for just that block. Read only.
+scc.msg.scanner.nothing=This block has no inventory or tank to scan
+scc.gui.scanner.empty=Empty
+scc.gui.scanner.summary=%s kinds, %s items
+
+scc.tip.energizing_socket=Put an RF receiver above and RF-capable items inside (up to 8). Each item stores energy and sets the transfer rate (capacity / 1000 per tick). Without items, no charge. Power from an SCC network or a CoFH RF input.
+scc.socket.full=All 8 rod slots are taken.
+scc.gui.socket.buffer=Buffer: %s / %s FE
+scc.gui.socket.rate=%s FE/t to the receiver
+scc.gui.socket.rods=Rods: %s / %s
+scc.gui.socket.state.0=No rods - insert RF-capable items to charge.
+scc.gui.socket.state.1=No CoFH RF receiver on top.
+scc.gui.socket.state.2=Ready - waiting for room in the receiver.
+scc.gui.socket.state.3=No power - connect an SCC cable or a CoFH RF cable.
+scc.gui.socket.state.4=Rods warming up (1 second).
+scc.gui.socket.state.5=Charging the receiver.
+scc.gui.socket.title=Energizing Socket
