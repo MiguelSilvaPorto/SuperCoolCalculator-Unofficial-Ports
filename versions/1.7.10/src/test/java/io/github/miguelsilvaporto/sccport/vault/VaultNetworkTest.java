@@ -225,7 +225,10 @@ class VaultNetworkTest {
 
         long moved = VaultDrain.drainItems(null, vault, view, ref);
         assertEquals(0L, moved, "the window may not drain into a half-read network");
-        assertEquals(7L, vault.itemStore().countOf(key));
+        assertEquals(
+            7L,
+            vault.itemStore()
+                .countOf(key));
         int stored = 0;
         for (TestChest chest : chests) {
             stored += chest.totalItems();

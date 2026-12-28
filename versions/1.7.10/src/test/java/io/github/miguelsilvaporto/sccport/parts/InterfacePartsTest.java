@@ -295,12 +295,7 @@ class InterfacePartsTest {
         List<TestChest> chests = new ArrayList<TestChest>();
         for (int i = 0; i < 256; i++) {
             world.put(i, 0, 0, new io.github.miguelsilvaporto.sccport.block.TileEntityCable(true), true);
-            world.put(
-                i,
-                0,
-                1,
-                new TileEntityStorageConnector(3),
-                true);
+            world.put(i, 0, 1, new TileEntityStorageConnector(3), true);
             TestChest chest = new TestChest(27);
             chests.add(chest);
             world.put(i, 0, 2, chest, false);

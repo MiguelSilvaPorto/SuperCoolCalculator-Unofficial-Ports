@@ -115,7 +115,10 @@ class ThirdVersionConsumerTest {
         assertTrue(job.begin(host), "the order must wait for the whole reading, then take its 576 logs");
         assertFalse(view.isDiscovering(), "the bounded wait finished the whole 128-chest reading");
         assertEquals(1280 - 576, countInChests(fixture, fixture.log));
-        assertEquals(576L, job.stock().count(logKey));
+        assertEquals(
+            576L,
+            job.stock()
+                .count(logKey));
     }
 
     @Test

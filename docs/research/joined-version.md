@@ -653,3 +653,116 @@ two in `SpreadChestConsumerTest`, three in `SpreadChestCraftingTest`, two in
 - Source test methods: 2295. XML testcases/suites: PENDING.
 - Not checked: no real game, dedicated server, GUI, renderer, network packet or gameplay
   interaction was run by hand; only compilation, static checks and the JVM test suite were run.
+
+## 16. Notices, first discovery and bounded refresh (`agent/omp/craft-speed`, `e48b4e4f`)
+
+Merged the exact commit `e48b4e4f` as `2ee25b11` on top of `17caa610`. Conflicts were in
+`NetworkView` and `ContainerTerminal`; `StockLog` auto-merged with an undefined `changed` variable
+and was repaired when resolving.
+
+- `NetworkView` keeps the third version's raw slot read state (`SlotState` apart from
+  `slotOffered`/`slotShown`, the kind-to-slots index, `reconcileWith`, `applyVisibility`,
+  `syncVisibility`, store order and hidden drawer/vault slot handling) and adds the branch's
+  `SlotRead`, notices, incremental first discovery, bounded demand/idle rounds, `keepFresh`,
+  `readMissing`, `extractFresh` and the `NetworkView.extract` retry after a moved live slot.
+  `extract` retries once after reconciliation/mismatch; `readSlot` calls `InventoryBulkStorage`
+  once per slot through the new `SnapshotRead` (raw stack plus offered flag), so empty and hidden
+  slots still cost one raw read like the branch's performance bounds expect, while hidden content
+  is retained for later show/filter changes.
+- `InventoryBulkStorage.readForSnapshot` now returns `SnapshotRead` (raw stack and offered flag)
+  in one read; `releaseCountOnce` stays. `NetworkView` checks keyed storage versions in `list()`
+  and `count()` so direct vault mutations are seen without a server tick (the `fda29af1` 50,000
+  kind test), and `discoveryStep` resets the slot time budget after a keyed source so a large
+  vault read does not leave a small chest unread in the same first turn.
+- `ContainerTerminal` keeps `fda29af1`: `clickTouched` is captured and cleared around `log.look`,
+  combined with the branch's discovery/reading state and `TerminalReadingMessage` heartbeats.
+  `StockLog.look` defines `changed`, lets only `touched && changed` skip the pause, returns early
+  without reading when nothing changed, and leaves the pause behaviour of other windows intact.
+- `OrderServer`, `RequesterOrders`, `CraftExecutor`, `TerminalClicks`, `CraftingGridLogic`,
+  `ShiftCraftSession`, `MonitorServer`, `MonitorActions`, `StockLog` and the other branch callers
+  keep the bounded wait and same-tick click rules.
+
+Test method names: third version before the merge `2295`, branch `2251`, result after the merge
+and the new consumer tests `2348` (source `@Test`/`@ParameterizedTest` methods). No method from
+the third-version side is missing. Two branch-side names are absent because the third version had
+already replaced them before this merge: `VaultContentCleanerTest.theFileOfAPlacedItemGoesAfterThirtyDaysAndComesBackWhenAskedFor`
+(the cleaner contract now keeps copied files listed) and `VaultPickBlockTest.pickBlockKeepsTheStore`
+(creative pick-block is settings-only). The branch added 48 new methods; every one is present.
+Focused tests after the merge: storage notice/discovery/bounded-refresh tests
+(`NoticeNetworkTest`, `SilentStorageScheduleTest`, `NetworkDiscoveryTest`, `BoundedRefreshTest`,
+`NoticeEdgeTest`, `NetworkWayOnTest`, `MonitorWayOnTest`, `NetworkNoticePerformanceTest`,
+`SpreadChestFastPathTest`, `SpreadChestTerminalRefreshTest`, `NetworkVisibilityChangeTest`,
+`SpreadChestConsumerTest`), terminal tests (`TerminalMessageTest`, `TerminalReadingClientTest`,
+`CraftingClickTickTest`, `TerminalPauseTest`, `TerminalFeedTest`) and the new tests below.
+
+## 17. Third-version consumers use the same freshness rules (`2c764b31`)
+
+Only the third version has these consumers; they now call `keepFresh` and wait with a bound
+before deciding on stock, so a half-read first discovery or an unfinished refresh pass before an
+order starts does not trigger an action:
+
+- Logic Calculator: `TileEntityLogicCalculator.evaluate` calls `view.keepFresh(this)` and returns
+  while `view.isDiscovering() && !view.readMissing()`; `applyPlanOutcome` parks order outcomes
+  until discovery/refresh is ready (bounded by `readMissing`'s turn limit) and `LogicOrders.submit`
+  checks the same before snapshotting. Test:
+  `LogicTileTest.halfDiscoveredStockDoesNotTriggerSurplusUntilTheReadingFinishes`.
+- Multiblock/processing orders: `ProcessingOrderJob` calls `keepFresh` and bounded
+  `readMissing` in `begin`, `tick` and `ensureFromNetwork`; `TileEntityProcessingCalculator`'s
+  `NetworkStore` uses `readyView()` so an unfinished first reading returns empty/pending instead
+  of half stock; `OrderServer` parks machine orders while the network is refreshing before
+  `ProcessingOrders.start`. Test:
+  `ThirdVersionConsumerTest.aProcessingOrderWaitsForTheFirstReadingBeforeTakingItsItems`.
+- Tools that pull into the network: `GearNetworkDrops` waits for a complete first reading before
+  inserting drops (remaining drops stay for the player); `SkyHarvesterWorldImpl`/`QuarryWorldImpl`
+  insert/extract paths wait and keep items in their own buffer; `TileEntityConstructor`,
+  `TileEntityDestructor` and `TileEntityItemCollector` wait on discovery. Test:
+  `ThirdVersionConsumerTest.gearNetworkDropsWaitForTheFirstReadingBeforePuttingIntoTheNetwork`.
+- Wrench and `PlayerItems`/interface paths: `InterfaceNetwork` (`insert`, `emptyInto`,
+  `giveBackOne`) and `TileEntityInterface` (`updateEntity`, `flushReturns`, `insertIntoNetwork`,
+  `dropContents`) wait on discovery; when not ready the interface keeps items for the next tick or
+  returns them through `WrenchDrops`/`PlayerItems` instead of writing into a half-read network;
+  `MonitorActions` uses `NetworkView.extractFresh`/`keepFresh` and keeps overflow in
+  `PlayerItems`. Test:
+  `InterfacePartsTest.interfacePutsNothingIntoANetworkThatIsStillBeingRead`.
+- Vault windows: `VaultDrain` calls `keepFresh` and bounded `readMissing` for item/fluid/energy
+  drains; if the network is not ready the vault keeps everything and the player sees the existing
+  `scc.craft.msg.network_reading` message. Test:
+  `VaultNetworkTest.vaultWindowDrainWaitsForTheFirstReadingBeforeMovingAnything`.
+- `NetworkView.extractFresh` is shared by `TerminalClicks` and `MonitorActions`; `TileEntityConstructor`,
+  `TileEntityDestructor`, `TileEntityItemCollector`, `TileEntityInterface` and the sky paths keep
+  `keepFresh` active while working. The Gravity Lift's energy draw (`GravityPower`/`SkyPower`)
+  only reads controller and energy-vault sites, which the scanner already has before the first
+  reading; it has no item or fluid stock snapshot to wait for.
+
+The five new tests above were first run against the code before these repairs and all five failed
+(the logic surplus acted on partial stock, the processing order refused to begin, gear drops went
+into the half-read network, the interface inserted its buffer into a half-read network, and the
+vault window drained into a half-read network). After the repairs they and the focused storage,
+terminal, logic, parts, vault, gear, sky, order and processing classes passed.
+
+## Final verification and open items (task 123)
+
+- Random tests run together once with `./gradlew --no-daemon cleanTest test --console=plain --tests ...`
+  in `versions/1.7.10`: `SpreadChestConservationTest`, `MixedStorageConservationTest`,
+  `VaultFileRandomTest`, `VaultSecondRandomTest`, `OrderSafetyRandomTest`,
+  `MultiblockEngineTest.thousandRandomMultiblockSequencesConserveEveryItemAndFluid` and
+  `MultiblockFaultTest.thousandRandomFaultSequencesKeepEveryItemAndDrop`: 7 tests in 7 suites,
+  0 failures, 0 errors, 0 skipped, BUILD SUCCESSFUL in 14m 20s (XML times: `VaultSecondRandomTest`
+  562.3 s, `VaultFileRandomTest` 141.7 s, `MultiblockFaultTest` 70.0 s, `OrderSafetyRandomTest`
+  16.7 s, `MixedStorageConservationTest` 15.9 s, `MultiblockEngineTest` 3.5 s,
+  `SpreadChestConservationTest` 1.1 s).
+- Final full build: `./gradlew spotlessApply build --console=plain` in `versions/1.7.10`
+  BUILD SUCCESSFUL in 16m 11s; 2358 tests in 455 suites, 0 failures, 0 errors, 0 skipped.
+  The first full build ran 2358 tests in 455 suites and failed only the timing guard
+  `NetworkNoticePerformanceTest.discoveryAt128512And2000ChestsStaysWithinASmallTickShare`
+  (2000-chest discovery tick above its 5 ms guard under concurrent load); it passed alone with
+  `./gradlew test --tests ...` afterwards, and the second full build passed without changing the
+  test.
+- Source test methods: 2348. XML testcases/suites: 2358 testcases in 455 suites (0 failures,
+  0 errors, 0 skipped).
+- `python scripts/agents.py check`: `only own or free files changed` (exit 0).
+- `python scripts/agents.py conflicts`: `main: no conflict`; overlaps reported with still-open
+  branches `planner-search`, `real-plans` and `facades-security` (the `check` command listed only
+  own or free files changed); left for the reviewer/finish step.
+- Not checked: no real game, dedicated server, GUI, renderer, network packet or gameplay
+  interaction was run by hand; only compilation, static checks and the JVM test suite were run.
