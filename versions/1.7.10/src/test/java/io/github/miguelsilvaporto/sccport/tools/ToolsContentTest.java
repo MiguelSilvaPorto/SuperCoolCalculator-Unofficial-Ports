@@ -57,17 +57,47 @@ class ToolsContentTest {
         String iron = "minecraft:iron_ingot";
         String steel = "test:steel";
         assertEquals(
-            leather + " " + steel + " " + leather + "/" + leather + " test:shard " + leather + "/" + leather + " "
-                + leather + " " + leather + "/",
+            leather + " "
+                + steel
+                + " "
+                + leather
+                + "/"
+                + leather
+                + " test:shard "
+                + leather
+                + "/"
+                + leather
+                + " "
+                + leather
+                + " "
+                + leather
+                + "/",
             grid(recipes.get(0)));
         assertEquals(
-            "- minecraft:glass_pane -/" + iron + " minecraft:comparator " + iron + "/" + iron + " minecraft:redstone "
-                + iron + "/",
+            "- minecraft:glass_pane -/" + iron
+                + " minecraft:comparator "
+                + iron
+                + "/"
+                + iron
+                + " minecraft:redstone "
+                + iron
+                + "/",
             grid(recipes.get(1)));
         assertEquals("- - minecraft:wool/- ore:nuggetIron -/minecraft:stick - -/", grid(recipes.get(2)));
         assertEquals(
-            steel + " minecraft:redstone_block " + steel + "/" + iron + " scc_tools_test:cable " + iron + "/" + iron
-                + " " + iron + " " + iron + "/",
+            steel + " minecraft:redstone_block "
+                + steel
+                + "/"
+                + iron
+                + " scc_tools_test:cable "
+                + iron
+                + "/"
+                + iron
+                + " "
+                + iron
+                + " "
+                + iron
+                + "/",
             grid(recipes.get(3)));
     }
 

@@ -517,8 +517,8 @@ a server without Backhand/CoFH if possible:
    (refused). Right-click with the pocket in the hand: the window has to stay open. Throw a filled pocket
    into lava (it floats, unharmed) and onto a cactus (the content falls out). Move pocket between slots/offhand; window closes when pocket removed. Log out while
    open, rejoin: contents remain, count unchanged. Die with items: no duplicates.
-3. **Pocket wheel**: with a pickaxe in hand press G; release quickly over a tool → swaps; hold G
-   until sticky then click tool/1-9; put away a fitting hand; point at stone and tap G → best
+3. **Pocket wheel**: with a pickaxe in hand hold G, point at a tool, let go → swaps; with an
+   empty hand tap G in the air → the wheel stays, then click a tool or press 1-9; put away a fitting hand; point at stone and tap G → best
    pickaxe chosen; point at air with hand fitting and tap → put away; no pocket → message; empty
    pocket → empty message. Scroll pages when >9 tools. Verify page indicator and open button opens
    the window. Test with 20+ tools and with full inventory. If Backhand installed, test offhand.
