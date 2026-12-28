@@ -321,6 +321,14 @@ class GauntletTest {
         assertFalse(Gauntlet.lift(other, second, cow));
         assertEquals(250000, StellarGear.energy(second));
         assertFalse(GravityGrenadeEntity.pulls(cow));
+        ItemStack lasso = GravityTestWorld.full(GravityTestWorld.LASSO);
+        other.hold(lasso);
+        other.inventory.mainInventory[5] = new ItemStack(GravityTestWorld.BUBBLE, 1);
+        assertFalse(StarLassoItem.tryCatch(other, lasso, cow), "a lasso cannot take a cow a gauntlet holds");
+        assertFalse(cow.isDead);
+        assertEquals(250000, StellarGear.energy(lasso));
+        assertTrue(Gauntlet.heldByAnyone(cow));
+        other.hold(second);
         Gauntlet.release(player, 0.0D, 0.0D, 0.0D);
         assertTrue(GravityGrenadeEntity.pulls(cow));
         assertTrue(Gauntlet.lift(other, second, cow));

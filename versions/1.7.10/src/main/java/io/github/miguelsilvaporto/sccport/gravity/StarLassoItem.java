@@ -36,6 +36,9 @@ public class StarLassoItem extends GadgetItem {
         if (!(entity instanceof EntityLiving) || Gadgets.isArmourStand(entity) || !entity.isEntityAlive()) {
             return "scc.lasso.no.kind";
         }
+        if (Gauntlet.heldByAnyone(entity)) {
+            return "scc.lasso.no.owned";
+        }
         EntityLivingBase living = (EntityLivingBase) entity;
         if (Gadgets.isBoss(living)) {
             return "scc.lasso.no.boss";
