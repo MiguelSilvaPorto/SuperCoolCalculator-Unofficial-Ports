@@ -35,6 +35,7 @@ import gregtech.test.FakeMultiTile.FakeRecipeMap;
 import gregtech.test.FakeMultiTile.FakeSteamMeta;
 import gregtech.test.TestMultiTarget;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
  * Faults in the middle of the work of a multiblock. The fakes behave as GregTech does: a broken
@@ -95,6 +96,9 @@ class MultiblockFaultTest {
         FakeBus output;
         FakeHatch inputHatch;
         FakeHatch outputHatch;
+        FakeMultiTile secondController;
+        int facedBus = -1;
+        boolean facedBusRemoved;
         int working;
 
         Plant() {
@@ -109,6 +113,7 @@ class MultiblockFaultTest {
         }
 
         private void placeAll() {
+            facedBusRemoved = false;
             world.put(0, 64, 0, Blocks.stone, controller);
             controller.meta.tile = controller;
             for (int i = 0; i < inputs.size(); i++) {
@@ -212,7 +217,52 @@ class MultiblockFaultTest {
             if (!world.blockExists(0, 64, 0) || world.getTileEntity(0, 64, 0) == null) {
                 return Collections.emptyList();
             }
+            if (facedBus >= 0) {
+                FakeBus bus = inputs.get(facedBus);
+                if (bus.tile instanceof TileEntity) {
+                    TileEntity tile = (TileEntity) bus.tile;
+                    if (world.blockExists(tile.xCoord, tile.yCoord, tile.zCoord)
+                        && world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile
+                        && !tile.isInvalid()) {
+                        return Collections.<MachineTarget>singletonList(
+                            TestMultiTarget.wrapPart((FakePartTile) bus.tile, "plant", TYPE, controller.map));
+                    }
+                }
+                return Collections.emptyList();
+            }
             return Collections.<MachineTarget>singletonList(TestMultiTarget.wrap(controller, "plant"));
+        }
+
+        void removeFacedBus() {
+            if (facedBus >= 0) {
+                world.remove(inputX[facedBus], 64, 0);
+                facedBusRemoved = true;
+            }
+        }
+
+        void clearSecondControllers() {
+            if (secondController != null) {
+                for (FakeBus bus : inputs) {
+                    for (int i = bus.watchers.size() - 1; i >= 0; i--) {
+                        if (bus.watchers.get(i) == secondController.meta) {
+                            bus.watchers.remove(i);
+                        }
+                    }
+                }
+                secondController = null;
+            }
+        }
+
+        void shareInputBus(int index) {
+            clearSecondControllers();
+            FakeMultiTile other = new FakeMultiTile();
+            world.put(9, 64, 0, Blocks.stone, other);
+            other.meta.tile = other;
+            other.meta.mEnergyHatches.add(new Object());
+            other.meta.mInputBusses.add(inputs.get(index));
+            other.meta.mOutputBusses.add(new FakeBus(2));
+            inputs.get(index).watchers.add(other.meta);
+            secondController = other;
         }
 
         /** One step of the machine itself: take one recipe, later put out its results. */
@@ -229,15 +279,26 @@ class MultiblockFaultTest {
                 meta.mMaxProgresstime = 0;
                 return;
             }
+            FakeBus withIngot = null;
+            boolean hasTool = false;
             for (FakeBus bus : inputs) {
-                if (countIn(bus, ingot) > 0 && countIn(bus, tool) > 0 && amount(inputHatch) >= 500) {
-                    takeOne(bus, ingot);
-                    inputHatch.setTankFluid(water, inputHatch.fluid.amount - 500);
-                    working = 1;
-                    meta.mProgresstime = 1;
-                    meta.mMaxProgresstime = 20;
-                    return;
+                if (bus.tile != null && !LiveTiles.current(bus.tile)) {
+                    continue;
                 }
+                if (withIngot == null && countIn(bus, ingot) > 0) {
+                    withIngot = bus;
+                }
+                if (countIn(bus, tool) > 0) {
+                    hasTool = true;
+                }
+            }
+            if (withIngot != null && hasTool && amount(inputHatch) >= 500) {
+                takeOne(withIngot, ingot);
+                inputHatch.setTankFluid(water, inputHatch.fluid.amount - 500);
+                working = 1;
+                meta.mProgresstime = 1;
+                meta.mMaxProgresstime = 20;
+                return;
             }
         }
 
@@ -346,6 +407,47 @@ class MultiblockFaultTest {
     }
 
     @Test
+    void ghostCircuitIsRestoredOnTheReloadedBusNotTheOldOne() {
+        Plant plant = new Plant();
+        Item circuit = item("programmed_circuit");
+        FakeBus bus = plant.inputs.get(0);
+        bus.setInventorySlotContents(bus.getCircuitSlot(), stack(circuit, 0, 7));
+        TaughtRecipe ghost = new TaughtRecipe(
+            "fault-ghost",
+            TYPE,
+            key(plate),
+            1,
+            Arrays.asList(new RecipeIngredient(key(ingot), 1, false), RecipeIngredient.tool(key(tool))),
+            Collections.singletonList(new RecipeFluid(fkey(water), 500)),
+            null,
+            Collections.singletonList(new RecipeFluid(fkey(steam), 500)),
+            false,
+            key(circuit, 2),
+            null,
+            -1,
+            -1);
+        stock(1);
+        ProcessingEngine engine = engine();
+        assertTrue(engine.start(ghost, 1));
+        engine.tick(plant.offered());
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status(), engine.message());
+        assertEquals(key(circuit, 2), ItemKey.of(bus.getStackInSlot(bus.getCircuitSlot())));
+        FakeBus old = bus;
+        FakeBus fresh = plant.copy(old);
+        plant.inputs.set(0, fresh);
+        fresh.tile = plant.part(plant.inputX[0], fresh);
+        assertTrue(engine.cancel());
+        for (int i = 0; i < 5; i++) {
+            engine.tick(plant.offered());
+        }
+        assertTrue(engine.isFinished(), engine.status() + " " + engine.message());
+        ItemStack restored = fresh.getStackInSlot(fresh.getCircuitSlot());
+        assertNotNull(restored, "the player's previous ghost selection is restored on the live bus");
+        assertEquals(key(circuit, 7), ItemKey.of(restored));
+        assertEquals(0, restored.stackSize);
+    }
+
+    @Test
     void reloadOfOneBusAloneNeverFillsOrEmptiesTheOldBus() {
         Plant plant = new Plant();
         ProcessingEngine engine = loadedRound(plant, 1);
@@ -411,6 +513,50 @@ class MultiblockFaultTest {
             restarted.tick(plant.offered());
         }
         assertAllReturned(plant, restarted, 1);
+    }
+
+    @Test
+    void restoredCancelWithoutAControllerReturnsItemsFromTheLedgerCoordinates() {
+        Plant plant = new Plant();
+        ProcessingEngine engine = loadedRound(plant, 1);
+        NBTTagCompound saved = engine.writeToNBT();
+        plant.collapse();
+        plant.world.remove(0, 64, 0);
+        // The calculator faces the first bus; its controller is gone, so the offered target
+        // is an orphan with no machine type.
+        FakePartTile front = (FakePartTile) plant.inputs.get(0).tile;
+        TestMultiTarget orphan = TestMultiTarget.wrapPart(front, "plant", null, null);
+        assertNull(orphan.structure());
+        ProcessingEngine restarted = engine();
+        restarted.readFromNBT(saved);
+        assertTrue(restarted.cancel());
+        for (int i = 0; i < 5 && restarted.isActive(); i++) {
+            restarted.tick(Collections.<MachineTarget>singletonList(orphan));
+        }
+        assertAllReturned(plant, restarted, 1);
+    }
+
+    @Test
+    void restoredOrderWithoutAControllerFinishesAndReturnsItems() {
+        Plant plant = new Plant();
+        ProcessingEngine engine = loadedRound(plant, 1);
+        NBTTagCompound saved = engine.writeToNBT();
+        plant.collapse();
+        plant.world.remove(0, 64, 0);
+        FakePartTile front = (FakePartTile) plant.inputs.get(0).tile;
+        TestMultiTarget orphan = TestMultiTarget.wrapPart(front, "plant", null, null);
+        ProcessingEngine restarted = engine();
+        restarted.readFromNBT(saved);
+        for (int i = 0; i < 5 && restarted.isActive(); i++) {
+            restarted.tick(Collections.<MachineTarget>singletonList(orphan));
+        }
+        assertTrue(restarted.isFinished(), restarted.status() + " " + restarted.message());
+        assertEquals(ProcessingEngine.Status.FAILED_MACHINE_GONE, restarted.status());
+        assertEquals(1, store.count(key(ingot)));
+        assertEquals(1, store.count(key(tool)));
+        assertEquals(500L, fluids.getAmount(fkey(water)));
+        assertEquals(0, plant.items());
+        assertEquals(0, plant.fluidAmount());
     }
 
     @Test
@@ -493,6 +639,31 @@ class MultiblockFaultTest {
     }
 
     @Test
+    void aRemovedControllerKeepsTheLedgerUntilTheBusChunkLoads() {
+        Plant plant = new Plant();
+        ProcessingEngine engine = loadedRound(plant, 1);
+        plant.collapse();
+        plant.loaded(false, plant.inputX[0]);
+        plant.world.remove(0, 64, 0);
+        engine.tick(plant.offered());
+        assertTrue(engine.isActive(), engine.status() + " " + engine.message());
+        assertEquals(0, store.count(key(ingot)));
+        assertEquals(0, store.count(key(tool)));
+
+        plant.loaded(true, plant.inputX[0]);
+        for (int i = 0; i < 5 && engine.isActive(); i++) {
+            engine.tick(plant.offered());
+        }
+        assertTrue(engine.isFinished(), engine.status() + " " + engine.message());
+        assertEquals(ProcessingEngine.Status.FAILED_MACHINE_GONE, engine.status());
+        assertEquals(1, store.count(key(ingot)));
+        assertEquals(1, store.count(key(tool)));
+        assertEquals(500L, fluids.getAmount(fkey(water)));
+        assertEquals(0, plant.items());
+        assertEquals(0, plant.fluidAmount());
+    }
+
+    @Test
     void aBrokenControllerLeavesNothingBehindInTheBuses() {
         Plant plant = new Plant();
         ProcessingEngine engine = loadedRound(plant, 1);
@@ -511,6 +682,27 @@ class MultiblockFaultTest {
         assertEquals(1, store.count(key(ingot)) + countIn(plant.inputs.get(0), ingot));
         assertEquals(1, store.count(key(ingot)));
         assertEquals(500L, fluids.getAmount(fkey(water)));
+    }
+
+    @Test
+    void removingTheFacedBusStillLetsCancelReturnTheOtherParts() {
+        Plant plant = new Plant();
+        stock(1);
+        ProcessingEngine engine = engine();
+        assertTrue(engine.start(recipe(), 1));
+        // The calculator faces the second bus, which holds nothing; the items are in the
+        // first bus and the input hatch.
+        TestMultiTarget byBus = TestMultiTarget
+            .wrapPart((FakePartTile) plant.inputs.get(1).tile, "by-bus", TYPE, plant.controller.map);
+        engine.tick(Collections.<MachineTarget>singletonList(byBus));
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status(), engine.message());
+        assertEquals(1, countIn(plant.inputs.get(0), ingot));
+        assertTrue(engine.cancel());
+        plant.world.remove(plant.inputX[1], 64, 0);
+        for (int i = 0; i < 5; i++) {
+            engine.tick(Collections.<MachineTarget>emptyList());
+        }
+        assertAllReturned(plant, engine, 1);
     }
 
     @Test
@@ -693,6 +885,44 @@ class MultiblockFaultTest {
     }
 
     @Test
+    void circuitInTheControllerSlotMustMatchTheRecipeCircuit() {
+        Plant plant = new Plant();
+        Item circuit = item("programmed_circuit");
+        plant.controller.meta.setInventorySlotContents(1, stack(circuit, 1, 7));
+        TaughtRecipe ghost = new TaughtRecipe(
+            "fault-controller-circuit",
+            TYPE,
+            key(plate),
+            1,
+            Arrays.asList(new RecipeIngredient(key(ingot), 1, false), RecipeIngredient.tool(key(tool))),
+            Collections.singletonList(new RecipeFluid(fkey(water), 500)),
+            null,
+            Collections.singletonList(new RecipeFluid(fkey(steam), 500)),
+            false,
+            key(circuit, 2),
+            null,
+            -1,
+            -1);
+        TestMultiTarget target = TestMultiTarget.wrap(plant.controller, "plant");
+        String refusal = target.refusal(ghost);
+        assertNotNull(refusal);
+        assertTrue(refusal.contains("controller_circuit") || refusal.contains("other_circuit"), refusal);
+
+        stock(1);
+        ProcessingEngine engine = engine();
+        assertTrue(engine.start(ghost, 1));
+        engine.tick(plant.offered());
+        assertEquals(ProcessingEngine.Status.FAILED_IMPOSSIBLE, engine.status(), engine.message());
+        assertEquals(key(circuit, 7), ItemKey.of(plant.controller.meta.getStackInSlot(1)));
+        assertEquals(1, store.count(key(ingot)));
+        assertEquals(0, countIn(plant.inputs.get(0), ingot));
+        assertEquals(0, countIn(plant.inputs.get(0), tool));
+
+        plant.controller.meta.setInventorySlotContents(1, stack(circuit, 1, 2));
+        assertNull(target.refusal(ghost));
+    }
+
+    @Test
     void anotherCircuitInAnotherBusIsRefusedWithoutInputSeparation() {
         Plant plant = new Plant();
         FakeBus other = plant.inputs.get(1);
@@ -831,6 +1061,8 @@ class MultiblockFaultTest {
         int reloads = 0;
         int cancelled = 0;
         int done = 0;
+        int failed = 0;
+        Item circuit = item("programmed_circuit");
         for (int round = 0; round < 1000; round++) {
             MultiblockStructure.clearCache();
             ProcessingTestSupport.TestStore items = new ProcessingTestSupport.TestStore();
@@ -852,9 +1084,10 @@ class MultiblockFaultTest {
             // An order that finds a broken machine before anything moved is refused, not paused.
             engine.tick(plant.offered());
             boolean cancel = false;
+            boolean anyBusRemoved = false;
             StringBuilder history = new StringBuilder();
             for (int step = 0; step < 40; step++) {
-                int action = random.nextInt(14);
+                int action = random.nextInt(18);
                 history.append(action)
                     .append(' ');
                 if (action == 0) {
@@ -871,17 +1104,55 @@ class MultiblockFaultTest {
                 } else if (action == 5) {
                     plant.loaded(true, -1, 0, 2, 3, 4, 5);
                 } else if (action == 6) {
-                    NBTTagCompound saved = engine.writeToNBT();
-                    engine = new ProcessingEngine(items);
-                    engine.setFluidStore(tanks);
-                    engine.readFromNBT(saved);
                     plant.reload();
                 } else if (action == 7 && step > 5 && random.nextInt(3) == 0) {
                     cancel |= engine.cancel();
                 } else if (action < 11) {
                     plant.work();
+                } else if (action == 14) {
+                    if (plant.facedBus < 0) {
+                        plant.facedBus = random.nextInt(2);
+                    } else if (!plant.facedBusRemoved) {
+                        plant.removeFacedBus();
+                        anyBusRemoved = true;
+                    }
+                } else if (action == 15) {
+                    plant.shareInputBus(random.nextInt(2));
+                } else if (action == 16) {
+                    plant.controller.meta.setInventorySlotContents(1, stack(circuit, 1, 7));
+                } else if (action == 17) {
+                    int target = random.nextInt(2);
+                    FakeBus dest = plant.inputs.get(target);
+                    for (int slot = 0; slot < dest.getCircuitSlot(); slot++) {
+                        if (dest.getStackInSlot(slot) == null) {
+                            ItemStack moved = items.extract(key(tool), 1, false);
+                            if (moved != null) {
+                                dest.setInventorySlotContents(slot, moved);
+                            } else {
+                                FakeBus source = plant.inputs.get(1 - target);
+                                for (int sourceSlot = 0; sourceSlot < source.getCircuitSlot(); sourceSlot++) {
+                                    ItemStack stack = source.getStackInSlot(sourceSlot);
+                                    if (stack != null && key(tool).matches(stack)) {
+                                        ItemStack one = stack.copy();
+                                        one.stackSize = 1;
+                                        source.setInventorySlotContents(
+                                            sourceSlot,
+                                            stack.stackSize == 1 ? null : stack(tool, stack.stackSize - 1));
+                                        dest.setInventorySlotContents(slot, one);
+                                        break;
+                                    }
+                                }
+                            }
+                            break;
+                        }
+                    }
                 }
                 engine.tick(plant.offered());
+                // Server restart after every step: the saved order must resume on its own.
+                NBTTagCompound saved = engine.writeToNBT();
+                engine = new ProcessingEngine(items);
+                engine.setFluidStore(tanks);
+                engine.readFromNBT(saved);
                 String where = "round " + round + " step " + step + ": " + history + engine.status();
                 long pending = 0L;
                 for (Long value : engine.pendingItems()
@@ -900,23 +1171,37 @@ class MultiblockFaultTest {
             if (!plant.controller.meta.mMachine) {
                 plant.form(false);
             }
+            if (plant.facedBusRemoved) {
+                plant.reload();
+            }
+            plant.clearSecondControllers();
+            // The player clears the foreign circuit before the last runs.
+            plant.controller.meta.setInventorySlotContents(1, null);
             for (int i = 0; i < 80 && engine.isActive(); i++) {
                 plant.work();
                 engine.tick(plant.offered());
             }
             assertTrue(engine.isFinished(), "round " + round + ": " + history + engine.status() + engine.message());
-            if (cancel) {
-                cancelled++;
-                assertEquals(
-                    0,
-                    countIn(plant.inputs.get(0), ingot) + countIn(plant.inputs.get(1), ingot),
-                    history.toString());
-            } else {
+            if (engine.status() == ProcessingEngine.Status.DONE) {
                 done++;
-                assertEquals(ProcessingEngine.Status.DONE, engine.status(), history + engine.message());
                 assertEquals(runs, items.count(key(plate)), history.toString());
+            } else if (engine.status() == ProcessingEngine.Status.CANCELLED) {
+                cancelled++;
+                if (!anyBusRemoved) {
+                    assertEquals(
+                        0,
+                        countIn(plant.inputs.get(0), ingot) + countIn(plant.inputs.get(1), ingot),
+                        history.toString());
+                }
+            } else {
+                failed++;
+                assertTrue(
+                    ProcessingEngine.isFailure(engine.status()),
+                    "round " + round + ": " + history + engine.status() + engine.message());
             }
         }
-        assertTrue(reloads > 1000 && cancelled > 100 && done > 100, reloads + " " + cancelled + " " + done);
+        assertTrue(
+            reloads > 1000 && cancelled > 100 && done > 100 && failed > 0,
+            reloads + " " + cancelled + " " + done + " " + failed);
     }
 }

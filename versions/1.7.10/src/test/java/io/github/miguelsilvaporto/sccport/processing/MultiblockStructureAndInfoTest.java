@@ -35,6 +35,8 @@ import net.minecraft.world.chunk.IChunkProvider;
 
 import org.junit.jupiter.api.Test;
 
+import gregtech.test.FakeHatchless.FakeBaseMetaTileEntity;
+import gregtech.test.FakeHatchless.FakeMTECokeOvenMeta;
 import gregtech.test.FakeMultiTile;
 import gregtech.test.FakeMultiTile.FakeBus;
 import gregtech.test.FakeMultiTile.FakeHatch;
@@ -90,6 +92,49 @@ class MultiblockStructureAndInfoTest {
         inHatch.watchers.add(tile.meta);
         outHatch.watchers.add(tile.meta);
         return tile;
+    }
+
+    @Test
+    void unchangedFlagsAndListsDoNotProbeTilesOnEveryRefresh() {
+        FakeBus input = new FakeBus(2);
+        FakeBus output = new FakeBus(2);
+        FakeHatch inHatch = new FakeHatch(8000);
+        FakeHatch outHatch = new FakeHatch(8000);
+        FakeMultiTile tile = readyTile(input, output, inHatch, outHatch);
+        FakePartTile inputTile = new FakePartTile(input);
+        FakePartTile outputTile = new FakePartTile(output);
+        FakePartTile inHatchTile = new FakePartTile(inHatch);
+        FakePartTile outHatchTile = new FakePartTile(outHatch);
+        input.tile = inputTile;
+        output.tile = outputTile;
+        inHatch.tile = inHatchTile;
+        outHatch.tile = outHatchTile;
+        tile.meta.tile = tile;
+        TestMultiTarget target = TestMultiTarget.wrap(tile, "probe-count");
+        MultiblockStructure structure = target.structure();
+        assertNotNull(structure);
+        tile.metaProbes = 0;
+        inputTile.metaProbes = 0;
+        outputTile.metaProbes = 0;
+        inHatchTile.metaProbes = 0;
+        outHatchTile.metaProbes = 0;
+        for (int i = 0; i < 5; i++) {
+            assertTrue(structure.refresh(tile));
+        }
+        assertEquals(0, tile.metaProbes, "controller is not probed while flags and lists are unchanged");
+        assertEquals(
+            0,
+            inputTile.metaProbes + outputTile.metaProbes + inHatchTile.metaProbes + outHatchTile.metaProbes,
+            "parts are not probed while flags and lists are unchanged");
+
+        FakeBus added = new FakeBus(1);
+        FakePartTile addedTile = new FakePartTile(added);
+        added.tile = addedTile;
+        added.watchers.add(tile.meta);
+        tile.meta.mInputBusses.add(added);
+        tile.meta.mUpdate++;
+        assertTrue(structure.refresh(tile));
+        assertEquals(2, structure.numberOf(MultiblockStructure.Role.INPUT_BUS, added));
     }
 
     @Test
@@ -182,6 +227,50 @@ class MultiblockStructureAndInfoTest {
         assertTrue(
             MachineTargets.wrap(orphanTile, "orphan-hint", "gregtech:gt.blockmachines") instanceof GregTechMultiTarget,
             "orphan hatch is not treated as a chest");
+    }
+
+    @Test
+    void hatchlessInfoUsesTheWorldTileForAPlainMetaObject() {
+        FakeMTECokeOvenMeta meta = new FakeMTECokeOvenMeta();
+        FakeBaseMetaTileEntity tile = new FakeBaseMetaTileEntity(meta);
+        MapWorld world = MapWorld.create();
+        world.put(3, 6, 5, TEST_BLOCK, tile);
+        HatchlessMultiblockTarget target = HatchlessMultiblockTarget.wrap(tile, "real-coke-oven");
+        assertNotNull(target);
+        assertEquals(TEST_BLOCK_NAME, target.structureBlockName());
+        List<StructuredTarget.StructureLine> lines = target.structureLines();
+        assertEquals(1, lines.size());
+        assertEquals(MultiblockStructure.Role.CONTROLLER, lines.get(0).role);
+        assertEquals(1, lines.get(0).number);
+        assertEquals(3, lines.get(0).x);
+        assertEquals(6, lines.get(0).y);
+        assertEquals(5, lines.get(0).z);
+        assertTrue(lines.get(0).usable);
+        assertEquals("scc_processing.structure.formed", target.structureStateKey());
+    }
+
+    @Test
+    void sharedBusIsRefusedWhenWrappingTheControllerToo() {
+        FakeBus sharedBus = new FakeBus(2);
+        FakeMultiTile first = new FakeMultiTile();
+        first.meta.mInputBusses.add(sharedBus);
+        first.meta.mOutputBusses.add(new FakeBus(2));
+        first.meta.mEnergyHatches.add(new Object());
+        sharedBus.watchers.add(first.meta);
+        FakeMultiTile second = new FakeMultiTile();
+        second.meta.mInputBusses.add(sharedBus);
+        second.meta.mOutputBusses.add(new FakeBus(2));
+        second.meta.mEnergyHatches.add(new Object());
+        sharedBus.watchers.add(second.meta);
+
+        TestMultiTarget target = TestMultiTarget.wrap(first, "first-shared");
+        assertNotNull(target);
+        String refusal = target.refusal(itemRecipe(item("shared_ctrl_out"), item("shared_ctrl_in")));
+        assertNotNull(refusal);
+        assertTrue(refusal.contains("shared_hatch"), refusal);
+        assertNotNull(
+            TestMultiTarget.wrapPart(new FakePartTile(sharedBus), "shared-bus", TYPE, first.map)
+                .refusal(itemRecipe(item("shared_ctrl_out2"), item("shared_ctrl_in2"))));
     }
 
     @Test
@@ -362,6 +451,7 @@ class MultiblockStructureAndInfoTest {
         }
 
         void put(int x, int y, int z, Block block, TileEntity tile) {
+            time++;
             long key = key(x, y, z);
             blocks.put(Long.valueOf(key), block);
             metadata.put(Long.valueOf(key), Integer.valueOf(0));
@@ -377,10 +467,12 @@ class MultiblockStructureAndInfoTest {
         }
 
         void unload(int x, int y, int z) {
+            time++;
             unloaded.add(Long.valueOf(key(x, y, z)));
         }
 
         void load(int x, int y, int z) {
+            time++;
             unloaded.remove(Long.valueOf(key(x, y, z)));
         }
 

@@ -18,6 +18,7 @@ import java.util.Set;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTankInfo;
@@ -285,6 +286,12 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
     @Override
     public boolean fullyLoaded() {
         return !chunkUnloaded();
+    }
+
+    @Override
+    public boolean chunkLoadedAt(int x, int y, int z) {
+        World world = LiveTiles.worldOf(hostTile());
+        return world == null || world.blockExists(x, y, z);
     }
 
     @Override
@@ -1260,7 +1267,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
     }
 
     public Object controllerTile() {
-        return currentHost();
+        return hostTile();
     }
 
     public boolean formed() {
@@ -1269,7 +1276,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
 
     @Override
     public String structureBlockName() {
-        Object current = currentHost();
+        Object current = hostTile();
         if (current instanceof TileEntity) {
             TileEntity tile = (TileEntity) current;
             if (tile.getWorldObj() != null) {
@@ -1314,7 +1321,7 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
     @Override
     public List<StructureLine> structureLines() {
         List<StructureLine> result = new ArrayList<StructureLine>();
-        Object current = currentHost();
+        Object current = hostTile();
         if (!(current instanceof TileEntity)) {
             return result;
         }

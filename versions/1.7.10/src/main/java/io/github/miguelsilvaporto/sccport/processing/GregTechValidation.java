@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import net.minecraft.item.ItemStack;
@@ -21,6 +22,73 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Runs GregTech's own recipe lookup before anything is inserted into a machine. */
 final class GregTechValidation {
+
+    /** True when this recipe map class has its own FindRecipeQuery lookup. */
+    static boolean supports(Object map) {
+        return map != null && QUERY_FACTORY.get(map.getClass())
+            .isPresent();
+    }
+
+    /** One recipe map class either has a FindRecipeQuery factory or (fakes) does not. */
+    private static final ClassValue<Optional<Method>> QUERY_FACTORY = new ClassValue<Optional<Method>>() {
+
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            try {
+                Method method = type.getMethod("findRecipeQuery");
+                method.setAccessible(true);
+                return Optional.of(method);
+            } catch (Throwable ignored) {
+                return Optional.empty();
+            }
+        }
+    };
+
+    /** The find methods of one query class, looked up once instead of on every check. */
+    private static final ClassValue<QueryMethods> QUERY_METHODS = new ClassValue<QueryMethods>() {
+
+        @Override
+        protected QueryMethods computeValue(Class<?> type) {
+            try {
+                return new QueryMethods(
+                    type.getMethod("items", ItemStack[].class),
+                    type.getMethod("fluids", FluidStack[].class),
+                    type.getMethod("specialSlot", ItemStack.class),
+                    type.getMethod("voltage", Long.TYPE),
+                    type.getMethod("find"));
+            } catch (Throwable ignored) {
+                return QueryMethods.MISSING;
+            }
+        }
+    };
+
+    private static final class QueryMethods {
+
+        static final QueryMethods MISSING = new QueryMethods(null, null, null, null, null);
+
+        final Method items;
+        final Method fluids;
+        final Method special;
+        final Method voltage;
+        final Method find;
+
+        QueryMethods(Method items, Method fluids, Method special, Method voltage, Method find) {
+            this.items = items;
+            this.fluids = fluids;
+            this.special = special;
+            this.voltage = voltage;
+            this.find = find;
+            for (Method method : new Method[] { items, fluids, special, voltage, find }) {
+                if (method != null) {
+                    method.setAccessible(true);
+                }
+            }
+        }
+
+        boolean present() {
+            return items != null;
+        }
+    }
 
     private GregTechValidation() {}
 
@@ -39,36 +107,28 @@ final class GregTechValidation {
         Object query;
         try {
             query = queryFor(map);
-        } catch (NoSuchMethodException ignored) {
-            return null;
         } catch (Throwable error) {
             return "GregTech recipe lookup is unavailable: " + safeMessage(error);
         }
         if (query == null) {
             return null;
         }
+        QueryMethods methods = QUERY_METHODS.get(query.getClass());
+        if (!methods.present()) {
+            return null;
+        }
         try {
             ItemStack[] items = buildItems(recipe, ghostCircuit, specialInItems);
             FluidStack[] fluids = buildFluids(recipe);
-            Method itemsMethod = query.getClass()
-                .getMethod("items", ItemStack[].class);
-            Method fluidsMethod = query.getClass()
-                .getMethod("fluids", FluidStack[].class);
-            Method specialMethod = query.getClass()
-                .getMethod("specialSlot", ItemStack.class);
-            Method voltageMethod = query.getClass()
-                .getMethod("voltage", Long.TYPE);
-            Method findMethod = query.getClass()
-                .getMethod("find");
-            invoke(itemsMethod, query, (Object) items);
-            invoke(fluidsMethod, query, (Object) fluids);
+            invoke(methods.items, query, (Object) items);
+            invoke(methods.fluids, query, (Object) fluids);
             ItemStack querySpecial = specialInItems || recipe.specialItem() == null ? null
                 : recipe.specialItem()
                     .toStack(1);
-            invoke(specialMethod, query, querySpecial);
+            invoke(methods.special, query, querySpecial);
             long voltage = queryVoltage > 0 ? queryVoltage : Long.MAX_VALUE / Math.max(1, mapAmperage(map));
-            invoke(voltageMethod, query, Long.valueOf(voltage));
-            Object found = invoke(findMethod, query);
+            invoke(methods.voltage, query, Long.valueOf(voltage));
+            Object found = invoke(methods.find, query);
             if (found == null) {
                 return notFoundReason(recipe);
             }
@@ -81,20 +141,18 @@ final class GregTechValidation {
                 return "GregTech finds a different recipe (" + out + ") for these inputs";
             }
             return null;
-        } catch (NoSuchMethodException ignored) {
-            return null;
         } catch (Throwable error) {
             return "GregTech recipe lookup failed: " + safeMessage(error);
         }
     }
 
-    private static Object queryFor(Object map) throws NoSuchMethodException {
-        Method method = map.getClass()
-            .getMethod("findRecipeQuery");
+    private static Object queryFor(Object map) {
+        Optional<Method> factory = QUERY_FACTORY.get(map.getClass());
+        if (!factory.isPresent()) {
+            return null;
+        }
         try {
-            return invoke(method, map);
-        } catch (NoSuchMethodException ignored) {
-            throw ignored;
+            return invoke(factory.get(), map);
         } catch (Throwable error) {
             throw new IllegalStateException(error);
         }

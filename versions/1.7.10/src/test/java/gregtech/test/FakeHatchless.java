@@ -81,6 +81,67 @@ public final class FakeHatchless {
         }
     }
 
+    /** BaseMetaTileEntity: the TileEntity in the world; its meta may be a plain object. */
+    public static final class FakeBaseMetaTileEntity extends TileEntity {
+
+        public final Object meta;
+
+        public FakeBaseMetaTileEntity(Object meta) {
+            this.meta = meta;
+        }
+
+        public Object getMetaTileEntity() {
+            return meta;
+        }
+    }
+
+    /** GT5U MTECokeOven meta as a plain object, as in the real tile/meta split. */
+    public static final class FakeMTECokeOvenMeta {
+
+        public final IInventory entity = new SlotInventory(2);
+        public final FakeRecipeMap map = new FakeRecipeMap("gt.recipe.cokeoven");
+        public boolean mMachine = true;
+        public boolean allowedToWork = true;
+        public int mProgresstime;
+        public int mMaxProgresstime;
+        public int capacity = 8000;
+        public FluidStack fluid;
+
+        public Object getRecipeMap() {
+            return map;
+        }
+
+        public boolean isAllowedToWork() {
+            return allowedToWork;
+        }
+
+        public FluidStack getFluid() {
+            return fluid;
+        }
+
+        public int getCapacity() {
+            return capacity;
+        }
+
+        public FluidStack drain(ForgeDirection from, int maxDrain, boolean doDrain) {
+            if (fluid == null || maxDrain <= 0) {
+                return null;
+            }
+            int take = Math.min(maxDrain, fluid.amount);
+            if (take <= 0) {
+                return null;
+            }
+            FluidStack out = FakeMultiTile.testFluidStack(fluid.getFluid(), take);
+            if (doDrain) {
+                fluid.amount -= take;
+                if (fluid.amount <= 0) {
+                    fluid = null;
+                }
+            }
+            return out;
+        }
+    }
+
     /** GT5U MTECokeOven: input 0, output 1 and a creosote tank. */
     public static final class FakeMTECokeOven extends TileEntity {
 

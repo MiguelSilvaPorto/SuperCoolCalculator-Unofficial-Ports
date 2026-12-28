@@ -791,10 +791,16 @@ public final class ProcessingEngine {
                 activeSettings = matching.settings == null ? settings : matching.settings;
                 activePowered = matching.redstonePowered;
             } else if (safeAvailable(machine)) {
-                // The machine/chunk is temporarily not offered (unloaded): do not touch it and
-                // do not give up the order; it resumes when the block exists again.
-                status = Status.WAITING_MACHINE;
-                message = "Waiting for the machine to load";
+                if (missingOfferMeansUnloaded(machine)) {
+                    // The machine/chunk is temporarily not offered (unloaded): do not touch it and
+                    // do not give up the order; it resumes when the block exists again.
+                    status = Status.WAITING_MACHINE;
+                    message = "Waiting for the machine to load";
+                    return;
+                }
+                // Every chunk is loaded but the front block is no longer offered: the block the
+                // calculator faced is gone. Reconcile what we left by coordinates and stop.
+                stopBoundGone();
                 return;
             }
         }
@@ -849,6 +855,43 @@ public final class ProcessingEngine {
             || machineX == offer.x && machineY == offer.y && machineZ == offer.z;
     }
 
+    private boolean missingOfferMeansUnloaded(MachineTarget target) {
+        StructuredTarget structured = structuredOf(target);
+        if (structured != null) {
+            return !structured.fullyLoaded() || !structuredLedgerLoaded(structured);
+        }
+        return true;
+    }
+
+    private boolean structuredLedgerLoaded(StructuredTarget structured) {
+        if (structured == null || structuredLedger.isEmpty()) {
+            return true;
+        }
+        for (StructuredTarget.LedgerEntry entry : structuredLedger.entries) {
+            if (entry != null && !structured.chunkLoadedAt(entry.x, entry.y, entry.z)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void stopBoundGone() {
+        if (safeSalvageAfterGone(machine)) {
+            salvage(machine);
+        } else if (structuredOf(machine) != null) {
+            reconcileStructuredLedger(structuredOf(machine));
+            takeAllStructuredLedger(structuredOf(machine));
+        }
+        releaseMachine();
+        if (phase != Phase.STOPPING) {
+            beginStop(
+                Status.FAILED_MACHINE_GONE,
+                Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
+                null);
+        }
+        tickStopping();
+    }
+
     private void tickBound(List<Offer> offers) {
         if (!waitingTools.isEmpty()) {
             waitingTools.clear();
@@ -856,25 +899,44 @@ public final class ProcessingEngine {
         StructuredTarget bound = structuredOf(machine);
         if (bound != null && bound.replaced()) {
             unbindReplaced();
-        } else if (bound != null && safeAvailable(machine) && !bound.fullyLoaded()) {
-            // Nothing may be moved while a part is unloaded: what is remembered of it is a copy.
-            message = Localized.key("scc_processing.refusal.chunk_unloaded");
-            status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
+        } else
+            if (bound != null && safeAvailable(machine) && (!bound.fullyLoaded() || !structuredLedgerLoaded(bound))) {
+                // Nothing may be moved while a part is unloaded: what is remembered of it is a copy.
+                message = Localized.key("scc_processing.refusal.chunk_unloaded");
+                status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
+                return;
+            }
+        if (bound != null && safeAvailable(machine) && !bound.hasController()) {
+            // The controller is gone; every remaining ledger entry is looked up by its
+            // coordinates so items in the old buses and hatches still come back.
+            stopBoundGone();
             return;
         }
         if (machine != null && !safeAvailable(machine)) {
+            StructuredTarget gone = structuredOf(machine);
+            if (gone != null && !structuredLedger.isEmpty()) {
+                // The controller is gone, its buses are not: each entry is looked up in the world.
+                reconcileStructuredLedger(gone);
+                if (!takeAllStructuredLedger(gone)) {
+                    // An entry lies in an unloaded chunk: keep the ledger and wait for it.
+                    message = Localized.key("scc_processing.refusal.chunk_unloaded");
+                    status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
+                    return;
+                }
+            }
             if (safeSalvageAfterGone(machine)) {
                 salvage(machine);
-            } else if (structuredOf(machine) != null) {
-                // The controller is gone, its buses are not: each entry is looked up in the world.
-                reconcileStructuredLedger(structuredOf(machine));
-                takeAllStructuredLedger(structuredOf(machine));
+            } else if (gone != null) {
+                reconcileStructuredLedger(gone);
+                takeAllStructuredLedger(gone);
             }
             releaseMachine();
-            beginStop(
-                Status.FAILED_MACHINE_GONE,
-                Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
-                null);
+            if (phase != Phase.STOPPING) {
+                beginStop(
+                    Status.FAILED_MACHINE_GONE,
+                    Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
+                    null);
+            }
             tickStopping();
             return;
         }
@@ -884,7 +946,9 @@ public final class ProcessingEngine {
                 if (offer == null || offer.target == null || !safeAvailable(offer.target)) {
                     continue;
                 }
-                if (restoredMachineId.equals(safeId(offer.target)) && samePlace(offer) && safeMatches(offer.target)) {
+                if (restoredMachineId.equals(safeId(offer.target))
+                    && samePlace(offer)
+                    && (safeMatches(offer.target) || recoverableUnknownType(offer.target))) {
                     Object currentOwner = safeOwner(offer.target);
                     if (currentOwner == null || Objects.equals(currentOwner, ownerKey)) {
                         if (safeClaim(offer.target)) {
@@ -1111,6 +1175,18 @@ public final class ProcessingEngine {
      * The chunk was loaded again and the world has a new tile entity in this place. The order goes
      * on exactly as after a restart of the server: the ledger stays, the new object is claimed.
      */
+    private boolean recoverableUnknownType(MachineTarget target) {
+        if (structuredLedger.isEmpty() || !(target instanceof StructuredTarget)) {
+            return false;
+        }
+        try {
+            String type = target.machineType();
+            return type == null || type.isEmpty();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private void unbindReplaced() {
         String id = safeId(machine);
         try {
