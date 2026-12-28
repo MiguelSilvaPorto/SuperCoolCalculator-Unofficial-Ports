@@ -78,6 +78,12 @@ public class TileEntityInterface extends TileEntity
     }
 
     @Override
+    public NBTTagCompound captureSettings() {
+        NBTTagCompound settings = copySettings();
+        return settings == null || settings.hasNoTags() ? null : settings;
+    }
+
+    @Override
     public boolean pasteSettings(NBTTagCompound settings) {
         if (settings == null) {
             return false;

@@ -71,6 +71,36 @@ public final class TerminalPanelState {
         return grid;
     }
 
+    /** Settings only: watched item/fluid and display, or report/slot/display; never counts or rates. */
+    public NBTTagCompound captureSettings() {
+        if (monitor != null) {
+            NBTTagCompound tag = monitor.wallSettings();
+            return tag.hasNoTags() ? null : tag;
+        }
+        if (calculator != null) {
+            NBTTagCompound tag = calculator.wallSettings();
+            String report = calculator.report();
+            if (report != null && !report.isEmpty()) {
+                tag.setString("Report", report);
+            }
+            return tag.hasNoTags() ? null : tag;
+        }
+        return null;
+    }
+
+    /** Applies settings carried by a monitor panel item. */
+    public void applySettings(NBTTagCompound settings) {
+        if (settings == null) {
+            return;
+        }
+        if (monitor != null) {
+            monitor.applyWallSettings(settings);
+        } else if (calculator != null) {
+            calculator.setReport(settings.getString("Report"));
+            calculator.applyWallSettings(settings);
+        }
+    }
+
     /** Non-null only for a Storage Monitor panel. */
     public StorageMonitorState monitorState() {
         return monitor;

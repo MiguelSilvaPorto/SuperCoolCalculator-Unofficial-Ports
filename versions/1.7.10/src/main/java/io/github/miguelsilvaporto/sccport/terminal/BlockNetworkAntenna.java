@@ -9,7 +9,6 @@ package io.github.miguelsilvaporto.sccport.terminal;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
@@ -28,6 +27,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
@@ -35,7 +35,7 @@ import io.github.miguelsilvaporto.sccport.wireless.WirelessRange;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessTerminalItem;
 
 /** Network Antenna: links wireless terminals to its network and gives them their range. */
-public class BlockNetworkAntenna extends BlockContainer {
+public class BlockNetworkAntenna extends SettingsBlockContainer {
 
     public static int renderId = 0;
 
@@ -185,21 +185,6 @@ public class BlockNetworkAntenna extends BlockContainer {
         if (world != null && !world.isRemote) {
             NetworkCache.invalidate(world);
         }
-    }
-
-    /** Drops while the tile entity still exists: the game removes it before it asks for the drops. */
-    @Override
-    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
-        if (world != null && !world.isRemote
-            && (player == null || player.capabilities == null || !player.capabilities.isCreativeMode)) {
-            dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
-        }
-        return super.removedByPlayer(world, player, x, y, z, willHarvest);
-    }
-
-    @Override
-    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
-        // removedByPlayer has dropped the block and its upgrades already.
     }
 
     @Override

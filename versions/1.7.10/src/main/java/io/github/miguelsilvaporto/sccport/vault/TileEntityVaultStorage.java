@@ -7,6 +7,7 @@ import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -23,7 +24,7 @@ import io.github.miguelsilvaporto.sccport.tier.StorageTier;
  * {@code getUpdateTag()} removing {@code "store"}); only the connector settings and fill numbers
  * travel. No ticker runs: fill state is recomputed on changes only.
  */
-public abstract class TileEntityVaultStorage extends TileEntity {
+public abstract class TileEntityVaultStorage extends TileEntity implements BlockSettingsHost {
 
     private final ConnectorState state = new ConnectorState();
     private StorageTier tierHint;
@@ -40,6 +41,22 @@ public abstract class TileEntityVaultStorage extends TileEntity {
 
     public ConnectorState state() {
         return state;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        NBTTagCompound tag = new NBTTagCompound();
+        state.save(tag);
+        tag.removeTag("facing");
+        return tag.hasNoTags() ? null : tag;
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settings) {
+        int facing = state.facing();
+        state.load(settings == null ? new NBTTagCompound() : settings);
+        state.setFacing(facing);
+        markChanged();
     }
 
     public StorageTier tier() {

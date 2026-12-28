@@ -20,11 +20,12 @@ import net.minecraft.tileentity.TileEntity;
 
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJobView;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
 /** Standalone wall monitor tile entity; holds its kind and the watched item/fluid or report. */
-public class TileEntityMonitor extends TileEntity {
+public class TileEntityMonitor extends TileEntity implements BlockSettingsHost {
 
     private MonitorKind kind = MonitorKind.STORAGE;
     private final StorageMonitorState monitor = new StorageMonitorState();
@@ -61,6 +62,40 @@ public class TileEntityMonitor extends TileEntity {
 
     public CalculatorMonitorState calculatorState() {
         return calculator;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        if (kind == MonitorKind.STORAGE) {
+            NBTTagCompound tag = monitor.wallSettings();
+            return tag.hasNoTags() ? null : tag;
+        }
+        if (kind == MonitorKind.CALCULATOR) {
+            NBTTagCompound tag = calculator.wallSettings();
+            String report = calculator.report();
+            if (report != null && !report.isEmpty()) {
+                tag.setString("Report", report);
+            }
+            return tag.hasNoTags() ? null : tag;
+        }
+        return null;
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settings) {
+        if (settings == null) {
+            return;
+        }
+        if (kind == MonitorKind.STORAGE) {
+            monitor.applyWallSettings(settings);
+        } else if (kind == MonitorKind.CALCULATOR) {
+            calculator.setReport(settings.getString("Report"));
+            calculator.applyWallSettings(settings);
+        }
+        markDirty();
+        if (worldObj != null && !worldObj.isRemote) {
+            worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+        }
     }
 
     public List<String> jobLines() {

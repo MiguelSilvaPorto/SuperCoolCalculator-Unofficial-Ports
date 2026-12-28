@@ -3,7 +3,6 @@ package io.github.miguelsilvaporto.sccport.block;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
@@ -20,6 +19,7 @@ import net.minecraft.world.World;
 import io.github.miguelsilvaporto.sccport.GuiHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingDrops;
@@ -34,7 +34,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
  * Calculator 1.7.3 (MIT, XxRonaldxX): CableBlock, CableBusBlock, StorageConnectorBlock,
  * PanelPlacement, SccParts, WallPanel.
  */
-public class BlockCable extends BlockContainer {
+public class BlockCable extends SettingsBlockContainer {
 
     public static final int META_CABLE = 1;
 
@@ -146,20 +146,6 @@ public class BlockCable extends BlockContainer {
     }
 
     @Override
-    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
-        if (world != null && !world.isRemote
-            && (player == null || player.capabilities == null || !player.capabilities.isCreativeMode)) {
-            dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
-        }
-        return super.removedByPlayer(world, player, x, y, z, willHarvest);
-    }
-
-    @Override
-    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
-        // removedByPlayer already dropped the cable and its parts while the tile entity existed.
-    }
-
-    @Override
     public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
         if (hasCable(metadata)) {
@@ -185,18 +171,28 @@ public class BlockCable extends BlockContainer {
         if (panel == null) {
             return null;
         }
+        ItemStack stack;
         switch (panel.kind()) {
             case TerminalPanelState.KIND_CRAFTING:
-                return new ItemStack(TerminalMod.wallCraftingTerminal, 1, 0);
+                stack = new ItemStack(TerminalMod.wallCraftingTerminal, 1, 0);
+                break;
             case TerminalPanelState.KIND_STORAGE_MONITOR:
-                return new ItemStack(TerminalMod.storageMonitor, 1, 0);
+                stack = new ItemStack(TerminalMod.storageMonitor, 1, 0);
+                break;
             case TerminalPanelState.KIND_CRAFTING_MONITOR:
-                return new ItemStack(TerminalMod.craftingMonitor, 1, 0);
+                stack = new ItemStack(TerminalMod.craftingMonitor, 1, 0);
+                break;
             case TerminalPanelState.KIND_CALCULATOR_MONITOR:
-                return new ItemStack(TerminalMod.calculatorMonitor, 1, 0);
+                stack = new ItemStack(TerminalMod.calculatorMonitor, 1, 0);
+                break;
             default:
-                return new ItemStack(TerminalMod.wallTerminal, 1, 0);
+                stack = new ItemStack(TerminalMod.wallTerminal, 1, 0);
+                break;
         }
+        if (panel.monitor()) {
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings.putSettings(stack, panel.captureSettings());
+        }
+        return stack;
     }
 
     @Override

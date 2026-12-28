@@ -6,10 +6,10 @@
  */
 package io.github.miguelsilvaporto.sccport.sky;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
@@ -29,9 +29,10 @@ import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.forge.ForgeBlockIcons;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 
 /** Sky Harvester core: single (1x1), Big (3x3) and Huge (5x5) variants. */
-public class BlockSkyHarvester extends BlockContainer {
+public class BlockSkyHarvester extends SettingsBlockContainer {
 
     public static final int META_FORMED = 1;
 
@@ -254,6 +255,15 @@ public class BlockSkyHarvester extends BlockContainer {
         if (tile instanceof TileEntitySkyHarvester) {
             ((TileEntitySkyHarvester) tile).nudgeSurvey();
         }
+    }
+
+    @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
+        drops.add(
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings
+                .stackFor(this, world == null ? null : world.getTileEntity(x, y, z)));
+        return drops;
     }
 
     @Override

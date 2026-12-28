@@ -35,6 +35,7 @@ import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.profiler.Profiler;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
@@ -55,6 +56,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+
+import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.SccPort;
@@ -79,6 +82,8 @@ import io.github.miguelsilvaporto.sccport.crafter.TileEntityGreatCrafter;
 import io.github.miguelsilvaporto.sccport.deco.DecoBlocks;
 import io.github.miguelsilvaporto.sccport.deco.Starlight;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorBlocks;
+import io.github.miguelsilvaporto.sccport.fluid.FluidKey;
+import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.forge.BlockFocusPylon;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.BlockStarForge;
@@ -568,6 +573,12 @@ final class WrenchTestSupport {
             map.putAll(snapshot);
         }
         restoreRegistries();
+        initialized = false;
+        BLOCKS.clear();
+        COVERED.clear();
+        SAVED_STATICS.clear();
+        SAVED_MAPS.clear();
+        SAVED_DELEGATE_NAMES.clear();
     }
 
     private static Block add(Block block) {
@@ -582,6 +593,22 @@ final class WrenchTestSupport {
 
     static ItemStack sampleStack(int size) {
         return new ItemStack(SAMPLE, size, 0);
+    }
+
+    /** Headless fluid-stack factory for vault placement, without starting Forge's FluidRegistry. */
+    static FluidStackFactory fluidStackFactory() {
+        return new FluidStackFactory() {
+
+            @Override
+            public net.minecraftforge.fluids.FluidStack create(FluidKey fluid, int amount) {
+                return fluidStack(amount);
+            }
+
+            @Override
+            public net.minecraftforge.fluids.FluidStack load(NBTTagCompound row) {
+                return row == null || !row.hasKey("Amount") ? null : fluidStack(row.getInteger("Amount"));
+            }
+        };
     }
 
     private static int nextFreeId() {
@@ -1171,8 +1198,12 @@ final class WrenchTestSupport {
                 player.posY = Y + 1.0D;
                 player.posZ = Z + 0.5D;
                 player.entityUniqueID = UUID.randomUUID();
+                field(EntityPlayer.class, "field_146106_i")
+                    .set(player, new GameProfile(player.entityUniqueID, "tester"));
                 return player;
             } catch (InstantiationException e) {
+                throw new IllegalStateException(e);
+            } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }
         }
