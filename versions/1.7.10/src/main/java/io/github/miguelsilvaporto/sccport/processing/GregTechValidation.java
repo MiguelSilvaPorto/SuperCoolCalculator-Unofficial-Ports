@@ -78,16 +78,17 @@ final class GregTechValidation {
             if (read.models()
                 .isEmpty()) {
                 String reason = firstRefusal(read.stats());
-                return "GregTech found a recipe that cannot be planned"
-                    + (reason == null ? "" : " (" + reason + ")");
+                return "GregTech found a recipe that cannot be planned" + (reason == null ? "" : " (" + reason + ")");
             }
             for (MachineRecipe model : read.models()) {
                 if (matchesModel(recipe, model)) {
                     return null;
                 }
             }
-            return "GregTech finds a different recipe (" + describeModel(read.models()
-                .get(0)) + ") for these inputs";
+            return "GregTech finds a different recipe (" + describeModel(
+                read.models()
+                    .get(0))
+                + ") for these inputs";
         } catch (NoSuchMethodException ignored) {
             return null;
         } catch (Throwable error) {
@@ -199,8 +200,9 @@ final class GregTechValidation {
         }
         for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
             if (output.guaranteed()) {
-                return output.amount() + "mB " + output.fluid()
-                    .getName();
+                return output.amount() + "mB "
+                    + output.fluid()
+                        .getName();
             }
         }
         return "nothing";
@@ -342,9 +344,7 @@ final class GregTechValidation {
         Map<FluidKey, Long> result = new LinkedHashMap<FluidKey, Long>();
         for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
             Long current = result.get(output.fluid());
-            result.put(
-                output.fluid(),
-                Long.valueOf((current == null ? 0L : current.longValue()) + output.amount()));
+            result.put(output.fluid(), Long.valueOf((current == null ? 0L : current.longValue()) + output.amount()));
         }
         return result;
     }

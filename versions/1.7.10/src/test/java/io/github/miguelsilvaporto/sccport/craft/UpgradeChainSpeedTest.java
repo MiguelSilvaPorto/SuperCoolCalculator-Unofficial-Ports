@@ -138,19 +138,24 @@ class UpgradeChainSpeedTest {
                         new ItemStack(redstone, 1)),
                     "piston"));
             source.add(table(new ItemStack(plank, 4), stacks(new ItemStack(log, 1)), "planks"));
-            source.add(table(new ItemStack(chest, 1), stacks(
-                new ItemStack(plank, 1),
-                new ItemStack(plank, 1),
-                new ItemStack(plank, 1),
-                new ItemStack(plank, 1),
-                new ItemStack(plank, 1),
-                new ItemStack(plank, 1),
-                new ItemStack(plank, 1),
-                new ItemStack(plank, 1)), "chest"));
-            source.add(table(new ItemStack(slab, 6), stacks(
-                new ItemStack(plank, 1),
-                new ItemStack(plank, 1),
-                new ItemStack(plank, 1)), "slabs"));
+            source.add(
+                table(
+                    new ItemStack(chest, 1),
+                    stacks(
+                        new ItemStack(plank, 1),
+                        new ItemStack(plank, 1),
+                        new ItemStack(plank, 1),
+                        new ItemStack(plank, 1),
+                        new ItemStack(plank, 1),
+                        new ItemStack(plank, 1),
+                        new ItemStack(plank, 1),
+                        new ItemStack(plank, 1)),
+                    "chest"));
+            source.add(
+                table(
+                    new ItemStack(slab, 6),
+                    stacks(new ItemStack(plank, 1), new ItemStack(plank, 1), new ItemStack(plank, 1)),
+                    "slabs"));
 
             stock.put(key(cobble, 0), 1000L);
             stock.put(key(iron, 0), 1000L);
@@ -161,7 +166,9 @@ class UpgradeChainSpeedTest {
     }
 
     private static CraftPlan plan(Fixture fixture) {
-        PlanEnvironment environment = PlanEnvironment.builder().noMachines().build();
+        PlanEnvironment environment = PlanEnvironment.builder()
+            .noMachines()
+            .build();
         return CraftPlanner.plan(
             new ItemStack(fixture.core, 1, fixture.top),
             1L,
@@ -182,11 +189,18 @@ class UpgradeChainSpeedTest {
         Fixture fixture = new Fixture(4);
         CraftPlan plan = plan(fixture);
         assertFalse(plan.isPossible());
-        assertEquals(10, plan.getSteps().size());
-        assertEquals(1, plan.getMissingItems().size());
+        assertEquals(
+            10,
+            plan.getSteps()
+                .size());
+        assertEquals(
+            1,
+            plan.getMissingItems()
+                .size());
         assertEquals(
             Long.valueOf(CHAIN_FIVE_MISSING_LOGS),
-            plan.getMissingItems().get(key(fixture.log, 0)));
+            plan.getMissingItems()
+                .get(key(fixture.log, 0)));
     }
 
     /** Timing assertion: keep this test alone; under a heavily loaded machine it may need a rerun. */
@@ -202,7 +216,9 @@ class UpgradeChainSpeedTest {
             CraftPlan plan = plan(fixture);
             nanos[run] = System.nanoTime() - start;
             assertFalse(plan.isPossible());
-            assertTrue(plan.getMissingItems().containsKey(key(fixture.log, 0)));
+            assertTrue(
+                plan.getMissingItems()
+                    .containsKey(key(fixture.log, 0)));
         }
         Arrays.sort(nanos);
         double medianMillis = nanos[nanos.length / 2] / 1_000_000.0D;

@@ -78,8 +78,7 @@ public final class MachineRecipeCatalog {
                     STATS.put(machineType, stats);
                     COUNTS.put(
                         machineType,
-                        Integer.valueOf(
-                            stats.raw() > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) stats.raw()));
+                        Integer.valueOf(stats.raw() > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) stats.raw()));
                     SccPort.LOG.info("Machine recipes {}: {}", machineType, stats.summary());
                     if (stats.assemblyLineRecipes() > 0L) {
                         SccPort.LOG.warn(
