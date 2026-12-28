@@ -127,8 +127,7 @@ public final class VaultStorage {
         List<VaultContentCleaner.Kept> kept = VaultContentCleaner.kept(directory);
         if (!kept.isEmpty()) {
             status.appendSibling(new ChatComponentText("\n"));
-            status.appendSibling(
-                new ChatComponentTranslation("scc.vault.kept.header", Integer.valueOf(kept.size())));
+            status.appendSibling(new ChatComponentTranslation("scc.vault.kept.header", Integer.valueOf(kept.size())));
             for (VaultContentCleaner.Kept file : kept) {
                 status.appendSibling(new ChatComponentText("\n"));
                 status.appendSibling(

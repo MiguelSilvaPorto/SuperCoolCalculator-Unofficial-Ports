@@ -845,8 +845,7 @@ class VaultSecondRandomTest {
                 continue;
             }
             assertTrue(
-                VaultContentFiles
-                    .file(game.folder(), blockTag.getString("storeId"), blockTag.getLong("storeVersion"))
+                VaultContentFiles.file(game.folder(), blockTag.getString("storeId"), blockTag.getLong("storeVersion"))
                     .isFile(),
                 "the cleaner moved a file named by a held copy");
             keptChecks++;

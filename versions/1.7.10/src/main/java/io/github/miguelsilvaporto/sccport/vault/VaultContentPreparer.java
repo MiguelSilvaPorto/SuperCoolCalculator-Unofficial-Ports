@@ -47,7 +47,12 @@ final class VaultContentPreparer {
         }
     }
 
-    private static final int THREADS = Math.max(2, Math.min(12, Runtime.getRuntime().availableProcessors()));
+    private static final int THREADS = Math.max(
+        2,
+        Math.min(
+            12,
+            Runtime.getRuntime()
+                .availableProcessors()));
     private static final Object LOCK = new Object();
     private static final Set<Prepared> PENDING = new LinkedHashSet<Prepared>();
     private static final ExecutorService PACK_POOL = Executors.newFixedThreadPool(THREADS, factory("vault-pack"));
