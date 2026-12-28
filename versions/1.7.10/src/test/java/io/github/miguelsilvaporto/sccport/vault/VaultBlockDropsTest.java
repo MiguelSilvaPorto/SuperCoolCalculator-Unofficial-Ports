@@ -202,9 +202,7 @@ class VaultBlockDropsTest {
         TileEntityItemVault vault = (TileEntityItemVault) block.createNewTileEntity(world, 0);
         Item item = VaultTestSupport.item(64);
         for (int i = 0; i < KINDS; i++) {
-            assertEquals(
-                2L,
-                vault.insertKey(ItemKey.of(VaultTestSupport.stack(item, 1, 0, "k", i)), 2L, false));
+            assertEquals(2L, vault.insertKey(ItemKey.of(VaultTestSupport.stack(item, 1, 0, "k", i)), 2L, false));
         }
         vault.state()
             .setPriority(77);
@@ -238,8 +236,11 @@ class VaultBlockDropsTest {
             world.put(0, 12 + placed, 0, block, next);
             block.onBlockPlacedBy(world, 0, 12 + placed, 0, placer, drop);
             restored += next.stored();
-            assertEquals(77, next.state()
-                .priority(), mode + " vault settings were lost");
+            assertEquals(
+                77,
+                next.state()
+                    .priority(),
+                mode + " vault settings were lost");
             placed++;
         }
         if (expectFile) {

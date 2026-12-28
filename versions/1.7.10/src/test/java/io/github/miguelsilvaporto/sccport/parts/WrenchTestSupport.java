@@ -315,7 +315,6 @@ final class WrenchTestSupport {
         add(socket);
         ToolsItems.ENERGIZING_SOCKET = socket;
 
-        add(new BlockGravityLift());
         add(new BlockLogicCalculator());
 
         for (BlockVaultStorage vault : VaultStorage.blocks()) {

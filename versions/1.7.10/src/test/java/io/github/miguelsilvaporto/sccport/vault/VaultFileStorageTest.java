@@ -587,18 +587,22 @@ class VaultFileStorageTest {
         first.writeToNBT(new NBTTagCompound());
         assertEquals(2L, second.countOf(ItemKey.of(stacks.get(100))));
 
-        // Creative pick block copies the content to an independent tile and leaves the original.
+        // Creative pick block takes settings only: an empty vault, with the source file untouched.
         long storedBefore = first.stored();
+        String idBeforePick = first.contentId();
         ItemStack picked = VaultStorage.block(VaultKind.ITEM, StorageTier.RED_DWARF)
             .getPickBlock(null, world, 0, 0, 0, null);
         assertNotNull(picked);
-        assertEquals(storedBefore, VaultStorage.storedInItem(picked));
+        assertEquals(0L, VaultStorage.storedInItem(picked), "picking must not copy the stored contents");
         assertEquals(storedBefore, first.stored(), "picking must not empty the vault");
+        assertEquals(idBeforePick, first.contentId(), "picking must not write a new file");
+        assertTrue(fileOf(dir, first).isFile());
+        assertEquals(2L, first.countOf(ItemKey.of(stacks.get(100))));
         TileEntityItemVault third = place(world, 4, 0, 0);
-        assertTrue(VaultStorage.applyItemStore(picked, third));
+        assertFalse(VaultStorage.applyItemStore(picked, third), "an empty picked vault has nothing to store");
         assertFalse(third.damaged());
-        assertNotEquals(first.contentId(), third.contentId());
-        assertEquals(storedBefore, third.stored());
+        assertEquals(0L, third.stored(), "a picked vault is empty");
+        assertEquals(storedBefore, first.stored());
     }
 
     @Test

@@ -41,15 +41,15 @@ import io.github.miguelsilvaporto.sccport.order.AvailableServer;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
-import io.github.miguelsilvaporto.sccport.tier.StorageTier;
-import io.github.miguelsilvaporto.sccport.vault.TileEntityItemVault;
-import io.github.miguelsilvaporto.sccport.vault.VaultKind;
-import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingActionMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingTerminalNetwork;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.tier.StorageTier;
+import io.github.miguelsilvaporto.sccport.vault.TileEntityItemVault;
+import io.github.miguelsilvaporto.sccport.vault.VaultKind;
+import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 import sun.misc.Unsafe;
 
 /** The list, the grid and the player's inventory change in the same server tick. */
@@ -470,14 +470,20 @@ class CraftingClickTickTest {
         for (int i = 0; i < 49_999; i++) {
             ItemKey key = ItemKey.of(new ItemStack(filler, 1, i));
             assertNotNull(key);
-            assertEquals(1L, vault.itemStore().insertKey(key, 1L, false));
+            assertEquals(
+                1L,
+                vault.itemStore()
+                    .insertKey(key, 1L, false));
         }
         fixture.world.put(0, 1, 0, VaultStorage.block(VaultKind.ITEM, StorageTier.SINGULARITY), 0, vault);
         fixture.world.time = 0L;
         fixture.container.detectAndSendChanges();
         NetworkView network = NetworkCache.view(fixture.world, 0, 0, 0);
         assertNotNull(network);
-        assertEquals(50_000, network.list().size());
+        assertEquals(
+            50_000,
+            network.list()
+                .size());
         StockLog log = StockLog.of(network);
         assertEquals(1, log.comparisons(), "the first look compares the 50,000 kinds");
 
@@ -491,10 +497,16 @@ class CraftingClickTickTest {
         for (long tick = 1L; tick < 30L; tick++) {
             fixture.world.time = tick;
             if (removed) {
-                assertEquals(1L, vault.itemStore().insertKey(toggled, 1L, false));
+                assertEquals(
+                    1L,
+                    vault.itemStore()
+                        .insertKey(toggled, 1L, false));
                 removed = false;
             } else {
-                assertEquals(1L, vault.itemStore().extractKey(toggled, 1L, false));
+                assertEquals(
+                    1L,
+                    vault.itemStore()
+                        .extractKey(toggled, 1L, false));
                 removed = true;
             }
             long version = network.version();
@@ -507,8 +519,10 @@ class CraftingClickTickTest {
         fixture.container.detectAndSendChanges();
         assertEquals(2, log.comparisons(), "the comparison runs again after the pause");
 
-        // Finish the first list parts so the messages after the click are the click's delta.
-        for (int drain = 0; drain < 500; drain++) {
+        // Finish the first list parts so the messages after the click are the click's delta. Reset
+        // the work-load turn each pass so one slow pass cannot starve the drain under heavy load.
+        for (int drain = 0; drain < 10_000; drain++) {
+            WorkLoad.tick();
             CaptureNetwork.SENT.clear();
             fixture.container.detectAndSendChanges();
             if (CaptureNetwork.SENT.isEmpty()) {
@@ -533,8 +547,7 @@ class CraftingClickTickTest {
                 decoded = TerminalItemCodec
                     .decodeDelta(TerminalItemCodec.unpack(((TerminalDeltaMessage) message).getData()));
             } else if (message instanceof TerminalListMessage) {
-                decoded = TerminalItemCodec
-                    .decode(TerminalItemCodec.unpack(((TerminalListMessage) message).getData()));
+                decoded = TerminalItemCodec.decode(TerminalItemCodec.unpack(((TerminalListMessage) message).getData()));
             }
             if (decoded != null && decoded.containsKey(logKey)) {
                 assertEquals(Long.valueOf(networkLogs), decoded.get(logKey));

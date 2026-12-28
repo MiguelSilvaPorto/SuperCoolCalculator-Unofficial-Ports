@@ -356,3 +356,189 @@ What is open (not checked or documented limits carried by the joined branches):
 - `python scripts/agents.py conflicts` exited 1: `main` had no conflict, and it reported overlaps
   with still-open branches `planner-search`, `gregtech-circuits`, `real-plans`, `gravity-tools`
   and `wrench-all` (the command lists the files); those are left for the reviewer/finish step.
+
+## 10. Terminal list pause repair (`fda29af1`)
+
+`StockLog.look(NetworkView, tick)` again lets `pauseUntil` hold when machines, pipes or requesters
+change the network version every tick. Only `ContainerTerminal.clickTouched`, set by
+`networkTouched()` (a click of this window, or the order refresh from this window) and cleared
+when the look is made, may skip the pause; the same-tick click still compares and sends its delta.
+`CraftingClickTickTest.fiftyThousandKindsChangingEveryTickKeepThePauseAndAClickStillShowsTheSameTick`
+opens a terminal on 50,000 kinds with one vault kind changed every tick, pins the pause, checks that
+no comparison happens before it, then clicks while paused and decodes the delta in the same tick.
+On the code before this repair it failed at tick 10 ("comparison must wait for the pause" expected
+1, was 2); after it passed with `CraftingClickTickTest`, `TerminalPauseTest` and `TerminalFeedTest`.
+Source test methods at this point: 2191 before the repair (the earlier table predates the 19 spread
+chest tests added just before it), 2192 after.
+
+## 11. Machine items and settings (`agent/claude/machine-items`, `73a45d2c`)
+
+One merge commit; conflicts resolved by keeping both intentions:
+
+- `PlayerItems`: kept the boolean `give`/`dropRest` API, checked creative mode by temporarily
+  clearing it while inserting, and kept the `drop` helper.
+- `PartProtection`: kept `profileFor(owner, ownerName)` and added the branch's Unsafe fallback
+  `BreakEvent` for headless tests; both imports and the `UNSAFE` field are present.
+- `ClientProxy`: registered both `MultiblockNumberHud` and `SettingsTooltipHandler`.
+- `ItemPartsBlock`: kept `TooltipLines` tooltips; placement/restore stays in the block's
+  `onBlockPlacedBy` through `SettingsBlockContainer`/`BlockSettings.restore`, so legacy
+  `scc_parts:be` items restore once.
+- `CraftingDrops`, `ItemMonitor`, `TileEntityVaultStorage`, `NetworkBlocks`: kept both sides'
+  imports/collections.
+
+What no conflict showed, and what was added for the third version:
+
+- Every third-version-only block with a tile entity has settings and a round-trip case:
+  `BlockGravityLift`/`TileEntityGravityLift` keep `LiftUp` in `BlockEntityTag.settings` and the
+  4000 FE buffer in `BlockEntityTag.energy`; `BlockLogicCalculator`/`TileEntityLogicCalculator`
+  keep the `plan` text in `BlockEntityTag.settings`. Both blocks extend `SettingsBlockContainer`,
+  drop settings in `getDrops`, return settings-only `getPickBlock`, restore through
+  `onBlockPlacedBy`, are wired into `WrenchTestSupport` and have explicit cases in
+  `BlockSettingsRoundTripTest`; default items remain plain, and the wrench dismantles them through
+  the shared `PartWrenchLogic` path.
+- Vault file references on dismantle: `VaultBlockDropsTest` now builds a 600-kind vault and breaks
+  it by hand, with `PartWrenchLogic.dismantle` and by explosion. When a file can be written, each
+  mode drops one item whose `BlockEntityTag.storeId`/`storeVersion` names an existing file, the
+  settings (priority 77) survive and the contents restore exactly; when the vault folder is a
+  regular file, no item names a file, the parts split without `storeId`, settings survive and the
+  contents sum to the original. This exercises `VaultStorage.dropStacks`/`referenceForDrop` and
+  `BlockSettings.attach` in all three break paths.
+- `ChannelNameTest` now asserts explicitly that every channel name found in `src/main/java` is at
+  most 20 characters before passing it through the game's own packets (the existing test already
+  covered all channels; the length check is explicit).
+- The multiblock ledger, `windDown()`/`machineLost()` and the wrench on a Processing Calculator
+  remained intact (the branch did not touch `ProcessingEngine`; `WrenchAllBlocksTest` and
+  `BlockSettingsRoundTripTest` cover every Processing Calculator tier, including the wrench and
+  block settings). No client class was added to common code.
+
+Test methods: of the two sides, only these names are gone from the result.
+
+- From this branch before the merge: `VaultPickBlockTest.pickBlockKeepsTheStore`, deliberately
+  replaced on the branch by `pickBlockDoesNotCopyContents` (creative pick-block now returns
+  settings only and never copies or empties the store). This is a contract change documented in
+  `docs/research/wrench.md`.
+- From the branch: `AvailableServerTest.oneStatePerNetworkAndCancelledOnStockChangeOrLastClose`
+  (renamed earlier in the third version to
+  `oneStatePerNetworkThatFinishesWhileTheStockChangesAndEndsWithTheLastWindow`) and
+  `ProcessingResourceSafetyTest.brokenFormedMultiblockSalvagesEveryItemToolAndFluidOnce` (renamed
+  earlier to `brokenFormedMultiblockPausesAndResumesWithConservation`).
+
+Source test methods: 2192 -> 2213 (+21: 19 branch test methods plus the two new vault break-mode
+tests; parameterized/XML count follows the final build). Focused tests passed: all
+`parts.*` (`BlockSettingsRoundTripTest`, `WrenchAllBlocksTest`, `SettingsItemBehaviorTest`, ...),
+`PlayerItemsTest`, `CraftingClickTickTest`, `TerminalPauseTest`, `TerminalFeedTest`,
+`VaultBlockDropsTest`, `VaultPickBlockTest`, `ChannelNameTest`, `GravityLiftTest`,
+`LogicContentTest`.
+
+## 12. Multiblock repairs (`agent/omp/gregtech-circuits`, `46c2829e`)
+
+One merge commit; the only conflict was `ProcessingEngine`. Resolved by keeping both histories:
+
+- Kept the third version's `followMachine`, `rememberPlace`, `forgetPlace`, `samePlace`,
+  `waitingTools.clear()` and the extra `samePlace` check in the restored-machine rebind, and
+  combined the rebind condition with the branch's `safeMatches || recoverableUnknownType`.
+- Added the branch's `missingOfferMeansUnloaded`, `structuredLedgerLoaded`, `stopBoundGone` and
+  `recoverableUnknownType`, and kept the branch's ledger-aware `tickBound` (controller gone,
+  ledger entry in an unloaded chunk waits, `phase != STOPPING` before `beginStop`).
+- The ledger and `windDown()`/`machineLost()` behavior, the wrench on a Processing Calculator
+  and the machine-items settings from the previous merge are unchanged/by construction preserved;
+  the ten multiblock repairs and their tests all came in: stop a bound order when the faced block is
+  gone, recover a restored order without a live controller, refuse a shared part, borrow tools from
+  pooled buses, resolve reloaded ghost-circuit buses, refuse a different controller circuit,
+  keep ledger entries across unloaded chunks/controllers, ignore compressed input buses, keep
+  snapshots cheap between structure changes, and report hatchless multiblocks from the world tile.
+
+Test methods: none lost from this branch before the merge. From the branch side the same three
+names as in the previous section are absent (the two earlier renames and `pickBlockKeepsTheStore`);
+nothing else. Source test methods: 2213 -> 2226 (+13). Focused tests passed:
+`MultiblockEngineTest`, `MultiblockFaultTest`, `MultiblockPerformanceTest`,
+`MultiblockStructureAndInfoTest`, `ProcessingEngineTest` and `ProcessingCalculatorTileTest`.
+
+## 13. Gravity repairs and slot sync (`agent/omp/gravity-tools`, `93651248`)
+
+One merge commit. Conflicts and resolutions:
+
+- `licenses/SuperCoolCalculator-1.7.3-LICENSE.txt`: kept one copy of the gravity attribution and
+  the Logic Calculator attribution.
+- `ItemCable`, `ItemStorageConnector`, `StellarModuleItem`, `ItemSettingsCard`,
+  `QuarrySurveyItem`, `BlockNetworkAntenna`, `ItemMonitor`, `ItemTerminalPanel`, `StarLassoItem`,
+  `WrenchTestSupport`: kept both sides' imports; `NetworkBlocks` keeps Energizing Socket, Gravity
+  Lift and Logic Calculator.
+- `PlayerItems`: kept the boolean `give`/`dropRest` and creative handling, and added the branch's
+  `changed(player)` (marks dirty and sends the open container, else `inventoryContainer`); `give`
+  ends with `changed`. `PlayerItemsTest` keeps all five tests (the three give paths plus
+  `changedTellsTheOpenWindowAndNotTheInventory` and the original give test).
+- `ItemPartsBlock`: restored the placement `onItemUse` override that calls
+  `PlayerItems.changed(player)` after a successful server placement, while the legacy/full tile
+  restore stays in `SettingsBlockContainer.onBlockPlacedBy` (so it is not applied twice).
+- `CraftingActionHandler`: kept `CraftingDrops.giveOrDrop` for every returned stack (and thus
+  `PlayerItems.give`/`changed`) and added the branch's `container.detectAndSendChanges()`; the
+  branch's duplicate direct `drop` helper was removed.
+- `TranslationTest` keeps `scc_logic/lang`; `NeiRecipePagesTest` keeps the creative-tab length
+  228 (Logic Calculator included); `WrenchTestSupport` kept the Gravity Lift/Logic Calculator
+  imports and the duplicate Gravity Lift fixture entry left by the merge was removed.
+
+The eight gravity repairs, the Star Lasso window scan (only the caught creature's windows) and all
+use-sync changes (`PlayerItems.changed` across gear, gravity, tools, parts, processing modules,
+terminal and network blocks, plus `docs/research/use-sync.md`) are merged. We audited the
+third-version-only code not covered by the branch: `BlockLogicCalculator`/`BlockGravityLift`
+activations and `ItemLogicCalculator`/`ItemGravityLift` placement change no other slot; their
+wrench drops pass through `PlayerItems.give` -> `changed`; vault wrench drops and Processing
+Calculator wrench returns likewise; `ItemPartsBlock` now sends its placement change. The
+third-version-only audit was added to `docs/research/use-sync.md`.
+
+Test methods: none lost from this branch before the merge. From the branch side only the same three
+earlier names are absent; nothing else. Source test methods: 2226 -> 2251 (+25). Focused tests
+passed: all `gravity.*` (including `UsePlacesSyncTest`, `StarLassoSyncTest`, `LiftClientTest`),
+all `parts.*` (settings, wrench, settings tooltip, controller join placement), `PlayerItemsTest`,
+`TranslationTest`, `NeiRecipePagesTest`, `SccTabTest`, `VaultBlockDropsTest` and
+`VaultFileSafetyTest`. `docs/research/wrench.md` now records Gravity Lift and Logic Calculator
+and the third version's 134 block instances.
+
+## Final verification and open items (task 112)
+
+- Three combined stress runs of `./gradlew cleanTest test --console=plain --tests ...` in
+  `versions/1.7.10`: `OrderSafetyRandomTest`,
+  `MultiblockEngineTest.thousandRandomMultiblockSequencesConserveEveryItemAndFluid`,
+  `MultiblockFaultTest.thousandRandomFaultSequencesKeepEveryItemAndDrop`, `VaultFileRandomTest`,
+  `SpreadChestConservationTest`, `GauntletTest.randomUseNeverLosesOrDoublesAnything`,
+  `LassoAndStarTest.randomCatchingNeverLosesOrDoublesACreature` and
+  `GravityLiftTest.energyIsNeverCreatedByRandomRides`. All three runs passed with no failure:
+  7m30s (451s), 7m49s (470s) and 5m12s (313s). No timing guard failed in these runs.
+- First full build (`./gradlew spotlessApply build --console=plain`) ran all 2261 tests in 438
+  suites and failed 4:
+  - `MultiblockPerformanceTest.fiftyMultiblocksWithSixteenHatchesEachStayBelowHalfAMillisecondPerTick`
+    measured 0.519 ms/tick against its 0.5 ms guard under concurrent builds (it is a timing guard);
+  - `SpreadChestCraftingTest.slowClicksAt128And512ChestsChangeEveryTickEvenOnAHeavyNetwork` saw a
+    50.09 ms worst tick against its 25 ms guard under load (it is a timing guard; it passed alone);
+  - `VaultFileStorageTest.noTwoVaultsShareTheSameContentAfterPickBlockOrCopiedTag` still expected
+    creative pick-block to copy the store. That test was updated to the joined settings-only
+    contract: the picked item is empty, the source vault, its id/file and counts are unchanged,
+    and placing the picked item yields an empty vault; the copied-tag independence assertions are
+    unchanged. It passed alone after the update;
+  - `CraftingClickTickTest.fiftyThousandKindsChangingEveryTickKeepThePauseAndAClickStillShowsTheSameTick`
+    failed only because draining the initial 50,000-kind list called `detectAndSendChanges` 500
+    times without a work-load tick, shrinking the slice under load. The test now calls
+    `WorkLoad.tick()` each drain pass and allows 10,000 passes; no production code changed. It
+    passed alone after the update.
+- Final full build (`./gradlew cleanTest` then `./gradlew spotlessApply build --console=plain` in
+  `versions/1.7.10`): BUILD SUCCESSFUL in 8m 36s; all 2261 tests in 438 suites passed with 0
+  failures, 0 errors and 0 skipped. The final build measured `MultiblockPerformanceTest` at
+  0.391 ms/tick and `SpreadChestCraftingTest` at 3.333 ms worst tick.
+- Source test methods: 2251 (`@Test`/`@ParameterizedTest` annotations; 2241 plain + 10
+  parameterized); final XML testcases/suites: 2261 testcases in 438 suites (0 failures, 0 errors,
+  0 skipped).
+- Timing guards that failed under concurrent load in the first full build and passed alone
+  afterwards:
+  `MultiblockPerformanceTest.fiftyMultiblocksWithSixteenHatchesEachStayBelowHalfAMillisecondPerTick`
+  (0.519 ms/tick against its 0.5 ms guard, then passed alone and in the final build at 0.391
+  ms/tick) and
+  `SpreadChestCraftingTest.slowClicksAt128And512ChestsChangeEveryTickEvenOnAHeavyNetwork` (50.09
+  ms worst tick against its 25 ms guard, then passed alone and in the final build at 3.333 ms).
+  `CraftingClickTickTest` was made deterministic rather than left as a load-sensitive failure.
+- Not checked: no real game, dedicated server, GUI, renderer, network packet or gameplay
+  interaction was run by hand; only compilation, static checks and the JVM test suite were run.
+- `python scripts/agents.py check` passed (`only own or free files changed`, exit 0).
+- `python scripts/agents.py conflicts` exited 1: `main` had no conflict; it reported overlaps with
+  still-open branches `planner-search`, `storage-speed`, `real-plans` and `facades-security` (all
+  other branches had no conflict).

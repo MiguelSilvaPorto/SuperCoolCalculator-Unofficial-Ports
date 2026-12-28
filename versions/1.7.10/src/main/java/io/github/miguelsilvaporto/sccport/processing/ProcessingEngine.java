@@ -946,8 +946,7 @@ public final class ProcessingEngine {
                 if (offer == null || offer.target == null || !safeAvailable(offer.target)) {
                     continue;
                 }
-                if (restoredMachineId.equals(safeId(offer.target))
-                    && samePlace(offer)
+                if (restoredMachineId.equals(safeId(offer.target)) && samePlace(offer)
                     && (safeMatches(offer.target) || recoverableUnknownType(offer.target))) {
                     Object currentOwner = safeOwner(offer.target);
                     if (currentOwner == null || Objects.equals(currentOwner, ownerKey)) {
