@@ -136,8 +136,8 @@ public interface ProcessingOrderHost {
      * Looks for a machine an order has something in, after its calculator stopped offering it. Never loads a chunk.
      * The places are those of the time it was offered, {@link Integer#MIN_VALUE} when they are not known.
      */
-    default MachineLook lookForMachine(String machineId, int calculatorX, int calculatorY, int calculatorZ, int machineX,
-        int machineY, int machineZ) {
+    default MachineLook lookForMachine(String machineId, int calculatorX, int calculatorY, int calculatorZ,
+        int machineX, int machineY, int machineZ) {
         return MachineLook.UNKNOWN;
     }
 

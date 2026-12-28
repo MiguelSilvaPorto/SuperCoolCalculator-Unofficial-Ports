@@ -355,9 +355,7 @@ class OrderSafetyRandomTest {
                     describe(order) + " ended without a reason");
             }
             for (FakeMachine machine : machines) {
-                assertEquals(0, machine.tile.state.totalItems(), "items left in " + machine.x
-                        + " "
-                        + machine.type);
+                assertEquals(0, machine.tile.state.totalItems(), "items left in " + machine.x + " " + machine.type);
                 assertEquals(0, machine.tile.state.totalFluids(), "fluid left in " + machine.x + " " + machine.type);
                 assertEquals(null, machine.tile.state.owner(), "nobody holds " + machine.x);
             }
@@ -429,7 +427,9 @@ class OrderSafetyRandomTest {
                         "delivered progress never passes the amount for " + describe(order));
                     order.lastDelivered = order.job.delivered();
                     if (!order.job.isFinished() && order.job.state() == ProcessingOrderJob.State.RUNNING
-                        && order.job.delivered() > 0L && order.job.stock().count(order.job.target()) == 0L) {
+                        && order.job.delivered() > 0L
+                        && order.job.stock()
+                            .count(order.job.target()) == 0L) {
                         order.sawDeliveryWhileRunning = true;
                     }
                     if (!order.cancelled && !machineBroken
@@ -439,7 +439,8 @@ class OrderSafetyRandomTest {
                         && !order.network.storageFull) {
                         assertEquals(
                             0L,
-                            order.job.stock().count(order.job.target()),
+                            order.job.stock()
+                                .count(order.job.target()),
                             "finished pieces reach storage in the tick they are made for " + describe(order));
                     }
                 }

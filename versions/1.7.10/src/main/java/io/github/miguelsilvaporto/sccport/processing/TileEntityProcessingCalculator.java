@@ -484,8 +484,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
             y = place[1];
             z = place[2];
             if (worldObj != null && worldObj.blockExists(x, y, z)) {
-                target = NetworkMachines
-                    .machineAt(worldObj, engine.boundMachineId(), xCoord, yCoord, zCoord, x, y, z);
+                target = NetworkMachines.machineAt(worldObj, engine.boundMachineId(), xCoord, yCoord, zCoord, x, y, z);
             }
         } else {
             target = machineInFront();

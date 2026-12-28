@@ -754,7 +754,8 @@ public final class ProcessingEngine {
     }
 
     /**
-     * A chunk that was unloaded and loaded again has new tile entities. The old one still answers like a living machine,
+     * A chunk that was unloaded and loaded again has new tile entities. The old one still answers like a living
+     * machine,
      * but what is taken from it stays in the real one. So go on with the machine that is offered now. False when it has
      * to wait: the new one is not ready yet or another order was faster.
      */
@@ -1105,8 +1106,7 @@ public final class ProcessingEngine {
                 continue;
             }
             if (prep.result == PrepResult.MISSING_TOOL) {
-                if (runsSent > 0
-                    && (hasLoadedWork() || outputTakenUnits < runsSent * (long) recipe.outputCount())) {
+                if (runsSent > 0 && (hasLoadedWork() || outputTakenUnits < runsSent * (long) recipe.outputCount())) {
                     // A tool for a later batch went missing while this task already owns a
                     // machine; keep the order and report instead of losing what is loaded.
                     status = Status.WAITING_STALLED;
@@ -2000,9 +2000,8 @@ public final class ProcessingEngine {
             return;
         }
 
-        if (!outputsComplete && !working && (foreign == null
-            ? ownedInputsCount() > 0L || ownedFluidsCount() > 0L
-            : hasInputsOfARun(machine))) {
+        if (!outputsComplete && !working
+            && (foreign == null ? ownedInputsCount() > 0L || ownedFluidsCount() > 0L : hasInputsOfARun(machine))) {
             String missing = replaceLostTools(machine, requiredTools, desiredSpecial, useGhost);
             if (missing != null) {
                 status = Status.WAITING_STALLED;

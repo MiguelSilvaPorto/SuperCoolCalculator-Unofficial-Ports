@@ -105,9 +105,7 @@ class OrderSafetyTest {
     }
 
     static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, TaughtRecipe... recipes) {
-        MachineRecipeSource source = new MachineRecipeSource(
-            RecipeSource.empty(),
-            Arrays.asList(recipes));
+        MachineRecipeSource source = new MachineRecipeSource(RecipeSource.empty(), Arrays.asList(recipes));
         CraftPlan plan = CraftPlanner.plan(target, amount, stock, source, FluidStore.empty(), FluidOption.AUTO);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
         return plan;
@@ -115,9 +113,7 @@ class OrderSafetyTest {
 
     static CraftPlan planWithFluids(ItemStack target, long amount, Map<ItemKey, Long> stock, FluidStore fluids,
         TaughtRecipe... recipes) {
-        MachineRecipeSource source = new MachineRecipeSource(
-            RecipeSource.empty(),
-            Arrays.asList(recipes));
+        MachineRecipeSource source = new MachineRecipeSource(RecipeSource.empty(), Arrays.asList(recipes));
         CraftPlan plan = CraftPlanner.plan(target, amount, stock, source, fluids, FluidOption.AUTO);
         assertTrue(plan.isPossible(), "missing items=" + plan.getMissingItems() + " fluids=" + plan.getMissingFluids());
         return plan;
@@ -233,7 +229,10 @@ class OrderSafetyTest {
         runUntilFinished(world, host, job, 200);
         assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
         assertEquals(1L, network.rawStorage.count(key(gear)));
-        assertEquals(1L, network.rawStorage.count(key(tool)), "the parked mould reached the second machine and came back");
+        assertEquals(
+            1L,
+            network.rawStorage.count(key(tool)),
+            "the parked mould reached the second machine and came back");
         assertTrue(latheMachine.tile.state.tools.isEmpty());
         assertTrue(pressMachine.tile.state.tools.isEmpty());
         assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
@@ -368,7 +367,10 @@ class OrderSafetyTest {
         int ticks = 0;
         while (!job.isFinished() && ticks++ < 200) {
             tick(world, host, job);
-            assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)), "conserved while refetching");
+            assertEquals(
+                before,
+                world.totalItemsWithJobs(Collections.singletonList(job)),
+                "conserved while refetching");
         }
         assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
         assertEquals(2L, network.rawStorage.count(key(plate)));
@@ -667,8 +669,7 @@ class OrderSafetyTest {
         ProcessingOrderHost.MachineSlot slot = work.host.machines()
             .get(0);
         engine.tickOffers(
-            Collections
-                .singletonList(new ProcessingEngine.Offer(slot.target, slot.settings, false).at(slot)));
+            Collections.singletonList(new ProcessingEngine.Offer(slot.target, slot.settings, false).at(slot)));
         work.world.tickMachines();
     }
 
@@ -834,7 +835,10 @@ class OrderSafetyTest {
         work.world.breakCalculator(work.calculators.get(0));
         work.ticks(3);
         assertEquals(0, work.machines.get(0).tile.state.totalItems());
-        assertEquals(3L, work.job.stock().count(key(work.ingot)));
+        assertEquals(
+            3L,
+            work.job.stock()
+                .count(key(work.ingot)));
         work.machines.get(0).tile.state.autoStart = true;
         work.ticks(20);
         assertEquals(ProcessingOrderJob.State.RUNNING, work.job.state());
@@ -1015,7 +1019,11 @@ class OrderSafetyTest {
             }
             assertEquals(expected, network.rawStorage.count(key(glass)), "storage grows to " + expected);
             assertEquals(expected, job.delivered(), "delivered progress at " + expected);
-            assertEquals(0L, job.stock().count(key(glass)), "delivered glass waits in the network, not the job");
+            assertEquals(
+                0L,
+                job.stock()
+                    .count(key(glass)),
+                "delivered glass waits in the network, not the job");
             if (expected < 4) {
                 assertFalse(job.isFinished(), "the order is still running after " + expected + " of 4");
             }
@@ -1024,7 +1032,9 @@ class OrderSafetyTest {
         assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
         assertEquals(4L, job.delivered());
         assertEquals(4L, network.rawStorage.count(key(glass)));
-        assertTrue(job.stock().isEmpty());
+        assertTrue(
+            job.stock()
+                .isEmpty());
         assertEquals(before, world.totalItems());
     }
 
@@ -1055,7 +1065,11 @@ class OrderSafetyTest {
             assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
         }
         assertEquals(0L, network.rawStorage.count(key(glass)), "nothing fits into the full storage");
-        assertEquals(4L, job.stock().count(key(glass)), "all four finished pieces wait in the order");
+        assertEquals(
+            4L,
+            job.stock()
+                .count(key(glass)),
+            "all four finished pieces wait in the order");
         assertEquals(ProcessingOrderJob.State.RETURNING, job.state(), "the order waits for room");
         assertEquals(4L, job.delivered());
         network.storageFull = false;
@@ -1098,7 +1112,9 @@ class OrderSafetyTest {
         assertEquals(2L, network.rawStorage.count(key(glass)), "the two delivered pieces stay with the player");
         assertEquals(2L, network.rawStorage.count(key(ingot)), "the unused ingots come back");
         assertEquals(2L, job.delivered(), "progress keeps what was really delivered");
-        assertTrue(job.stock().isEmpty());
+        assertTrue(
+            job.stock()
+                .isEmpty());
         assertEquals(before, world.totalItems());
     }
 
@@ -1137,7 +1153,9 @@ class OrderSafetyTest {
         assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
         assertEquals(4L, network.rawStorage.count(key(glass)), "each of the four pieces reached storage once");
         assertEquals(4L, job.delivered());
-        assertTrue(job.stock().isEmpty());
+        assertTrue(
+            job.stock()
+                .isEmpty());
         assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
     }
 
@@ -1152,8 +1170,7 @@ class OrderSafetyTest {
             @Override
             public List<CraftRecipe> recipesFor(ItemKey output) {
                 if (key(glass).equals(output)) {
-                    return Collections
-                        .singletonList(CraftRecipe.of(stack(glass, 1), Ingredient.of(stack(sand, 1))));
+                    return Collections.singletonList(CraftRecipe.of(stack(glass, 1), Ingredient.of(stack(sand, 1))));
                 }
                 return Collections.emptyList();
             }
@@ -1163,7 +1180,10 @@ class OrderSafetyTest {
         stock.put(key(cobble), 4L);
         CraftPlan plan = CraftPlanner.plan(stack(glass, 1), 4, stock, source, FluidStore.empty(), FluidOption.AUTO);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
-        assertEquals(2, plan.getSteps().size());
+        assertEquals(
+            2,
+            plan.getSteps()
+                .size());
         OrderSafetyWorld world = new OrderSafetyWorld();
         FakeNetwork network = world.network("deliver_table_net", 0, 64, 0);
         network.rawStorage.put(cobble, 4);
@@ -1182,7 +1202,11 @@ class OrderSafetyTest {
                 assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
             }
             assertEquals(expected, network.rawStorage.count(key(glass)), "table step delivers glass " + expected);
-            assertEquals(0L, job.stock().count(key(glass)), "no glass waits in the job stock");
+            assertEquals(
+                0L,
+                job.stock()
+                    .count(key(glass)),
+                "no glass waits in the job stock");
             if (expected < 4) {
                 assertFalse(job.isFinished());
             }
@@ -1191,7 +1215,9 @@ class OrderSafetyTest {
         assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
         assertEquals(4L, job.delivered());
         assertEquals(4L, network.rawStorage.count(key(glass)));
-        assertTrue(job.stock().isEmpty());
+        assertTrue(
+            job.stock()
+                .isEmpty());
         assertEquals(before, world.totalItems());
     }
 
@@ -1205,16 +1231,13 @@ class OrderSafetyTest {
             "test:deliver_seed",
             key(target),
             2,
-            Arrays.asList(
-                RecipeIngredient.of(stack(target, 1), 1),
-                RecipeIngredient.of(stack(mid, 1), 1)));
+            Arrays.asList(RecipeIngredient.of(stack(target, 1), 1), RecipeIngredient.of(stack(mid, 1), 1)));
         RecipeSource table = new RecipeSource() {
 
             @Override
             public List<CraftRecipe> recipesFor(ItemKey output) {
                 if (key(mid).equals(output)) {
-                    return Collections
-                        .singletonList(CraftRecipe.of(stack(mid, 1), Ingredient.of(stack(ingot, 1))));
+                    return Collections.singletonList(CraftRecipe.of(stack(mid, 1), Ingredient.of(stack(ingot, 1))));
                 }
                 return Collections.emptyList();
             }
@@ -1235,7 +1258,11 @@ class OrderSafetyTest {
             seeds,
             Collections.<ItemKey>emptySet());
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
-        assertEquals(2, plan.getSteps().size(), "table step for the mid item and self-consuming target step");
+        assertEquals(
+            2,
+            plan.getSteps()
+                .size(),
+            "table step for the mid item and self-consuming target step");
 
         OrderSafetyWorld world = new OrderSafetyWorld();
         FakeNetwork network = world.network("deliver_seed_net", 0, 64, 0);
@@ -1260,7 +1287,8 @@ class OrderSafetyTest {
             }
             if (lastStepStarted && job.state() == ProcessingOrderJob.State.RUNNING) {
                 assertTrue(
-                    job.stock().count(key(target)) <= 1L,
+                    job.stock()
+                        .count(key(target)) <= 1L,
                     "only the seed waits in the order, not finished pieces");
                 storageCounts.add(Long.valueOf(network.rawStorage.count(key(target))));
             }
@@ -1268,11 +1296,19 @@ class OrderSafetyTest {
         assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
         assertEquals(4L, job.delivered());
         assertEquals(5L, network.rawStorage.count(key(target)), "one seed came back and four were made");
-        assertTrue(job.stock().isEmpty());
+        assertTrue(
+            job.stock()
+                .isEmpty());
         assertEquals(before, world.totalItems());
         assertTrue(lastStepStarted);
-        assertTrue(storageCounts.contains(Long.valueOf(1L)), "the first net piece reached storage while running: " + storageCounts);
-        assertTrue(storageCounts.contains(Long.valueOf(2L)), "the second net piece reached storage while running: " + storageCounts);
-        assertTrue(storageCounts.contains(Long.valueOf(3L)), "the third net piece reached storage while running: " + storageCounts);
+        assertTrue(
+            storageCounts.contains(Long.valueOf(1L)),
+            "the first net piece reached storage while running: " + storageCounts);
+        assertTrue(
+            storageCounts.contains(Long.valueOf(2L)),
+            "the second net piece reached storage while running: " + storageCounts);
+        assertTrue(
+            storageCounts.contains(Long.valueOf(3L)),
+            "the third net piece reached storage while running: " + storageCounts);
     }
 }

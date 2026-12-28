@@ -1327,8 +1327,7 @@ public final class ProcessingOrderJob {
         if (engine.isActive()) {
             use.toolsReady = true;
             if (!engine.waitingTools()
-                .isEmpty() && !aborting
-                && !cancelRequested) {
+                .isEmpty() && !aborting && !cancelRequested) {
                 // They may well be parked in another machine of this very order.
                 for (ItemKey key : engine.waitingTools()) {
                     use.toolsReady &= obtainTool(host, key, null, slots, now);
@@ -2336,7 +2335,9 @@ public final class ProcessingOrderJob {
         long seed = 0L;
         for (int i = 0; i < steps.size(); i++) {
             Step step = steps.get(i);
-            if (step.machine && step.selfConsuming() && stepRunsDone[i] < step.times && target != null
+            if (step.machine && step.selfConsuming()
+                && stepRunsDone[i] < step.times
+                && target != null
                 && target.equals(step.recipe.output())) {
                 seed = Math.max(seed, step.seedPerRun());
             }
@@ -2697,7 +2698,8 @@ public final class ProcessingOrderJob {
     }
 
     /** Takes a parked tool out of a machine that stands idle, unless this step can run right there. */
-    private boolean recoverTool(ProcessingOrderHost host, ItemKey key, Step step, List<ProcessingOrderHost.MachineSlot> slots) {
+    private boolean recoverTool(ProcessingOrderHost host, ItemKey key, Step step,
+        List<ProcessingOrderHost.MachineSlot> slots) {
         for (OrderLedger.Parked parked : ledger.parked()) {
             if (!parked.holds(key)) {
                 continue;
@@ -2706,7 +2708,9 @@ public final class ProcessingOrderJob {
             if (idle == null) {
                 continue;
             }
-            if (step != null && recipeMatches(step, idle) && isUsable(idle, step.recipe) && hasTools(idle, step.recipe)) {
+            if (step != null && recipeMatches(step, idle)
+                && isUsable(idle, step.recipe)
+                && hasTools(idle, step.recipe)) {
                 return false;
             }
             ledger.recover(parked, idle, stock);

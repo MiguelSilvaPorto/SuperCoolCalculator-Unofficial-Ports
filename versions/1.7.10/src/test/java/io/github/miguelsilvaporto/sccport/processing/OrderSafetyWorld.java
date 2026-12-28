@@ -681,16 +681,22 @@ final class OrderSafetyWorld {
 
     private static void dropItems(TestStore store, Map<ItemKey, Integer> map) {
         for (Map.Entry<ItemKey, Integer> entry : map.entrySet()) {
-            int amount = entry.getValue() == null ? 0 : entry.getValue().intValue();
+            int amount = entry.getValue() == null ? 0
+                : entry.getValue()
+                    .intValue();
             if (entry.getKey() != null && amount > 0) {
-                store.put(entry.getKey().toStack(amount));
+                store.put(
+                    entry.getKey()
+                        .toStack(amount));
             }
         }
     }
 
     private static void dropFluids(TestFluidStore store, Map<FluidKey, Integer> map) {
         for (Map.Entry<FluidKey, Integer> entry : map.entrySet()) {
-            int amount = entry.getValue() == null ? 0 : entry.getValue().intValue();
+            int amount = entry.getValue() == null ? 0
+                : entry.getValue()
+                    .intValue();
             if (entry.getKey() != null && amount > 0) {
                 store.put(entry.getKey(), amount);
             }
@@ -762,11 +768,15 @@ final class OrderSafetyWorld {
     void returnPlayerItemsToStorage(FakeNetwork network) {
         Map<ItemKey, Long> list = player.list();
         for (Map.Entry<ItemKey, Long> entry : list.entrySet()) {
-            long amount = entry.getValue() == null ? 0L : entry.getValue().longValue();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
             if (amount <= 0L) {
                 continue;
             }
-            network.rawStorage.put(entry.getKey().toStack((int) Math.min(Integer.MAX_VALUE, amount)));
+            network.rawStorage.put(
+                entry.getKey()
+                    .toStack((int) Math.min(Integer.MAX_VALUE, amount)));
             player.extract(entry.getKey(), (int) Math.min(Integer.MAX_VALUE, amount), false);
         }
     }
@@ -787,14 +797,16 @@ final class OrderSafetyWorld {
     long totalItems() {
         long total = 0L;
         for (FakeNetwork network : networks) {
-            for (Long amount : network.rawStorage.list().values()) {
+            for (Long amount : network.rawStorage.list()
+                .values()) {
                 total += amount == null ? 0L : amount.longValue();
             }
         }
         for (FakeMachine machine : machines.values()) {
             total += machine.tile.state.totalItems();
         }
-        for (Long amount : player.list().values()) {
+        for (Long amount : player.list()
+            .values()) {
             total += amount == null ? 0L : amount.longValue();
         }
         return total;
@@ -817,10 +829,13 @@ final class OrderSafetyWorld {
             if (job == null) {
                 continue;
             }
-            for (Long amount : job.stock().list().values()) {
+            for (Long amount : job.stock()
+                .list()
+                .values()) {
                 total += amount == null ? 0L : amount.longValue();
             }
-            for (Long amount : job.pendingItems().values()) {
+            for (Long amount : job.pendingItems()
+                .values()) {
                 total += amount == null ? 0L : amount.longValue();
             }
         }
@@ -833,7 +848,8 @@ final class OrderSafetyWorld {
             if (job == null) {
                 continue;
             }
-            for (Long amount : job.pendingFluids().values()) {
+            for (Long amount : job.pendingFluids()
+                .values()) {
                 total += amount == null ? 0L : amount.longValue();
             }
         }
