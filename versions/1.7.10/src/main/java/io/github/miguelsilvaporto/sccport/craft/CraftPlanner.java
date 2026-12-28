@@ -2314,20 +2314,43 @@ public final class CraftPlanner {
         }
         Contribution contribution = new Contribution();
         List<IngredientGroup> groups = new ArrayList<IngredientGroup>();
+        Map<Integer, List<IngredientGroup>> buckets = null;
         for (Ingredient ingredient : recipe.getIngredients()) {
             if (selfPerRun > 0L && ingredientIsOutput(ingredient, recipe)) {
                 continue;
             }
             IngredientGroup group = null;
-            for (IngredientGroup existing : groups) {
-                if (sameIngredient(existing.ingredient, ingredient)) {
-                    group = existing;
-                    break;
+            if (groups.size() <= 8) {
+                for (IngredientGroup existing : groups) {
+                    if (sameIngredient(existing.ingredient, ingredient)) {
+                        group = existing;
+                        break;
+                    }
+                }
+            } else {
+                if (buckets == null) {
+                    buckets = new HashMap<Integer, List<IngredientGroup>>();
+                    for (IngredientGroup existing : groups) {
+                        addIngredientBucket(buckets, existing);
+                    }
+                }
+                int hash = ingredientHash(ingredient);
+                List<IngredientGroup> bucket = buckets.get(Integer.valueOf(hash));
+                if (bucket != null) {
+                    for (IngredientGroup existing : bucket) {
+                        if (sameIngredient(existing.ingredient, ingredient)) {
+                            group = existing;
+                            break;
+                        }
+                    }
                 }
             }
             if (group == null) {
                 group = new IngredientGroup(ingredient);
                 groups.add(group);
+                if (buckets != null) {
+                    addIngredientBucket(buckets, group);
+                }
             }
             group.count++;
         }
@@ -2419,6 +2442,27 @@ public final class CraftPlanner {
 
     private PlanEnvironment.MachineTiming machineTiming(CraftRecipe recipe) {
         return environment.machineTiming(recipe.getMachineType(), recipe.getDurationTicks(), recipe.getEuPerTick());
+    }
+
+    private static void addIngredientBucket(Map<Integer, List<IngredientGroup>> buckets, IngredientGroup group) {
+        Integer hash = Integer.valueOf(ingredientHash(group.ingredient));
+        List<IngredientGroup> bucket = buckets.get(hash);
+        if (bucket == null) {
+            bucket = new ArrayList<IngredientGroup>(2);
+            buckets.put(hash, bucket);
+        }
+        bucket.add(group);
+    }
+
+    private static int ingredientHash(Ingredient ingredient) {
+        int hash = 1;
+        for (ItemStack stack : ingredient.accepted()) {
+            hash = 31 * hash + stack.getItem()
+                .hashCode();
+            hash = 31 * hash + stack.getItemDamage();
+            hash = 31 * hash + (stack.stackTagCompound == null ? 0 : stack.stackTagCompound.hashCode());
+        }
+        return hash;
     }
 
     private static boolean sameIngredient(Ingredient first, Ingredient second) {

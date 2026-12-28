@@ -618,11 +618,11 @@ class CraftPlannerTest {
     void visitedNodeLimitIsReportedInsteadOfHanging() {
         Item out = TestItems.item();
         Item raw = TestItems.item();
+        Item other = TestItems.item();
         int ingredientCount = CraftPlanner.MAX_VISITED_NODES + 10;
-        Ingredient ingredient = Ingredient.of(stack(raw, 1));
         Ingredient[] ingredients = new Ingredient[ingredientCount];
         for (int i = 0; i < ingredients.length; i++) {
-            ingredients[i] = ingredient;
+            ingredients[i] = Ingredient.of(stack(raw, 1), stack(other, 1, i));
         }
         TestRecipeSource source = new TestRecipeSource();
         source.add(CraftRecipe.of(stack(out, 1), ingredients));
@@ -635,7 +635,15 @@ class CraftPlannerTest {
                 .isEmpty());
 
         // Without the material no search is needed: the answer names it instead of a limit.
-        CraftPlan without = CraftPlanner.plan(stack(out, 1), 1L, stock(), source);
+        Item repeatedOut = TestItems.item();
+        Ingredient ingredient = Ingredient.of(stack(raw, 1));
+        Ingredient[] repeated = new Ingredient[ingredientCount];
+        for (int i = 0; i < repeated.length; i++) {
+            repeated[i] = ingredient;
+        }
+        TestRecipeSource repeatedSource = new TestRecipeSource();
+        repeatedSource.add(CraftRecipe.of(stack(repeatedOut, 1), repeated));
+        CraftPlan without = CraftPlanner.plan(stack(repeatedOut, 1), 1L, stock(), repeatedSource);
         assertFalse(without.isPossible());
         assertEquals(PlanProblem.NONE, without.getProblem());
         assertCount(without.getMissingItems(), stack(raw, 1), ingredientCount);

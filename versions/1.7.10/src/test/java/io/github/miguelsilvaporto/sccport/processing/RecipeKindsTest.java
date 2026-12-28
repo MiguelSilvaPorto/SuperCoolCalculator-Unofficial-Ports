@@ -179,46 +179,63 @@ class RecipeKindsTest {
     }
 
     private static MachineRecipe single(Object recipe, MachineRecipeReadResult read, String label) {
-        assertEquals(1L, read.stats().raw(), label + " " + read.stats().summary());
-        assertEquals(1, read.models().size(), label + " " + read.stats().summary());
-        return read.models().get(0);
+        assertEquals(
+            1L,
+            read.stats()
+                .raw(),
+            label + " "
+                + read.stats()
+                    .summary());
+        assertEquals(
+            1,
+            read.models()
+                .size(),
+            label + " "
+                + read.stats()
+                    .summary());
+        return read.models()
+            .get(0);
     }
 
     @Test
     void fluidInputOnlyRecipeIsReadPlannedAndValidated() {
         Item out = item("fluid_in_only_out");
         Fluid water = newFluid("scc_kinds_fluid_in_water");
-        Object raw = recipe(null, new ItemStack[] { stack(out, 1) }, new FluidStack[] { fluidStack(water, 1000) },
-            null, 0);
-        MachineRecipeReadResult read = GregTechRecipeReader
-            .readRecipes(Collections.singletonList(raw), TYPE, "test");
+        Object raw = recipe(
+            null,
+            new ItemStack[] { stack(out, 1) },
+            new FluidStack[] { fluidStack(water, 1000) },
+            null,
+            0);
+        MachineRecipeReadResult read = GregTechRecipeReader.readRecipes(Collections.singletonList(raw), TYPE, "test");
         assertEquals(
             1L,
-            read.stats().itemRecipes(),
-            read.stats().summary());
+            read.stats()
+                .itemRecipes(),
+            read.stats()
+                .summary());
         MachineRecipe model = single(raw, read, "fluid input only");
         assertEquals(0, model.itemInputCount());
         assertEquals(1, model.fluidInputCount());
         MachineRecipeIndex index = MachineRecipeIndex.ofModels(read.models());
-        CraftRecipe view = index.recipesFor(key(out)).get(0);
+        CraftRecipe view = index.recipesFor(key(out))
+            .get(0);
         TaughtRecipe expected = MachineRecipes.fromCraftRecipe(view);
         assertNotNull(expected);
-        assertTrue(expected.consumedPerRun().isEmpty());
+        assertTrue(
+            expected.consumedPerRun()
+                .isEmpty());
         assertNull(validate(raw, expected));
 
         ProcessingTestSupport.TestFluidStore fluids = new ProcessingTestSupport.TestFluidStore();
         fluids.put(FluidKey.of(water, null), 1000L);
-        CraftPlan plan = CraftPlanner.plan(
-            stack(out, 1),
-            1L,
-            Collections.<ItemKey, Long>emptyMap(),
-            index,
-            fluids,
-            FluidOption.AUTO);
+        CraftPlan plan = CraftPlanner
+            .plan(stack(out, 1), 1L, Collections.<ItemKey, Long>emptyMap(), index, fluids, FluidOption.AUTO);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems() + " fluids=" + plan.getMissingFluids());
         assertEquals(
             1,
-            plan.getSteps().size());
+            plan.getSteps()
+                .size());
         assertEquals(
             1000L,
             plan.getFluidUsed()
@@ -243,21 +260,32 @@ class RecipeKindsTest {
             new FluidStack[] { fluidStack(water, 500) },
             null,
             0);
-        MachineRecipeReadResult read = GregTechRecipeReader
-            .readRecipes(Arrays.asList(produce, consume), TYPE, "test");
+        MachineRecipeReadResult read = GregTechRecipeReader.readRecipes(Arrays.asList(produce, consume), TYPE, "test");
         assertEquals(
             1L,
-            read.stats().fluidOnly(),
-            read.stats().summary());
+            read.stats()
+                .fluidOnly(),
+            read.stats()
+                .summary());
         assertEquals(
             1L,
-            read.stats().itemRecipes(),
-            read.stats().summary());
-        assertEquals(2, read.models().size(), read.stats().summary());
-        MachineRecipe producer = read.models().get(0);
+            read.stats()
+                .itemRecipes(),
+            read.stats()
+                .summary());
+        assertEquals(
+            2,
+            read.models()
+                .size(),
+            read.stats()
+                .summary());
+        MachineRecipe producer = read.models()
+            .get(0);
         MachineRecipeIndex index = MachineRecipeIndex.ofModels(read.models());
         FluidKey waterKey = FluidKey.of(water, null);
-        assertTrue(index.fluidOutputKeys().contains(waterKey));
+        assertTrue(
+            index.fluidOutputKeys()
+                .contains(waterKey));
         List<CraftRecipe> fluidViews = MachineRecipeViews.craftFluidRecipes(producer, waterKey);
         assertEquals(1, fluidViews.size());
         TaughtRecipe expected = MachineRecipes.fromCraftRecipe(fluidViews.get(0));
@@ -278,11 +306,14 @@ class RecipeKindsTest {
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems() + " fluids=" + plan.getMissingFluids());
         assertEquals(
             2,
-            plan.getSteps().size());
+            plan.getSteps()
+                .size());
         boolean fluidStep = false;
         for (CraftStep step : plan.getSteps()) {
-            fluidStep |= step.getRecipe().getOutputKey() == null
-                && waterKey.equals(step.getRecipe().getFluidOutputKey());
+            fluidStep |= step.getRecipe()
+                .getOutputKey() == null && waterKey.equals(
+                    step.getRecipe()
+                        .getFluidOutputKey());
         }
         assertTrue(fluidStep, "the fluid-only recipe must be used as a step");
     }
@@ -300,11 +331,19 @@ class RecipeKindsTest {
                 special);
             MachineRecipeReadResult read = GregTechRecipeReader
                 .readRecipes(Collections.singletonList(rawRecipe), TYPE, "test");
-            assertEquals(0L, read.stats().refusedTotal(), "special " + special + ": " + read.stats().summary());
+            assertEquals(
+                0L,
+                read.stats()
+                    .refusedTotal(),
+                "special " + special
+                    + ": "
+                    + read.stats()
+                        .summary());
             MachineRecipe model = single(rawRecipe, read, "special " + special);
             assertEquals(special, model.specialValue());
             MachineRecipeIndex index = MachineRecipeIndex.ofModels(read.models());
-            CraftRecipe view = index.recipesFor(key(out)).get(0);
+            CraftRecipe view = index.recipesFor(key(out))
+                .get(0);
             TaughtRecipe expected = MachineRecipes.fromCraftRecipe(view);
             assertNotNull(expected);
             assertNull(validate(rawRecipe, expected), "special " + special + " must validate");
@@ -325,7 +364,10 @@ class RecipeKindsTest {
         MachineRecipeReadResult read = GregTechRecipeReader
             .readRecipes(Collections.singletonList(gtRecipe), TYPE, "test");
         MachineRecipe model = single(gtRecipe, read, "ore alternative");
-        assertEquals(2, model.itemInput(0).choiceCount());
+        assertEquals(
+            2,
+            model.itemInput(0)
+                .choiceCount());
         MachineRecipeIndex index = MachineRecipeIndex.ofModels(read.models());
         List<CraftRecipe> variants = index.recipesFor(key(output));
         assertEquals(2, variants.size());
@@ -363,7 +405,10 @@ class RecipeKindsTest {
         MachineRecipeReadResult read = GregTechRecipeReader
             .readRecipes(Collections.singletonList(gtRecipe), TYPE, "test");
         MachineRecipe model = single(gtRecipe, read, "fluid alternative");
-        assertEquals(2, model.fluidInput(0).choiceCount());
+        assertEquals(
+            2,
+            model.fluidInput(0)
+                .choiceCount());
         MachineRecipeIndex index = MachineRecipeIndex.ofModels(read.models());
         List<CraftRecipe> variants = index.recipesFor(key(output));
         assertEquals(2, variants.size());
@@ -391,12 +436,24 @@ class RecipeKindsTest {
         Item out1 = item("late_map_out_1");
         Item out2 = item("late_map_out_2");
         Item out3 = item("late_map_out_3");
-        Object recipe1 = recipe(new ItemStack[] { stack(item("late_in_1"), 1) },
-            new ItemStack[] { stack(out1, 1) }, null, null, 0);
-        Object recipe2 = recipe(new ItemStack[] { stack(item("late_in_2"), 1) },
-            new ItemStack[] { stack(out2, 1) }, null, null, 0);
-        Object recipe3 = recipe(new ItemStack[] { stack(item("late_in_3"), 1) },
-            new ItemStack[] { stack(out3, 1) }, null, null, 0);
+        Object recipe1 = recipe(
+            new ItemStack[] { stack(item("late_in_1"), 1) },
+            new ItemStack[] { stack(out1, 1) },
+            null,
+            null,
+            0);
+        Object recipe2 = recipe(
+            new ItemStack[] { stack(item("late_in_2"), 1) },
+            new ItemStack[] { stack(out2, 1) },
+            null,
+            null,
+            0);
+        Object recipe3 = recipe(
+            new ItemStack[] { stack(item("late_in_3"), 1) },
+            new ItemStack[] { stack(out3, 1) },
+            null,
+            null,
+            0);
         FakeRecipeMap lateOne = new FakeRecipeMap("late.map.one");
         lateOne.recipes.add(recipe1);
         FakeRecipeMap lateTwo = new FakeRecipeMap("late.map.two");
@@ -404,13 +461,24 @@ class RecipeKindsTest {
         all.put("late.map.one", lateOne);
         try {
             MachineRecipeIndex first = MachineRecipeCatalog.indexFor("gregtech:late.map.one");
-            assertEquals(1, first.recipesFor(key(out1)).size());
+            assertEquals(
+                1,
+                first.recipesFor(key(out1))
+                    .size());
             lateOne.recipes.add(recipe2);
             MachineRecipeIndex second = MachineRecipeCatalog.indexFor("gregtech:late.map.one");
-            assertEquals(1, second.recipesFor(key(out2)).size(), "recipe added after the index was built");
+            assertEquals(
+                1,
+                second.recipesFor(key(out2))
+                    .size(),
+                "recipe added after the index was built");
             all.put("late.map.two", lateTwo);
             MachineRecipeIndex third = MachineRecipeCatalog.indexFor("gregtech:late.map.two");
-            assertEquals(1, third.recipesFor(key(out3)).size(), "recipe map registered after the catalog");
+            assertEquals(
+                1,
+                third.recipesFor(key(out3))
+                    .size(),
+                "recipe map registered after the catalog");
         } finally {
             all.remove("late.map.one");
             all.remove("late.map.two");
@@ -456,7 +524,8 @@ class RecipeKindsTest {
         assertEquals(12, model.itemInputCount());
         assertEquals(2, model.fluidInputCount());
         MachineRecipeIndex index = MachineRecipeIndex.ofModels(read.models());
-        CraftRecipe view = index.recipesFor(key(output)).get(0);
+        CraftRecipe view = index.recipesFor(key(output))
+            .get(0);
         TaughtRecipe expected = MachineRecipes.fromCraftRecipe(view);
         assertNotNull(expected);
         assertNull(validate(gtRecipe, expected));
@@ -464,16 +533,11 @@ class RecipeKindsTest {
         ProcessingTestSupport.TestFluidStore fluids = new ProcessingTestSupport.TestFluidStore();
         fluids.put(FluidKey.of(water, null), 100L);
         fluids.put(FluidKey.of(lava, null), 50L);
-        CraftPlan plan = CraftPlanner.plan(
-            stack(output, 1),
-            1L,
-            stock,
-            index,
-            fluids,
-            FluidOption.AUTO);
+        CraftPlan plan = CraftPlanner.plan(stack(output, 1), 1L, stock, index, fluids, FluidOption.AUTO);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems() + " fluids=" + plan.getMissingFluids());
         assertEquals(
             1,
-            plan.getSteps().size());
+            plan.getSteps()
+                .size());
     }
 }
