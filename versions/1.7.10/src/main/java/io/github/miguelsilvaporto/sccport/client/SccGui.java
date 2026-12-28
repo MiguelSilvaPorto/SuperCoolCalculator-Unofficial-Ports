@@ -329,7 +329,10 @@ public final class SccGui extends Gui {
      */
     public static void firstFitting(FontRenderer font, String[] texts, int x, int y, int maxWidth, int color) {
         if (font != null) {
-            clipped(font, TextFit.firstFitting(texts, maxWidth, widthOf(font)), x, y, maxWidth, color);
+            TextFit.Fit fit = TextFit
+                .clip(TextFit.firstFitting(texts, maxWidth, widthOf(font)), maxWidth, widthOf(font));
+            // The shadow keeps the text readable where a bright bar lies under it.
+            font.drawStringWithShadow(fit.shown, x, y, color);
         }
     }
 
