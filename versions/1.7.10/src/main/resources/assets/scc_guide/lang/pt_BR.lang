@@ -132,7 +132,7 @@ scc.guide.tips.t4=Clique com o botão do meio num item fabricável, ou clique es
 scc.guide.tips.t5=Clique num pedido recente para reabrir sua janela, Shift + clique pede de novo, clique direito esquece a entrada.
 scc.guide.tips.shortcuts=Atalhos úteis
 scc.guide.tips.shortcut1=Janelas de terminal e máquinas do SCC podem ser arrastadas; o alfinete no canto guarda a posição. A alça do canto muda linhas e colunas nos terminais, ou a escala da interface com Ctrl.
-scc.guide.tips.shortcut2=A Chave Inglesa gira blocos de peça; Shift + clique direito desmonta nossas peças com o conteúdo. A Ferramenta de Rede relata uma rede; o Cartão de Configurações copia ajustes (Shift + clique direito copia, clique direito cola).
+scc.guide.tips.shortcut2=A Chave Inglesa gira qualquer bloco SCC com frente e desmonta qualquer bloco SCC com Shift + clique direito, guardando conteúdo e ajustes. A Ferramenta de Rede relata uma rede; o Cartão de Configurações copia ajustes (Shift + clique direito copia, clique direito cola).
 
 # Visão geral
 scc.guide.overview.what=O Super Cool Calculator transforma uma pilha de baús e máquinas numa rede só: armazenamento, terminais, fabricação e automação de máquinas, energia, acesso sem fio e uma árvore tecnológica movida a estrelas.
@@ -543,7 +543,7 @@ scc.guide.tools.wireless_net1=Um Transmissor Sem Fio vincula redes a Receptores 
 scc.guide.tools.wireless_net2=O alcance do transmissor precisa cobrir o receptor; clique direito nele de mão vazia para ver no chat seu alcance e a contagem de receptores online.
 scc.guide.tools.wireless_net3=Links sem fio nunca carregam chunks; um receptor informa dormindo, ausente ou fora de alcance quando o link não funciona, e reconecta quando as duas pontas carregam.
 scc.guide.tools.tools=Ferramentas
-scc.guide.tools.wrench1=Chave Inglesa: clique direito gira Interface, Requisitador, Construtor, Destruidor e o Emissor de Redstone de parede; Shift + clique direito desmonta nossas peças com conteúdo e ajustes. Outros blocos do SCC a recusam.
+scc.guide.tools.wrench1=Chave Inglesa: clique direito gira todo bloco SCC com frente, na ordem original, e avisa quando um bloco não pode ser girado. Shift + clique direito desmonta qualquer bloco SCC com conteúdo e ajustes; os itens vão para o inventário ou só caem no chão quando ele está cheio. Num cabo, Shift + clique direito remove apenas a peça atingida e deixa o cabo.
 scc.guide.tools.network_tool1=Ferramenta de Rede: clique direito num bloco de rede abre um relatório de blocos, armazenamento, controlador e energia. Shift + clique direito num Distribuidor Estelar vincula a ferramenta a ele para seleção Vinculada/Área; Shift + clique direito no ar desvincula.
 scc.guide.tools.network_tool2=A ferramenta só relata e vincula; não copia itens nem ajustes.
 scc.guide.tools.settings_card1=Cartão de Configurações: Shift + clique direito num bloco copia seus ajustes, depois clique direito simples em outro bloco do mesmo tipo cola. Shift + clique direito no ar limpa o cartão.

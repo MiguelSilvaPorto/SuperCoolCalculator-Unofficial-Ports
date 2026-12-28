@@ -49,6 +49,15 @@ public class TileEntityRedstoneEmitter extends TileEntity implements SettingsCar
     }
 
     @Override
+    public NBTTagCompound captureSettings() {
+        if (item == null && amount == RedstoneEmitterLogic.DEFAULT_AMOUNT
+            && mode == RedstoneEmitterLogic.MODE_AT_LEAST) {
+            return null;
+        }
+        return copySettings();
+    }
+
+    @Override
     public NBTTagCompound copySettings() {
         NBTTagCompound tag = new NBTTagCompound();
         if (item != null) {

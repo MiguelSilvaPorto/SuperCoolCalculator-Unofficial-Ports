@@ -290,6 +290,9 @@ final class VaultBlockWorld extends World {
     }
 
     @Override
+    public void playSoundEffect(double x, double y, double z, String name, float volume, float pitch) {}
+
+    @Override
     protected IChunkProvider createChunkProvider() {
         return null;
     }

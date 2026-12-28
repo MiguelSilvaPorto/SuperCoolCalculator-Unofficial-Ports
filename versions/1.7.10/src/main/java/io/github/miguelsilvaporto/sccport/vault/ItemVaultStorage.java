@@ -7,7 +7,6 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -34,25 +33,9 @@ public class ItemVaultStorage extends ItemBlock {
         return 0;
     }
 
-    @Override
     public boolean placeBlockAt(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ, int metadata) {
-        if (!super.placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, 0)) {
-            return false;
-        }
-        if (world == null || world.isRemote) {
-            return true;
-        }
-        Block placed = world.getBlock(x, y, z);
-        if (!(placed instanceof BlockVaultStorage)) {
-            return true;
-        }
-        TileEntity tile = world.getTileEntity(x, y, z);
-        if (!(tile instanceof TileEntityVaultStorage)) {
-            return true;
-        }
-        VaultStorage.applyItemStore(stack, (TileEntityVaultStorage) tile);
-        return true;
+        return super.placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, 0);
     }
 
     @Override

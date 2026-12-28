@@ -3,7 +3,6 @@ package io.github.miguelsilvaporto.sccport.block;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
@@ -19,6 +18,8 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.GuiHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingDrops;
@@ -33,7 +34,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
  * Calculator 1.7.3 (MIT, XxRonaldxX): CableBlock, CableBusBlock, StorageConnectorBlock,
  * PanelPlacement, SccParts, WallPanel.
  */
-public class BlockCable extends BlockContainer {
+public class BlockCable extends SettingsBlockContainer {
 
     public static final int META_CABLE = 1;
 
@@ -170,18 +171,28 @@ public class BlockCable extends BlockContainer {
         if (panel == null) {
             return null;
         }
+        ItemStack stack;
         switch (panel.kind()) {
             case TerminalPanelState.KIND_CRAFTING:
-                return new ItemStack(TerminalMod.wallCraftingTerminal, 1, 0);
+                stack = new ItemStack(TerminalMod.wallCraftingTerminal, 1, 0);
+                break;
             case TerminalPanelState.KIND_STORAGE_MONITOR:
-                return new ItemStack(TerminalMod.storageMonitor, 1, 0);
+                stack = new ItemStack(TerminalMod.storageMonitor, 1, 0);
+                break;
             case TerminalPanelState.KIND_CRAFTING_MONITOR:
-                return new ItemStack(TerminalMod.craftingMonitor, 1, 0);
+                stack = new ItemStack(TerminalMod.craftingMonitor, 1, 0);
+                break;
             case TerminalPanelState.KIND_CALCULATOR_MONITOR:
-                return new ItemStack(TerminalMod.calculatorMonitor, 1, 0);
+                stack = new ItemStack(TerminalMod.calculatorMonitor, 1, 0);
+                break;
             default:
-                return new ItemStack(TerminalMod.wallTerminal, 1, 0);
+                stack = new ItemStack(TerminalMod.wallTerminal, 1, 0);
+                break;
         }
+        if (panel.monitor()) {
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings.putSettings(stack, panel.captureSettings());
+        }
+        return stack;
     }
 
     @Override
@@ -339,11 +350,19 @@ public class BlockCable extends BlockContainer {
      * Returns false when the whole block should break normally.
      */
     public boolean breakHit(World world, int x, int y, int z, int partSide, EntityPlayer player) {
+        boolean drop = player == null || player.capabilities == null || !player.capabilities.isCreativeMode;
+        return takePart(world, x, y, z, partSide, player, drop);
+    }
+
+    /**
+     * Removes one part or one panel. With drop true its item and any crafting grid go to the
+     * normal drop path; the Wrench collects those items instead while it is dismantling.
+     */
+    public boolean takePart(World world, int x, int y, int z, int partSide, EntityPlayer player, boolean drop) {
         TileEntityCable cable = cableAt(world, x, y, z);
         if (cable == null) {
             return false;
         }
-        boolean drop = player == null || !player.capabilities.isCreativeMode;
         if (partSide >= 0 && partSide < 6 && cable.getPanel(partSide) != null) {
             TerminalPanelState removed = cable.removePanel(partSide);
             if (!world.isRemote) {
@@ -410,6 +429,9 @@ public class BlockCable extends BlockContainer {
 
     private static void dropStack(World world, int x, int y, int z, ItemStack stack) {
         if (stack == null || world.isRemote) {
+            return;
+        }
+        if (WrenchDrops.record(stack)) {
             return;
         }
         EntityItem item = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack);

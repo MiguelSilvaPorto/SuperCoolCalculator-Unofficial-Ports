@@ -195,13 +195,16 @@ public class BlockWallRedstoneEmitter extends BlockRedstoneEmitter {
     @Override
     public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
-        drops.add(new ItemStack(this, 1, 0));
+        drops.add(
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings
+                .stackFor(this, world == null ? null : world.getTileEntity(x, y, z)));
         return drops;
     }
 
     @Override
     public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z,
         net.minecraft.entity.player.EntityPlayer player) {
-        return new ItemStack(this, 1, 0);
+        return io.github.miguelsilvaporto.sccport.settings.BlockSettings
+            .stackFor(this, world == null ? null : world.getTileEntity(x, y, z));
     }
 }

@@ -169,6 +169,7 @@ scc.msg.upgrade.needmany=Esta máquina substitui vários blocos - segure %s dess
 scc.msg.upgrade.failed=Não foi possível substituir o bloco.
 scc.msg.upgrade.done=Aprimorado para %s.
 scc.tip.calculator_controller=O coração de uma rede - e o único lugar por onde entra energia.
+scc.tip.settings_saved=Configurações salvas
 scc.gui.controller.title=Controlador de Rede
 scc.gui.controller.tab.blocks=Blocos
 scc.gui.controller.tab.map=Mapa

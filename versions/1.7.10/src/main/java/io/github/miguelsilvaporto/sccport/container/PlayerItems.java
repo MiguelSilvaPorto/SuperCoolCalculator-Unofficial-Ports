@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.container;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.WorldServer;
 
@@ -32,7 +33,24 @@ public final class PlayerItems {
             || stack.stackSize <= 0) {
             return false;
         }
-        player.inventory.addItemStackToInventory(stack);
+        PlayerCapabilities capabilities = player.capabilities;
+        if (capabilities == null) {
+            capabilities = new PlayerCapabilities();
+            player.capabilities = capabilities;
+        }
+        boolean creative = capabilities.isCreativeMode;
+        if (creative) {
+            // 1.7.10 silently swallows a stack that does not fit in a creative inventory.
+            capabilities.isCreativeMode = false;
+        }
+        try {
+            player.inventory.addItemStackToInventory(stack);
+        } finally {
+            if (creative) {
+                capabilities.isCreativeMode = true;
+            }
+        }
+        // addItemStackToInventory returns true after a partial insert as well: check what is left.
         boolean done = stack.stackSize <= 0;
         if (!done && dropRest) {
             done = drop(player, stack);

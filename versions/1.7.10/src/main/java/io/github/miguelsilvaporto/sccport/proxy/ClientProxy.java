@@ -67,6 +67,7 @@ import io.github.miguelsilvaporto.sccport.order.client.CraftableClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderTreeClientState;
+import io.github.miguelsilvaporto.sccport.settings.client.SettingsTooltipHandler;
 import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.ContainerStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
@@ -170,6 +171,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());
         MinecraftForge.EVENT_BUS.register(new StructureHintHud());
         MinecraftForge.EVENT_BUS.register(new io.github.miguelsilvaporto.sccport.client.MultiblockNumberHud());
+        MinecraftForge.EVENT_BUS.register(new SettingsTooltipHandler());
     }
 
     @Override

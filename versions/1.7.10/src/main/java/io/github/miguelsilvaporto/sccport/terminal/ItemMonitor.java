@@ -12,6 +12,7 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -20,6 +21,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+import io.github.miguelsilvaporto.sccport.parts.PartBlockData;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Item of a Storage Monitor or Crafting Monitor; places it on a cable side or a wall. */
@@ -51,6 +54,7 @@ public class ItemMonitor extends ItemBlock {
                 TerminalPanelState state = new TerminalPanelState(
                     block.monitorKind()
                         .panelKind());
+                applyPanelSettings(state, stack);
                 cable.addPanel(side, state);
                 cable.markPartChanged();
                 world.playSoundAtEntity(player, block.stepSound.func_150496_b(), 1.0F, 1.0F);
@@ -94,6 +98,7 @@ public class ItemMonitor extends ItemBlock {
             tile.zCoord = placeZ;
             world.setTileEntity(placeX, placeY, placeZ, tile);
         }
+        BlockSettings.restore(tile, stack);
         world.playSoundAtEntity(player, block.stepSound.func_150496_b(), 1.0F, 1.0F);
         if (!player.capabilities.isCreativeMode) {
             stack.stackSize--;
@@ -108,6 +113,24 @@ public class ItemMonitor extends ItemBlock {
         }
         NetworkCache.invalidate(world);
         return true;
+    }
+
+    private static void applyPanelSettings(TerminalPanelState state, ItemStack stack) {
+        NBTTagCompound legacy = PartBlockData.tagOf(stack);
+        if (legacy != null) {
+            if (state.storageMonitor() && legacy.hasKey("Monitor", 10)) {
+                state.monitorState()
+                    .readFromNBT(legacy.getCompoundTag("Monitor"));
+            } else if (state.calculatorMonitor() && legacy.hasKey("Calculator", 10)) {
+                state.calculatorState()
+                    .readFromNBT(legacy.getCompoundTag("Calculator"));
+            }
+            return;
+        }
+        NBTTagCompound settings = BlockSettings.settingsOfItem(stack);
+        if (settings != null) {
+            state.applySettings(settings);
+        }
     }
 
     @Override

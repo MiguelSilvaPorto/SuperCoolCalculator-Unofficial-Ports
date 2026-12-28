@@ -16,6 +16,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import cofh.api.energy.IEnergyReceiver;
 import cpw.mods.fml.common.Optional;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
@@ -23,7 +24,8 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
  * through {@link QuarryWorld}, which answers from loaded chunks without asking for new ones.
  */
 @Optional.Interface(iface = "cofh.api.energy.IEnergyReceiver", modid = "CoFHAPI|energy", striprefs = true)
-public class TileEntityStarQuarry extends TileEntity implements IInventory, ISidedInventory, IEnergyReceiver {
+public class TileEntityStarQuarry extends TileEntity
+    implements IInventory, ISidedInventory, IEnergyReceiver, BlockSettingsHost {
 
     public static final String INVENTORY_NAME = "container.scc_sky.quarry";
 
@@ -44,6 +46,37 @@ public class TileEntityStarQuarry extends TileEntity implements IInventory, ISid
 
     public QuarryEngine core() {
         return engine;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        return engine.captureSettings();
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settings) {
+        engine.applySettings(settings);
+        markDirty();
+        syncNow();
+    }
+
+    public NBTTagCompound captureItemExtras() {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (engine.energy() > 0) {
+            tag.setInteger("energy", engine.energy());
+        }
+        return tag;
+    }
+
+    public void applyItemExtras(NBTTagCompound blockTag) {
+        if (blockTag == null) {
+            return;
+        }
+        if (blockTag.hasKey("energy", 99)) {
+            engine.restoreEnergy(blockTag.getInteger("energy"));
+            markDirty();
+            syncNow();
+        }
     }
 
     public SccTier tier() {

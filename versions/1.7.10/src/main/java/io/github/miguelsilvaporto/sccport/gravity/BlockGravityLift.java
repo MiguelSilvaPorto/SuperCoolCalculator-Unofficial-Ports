@@ -6,26 +6,32 @@
  */
 package io.github.miguelsilvaporto.sccport.gravity;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.IIcon;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Solid for everybody but the player whose ride leads through it. */
-public class BlockGravityLift extends BlockContainer {
+public class BlockGravityLift extends SettingsBlockContainer {
 
     /** Set by the client; 0 is the ordinary cube. */
     public static int renderId;
@@ -55,6 +61,56 @@ public class BlockGravityLift extends BlockContainer {
     @Override
     public int getRenderType() {
         return renderId;
+    }
+
+    @Override
+    public void onBlockAdded(World world, int x, int y, int z) {
+        super.onBlockAdded(world, x, y, z);
+        if (world != null && !world.isRemote) {
+            NetworkCache.invalidate(world);
+        }
+    }
+
+    @Override
+    public void breakBlock(World world, int x, int y, int z, Block block, int metadata) {
+        super.breakBlock(world, x, y, z, block, metadata);
+        if (world != null && !world.isRemote) {
+            NetworkCache.invalidate(world);
+        }
+    }
+
+    @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
+        TileEntity tile = world == null ? null : world.getTileEntity(x, y, z);
+        ItemStack stack = BlockSettings.stackFor(this, tile);
+        if (tile instanceof TileEntityGravityLift) {
+            NBTTagCompound extras = ((TileEntityGravityLift) tile).captureItemExtras();
+            if (!extras.hasNoTags()) {
+                NBTTagCompound blockTag = BlockSettings.blockEntityTagOf(stack);
+                if (blockTag == null) {
+                    blockTag = new NBTTagCompound();
+                }
+                if (extras.hasKey("energy", 99)) {
+                    blockTag.setInteger("energy", extras.getInteger("energy"));
+                }
+                BlockSettings.putBlockEntityTag(stack, blockTag);
+            }
+        }
+        drops.add(stack);
+        return drops;
+    }
+
+    @Override
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
+        return BlockSettings.stackFor(this, world == null ? null : world.getTileEntity(x, y, z));
+    }
+
+    @Override
+    protected void restoreItemContents(TileEntity tile, ItemStack stack) {
+        if (tile instanceof TileEntityGravityLift) {
+            ((TileEntityGravityLift) tile).applyItemExtras(BlockSettings.blockEntityTagOf(stack));
+        }
     }
 
     @SuppressWarnings("rawtypes")

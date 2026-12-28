@@ -19,10 +19,11 @@ import cofh.api.energy.IEnergyReceiver;
 import cpw.mods.fml.common.Optional;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 
 /** Buffer of 4000 FE and the distance to the partner above, which the client draws as a beam. */
 @Optional.Interface(iface = "cofh.api.energy.IEnergyReceiver", modid = "CoFHAPI|energy", striprefs = true)
-public class TileEntityGravityLift extends TileEntity implements IEnergyReceiver {
+public class TileEntityGravityLift extends TileEntity implements IEnergyReceiver, BlockSettingsHost {
 
     public static final int BUFFER = 4000;
     public static final int INPUT = 1000;
@@ -37,6 +38,42 @@ public class TileEntityGravityLift extends TileEntity implements IEnergyReceiver
 
     public int energy() {
         return energy;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        if (up <= 0) {
+            return null;
+        }
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("LiftUp", up);
+        return tag;
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settings) {
+        int wanted = settings == null ? 0 : settings.getInteger("LiftUp");
+        up = Math.max(0, Math.min(GravityLift.MAX_DISTANCE, wanted));
+        markDirty();
+    }
+
+    public NBTTagCompound captureItemExtras() {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (energy > 0) {
+            tag.setInteger("energy", energy);
+        }
+        return tag;
+    }
+
+    public void applyItemExtras(NBTTagCompound blockTag) {
+        if (blockTag == null || !blockTag.hasKey("energy", 99)) {
+            return;
+        }
+        energy = Math.max(0, Math.min(BUFFER, blockTag.getInteger("energy")));
+        markDirty();
+        if (worldObj != null && !worldObj.isRemote) {
+            worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+        }
     }
 
     boolean payFromBuffer(long cost) {

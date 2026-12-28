@@ -12,12 +12,13 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 
 import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 
 /**
  * Tile entity wrapper of the Sky Harvester. No world query happens on load; the core surveys
  * the masts and deck on its server tick. Inventory and state are synced for the window.
  */
-public class TileEntitySkyHarvester extends TileEntity implements IInventory, ISidedInventory {
+public class TileEntitySkyHarvester extends TileEntity implements IInventory, ISidedInventory, BlockSettingsHost {
 
     public static final String INVENTORY_NAME = "container.scc_sky.harvester";
 
@@ -50,6 +51,32 @@ public class TileEntitySkyHarvester extends TileEntity implements IInventory, IS
 
     public SkyHarvesterCore core() {
         return core;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        boolean photon = core.photonMode();
+        boolean hidden = core.beamsHidden();
+        if (!photon && !hidden) {
+            return null;
+        }
+        NBTTagCompound tag = new NBTTagCompound();
+        if (photon) {
+            tag.setBoolean("Photon", true);
+        }
+        if (hidden) {
+            tag.setBoolean("HideBeams", true);
+        }
+        return tag;
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settings) {
+        NBTTagCompound tag = settings == null ? new NBTTagCompound() : settings;
+        core.setBeamsHidden(tag.getBoolean("HideBeams"));
+        core.setPhotonMode(tag.getBoolean("Photon"));
+        markDirty();
+        syncNow();
     }
 
     public void nudgeSurvey() {

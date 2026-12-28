@@ -78,6 +78,12 @@ public class TileEntityInterface extends TileEntity
     }
 
     @Override
+    public NBTTagCompound captureSettings() {
+        NBTTagCompound settings = copySettings();
+        return settings == null || settings.hasNoTags() ? null : settings;
+    }
+
+    @Override
     public boolean pasteSettings(NBTTagCompound settings) {
         if (settings == null) {
             return false;
@@ -237,6 +243,9 @@ public class TileEntityInterface extends TileEntity
 
     private void dropStack(ItemStack stack) {
         if (worldObj == null || stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
+            return;
+        }
+        if (WrenchDrops.record(stack)) {
             return;
         }
         EntityItem entity = new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack.copy());

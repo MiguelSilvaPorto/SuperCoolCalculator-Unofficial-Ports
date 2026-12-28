@@ -141,6 +141,14 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
     }
 
     @Override
+    public NBTTagCompound captureSettings() {
+        if (every == DEFAULT_EVERY && filter.isEmpty() && !filter.blacklist()) {
+            return null;
+        }
+        return copySettings();
+    }
+
+    @Override
     public NBTTagCompound copySettings() {
         NBTTagCompound tag = new NBTTagCompound();
         filter.save(tag);

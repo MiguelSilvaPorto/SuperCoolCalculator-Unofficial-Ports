@@ -7,7 +7,6 @@ package io.github.miguelsilvaporto.sccport.parts;
 
 import java.util.List;
 
-import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -29,6 +28,20 @@ public class ItemWrench extends Item {
     }
 
     @Override
+    public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
+        if (stack == null || player == null || world == null) {
+            return false;
+        }
+        if (world.isRemote) {
+            spinTick = world.getTotalWorldTime();
+            return false;
+        }
+        handleUse(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
+        return true;
+    }
+
+    @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
         if (stack == null || player == null || world == null) {
@@ -37,27 +50,13 @@ public class ItemWrench extends Item {
         if (world.isRemote) {
             spinTick = world.getTotalWorldTime();
         }
-        Block block = world.getBlock(x, y, z);
+        return handleUse(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
+    }
+
+    private boolean handleUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
         if (player.isSneaking()) {
-            if (!PartWrenchLogic.isPartBlock(block)) {
-                if (world.isRemote) {
-                    return false;
-                }
-                return PartWrenchLogic.dismantle(world, x, y, z, player);
-            }
-            if (world.isRemote) {
-                return true;
-            }
-            return PartWrenchLogic.dismantle(world, x, y, z, player);
-        }
-        if (!PartWrenchLogic.canTurn(block)) {
-            if (!world.isRemote) {
-                PartWrenchLogic.turn(world, x, y, z, player);
-            }
-            return false;
-        }
-        if (world.isRemote) {
-            return true;
+            return PartWrenchLogic.dismantle(world, x, y, z, player, side, hitX, hitY, hitZ);
         }
         return PartWrenchLogic.turn(world, x, y, z, player);
     }

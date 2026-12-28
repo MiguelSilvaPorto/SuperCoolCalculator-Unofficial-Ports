@@ -14,6 +14,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 
 /** Drops crafting grid stacks into the world once, never in two places. */
 public final class CraftingDrops {
@@ -39,6 +40,9 @@ public final class CraftingDrops {
         for (ItemStack stack : stacks) {
             ItemStack clean = CraftingGridState.normalize(stack);
             if (clean == null) {
+                continue;
+            }
+            if (WrenchDrops.record(clean)) {
                 continue;
             }
             EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, clean.copy());

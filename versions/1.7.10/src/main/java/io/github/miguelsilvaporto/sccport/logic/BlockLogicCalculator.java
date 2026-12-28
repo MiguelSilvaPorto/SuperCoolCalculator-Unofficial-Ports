@@ -6,8 +6,9 @@
  */
 package io.github.miguelsilvaporto.sccport.logic;
 
+import java.util.ArrayList;
+
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
@@ -26,10 +27,12 @@ import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Logic Calculator block: one block, horizontal facing, per-side redstone output. */
-public class BlockLogicCalculator extends BlockContainer {
+public class BlockLogicCalculator extends SettingsBlockContainer {
 
     @SideOnly(Side.CLIENT)
     private IIcon[] icons;
@@ -285,9 +288,15 @@ public class BlockLogicCalculator extends BlockContainer {
     }
 
     @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
+        drops.add(BlockSettings.stackFor(this, world == null ? null : world.getTileEntity(x, y, z)));
+        return drops;
+    }
+
+    @Override
     public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
-        net.minecraft.item.Item item = net.minecraft.item.Item.getItemFromBlock(this);
-        return item == null ? null : new ItemStack(item, 1, 0);
+        return BlockSettings.stackFor(this, world == null ? null : world.getTileEntity(x, y, z));
     }
 
     public static String tooltipKey() {

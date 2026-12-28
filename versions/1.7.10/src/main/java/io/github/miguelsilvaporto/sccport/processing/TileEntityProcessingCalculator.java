@@ -29,6 +29,9 @@ import net.minecraftforge.common.util.ForgeDirection;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -43,7 +46,7 @@ import io.github.miguelsilvaporto.sccport.transfer.SideModes;
  * drives the world-free {@link ProcessingEngine} with items from the cable network. Nothing here
  * loads a chunk or runs when the calculator is idle and has no active task.
  */
-public class TileEntityProcessingCalculator extends TileEntity {
+public class TileEntityProcessingCalculator extends TileEntity implements BlockSettingsHost {
 
     private static final int[][] HORIZONTAL = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
 
@@ -887,9 +890,12 @@ public class TileEntityProcessingCalculator extends TileEntity {
                     int chunk = (int) Math.min(64L, count);
                     ItemStack stack = entry.getKey()
                         .toStack(chunk);
+                    count -= chunk;
+                    if (WrenchDrops.record(stack)) {
+                        continue;
+                    }
                     worldObj.spawnEntityInWorld(
                         new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack));
-                    count -= chunk;
                 }
             }
             engine.clearPendingReturns();
@@ -910,6 +916,40 @@ public class TileEntityProcessingCalculator extends TileEntity {
         book.writeToNBT(tag);
         tag.setInteger("activeSlot", activeSlot);
         return tag;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        if (settings.isDefault() && activeSlot < 0
+            && book.allStored()
+                .isEmpty()
+            && book.pendingCount() == 0) {
+            return null;
+        }
+        return captureState();
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound tag) {
+        applyState(tag);
+    }
+
+    @Override
+    public void writeSettingsToItem(ItemStack stack) {
+        NBTTagCompound tag = captureSettings();
+        stack.setTagCompound(tag == null ? null : (NBTTagCompound) tag.copy());
+    }
+
+    @Override
+    public NBTTagCompound settingsFromItem(ItemStack stack) {
+        if (stack == null || !stack.hasTagCompound()) {
+            return null;
+        }
+        NBTTagCompound root = stack.getTagCompound();
+        if (root.hasKey("settings", 10) || root.hasKey("recipes", 9) || root.hasKey("activeSlot")) {
+            return (NBTTagCompound) root.copy();
+        }
+        return BlockSettings.settingsOfItem(stack);
     }
 
     /** Reads settings and recipes from a captured state (tile NBT or item stack). */

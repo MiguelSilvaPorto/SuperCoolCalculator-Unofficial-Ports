@@ -53,13 +53,32 @@ public class ItemProcessingCalculator extends ItemBlock {
     /** Creates an item stack carrying every setting and taught recipe of a calculator. */
     public static ItemStack stackFor(Item item, NBTTagCompound state) {
         ItemStack stack = new ItemStack(item, 1, 0);
-        if (item == null) {
+        if (item == null || state == null || state.hasNoTags() || isDefaultState(state)) {
             return stack;
         }
-        if (state != null && !state.hasNoTags()) {
-            stack.setTagCompound((NBTTagCompound) state.copy());
-        }
+        stack.setTagCompound((NBTTagCompound) state.copy());
         return stack;
+    }
+
+    private static boolean isDefaultState(NBTTagCompound state) {
+        for (Object keyObject : state.func_150296_c()) {
+            String key = String.valueOf(keyObject);
+            if (!"settings".equals(key) && !"recipes".equals(key) && !"activeSlot".equals(key)) {
+                return false;
+            }
+        }
+        if (state.hasKey("recipes", 9) && state.getTagList("recipes", 10)
+            .tagCount() > 0) {
+            return false;
+        }
+        if (state.hasKey("activeSlot") && state.getInteger("activeSlot") >= 0) {
+            return false;
+        }
+        if (state.hasKey("settings", 10)) {
+            return new ProcessingSettings().writeToNBT()
+                .equals(state.getCompoundTag("settings"));
+        }
+        return true;
     }
 
     public static ItemStack stackFor(Item item, ProcessingSettings settings, RecipeBook book) {

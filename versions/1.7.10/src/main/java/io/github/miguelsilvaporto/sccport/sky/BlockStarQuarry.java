@@ -10,16 +10,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
@@ -27,10 +28,12 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
+import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Six-tier Star Quarry core: front faces the player, area lies behind it. */
-public class BlockStarQuarry extends BlockContainer {
+public class BlockStarQuarry extends SettingsBlockContainer {
 
     public static final int FACING_MASK = 3;
     public static final int META_ACTIVE = 4;
@@ -201,6 +204,9 @@ public class BlockStarQuarry extends BlockContainer {
                     if (stack == null || stack.stackSize <= 0) {
                         continue;
                     }
+                    if (WrenchDrops.record(stack)) {
+                        continue;
+                    }
                     EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack);
                     world.spawnEntityInWorld(entity);
                 }
@@ -214,9 +220,46 @@ public class BlockStarQuarry extends BlockContainer {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>(1);
         net.minecraft.item.Item item = Sky.blockItem(this);
         if (item != null) {
-            drops.add(new ItemStack(item, 1, facingOf(metadata)));
+            ItemStack stack = new ItemStack(item, 1, facingOf(metadata));
+            TileEntity tile = world == null ? null : world.getTileEntity(x, y, z);
+            io.github.miguelsilvaporto.sccport.settings.BlockSettings.attach(tile, stack);
+            if (tile instanceof TileEntityStarQuarry) {
+                NBTTagCompound extras = ((TileEntityStarQuarry) tile).captureItemExtras();
+                if (!extras.hasNoTags()) {
+                    NBTTagCompound blockTag = io.github.miguelsilvaporto.sccport.settings.BlockSettings
+                        .blockEntityTagOf(stack);
+                    if (blockTag == null) {
+                        blockTag = new NBTTagCompound();
+                    }
+                    if (extras.hasKey("energy", 99)) {
+                        blockTag.setInteger("energy", extras.getInteger("energy"));
+                    }
+                    io.github.miguelsilvaporto.sccport.settings.BlockSettings.putBlockEntityTag(stack, blockTag);
+                }
+            }
+            drops.add(stack);
         }
         return drops;
+    }
+
+    @Override
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
+        net.minecraft.item.Item item = Sky.blockItem(this);
+        if (item == null) {
+            return null;
+        }
+        int facing = world == null ? 0 : facingOf(world.getBlockMetadata(x, y, z));
+        ItemStack stack = new ItemStack(item, 1, facing);
+        return io.github.miguelsilvaporto.sccport.settings.BlockSettings
+            .attach(world == null ? null : world.getTileEntity(x, y, z), stack);
+    }
+
+    @Override
+    protected void restoreItemContents(TileEntity tile, ItemStack stack) {
+        if (tile instanceof TileEntityStarQuarry) {
+            ((TileEntityStarQuarry) tile)
+                .applyItemExtras(io.github.miguelsilvaporto.sccport.settings.BlockSettings.blockEntityTagOf(stack));
+        }
     }
 
     @Override

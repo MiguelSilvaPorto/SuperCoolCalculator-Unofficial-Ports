@@ -54,6 +54,7 @@ import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -61,7 +62,7 @@ import io.github.miguelsilvaporto.sccport.storage.StorageAccess;
 import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
 
 /** One Logic Calculator: stores a plan and runs it twice a second (or every tick with a Blinker). */
-public class TileEntityLogicCalculator extends TileEntity {
+public class TileEntityLogicCalculator extends TileEntity implements BlockSettingsHost {
 
     public static final int PERIOD = 10;
     public static final int LIVE_PERIOD = 40;
@@ -112,6 +113,38 @@ public class TileEntityLogicCalculator extends TileEntity {
 
     public String planText() {
         return planText == null ? LogicPlan.HEADER + "\n" : planText;
+    }
+
+    @Override
+    public NBTTagCompound captureSettings() {
+        String text = planText();
+        if (text.equals(LogicPlan.HEADER + "\n")) {
+            return null;
+        }
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setString("plan", text);
+        return tag;
+    }
+
+    @Override
+    public void applySettings(NBTTagCompound settings) {
+        String text = settings == null ? "" : settings.getString("plan");
+        LogicPlan decoded = LogicPlan.decode(text);
+        if (decoded == null || decoded.validate() != null) {
+            decoded = new LogicPlan();
+            text = LogicPlan.HEADER + "\n";
+        }
+        setPlan(decoded, text);
+        state.clear();
+        clearValues();
+        errors.clear();
+        pendingEdges.clear();
+        activeJobs.clear();
+        jobIds.clear();
+        markDirty();
+        if (worldObj != null && !worldObj.isRemote) {
+            worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+        }
     }
 
     public int nodeCount() {

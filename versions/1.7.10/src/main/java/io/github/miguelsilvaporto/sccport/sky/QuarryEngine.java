@@ -345,7 +345,8 @@ public final class QuarryEngine {
 
     private SccTier tier;
     private Stats stats;
-    private final int[] fields = new int[] { 8, 8, 8, 1, -3, 0 };
+    private static final int[] DEFAULT_FIELDS = new int[] { 8, 8, 8, 1, -3, 0 };
+    private final int[] fields = DEFAULT_FIELDS.clone();
     private final ItemStack[] slots = new ItemStack[MACHINE_SLOTS];
     private final List<ItemStack> overflow = new ArrayList<ItemStack>();
     private final Map<String, Long> found = new LinkedHashMap<String, Long>();
@@ -649,6 +650,51 @@ public final class QuarryEngine {
 
     public boolean running() {
         return running;
+    }
+
+    /** Settings only: area, running and refill switches; null when everything is default. */
+    public NBTTagCompound captureSettings() {
+        boolean customArea = !Arrays.equals(fields, DEFAULT_FIELDS);
+        if (!customArea && !running && !refillPit && !replaceFluids) {
+            return null;
+        }
+        NBTTagCompound tag = new NBTTagCompound();
+        if (customArea) {
+            tag.setIntArray("Area", fields.clone());
+        }
+        if (running) {
+            tag.setBoolean("Running", true);
+        }
+        if (refillPit) {
+            tag.setBoolean("Refill", true);
+        }
+        if (replaceFluids) {
+            tag.setBoolean("ReplaceFluids", true);
+        }
+        return tag;
+    }
+
+    public void applySettings(NBTTagCompound settings) {
+        NBTTagCompound tag = settings == null ? new NBTTagCompound() : settings;
+        int[] area = tag.getIntArray("Area");
+        if (area != null && area.length == FIELDS) {
+            System.arraycopy(area, 0, fields, 0, FIELDS);
+        } else {
+            System.arraycopy(DEFAULT_FIELDS, 0, fields, 0, FIELDS);
+        }
+        running = tag.getBoolean("Running");
+        refillPit = tag.getBoolean("Refill");
+        replaceFluids = tag.getBoolean("ReplaceFluids");
+        resetProgressForArea();
+        status = running ? "working" : "idle";
+        markDirty();
+        requestSync();
+    }
+
+    public void restoreEnergy(int value) {
+        energy = Math.max(0, value);
+        markDirty();
+        requestSync();
     }
 
     public String status() {
