@@ -309,8 +309,39 @@ public final class RealReferenceSolver {
             if (!toolAvailable(tool)) {
                 return INF;
             }
+            double toolCost = keptToolCost(tool, depth + 1, limit - cost);
+            if (!Double.isFinite(toolCost) || cost + toolCost >= limit) {
+                return INF;
+            }
+            cost += toolCost;
         }
         return cost;
+    }
+
+    /**
+     * A kept machine tool in stock costs nothing, because it is not used up. A missing one has to
+     * be crafted once, so its material counts like any other item.
+     */
+    private double keptToolCost(Ingredient tool, int depth, double limit) {
+        for (ItemStack accepted : tool.accepted()) {
+            if (accepted == null || accepted.getItem() == null) {
+                continue;
+            }
+            if (stockToolMatching(accepted)) {
+                return 0.0D;
+            }
+        }
+        double best = limit;
+        for (ItemStack accepted : tool.accepted()) {
+            if (accepted == null || accepted.getItem() == null || !templateReachable(accepted)) {
+                continue;
+            }
+            double cost = templateCost(accepted, 1L, depth, best);
+            if (cost < best) {
+                best = cost;
+            }
+        }
+        return best < limit ? best : INF;
     }
 
     private int toolSlotCount(CraftRecipe recipe, String signature) {
@@ -682,6 +713,10 @@ public final class RealReferenceSolver {
                         toolsNeeded = (uses + remaining - 1L) / remaining;
                     }
                 }
+                long runs = (toolsNeeded + (long) recipe.getOutputCount() - 1L) / (long) recipe.getOutputCount();
+                if (leastCost(recipe) * (double) runs >= best) {
+                    continue;
+                }
                 double total = recipeOutputCost(recipe, toolsNeeded, depth + 1, best);
                 if (!Double.isFinite(total)) {
                     continue;
@@ -691,9 +726,10 @@ public final class RealReferenceSolver {
                 }
             }
             if (best < limit) {
-                if (aborts == abortsBefore) {
-                    toolPerUseCache.put(cacheKey, Double.valueOf(best));
-                }
+                // A finite result is a real plan, so it is already an upper bound; keep it even
+                // when a cycle in another candidate was cut off, or nested tool lookups repeat
+                // the same work until the visit limit.
+                toolPerUseCache.put(cacheKey, Double.valueOf(best));
                 return best;
             }
             if (Double.isInfinite(limit) && aborts == abortsBefore) {
