@@ -681,7 +681,19 @@ public final class ProcessingEngine {
     private boolean missingOfferMeansUnloaded(MachineTarget target) {
         StructuredTarget structured = structuredOf(target);
         if (structured != null) {
-            return !structured.fullyLoaded();
+            return !structured.fullyLoaded() || !structuredLedgerLoaded(structured);
+        }
+        return true;
+    }
+
+    private boolean structuredLedgerLoaded(StructuredTarget structured) {
+        if (structured == null || structuredLedger.isEmpty()) {
+            return true;
+        }
+        for (StructuredTarget.LedgerEntry entry : structuredLedger.entries) {
+            if (entry != null && !structured.chunkLoadedAt(entry.x, entry.y, entry.z)) {
+                return false;
+            }
         }
         return true;
     }
@@ -707,7 +719,8 @@ public final class ProcessingEngine {
         StructuredTarget bound = structuredOf(machine);
         if (bound != null && bound.replaced()) {
             unbindReplaced();
-        } else if (bound != null && safeAvailable(machine) && !bound.fullyLoaded()) {
+        } else if (bound != null && safeAvailable(machine)
+            && (!bound.fullyLoaded() || !structuredLedgerLoaded(bound))) {
             // Nothing may be moved while a part is unloaded: what is remembered of it is a copy.
             message = Localized.key("scc_processing.refusal.chunk_unloaded");
             status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
@@ -720,18 +733,30 @@ public final class ProcessingEngine {
             return;
         }
         if (machine != null && !safeAvailable(machine)) {
+            StructuredTarget gone = structuredOf(machine);
+            if (gone != null && !structuredLedger.isEmpty()) {
+                // The controller is gone, its buses are not: each entry is looked up in the world.
+                reconcileStructuredLedger(gone);
+                if (!takeAllStructuredLedger(gone)) {
+                    // An entry lies in an unloaded chunk: keep the ledger and wait for it.
+                    message = Localized.key("scc_processing.refusal.chunk_unloaded");
+                    status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
+                    return;
+                }
+            }
             if (safeSalvageAfterGone(machine)) {
                 salvage(machine);
-            } else if (structuredOf(machine) != null) {
-                // The controller is gone, its buses are not: each entry is looked up in the world.
-                reconcileStructuredLedger(structuredOf(machine));
-                takeAllStructuredLedger(structuredOf(machine));
+            } else if (gone != null) {
+                reconcileStructuredLedger(gone);
+                takeAllStructuredLedger(gone);
             }
             releaseMachine();
-            beginStop(
-                Status.FAILED_MACHINE_GONE,
-                Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
-                null);
+            if (phase != Phase.STOPPING) {
+                beginStop(
+                    Status.FAILED_MACHINE_GONE,
+                    Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
+                    null);
+            }
             tickStopping();
             return;
         }

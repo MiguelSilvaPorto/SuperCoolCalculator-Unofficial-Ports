@@ -227,6 +227,18 @@ public class GregTechMultiTarget implements StructuredTarget {
         return structure != null;
     }
 
+    @Override
+    public boolean chunkLoadedAt(int x, int y, int z) {
+        if (!positioned(y)) {
+            return true;
+        }
+        World world = LiveTiles.worldOf(controllerTile != null ? controllerTile : tile);
+        if (world == null) {
+            world = LiveTiles.worldOf(tile);
+        }
+        return world == null || world.blockExists(x, y, z);
+    }
+
     private boolean controllerPresent() {
         if (structure == null || controllerMeta == null) {
             return false;

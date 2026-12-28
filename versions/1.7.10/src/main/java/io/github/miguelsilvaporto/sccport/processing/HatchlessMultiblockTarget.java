@@ -18,6 +18,7 @@ import java.util.Set;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTankInfo;
@@ -285,6 +286,12 @@ public final class HatchlessMultiblockTarget implements StructuredTarget {
     @Override
     public boolean fullyLoaded() {
         return !chunkUnloaded();
+    }
+
+    @Override
+    public boolean chunkLoadedAt(int x, int y, int z) {
+        World world = LiveTiles.worldOf(hostTile());
+        return world == null || world.blockExists(x, y, z);
     }
 
     @Override

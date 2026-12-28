@@ -230,6 +230,11 @@ public interface StructuredTarget extends MachineTarget {
         return true;
     }
 
+    /** True when the chunk of this world position is loaded (or no world is attached). */
+    default boolean chunkLoadedAt(int x, int y, int z) {
+        return true;
+    }
+
     /** Recipe types this machine runs now or after a change of its mode, the present one first. */
     List<String> machineTypes();
 

@@ -581,6 +581,31 @@ class MultiblockFaultTest {
     }
 
     @Test
+    void aRemovedControllerKeepsTheLedgerUntilTheBusChunkLoads() {
+        Plant plant = new Plant();
+        ProcessingEngine engine = loadedRound(plant, 1);
+        plant.collapse();
+        plant.loaded(false, plant.inputX[0]);
+        plant.world.remove(0, 64, 0);
+        engine.tick(plant.offered());
+        assertTrue(engine.isActive(), engine.status() + " " + engine.message());
+        assertEquals(0, store.count(key(ingot)));
+        assertEquals(0, store.count(key(tool)));
+
+        plant.loaded(true, plant.inputX[0]);
+        for (int i = 0; i < 5 && engine.isActive(); i++) {
+            engine.tick(plant.offered());
+        }
+        assertTrue(engine.isFinished(), engine.status() + " " + engine.message());
+        assertEquals(ProcessingEngine.Status.FAILED_MACHINE_GONE, engine.status());
+        assertEquals(1, store.count(key(ingot)));
+        assertEquals(1, store.count(key(tool)));
+        assertEquals(500L, fluids.getAmount(fkey(water)));
+        assertEquals(0, plant.items());
+        assertEquals(0, plant.fluidAmount());
+    }
+
+    @Test
     void aBrokenControllerLeavesNothingBehindInTheBuses() {
         Plant plant = new Plant();
         ProcessingEngine engine = loadedRound(plant, 1);
