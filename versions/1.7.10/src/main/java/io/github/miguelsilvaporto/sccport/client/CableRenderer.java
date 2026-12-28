@@ -1,5 +1,9 @@
 package io.github.miguelsilvaporto.sccport.client;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
@@ -15,6 +19,7 @@ import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.CableWiring;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.facade.FacadeBlockAccess;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.terminal.MonitorKind;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
@@ -26,6 +31,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
  */
 public class CableRenderer implements ISimpleBlockRenderingHandler {
 
+    private static final Set<Block> BROKEN = Collections.newSetFromMap(new ConcurrentHashMap<Block, Boolean>());
     private final int renderId;
 
     public CableRenderer(int renderId) {
@@ -87,9 +93,12 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
         boolean hasCable = BlockCable.hasCable(world.getBlockMetadata(x, y, z));
         int mask = hasCable ? CableWiring.armMaskForRender(world, x, y, z) : 0;
         TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
-        if (cable != null && cable.hasFacade() && !wrenchHeld()) {
-            drawFacade(world, x, y, z, block, cable);
-            return;
+        if (cable != null && cable.hasFacade() && !FacadeXray.hidesFacade()) {
+            Block facade = cable.facadeBlock();
+            if (facade != null && !BROKEN.contains(facade) && renderFacadeBlock(world, x, y, z, facade, renderer)) {
+                drawFacadeParts(world, x, y, z, block, cable);
+                return;
+            }
         }
         IIcon[] cableIcons = cableIcons();
         if (hasCable) {
@@ -138,28 +147,117 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
         }
     }
 
-    private static boolean wrenchHeld() {
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
-        if (mc == null || mc.thePlayer == null) {
+    /**
+     * Draws the facade with the vanilla block renderer so its render type, bounds, colour
+     * multiplier, smooth lighting and per-side neighbour light match a real block. The view
+     * makes every adjacent covered cable appear as its own facade. Renderer state is
+     * local to this call, and the facade block bounds are restored afterwards.
+     */
+    private static boolean renderFacadeBlock(IBlockAccess world, int x, int y, int z, Block facade,
+        RenderBlocks renderer) {
+        IBlockAccess view = FacadeBlockAccess.of(world);
+        IBlockAccess savedAccess = renderer.blockAccess;
+        boolean savedAO = renderer.enableAO;
+        boolean savedAllFaces = renderer.renderAllFaces;
+        boolean savedFlip = renderer.flipTexture;
+        boolean savedInside = renderer.renderFromInside;
+        boolean savedPartial = renderer.partialRenderBounds;
+        boolean savedLock = renderer.lockBlockBounds;
+        IIcon savedOverride = renderer.overrideBlockTexture;
+        int savedUvEast = renderer.uvRotateEast;
+        int savedUvWest = renderer.uvRotateWest;
+        int savedUvSouth = renderer.uvRotateSouth;
+        int savedUvNorth = renderer.uvRotateNorth;
+        int savedUvTop = renderer.uvRotateTop;
+        int savedUvBottom = renderer.uvRotateBottom;
+        double savedMinX = renderer.renderMinX;
+        double savedMinY = renderer.renderMinY;
+        double savedMinZ = renderer.renderMinZ;
+        double savedMaxX = renderer.renderMaxX;
+        double savedMaxY = renderer.renderMaxY;
+        double savedMaxZ = renderer.renderMaxZ;
+        double minX = facade.getBlockBoundsMinX();
+        double minY = facade.getBlockBoundsMinY();
+        double minZ = facade.getBlockBoundsMinZ();
+        double maxX = facade.getBlockBoundsMaxX();
+        double maxY = facade.getBlockBoundsMaxY();
+        double maxZ = facade.getBlockBoundsMaxZ();
+        try {
+            renderer.blockAccess = view;
+            renderer.enableAO = false;
+            try {
+                facade.setBlockBoundsBasedOnState(view, x, y, z);
+            } catch (RuntimeException | LinkageError ignored) {
+                // Keep the recorded full bounds when a broken block cannot compute them.
+            }
+            double boundMinX = facade.getBlockBoundsMinX();
+            double boundMinY = facade.getBlockBoundsMinY();
+            double boundMinZ = facade.getBlockBoundsMinZ();
+            double boundMaxX = facade.getBlockBoundsMaxX();
+            double boundMaxY = facade.getBlockBoundsMaxY();
+            double boundMaxZ = facade.getBlockBoundsMaxZ();
+            renderer.renderMinX = boundMinX;
+            renderer.renderMinY = boundMinY;
+            renderer.renderMinZ = boundMinZ;
+            renderer.renderMaxX = boundMaxX;
+            renderer.renderMaxY = boundMaxY;
+            renderer.renderMaxZ = boundMaxZ;
+            renderer.lockBlockBounds = true;
+            boolean partial = boundMinX > 0.0D || boundMinY > 0.0D
+                || boundMinZ > 0.0D
+                || boundMaxX < 1.0D
+                || boundMaxY < 1.0D
+                || boundMaxZ < 1.0D;
+            boolean fancyAO = false;
+            try {
+                net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getMinecraft();
+                fancyAO = minecraft != null && minecraft.gameSettings != null
+                    && minecraft.gameSettings.ambientOcclusion >= 2;
+            } catch (RuntimeException | LinkageError ignored) {
+                // Headless tests have no client settings.
+            }
+            renderer.partialRenderBounds = fancyAO && partial;
+            boolean rendered = renderer.renderBlockByRenderType(facade, x, y, z);
+            if (!rendered) {
+                rendered = renderer.renderStandardBlock(facade, x, y, z);
+            }
+            return rendered;
+        } catch (RuntimeException | LinkageError error) {
+            BROKEN.add(facade);
             return false;
+        } finally {
+            facade.setBlockBounds((float) minX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ);
+            renderer.blockAccess = savedAccess;
+            renderer.enableAO = savedAO;
+            renderer.renderAllFaces = savedAllFaces;
+            renderer.flipTexture = savedFlip;
+            renderer.renderFromInside = savedInside;
+            renderer.partialRenderBounds = savedPartial;
+            renderer.lockBlockBounds = savedLock;
+            renderer.overrideBlockTexture = savedOverride;
+            renderer.uvRotateEast = savedUvEast;
+            renderer.uvRotateWest = savedUvWest;
+            renderer.uvRotateSouth = savedUvSouth;
+            renderer.uvRotateNorth = savedUvNorth;
+            renderer.uvRotateTop = savedUvTop;
+            renderer.uvRotateBottom = savedUvBottom;
+            renderer.renderMinX = savedMinX;
+            renderer.renderMinY = savedMinY;
+            renderer.renderMinZ = savedMinZ;
+            renderer.renderMaxX = savedMaxX;
+            renderer.renderMaxY = savedMaxY;
+            renderer.renderMaxZ = savedMaxZ;
         }
-        net.minecraft.item.ItemStack held = mc.thePlayer.getCurrentEquippedItem();
-        return held != null && held.getItem() instanceof io.github.miguelsilvaporto.sccport.parts.ItemWrench;
     }
 
-    /** Full cube of the facade block followed by connectors/panels lifted slightly above it. */
-    private static void drawFacade(IBlockAccess world, int x, int y, int z, Block block, TileEntityCable cable) {
-        Block facade = cable.facadeBlock();
-        int meta = cable.facadeMeta();
-        if (facade == null) {
-            return;
-        }
-        drawFacadeCube(world, x, y, z, block, facade, meta);
+    /** Connectors/panels on a facade are lifted slightly above it, as in the original. */
+    private static void drawFacadeParts(IBlockAccess world, int x, int y, int z, Block block, TileEntityCable cable) {
         float lift = 0.03125F;
         float shrink = 1.0F - 2.0F * 0.009375F;
         ConnectorState[] parts = cable.parts();
         for (int side = 0; side < 6; side++) {
             if (parts[side] != null) {
+                setSideBrightness(world, block, x, y, z, side);
                 drawModel(x, y, z, PLATE_BOX, PLATE_UV, plateIcons(), side, true, lift, shrink);
             }
         }
@@ -168,6 +266,7 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             if (panels == null || side >= panels.length || panels[side] == null) {
                 continue;
             }
+            setSideBrightness(world, block, x, y, z, side);
             TerminalPanelState panel = panels[side];
             if (panel.monitor()) {
                 drawModel(
@@ -199,71 +298,14 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
         }
     }
 
-    private static void drawFacadeCube(IBlockAccess world, int x, int y, int z, Block block, Block facade, int meta) {
-        IIcon[] icons = new IIcon[6];
-        for (int side = 0; side < 6; side++) {
-            try {
-                icons[side] = facade.getIcon(side, meta);
-            } catch (RuntimeException | LinkageError ignored) {
-                icons[side] = null;
-            }
-            if (icons[side] == null) {
-                icons[side] = BlockIcons.cable;
-            }
-        }
-        int color = 0xFFFFFF;
-        try {
-            color = facade.colorMultiplier(world, x, y, z);
-        } catch (RuntimeException ignored) {
-            color = 0xFFFFFF;
-        }
-        int renderColor = 0xFFFFFF;
-        try {
-            renderColor = facade.getRenderColor(meta);
-        } catch (RuntimeException ignored) {
-            renderColor = 0xFFFFFF;
-        }
-        float tintR = ((color >> 16) & 255) / 255.0F * (((renderColor >> 16) & 255) / 255.0F);
-        float tintG = ((color >> 8) & 255) / 255.0F * (((renderColor >> 8) & 255) / 255.0F);
-        float tintB = (color & 255) / 255.0F * ((renderColor & 255) / 255.0F);
-        if (tintR <= 0.0F && tintG <= 0.0F && tintB <= 0.0F) {
-            tintR = 1.0F;
-            tintG = 1.0F;
-            tintB = 1.0F;
-        }
-        double[][][] faces = { { { 0, 0, 1 }, { 0, 0, 0 }, { 1, 0, 0 }, { 1, 0, 1 } },
-            { { 0, 1, 0 }, { 0, 1, 1 }, { 1, 1, 1 }, { 1, 1, 0 } },
-            { { 1, 1, 0 }, { 1, 0, 0 }, { 0, 0, 0 }, { 0, 1, 0 } },
-            { { 0, 1, 1 }, { 0, 0, 1 }, { 1, 0, 1 }, { 1, 1, 1 } },
-            { { 0, 1, 0 }, { 0, 0, 0 }, { 0, 0, 1 }, { 0, 1, 1 } },
-            { { 1, 1, 1 }, { 1, 0, 1 }, { 1, 0, 0 }, { 1, 1, 0 } } };
-        double[][] uv = { { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 }, { 0, 0, 16, 16 },
-            { 0, 0, 16, 16 } };
-        Tessellator tessellator = Tessellator.instance;
-        int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
-        tessellator.setBrightness(brightness);
-        for (int side = 0; side < 6; side++) {
-            IIcon icon = icons[side];
-            if (icon == null) {
-                continue;
-            }
-            ForgeDirection normal = ForgeDirection.getOrientation(side);
-            tessellator.setNormal(normal.offsetX, normal.offsetY, normal.offsetZ);
-            float shade = SHADE[side];
-            tessellator.setColorOpaque_F(shade * tintR, shade * tintG, shade * tintB);
-            double[] f = uv[side];
-            double[] cornerU = { f[0], f[0], f[2], f[2] };
-            double[] cornerV = { f[1], f[3], f[3], f[1] };
-            for (int corner = 0; corner < 4; corner++) {
-                double[] p = faces[side][corner];
-                tessellator.addVertexWithUV(
-                    x + p[0],
-                    y + p[1],
-                    z + p[2],
-                    icon.getInterpolatedU(cornerU[corner]),
-                    icon.getInterpolatedV(cornerV[corner]));
-            }
-        }
+    private static void setSideBrightness(IBlockAccess world, Block block, int x, int y, int z, int side) {
+        ForgeDirection direction = ForgeDirection.getOrientation(side);
+        Tessellator.instance.setBrightness(
+            block.getMixedBrightnessForBlock(
+                world,
+                x + direction.offsetX,
+                y + direction.offsetY,
+                z + direction.offsetZ));
     }
 
     @Override

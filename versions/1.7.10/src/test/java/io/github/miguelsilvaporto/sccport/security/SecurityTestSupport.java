@@ -28,10 +28,13 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.util.ObjectIntIdentityMap;
 import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.util.RegistrySimple;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.WorldSettings;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.mojang.authlib.GameProfile;
 
@@ -94,6 +97,10 @@ public final class SecurityTestSupport {
         public Block air;
         public long time;
         public boolean forceUnloaded;
+        public Map<Long, Integer> light;
+        public List<Long> lightChecks;
+        public List<Long> blockUpdates;
+        public List<int[]> renderUpdates;
 
         @SuppressWarnings("unused")
         private FakeWorld() {
@@ -109,9 +116,19 @@ public final class SecurityTestSupport {
                 world.unloaded = new HashSet<Long>();
                 world.sounds = new ArrayList<String>();
                 world.spawned = new ArrayList<Entity>();
-                world.air = new TestBlock(Material.air);
+                world.air = new TestBlock(Material.air) {
+
+                    @Override
+                    public boolean isOpaqueCube() {
+                        return false;
+                    }
+                };
                 world.isRemote = false;
                 world.rand = new Random(7L);
+                world.light = new HashMap<Long, Integer>();
+                world.lightChecks = new ArrayList<Long>();
+                world.blockUpdates = new ArrayList<Long>();
+                world.renderUpdates = new ArrayList<int[]>();
                 return world;
             } catch (InstantiationException e) {
                 throw new IllegalStateException(e);
@@ -222,7 +239,61 @@ public final class SecurityTestSupport {
         }
 
         @Override
-        public void markBlockForUpdate(int x, int y, int z) {}
+        public int getLightBrightnessForSkyBlocks(int x, int y, int z, int minBlockLight) {
+            Integer stored = light.get(Long.valueOf(key(x, y, z)));
+            int raw = stored == null ? 0xF000F0 : stored.intValue();
+            int sky = (raw >> 20) & 0xF;
+            int block = (raw >> 4) & 0xF;
+            if (block < minBlockLight) {
+                block = minBlockLight;
+            }
+            return sky << 20 | block << 4;
+        }
+
+        @Override
+        public int getBlockLightOpacity(int x, int y, int z) {
+            return getBlock(x, y, z).getLightOpacity(this, x, y, z);
+        }
+
+        @Override
+        public BiomeGenBase getBiomeGenForCoords(int x, int z) {
+            return BiomeGenBase.plains;
+        }
+
+        @Override
+        public int getHeight() {
+            return 256;
+        }
+
+        @Override
+        public boolean extendedLevelsInChunkCache() {
+            return false;
+        }
+
+        @Override
+        public boolean isSideSolid(int x, int y, int z, ForgeDirection side, boolean defaultValue) {
+            if (!blockExists(x, y, z)) {
+                return defaultValue;
+            }
+            return getBlock(x, y, z).isSideSolid(this, x, y, z, side);
+        }
+
+        @Override
+        public boolean func_147451_t(int x, int y, int z) {
+            lightChecks.add(Long.valueOf(key(x, y, z)));
+            return false;
+        }
+
+        @Override
+        public boolean updateLightByType(EnumSkyBlock type, int x, int y, int z) {
+            lightChecks.add(Long.valueOf(key(x, y, z)));
+            return false;
+        }
+
+        @Override
+        public void markBlockForUpdate(int x, int y, int z) {
+            blockUpdates.add(Long.valueOf(key(x, y, z)));
+        }
 
         @Override
         public void markTileEntityChunkModified(int x, int y, int z, TileEntity tile) {}
@@ -233,7 +304,9 @@ public final class SecurityTestSupport {
         }
 
         @Override
-        public void markBlockRangeForRenderUpdate(int x1, int y1, int z1, int x2, int y2, int z2) {}
+        public void markBlockRangeForRenderUpdate(int x1, int y1, int z1, int x2, int y2, int z2) {
+            renderUpdates.add(new int[] { x1, y1, z1, x2, y2, z2 });
+        }
 
         @Override
         public void notifyBlocksOfNeighborChange(int x, int y, int z, Block block) {}

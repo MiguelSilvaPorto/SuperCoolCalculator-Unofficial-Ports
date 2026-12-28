@@ -17,8 +17,12 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
+import com.cricketcraft.chisel.api.IFacade;
+
+import cpw.mods.fml.common.Optional;
 import io.github.miguelsilvaporto.sccport.GuiHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.facade.FacadeBlockAccess;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
@@ -36,7 +40,8 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalPanelState;
  * Calculator 1.7.3 (MIT, XxRonaldxX): CableBlock, CableBusBlock, StorageConnectorBlock,
  * PanelPlacement, SccParts, WallPanel.
  */
-public class BlockCable extends SettingsBlockContainer {
+@Optional.Interface(iface = "com.cricketcraft.chisel.api.IFacade", modid = "chisel")
+public class BlockCable extends SettingsBlockContainer implements IFacade {
 
     public static final int META_CABLE = 1;
 
@@ -98,7 +103,46 @@ public class BlockCable extends SettingsBlockContainer {
 
     @Override
     public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) {
+        TileEntityCable cable = FacadeBlockAccess.cableAt(world, x, y, z);
+        if (cable != null && cable.hasFacade()) {
+            Block facade = cable.facadeBlock();
+            int meta = cable.facadeMeta();
+            try {
+                IIcon icon = facade.getIcon(FacadeBlockAccess.of(world), x, y, z, side);
+                if (icon != null) {
+                    return icon;
+                }
+            } catch (RuntimeException | LinkageError ignored) {
+                // Fall through to the metadata-only icon and then the cable texture.
+            }
+            try {
+                IIcon icon = facade.getIcon(side, meta);
+                if (icon != null) {
+                    return icon;
+                }
+            } catch (RuntimeException | LinkageError ignored) {
+                // Fall through to the cable texture.
+            }
+        }
         return BlockIcons.cable;
+    }
+
+    @Override
+    public Block getFacade(IBlockAccess world, int x, int y, int z, int side) {
+        TileEntityCable cable = FacadeBlockAccess.cableAt(world, x, y, z);
+        if (cable != null && cable.hasFacade()) {
+            return cable.facadeBlock();
+        }
+        return this;
+    }
+
+    @Override
+    public int getFacadeMetadata(IBlockAccess world, int x, int y, int z, int side) {
+        TileEntityCable cable = FacadeBlockAccess.cableAt(world, x, y, z);
+        if (cable != null && cable.hasFacade()) {
+            return cable.facadeMeta();
+        }
+        return world == null ? 0 : world.getBlockMetadata(x, y, z);
     }
 
     @Override
@@ -156,7 +200,7 @@ public class BlockCable extends SettingsBlockContainer {
         }
     }
 
-    /** Swaps the plain cable block and the opaque covered variant, keeping the tile entity. */
+    /** Swaps the plain cable block and the covered variant matching the facade, keeping the tile entity. */
     public static boolean applyCovered(World world, int x, int y, int z, boolean covered) {
         if (world == null || world.isRemote) {
             return false;
@@ -165,7 +209,8 @@ public class BlockCable extends SettingsBlockContainer {
         if (!(current instanceof BlockCable)) {
             return false;
         }
-        Block target = covered ? SccPort.cableCovered : SccPort.cable;
+        TileEntityCable cable = cableAt(world, x, y, z);
+        Block target = covered ? coveredVariant(cable) : SccPort.cable;
         if (target == null) {
             return false;
         }
@@ -176,13 +221,86 @@ public class BlockCable extends SettingsBlockContainer {
         if (!world.setBlock(x, y, z, target, meta, 3)) {
             return false;
         }
+        TileEntityCable after = cableAt(world, x, y, z);
+        if (after != null) {
+            after.markPartChanged();
+        }
+        NetworkCache.invalidate(world);
+        refreshLight(world, x, y, z);
+        markAreaForRenderUpdate(world, x, y, z);
+        world.notifyBlocksOfNeighborChange(x, y, z, target);
+        return true;
+    }
+
+    /** Updates the covered block variant and redraws the neighbours when a facade changes in place. */
+    public static void refreshCovered(World world, int x, int y, int z) {
+        if (world == null || world.isRemote) {
+            return;
+        }
         TileEntityCable cable = cableAt(world, x, y, z);
+        if (cable == null) {
+            return;
+        }
+        Block current = world.getBlock(x, y, z);
+        if (!(current instanceof BlockCableCovered)) {
+            return;
+        }
+        Block target = coveredVariant(cable);
+        if (target != null && current != target) {
+            int meta = world.getBlockMetadata(x, y, z);
+            if (!world.setBlock(x, y, z, target, meta, 3)) {
+                return;
+            }
+            cable = cableAt(world, x, y, z);
+        }
         if (cable != null) {
             cable.markPartChanged();
         }
         NetworkCache.invalidate(world);
-        world.notifyBlocksOfNeighborChange(x, y, z, target);
-        return true;
+        refreshLight(world, x, y, z);
+        markAreaForRenderUpdate(world, x, y, z);
+        world.notifyBlocksOfNeighborChange(x, y, z, world.getBlock(x, y, z));
+    }
+
+    private static Block coveredVariant(TileEntityCable cable) {
+        Block facade = cable == null ? null : cable.facadeBlock();
+        if (facade == null) {
+            return SccPort.cableCovered;
+        }
+        boolean opaque;
+        try {
+            opaque = facade.isOpaqueCube() && facade.getMaterial()
+                .isOpaque();
+        } catch (RuntimeException | LinkageError ignored) {
+            opaque = true;
+        }
+        if (opaque) {
+            return SccPort.cableCovered;
+        }
+        Block clear = SccPort.cableCoveredClear;
+        return clear != null ? clear : new BlockCableCovered(false, 0);
+    }
+
+    public static void refreshLight(World world, int x, int y, int z) {
+        if (world == null) {
+            return;
+        }
+        try {
+            world.func_147451_t(x, y, z);
+        } catch (RuntimeException ignored) {
+            // A headless test world may not have a light engine at all.
+        }
+    }
+
+    private static void markAreaForRenderUpdate(World world, int x, int y, int z) {
+        if (world == null) {
+            return;
+        }
+        try {
+            world.markBlockRangeForRenderUpdate(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
+        } catch (RuntimeException ignored) {
+            // Server world access lists and headless test worlds can be empty.
+        }
     }
 
     @Override

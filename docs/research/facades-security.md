@@ -518,12 +518,12 @@ All keys exist in both languages; `%s` placeholders match.
 
 | 1.7.3 feature | Why not in 1.7.10/GTNH | Port replacement |
 |---|---|---|
-| Block state property `COVERED` | 1.7.10 has 4-bit metadata + tile entities, no arbitrary state properties | Facade state lives in `TileEntityCable` (block id + metadata NBT); covered cable is a separate registered block `BlockCableCovered extends BlockCable` (no item) used only while a facade is set. |
-| `FacadeBakedModel` / baked model wrapper, `ModelData`, `FacadeLevelView` 5×5×5 | 1.7.10 uses static `IIcon` + `ISimpleBlockRenderingHandler`, no per-block baked model data | `CableRenderer` asks the tile entity for the facade block+meta and draws a full cube with that block's `getIcon(side, meta)` (works for vanilla and GregTech casings; arbitrary custom TESR/OBJ models of other mods are not reproduced — documented limitation). |
-| Neighbour face hiding via `FacadeFaces.hidesNeighborFace` and `skipRendering` | 1.7.10 culling is `Block.isOpaqueCube()` per block class, not per state | `BlockCableCovered.isOpaqueCube() = true`, `getLightOpacity() = 15`, `isNormalCube(IBlockAccess,...)=true`, full collision/selection boxes; standard neighbours hide shared faces and lighting treats it as a wall. |
-| Per-state light block/skylight | 1.7.10 `getLightOpacity(IBlockAccess,x,y,z)` exists but `isOpaqueCube()` is positionless; covered block is opaque, uncovered cable is transparent (`isOpaqueCube=false`, `lightOpacity=0`, `shouldSideBeRendered=true`) | Two block instances; same tile entity is preserved by a `shouldRefresh` override and a swap-aware `breakBlock`. |
-| Facade colour handler (biome tint) | 1.7.10 `Block.colorMultiplier(IBlockAccess,x,y,z)` exists per block; no colour registry for arbitrary blocks | Renderer multiplies `facadeBlock.getRenderColor(meta)` with `facadeBlock.colorMultiplier(world,x,y,z)` on the cable position (biome colour works at that position). |
-| Off-hand wrench xray | 1.7.10 has no off-hand | Main-hand wrench only; while held, `CableRenderer` draws the cable/panels instead of the facade (wireframe outline of the facade colour, near 32 blocks). |
+| Block state property `COVERED` | 1.7.10 has 4-bit metadata + tile entities, no arbitrary state properties | Facade state lives in `TileEntityCable` (block id + metadata NBT); covered cable is a registered block `BlockCableCovered extends BlockCable` (no item) with opaque (`cable_covered`) and clear (`cable_covered_clear`) instances used while a facade is set. |
+| `FacadeBakedModel` / baked model wrapper, `ModelData`, `FacadeLevelView` 5×5×5 | 1.7.10 uses static `IIcon` + `ISimpleBlockRenderingHandler`, no per-block baked model data | `CableRenderer` renders the facade through vanilla `RenderBlocks.renderBlockByRenderType` with a stateless `FacadeBlockAccess` view in which every covered cable appears as its facade (block, metadata, delegated light, no tile entity). Per-side neighbour light, smooth lighting/AO, `colorMultiplier`, bounds and render type match a real block; custom ISBRH facade blocks still go through `renderBlockByRenderType`, TESR-only models remain outside 1.7.10 static rendering. |
+| Neighbour face hiding via `FacadeFaces.hidesNeighborFace` and `skipRendering` | 1.7.10 culling is `Block.isOpaqueCube()` per block class, not per state | Two covered instances: opaque (`isOpaqueCube/renderAsNormalBlock/isNormalCube = true`, AO light `0.2`, full collision/selection) and clear for glass/leaves (`false`, AO light `1.0`, full collision/selection); both keep `getLightOpacity() = 15` and `isSideSolid = true`. `BlockCableCovered.shouldSideBeRendered` delegates to the facade with the wrapped view; the clear instance keeps real neighbour faces rendered (no holes behind glass). |
+| Per-state light block/skylight | 1.7.10 `getLightOpacity(IBlockAccess,x,y,z)` exists but `isOpaqueCube()` is positionless; covered block is opaque, uncovered cable is transparent (`isOpaqueCube=false`, `lightOpacity=0`) | Same tile entity preserved by `shouldRefresh` and a swap-aware `breakBlock`; applying, removing or changing a facade swaps the variant as needed, recalculates light (`World.func_147451_t` on server and client packet) and marks the 3×3×3 area for render update so neighbours redraw without a flicker. |
+| Facade colour handler (biome tint) | 1.7.10 `Block.colorMultiplier(IBlockAccess,x,y,z)` exists per block; no colour registry for arbitrary blocks | The vanilla renderer calls `facadeBlock.colorMultiplier(view,x,y,z)` with the facade at the covered position, so biome tints (grass, leaves) and metadata colours work as on a real block. |
+| Off-hand wrench xray | 1.7.10 has no off-hand | Main-hand wrench only, local client player only; while held the facade is hidden and the cable/panels are drawn with a coloured wireframe outline within 32 blocks. `FacadePositions` tracks covered cables and the client tick only marks positions dirty when the held-wrench state changes. |
 | Facade item custom renderer (`BlockEntityWithoutLevelRenderer`) | 1.7.10 uses `IItemRenderer` | `IItemRenderer` draws the frame texture `facade_frame` and a 5/16 cube of the facade block's icons at `(11/32, 11/32, 10/32)` like the original transform. |
 | Data component `scc:facade_block: ResourceLocation` | 1.7.10 item NBT tags | NBT string `FacadeBlock` (`mod:name`) + integer `FacadeMeta` on the item stack; blank has no tags. Meta is kept because 1.7.10 modded blocks such as GT casings select texture by damage. |
 | Exact 1.7.3 `Block.isShapeFullBlock` check on an `EmptyBlockGetter` | No empty block getter in 1.7.10 | Accept a block when it is not air/liquid, has no tile entity (`ITileEntityProvider`/`hasTileEntity(meta)`), is not our cable, not replaceable, and its default block bounds are the full 0..1 cube (so slabs/stairs/chests/machines with tile entities are rejected, plain full blocks incl. GT casings accepted). |
@@ -538,6 +538,7 @@ All keys exist in both languages; `%s` placeholders match.
 | 1.7.3 `SecurityScreen` as `SccPanelScreen` (NeoForge `Screen`) | 1.7.10 `GuiScreen` + `openGui`/`IGuiHandler` | `ContainerSecurity` (empty menu) + `GuiSecurityTerminal extends GuiScreen`, drawn with `SccGui`/`SccButton`, own `SecurityNetwork` channel (`scc_security`) with `SecurityActionMessage` (client→server) and `SecurityViewMessage` (server→client). All clicks are validated again on the server (container open, reach, mayManage, list bounds, owner check). |
 | 1.7.3 menu `SecurityScreen` updates in place via payload when same pos | 1.7.10 client screen gets sync messages | `SecurityViewMessage` handler updates an open `GuiSecurityTerminal` with the same position or opens a new one; the screen re-requests the view on init and on the Refresh button. |
 | 1.7.3 waterlogging of panels | 1.7.10 has no waterlogged blocks | Panels are dry; placing in water replaces water like other blocks (documented difference, same as wall terminal in the port). |
+| Connected textures and facade view | 1.7.10 mods ask `IBlockAccess` directly, and Chisel/CTMLib ask an optional `com.cricketcraft.chisel.api.IFacade` (`getFacade`/`getFacadeMetadata`) | `FacadeBlockAccess` is a stateless per-lookup view (facade block, metadata, delegated light, no tile entity) passed to `facade.getIcon(world,x,y,z,side)`, `facade.shouldSideBeRendered` and `BlockCableCovered.getIcon`/`shouldSideBeRendered`, also at chunk borders and off the main thread. `BlockCable` implements `IFacade` under `@Optional.Interface(iface=..., modid="chisel")` so the mod still starts without Chisel. |
 | 1.7.3 `NetworkBlockEntity` facade on every panel/device (controller, connector, monitors, parts) | Port's network blocks are separate block classes and the port only has one cable host with parts/panels; a full cube facade renderer on every device class would be needed | **Port scope:** facade applies to the `BlockCable` host (cable with any combination of arms, connectors and panels), which also covers every device sitting *in* the cable (in-cable terminal, crafting terminal, monitors, security terminal, connectors). Standalone blocks (controller, standalone connectors, wall panels, machines, etc.) do not take a facade in this port; documented limitation. |
 | 1.7.3 equipment / modules / right `may` on every action of huge modern mod | Not all those systems exist in the port; the port enforces rights on every window/packet/block action that it *does* have | See §5 port implementation list. |
 
@@ -559,12 +560,18 @@ All keys exist in both languages; `%s` placeholders match.
   Iron nugget is OreDictionary `nuggetIron` with iron-ingot fallback for packs without it.
   Switchable via recipe config key `facade` (`FacadeRecipes`).
 - `block/BlockCable.java`, `block/TileEntityCable.java`, `block/BlockCableCovered.java` —
-  facade storage (NBT `FacadeBlock`/`FacadeMeta`, cached resolved block), drops include the
-  facade item, `getPickBlock` returns cable/part item, swapping to/from `BlockCableCovered`
-  preserves the tile entity via `shouldRefresh` and the shared cable base class; covered
-  variant has full collision/selection box, light opacity 15, opaque/normal cube flags;
-  `CableRenderer` draws the facade cube (block icons + `colorMultiplier`) and lifts/shrinks
-  connectors and panels so they stay visible; holding the wrench shows the cable x-ray.
+  facade storage (NBT `FacadeBlock`/`FacadeMeta`, immutable volatile `FacadeLook`), drops
+  include the facade item, `getPickBlock` returns cable/part item, swapping variants
+  preserves the tile entity via `shouldRefresh` and the shared cable base class; opaque and
+  clear covered instances both have full collision/selection, light opacity 15 and
+  `isSideSolid`, while `isOpaqueCube`/AO/render flags follow the facade. `BlockCable`
+  offers Chisel's optional `IFacade`; applying/removing/changing a facade swaps the variant,
+  recalculates light and marks neighbours dirty. `CableRenderer` renders the facade through
+  vanilla `RenderBlocks.renderBlockByRenderType` with `FacadeBlockAccess` (per-side
+  neighbour light, smooth lighting/AO, colour, bounds, render type) and lifts/shrinks
+  connectors/panels; `client/FacadeXray` hides the facade for a local player holding the
+  wrench, draws a coloured outline within 32 blocks and only marks `FacadePositions` dirty
+  when the held-item state changes.
 - `parts/PartWrenchLogic.java` — wrench turn checks BUILD; shift-click checks `checkBreak`
   and removes a facade first (message, sound, facade item to inventory, parts/panels stay).
 - `security/SccSecurity.java` — `Right` enum, parse/show, `may`/`mayId`/`mayManage`/`check`/
@@ -668,6 +675,14 @@ cannot be broken by non-owner/non-OP while security is on. `PlayerInteractEvent`
   corners/edges, stamped restamp rejected, double facade rejected), covered swap preserving
   the tile and drops containing the facade once, apply/wrench-remove conservation with parts
   and panels present, BUILD right security denial/allowance, blank/non-cable messages.
+- `facade/FacadeWorldTest`: wrapped view (facade block/meta/light/no tile entity, chunk
+  border), neighbour-driven icon and `shouldSideBeRendered` through the view, optional
+  Chisel `IFacade` annotation/methods, per-side brightness with a fake world through
+  `CableRenderer`, opaque/clear variants with opacity, `isSideSolid`, AO and neighbour face
+  culling, snow/torch support, light recalculation and 3×3×3 redraw on apply/remove/change
+  and client packet, and wrench click rules (shift removes, plain click says cannot turn).
+- `client/FacadeXrayTest`: main-hand wrench visibility per player, redraw only on held-item
+  state change, and `FacadePositions` packing/clear.
 - `facade` covered flags are also exercised by `block/BlockCableCovered` in the full wrench
   fixture (`parts/WrenchAllBlocksTest` now includes `BlockCableCovered` and
   `BlockSecurityTerminal`).
@@ -693,11 +708,19 @@ cannot be broken by non-owner/non-OP while security is on. `PlayerInteractEvent`
   take a facade (original allowed on any block with `COVERED`). The 1.7.3 tooltip/message
   texts and the NEI facade text are kept verbatim for parity; the tooltip/message mention
   network devices that this port does not cover as facade hosts.
-- Custom-shader/TESR-looking block models are not reproduced as facade; icons of arbitrary
-  full blocks are drawn on a full cube (GT casings and vanilla blocks look right).
+- Custom-shader/TESR-looking block models are not reproduced as facade; static block
+  renderers (`getRenderType`) and icons of full blocks are used instead (GT casings and
+  vanilla blocks look right).
 - No cross-mod facade colour registry; biome tint uses `Block.colorMultiplier` at the cable
   position.
-- No off-hand wrench xray (1.7.10 has no off-hand); main hand only.
+- No off-hand wrench xray (1.7.10 has no off-hand); main hand only, local player only.
+- Connected textures: facade-side neighbours see a stateless `FacadeBlockAccess` view (so
+  blocks using `getIcon(world...)` / `shouldSideBeRendered` connect in all facade-to-real
+  and facade-to-facade cases, including Tinkers' glass and Angelica icon-based CTM), and
+  Chisel/CTMLib real blocks use the optional `IFacade` on `BlockCable`. Mods that compare
+  `IBlockAccess.getBlock` by identity without asking `IFacade` cannot see a facade from the
+  real block side (for example a Tinkers connected glass block next to a facade of itself;
+  a glass facade itself does connect, and Tinkers panes use the solid side).
 - No FTB Teams / WTHIT / JEI; Security Terminal shows players only; NEI pages are read-only
   page data. The security window has no team button/team rows and no FTB messages.
 - Message action bar uses chat.

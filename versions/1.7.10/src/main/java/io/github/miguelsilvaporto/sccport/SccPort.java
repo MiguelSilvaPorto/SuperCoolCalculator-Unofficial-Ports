@@ -50,6 +50,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeProgressMessage;
 import io.github.miguelsilvaporto.sccport.craft.RecipeProgressSender;
 import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
+import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.facade.FacadeRecipes;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRecipes;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
@@ -108,6 +109,7 @@ public class SccPort {
     public static SccPort instance;
     public static BlockCable cable;
     public static BlockCableCovered cableCovered;
+    public static BlockCableCovered cableCoveredClear;
     public static FacadeItem facade;
     public static BlockSecurityTerminal securityTerminal;
     public static BlockStorageConnector storageConnector;
@@ -162,9 +164,11 @@ public class SccPort {
 
         cable = new BlockCable();
         cableCovered = new BlockCableCovered();
+        cableCoveredClear = new BlockCableCovered(false, 0);
         storageConnector = new BlockStorageConnector();
         GameRegistry.registerBlock(cable, ItemCable.class, "cable");
         GameRegistry.registerBlock(cableCovered, null, "cable_covered");
+        GameRegistry.registerBlock(cableCoveredClear, null, "cable_covered_clear");
         GameRegistry.registerBlock(storageConnector, ItemStorageConnector.class, "storage_connector");
         GameRegistry.registerTileEntity(TileEntityCable.class, MODID + ":cable");
         GameRegistry.registerTileEntity(TileEntityStorageConnector.class, MODID + ":storage_connector");
@@ -321,6 +325,7 @@ public class SccPort {
         TransferOrders.shutdownShared();
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
+        FacadePositions.clear();
     }
 
     @SubscribeEvent

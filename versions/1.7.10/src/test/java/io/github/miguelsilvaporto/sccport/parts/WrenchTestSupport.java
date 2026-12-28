@@ -358,6 +358,10 @@ final class WrenchTestSupport {
             () -> SccPort.cableCovered,
             v -> SccPort.cableCovered = (BlockCableCovered) v);
         saveStatic(
+            "SccPort.cableCoveredClear",
+            () -> SccPort.cableCoveredClear,
+            v -> SccPort.cableCoveredClear = (BlockCableCovered) v);
+        saveStatic(
             "SccPort.securityTerminal",
             () -> SccPort.securityTerminal,
             v -> SccPort.securityTerminal = (BlockSecurityTerminal) v);

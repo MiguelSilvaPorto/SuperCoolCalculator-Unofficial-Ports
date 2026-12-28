@@ -41,6 +41,7 @@ class FacadeTest {
 
     private BlockCable oldCable;
     private BlockCableCovered oldCovered;
+    private BlockCableCovered oldCoveredClear;
     private FacadeItem oldFacade;
     private ControllerConfig oldConfig;
     private BlockCable cable;
@@ -61,6 +62,7 @@ class FacadeTest {
     void setUp() {
         oldCable = SccPort.cable;
         oldCovered = SccPort.cableCovered;
+        oldCoveredClear = SccPort.cableCoveredClear;
         oldFacade = SccPort.facade;
         oldConfig = ControllerConfig.get();
         cable = new BlockCable();
@@ -68,6 +70,7 @@ class FacadeTest {
         facade = new FacadeItem();
         SccPort.cable = cable;
         SccPort.cableCovered = covered;
+        SccPort.cableCoveredClear = new BlockCableCovered(false, 0);
         SccPort.facade = facade;
         int base = nextId;
         nextId += 10;
@@ -83,6 +86,7 @@ class FacadeTest {
     void tearDown() {
         SccPort.cable = oldCable;
         SccPort.cableCovered = oldCovered;
+        SccPort.cableCoveredClear = oldCoveredClear;
         SccPort.facade = oldFacade;
         ControllerConfig.setGlobal(oldConfig);
     }

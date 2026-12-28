@@ -10,8 +10,9 @@ import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
-import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
+import io.github.miguelsilvaporto.sccport.facade.FacadeLook;
+import io.github.miguelsilvaporto.sccport.facade.FacadePositions;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -31,10 +32,7 @@ public class TileEntityCable extends TileEntity {
     private final ConnectorState[] parts = new ConnectorState[6];
     private final TerminalPanelState[] panels = new TerminalPanelState[6];
     private boolean hasMonitorPanel;
-    private String facadeName;
-    private int facadeMeta;
-    private transient Block facadeBlock;
-    private transient boolean facadeResolved;
+    private volatile FacadeLook facadeLook;
 
     public TileEntityCable() {}
 
@@ -52,19 +50,17 @@ public class TileEntityCable extends TileEntity {
 
     /** The block this cable looks like, or null when it has no facade. */
     public Block facadeBlock() {
-        if (!facadeResolved) {
-            facadeResolved = true;
-            facadeBlock = facadeName == null ? null : FacadeBlocks.blockFromName(facadeName);
-        }
-        return facadeBlock;
+        FacadeLook look = facadeLook;
+        return look == null ? null : look.block();
     }
 
     public int facadeMeta() {
-        return facadeMeta;
+        FacadeLook look = facadeLook;
+        return look == null ? 0 : look.meta();
     }
 
     public boolean hasFacade() {
-        return facadeBlock() != null;
+        return facadeLook != null;
     }
 
     /** Stores the facade look; returns false when the block has no registry name. */
@@ -73,20 +69,63 @@ public class TileEntityCable extends TileEntity {
         if (name == null || name.isEmpty()) {
             return false;
         }
-        facadeName = name;
-        facadeMeta = Math.max(0, meta);
-        facadeBlock = block;
-        facadeResolved = true;
+        FacadeLook next = new FacadeLook(block, Math.max(0, meta));
+        if (next.equals(facadeLook)) {
+            return true;
+        }
+        facadeLook = next;
         markDirty();
+        notifyFacadeChanged();
         return true;
     }
 
     public void clearFacade() {
-        facadeName = null;
-        facadeMeta = 0;
-        facadeBlock = null;
-        facadeResolved = true;
+        if (facadeLook == null) {
+            return;
+        }
+        facadeLook = null;
         markDirty();
+        notifyFacadeCleared();
+    }
+
+    private void notifyFacadeChanged() {
+        FacadePositions.set(xCoord, yCoord, zCoord, true);
+        if (worldObj == null) {
+            return;
+        }
+        if (worldObj.isRemote) {
+            markClientFacadeDirty();
+            return;
+        }
+        if (worldObj.getBlock(xCoord, yCoord, zCoord) instanceof BlockCableCovered) {
+            BlockCable.refreshCovered(worldObj, xCoord, yCoord, zCoord);
+        }
+    }
+
+    private void notifyFacadeCleared() {
+        FacadePositions.set(xCoord, yCoord, zCoord, false);
+        if (worldObj == null) {
+            return;
+        }
+        if (worldObj.isRemote) {
+            markClientFacadeDirty();
+            return;
+        }
+        if (worldObj.getBlock(xCoord, yCoord, zCoord) instanceof BlockCableCovered) {
+            BlockCable.applyCovered(worldObj, xCoord, yCoord, zCoord, false);
+        }
+        refreshLight();
+    }
+
+    private void markClientFacadeDirty() {
+        refreshLight();
+        worldObj.markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
+    }
+
+    private void refreshLight() {
+        if (worldObj != null) {
+            worldObj.func_147451_t(xCoord, yCoord, zCoord);
+        }
     }
 
     /** Keeps this tile entity when the block only switches between plain and covered cable. */
@@ -250,13 +289,7 @@ public class TileEntityCable extends TileEntity {
                 worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
                 NetworkCache.invalidate(worldObj);
             } else {
-                worldObj.markBlockRangeForRenderUpdate(
-                    xCoord - 1,
-                    yCoord - 1,
-                    zCoord - 1,
-                    xCoord + 1,
-                    yCoord + 1,
-                    zCoord + 1);
+                markClientFacadeDirty();
             }
         }
     }
@@ -273,10 +306,11 @@ public class TileEntityCable extends TileEntity {
 
     public void readState(NBTTagCompound tag, boolean includePanelContents) {
         hasCable = tag.getBoolean("Cable");
-        facadeName = tag.hasKey("FacadeBlock", 8) ? tag.getString("FacadeBlock") : null;
-        facadeMeta = tag.getInteger("FacadeMeta");
-        facadeBlock = null;
-        facadeResolved = false;
+        String facadeName = tag.hasKey("FacadeBlock", 8) ? tag.getString("FacadeBlock") : null;
+        int facadeMeta = tag.getInteger("FacadeMeta");
+        Block facadeBlock = facadeName == null ? null : FacadeBlocks.blockFromName(facadeName);
+        facadeLook = facadeBlock == null ? null : new FacadeLook(facadeBlock, Math.max(0, facadeMeta));
+        FacadePositions.set(xCoord, yCoord, zCoord, facadeLook != null);
         Arrays.fill(parts, null);
         Arrays.fill(panels, null);
         NBTTagList panelList = tag.getTagList("Panels", 10);
@@ -323,9 +357,13 @@ public class TileEntityCable extends TileEntity {
 
     public void writeState(NBTTagCompound tag, boolean includePanelContents) {
         tag.setBoolean("Cable", hasCable);
-        if (facadeName != null && !facadeName.isEmpty()) {
-            tag.setString("FacadeBlock", facadeName);
-            tag.setInteger("FacadeMeta", facadeMeta);
+        FacadeLook look = facadeLook;
+        if (look != null) {
+            String facadeName = FacadeBlocks.nameOf(look.block());
+            if (facadeName != null && !facadeName.isEmpty()) {
+                tag.setString("FacadeBlock", facadeName);
+                tag.setInteger("FacadeMeta", look.meta());
+            }
         }
         NBTTagList panelList = new NBTTagList();
         for (int side = 0; side < 6; side++) {
@@ -370,16 +408,18 @@ public class TileEntityCable extends TileEntity {
         MonitorWalls.changed();
         if (worldObj != null && worldObj.isRemote) {
             PlacementGuess.confirm(worldObj, xCoord, yCoord, zCoord);
-            worldObj
-                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
+            markClientFacadeDirty();
         }
     }
 
     @Override
     public void validate() {
         super.validate();
+        if (facadeLook != null) {
+            FacadePositions.set(xCoord, yCoord, zCoord, true);
+        }
         if (worldObj != null && !worldObj.isRemote && worldObj.blockExists(xCoord, yCoord, zCoord)) {
-            if (worldObj.getBlock(xCoord, yCoord, zCoord) == SccPort.cable) {
+            if (worldObj.getBlock(xCoord, yCoord, zCoord) instanceof BlockCable) {
                 hasCable = BlockCable.hasCable(worldObj.getBlockMetadata(xCoord, yCoord, zCoord));
             }
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
@@ -389,6 +429,9 @@ public class TileEntityCable extends TileEntity {
     @Override
     public void invalidate() {
         super.invalidate();
+        if (facadeLook != null) {
+            FacadePositions.set(xCoord, yCoord, zCoord, false);
+        }
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }

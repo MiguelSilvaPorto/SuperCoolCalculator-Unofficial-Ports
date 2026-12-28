@@ -8,41 +8,76 @@ package io.github.miguelsilvaporto.sccport.block;
 
 import java.util.List;
 
+import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.facade.FacadeBlockAccess;
 
 /**
- * The same cable block while a facade covers it: an opaque full cube for light, culling and
- * hit boxes, while the tile entity, parts and panels stay untouched underneath. Registered
- * without an item; the item is always the plain cable.
+ * The same cable block while a facade covers it: one full cube for light, hit boxes and
+ * collision, while the tile entity, parts and panels stay untouched underneath. An opaque
+ * facade uses the opaque instance and a transparent one (glass, leaves) uses the clear
+ * instance so real neighbours keep their faces and ambient occlusion behaves like the
+ * original facade block. Registered without an item; the item is always the plain cable.
  */
 public class BlockCableCovered extends BlockCable {
 
+    private final boolean opaque;
+    private final int renderPass;
+
     public BlockCableCovered() {
+        this(true, 0);
+    }
+
+    public BlockCableCovered(boolean opaque, int renderPass) {
         super();
+        this.opaque = opaque;
+        this.renderPass = renderPass;
         setLightOpacity(15);
     }
 
     @Override
     public boolean isOpaqueCube() {
-        return true;
+        return opaque;
+    }
+
+    @Override
+    public boolean renderAsNormalBlock() {
+        return opaque;
     }
 
     @Override
     public boolean isNormalCube() {
-        return true;
+        return opaque;
     }
 
     @Override
     public boolean isNormalCube(IBlockAccess world, int x, int y, int z) {
+        return opaque;
+    }
+
+    @Override
+    public boolean isSideSolid(IBlockAccess world, int x, int y, int z, ForgeDirection side) {
         return true;
+    }
+
+    @Override
+    public float getAmbientOcclusionLightValue() {
+        return opaque ? 0.2F : 1.0F;
+    }
+
+    @SideOnly(Side.CLIENT)
+    @Override
+    public int getRenderBlockPass() {
+        return renderPass;
     }
 
     @Override
@@ -57,6 +92,17 @@ public class BlockCableCovered extends BlockCable {
 
     @Override
     public boolean shouldSideBeRendered(IBlockAccess world, int x, int y, int z, int side) {
+        ForgeDirection direction = ForgeDirection.getOrientation(side);
+        TileEntityCable cable = FacadeBlockAccess
+            .cableAt(world, x - direction.offsetX, y - direction.offsetY, z - direction.offsetZ);
+        if (cable != null && cable.hasFacade()) {
+            try {
+                return cable.facadeBlock()
+                    .shouldSideBeRendered(FacadeBlockAccess.of(world), x, y, z, side);
+            } catch (RuntimeException | LinkageError ignored) {
+                return true;
+            }
+        }
         return true;
     }
 
@@ -105,12 +151,25 @@ public class BlockCableCovered extends BlockCable {
     @SideOnly(Side.CLIENT)
     @Override
     public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) {
-        TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
+        TileEntityCable cable = FacadeBlockAccess.cableAt(world, x, y, z);
         if (cable != null && cable.hasFacade()) {
-            IIcon icon = cable.facadeBlock()
-                .getIcon(side, cable.facadeMeta());
-            if (icon != null) {
-                return icon;
+            Block facade = cable.facadeBlock();
+            int meta = cable.facadeMeta();
+            try {
+                IIcon icon = facade.getIcon(FacadeBlockAccess.of(world), x, y, z, side);
+                if (icon != null) {
+                    return icon;
+                }
+            } catch (RuntimeException | LinkageError ignored) {
+                // Fall through to the metadata-only icon and then the cable texture.
+            }
+            try {
+                IIcon icon = facade.getIcon(side, meta);
+                if (icon != null) {
+                    return icon;
+                }
+            } catch (RuntimeException | LinkageError ignored) {
+                // Fall through to the cable texture.
             }
         }
         return BlockIcons.cable;

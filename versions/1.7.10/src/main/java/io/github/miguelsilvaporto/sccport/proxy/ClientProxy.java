@@ -20,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.CableRendererIds;
 import io.github.miguelsilvaporto.sccport.block.PlacementGuess;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
+import io.github.miguelsilvaporto.sccport.client.FacadeXray;
 import io.github.miguelsilvaporto.sccport.client.PanelItemRenderer;
 import io.github.miguelsilvaporto.sccport.client.RecipeProgressHud;
 import io.github.miguelsilvaporto.sccport.client.TransferCalculatorRenderer;
@@ -175,6 +176,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());
         MinecraftForge.EVENT_BUS.register(new StructureHintHud());
         MinecraftForge.EVENT_BUS.register(new SettingsTooltipHandler());
+        MinecraftForge.EVENT_BUS.register(FacadeXray.INSTANCE);
     }
 
     @Override
@@ -440,6 +442,7 @@ public class ClientProxy extends CommonProxy {
         NetworkHum.clear();
         GearLook.stopAll();
         JobSounds.reset();
+        FacadeXray.clear();
     }
 
     @SubscribeEvent
@@ -449,6 +452,7 @@ public class ClientProxy extends CommonProxy {
             PlacementGuess.tick(minecraft.theWorld, System.currentTimeMillis());
             NetworkHum.tick(minecraft);
             UpgradeFxClient.tick();
+            FacadeXray.tick(minecraft);
         }
     }
 

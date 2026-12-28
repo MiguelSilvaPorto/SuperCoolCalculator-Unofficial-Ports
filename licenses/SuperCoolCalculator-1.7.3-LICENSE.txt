@@ -1416,6 +1416,11 @@ Java (adapted code, layout, colours, messages or rules):
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/BlockCable.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/TileEntityCable.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/CableRenderer.java
+- de/scc/calculator/client/FacadeLevelView.java, FacadeTracker.java, FacadeBakedModel.java,
+  CableFacadeRenderer.java (facade view, position tracking, wrench view and outline)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadeBlockAccess.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadePositions.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/FacadeXray.java
 - de/scc/calculator/network/SccSecurity.java, SccCommands.java, SecurityTerminalBlock.java,
   SecurityTerminalBlockEntity.java, SecurityEditPayload.java, SecurityViewPayload.java,
   PanelPlacement.java, WallPanel.java, SccParts.java,
