@@ -12,11 +12,18 @@ public final class ItemKey {
     private final Item item;
     private final int damage;
     private final NBTTagCompound tag;
+    private final int tagHash;
+    private final int hash;
 
     private ItemKey(Item item, int damage, NBTTagCompound tag) {
         this.item = item;
         this.damage = damage;
         this.tag = tag;
+        this.tagHash = tag == null ? 0 : tag.hashCode();
+        int value = System.identityHashCode(item);
+        value = 31 * value + damage;
+        value = 31 * value + tagHash;
+        this.hash = value;
     }
 
     public static ItemKey of(ItemStack stack) {
@@ -31,6 +38,18 @@ public final class ItemKey {
         return new ItemKey(item, stack.getItemDamage(), tag);
     }
 
+    /** Identifies a stack for immediate lookups only; the tag is not copied, so never store the result. */
+    public static ItemKey lookup(ItemStack stack) {
+        if (stack == null) {
+            return null;
+        }
+        Item item = stack.getItem();
+        if (item == null) {
+            return null;
+        }
+        return new ItemKey(item, stack.getItemDamage(), stack.stackTagCompound);
+    }
+
     public Item getItem() {
         return item;
     }
@@ -42,6 +61,21 @@ public final class ItemKey {
     /** Returns a copy of the NBT tag, or null when the stack has none. */
     public NBTTagCompound getTag() {
         return tag == null ? null : (NBTTagCompound) tag.copy();
+    }
+
+    /** True when this key carries NBT data. */
+    public boolean hasTag() {
+        return tag != null;
+    }
+
+    /** Hash of the stored tag, computed once; zero without NBT. */
+    public int tagHash() {
+        return tagHash;
+    }
+
+    /** Compares the stored NBT with another tag without copying it. */
+    public boolean sameTag(NBTTagCompound other) {
+        return tag == other || tag != null && tag.equals(other);
     }
 
     public boolean matches(ItemStack stack) {
@@ -73,14 +107,11 @@ public final class ItemKey {
             return false;
         }
         ItemKey other = (ItemKey) obj;
-        return item == other.item && damage == other.damage && Objects.equals(tag, other.tag);
+        return hash == other.hash && item == other.item && damage == other.damage && Objects.equals(tag, other.tag);
     }
 
     @Override
     public int hashCode() {
-        int result = System.identityHashCode(item);
-        result = 31 * result + damage;
-        result = 31 * result + (tag == null ? 0 : tag.hashCode());
-        return result;
+        return hash;
     }
 }

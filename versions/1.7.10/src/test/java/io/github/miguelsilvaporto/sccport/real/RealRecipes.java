@@ -161,6 +161,7 @@ public final class RealRecipes implements RecipeSource {
         boolean gtTool;
         final Map<Long, Long> stepByDamage;
         final List<ContainerEntry> containers = new ArrayList<ContainerEntry>();
+        final Map<Integer, List<ContainerEntry>> containersByDamage = new HashMap<Integer, List<ContainerEntry>>();
 
         RealItem(String registryId, String displayName, boolean gtTool) {
             this.registryId = registryId;
@@ -204,26 +205,23 @@ public final class RealRecipes implements RecipeSource {
         }
 
         private ItemStack findContainer(ItemStack stack) {
+            List<ContainerEntry> entries = containersByDamage.get(Integer.valueOf(stack.getItemDamage()));
+            if (entries == null) {
+                return null;
+            }
             NBTTagCompound tag = stack.stackTagCompound;
-            for (int i = 0; i < containers.size(); i++) {
-                ContainerEntry entry = containers.get(i);
-                if (entry.damage != stack.getItemDamage()) {
-                    continue;
-                }
+            ContainerEntry fallback = null;
+            for (int i = 0; i < entries.size(); i++) {
+                ContainerEntry entry = entries.get(i);
                 if (entry.expectedTag == null) {
-                    continue;
-                }
-                if (entry.expectedTag.equals(tag)) {
+                    if (fallback == null) {
+                        fallback = entry;
+                    }
+                } else if (entry.expectedTag.equals(tag)) {
                     return entry.result;
                 }
             }
-            for (int i = 0; i < containers.size(); i++) {
-                ContainerEntry entry = containers.get(i);
-                if (entry.damage == stack.getItemDamage() && entry.expectedTag == null) {
-                    return entry.result;
-                }
-            }
-            return null;
+            return fallback == null ? null : fallback.result;
         }
 
         private ItemStack wearOnce(ItemStack stack) {
@@ -395,7 +393,14 @@ public final class RealRecipes implements RecipeSource {
             if (resultTag != null) {
                 result.stackTagCompound = resultTag;
             }
-            item.containers.add(new ContainerEntry(def.damage, expected, result));
+            ContainerEntry entry = new ContainerEntry(def.damage, expected, result);
+            item.containers.add(entry);
+            List<ContainerEntry> sameDamage = item.containersByDamage.get(Integer.valueOf(def.damage));
+            if (sameDamage == null) {
+                sameDamage = new ArrayList<ContainerEntry>(2);
+                item.containersByDamage.put(Integer.valueOf(def.damage), sameDamage);
+            }
+            sameDamage.add(entry);
         }
         // Tool items without a row carrying a container still need hasContainerItem for templates.
         for (RealItem item : itemsById.values()) {
@@ -1236,14 +1241,29 @@ public final class RealRecipes implements RecipeSource {
     }
 
     /** Raw material by the English name, because the recording has no ore dictionary. */
-    private static final java.util.regex.Pattern RAW_NAME = java.util.regex.Pattern
-        .compile("(?!(Small|Tiny) Pile).*(Ingot|Dust|Ore|Wood|Sand|Gravel|Cobblestone|Diamond|Emerald|Redstone)");
+    private static boolean rawDisplayName(String name) {
+        if (name == null || name.startsWith("Small Pile") || name.startsWith("Tiny Pile")) {
+            return false;
+        }
+        return name.endsWith("Ingot") || name.endsWith("Dust")
+            || name.endsWith("Ore")
+            || name.endsWith("Wood")
+            || name.endsWith("Sand")
+            || name.endsWith("Gravel")
+            || name.endsWith("Cobblestone")
+            || name.endsWith("Diamond")
+            || name.endsWith("Emerald")
+            || name.endsWith("Redstone");
+    }
 
     /** The table recipes alone, listed like the prepared recipe cache of the mod. */
     private final class Table implements RecipeSource {
 
         private final Map<ItemKey, List<CraftRecipe>> byOutput = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
         private final Map<Item, List<ItemKey>> byItem;
+        private final Map<Item, Map<Integer, List<ItemKey>>> byItemDamage;
+        private final Map<ItemKey, MissingKind> missingCache = new java.util.concurrent.ConcurrentHashMap<ItemKey, MissingKind>();
+        private final Map<Item, Map<Integer, Boolean>> madeElsewhereCache = new HashMap<Item, Map<Integer, Boolean>>();
 
         Table() {
             for (int line = 0; line < recipeLines.length; line++) {
@@ -1259,6 +1279,7 @@ public final class RealRecipes implements RecipeSource {
                 list.add(recipe);
             }
             byItem = RecipeSource.keysByItem(byOutput.keySet());
+            byItemDamage = RecipeSource.keysByItemDamage(byOutput.keySet());
         }
 
         @Override
@@ -1268,27 +1289,78 @@ public final class RealRecipes implements RecipeSource {
 
         @Override
         public MissingKind missingKind(ItemKey key) {
-            MissingKind kind = RecipeSource.super.missingKind(key);
-            if (kind == MissingKind.SYMBOL) {
-                return kind;
+            if (key == null) {
+                return MissingKind.UNKNOWN;
             }
-            if (RAW_NAME.matcher(
-                key.toStack(1)
-                    .getDisplayName())
-                .matches()) {
-                return MissingKind.RAW;
+            MissingKind cached = missingCache.get(key);
+            if (cached != null) {
+                return cached;
+            }
+            MissingKind named = missingKindByName(key);
+            if (named == MissingKind.SYMBOL) {
+                missingCache.put(key, named);
+                return named;
+            }
+            if (named != MissingKind.RAW) {
+                Item item = key.getItem();
+                String displayName;
+                if (item instanceof RealItem) {
+                    RealItem realItem = (RealItem) item;
+                    String namedDamage = realItem.displayNames.get(Integer.valueOf(key.getDamage()));
+                    displayName = namedDamage != null && !namedDamage.isEmpty() ? namedDamage : realItem.displayName;
+                } else {
+                    displayName = key.toStack(1)
+                        .getDisplayName();
+                }
+                if (rawDisplayName(displayName)) {
+                    missingCache.put(key, MissingKind.RAW);
+                    return MissingKind.RAW;
+                }
             }
             // Like the game, which looks through the lists of the machines this network does not have.
-            for (ItemKey same : keysByItem.get(key.getItem())) {
-                if (same.getDamage() == key.getDamage()) {
-                    for (int number : numbersByKey.get(same)) {
+            if (madeElsewhere(key)) {
+                missingCache.put(key, MissingKind.MADE_ELSEWHERE);
+                return MissingKind.MADE_ELSEWHERE;
+            }
+            MissingKind kind = named == null ? MissingKind.UNKNOWN : named;
+            MissingKind previous = missingCache.putIfAbsent(key, kind);
+            return previous == null ? kind : previous;
+        }
+
+        private boolean madeElsewhere(ItemKey key) {
+            Item item = key.getItem();
+            Map<Integer, Boolean> byDamage = madeElsewhereCache.get(item);
+            if (byDamage == null) {
+                byDamage = new HashMap<Integer, Boolean>(4);
+                madeElsewhereCache.put(item, byDamage);
+            }
+            Integer damage = Integer.valueOf(key.getDamage());
+            Boolean cached = byDamage.get(damage);
+            if (cached != null) {
+                return cached.booleanValue();
+            }
+            boolean found = false;
+            Map<Integer, List<ItemKey>> allDamage = keysByItemDamage.get(item);
+            List<ItemKey> sameDamage = allDamage == null ? null : allDamage.get(damage);
+            if (sameDamage != null) {
+                for (ItemKey same : sameDamage) {
+                    int[] numbers = numbersByKey.get(same);
+                    if (numbers == null) {
+                        continue;
+                    }
+                    for (int number : numbers) {
                         if (outputOffsets[number] < outputOffsets[number + 1]) {
-                            return MissingKind.MADE_ELSEWHERE;
+                            found = true;
+                            break;
                         }
+                    }
+                    if (found) {
+                        break;
                     }
                 }
             }
-            return kind;
+            byDamage.put(damage, Boolean.valueOf(found));
+            return found;
         }
 
         @Override
@@ -1300,7 +1372,13 @@ public final class RealRecipes implements RecipeSource {
         @Override
         public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
             List<CraftRecipe> result = new ArrayList<CraftRecipe>();
-            List<ItemKey> keys = byItem.get(pattern.getItem());
+            List<ItemKey> keys;
+            if (pattern.getItemDamage() == net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE) {
+                keys = byItem.get(pattern.getItem());
+            } else {
+                Map<Integer, List<ItemKey>> byDamage = byItemDamage.get(pattern.getItem());
+                keys = byDamage == null ? null : byDamage.get(Integer.valueOf(pattern.getItemDamage()));
+            }
             if (keys != null) {
                 for (ItemKey key : keys) {
                     if (RecipeSource.patternMatches(pattern, key)) {

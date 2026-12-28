@@ -180,8 +180,8 @@ final class ToolLogic {
         if (!isValid(stack) || isFilledFluidContainer(stack) || stack.getItem() instanceof IFluidContainerItem) {
             return false;
         }
-        ItemStack original = copySingle(stack);
-        ItemStack probe = copySingle(original);
+        // The callback works on a copy, so the caller's stack stays untouched.
+        ItemStack probe = copySingle(stack);
         Item item = probe.getItem();
         if (!item.hasContainerItem(probe)) {
             return false;
@@ -190,16 +190,7 @@ final class ToolLogic {
         if (!isValid(result)) {
             return true;
         }
-        if (result.getItem() != item) {
-            return false;
-        }
-        // Compare against a snapshot: a container item may mutate the stack it receives.
-        if (sameStack(original, result)) {
-            // A container that returns itself is a kept, reusable tool (electric tools,
-            // catalysts). Fluid containers were excluded above.
-            return true;
-        }
-        return true;
+        return result.getItem() == item;
     }
 
     /**
@@ -225,31 +216,32 @@ final class ToolLogic {
             || template.getItem() instanceof IFluidContainerItem) {
             return null;
         }
-        ItemStack original = copySingle(template);
-        ItemStack probe = copySingle(original);
+        // The callback works on a copy, so the recipe template stays untouched.
+        ItemStack probe = copySingle(template);
         Item item = probe.getItem();
         if (!item.hasContainerItem(probe)) {
             return null;
         }
         ItemStack result = item.getContainerItem(probe);
+        int damage = template.getItemDamage();
         if (!isValid(result)) {
             if (!trusted) {
                 return null;
             }
-            return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.ONE_USE, original);
+            return new ToolKind(item, damage, ToolKind.WearMode.ONE_USE, template);
         }
         if (result.getItem() != item) {
             return null;
         }
-        if (sameStack(original, result)) {
+        if (sameStack(template, result)) {
             // Reusable kept tool: its container call reports no wear (for example an electric
             // tool whose charge is not part of the crafting callback).
-            return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.REUSABLE, original);
+            return new ToolKind(item, damage, ToolKind.WearMode.REUSABLE, template);
         }
-        if (result.getItemDamage() != original.getItemDamage()) {
-            return new ToolKind(item, -1, ToolKind.WearMode.DAMAGE_WEAR, original);
+        if (result.getItemDamage() != damage) {
+            return new ToolKind(item, -1, ToolKind.WearMode.DAMAGE_WEAR, template);
         }
-        return new ToolKind(item, original.getItemDamage(), ToolKind.WearMode.NBT_WEAR, original);
+        return new ToolKind(item, damage, ToolKind.WearMode.NBT_WEAR, template);
     }
 
     static boolean compatible(ToolKind kind, ItemStack stack) {

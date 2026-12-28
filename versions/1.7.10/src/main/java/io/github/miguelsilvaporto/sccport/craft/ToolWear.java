@@ -48,6 +48,10 @@ final class ToolWear {
     }
 
     long remainingUses(ItemStack stack, ToolKind kind) {
+        return remainingUses(stack, kind, null);
+    }
+
+    long remainingUses(ItemStack stack, ToolKind kind, ItemKey knownKey) {
         if (kind == null || !ToolLogic.isValid(stack)) {
             return UNKNOWN;
         }
@@ -57,10 +61,10 @@ final class ToolWear {
         if (kind.getMode() == ToolKind.WearMode.ONE_USE) {
             return 1L;
         }
-        Key key = new Key(kind, ItemKey.of(stack));
+        Key key = new Key(kind, knownKey != null ? knownKey : ItemKey.of(stack));
         Long uses = KNOWN.get(key);
         if (uses == null) {
-            uses = Long.valueOf(track(stack, kind).remaining());
+            uses = Long.valueOf(track(stack, kind, key).remaining());
             KNOWN.put(key, uses);
         }
         return uses.longValue();
@@ -79,7 +83,7 @@ final class ToolWear {
         if (kind.getMode() == ToolKind.WearMode.ONE_USE) {
             return new Advance(null, 1L, true, false);
         }
-        Track track = track(stack, kind);
+        Track track = track(stack, kind, new Key(kind, ItemKey.of(stack)));
         long remaining = track.remaining();
         if (remaining == UNKNOWN) {
             return new Advance(null, 0L, false, true);
@@ -90,8 +94,7 @@ final class ToolWear {
         return new Advance(null, remaining, true, false);
     }
 
-    private Track track(ItemStack stack, ToolKind kind) {
-        Key key = new Key(kind, ItemKey.of(stack));
+    private Track track(ItemStack stack, ToolKind kind, Key key) {
         Track track = tracks.get(key);
         if (track == null) {
             track = new Track(ToolLogic.copySingle(stack), kind);

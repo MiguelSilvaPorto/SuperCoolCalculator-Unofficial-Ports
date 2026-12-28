@@ -1,7 +1,6 @@
 package io.github.miguelsilvaporto.sccport.craft;
 
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -19,9 +18,16 @@ public final class CraftStep {
         Map<ToolKind, Long> toolUses) {
         this.recipe = recipe;
         this.times = times;
-        this.itemsUsed = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(itemsUsed));
-        this.fluidUsed = Collections.unmodifiableMap(new LinkedHashMap<FluidKey, Long>(fluidUsed));
-        this.toolUses = Collections.unmodifiableMap(new LinkedHashMap<ToolKind, Long>(toolUses));
+        this.itemsUsed = copy(itemsUsed);
+        this.fluidUsed = copy(fluidUsed);
+        this.toolUses = copy(toolUses);
+    }
+
+    private static <K, V> Map<K, V> copy(Map<K, V> source) {
+        if (source == null || source.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return Collections.unmodifiableMap(new SmallMap<K, V>(source));
     }
 
     public CraftRecipe getRecipe() {

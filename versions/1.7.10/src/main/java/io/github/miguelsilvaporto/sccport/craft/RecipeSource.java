@@ -41,7 +41,7 @@ public interface RecipeSource {
             return false;
         }
         NBTTagCompound tag = pattern.stackTagCompound;
-        return tag == null || tag.equals(key.getTag());
+        return tag == null || key.sameTag(tag);
     }
 
     /** Groups output keys by item, so that a tool pattern does not look at every output. */
@@ -52,6 +52,26 @@ public interface RecipeSource {
             if (list == null) {
                 list = new ArrayList<ItemKey>(2);
                 result.put(key.getItem(), list);
+            }
+            list.add(key);
+        }
+        return result;
+    }
+
+    /** Groups output keys by item and damage, so matching one damage never scans the whole meta item. */
+    static Map<Item, Map<Integer, List<ItemKey>>> keysByItemDamage(Collection<ItemKey> outputs) {
+        Map<Item, Map<Integer, List<ItemKey>>> result = new IdentityHashMap<Item, Map<Integer, List<ItemKey>>>();
+        for (ItemKey key : outputs) {
+            Map<Integer, List<ItemKey>> byDamage = result.get(key.getItem());
+            if (byDamage == null) {
+                byDamage = new java.util.HashMap<Integer, List<ItemKey>>(4);
+                result.put(key.getItem(), byDamage);
+            }
+            Integer damage = Integer.valueOf(key.getDamage());
+            List<ItemKey> list = byDamage.get(damage);
+            if (list == null) {
+                list = new ArrayList<ItemKey>(2);
+                byDamage.put(damage, list);
             }
             list.add(key);
         }
@@ -71,9 +91,14 @@ public interface RecipeSource {
         return key == null ? Collections.<CraftRecipe>emptyList() : recipesFor(key);
     }
 
+    /** The kind known from the item's names alone; see {@link MissingKind}. */
+    default MissingKind missingKindByName(ItemKey key) {
+        return MissingKind.byName(key);
+    }
+
     /** What it means for the player when a plan lacks this item. */
     default MissingKind missingKind(ItemKey key) {
-        MissingKind named = MissingKind.byName(key);
+        MissingKind named = missingKindByName(key);
         if (named != null) {
             return named;
         }

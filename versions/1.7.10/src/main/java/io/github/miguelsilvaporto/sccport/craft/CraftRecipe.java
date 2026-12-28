@@ -21,6 +21,7 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 public final class CraftRecipe {
 
     private final ItemStack output;
+    private final ItemKey outputKey;
     private final List<Ingredient> ingredients;
     private final List<Ingredient> tools;
     private final List<ItemStack> leftovers;
@@ -305,6 +306,7 @@ public final class CraftRecipe {
             }
         }
         this.output = output == null ? null : output.copy();
+        this.outputKey = this.output == null ? null : ItemKey.of(this.output);
         this.ingredients = Collections.unmodifiableList(ingredientCopies);
         this.tools = Collections.unmodifiableList(toolCopies);
         this.fluidInputs = Collections.unmodifiableMap(fluidCopy);
@@ -684,8 +686,13 @@ public final class CraftRecipe {
         return output == null ? null : output.copy();
     }
 
+    /** Read-only view of the stored output stack for checks inside the planning package. */
+    ItemStack outputView() {
+        return output;
+    }
+
     public ItemKey getOutputKey() {
-        return output == null ? null : ItemKey.of(output);
+        return outputKey;
     }
 
     public int getOutputCount() {
@@ -719,6 +726,26 @@ public final class CraftRecipe {
     /** Fluid ingredients consumed per run (empty for table recipes). */
     public Map<FluidKey, Long> getFluidInputs() {
         return fluidInputs;
+    }
+
+    public boolean hasFluidInputs() {
+        return !fluidInputs.isEmpty();
+    }
+
+    public boolean hasFluidOutputs() {
+        return !fluidOutputs.isEmpty();
+    }
+
+    public boolean hasTools() {
+        return !tools.isEmpty();
+    }
+
+    public boolean hasChanceOutputs() {
+        return !extraOutputs.isEmpty();
+    }
+
+    public boolean hasChanceFluidOutputs() {
+        return !fluidOutputChances.isEmpty();
     }
 
     /** Guaranteed fluid outputs produced per run (empty for table recipes). */
