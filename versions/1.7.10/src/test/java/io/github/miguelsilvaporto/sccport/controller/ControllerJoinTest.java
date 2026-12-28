@@ -427,10 +427,7 @@ class ControllerJoinTest {
                 .plan(sites, ControllerTier.RED_DWARF, UpgradeSelection.defaults(), storage, crafting, stones);
             assertEquals(5, plan.totalBlocks());
             assertEquals(5, plan.selectedBlocks());
-            assertEquals(
-                4,
-                plan.chosenBlocks(),
-                "only four blocks are covered by stones plus craftable stones");
+            assertEquals(4, plan.chosenBlocks(), "only four blocks are covered by stones plus craftable stones");
             UpgradePlan.StepRow row = plan.row(ControllerTier.BASIC);
             assertNotNull(row);
             assertEquals(5L, row.needed());
@@ -550,8 +547,7 @@ class ControllerJoinTest {
             assertEquals(0L, store.count(material));
             boolean plannedOnWorker = false;
             for (Thread thread : source.recipeThreads) {
-                if (OrderWorker.SERVER_SIDE.equals(
-                    thread.getName())) {
+                if (OrderWorker.SERVER_SIDE.equals(thread.getName())) {
                     plannedOnWorker = true;
                 }
             }
@@ -572,8 +568,8 @@ class ControllerJoinTest {
         OrderWorker worker = new OrderWorker("join-test-duplicate", 1);
         try {
             CountDownLatch release = blockWorker(worker);
-            Autocrafting crafting = ControllerJoin.autocrafting(store, source, FluidStore.empty(), new Sink(), null,
-                worker);
+            Autocrafting crafting = ControllerJoin
+                .autocrafting(store, source, FluidStore.empty(), new Sink(), null, worker);
             assertTrue(crafting.order(stone, 2L));
             assertFalse(crafting.order(stone, 2L), "a second order while the first is in flight must be refused");
             assertEquals(Autocrafting.OrderState.QUEUED, crafting.state(stone));
@@ -598,8 +594,8 @@ class ControllerJoinTest {
         OrderWorker worker = new OrderWorker("join-test-stale", 1);
         try {
             CountDownLatch release = blockWorker(worker);
-            Autocrafting crafting = ControllerJoin.autocrafting(store, source, FluidStore.empty(), new Sink(), null,
-                worker);
+            Autocrafting crafting = ControllerJoin
+                .autocrafting(store, source, FluidStore.empty(), new Sink(), null, worker);
             assertTrue(crafting.order(stone, 2L));
             // Another stone arrives before the worker answer is drained: the old shortfall is stale.
             store.put(stone, 1L);
@@ -645,8 +641,8 @@ class ControllerJoinTest {
                 .reject(stone)
                 .rejectOnce(material);
             Sink retrySink = new Sink();
-            Autocrafting retry = ControllerJoin.autocrafting(retryStore, source, FluidStore.empty(), retrySink, null,
-                worker);
+            Autocrafting retry = ControllerJoin
+                .autocrafting(retryStore, source, FluidStore.empty(), retrySink, null, worker);
             assertTrue(retry.order(stone, 1L));
             settle(retry, worker, stone);
             assertEquals(Autocrafting.OrderState.FAILED, retry.state(stone));
@@ -659,8 +655,8 @@ class ControllerJoinTest {
                 .reject(stone)
                 .reject(material);
             Sink dropSink = new Sink();
-            Autocrafting drop = ControllerJoin.autocrafting(dropStore, source, FluidStore.empty(), dropSink, null,
-                worker);
+            Autocrafting drop = ControllerJoin
+                .autocrafting(dropStore, source, FluidStore.empty(), dropSink, null, worker);
             assertTrue(drop.order(stone, 1L));
             settle(drop, worker, stone);
             assertEquals(Autocrafting.OrderState.FAILED, drop.state(stone));
@@ -675,8 +671,8 @@ class ControllerJoinTest {
             // No recipe: no order starts and state stays NONE.
             Source noRecipe = new Source();
             Store empty = new Store();
-            Autocrafting none = ControllerJoin.autocrafting(empty, noRecipe, FluidStore.empty(), new Sink(), null,
-                worker);
+            Autocrafting none = ControllerJoin
+                .autocrafting(empty, noRecipe, FluidStore.empty(), new Sink(), null, worker);
             assertFalse(none.order(stone, 1L));
             assertEquals(Autocrafting.OrderState.NONE, none.state(stone));
             assertEquals(0, empty.extractCalls);

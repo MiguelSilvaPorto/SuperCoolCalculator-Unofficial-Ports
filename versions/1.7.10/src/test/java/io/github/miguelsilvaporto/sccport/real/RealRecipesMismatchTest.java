@@ -96,14 +96,16 @@ class RealRecipesMismatchTest {
         assertTrue(result.possible, describe(real, plan));
         assertTrue(
             plan.getMaterialCost() <= result.materialCost + 1.0e-6D,
-            "plan takes " + plan.getMaterialCost() + " instead of " + result.materialCost + ": " + describe(real, plan));
+            "plan takes " + plan
+                .getMaterialCost() + " instead of " + result.materialCost + ": " + describe(real, plan));
     }
 
     private static String describe(RealRecipes real, CraftPlan plan) {
         StringBuilder builder = new StringBuilder();
-        builder.append(plan.getTargetKey()
-            .toStack(1)
-            .getDisplayName())
+        builder.append(
+            plan.getTargetKey()
+                .toStack(1)
+                .getDisplayName())
             .append(" possible=")
             .append(plan.isPossible())
             .append(" material=")
@@ -122,8 +124,9 @@ class RealRecipesMismatchTest {
                         .toStack(1)
                         .getDisplayName())
                 .append('@')
-                .append(step.getRecipe()
-                    .getMachineType());
+                .append(
+                    step.getRecipe()
+                        .getMachineType());
         }
         return builder.toString();
     }
