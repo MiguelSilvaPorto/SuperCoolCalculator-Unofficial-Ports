@@ -35,16 +35,31 @@ public final class OrderPlanning {
 
     private OrderPlanning() {}
 
-    /** Copy of the live stock with the ordered target key removed. */
+    /** The stock to plan with: the live map itself when clean and without the target, otherwise a copy without it. */
     public static Map<ItemKey, Long> planningStock(Map<ItemKey, Long> liveStock, ItemKey target) {
-        Map<ItemKey, Long> planning = new LinkedHashMap<ItemKey, Long>();
-        if (liveStock != null) {
+        if (liveStock == null) {
+            return Collections.emptyMap();
+        }
+        boolean clean = target == null || !liveStock.containsKey(target);
+        if (clean) {
             for (Map.Entry<ItemKey, Long> entry : liveStock.entrySet()) {
                 ItemKey key = entry.getKey();
                 Long value = entry.getValue();
-                if (key != null && value != null && value.longValue() > 0L) {
-                    planning.put(key, Long.valueOf(value.longValue()));
+                if (key == null || value == null || value.longValue() <= 0L) {
+                    clean = false;
+                    break;
                 }
+            }
+        }
+        if (clean) {
+            return liveStock;
+        }
+        Map<ItemKey, Long> planning = new LinkedHashMap<ItemKey, Long>();
+        for (Map.Entry<ItemKey, Long> entry : liveStock.entrySet()) {
+            ItemKey key = entry.getKey();
+            Long value = entry.getValue();
+            if (key != null && value != null && value.longValue() > 0L) {
+                planning.put(key, Long.valueOf(value.longValue()));
             }
         }
         if (target != null) {

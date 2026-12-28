@@ -35,6 +35,7 @@ public final class MachineRecipeIndex implements RecipeSource {
     private final Map<FluidKey, List<MachineRecipe>> modelsByFluid;
     private final Set<ItemKey> outputKeys;
     private final Map<Item, List<ItemKey>> keysByItem;
+    private final Map<Item, Map<Integer, List<ItemKey>>> keysByItemDamage;
     private final int itemTargetCount;
     private final ConcurrentHashMap<ItemKey, List<CraftRecipe>> materialized = new ConcurrentHashMap<ItemKey, List<CraftRecipe>>();
     private final ConcurrentHashMap<FluidKey, List<CraftRecipe>> fluidMaterialized = new ConcurrentHashMap<FluidKey, List<CraftRecipe>>();
@@ -57,6 +58,7 @@ public final class MachineRecipeIndex implements RecipeSource {
         keys.addAll(this.modelsByOutput.keySet());
         this.outputKeys = Collections.unmodifiableSet(keys);
         this.keysByItem = RecipeSource.keysByItem(keys);
+        this.keysByItemDamage = RecipeSource.keysByItemDamage(keys);
     }
 
     public static MachineRecipeIndex of(List<TaughtRecipe> recipes) {
@@ -349,7 +351,13 @@ public final class MachineRecipeIndex implements RecipeSource {
             return Collections.emptyList();
         }
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
-        List<ItemKey> keys = keysByItem.get(pattern.getItem());
+        List<ItemKey> keys;
+        if (pattern.getItemDamage() == net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE) {
+            keys = keysByItem.get(pattern.getItem());
+        } else {
+            Map<Integer, List<ItemKey>> byDamage = keysByItemDamage.get(pattern.getItem());
+            keys = byDamage == null ? null : byDamage.get(Integer.valueOf(pattern.getItemDamage()));
+        }
         if (keys != null) {
             for (ItemKey key : keys) {
                 if (RecipeSource.patternMatches(pattern, key)) {

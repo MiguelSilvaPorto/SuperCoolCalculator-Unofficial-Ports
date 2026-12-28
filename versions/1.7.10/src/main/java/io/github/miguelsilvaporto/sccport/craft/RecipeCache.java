@@ -41,6 +41,8 @@ public final class RecipeCache implements RecipeSource {
     private final Throwable firstFailure;
     private final String report;
     private final Map<Item, List<ItemKey>> keysByItem;
+    private final Map<Item, Map<Integer, List<ItemKey>>> keysByItemDamage;
+    private final java.util.concurrent.ConcurrentHashMap<ItemKey, MissingKind> missingKinds = new java.util.concurrent.ConcurrentHashMap<ItemKey, MissingKind>();
     private volatile AvailabilityIndex availabilityIndex;
 
     private RecipeCache(Map<ItemKey, List<CraftRecipe>> index, RecipeAnalysis analysis, byte[] fingerprint,
@@ -48,6 +50,7 @@ public final class RecipeCache implements RecipeSource {
         Map<String, Integer> unknownKinds, Throwable firstFailure, String report) {
         this.index = index;
         this.keysByItem = RecipeSource.keysByItem(index.keySet());
+        this.keysByItemDamage = RecipeSource.keysByItemDamage(index.keySet());
         this.analysis = analysis;
         this.fingerprint = fingerprint == null ? null : fingerprint.clone();
         this.recipeCount = recipeCount;
@@ -513,7 +516,13 @@ public final class RecipeCache implements RecipeSource {
             return Collections.emptyList();
         }
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
-        List<ItemKey> keys = keysByItem.get(pattern.getItem());
+        List<ItemKey> keys;
+        if (pattern.getItemDamage() == net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE) {
+            keys = keysByItem.get(pattern.getItem());
+        } else {
+            Map<Integer, List<ItemKey>> byDamage = keysByItemDamage.get(pattern.getItem());
+            keys = byDamage == null ? null : byDamage.get(Integer.valueOf(pattern.getItemDamage()));
+        }
         if (keys != null) {
             for (ItemKey key : keys) {
                 if (RecipeSource.patternMatches(pattern, key)) {
@@ -522,6 +531,20 @@ public final class RecipeCache implements RecipeSource {
             }
         }
         return result;
+    }
+
+    @Override
+    public MissingKind missingKind(ItemKey key) {
+        if (key == null) {
+            return MissingKind.UNKNOWN;
+        }
+        MissingKind cached = missingKinds.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        MissingKind computed = RecipeSource.super.missingKind(key);
+        MissingKind previous = missingKinds.putIfAbsent(key, computed);
+        return previous == null ? computed : previous;
     }
 
     /** All item keys produced by at least one usable recipe. The view is immutable. */

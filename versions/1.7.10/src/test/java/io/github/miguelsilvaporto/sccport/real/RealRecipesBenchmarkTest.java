@@ -115,6 +115,7 @@ class RealRecipesBenchmarkTest {
         long[] sorted = times.clone();
         Arrays.sort(sorted);
         double median = sorted[sorted.length / 2] / 1e6D;
+        double p95 = sorted[Math.min(sorted.length - 1, sorted.length * 95 / 100)] / 1e6D;
         double worst = sorted[sorted.length - 1] / 1e6D;
         String summary = "REAL BENCH seed=" + seed
             + " targets="
@@ -133,12 +134,7 @@ class RealRecipesBenchmarkTest {
             + cheaper
             + " referenceGaveUp="
             + undecided
-            + String.format(
-                Locale.ROOT,
-                " medianMs=%.2f p95Ms=%.2f worstMs=%.2f",
-                median,
-                sorted[sorted.length * 95 / 100] / 1e6D,
-                worst);
+            + String.format(Locale.ROOT, " medianMs=%.2f p95Ms=%.2f worstMs=%.2f", median, p95, worst);
         System.out.println(summary);
         for (String sample : samples) {
             System.out.println("  MISMATCH " + sample);
@@ -146,8 +142,11 @@ class RealRecipesBenchmarkTest {
         assertTrue(targets.size() >= 300 || count < 300, summary);
         assertEquals(0, wrong, summary + " " + samples);
         assertTrue(limits * 100 < targets.size(), summary + " " + samples);
-        // The time goal (median < 20 ms, worst < 500 ms) is reported in the summary line
-        // measured on this machine; correctness and the limit rate are the hard assertions.
+        if (booleanSetting("scc.real.benchmark.timing", "SCC_REAL_BENCH_TIMING", false)) {
+            assertTrue(median < 20.0D, "median below 20 ms: " + summary);
+            assertTrue(p95 < 200.0D, "p95 below 200 ms: " + summary);
+            assertTrue(worst < 500.0D, "worst below 500 ms: " + summary);
+        }
     }
 
     private static RealReferenceSolver solver(RealRecipes real, String net, ItemKey without) {
@@ -186,6 +185,19 @@ class RealRecipesBenchmarkTest {
             return fallback;
         }
         return Integer.parseInt(value.trim());
+    }
+
+    private static boolean booleanSetting(String property, String env, boolean fallback) {
+        String value = System.getProperty(property);
+        if (value == null || value.trim()
+            .isEmpty()) {
+            value = System.getenv(env);
+        }
+        if (value == null || value.trim()
+            .isEmpty()) {
+            return fallback;
+        }
+        return Boolean.parseBoolean(value.trim());
     }
 
     private static long longSetting(String property, String env, long fallback) {

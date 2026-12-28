@@ -81,10 +81,15 @@ public final class RecipeGraph {
     private final int[] seedSlot;
     private final ItemKey[] seedKey;
     private final long[] seedCount;
+    private final Map<ItemKey, int[]> seedRecipes;
     /** Work of the planner that depends only on the recipes and is kept between plans. */
     private final Map<Object, Object> shared = new ConcurrentHashMap<Object, Object>();
     /** Weight of one missing piece of every node, worked out when a plan first lacks something. */
     private float[] missingWeights;
+    private final List<ItemStack> toolPlaceholders = new ArrayList<ItemStack>();
+    private boolean toolPrewarmed;
+    /** What the player is told when an item is missing; the same answer for every plan of this graph. */
+    private final Map<ItemKey, MissingKind> missingKinds = new ConcurrentHashMap<ItemKey, MissingKind>();
     private final LinkedHashMap<Question, Answer> answers = new LinkedHashMap<Question, Answer>(16, 0.75F, true) {
 
         private static final long serialVersionUID = 1L;
@@ -270,6 +275,27 @@ public final class RecipeGraph {
         this.seedKey = seedKeys.toArray(new ItemKey[0]);
         this.recipeEu = longs(eu);
         this.seedCount = longs(seedCounts);
+        Map<ItemKey, Ints> seedIndex = new HashMap<ItemKey, Ints>();
+        for (int r = 0; r < recipeCount; r++) {
+            ItemKey key = seedKey[r];
+            if (key == null) {
+                continue;
+            }
+            Ints recipes = seedIndex.get(key);
+            if (recipes == null) {
+                recipes = new Ints();
+                seedIndex.put(key, recipes);
+            }
+            recipes.add(r);
+        }
+        Map<ItemKey, int[]> frozenSeeds = new HashMap<ItemKey, int[]>(seedIndex.size() * 4 / 3 + 1);
+        for (Map.Entry<ItemKey, Ints> entry : seedIndex.entrySet()) {
+            frozenSeeds.put(
+                entry.getKey(),
+                entry.getValue()
+                    .toArray());
+        }
+        this.seedRecipes = frozenSeeds;
         this.useOutput = new int[recipeCount];
         this.toolLife = new float[recipeCount];
         ToolWear wear = new ToolWear();
@@ -425,6 +451,9 @@ public final class RecipeGraph {
             result.add(1);
             result.add(whole);
             ToolKind kind = ToolLogic.describe(template);
+            if (kind == null) {
+                toolPlaceholders.add(template);
+            }
             if (kind != null && kind.getMode() == ToolKind.WearMode.DAMAGE_WEAR) {
                 wearsInDamage.add(ItemKey.of(template));
                 result.add(node(useNodes, template.getItem(), OreDictionary.WILDCARD_VALUE));
@@ -447,7 +476,7 @@ public final class RecipeGraph {
     /** Node of exactly this item; its item and damage get a node too. */
     private int node(ItemKey key) {
         int plain = node(nodes, key.getItem(), key.getDamage());
-        if (key.getTag() == null) {
+        if (!key.hasTag()) {
             return plain;
         }
         Integer found = taggedNodes.get(key);
@@ -496,10 +525,22 @@ public final class RecipeGraph {
 
     /** Node of exactly this item, or -1 when no recipe has to do with it. */
     private int find(ItemKey key) {
-        if (key.getTag() == null) {
+        if (!key.hasTag()) {
             return find(nodes, key.getItem(), key.getDamage());
         }
         Integer tagged = taggedNodes.get(key);
+        return tagged == null ? -1 : tagged.intValue();
+    }
+
+    /** Node of exactly this stack, or -1; looks the NBT up without copying it. */
+    private int find(ItemStack template) {
+        if (template == null || template.getItem() == null) {
+            return -1;
+        }
+        if (template.stackTagCompound == null) {
+            return find(nodes, template.getItem(), template.getItemDamage());
+        }
+        Integer tagged = taggedNodes.get(ItemKey.lookup(template));
         return tagged == null ? -1 : tagged.intValue();
     }
 
@@ -512,6 +553,13 @@ public final class RecipeGraph {
     /** What the stock, the fluids, the held tools and the machines of the environment can lead to. */
     Answer reachable(Map<ItemKey, Long> stock, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         FluidStore fluids, PlanEnvironment environment, Set<String> freeCircuitTypes, BooleanSupplier cancelled) {
+        return reachable(stock, null, seedStock, machineTools, fluids, environment, freeCircuitTypes, cancelled);
+    }
+
+    /** Same question with the stock keys already listed, so a snapshot is not iterated again. */
+    Answer reachable(Map<ItemKey, Long> stock, Iterable<ItemKey> stockKeys, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, FluidStore fluids, PlanEnvironment environment, Set<String> freeCircuitTypes,
+        BooleanSupplier cancelled) {
         Question question = new Question();
         PlanEnvironment env = environment == null ? PlanEnvironment.DEFAULT : environment;
         question.voltage = new long[machineIds.size()];
@@ -524,15 +572,27 @@ public final class RecipeGraph {
         }
         float[] start = new float[nodeCount];
         if (stock != null) {
-            for (Map.Entry<ItemKey, Long> entry : stock.entrySet()) {
-                if (entry.getKey() != null && entry.getValue() != null
-                    && entry.getValue()
-                        .longValue() > 0L) {
-                    addStart(
-                        start,
-                        entry.getKey(),
-                        1.0F / entry.getValue()
-                            .floatValue());
+            if (stockKeys != null) {
+                for (ItemKey key : stockKeys) {
+                    if (key == null) {
+                        continue;
+                    }
+                    Long value = stock.get(key);
+                    if (value != null && value.longValue() > 0L) {
+                        addStart(start, key, 1.0F / value.floatValue());
+                    }
+                }
+            } else {
+                for (Map.Entry<ItemKey, Long> entry : stock.entrySet()) {
+                    if (entry.getKey() != null && entry.getValue() != null
+                        && entry.getValue()
+                            .longValue() > 0L) {
+                        addStart(
+                            start,
+                            entry.getKey(),
+                            1.0F / entry.getValue()
+                                .floatValue());
+                    }
                 }
             }
         }
@@ -553,13 +613,25 @@ public final class RecipeGraph {
         question.start = start;
         Ints seeded = new Ints();
         if (seedStock != null && !seedStock.isEmpty()) {
-            for (int r = 0; r < recipeCount; r++) {
-                if (seedKey[r] != null) {
-                    Long held = seedStock.get(seedKey[r]);
-                    if (held != null && held.longValue() >= seedCount[r]) {
+            for (Map.Entry<ItemKey, Long> entry : seedStock.entrySet()) {
+                Long heldValue = entry.getValue();
+                if (entry.getKey() == null || heldValue == null) {
+                    continue;
+                }
+                int[] recipes = seedRecipes.get(entry.getKey());
+                if (recipes == null) {
+                    continue;
+                }
+                long held = heldValue.longValue();
+                for (int i = 0; i < recipes.length; i++) {
+                    int r = recipes[i];
+                    if (held >= seedCount[r]) {
                         seeded.add(r);
                     }
                 }
+            }
+            if (seeded.size > 1) {
+                Arrays.sort(seeded.values, 0, seeded.size);
             }
         }
         question.seeded = seeded.toArray();
@@ -578,7 +650,7 @@ public final class RecipeGraph {
 
     private void addStart(float[] start, ItemKey key, float weight) {
         int node = find(key);
-        if (key.getTag() == null || !ToolLogic.precious(null, key.getTag())) {
+        if (!key.hasTag() || !ToolLogic.precious(null, key.getTag())) {
             // What no recipe names exactly can still pay a slot that asks for less.
             if (node < 0) {
                 node = find(key.getItem(), key.getDamage());
@@ -602,6 +674,41 @@ public final class RecipeGraph {
         }
     }
 
+    /** Builds the missing-item weights once, while the recipe index is prepared. */
+    void prepareMissing(RecipeSource source) {
+        missingWeights(source);
+    }
+
+    /** Tool placeholders whose concrete tool groups may be prepared with the recipe index. */
+    List<ItemStack> toolPlaceholders() {
+        return toolPlaceholders;
+    }
+
+    boolean needsToolPrewarm() {
+        return !toolPrewarmed;
+    }
+
+    void markToolPrewarmed() {
+        toolPrewarmed = true;
+    }
+
+    /** What the player is told when this item is missing; cached per graph. */
+    MissingKind missingKind(RecipeSource source, ItemKey key) {
+        if (key == null || key.getItem() == null) {
+            return MissingKind.UNKNOWN;
+        }
+        MissingKind known = missingKinds.get(key);
+        if (known != null) {
+            return known;
+        }
+        MissingKind kind = source == null ? MissingKind.UNKNOWN : source.missingKind(key);
+        if (kind == null) {
+            kind = MissingKind.UNKNOWN;
+        }
+        MissingKind previous = missingKinds.putIfAbsent(key, kind);
+        return previous == null ? kind : previous;
+    }
+
     private synchronized float[] missingWeights(RecipeSource source) {
         if (missingWeights == null) {
             float[] weights = new float[nodeCount];
@@ -614,7 +721,8 @@ public final class RecipeGraph {
                     ItemKey key = ItemKey
                         .of(new ItemStack(item.getKey(), 1, damage == OreDictionary.WILDCARD_VALUE ? 0 : damage));
                     weights[entry.getValue()
-                        .intValue()] = (float) (key == null ? MissingKind.UNKNOWN : source.missingKind(key)).weight;
+                        .intValue()] = (float) (key == null ? MissingKind.UNKNOWN.weight
+                            : missingKind(source, key).weight);
                 }
             }
             for (Map.Entry<ItemKey, Integer> tagged : taggedNodes.entrySet()) {
@@ -662,7 +770,7 @@ public final class RecipeGraph {
         byte[] visits = new byte[nodeCount];
         boolean[] made = new boolean[nodeCount];
         double run = missing == null ? 0.0D : RUN_WEIGHT;
-        Heap heap = new Heap();
+        Heap heap = new Heap(nodeCount);
         for (int r : question.seeded) {
             paid[seedSlot[r]] = 0.0D;
             left[r]--;
@@ -765,6 +873,7 @@ public final class RecipeGraph {
 
         private final Question question;
         private final float[] costs;
+        private final Map<Object, Object> shared = new ConcurrentHashMap<Object, Object>();
         private float[] gaps;
 
         Answer(Question question, float[] costs) {
@@ -772,11 +881,25 @@ public final class RecipeGraph {
             this.costs = costs;
         }
 
+        /** Work of the planner that depends on this stock, environment and the recipes only. */
+        Map<Object, Object> shared() {
+            return shared;
+        }
+
         /** Least part of the stock that one piece takes, or infinite; see {@link #cheapest}. */
         double cost(ItemStack template) {
-            int node = find(ItemKey.of(template));
-            if (wearsInDamage.contains(ItemKey.of(template))) {
+            int node = find(template);
+            if (wearsInDamage.contains(ItemKey.lookup(template))) {
                 node = find(template.getItem(), OreDictionary.WILDCARD_VALUE);
+            }
+            return node < 0 ? Double.POSITIVE_INFINITY : costs[node];
+        }
+
+        /** Least part of the stock that one piece takes, without copying the template's NBT. */
+        double cost(ItemKey key) {
+            int node = find(key);
+            if (wearsInDamage.contains(key)) {
+                node = find(key.getItem(), OreDictionary.WILDCARD_VALUE);
             }
             return node < 0 ? Double.POSITIVE_INFINITY : costs[node];
         }
@@ -785,7 +908,7 @@ public final class RecipeGraph {
         double useCost(ItemStack tool) {
             int use = find(useNodes, tool.getItem(), tool.getItemDamage());
             double cost = use < 0 ? Double.POSITIVE_INFINITY : costs[use];
-            if (wearsInDamage.contains(ItemKey.of(tool))) {
+            if (wearsInDamage.contains(ItemKey.lookup(tool))) {
                 cost = Math.min(cost, costs[find(useNodes, tool.getItem(), OreDictionary.WILDCARD_VALUE)]);
             }
             return cost;
@@ -793,8 +916,8 @@ public final class RecipeGraph {
 
         /** Weight of what is missing for one piece; see {@link MissingKind}. */
         double gap(ItemStack template, RecipeSource source, BooleanSupplier cancelled) {
-            int node = find(ItemKey.of(template));
-            return node < 0 ? source.missingKind(ItemKey.of(template)).weight : gaps(source, cancelled)[node];
+            int node = find(template);
+            return node < 0 ? missingKind(source, ItemKey.of(template)).weight : gaps(source, cancelled)[node];
         }
 
         /** Weight of what is missing for one mB. */
@@ -820,8 +943,14 @@ public final class RecipeGraph {
             if (template == null || template.getItem() == null) {
                 return false;
             }
-            return has(find(ItemKey.of(template))) || wearsInDamage.contains(ItemKey.of(template))
+            return has(find(template)) || wearsInDamage.contains(ItemKey.lookup(template))
                 && has(find(template.getItem(), OreDictionary.WILDCARD_VALUE));
+        }
+
+        /** True when any recipe or stock in this graph can lead to the fluid at all. */
+        boolean canMakeFluid(FluidKey fluid) {
+            Integer node = fluid == null ? null : fluidNodes.get(fluid);
+            return node != null && costs[node.intValue()] < Float.POSITIVE_INFINITY;
         }
 
         @Override
@@ -843,20 +972,44 @@ public final class RecipeGraph {
     /** Smallest weight first; an entry is the bits of the weight above the number of the node. */
     private static final class Heap {
 
-        private long[] values = new long[1024];
+        private final long[] values;
+        private final int[] positions;
         int size;
 
+        Heap(int count) {
+            this.values = new long[Math.max(1, count)];
+            this.positions = new int[Math.max(1, count)];
+            Arrays.fill(this.positions, -1);
+        }
+
+        private static long packed(float weight, int node) {
+            return (long) Float.floatToIntBits(weight) << 32 | (node & 0xffffffffL);
+        }
+
         void add(float weight, int node) {
-            if (size == values.length) {
-                values = Arrays.copyOf(values, size * 2);
+            long value = packed(weight, node);
+            int at = positions[node];
+            if (at >= 0) {
+                siftUp(at, value);
+                return;
             }
-            long value = (long) Float.floatToIntBits(weight) << 32 | node;
-            int at = size++;
-            while (at > 0 && values[at - 1 >> 1] > value) {
-                values[at] = values[at - 1 >> 1];
-                at = at - 1 >> 1;
+            at = size++;
+            siftUp(at, value);
+        }
+
+        private void siftUp(int at, long value) {
+            while (at > 0) {
+                int parent = at - 1 >> 1;
+                long above = values[parent];
+                if (above <= value) {
+                    break;
+                }
+                values[at] = above;
+                positions[(int) above] = at;
+                at = parent;
             }
             values[at] = value;
+            positions[(int) value] = at;
         }
 
         float weight() {
@@ -864,21 +1017,29 @@ public final class RecipeGraph {
         }
 
         int poll() {
-            int node = (int) values[0];
+            long top = values[0];
+            int node = (int) top;
+            positions[node] = -1;
             long last = values[--size];
-            int at = 0;
-            while (at * 2 + 1 < size) {
-                int child = at * 2 + 1;
-                if (child + 1 < size && values[child + 1] < values[child]) {
-                    child++;
+            if (size > 0) {
+                int at = 0;
+                while (at * 2 + 1 < size) {
+                    int child = at * 2 + 1;
+                    int right = child + 1;
+                    if (right < size && values[right] < values[child]) {
+                        child = right;
+                    }
+                    long below = values[child];
+                    if (below >= last) {
+                        break;
+                    }
+                    values[at] = below;
+                    positions[(int) below] = at;
+                    at = child;
                 }
-                if (values[child] >= last) {
-                    break;
-                }
-                values[at] = values[child];
-                at = child;
+                values[at] = last;
+                positions[(int) last] = at;
             }
-            values[at] = last;
             return node;
         }
     }

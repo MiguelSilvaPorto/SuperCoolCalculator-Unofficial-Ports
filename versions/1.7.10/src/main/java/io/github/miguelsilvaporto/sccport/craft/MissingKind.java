@@ -4,7 +4,6 @@ import java.util.regex.Pattern;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -88,27 +87,36 @@ public enum MissingKind {
     }
 
     private static boolean isSymbol(ItemKey key) {
-        StringBuilder names = new StringBuilder();
-        ItemStack stack = key.toStack(1);
+        String registry = null;
+        String unlocalized = null;
         try {
-            names.append(Item.itemRegistry.getNameForObject(key.getItem()));
+            registry = Item.itemRegistry.getNameForObject(key.getItem());
         } catch (RuntimeException ignored) {
             // keep the other names
+        }
+        try {
+            unlocalized = key.getItem()
+                .getUnlocalizedName();
+        } catch (RuntimeException ignored) {
+            // keep the other names
+        }
+        if ((registry == null || registry.indexOf("ircuit") < 0)
+            && (unlocalized == null || unlocalized.indexOf("ircuit") < 0)) {
+            return false;
+        }
+        StringBuilder names = new StringBuilder();
+        if (registry != null) {
+            names.append(registry);
+        }
+        if (unlocalized != null) {
+            names.append(' ')
+                .append(unlocalized);
         }
         try {
             names.append(' ')
                 .append(
-                    key.getItem()
-                        .getUnlocalizedName());
-        } catch (RuntimeException ignored) {
-            // keep the other names
-        }
-        if (names.indexOf("ircuit") < 0) {
-            return false;
-        }
-        try {
-            names.append(' ')
-                .append(stack.getDisplayName());
+                    key.toStack(1)
+                        .getDisplayName());
         } catch (RuntimeException ignored) {
             // keep the other names
         }
