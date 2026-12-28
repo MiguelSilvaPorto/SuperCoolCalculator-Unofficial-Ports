@@ -17,7 +17,6 @@ import net.minecraft.client.particle.EntityFX;
 import net.minecraft.client.particle.EntityFlameFX;
 import net.minecraft.client.particle.EntityPortalFX;
 import net.minecraft.client.particle.EntitySmokeFX;
-import net.minecraft.client.particle.EntitySuspendFX;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
@@ -243,7 +242,7 @@ public final class SparkClient {
                 effect = new EntitySmokeFX(world, x, y, z, vx, vy, vz, 2.5F);
                 break;
             case SQUID_INK:
-                effect = new EntitySuspendFX(world, x, y, z, vx, vy, vz);
+                effect = new SquidInkFX(world, x, y, z, vx, vy, vz);
                 break;
             case SOUL_FIRE_FLAME:
                 effect = new FlameFX(world, x, y, z, vx, vy, vz, 1.0F, true);
