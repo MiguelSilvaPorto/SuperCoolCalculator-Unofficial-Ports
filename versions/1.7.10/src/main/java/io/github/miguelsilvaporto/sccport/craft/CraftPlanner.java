@@ -2356,7 +2356,12 @@ public final class CraftPlanner {
         }
         for (IngredientGroup group : groups) {
             long uses = Math.multiplyExact(times, (long) group.count);
-            Outcome supplied = supplyIngredient(trial, group.ingredient, uses, depth + 1);
+            Outcome supplied = supplyIngredient(
+                trial,
+                group.ingredient,
+                uses,
+                depth + 1,
+                !recipe.isMachineRecipe());
             if (!supplied.isSuccess()) {
                 return supplied;
             }
@@ -2749,7 +2754,8 @@ public final class CraftPlanner {
         return choice.result();
     }
 
-    private Outcome supplyIngredient(State state, Ingredient ingredient, long uses, int depth) {
+    private Outcome supplyIngredient(State state, Ingredient ingredient, long uses, int depth,
+        boolean containerReturns) {
         checkCancelled();
         if (uses <= 0L) {
             return Outcome.success(state, new Contribution());
@@ -2764,7 +2770,8 @@ public final class CraftPlanner {
         boolean fixedItem = fixedIngredient != null && fixedIngredient.isItem();
         if (collecting) {
             if (ingredientReachable(ingredient)) {
-                Outcome possible = tryPossible(() -> supplyIngredient(state, ingredient, uses, depth));
+                Outcome possible = tryPossible(
+                    () -> supplyIngredient(state, ingredient, uses, depth, containerReturns));
                 if (possible.isSuccess()) {
                     return possible;
                 }
@@ -2813,6 +2820,15 @@ public final class CraftPlanner {
                 }
             }
             if (info.fluidInfo != null) {
+                if (!containerReturns) {
+                    // A machine consumes the filled cell/bucket item itself; it does not take
+                    // the fluid straight from the network and does not return its container.
+                    if (plainTemplates == null) {
+                        plainTemplates = new ArrayList<ItemStack>(2);
+                    }
+                    plainTemplates.add(template);
+                    continue;
+                }
                 if (filled == null) {
                     filled = new ArrayList<FilledTemplate>(2);
                 }
@@ -2887,7 +2903,7 @@ public final class CraftPlanner {
             }
         }
         if (plainTemplates != null && !plainTemplates.isEmpty() && !(collecting && choice.state != null)) {
-            choice.consider(supplyPlainItems(state, plainTemplates, uses, depth, true, false));
+            choice.consider(supplyPlainItems(state, plainTemplates, uses, depth, containerReturns, false));
         }
         if (choice.state == null && unresolvedTool
             && (toolGroups == null || toolGroups.isEmpty())
@@ -5945,7 +5961,12 @@ public final class CraftPlanner {
             if (itemOutput != null && ingredientIsOutput(ingredient, recipe) && recipe.selfConsumedPerRun() > 0L) {
                 // The item result is consumed as an ingredient; use it as an ordinary input.
             }
-            Outcome supplied = supplyIngredient(trial, ingredient, times, depth + 1);
+            Outcome supplied = supplyIngredient(
+                trial,
+                ingredient,
+                times,
+                depth + 1,
+                !recipe.isMachineRecipe());
             if (!supplied.isSuccess()) {
                 return supplied;
             }

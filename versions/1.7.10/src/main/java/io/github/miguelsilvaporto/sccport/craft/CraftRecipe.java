@@ -375,7 +375,13 @@ public final class CraftRecipe {
         this.machineType = machineType == null || machineType.trim()
             .isEmpty() ? null : machineType.trim();
         if (storedLeftovers == null) {
-            this.leftovers = Collections.unmodifiableList(findLeftovers(ingredientCopies));
+            // GregTech machines consume their inputs and name every returned cell/bucket as an
+            // output; applying an item's crafting-table container callback again would give a
+            // second empty cell (or bucket) per machine run. Only crafting-table recipes return
+            // container items from getContainerItem.
+            this.leftovers = this.machineType == null
+                ? Collections.unmodifiableList(findLeftovers(ingredientCopies))
+                : Collections.<ItemStack>emptyList();
         } else {
             List<ItemStack> copies = new ArrayList<ItemStack>(storedLeftovers.size());
             for (ItemStack stack : storedLeftovers) {
