@@ -13,6 +13,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.world.chunk.storage.RegionFileCache;
 
 import org.junit.jupiter.api.AfterEach;
@@ -106,20 +108,28 @@ class VaultContentCleanerTest {
     }
 
     @Test
-    void theFileOfAPlacedItemGoesAfterThirtyDaysAndComesBackWhenAskedFor() {
-        filled(2);
+    void theFileOfAPlacedItemStaysForOtherCopiesAndIsListed() {
+        TileEntityItemVault original = filled(2);
         save();
+        File file = VaultContentFiles.file(game.folder(), original.contentId(), original.savedVersion());
+        assertTrue(file.isFile());
         ItemStack item = game.breakBlock(0, 2, 64, 1)
             .get(0);
         VaultContentWriter.await();
         game.place(0, 5, 64, 1, item);
         save();
+        long earlier = System.currentTimeMillis() - 45L * 24L * 3600L * 1000L;
+        assertTrue(file.setLastModified(earlier));
         assertEquals(0, cleanAfterDays(31), "vaults loaded since the start are never touched");
         game.crash();
-        assertEquals(0, cleanAfterDays(29));
-        assertEquals(1, cleanAfterDays(31));
-        String[] old = new File(game.folder(), VaultContentFiles.OLD).list();
-        assertTrue(old != null && old.length == 2, "the file and its mark are only put away");
+        assertEquals(0, cleanAfterDays(45), "a placed copy must not age away the file for another copy");
+        assertTrue(file.isFile(), "the file named by a copied item moved away");
+        assertFalse(new File(game.folder(), VaultContentFiles.OLD + "/" + file.getName()).exists());
+        ChatComponentTranslation listed = find(VaultStorage.status(game.world(0)), "scc.vault.kept.file");
+        assertTrue(listed != null, "status did not list the protected vault file");
+        assertEquals(file.getName(), listed.getFormatArgs()[0]);
+        assertTrue(((Number) listed.getFormatArgs()[1]).longValue() >= 45L, "status lacks the file age");
+        assertTrue(((Number) listed.getFormatArgs()[2]).longValue() > 0L, "status lacks the file size");
         game.loadChunk(0, 0, 0);
         assertEquals(
             1200L,
@@ -128,6 +138,20 @@ class VaultContentCleanerTest {
         TileEntityItemVault again = game.place(0, 9, 64, 1, item);
         assertFalse(again.damaged());
         assertEquals(1200L, again.stored(), "an old player save brought the item back");
+    }
+
+    private static ChatComponentTranslation find(IChatComponent component, String key) {
+        if (component instanceof ChatComponentTranslation
+            && key.equals(((ChatComponentTranslation) component).getKey())) {
+            return (ChatComponentTranslation) component;
+        }
+        for (IChatComponent child : component.getSiblings()) {
+            ChatComponentTranslation found = find(child, key);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     @Test

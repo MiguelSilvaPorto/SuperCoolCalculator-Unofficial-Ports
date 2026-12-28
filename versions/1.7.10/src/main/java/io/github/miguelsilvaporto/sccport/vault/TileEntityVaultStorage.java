@@ -399,9 +399,6 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         }
         // Until the chunk of this vault is saved with an id of its own, the disk still refers to the other one.
         VaultContentFiles.keep(directory, id, loaded.version);
-        if (item) {
-            VaultContentFiles.used(directory, id, loaded.version);
-        }
         worldObj.markTileEntityChunkModified(xCoord, yCoord, zCoord, this);
     }
 

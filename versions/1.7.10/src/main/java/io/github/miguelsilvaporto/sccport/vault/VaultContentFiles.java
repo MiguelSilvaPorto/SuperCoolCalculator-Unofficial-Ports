@@ -262,16 +262,6 @@ final class VaultContentFiles {
         }
     }
 
-    /** The item that carried this version was placed; the clean-up may look at the file a long time after. */
-    static void used(File directory, String id, long version) {
-        File mark = keepFile(directory, id, version);
-        try {
-            Files.write(mark.toPath(), new byte[] { 1 });
-        } catch (IOException e) {
-            // Then the file simply stays.
-        }
-    }
-
     /**
      * Reads exactly the version asked for. Only when that file is gone or broken the nearest older one is taken, then
      * the nearest newer one, and {@link Loaded#recovered} says so: this may never happen silently.

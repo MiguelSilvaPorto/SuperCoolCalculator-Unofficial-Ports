@@ -719,7 +719,6 @@ class VaultSecondHuntTest {
         }
     }
 
-    @Disabled("HOLE hunt-vaults-2 cleaner: used() overwrites the empty keep mark; after 30 days the file of a surviving copy moves")
     @Test
     void aFileNamedByACopiedItemIsMovedAfterAnotherCopyWasPlaced() throws Exception {
         VaultSavedGame game = new VaultSavedGame(
