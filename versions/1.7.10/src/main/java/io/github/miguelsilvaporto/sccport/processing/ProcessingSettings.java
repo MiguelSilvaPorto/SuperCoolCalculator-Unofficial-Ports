@@ -88,6 +88,7 @@ public final class ProcessingSettings {
     private int priority = 0;
     private LockMode lockMode = LockMode.RESULT;
     private boolean reverseInsert = false;
+    private boolean repeatSame = false;
     private int fuelKeep = 8;
     private int fuelFluidKeep = 1000;
     private int modules = 0;
@@ -159,6 +160,15 @@ public final class ProcessingSettings {
 
     public void setReverseInsert(boolean value) {
         reverseInsert = value;
+    }
+
+    /** Repeat the same recipe up to the machine's real parallel in one round (default off). */
+    public boolean repeatSame() {
+        return repeatSame;
+    }
+
+    public void setRepeatSame(boolean value) {
+        repeatSame = value;
     }
 
     public int fuelKeep() {
@@ -265,6 +275,7 @@ public final class ProcessingSettings {
         priority = 0;
         lockMode = LockMode.RESULT;
         reverseInsert = false;
+        repeatSame = false;
         fuelKeep = 8;
         fuelFluidKeep = 1000;
         modules = 0;
@@ -287,6 +298,7 @@ public final class ProcessingSettings {
             && priority == 0
             && lockMode == LockMode.RESULT
             && !reverseInsert
+            && !repeatSame
             && fuelKeep == 8
             && fuelFluidKeep == 1000
             && modules == 0
@@ -314,6 +326,7 @@ public final class ProcessingSettings {
         tag.setInteger("priority", priority);
         tag.setString("lockMode", lockMode.id());
         tag.setBoolean("reverseInsert", reverseInsert);
+        tag.setBoolean("repeatSame", repeatSame);
         tag.setInteger("fuelKeep", fuelKeep);
         tag.setInteger("fuelFluidKeep", fuelFluidKeep);
         tag.setInteger("modules", modules);
@@ -347,6 +360,9 @@ public final class ProcessingSettings {
         }
         if (tag.hasKey("reverseInsert")) {
             reverseInsert = tag.getBoolean("reverseInsert");
+        }
+        if (tag.hasKey("repeatSame")) {
+            repeatSame = tag.getBoolean("repeatSame");
         }
         if (tag.hasKey("fuelKeep")) {
             setFuelKeep(tag.getInteger("fuelKeep"));

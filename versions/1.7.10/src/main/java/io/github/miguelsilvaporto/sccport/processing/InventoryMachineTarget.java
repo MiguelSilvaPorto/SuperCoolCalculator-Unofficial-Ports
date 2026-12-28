@@ -279,6 +279,11 @@ public class InventoryMachineTarget implements MachineTarget {
     }
 
     @Override
+    public Object machineIdentity() {
+        return host == null ? inventory : host;
+    }
+
+    @Override
     public String machineType() {
         return machineType;
     }
@@ -558,6 +563,36 @@ public class InventoryMachineTarget implements MachineTarget {
     }
 
     @Override
+    public boolean hasStoredItemContents() {
+        for (int slot : inputSlots) {
+            ItemStack stack = stack(slot);
+            if (valid(stack) && ItemKey.of(stack) != null) {
+                return true;
+            }
+        }
+        for (int slot : toolSlots) {
+            ItemStack stack = stack(slot);
+            if (valid(stack) && ItemKey.of(stack) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean hasOutputItemContents() {
+        for (int slot : outputSlots) {
+            ItemStack stack = stack(slot);
+            if (valid(stack) && accessibleFrom(slot, outputFaces)
+                && canExtractOnFaces(slot, stack)
+                && ItemKey.of(stack) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
     public Map<ItemKey, Integer> outputContents() {
         Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         for (int slot : outputSlots) {
@@ -680,6 +715,30 @@ public class InventoryMachineTarget implements MachineTarget {
     }
 
     @Override
+    public boolean hasInputFluidContents() {
+        IFluidHandler handler = fluidHandler();
+        if (handler == null) {
+            return false;
+        }
+        for (int face : fluidFaces(true)) {
+            try {
+                FluidTankInfo[] tanks = handler.getTankInfo(ForgeDirection.getOrientation(face));
+                if (tanks == null) {
+                    continue;
+                }
+                for (FluidTankInfo tank : tanks) {
+                    if (tank != null && tank.fluid != null && tank.fluid.getFluid() != null && tank.fluid.amount > 0) {
+                        return true;
+                    }
+                }
+            } catch (Throwable ignored) {
+                // foreign tank
+            }
+        }
+        return false;
+    }
+
+    @Override
     public Map<FluidKey, Integer> inputFluids() {
         Map<FluidKey, Integer> result = new LinkedHashMap<FluidKey, Integer>();
         IFluidHandler handler = fluidHandler();
@@ -767,6 +826,30 @@ public class InventoryMachineTarget implements MachineTarget {
             }
         }
         return Math.min(amount, removed);
+    }
+
+    @Override
+    public boolean hasOutputFluidContents() {
+        IFluidHandler handler = fluidHandler();
+        if (handler == null) {
+            return false;
+        }
+        for (int face : fluidFaces(false)) {
+            try {
+                FluidTankInfo[] tanks = handler.getTankInfo(ForgeDirection.getOrientation(face));
+                if (tanks == null) {
+                    continue;
+                }
+                for (FluidTankInfo tank : tanks) {
+                    if (tank != null && tank.fluid != null && tank.fluid.getFluid() != null && tank.fluid.amount > 0) {
+                        return true;
+                    }
+                }
+            } catch (Throwable ignored) {
+                // foreign tank
+            }
+        }
+        return false;
     }
 
     @Override

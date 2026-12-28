@@ -19,6 +19,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
@@ -36,6 +38,16 @@ import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 
 /** Asynchronous processing orders: waiting, progress, cancel, machine gone, save/load. */
 class ProcessingOrderJobTest {
+
+    @BeforeEach
+    void clearShareState() {
+        OrderShare.clear();
+    }
+
+    @AfterEach
+    void clearShareStateAfter() {
+        OrderShare.clear();
+    }
 
     private static final class FakeHost implements ProcessingOrderHost {
 

@@ -27,6 +27,34 @@ public final class ProcessingNetwork {
         channel.registerMessage(ProcessingActionMessage.Handler.class, ProcessingActionMessage.class, 0, Side.SERVER);
         channel.registerMessage(ProcessingSyncMessage.Handler.class, ProcessingSyncMessage.class, 1, Side.CLIENT);
         channel.registerMessage(CustomRecipeMessage.Handler.class, CustomRecipeMessage.class, 2, Side.SERVER);
+        channel.registerMessage(MultiblockProbeMessage.Handler.class, MultiblockProbeMessage.class, 3, Side.SERVER);
+        channel.registerMessage(
+            MultiblockProbeReplyMessage.Handler.class,
+            MultiblockProbeReplyMessage.class,
+            4,
+            Side.CLIENT);
+    }
+
+    public static void sendProbe(int x, int y, int z) {
+        if (channel == null) {
+            init();
+        }
+        if (channel != null) {
+            channel.sendToServer(new MultiblockProbeMessage(x, y, z));
+        }
+    }
+
+    public static void sendProbeReply(EntityPlayerMP player, int dimension, int x, int y, int z, String roleId,
+        int number, String stateKey) {
+        if (player == null) {
+            return;
+        }
+        if (channel == null) {
+            init();
+        }
+        if (channel != null) {
+            channel.sendTo(new MultiblockProbeReplyMessage(dimension, x, y, z, roleId, number, stateKey), player);
+        }
     }
 
     public static void sendCustomRecipe(int x, int y, int z, int slot, NBTTagCompound recipe) {

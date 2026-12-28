@@ -136,6 +136,17 @@ public final class RecipeNbt {
             one.setTag("item", writeKey(ingredient.item()));
             one.setInteger("count", ingredient.count());
             one.setBoolean("tool", ingredient.isTool());
+            if (!ingredient.alternatives()
+                .isEmpty()) {
+                NBTTagList alternatives = new NBTTagList();
+                for (RecipeIngredient alternative : ingredient.alternatives()) {
+                    NBTTagCompound alt = new NBTTagCompound();
+                    alt.setTag("item", writeKey(alternative.item()));
+                    alt.setInteger("count", alternative.count());
+                    alternatives.appendTag(alt);
+                }
+                one.setTag("alternatives", alternatives);
+            }
             inputs.appendTag(one);
         }
         tag.setTag("inputs", inputs);
@@ -200,6 +211,9 @@ public final class RecipeNbt {
         if (recipe.gtDuration() >= 0) {
             tag.setInteger("gtDuration", recipe.gtDuration());
         }
+        if (recipe.gtSpecialValue() != 0) {
+            tag.setInteger("gtSpecialValue", recipe.gtSpecialValue());
+        }
         return tag;
     }
 
@@ -233,7 +247,26 @@ public final class RecipeNbt {
             if (key == null || count <= 0 || count > RecipeByproduct.MAX_COUNT) {
                 return null;
             }
-            ingredients.add(new RecipeIngredient(key, count, tool));
+            List<RecipeIngredient> alternatives = new ArrayList<RecipeIngredient>();
+            if (one.hasKey("alternatives", 9)) {
+                NBTTagList altList = one.getTagList("alternatives", 10);
+                if (altList.tagCount() > 64) {
+                    return null;
+                }
+                for (int a = 0; a < altList.tagCount(); a++) {
+                    NBTTagCompound alt = altList.getCompoundTagAt(a);
+                    if (alt == null) {
+                        continue;
+                    }
+                    ItemKey altKey = readKey(alt.getCompoundTag("item"));
+                    int altCount = alt.getInteger("count");
+                    if (altKey == null || altCount <= 0 || altCount > RecipeByproduct.MAX_COUNT) {
+                        return null;
+                    }
+                    alternatives.add(new RecipeIngredient(altKey, altCount, false));
+                }
+            }
+            ingredients.add(new RecipeIngredient(key, count, tool, alternatives));
         }
         List<RecipeFluid> fluids = new ArrayList<RecipeFluid>();
         if (tag.hasKey("fluids")) {
@@ -314,6 +347,7 @@ public final class RecipeNbt {
         ItemKey special = tag.hasKey("specialItem", 10) ? readKey(tag.getCompoundTag("specialItem")) : null;
         int gtEut = tag.hasKey("gtEut") ? tag.getInteger("gtEut") : -1;
         int gtDuration = tag.hasKey("gtDuration") ? tag.getInteger("gtDuration") : -1;
+        int gtSpecialValue = tag.hasKey("gtSpecialValue") ? tag.getInteger("gtSpecialValue") : 0;
         try {
             return new TaughtRecipe(
                 tag.getString("id"),
@@ -328,7 +362,8 @@ public final class RecipeNbt {
                 circuit,
                 special,
                 gtEut,
-                gtDuration);
+                gtDuration,
+                gtSpecialValue);
         } catch (RuntimeException e) {
             return null;
         }
@@ -336,6 +371,39 @@ public final class RecipeNbt {
 
     private static String fluidName(FluidKey key) {
         return key == null ? null : FluidNames.nameOf(key.getFluid());
+    }
+
+    public static NBTTagCompound writeFluidKey(FluidKey key) {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (key == null) {
+            return tag;
+        }
+        String name = fluidName(key);
+        if (name != null) {
+            tag.setString("name", name);
+        }
+        if (key.getTag() != null) {
+            tag.setTag(
+                "tag",
+                key.getTag()
+                    .copy());
+        }
+        return tag;
+    }
+
+    public static FluidKey readFluidKey(NBTTagCompound tag) {
+        if (tag == null || !tag.hasKey("name", 8)) {
+            return null;
+        }
+        Fluid fluid = FluidNames.byName(tag.getString("name"));
+        if (fluid == null) {
+            return null;
+        }
+        NBTTagCompound extra = tag.hasKey("tag", 10) ? tag.getCompoundTag("tag") : null;
+        if (extra != null && extra.hasNoTags()) {
+            extra = null;
+        }
+        return FluidKey.of(fluid, extra);
     }
 
     public static NBTTagCompound writeFluidMap(Map<FluidKey, Long> map) {

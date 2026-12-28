@@ -524,9 +524,7 @@ class MachineRandomTest {
                 sum += worthOf(
                     job.stock()
                         .list())
-                    + worthOf(
-                        job.engine()
-                            .pendingItems());
+                    + worthOf(job.pendingItems());
             }
             return sum;
         }
@@ -544,8 +542,7 @@ class MachineRandomTest {
                 }
             }
             for (ProcessingOrderJob job : ProcessingOrders.jobs(world)) {
-                for (Long amount : job.engine()
-                    .pendingFluidItems()
+                for (Long amount : job.pendingFluids()
                     .values()) {
                     sum += amount;
                 }

@@ -129,6 +129,7 @@ public final class ProcessingOrders {
         gateChecked = false;
         hasWork = true;
         MachineRecipeCatalog.clear();
+        OrderShare.clear();
     }
 
     public static void serverStopping() {
@@ -137,6 +138,7 @@ public final class ProcessingOrders {
         gateChecked = false;
         hasWork = false;
         MachineRecipeCatalog.clear();
+        OrderShare.clear();
     }
 
     /** Ticks every job of a world without blocking; returns the number of active jobs. */
@@ -304,22 +306,37 @@ public final class ProcessingOrders {
      */
     public static boolean holdsMachine(World world, int x, int y, int z) {
         for (ProcessingOrderJob job : jobs(world)) {
-            int[] at = calculatorOf(
-                job.engine()
-                    .reservedMachineId());
-            if (at == null || Math.abs(at[0] - x) + Math.abs(at[1] - y) + Math.abs(at[2] - z) != 1) {
-                continue;
+            List<ProcessingOrderJob.MachineUseView> uses = job.machineUses();
+            if (uses != null) {
+                for (ProcessingOrderJob.MachineUseView use : uses) {
+                    if (use != null && facesMachine(world, calculatorOf(use.machineId), x, y, z)) {
+                        return true;
+                    }
+                }
             }
-            if (!world.blockExists(at[0], at[1], at[2])) {
-                return true;
-            }
-            TileEntity tile = world.getTileEntity(at[0], at[1], at[2]);
-            if (tile instanceof TileEntityProcessingCalculator
-                && ((TileEntityProcessingCalculator) tile).faces(x, y, z)) {
+            if (facesMachine(
+                world,
+                calculatorOf(
+                    job.engine()
+                        .reservedMachineId()),
+                x,
+                y,
+                z)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean facesMachine(World world, int[] at, int x, int y, int z) {
+        if (at == null || Math.abs(at[0] - x) + Math.abs(at[1] - y) + Math.abs(at[2] - z) != 1) {
+            return false;
+        }
+        if (!world.blockExists(at[0], at[1], at[2])) {
+            return true;
+        }
+        TileEntity tile = world.getTileEntity(at[0], at[1], at[2]);
+        return tile instanceof TileEntityProcessingCalculator && ((TileEntityProcessingCalculator) tile).faces(x, y, z);
     }
 
     /** Reads the place out of "calculator:x,y,z:block", the id a calculator gives to the machine it faces. */

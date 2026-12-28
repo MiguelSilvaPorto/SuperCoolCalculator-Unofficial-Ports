@@ -90,7 +90,23 @@ public final class MachineTargets {
                 return inscriber;
             }
         }
+        try {
+            MachineTarget hatchless = HatchlessMultiblockTarget.wrap(tile, id);
+            if (hatchless != null) {
+                return hatchless;
+            }
+        } catch (Throwable ignored) {
+            // not a hatchless multiblock
+        }
         if (GREGTECH && className.startsWith("gregtech.")) {
+            try {
+                MachineTarget multi = GregTechMultiTarget.wrap(tile, id);
+                if (multi != null) {
+                    return multi;
+                }
+            } catch (Throwable ignored) {
+                // not a GregTech multiblock controller or hatch
+            }
             try {
                 MachineTarget greg = GregTechMachineTarget.wrap(tile, id);
                 if (greg != null) {
@@ -98,14 +114,6 @@ public final class MachineTargets {
                 }
             } catch (Throwable ignored) {
                 // not a GregTech single block machine
-            }
-            try {
-                MachineTarget multi = GregTechMultiTarget.wrap(tile, id);
-                if (multi != null) {
-                    return multi;
-                }
-            } catch (Throwable ignored) {
-                // not a GregTech multiblock controller
             }
         }
         if (tile instanceof TileEntityFurnace) {

@@ -19,6 +19,7 @@ import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.inventory.InventoryLargeChest;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
@@ -70,6 +71,9 @@ public class TileEntityProcessingCalculator extends TileEntity {
     private long externalTarget;
     private long externalRunsDone;
     private long externalRunsPlanned;
+    private long externalEtaTicks = -1L;
+    private int externalStepMachines;
+    private String externalMachineLines = "";
 
     public TileEntityProcessingCalculator() {
         this(SccTier.BASIC);
@@ -160,8 +164,38 @@ public class TileEntityProcessingCalculator extends TileEntity {
         }
     }
 
+    /** Job-window detail for the active order: ETA, machine count and their names/places. */
+    public void setExternalJob(long etaTicks, int stepMachines, String machineLines) {
+        String lines = machineLines == null ? "" : machineLines;
+        if (externalEtaTicks == etaTicks && externalStepMachines == stepMachines
+            && externalMachineLines.equals(lines)) {
+            return;
+        }
+        externalEtaTicks = etaTicks;
+        externalStepMachines = Math.max(0, stepMachines);
+        externalMachineLines = lines;
+        syncRevision++;
+        markDirty();
+    }
+
+    public long externalEtaTicks() {
+        return externalEtaTicks;
+    }
+
+    public int externalStepMachines() {
+        return externalStepMachines;
+    }
+
+    public String externalMachineLines() {
+        return externalMachineLines == null ? "" : externalMachineLines;
+    }
+
     public void clearExternalTask() {
-        if (!externalActive && externalStatus.isEmpty() && externalMessage.isEmpty()) {
+        if (!externalActive && externalStatus.isEmpty()
+            && externalMessage.isEmpty()
+            && externalEtaTicks < 0L
+            && externalStepMachines == 0
+            && externalMachineLines.isEmpty()) {
             return;
         }
         externalActive = false;
@@ -172,6 +206,9 @@ public class TileEntityProcessingCalculator extends TileEntity {
         externalTarget = 0L;
         externalRunsDone = 0L;
         externalRunsPlanned = 0L;
+        externalEtaTicks = -1L;
+        externalStepMachines = 0;
+        externalMachineLines = "";
         syncRevision++;
         markDirty();
         if (!engine.isActive()) {
@@ -903,6 +940,39 @@ public class TileEntityProcessingCalculator extends TileEntity {
         tag.setString("targetBlock", targetBlockName());
         String machineType = targetMachineType();
         tag.setString("machineType", machineType == null ? "" : machineType);
+        MachineTarget front = machineInFront();
+        if (front instanceof StructuredTarget) {
+            StructuredTarget structured = (StructuredTarget) front;
+            String structureBlock = structured.structureBlockName();
+            String structureState = structured.structureStateKey();
+            tag.setString("structureBlock", structureBlock == null ? "" : structureBlock);
+            tag.setString("structureState", structureState == null ? "" : structureState);
+            NBTTagList parts = new NBTTagList();
+            List<StructuredTarget.StructureLine> lines = structured.structureLines();
+            if (lines != null) {
+                for (StructuredTarget.StructureLine line : lines) {
+                    if (line == null || line.role == null) {
+                        continue;
+                    }
+                    NBTTagCompound single = new NBTTagCompound();
+                    single.setString("role", line.role.id());
+                    single.setInteger("number", line.number);
+                    single.setInteger("x", line.x);
+                    single.setInteger("y", line.y);
+                    single.setInteger("z", line.z);
+                    single.setBoolean("usable", line.usable);
+                    single.setBoolean("me", line.me);
+                    single.setBoolean("voided", line.voided);
+                    single.setBoolean("crafting", line.crafting);
+                    parts.appendTag(single);
+                }
+            }
+            tag.setTag("structureParts", parts);
+        } else {
+            tag.setString("structureBlock", "");
+            tag.setString("structureState", "");
+            tag.setTag("structureParts", new NBTTagList());
+        }
         NBTTagCompound settingsTag = new NBTTagCompound();
         settings.writeToNBT(settingsTag);
         tag.setTag("settings", settingsTag);
@@ -928,6 +998,9 @@ public class TileEntityProcessingCalculator extends TileEntity {
             tag.setLong("delivered", externalDelivered);
             tag.setLong("runsPlanned", externalRunsPlanned);
             tag.setLong("runsDone", externalRunsDone);
+            tag.setLong("etaTicks", externalEtaTicks);
+            tag.setInteger("stepMachines", externalStepMachines);
+            tag.setString("machineLines", externalMachineLines);
             tag.setString("recipeId", "");
             tag.setString("problemItem", "");
         } else {
