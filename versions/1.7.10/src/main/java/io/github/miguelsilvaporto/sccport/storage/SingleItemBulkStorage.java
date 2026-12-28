@@ -74,6 +74,18 @@ final class SingleItemBulkStorage extends BulkInventory implements GuardedStorag
         if (slot != 0 || hidden || failures.hasFailure()) {
             return 0L;
         }
+        return rawCount();
+    }
+
+    @Override
+    public long getRawCount(int slot) {
+        if (slot != 0 || failures.hasFailure()) {
+            return 0L;
+        }
+        return rawCount();
+    }
+
+    private long rawCount() {
         try {
             if (access.getPrototype() == null) {
                 return 0L;
@@ -85,6 +97,34 @@ final class SingleItemBulkStorage extends BulkInventory implements GuardedStorag
         } catch (LinkageError e) {
             failures.fail(e);
             return 0L;
+        }
+    }
+
+    @Override
+    public ItemStack getRawPrototype(int slot) {
+        if (slot != 0 || failures.hasFailure()) {
+            return null;
+        }
+        return rawPrototype();
+    }
+
+    private ItemStack rawPrototype() {
+        try {
+            ItemStack prototype = access.getPrototype();
+            if (prototype == null || prototype.getItem() == null) {
+                return null;
+            }
+            ItemStack copy = prototype.copy();
+            if (copy.stackSize <= 0) {
+                copy.stackSize = 1;
+            }
+            return copy;
+        } catch (RuntimeException e) {
+            failures.fail(e);
+            return null;
+        } catch (LinkageError e) {
+            failures.fail(e);
+            return null;
         }
     }
 

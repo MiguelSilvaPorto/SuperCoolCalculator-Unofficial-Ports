@@ -7,7 +7,6 @@ import net.minecraft.item.Item;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /** Second attack on the foreign-storage pass repair. */
@@ -49,7 +48,6 @@ class NetworkSecondHuntTest {
         throw new AssertionError("the last slot was never reached while the connector changed");
     }
 
-    @Disabled("HOLE hunt-vaults-2 4: a slot read while the filter hides it is stored as null and the cursor passes it; with 4096 slots a filter that shows it every other call never shows it")
     @Test
     void aFilterThatShowsTheLastSlotEveryOtherTurnStillShowsIt() {
         Big big = new Big(4096);
@@ -75,7 +73,6 @@ class NetworkSecondHuntTest {
         throw new AssertionError("the last slot was never shown although the filter shows it every other call");
     }
 
-    @Disabled("HOLE hunt-vaults-2 4: flow EXPORT clears the pass and advances the cursor; a connector that reads every other call never reads the last slot while reading")
     @Test
     void aFlowThatReadsEveryOtherTurnStillSeesTheLastSlot() {
         Big big = new Big(4096);
