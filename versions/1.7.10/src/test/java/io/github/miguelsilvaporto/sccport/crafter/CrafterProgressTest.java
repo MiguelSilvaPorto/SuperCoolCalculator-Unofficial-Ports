@@ -1,5 +1,6 @@
 package io.github.miguelsilvaporto.sccport.crafter;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -20,7 +21,11 @@ class CrafterProgressTest {
         boolean busyInLastMessage = true;
 
         Crafter() {
-            super(SccTier.values()[4]);
+            this(SccTier.values()[4]);
+        }
+
+        Crafter(SccTier tier) {
+            super(tier);
         }
 
         @Override
@@ -53,5 +58,29 @@ class CrafterProgressTest {
         assertTrue(crafter.messages <= ticks / 10 + 2, crafter.messages + " messages in " + ticks + " ticks");
         assertTrue(crafter.messages >= ticks / 40, crafter.messages + " messages in " + ticks + " ticks");
         assertFalse(crafter.busyInLastMessage, "the last message says that nothing is left");
+    }
+
+    @Test
+    void finishingOneOfTwoJobsIsToldOnThatTick() {
+        Item inputA = CrafterTestSupport.registeredItem();
+        Item outputA = CrafterTestSupport.registeredItem();
+        Item inputB = CrafterTestSupport.registeredItem();
+        Item outputB = CrafterTestSupport.registeredItem();
+        Crafter crafter = new Crafter();
+        assertTrue(crafter.startPlanJob(CrafterTestSupport.plan(inputA, outputA, 16), "alice"));
+        assertTrue(crafter.startPlanJob(CrafterTestSupport.plan(inputB, outputB, 1000), "bob"));
+        CrafterTestSupport.Store store = new CrafterTestSupport.Store().put(inputA, 16)
+            .put(inputB, 1000);
+        crafter.messages = 0;
+        crafter.time = 0L;
+        crafter.tickJobs(store, FluidStore.empty(), true);
+        assertTrue(crafter.messages > 0, "the first tick is told");
+        assertEquals(0L, crafter.completed());
+        int messages = crafter.messages;
+        crafter.time = 1L;
+        crafter.tickJobs(store, FluidStore.empty(), true);
+        assertEquals(1L, crafter.completed(), "one job finishes while another remains");
+        assertEquals(1, crafter.busySlots());
+        assertTrue(crafter.messages > messages, "the finished job must be told on its tick");
     }
 }
