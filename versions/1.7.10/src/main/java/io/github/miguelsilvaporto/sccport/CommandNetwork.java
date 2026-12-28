@@ -1,6 +1,7 @@
 package io.github.miguelsilvaporto.sccport;
 
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
@@ -18,6 +19,7 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.guide.Guide;
 import io.github.miguelsilvaporto.sccport.guide.GuideNetwork;
+import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeCatalog;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeStats;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -264,5 +266,23 @@ public class CommandNetwork extends CommandBase {
                 Long.valueOf(totals.assemblyLineRecipes()),
                 Long.valueOf(totals.assemblyLineSupported())));
         sender.addChatMessage(VaultStorage.status(DimensionManager.getWorld(0)));
+        int shown = 0;
+        for (WorkLoad.Slowed slowed : WorkLoad.slowed()) {
+            if (++shown > 8) {
+                break;
+            }
+            sender.addChatMessage(
+                new ChatComponentTranslation(
+                    "scc.cmd.status.slow",
+                    Integer.valueOf(slowed.x()),
+                    Integer.valueOf(slowed.y()),
+                    Integer.valueOf(slowed.z()),
+                    Integer.valueOf(slowed.dimension()),
+                    String.format(Locale.ROOT, "%.1f", Double.valueOf(slowed.millisPerTick())),
+                    new ChatComponentTranslation(
+                        "scc.cmd.status.slow." + slowed.cause()
+                            .id()),
+                    Integer.valueOf(slowed.factor())));
+        }
     }
 }

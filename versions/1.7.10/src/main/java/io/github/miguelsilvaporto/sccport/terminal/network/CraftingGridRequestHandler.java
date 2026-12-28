@@ -22,10 +22,11 @@ public final class CraftingGridRequestHandler implements IMessageHandler<Craftin
         }
         ContainerCraftingTerminal container = (ContainerCraftingTerminal) player.openContainer;
         if (!container.isServerSide() || !container.matches(message.getX(), message.getY(), message.getZ())
+            || !container.allowRequest()
             || !container.canInteractWith(player)) {
             return null;
         }
-        container.sendGridSync(true);
+        container.requestGridSync();
         return null;
     }
 }

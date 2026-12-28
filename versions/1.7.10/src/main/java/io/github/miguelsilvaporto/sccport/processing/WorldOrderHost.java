@@ -6,7 +6,9 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -27,14 +29,31 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     private final int anchorY;
     private final int anchorZ;
 
+    /** The machines of each network found in this tick; shared by all orders that work in it. */
+    private final Map<NetworkView, List<MachineSlot>> found;
+    private NetworkView view;
+
     public WorldOrderHost(World world, int anchorX, int anchorY, int anchorZ) {
+        this(world, anchorX, anchorY, anchorZ, new IdentityHashMap<NetworkView, List<MachineSlot>>());
+    }
+
+    WorldOrderHost(World world, int anchorX, int anchorY, int anchorZ, Map<NetworkView, List<MachineSlot>> found) {
+        this.found = found;
         this.world = world;
         this.anchorX = anchorX;
         this.anchorY = anchorY;
         this.anchorZ = anchorZ;
     }
 
-    private NetworkView view() {
+    /** The network of the anchor, looked up once for one tick of the order. */
+    NetworkView view() {
+        if (view == null) {
+            view = findView();
+        }
+        return view;
+    }
+
+    private NetworkView findView() {
         if (world == null) {
             return null;
         }
@@ -111,7 +130,12 @@ public final class WorldOrderHost implements ProcessingOrderHost {
         if (current == null) {
             return Collections.emptyList();
         }
-        return NetworkMachines.machineSlots(world, current);
+        List<MachineSlot> slots = found.get(current);
+        if (slots == null) {
+            slots = NetworkMachines.machineSlots(world, current);
+            found.put(current, slots);
+        }
+        return slots;
     }
 
     @Override

@@ -7,6 +7,7 @@
 package io.github.miguelsilvaporto.sccport.terminal.client;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -62,14 +63,14 @@ public final class FilterWindow {
         @Override
         public void picked(String modId) {}
     };
-    private List<TerminalEntry> entries = new ArrayList<TerminalEntry>();
+    private Collection<TerminalEntry> entries = new ArrayList<TerminalEntry>();
     private final List<ModRow> mods = new ArrayList<ModRow>();
 
     public boolean isOpen() {
         return open;
     }
 
-    public void open(int anchorX, int y, List<TerminalEntry> entries, String selectedMod, ModChange onChange) {
+    public void open(int anchorX, int y, Collection<TerminalEntry> entries, String selectedMod, ModChange onChange) {
         this.open = true;
         this.x = anchorX - WIDTH;
         this.y = y;
@@ -80,7 +81,7 @@ public final class FilterWindow {
         rebuildMods();
     }
 
-    public void updateEntries(List<TerminalEntry> entries, String selectedMod) {
+    public void updateEntries(Collection<TerminalEntry> entries, String selectedMod) {
         this.entries = entries == null ? new ArrayList<TerminalEntry>() : entries;
         this.selectedMod = selectedMod == null ? "" : selectedMod;
         if (open) {

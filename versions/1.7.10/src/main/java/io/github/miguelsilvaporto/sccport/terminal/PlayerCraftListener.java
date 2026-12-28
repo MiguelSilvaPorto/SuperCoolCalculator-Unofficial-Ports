@@ -21,6 +21,10 @@ import net.minecraftforge.event.entity.player.PlayerDestroyItemEvent;
 import cpw.mods.fml.common.FMLCommonHandler;
 
 /**
+ * Told once for every single craft, also when many are done together: a crafting table does the
+ * same for a shift click, and listeners of other mods look at the grid, count one craft or give
+ * something back for each call. One call for the whole number would shorten all of that.
+ * <p>
  * Bridges the grid logic to Forge's {@code ItemCraftedEvent}, vanilla statistics/achievements
  * and {@code PlayerDestroyItemEvent}, matching what {@code SlotCrafting.onPickupFromSlot} does
  * for a crafting table.
@@ -52,39 +56,35 @@ public final class PlayerCraftListener implements CraftingGridLogic.CraftListene
         if (item == null) {
             return;
         }
-        try {
-            if (item == Item.getItemFromBlock(Blocks.crafting_table)) {
-                player.addStat(AchievementList.buildWorkBench, 1);
+        if (item == Item.getItemFromBlock(Blocks.crafting_table)) {
+            player.addStat(AchievementList.buildWorkBench, 1);
+        }
+        if (item instanceof ItemPickaxe) {
+            player.addStat(AchievementList.buildPickaxe, 1);
+            if (((ItemPickaxe) item).func_150913_i() != Item.ToolMaterial.WOOD) {
+                player.addStat(AchievementList.buildBetterPickaxe, 1);
             }
-            if (item instanceof ItemPickaxe) {
-                player.addStat(AchievementList.buildPickaxe, 1);
-                if (((ItemPickaxe) item).func_150913_i() != Item.ToolMaterial.WOOD) {
-                    player.addStat(AchievementList.buildBetterPickaxe, 1);
-                }
-            }
-            if (item == Item.getItemFromBlock(Blocks.furnace)) {
-                player.addStat(AchievementList.buildFurnace, 1);
-            }
-            if (item instanceof ItemHoe) {
-                player.addStat(AchievementList.buildHoe, 1);
-            }
-            if (item == Items.bread) {
-                player.addStat(AchievementList.makeBread, 1);
-            }
-            if (item == Items.cake) {
-                player.addStat(AchievementList.bakeCake, 1);
-            }
-            if (item instanceof ItemSword) {
-                player.addStat(AchievementList.buildSword, 1);
-            }
-            if (item == Item.getItemFromBlock(Blocks.enchanting_table)) {
-                player.addStat(AchievementList.enchantments, 1);
-            }
-            if (item == Item.getItemFromBlock(Blocks.bookshelf)) {
-                player.addStat(AchievementList.bookcase, 1);
-            }
-        } catch (RuntimeException ignored) {
-            // A missing vanilla stat table in a minimal test harness must not lose the craft.
+        }
+        if (item == Item.getItemFromBlock(Blocks.furnace)) {
+            player.addStat(AchievementList.buildFurnace, 1);
+        }
+        if (item instanceof ItemHoe) {
+            player.addStat(AchievementList.buildHoe, 1);
+        }
+        if (item == Items.bread) {
+            player.addStat(AchievementList.makeBread, 1);
+        }
+        if (item == Items.cake) {
+            player.addStat(AchievementList.bakeCake, 1);
+        }
+        if (item instanceof ItemSword) {
+            player.addStat(AchievementList.buildSword, 1);
+        }
+        if (item == Item.getItemFromBlock(Blocks.enchanting_table)) {
+            player.addStat(AchievementList.enchantments, 1);
+        }
+        if (item == Item.getItemFromBlock(Blocks.bookshelf)) {
+            player.addStat(AchievementList.bookcase, 1);
         }
     }
 

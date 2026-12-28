@@ -1,7 +1,7 @@
 package io.github.miguelsilvaporto.sccport.terminal;
 
-import java.util.Collection;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -51,7 +51,8 @@ public final class TerminalDeltaTracker {
         }
     }
 
-    private Map<ItemKey, Long> sent = new LinkedHashMap<ItemKey, Long>();
+    private final Map<ItemKey, Long> sent = new LinkedHashMap<ItemKey, Long>();
+    private final Map<ItemKey, Long> readOnly = Collections.unmodifiableMap(sent);
     private int version;
     private boolean started;
 
@@ -59,55 +60,62 @@ public final class TerminalDeltaTracker {
         return started;
     }
 
-    public Map<ItemKey, Long> snapshot() {
-        return new LinkedHashMap<ItemKey, Long>(sent);
+    /** The stock of the last comparison, not to be changed. */
+    Map<ItemKey, Long> known() {
+        return readOnly;
+    }
+
+    long count(ItemKey key) {
+        Long count = sent.get(key);
+        return count == null ? 0L : count.longValue();
     }
 
     public boolean matches(Map<ItemKey, Long> current) {
         return started && positive(current).equals(sent);
     }
 
+    /** Compares in place: without a change nothing is copied. */
     public Update next(Map<ItemKey, Long> current, boolean forceFull) {
-        Map<ItemKey, Long> next = positive(current);
         if (!started || forceFull) {
             started = true;
-            int previous = version;
-            version++;
-            sent = new LinkedHashMap<ItemKey, Long>(next);
-            return new Update(Kind.FULL, previous, version, new LinkedHashMap<ItemKey, Long>(next));
+            sent.clear();
+            sent.putAll(positive(current));
+            int previous = version++;
+            return new Update(Kind.FULL, previous, version, new LinkedHashMap<ItemKey, Long>(sent));
         }
         Map<ItemKey, Long> changes = new LinkedHashMap<ItemKey, Long>();
-        for (Map.Entry<ItemKey, Long> entry : sent.entrySet()) {
-            ItemKey key = entry.getKey();
-            Long now = next.get(key);
-            if (now == null) {
-                changes.put(key, Long.valueOf(0L));
-            } else if (!now.equals(entry.getValue())) {
-                changes.put(key, now);
+        int present = 0;
+        if (current != null) {
+            for (Map.Entry<ItemKey, Long> entry : current.entrySet()) {
+                ItemKey key = entry.getKey();
+                Long now = entry.getValue();
+                if (key == null || now == null || now.longValue() <= 0L) {
+                    continue;
+                }
+                present++;
+                if (!now.equals(sent.get(key))) {
+                    changes.put(key, now);
+                }
             }
         }
-        for (Map.Entry<ItemKey, Long> entry : next.entrySet()) {
-            if (!sent.containsKey(entry.getKey())) {
-                changes.put(entry.getKey(), entry.getValue());
+        sent.putAll(changes);
+        if (sent.size() > present) {
+            Iterator<ItemKey> known = sent.keySet()
+                .iterator();
+            while (known.hasNext()) {
+                ItemKey key = known.next();
+                Long now = current == null ? null : current.get(key);
+                if (now == null || now.longValue() <= 0L) {
+                    changes.put(key, Long.valueOf(0L));
+                    known.remove();
+                }
             }
         }
         if (changes.isEmpty()) {
             return new Update(Kind.NONE, version, version, Collections.<ItemKey, Long>emptyMap());
         }
-        int previous = version;
-        version++;
-        sent = new LinkedHashMap<ItemKey, Long>(next);
+        int previous = version++;
         return new Update(Kind.DELTA, previous, version, changes);
-    }
-
-    /** Forgets entries that could not be encoded, so they are never treated as delivered. */
-    public void exclude(Collection<ItemKey> keys) {
-        if (keys == null) {
-            return;
-        }
-        for (ItemKey key : keys) {
-            sent.remove(key);
-        }
     }
 
     private static Map<ItemKey, Long> positive(Map<ItemKey, Long> source) {

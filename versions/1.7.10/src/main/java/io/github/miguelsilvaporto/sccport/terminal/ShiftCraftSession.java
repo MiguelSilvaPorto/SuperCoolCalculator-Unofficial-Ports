@@ -1,11 +1,9 @@
 /*
  * Part of Super Cool Calculator (Unofficial Port).
- * Shift-result crafting: one safe batch for constant recipes, and a budgeted one-by-one
- * fallback for recipes that can change with their ingredients or the grid content.
+ * Shift-result crafting: crafts with plain ingredients run in groups, everything else one by one.
  */
 package io.github.miguelsilvaporto.sccport.terminal;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,59 +16,51 @@ import net.minecraft.item.ItemStack;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 
 /**
- * One shift click on the crafting result. A repeatable recipe is applied in one planned batch:
- * the recipe is asked once, the grid is simulated in memory, and the network/player receive one
- * aggregated operation per kind. Every other recipe asks that one recipe's {@code matches} when
- * the grid could have changed and crafts one by one under the caller's time budget, so the rest
- * of a large job can continue on later ticks or be cancelled cleanly.
+ * One shift click on the crafting result, worked off in steps under the caller's deadline.
+ * <p>
+ * A group: when the recipe is one whose result depends only on the kinds in the grid and no
+ * ingredient leaves a container behind, the number of crafts that fit is calculated, the
+ * ingredients of each kind are really taken from the network with one extract, and only then the
+ * crafts are done. Nothing is given out that was not taken before, so a stock that is smaller than
+ * announced can only make the group shorter. Everything else is crafted one by one.
+ * <p>
+ * The session holds no items between two steps: the grid is read from the state at the start of a
+ * step and written back at its end. When somebody else changed the grid meanwhile the job ends.
  */
 public final class ShiftCraftSession {
+
+    private static final int FIRST_GROUP = 64;
+    private static final int SLOTS = CraftingGridState.SLOTS;
 
     private final CraftingGridState state;
     private final CraftingGridLogic.RecipeFinder finder;
     private final IInventory playerMain;
-    private final ItemStore network;
     private final List<ItemStack> homeless;
     private final CraftingGridLogic.CraftListener listener;
-    private final InventoryCrafting matrix;
+
+    private long expectedRevision;
+    private boolean done;
+    private boolean stepping;
+    private int crafts;
+    private int groups;
 
     private CraftingGridLogic.RecipeMatch match;
-    private boolean done;
-    private boolean started;
-    private boolean batchMode;
-    private int crafts;
-
-    // Slow-path validation: the recipe is only asked again when the grid content changed.
-    private boolean validated;
-    private ItemKey[] validatedKeys;
-    private int[] validatedCounts;
+    private ItemKey[] matchedKeys;
+    private int[] matchedCounts;
 
     ShiftCraftSession(CraftingGridState state, CraftingGridLogic.RecipeFinder finder, IInventory playerMain,
-        ItemStore network, List<ItemStack> homeless, CraftingGridLogic.CraftListener listener) {
+        List<ItemStack> homeless, CraftingGridLogic.CraftListener listener) {
         this.state = state;
         this.finder = finder;
         this.playerMain = playerMain;
-        this.network = network;
         this.homeless = homeless;
-        this.listener = listener;
-        this.matrix = CraftingGridLogic.matrixOf(state == null ? null : state.snapshotGrid());
-        if (state == null || finder == null) {
-            this.done = true;
-            return;
-        }
-        ItemStack[] initial = CraftingGridLogic.snapshotOf(matrix);
-        try {
-            this.match = finder.match(initial);
-        } catch (RuntimeException e) {
-            this.match = null;
-        }
-        this.batchMode = match != null && match.repeatable();
-        this.validated = true;
-        this.validatedKeys = keysOf(matrix);
-        this.validatedCounts = countsOf(matrix);
+        this.listener = listener == null ? CraftingGridLogic.NO_LISTENER : listener;
+        this.done = state == null || finder == null || playerMain == null;
+        this.expectedRevision = state == null ? 0L : state.revision();
     }
 
     public boolean isDone() {
@@ -81,735 +71,469 @@ public final class ShiftCraftSession {
         return crafts;
     }
 
+    /** How many groups were taken from the network at once; for tests. */
+    int groupsDone() {
+        return groups;
+    }
+
+    /** True when this job still works on the given grid (a replaced block has a new one). */
+    public boolean worksOn(CraftingGridState other) {
+        return state == other;
+    }
+
+    /** Ends the job. Crafts already done stay done; there is nothing to give back. */
+    public void cancel() {
+        done = true;
+    }
+
     /**
-     * Runs work until the deadline passed after at least one craft of the slow path. The safe
-     * batch is completed in one call regardless of the deadline because it is bounded by one
-     * player inventory. Returns true when something was crafted or the grid changed.
+     * Crafts until the deadline has passed, but at least once. The network is given anew for each
+     * step because the view of the previous tick may be outdated. Returns true when crafted.
      */
-    public boolean step(long deadlineNanos) {
-        if (done) {
+    public boolean step(ItemStore network, long deadlineNanos) {
+        if (done || stepping) {
+            return false;
+        }
+        if (state.revision() != expectedRevision) {
+            done = true;
             return false;
         }
         int before = crafts;
-        if (!started) {
-            started = true;
-            if (batchMode) {
-                runBatch();
-                if (done) {
-                    return crafts > before;
+        InventoryCrafting matrix = CraftingGridLogic.matrixOf(state.snapshotGrid());
+        stepping = true;
+        try {
+            do {
+                if (!work(matrix, network, deadlineNanos)) {
+                    done = true;
                 }
-            }
-        }
-        if (!done) {
-            runSlow(deadlineNanos);
+                if (crafts >= CraftingGridLogic.MAX_SHIFT_CRAFTS) {
+                    done = true;
+                }
+            } while (!done && (deadlineNanos == Long.MAX_VALUE || System.nanoTime() < deadlineNanos));
+        } catch (RuntimeException e) {
+            done = true;
+            throw e;
+        } finally {
+            stepping = false;
+            CraftingGridLogic.writeMatrixToState(state, matrix);
+            expectedRevision = state.revision();
         }
         return crafts > before;
     }
 
-    /** Stops a budgeted job where it is: every craft already done stays done and the grid is saved. */
-    public void cancel() {
-        if (done) {
-            return;
-        }
-        done = true;
-        CraftingGridLogic.writeMatrixToState(state, matrix);
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Safe batch
-    // ---------------------------------------------------------------------------------------------
-
-    private void runBatch() {
-        if (playerMain == null) {
-            done = true;
-            return;
-        }
-        ItemStack prototype = normalize(match.result(CraftingGridLogic.snapshotOf(matrix)));
-        if (prototype == null) {
-            done = true;
-            return;
-        }
-        VirtualPlayer virtualPlayer = new VirtualPlayer(playerMain);
-        NetworkSim virtualNetwork = new NetworkSim(network);
-        List<ItemStack> batchHomeless = new ArrayList<ItemStack>();
-        int made = 0;
-        boolean needValidation = false;
-        try {
-            while (crafts + made < CraftingGridLogic.MAX_SHIFT_CRAFTS) {
-                if (needValidation) {
-                    ItemStack[] snap = CraftingGridLogic.snapshotOf(matrix);
-                    boolean stillMatches;
-                    try {
-                        stillMatches = match.matches(snap);
-                    } catch (RuntimeException e) {
-                        stillMatches = false;
-                    }
-                    if (!stillMatches) {
-                        CraftingGridLogic.RecipeMatch next;
-                        try {
-                            next = finder.match(snap);
-                        } catch (RuntimeException e) {
-                            next = null;
-                        }
-                        if (next == null) {
-                            break;
-                        }
-                        if (!next.repeatable()) {
-                            // The grid became something else; finish the batch and continue the
-                            // remaining crafts one by one from the next step.
-                            commitBatch(virtualPlayer, virtualNetwork, batchHomeless, made);
-                            match = next;
-                            batchMode = false;
-                            validated = false;
-                            validatedKeys = null;
-                            validatedCounts = null;
-                            return;
-                        }
-                        match = next;
-                        prototype = normalize(match.result(CraftingGridLogic.snapshotOf(matrix)));
-                        if (prototype == null) {
-                            break;
-                        }
-                    }
-                    validatedKeys = keysOf(matrix);
-                    validatedCounts = countsOf(matrix);
-                    needValidation = false;
-                }
-                ItemStack simulated = StorageLogic
-                    .insert(Collections.singletonList(virtualPlayer), prototype.copy(), true);
-                if (simulated != null && simulated.stackSize > 0) {
-                    break;
-                }
-                if (listener != null) {
-                    listener.crafted(prototype.copy(), matrix);
-                }
-                CraftingGridLogic.consumeOnce(matrix, state, virtualPlayer, virtualNetwork, batchHomeless, listener);
-                CraftingGridLogic.refillMatrix(matrix, state, virtualNetwork);
-                ItemStack leftover = StorageLogic
-                    .insert(Collections.singletonList(virtualPlayer), prototype.copy(), false);
-                if (leftover != null && leftover.stackSize > 0) {
-                    ItemStack rest = virtualNetwork.insert(leftover, false);
-                    if (rest != null) {
-                        storeInEmptyGrid(matrix, rest, batchHomeless);
-                    }
-                }
-                made++;
-                if (!keysEqual(validatedKeys, keysOf(matrix))) {
-                    needValidation = true;
-                }
-            }
-        } catch (RuntimeException e) {
-            if (made > 0) {
-                commitBatch(virtualPlayer, virtualNetwork, batchHomeless, made);
-            }
-            done = true;
-            throw e;
-        }
-        if (made > 0) {
-            if (!commitBatch(virtualPlayer, virtualNetwork, batchHomeless, made)) {
-                done = true;
-                return;
-            }
-        }
-        done = true;
-    }
-
-    private boolean commitBatch(VirtualPlayer virtualPlayer, NetworkSim virtualNetwork, List<ItemStack> batchHomeless,
-        int made) {
-        if (made <= 0) {
-            return true;
-        }
-        List<ItemStack> extraHomeless = new ArrayList<ItemStack>();
-        if (!virtualNetwork.commit(extraHomeless)) {
-            appendHomeless(batchHomeless);
-            appendHomeless(extraHomeless);
+    /** One group or one craft. False when nothing more can be crafted. */
+    private boolean work(InventoryCrafting matrix, ItemStore network, long deadlineNanos) {
+        findRecipe(matrix);
+        ItemStack[] grid = CraftingGridLogic.snapshotOf(matrix);
+        ItemStack result = CraftingGridState.normalize(match != null ? match.result(grid) : finder.result(grid));
+        if (result == null) {
             return false;
         }
-        commitPlayer(virtualPlayer, extraHomeless);
-        CraftingGridLogic.writeMatrixToState(state, matrix);
-        crafts += made;
-        appendHomeless(batchHomeless);
-        appendHomeless(extraHomeless);
+        int room = roomFor(result);
+        if (room <= 0) {
+            return false;
+        }
+        if (match != null && match.repeatable()) {
+            Group group = Group.plan(
+                matrix,
+                state,
+                network,
+                Math.min(groupLimit(deadlineNanos), Math.min(room, CraftingGridLogic.MAX_SHIFT_CRAFTS - crafts)));
+            if (group != null) {
+                runGroup(group, matrix, network, result);
+                return true;
+            }
+        }
+        craftOne(matrix, network, result);
         return true;
     }
 
-    private void appendHomeless(List<ItemStack> stacks) {
-        if (homeless == null || stacks == null) {
-            return;
+    private long nanosPerCraft;
+
+    private int groupLimit(long deadlineNanos) {
+        if (deadlineNanos == Long.MAX_VALUE) {
+            return Integer.MAX_VALUE;
         }
-        for (ItemStack stack : stacks) {
-            if (stack != null && stack.stackSize > 0 && stack.getItem() != null) {
-                homeless.add(stack.copy());
-            }
+        if (nanosPerCraft <= 0L) {
+            return FIRST_GROUP;
         }
+        long left = Math.max(0L, deadlineNanos - System.nanoTime());
+        return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, left / nanosPerCraft));
     }
 
-    private void commitPlayer(VirtualPlayer virtualPlayer, List<ItemStack> extraHomeless) {
-        if (playerMain == null) {
-            return;
-        }
-        if (virtualPlayer.actualUnchanged()) {
-            ItemStack[] initial = virtualPlayer.initial();
-            for (int slot = 0; slot < virtualPlayer.size(); slot++) {
-                ItemStack now = normalize(virtualPlayer.getStackInSlot(slot));
-                if (sameStack(initial[slot], now)) {
-                    continue;
-                }
-                playerMain.setInventorySlotContents(slot, now);
-            }
-            playerMain.markDirty();
-            return;
-        }
-        // A crafting event changed the real inventory during the batch (for example a mod gives
-        // a book on a special craft). Add what the batch produced on top of that state instead of
-        // overwriting the event's items.
-        for (Map.Entry<ItemKey, Long> entry : virtualPlayer.inserted.entrySet()) {
-            long amount = entry.getValue() == null ? 0L
-                : entry.getValue()
-                    .longValue();
-            if (amount <= 0L) {
-                continue;
-            }
-            ItemKey key = entry.getKey();
-            ItemStack prototype = key.toStack(1);
-            long accepted = StorageLogic.insertBulk(Collections.singletonList(playerMain), prototype, amount, false);
-            long left = amount - accepted;
-            if (left > 0L) {
-                ItemStack rest = key.toStack((int) Math.min(Integer.MAX_VALUE, left));
-                ItemStack remainder = network == null ? rest : network.insert(rest, false);
-                if (remainder != null && remainder.stackSize > 0) {
-                    extraHomeless.add(remainder.copy());
-                }
+    /** Asks for the recipe again only when something changed that the recipe can see. */
+    private void findRecipe(InventoryCrafting matrix) {
+        ItemKey[] keys = new ItemKey[SLOTS];
+        int[] counts = new int[SLOTS];
+        boolean same = matchedKeys != null;
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack stack = CraftingGridState.normalize(matrix.getStackInSlot(i));
+            keys[i] = ItemKey.of(stack);
+            counts[i] = stack == null ? 0 : stack.stackSize;
+            if (same && (keys[i] == null ? matchedKeys[i] != null
+                : !keys[i].equals(matchedKeys[i])
+                    || counts[i] != matchedCounts[i] && (match == null || !match.repeatable()))) {
+                same = false;
             }
         }
-        playerMain.markDirty();
+        if (!same) {
+            match = finder.match(CraftingGridLogic.snapshotOf(matrix));
+        }
+        matchedKeys = keys;
+        matchedCounts = counts;
     }
 
-    private static void storeInEmptyGrid(InventoryCrafting matrix, ItemStack stack, List<ItemStack> homeless) {
-        ItemStack rest = normalize(stack);
-        for (int slot = 0; slot < CraftingGridState.SLOTS && rest != null; slot++) {
-            if (matrix.getStackInSlot(slot) != null) {
-                continue;
-            }
-            int limit = rest.getMaxStackSize();
-            if (limit <= 0) {
-                break;
-            }
-            int amount = Math.min(limit, rest.stackSize);
-            ItemStack placed = rest.copy();
-            placed.stackSize = amount;
-            matrix.setInventorySlotContents(slot, placed);
-            if (amount >= rest.stackSize) {
-                rest = null;
-            } else {
-                rest.stackSize -= amount;
-            }
-        }
-        if (rest != null && homeless != null) {
-            homeless.add(rest.copy());
-        }
+    /** How often the whole result fits into the player's inventory. */
+    private int roomFor(ItemStack result) {
+        long wanted = (long) (CraftingGridLogic.MAX_SHIFT_CRAFTS - crafts) * result.stackSize;
+        long accepted = StorageLogic.insertBulk(Collections.singletonList(playerMain), result.copy(), wanted, true);
+        return (int) (accepted / result.stackSize);
     }
 
-    // ---------------------------------------------------------------------------------------------
-    // One-by-one fallback with validation and a time budget
-    // ---------------------------------------------------------------------------------------------
-
-    private void runSlow(long deadlineNanos) {
-        if (playerMain == null) {
+    private void craftOne(InventoryCrafting matrix, ItemStore network, ItemStack result) {
+        ItemStack given = result.copy();
+        announce(given, matrix);
+        if (!CraftingGridLogic.consumeOnce(matrix, playerMain, network, homeless, listener)) {
+            // Another mod's item failed before anything was consumed: no ingredients, no result.
             done = true;
             return;
         }
-        boolean any = false;
+        // Counted here: from now on the grid has changed and must be written back.
+        crafts++;
+        CraftingGridLogic.refillMatrix(matrix, state, network);
+        give(given, matrix, network);
+    }
+
+    private void announce(ItemStack given, InventoryCrafting matrix) {
+        if (listener == CraftingGridLogic.NO_LISTENER) {
+            return;
+        }
+        CraftingGridLogic.announce(listener, given, matrix);
+    }
+
+    /** Returns true when the result went into an empty grid slot, so the group must be planned again. */
+    private boolean give(ItemStack given, InventoryCrafting matrix, ItemStore network) {
+        return CraftingGridLogic.preserveMatrix(matrix, playerMain, network, given, homeless);
+    }
+
+    private void runGroup(Group group, InventoryCrafting matrix, ItemStore network, ItemStack result) {
+        long start = System.nanoTime();
+        int before = crafts;
+        groups++;
         try {
-            while (!done) {
-                if (any && deadlineNanos != Long.MAX_VALUE && System.nanoTime() >= deadlineNanos) {
-                    break;
+            int count = group.take(network);
+            boolean events = listener != CraftingGridLogic.NO_LISTENER;
+            ItemKey resultKey = ItemKey.of(result);
+            Receiver receiver = new Receiver(result, matrix, network);
+            for (int i = 0; i < count && !done; i++) {
+                if (!events) {
+                    group.consume(matrix);
+                    crafts++;
+                    if (receiver.accept()) {
+                        group.giveBack(network, playerMain, homeless);
+                        return;
+                    }
+                    continue;
                 }
-                if (!craftOneSlow()) {
-                    break;
+                ItemStack given = result.copy();
+                group.remember(matrix);
+                receiver.remember();
+                announce(given, matrix);
+                boolean untouched = group.unchanged(matrix) && receiver.unchanged();
+                if (!untouched) {
+                    // A listener changed the grid or the inventory: finish this craft the plain
+                    // way with everything back in its place, and calculate again.
+                    group.giveBack(network, playerMain, homeless);
+                    if (CraftingGridLogic.consumeOnce(matrix, playerMain, network, homeless, listener)) {
+                        crafts++;
+                        CraftingGridLogic.refillMatrix(matrix, state, network);
+                        give(given, matrix, network);
+                    } else {
+                        done = true;
+                    }
+                    return;
                 }
-                any = true;
-                if (crafts >= CraftingGridLogic.MAX_SHIFT_CRAFTS) {
-                    done = true;
-                    break;
+                group.consume(matrix);
+                crafts++;
+                if (given.stackSize == result.stackSize && resultKey.matches(given)) {
+                    if (receiver.accept()) {
+                        group.giveBack(network, playerMain, homeless);
+                        return;
+                    }
+                } else {
+                    group.giveBack(network, playerMain, homeless);
+                    give(given, matrix, network);
+                    return;
                 }
             }
         } finally {
-            if (any || !validated) {
-                CraftingGridLogic.writeMatrixToState(state, matrix);
+            group.giveBack(network, playerMain, homeless);
+            int made = crafts - before;
+            if (made > 0) {
+                nanosPerCraft = Math.max(1L, (System.nanoTime() - start) / made);
+                playerMain.markDirty();
             }
         }
     }
 
-    private boolean craftOneSlow() {
-        ItemKey[] keys = keysOf(matrix);
-        int[] counts = countsOf(matrix);
-        ItemStack[] grid = CraftingGridLogic.liveStacksOf(matrix);
-        if (match != null) {
-            boolean sameContent = validated && keysEqual(validatedKeys, keys) && countsEqual(validatedCounts, counts);
-            if (!sameContent) {
-                boolean stillMatches;
-                try {
-                    stillMatches = match.matches(CraftingGridLogic.snapshotOf(matrix));
-                } catch (RuntimeException e) {
-                    stillMatches = false;
-                }
-                if (!stillMatches) {
-                    CraftingGridLogic.RecipeMatch next;
-                    try {
-                        next = finder.match(CraftingGridLogic.snapshotOf(matrix));
-                    } catch (RuntimeException e) {
-                        next = null;
-                    }
-                    if (next == null) {
-                        done = true;
-                        return false;
-                    }
-                    match = next;
-                }
-                validatedKeys = keys;
-                validatedCounts = counts;
-                validated = true;
-            }
-        }
-        ItemStack result;
-        if (match != null) {
-            result = normalize(match.result(CraftingGridLogic.snapshotOf(matrix)));
-        } else {
-            result = normalize(finder.result(CraftingGridLogic.snapshotOf(matrix)));
-        }
-        if (result == null) {
-            done = true;
-            return false;
-        }
-        if (playerMain == null) {
-            done = true;
-            return false;
-        }
-        ItemStack simulated = StorageLogic.insert(Collections.singletonList(playerMain), result.copy(), true);
-        int simulatedLeft = simulated == null ? 0 : simulated.stackSize;
-        if (simulatedLeft > 0) {
-            done = true;
-            return false;
-        }
-        if (listener != null) {
-            listener.crafted(result.copy(), matrix);
-        }
-        CraftingGridLogic.consumeOnce(matrix, state, playerMain, network, homeless, listener);
-        CraftingGridLogic.refillMatrix(matrix, state, network);
-        ItemStack leftover = StorageLogic.insert(Collections.singletonList(playerMain), result.copy(), false);
-        if (leftover != null && leftover.stackSize > 0) {
-            ItemStack rest = network == null ? leftover : normalize(network.insert(leftover.copy(), false));
-            if (rest != null) {
-                storeInEmptyGrid(matrix, rest, homeless);
-            }
-        }
-        crafts++;
-        validated = false;
-        return true;
-    }
+    /**
+     * Gives equal results to the player. The first of a stack goes through the normal insert; the
+     * following ones grow the stack that an insert would fill next, which is the first one with
+     * room.
+     */
+    private final class Receiver {
 
-    // ---------------------------------------------------------------------------------------------
-    // Virtual player and network used by the batch
-    // ---------------------------------------------------------------------------------------------
+        private final ItemStack result;
+        private final ItemKey key;
+        private final int limit;
+        private final InventoryCrafting matrix;
+        private final ItemStore network;
+        private ItemStack open;
+        private int openSlot;
+        private final ItemStack[] slots = new ItemStack[playerMain.getSizeInventory()];
+        private final int[] sizes = new int[slots.length];
 
-    private static final class VirtualPlayer implements IInventory {
-
-        private final IInventory actual;
-        private final ItemStack[] slots;
-        private final ItemStack[] initial;
-        private final ItemKey[] initialKeys;
-        private final int[] initialCounts;
-        private final LinkedHashMap<ItemKey, Long> inserted = new LinkedHashMap<ItemKey, Long>();
-
-        VirtualPlayer(IInventory actual) {
-            this.actual = actual;
-            int size = Math.max(0, actual.getSizeInventory());
-            this.slots = new ItemStack[size];
-            this.initial = new ItemStack[size];
-            this.initialKeys = new ItemKey[size];
-            this.initialCounts = new int[size];
-            for (int i = 0; i < size; i++) {
-                ItemStack stack = normalize(actual.getStackInSlot(i));
-                slots[i] = stack;
-                initial[i] = stack;
-                initialKeys[i] = stack == null ? null : ItemKey.of(stack);
-                initialCounts[i] = stack == null ? 0 : stack.stackSize;
-            }
+        Receiver(ItemStack result, InventoryCrafting matrix, ItemStore network) {
+            this.result = result;
+            this.key = ItemKey.of(result);
+            this.limit = Math.min(result.getMaxStackSize(), playerMain.getInventoryStackLimit());
+            this.matrix = matrix;
+            this.network = network;
         }
 
-        int size() {
-            return slots.length;
-        }
-
-        ItemStack[] initial() {
-            return initial;
-        }
-
-        boolean actualUnchanged() {
-            if (actual.getSizeInventory() != slots.length) {
+        boolean accept() {
+            if (open != null && playerMain.getStackInSlot(openSlot) == open
+                && open.stackSize + result.stackSize <= limit) {
+                open.stackSize += result.stackSize;
                 return false;
             }
-            for (int i = 0; i < slots.length; i++) {
-                ItemStack current = normalize(actual.getStackInSlot(i));
-                ItemKey key = current == null ? null : ItemKey.of(current);
-                int count = current == null ? 0 : current.stackSize;
-                if (key == null ? initialKeys[i] != null : !key.equals(initialKeys[i])) {
+            boolean placedInGrid = give(result.copy(), matrix, network);
+            open = null;
+            for (int slot = 0; slot < slots.length; slot++) {
+                ItemStack stack = playerMain.getStackInSlot(slot);
+                if (stack != null && stack.stackSize < limit && key.matches(stack)) {
+                    open = stack;
+                    openSlot = slot;
+                    break;
+                }
+            }
+            return placedInGrid;
+        }
+
+        void forget() {
+            open = null;
+        }
+
+        void remember() {
+            for (int slot = 0; slot < slots.length; slot++) {
+                slots[slot] = playerMain.getStackInSlot(slot);
+                sizes[slot] = slots[slot] == null ? 0 : slots[slot].stackSize;
+            }
+        }
+
+        boolean unchanged() {
+            for (int slot = 0; slot < slots.length; slot++) {
+                ItemStack now = playerMain.getStackInSlot(slot);
+                if (now != slots[slot] || now != null && now.stackSize != sizes[slot]) {
                     return false;
                 }
-                if (count != initialCounts[i]) {
+            }
+            return true;
+        }
+    }
+
+    /** Ingredients of a number of equal crafts, taken from the network before the first one. */
+    private static final class Group {
+
+        private final ItemKey[] keys = new ItemKey[SLOTS];
+        private final int[] counts = new int[SLOTS];
+        private final boolean[] refills = new boolean[SLOTS];
+        private final Map<ItemKey, int[]> held = new LinkedHashMap<ItemKey, int[]>();
+        private final ItemStack[] seen = new ItemStack[SLOTS];
+        private final int[] seenSizes = new int[SLOTS];
+        private final int[] seenDamage = new int[SLOTS];
+        private int wanted;
+
+        /** Null when these crafts are not all alike and have to be done one by one. */
+        static Group plan(InventoryCrafting matrix, CraftingGridState state, ItemStore network, int limit) {
+            Group group = new Group();
+            for (int i = 0; i < SLOTS; i++) {
+                ItemStack stack = CraftingGridState.normalize(matrix.getStackInSlot(i));
+                ItemKey pattern = network == null ? null : state.patternKey(i);
+                if (stack == null) {
+                    if (pattern != null && network.extract(pattern, 1, true) != null) {
+                        return null; // The first refill changes the kinds in the grid.
+                    }
+                    continue;
+                }
+                if (stack.getItem()
+                    .hasContainerItem(stack)) {
+                    return null;
+                }
+                group.keys[i] = ItemKey.of(stack);
+                group.counts[i] = stack.stackSize;
+                if (pattern != null) {
+                    if (!pattern.equals(group.keys[i])) {
+                        return null;
+                    }
+                    group.refills[i] = true;
+                    if (!group.held.containsKey(pattern)) {
+                        group.held.put(pattern, new int[1]);
+                    }
+                }
+            }
+            int crafts = limit;
+            for (int i = 0; i < SLOTS; i++) {
+                if (group.keys[i] != null && !group.refills[i]) {
+                    crafts = Math.min(crafts, group.counts[i]);
+                }
+            }
+            Map<ItemKey, int[]> stock = new LinkedHashMap<ItemKey, int[]>();
+            for (ItemKey key : group.held.keySet()) {
+                int most = group.need(key, crafts) + group.lastRefills(key, crafts);
+                ItemStack available = most <= 0 ? null : network.extract(key, most, true);
+                stock.put(key, new int[] { available == null ? 0 : available.stackSize });
+            }
+            group.wanted = group.possible(crafts, stock);
+            for (ItemKey key : group.held.keySet()) {
+                int need = group.need(key, group.wanted);
+                stock.get(key)[0] = Math.min(stock.get(key)[0], need + group.lastRefills(key, group.wanted));
+            }
+            group.request = stock;
+            return group;
+        }
+
+        private Map<ItemKey, int[]> request;
+
+        /** Pieces of this kind that must come from the network so that all the crafts can happen. */
+        private int need(ItemKey key, int crafts) {
+            int need = 0;
+            for (int i = 0; i < SLOTS; i++) {
+                if (refills[i] && key.equals(keys[i])) {
+                    need += Math.max(0, crafts - counts[i]);
+                }
+            }
+            return need;
+        }
+
+        /** Slots of this kind that are empty after the last craft and are filled once more. */
+        private int lastRefills(ItemKey key, int crafts) {
+            int refilled = 0;
+            for (int i = 0; i < SLOTS; i++) {
+                if (refills[i] && key.equals(keys[i]) && crafts >= counts[i]) {
+                    refilled++;
+                }
+            }
+            return refilled;
+        }
+
+        /** The largest number of crafts this stock is enough for; at least one, the grid is full. */
+        private int possible(int limit, Map<ItemKey, int[]> stock) {
+            int low = 1;
+            int high = Math.max(1, limit);
+            while (low < high) {
+                int middle = low + (high - low + 1) / 2;
+                boolean enough = true;
+                for (Map.Entry<ItemKey, int[]> entry : stock.entrySet()) {
+                    if (need(entry.getKey(), middle) > entry.getValue()[0]) {
+                        enough = false;
+                        break;
+                    }
+                }
+                if (enough) {
+                    low = middle;
+                } else {
+                    high = middle - 1;
+                }
+            }
+            return low;
+        }
+
+        /** Really takes the ingredients, one extract for each kind, and tells how many crafts they allow. */
+        int take(ItemStore network) {
+            for (Map.Entry<ItemKey, int[]> entry : request.entrySet()) {
+                int amount = entry.getValue()[0];
+                if (amount <= 0) {
+                    continue;
+                }
+                ItemStack taken = network.extract(entry.getKey(), amount, false);
+                held.get(entry.getKey())[0] = taken == null ? 0 : Math.max(0, taken.stackSize);
+            }
+            return possible(wanted, held);
+        }
+
+        /** One craft: one piece from each slot, and emptied slots are filled again. */
+        void consume(InventoryCrafting matrix) {
+            for (int i = 0; i < SLOTS; i++) {
+                if (keys[i] == null) {
+                    continue;
+                }
+                ItemStack stack = matrix.getStackInSlot(i);
+                if (stack.stackSize > 1) {
+                    ItemStack rest = stack.copy();
+                    rest.stackSize--;
+                    matrix.setInventorySlotContents(i, rest);
+                } else {
+                    matrix.setInventorySlotContents(i, null);
+                }
+            }
+            for (int i = 0; i < SLOTS; i++) {
+                if (!refills[i] || matrix.getStackInSlot(i) != null) {
+                    continue;
+                }
+                int[] left = held.get(keys[i]);
+                if (left[0] > 0) {
+                    left[0]--;
+                    matrix.setInventorySlotContents(i, keys[i].toStack(1));
+                }
+            }
+        }
+
+        void remember(InventoryCrafting matrix) {
+            for (int i = 0; i < SLOTS; i++) {
+                seen[i] = matrix.getStackInSlot(i);
+                seenSizes[i] = seen[i] == null ? 0 : seen[i].stackSize;
+                seenDamage[i] = seen[i] == null ? 0 : seen[i].getItemDamage();
+            }
+        }
+
+        boolean unchanged(InventoryCrafting matrix) {
+            for (int i = 0; i < SLOTS; i++) {
+                ItemStack now = matrix.getStackInSlot(i);
+                if (now != seen[i] || now != null && (keys[i] == null || now.stackSize != seenSizes[i]
+                    || now.getItemDamage() != seenDamage[i]
+                    || !keys[i].matches(now))) {
                     return false;
                 }
             }
             return true;
         }
 
-        private void recordInsertion(ItemStack oldStack, ItemStack next) {
-            if (next == null) {
-                return;
-            }
-            ItemKey nextKey = ItemKey.of(next);
-            if (nextKey == null) {
-                return;
-            }
-            ItemKey oldKey = oldStack == null ? null : ItemKey.of(oldStack);
-            long added;
-            if (oldKey == null) {
-                added = next.stackSize;
-            } else if (oldKey.equals(nextKey)) {
-                added = next.stackSize - (oldStack == null ? 0 : oldStack.stackSize);
-            } else {
-                return;
-            }
-            if (added <= 0L) {
-                return;
-            }
-            Long current = inserted.get(nextKey);
-            inserted.put(nextKey, Long.valueOf((current == null ? 0L : current.longValue()) + added));
-        }
-
-        @Override
-        public int getSizeInventory() {
-            return slots.length;
-        }
-
-        @Override
-        public ItemStack getStackInSlot(int index) {
-            if (index < 0 || index >= slots.length) {
-                return null;
-            }
-            return slots[index];
-        }
-
-        @Override
-        public ItemStack decrStackSize(int index, int count) {
-            if (index < 0 || index >= slots.length || count <= 0) {
-                return null;
-            }
-            ItemStack stack = slots[index];
-            if (stack == null) {
-                return null;
-            }
-            ItemStack result;
-            if (stack.stackSize <= count) {
-                result = stack;
-                slots[index] = null;
-            } else {
-                result = stack.splitStack(count);
-                if (stack.stackSize <= 0) {
-                    slots[index] = null;
-                }
-            }
-            return result;
-        }
-
-        @Override
-        public ItemStack getStackInSlotOnClosing(int index) {
-            ItemStack stack = getStackInSlot(index);
-            if (index >= 0 && index < slots.length) {
-                slots[index] = null;
-            }
-            return stack;
-        }
-
-        @Override
-        public void setInventorySlotContents(int index, ItemStack stack) {
-            if (index < 0 || index >= slots.length) {
-                return;
-            }
-            ItemStack next = normalize(stack);
-            recordInsertion(slots[index], next);
-            slots[index] = next;
-        }
-
-        @Override
-        public String getInventoryName() {
-            return actual.getInventoryName();
-        }
-
-        @Override
-        public boolean hasCustomInventoryName() {
-            return actual.hasCustomInventoryName();
-        }
-
-        @Override
-        public int getInventoryStackLimit() {
-            return actual.getInventoryStackLimit();
-        }
-
-        @Override
-        public void markDirty() {}
-
-        @Override
-        public boolean isUseableByPlayer(net.minecraft.entity.player.EntityPlayer player) {
-            return true;
-        }
-
-        @Override
-        public void openInventory() {}
-
-        @Override
-        public void closeInventory() {}
-
-        @Override
-        public boolean isItemValidForSlot(int index, ItemStack stack) {
-            return index >= 0 && index < slots.length && actual.isItemValidForSlot(index, stack);
-        }
-    }
-
-    private static final class NetworkSim implements ItemStore {
-
-        private final ItemStore actual;
-        private final Map<ItemKey, Long> remaining = new LinkedHashMap<ItemKey, Long>();
-        private final LinkedHashMap<ItemKey, Long> delta = new LinkedHashMap<ItemKey, Long>();
-
-        NetworkSim(ItemStore actual) {
-            this.actual = actual;
-        }
-
-        private long available(ItemKey key) {
-            if (key == null) {
-                return 0L;
-            }
-            Long known = remaining.get(key);
-            if (known != null) {
-                return known.longValue();
-            }
-            long count = 0L;
-            if (actual != null) {
-                try {
-                    count = actual.count(key);
-                } catch (RuntimeException e) {
-                    count = 0L;
-                }
-            }
-            remaining.put(key, Long.valueOf(count));
-            return count;
-        }
-
-        private void addDelta(ItemKey key, long change) {
-            if (key == null || change == 0L) {
-                return;
-            }
-            Long old = delta.get(key);
-            long next = (old == null ? 0L : old.longValue()) + change;
-            if (next == 0L) {
-                delta.remove(key);
-            } else {
-                delta.put(key, Long.valueOf(next));
-            }
-        }
-
-        @Override
-        public Map<ItemKey, Long> list() {
-            return Collections.emptyMap();
-        }
-
-        @Override
-        public long count(ItemKey key) {
-            return available(key);
-        }
-
-        @Override
-        public ItemStack insert(ItemStack input, boolean simulate) {
-            if (input == null || input.getItem() == null || input.stackSize <= 0) {
-                return null;
-            }
-            ItemStack remainder;
-            if (actual == null) {
-                remainder = input.copy();
-            } else {
-                try {
-                    remainder = actual.insert(input.copy(), true);
-                } catch (RuntimeException e) {
-                    remainder = input.copy();
-                }
-            }
-            int accepted = input.stackSize - (remainder == null ? 0 : remainder.stackSize);
-            if (accepted > 0) {
-                ItemKey key = ItemKey.of(input);
-                if (!simulate) {
-                    remaining.put(key, Long.valueOf(available(key) + accepted));
-                    addDelta(key, -accepted);
-                }
-            }
-            return remainder == null ? null : remainder.copy();
-        }
-
-        @Override
-        public ItemStack extract(ItemKey key, int amount, boolean simulate) {
-            if (key == null || amount <= 0) {
-                return null;
-            }
-            long have = available(key);
-            int taken = (int) Math.min((long) amount, have);
-            if (taken <= 0) {
-                return null;
-            }
-            if (!simulate) {
-                remaining.put(key, Long.valueOf(have - taken));
-                addDelta(key, taken);
-            }
-            return key.toStack(taken);
-        }
-
-        /** Applies the net changes to the real network in one operation per kind. */
-        boolean commit(List<ItemStack> extraHomeless) {
-            if (actual == null || delta.isEmpty()) {
-                return true;
-            }
-            List<ItemStack> extracted = new ArrayList<ItemStack>();
-            for (Map.Entry<ItemKey, Long> entry : delta.entrySet()) {
-                long amount = entry.getValue() == null ? 0L
-                    : entry.getValue()
-                        .longValue();
-                if (amount <= 0L) {
+        /** Returns what an interrupted group did not use. Normally there is nothing. */
+        void giveBack(ItemStore network, IInventory playerMain, List<ItemStack> homeless) {
+            for (Map.Entry<ItemKey, int[]> entry : held.entrySet()) {
+                int amount = entry.getValue()[0];
+                if (amount <= 0) {
                     continue;
                 }
-                int need = (int) Math.min(Integer.MAX_VALUE, amount);
-                ItemStack got;
+                entry.getValue()[0] = 0;
+                ItemStack left = entry.getKey()
+                    .toStack(amount);
                 try {
-                    got = actual.extract(entry.getKey(), need, false);
+                    left = network instanceof NetworkView ? ((NetworkView) network).insertReadable(left, false)
+                        : network.insert(left, false);
                 } catch (RuntimeException e) {
-                    got = null;
+                    SccPort.LOG.warn("Could not put crafting ingredients back into the network", e);
                 }
-                int taken = got == null ? 0 : got.stackSize;
-                if (taken < need) {
-                    if (got != null && got.stackSize > 0) {
-                        extracted.add(got);
-                    }
-                    rollback(extracted, extraHomeless);
-                    return false;
+                left = CraftingGridState.normalize(left);
+                if (left != null) {
+                    left = CraftingGridState
+                        .normalize(StorageLogic.insert(Collections.singletonList(playerMain), left, false));
                 }
-                if (got != null) {
-                    extracted.add(got);
-                }
-            }
-            for (Map.Entry<ItemKey, Long> entry : delta.entrySet()) {
-                long amount = entry.getValue() == null ? 0L
-                    : entry.getValue()
-                        .longValue();
-                if (amount >= 0L) {
-                    continue;
-                }
-                int give = (int) Math.min(Integer.MAX_VALUE, -amount);
-                ItemStack stack = entry.getKey()
-                    .toStack(give);
-                ItemStack rest;
-                try {
-                    rest = actual.insert(stack, false);
-                } catch (RuntimeException e) {
-                    rest = stack;
-                }
-                if (rest != null && rest.stackSize > 0) {
-                    extraHomeless.add(rest.copy());
-                }
-            }
-            return true;
-        }
-
-        private void rollback(List<ItemStack> extracted, List<ItemStack> extraHomeless) {
-            for (ItemStack stack : extracted) {
-                if (stack == null || stack.stackSize <= 0) {
-                    continue;
-                }
-                ItemStack rest;
-                try {
-                    rest = actual.insert(stack.copy(), false);
-                } catch (RuntimeException e) {
-                    rest = stack;
-                }
-                if (rest != null && rest.stackSize > 0) {
-                    extraHomeless.add(rest.copy());
-                    SccPort.LOG.warn(
-                        "Could not put back {} items after a failed batch extract",
-                        Integer.valueOf(rest.stackSize));
+                if (left != null && homeless != null) {
+                    homeless.add(left);
                 }
             }
         }
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Small grid comparisons
-    // ---------------------------------------------------------------------------------------------
-
-    private static ItemKey[] keysOf(InventoryCrafting matrix) {
-        ItemKey[] keys = new ItemKey[CraftingGridState.SLOTS];
-        for (int i = 0; i < keys.length; i++) {
-            ItemStack stack = normalize(matrix.getStackInSlot(i));
-            keys[i] = stack == null ? null : ItemKey.of(stack);
-        }
-        return keys;
-    }
-
-    private static int[] countsOf(InventoryCrafting matrix) {
-        int[] counts = new int[CraftingGridState.SLOTS];
-        for (int i = 0; i < counts.length; i++) {
-            ItemStack stack = normalize(matrix.getStackInSlot(i));
-            counts[i] = stack == null ? 0 : stack.stackSize;
-        }
-        return counts;
-    }
-
-    private static boolean keysEqual(ItemKey[] first, ItemKey[] second) {
-        if (first == null || second == null) {
-            return first == second;
-        }
-        for (int i = 0; i < first.length; i++) {
-            if (first[i] == null ? second[i] != null : !first[i].equals(second[i])) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean countsEqual(int[] first, int[] second) {
-        if (first == null || second == null) {
-            return first == second;
-        }
-        for (int i = 0; i < first.length; i++) {
-            if (first[i] != second[i]) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean sameStack(ItemStack first, ItemStack second) {
-        ItemStack a = normalize(first);
-        ItemStack b = normalize(second);
-        if (a == null || b == null) {
-            return a == b;
-        }
-        if (a.stackSize != b.stackSize) {
-            return false;
-        }
-        ItemKey ka = ItemKey.of(a);
-        ItemKey kb = ItemKey.of(b);
-        return ka != null && ka.equals(kb);
-    }
-
-    private static ItemStack normalize(ItemStack stack) {
-        return CraftingGridState.normalize(stack);
     }
 }

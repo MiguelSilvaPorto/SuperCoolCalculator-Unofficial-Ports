@@ -211,8 +211,8 @@ public final class OrderServer {
 
     /** Called from ContainerTerminal's stock poll with the current network listing. */
     public static void terminalPolled(EntityPlayerMP player, World world, int x, int y, int z, NetworkView network,
-        Map<ItemKey, Long> stock) {
-        AvailableServer.terminalPolled(player, world, x, y, z, network, stock);
+        long version, Map<ItemKey, Long> stock) {
+        AvailableServer.terminalPolled(player, world, x, y, z, network, version, stock);
     }
 
     private static CraftableSync.Payload craftablePayloadLocked() {
@@ -1400,8 +1400,7 @@ public final class OrderServer {
         if (player.openContainer instanceof ContainerTerminal) {
             ContainerTerminal open = (ContainerTerminal) player.openContainer;
             if (open.isServerSide() && open.getX() == x && open.getY() == y && open.getZ() == z) {
-                open.onNetworkChanged(network);
-                open.detectAndSendChanges();
+                open.networkTouched();
             }
         }
     }

@@ -83,6 +83,7 @@ public enum TerminalCategory {
     private static volatile OreNameSource oreNameSource = DEFAULT_ORE_NAMES;
 
     private final String id;
+    private static final int CACHE_LIMIT = 100000;
     private final Map<ItemKey, Boolean> plainCache = new HashMap<ItemKey, Boolean>();
 
     TerminalCategory(String id) {
@@ -126,6 +127,9 @@ public enum TerminalCategory {
             Boolean cached = plainCache.get(key);
             if (cached == null) {
                 cached = Boolean.valueOf(safeMatches(key.toStack(1)));
+                if (plainCache.size() >= CACHE_LIMIT) {
+                    plainCache.clear();
+                }
                 plainCache.put(key, cached);
             }
             return cached.booleanValue();
