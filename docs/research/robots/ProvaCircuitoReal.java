@@ -2,6 +2,12 @@ package io.github.miguelsilvaporto.sccport.craft;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -17,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.zip.GZIPOutputStream;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -26,6 +33,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.IFluidContainerItem;
 import net.minecraftforge.oredict.OreDictionary;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -58,6 +66,7 @@ public class ProvaCircuitoReal {
     private static final long HARD_LIMIT_NANOS = 8L * 60L * 1_000_000_000L;
     private static final long MAP_BUDGET_NANOS = 40_000_000L;
     private static final long SAMPLE_BUDGET_NANOS = 20_000_000L;
+    private static final long RECORD_BUDGET_NANOS = 25_000_000L;
     private static final long PLAN_TIMEOUT_NANOS = 45_000_000_000L;
     private static final int SAMPLE_SIZE = 300;
     private static final int MAX_MISSING_LINES = 40;
@@ -68,14 +77,35 @@ public class ProvaCircuitoReal {
     private static final String[] CIRCUIT_CONSTANTS = new String[] { "Circuit_Parts_Vacuum_Tube", "NandChip",
         "Circuit_Basic", "Circuit_Microprocessor", "Circuit_Good", "Circuit_Integrated_Good", "Circuit_Processor",
         "Circuit_Advanced", "Circuit_Nanoprocessor" };
+    private static final String[] CIRCUIT_AGES = new String[] { "ULV", "ULV", "LV", "LV", "MV", "MV", "MV", "HV", "HV" };
 
-    private static final String[] TYPICAL_MACHINES = new String[] { "gregtech:gt.recipe.assembler",
-        "gregtech:gt.recipe.circuitassembler", "gregtech:gt.recipe.cuttingsaw", "gregtech:gt.recipe.cutter",
-        "gregtech:gt.recipe.laserengraver", "gregtech:gt.recipe.metalbender", "gregtech:gt.recipe.wiremill",
-        "gregtech:gt.recipe.lathe", "gregtech:gt.recipe.extruder", "gregtech:gt.recipe.compressor",
-        "gregtech:gt.recipe.macerator", "gregtech:gt.recipe.chemicalreactor", "gregtech:gt.recipe.fluidsolidifier",
-        "gregtech:gt.recipe.alloysmelter", "gregtech:gt.recipe.extractor", "gregtech:gt.recipe.blastfurnace",
-        "gregtech:gt.recipe.furnace", "gregtech:gt.recipe.hammer" };
+    /**
+     * Machines a player typically has at each age. The HV player owns the cumulative lists:
+     * ULV steam/furnace basics, LV single-block processing and chemistry, MV circuit/engraving/
+     * blast machines, and the HV toolbox. Voltages are the ones these circuit recipes need.
+     */
+    private static final String[] ULV_MACHINES = new String[] { "minecraft:furnace", "gregtech:gt.recipe.macerator",
+        "gregtech:gt.recipe.extractor", "gregtech:gt.recipe.hammer", "gregtech:gt.recipe.compressor",
+        "gregtech:gt.recipe.alloysmelter" };
+
+    private static final String[] LV_ADDED_MACHINES = new String[] { "gregtech:gt.recipe.fluidsolidifier",
+        "gregtech:gt.recipe.wiremill", "gregtech:gt.recipe.metalbender", "gregtech:gt.recipe.lathe",
+        "gregtech:gt.recipe.extruder", "gregtech:gt.recipe.cutter", "gregtech:gt.recipe.cuttingsaw",
+        "gregtech:gt.recipe.assembler", "gregtech:gt.recipe.chemicalreactor", "gregtech:gt.recipe.mixer",
+        "gregtech:gt.recipe.distillery", "gregtech:gt.recipe.fermenter", "gregtech:gt.recipe.brewer",
+        "gregtech:gt.recipe.electrolyzer", "gregtech:gt.recipe.fluidextractor", "gregtech:gt.recipe.canner",
+        "gregtech:gt.recipe.centrifuge", "gregtech:gt.recipe.chemicalbath", "gregtech:gt.recipe.orewasher",
+        "gregtech:gt.recipe.thermalcentrifuge", "gregtech:gt.recipe.polarizer", "gregtech:gt.recipe.fluidheater",
+        "gregtech:gt.recipe.packager", "gregtech:gt.recipe.unpackager", "gregtech:gt.recipe.sifter",
+        "gregtech:gt.recipe.electromagneticseparator", "gregtech:gt.recipe.autoclave", "gregtech:gt.recipe.press" };
+
+    private static final String[] MV_ADDED_MACHINES = new String[] { "gregtech:gt.recipe.circuitassembler",
+        "gregtech:gt.recipe.laserengraver", "gregtech:gt.recipe.blastfurnace", "gregtech:gt.recipe.arcfurnace" };
+
+    private static final String[] HV_ADDED_MACHINES = new String[] { "gregtech:gt.recipe.vacuumfreezer",
+        "gregtech:gt.recipe.implosioncompressor" };
+
+    private static final String[] TYPICAL_MACHINES = machinesForAge("HV");
 
     private static final Map<String, Field> FIELDS = new ConcurrentHashMap<String, Field>();
     private static final Map<String, Method> METHODS = new ConcurrentHashMap<String, Method>();
@@ -110,6 +140,10 @@ public class ProvaCircuitoReal {
     private static FluidStore waterStore;
     private static PlanEnvironment typicalEnvironment;
     private static MachineRecipeSource planSource;
+    private static Recording recording;
+    private static int recordStep;
+    private static long recordStartNanos;
+    private static List<String> recordPlanLines = new ArrayList<String>();
     private static int planCursor;
     private static final AtomicReference<PlanOutcome> currentPlan = new AtomicReference<PlanOutcome>();
     private static final java.util.concurrent.atomic.AtomicInteger PLAN_GENERATION = new java.util.concurrent.atomic.AtomicInteger();
@@ -223,6 +257,10 @@ public class ProvaCircuitoReal {
         waterStore = null;
         typicalEnvironment = null;
         planSource = null;
+        recording = null;
+        recordStep = 0;
+        recordStartNanos = 0L;
+        recordPlanLines = new ArrayList<String>();
         planCursor = 0;
         currentPlan.set(null);
         planCancel = new AtomicBoolean(false);
@@ -236,7 +274,15 @@ public class ProvaCircuitoReal {
             return;
         }
         active = false;
-        phase = 7;
+        phase = 8;
+        if (recording != null) {
+            recording.close();
+            try {
+                recording.writePlanResults(recordPlanLines);
+            } catch (Throwable error) {
+                falhar("gravacao planos: " + error.getClass().getSimpleName() + ": " + safeMessage(error));
+            }
+        }
         diz("FIM falhas=" + falhas + (stopReason == null ? "" : " motivo=" + stopReason));
         try {
             MinecraftServer server = MinecraftServer.getServer();
@@ -297,12 +343,14 @@ public class ProvaCircuitoReal {
         } else if (phase == 2) {
             readMaps();
         } else if (phase == 3) {
-            checkCircuits();
+            recordRecipes();
         } else if (phase == 4) {
-            sampleRecipes();
+            checkCircuits();
         } else if (phase == 5) {
-            startPlans();
+            sampleRecipes();
         } else if (phase == 6) {
+            startPlans();
+        } else if (phase == 7) {
             tickPlans();
         } else {
             finish();
@@ -649,7 +697,7 @@ public class ProvaCircuitoReal {
             }
         }
         if (circuitCursor >= circuits.size()) {
-            phase = 4;
+            phase = 5;
             sampleMapCursor = 0;
             sampleCursor = 0;
         }
@@ -723,7 +771,7 @@ public class ProvaCircuitoReal {
         }
         if (sampleCursor >= sampleToPrint.size()) {
             diz("AMOSTRA total=" + sampleToPrint.size() + " fluidos_incluidos=" + countFluidIn(sampleToPrint));
-            phase = 5;
+            phase = 6;
         }
     }
 
@@ -948,13 +996,21 @@ public class ProvaCircuitoReal {
             failHard("receitas de mesa sumiram antes dos planos");
             return;
         }
-        rawStock = buildRawStock();
-        waterStore = waterStore();
-        typicalEnvironment = buildEnvironment();
-        planSource = buildPlanSource(preparer.getCache());
-        diz("PLANOS estoqueItens=" + rawStock.size() + " maquinas=" + TYPICAL_MACHINES.length);
+        if (rawStock == null) {
+            rawStock = buildRawStock();
+        }
+        if (waterStore == null) {
+            waterStore = waterStore();
+        }
+        if (typicalEnvironment == null) {
+            typicalEnvironment = buildEnvironment("HV");
+        }
+        if (planSource == null) {
+            planSource = buildPlanSource(preparer.getCache());
+        }
+        diz("PLANOS estoqueItens=" + rawStock.size() + " maquinas=" + TYPICAL_MACHINES.length + " ambiente=HV");
         planCursor = 0;
-        phase = 6;
+        phase = 7;
         nextPlan();
     }
 
@@ -974,35 +1030,12 @@ public class ProvaCircuitoReal {
                 }
             }
         } catch (Throwable ignored) {
-            // ore dictionary not available: the registry pass below still adds what it sees
+            // ore dictionary not available; the stock is empty as a player without resources
         }
-        addStock(stock, new ItemStack(Items.diamond));
-        addStock(stock, new ItemStack(Items.emerald));
-        addStock(stock, new ItemStack(Items.redstone));
-        addStock(stock, new ItemStack(Items.coal));
-        addStock(stock, new ItemStack(Items.clay_ball));
-        addStock(stock, new ItemStack(Items.flint));
+        // Sticky Resin (needed for the Coated Circuit Board) has no ore or dust source; the
+        // pack's guaranteed raw source is a slimeball smelted in the furnace. Everything else
+        // is raw ore/dust only (no ingots, gems, planks, logs, crops or processed parts).
         addStock(stock, new ItemStack(Items.slime_ball));
-        addStock(stock, new ItemStack(Blocks.sand));
-        addStock(stock, new ItemStack(Blocks.gravel));
-        addStock(stock, new ItemStack(Blocks.cobblestone));
-        addStock(stock, new ItemStack(Blocks.log));
-        addStock(stock, new ItemStack(Blocks.log2));
-        addStock(stock, new ItemStack(Blocks.obsidian));
-        try {
-            for (Object object : Item.itemRegistry) {
-                if (!(object instanceof Item)) {
-                    continue;
-                }
-                Item item = (Item) object;
-                ItemStack stack = new ItemStack(item, 1, 0);
-                if (isRawStack(stack)) {
-                    addStock(stock, stack);
-                }
-            }
-        } catch (Throwable ignored) {
-            // keep the ore-dictionary stock
-        }
         return stock;
     }
 
@@ -1011,42 +1044,7 @@ public class ProvaCircuitoReal {
             return false;
         }
         String lower = name.toLowerCase(java.util.Locale.ROOT);
-        if (lower.startsWith("craftinglens")) {
-            return true;
-        }
-        return lower.startsWith("ingot") || lower.startsWith("dust") || lower.startsWith("ore")
-            || lower.startsWith("raw") || lower.startsWith("gem") || lower.startsWith("log")
-            || lower.startsWith("nugget") || lower.startsWith("crop") || lower.startsWith("sand")
-            || lower.startsWith("gravel") || lower.startsWith("cobblestone") || lower.startsWith("stone");
-    }
-
-    private static boolean isRawStack(ItemStack stack) {
-        if (stack == null || stack.getItem() == null) {
-            return false;
-        }
-        String name;
-        try {
-            name = stack.getDisplayName();
-        } catch (Throwable ignored) {
-            name = null;
-        }
-        if (name == null) {
-            name = "";
-        }
-        String lower = name.toLowerCase(java.util.Locale.ROOT);
-        if (lower.contains("sticky resin") || lower.contains("raw carbon") || lower.contains("carbon fibre")
-            || lower.contains("silicon solar grade") || lower.contains("gallium")
-            || lower.contains("soldering alloy") || lower.contains("polyethylene") || lower.contains("epoxid")
-            || lower.contains("silicone rubber") || lower.contains("lens")) {
-            return true;
-        }
-        if (lower.startsWith("small pile") || lower.startsWith("tiny pile")) {
-            return false;
-        }
-        return lower.endsWith("ingot") || lower.endsWith("dust") || lower.endsWith("ore")
-            || lower.endsWith("wood") || lower.endsWith("sand") || lower.endsWith("gravel")
-            || lower.endsWith("cobblestone") || lower.endsWith("diamond") || lower.endsWith("emerald")
-            || lower.endsWith("redstone");
+        return lower.startsWith("ore") || lower.startsWith("raw") || lower.startsWith("dust");
     }
 
     private static void addStock(Map<ItemKey, Long> stock, ItemStack stack) {
@@ -1118,39 +1116,278 @@ public class ProvaCircuitoReal {
         };
     }
 
-    private static PlanEnvironment buildEnvironment() {
+    private static String[] machinesForAge(String age) {
+        LinkedHashSet<String> machines = new LinkedHashSet<String>();
+        Collections.addAll(machines, ULV_MACHINES);
+        if ("LV".equals(age) || "MV".equals(age) || "HV".equals(age)) {
+            Collections.addAll(machines, LV_ADDED_MACHINES);
+        }
+        if ("MV".equals(age) || "HV".equals(age)) {
+            Collections.addAll(machines, MV_ADDED_MACHINES);
+        }
+        if ("HV".equals(age)) {
+            Collections.addAll(machines, HV_ADDED_MACHINES);
+        }
+        return machines.toArray(new String[machines.size()]);
+    }
+
+    private static long machineVoltage(String machine, String age) {
+        if ("gregtech:gt.recipe.circuitassembler".equals(machine)
+            || "gregtech:gt.recipe.chemicalreactor".equals(machine)) {
+            return 2048L;
+        }
+        if ("gregtech:gt.recipe.laserengraver".equals(machine)
+            || "gregtech:gt.recipe.blastfurnace".equals(machine)) {
+            return 128L;
+        }
+        if ("ULV".equals(age) || "LV".equals(age)) {
+            return 32L;
+        }
+        if ("MV".equals(age)) {
+            return 128L;
+        }
+        return 512L;
+    }
+
+    private static PlanEnvironment buildEnvironment(String age) {
         PlanEnvironment.Builder builder = PlanEnvironment.builder()
             .onlyGivenMachines();
-        for (String machine : TYPICAL_MACHINES) {
-            long voltage = 512L;
-            if ("gregtech:gt.recipe.circuitassembler".equals(machine)
-                || "gregtech:gt.recipe.chemicalreactor".equals(machine)) {
-                voltage = 2048L;
-            } else if ("gregtech:gt.recipe.laserengraver".equals(machine)
-                || "gregtech:gt.recipe.blastfurnace".equals(machine)) {
-                    voltage = 128L;
-                }
-            builder.machine(machine, 1, voltage, true);
+        for (String machine : machinesForAge(age)) {
+            builder.machine(machine, 1, machineVoltage(machine, age), true);
         }
         return builder.build();
+    }
+
+    private static void recordRecipes() {
+        try {
+            if (recording == null) {
+                RecipePreparer preparer = RecipePreparer.current();
+                if (preparer == null || preparer.getCache() == null) {
+                    failHard("receitas de mesa sumiram antes da gravacao");
+                    return;
+                }
+                if (rawStock == null) {
+                    rawStock = buildRawStock();
+                }
+                if (waterStore == null) {
+                    waterStore = waterStore();
+                }
+                if (typicalEnvironment == null) {
+                    typicalEnvironment = buildEnvironment("HV");
+                }
+                if (planSource == null) {
+                    planSource = buildPlanSource(preparer.getCache());
+                }
+                MinecraftServer server = MinecraftServer.getServer();
+                File folder = server == null ? new File("scc-gravacao") : server.getFile("scc-gravacao");
+                recording = new Recording(folder, preparer.getCache());
+                recordStartNanos = now();
+                diz("GRAVACAO inicio pasta=" + folder.getAbsolutePath());
+            }
+            boolean done = recording.step(now() + RECORD_BUDGET_NANOS);
+            if (done) {
+                diz(
+                    "GRAVACAO pronta tabela=" + recording.tableCount + " modelos=" + recording.modelCount + " itens="
+                        + recording.itemCount + " oredict=" + recording.oreCount + " estoque=" + recording.stockCount
+                        + " pasta=" + recording.dir.getAbsolutePath());
+                phase = 4;
+            } else if (now() - recordStartNanos > 20_000_000_000L) {
+                recordStartNanos = now();
+                diz(
+                    "GRAVACAO progresso fase=" + recording.stageName() + " tabela=" + recording.tableCursor + "/"
+                        + recording.tableCount + " modelos=" + recording.modelCursor + "/" + recording.modelCount
+                        + " itens=" + recording.itemCursor + "/" + recording.itemRows.size() + " oredict="
+                        + recording.oreCursor + "/" + recording.oreCount);
+            }
+        } catch (Throwable error) {
+            failHard("gravacao: " + error.getClass().getSimpleName() + ": " + safeMessage(error));
+        }
     }
 
     private static MachineRecipeSource buildPlanSource(RecipeSource table) {
         List<MachineRecipe> models = new ArrayList<MachineRecipe>();
         for (String machine : TYPICAL_MACHINES) {
-            MachineRecipeIndex index = MachineRecipeCatalog.indexFor(machine);
-            if (index != null) {
-                models.addAll(index.models());
-            }
+            models.addAll(machineModelsFor(machine));
         }
         MachineRecipeIndex merged = MachineRecipeIndex.ofModels(models);
         return new MachineRecipeSource(table, merged);
+    }
+
+    /**
+     * All machine recipes of one machine type as models. Most readers already produce compact
+     * {@link MachineRecipe} models. The furnace and AE2 inscriber indexes contain CraftRecipe
+     * views instead (their readers return TaughtRecipes), so convert those views to the same
+     * model shape; otherwise the robot would plan without furnace recipes and the recording
+     * could not repeat its plans.
+     */
+    private static List<MachineRecipe> machineModelsFor(String machineType) {
+        MachineRecipeIndex index = MachineRecipeCatalog.indexFor(machineType);
+        if (index == null) {
+            return Collections.emptyList();
+        }
+        List<MachineRecipe> models = index.models();
+        if (!models.isEmpty()) {
+            return models;
+        }
+        List<CraftRecipe> recipes = index.allRecipes();
+        List<MachineRecipe> converted = new ArrayList<MachineRecipe>(recipes.size());
+        int ordinal = 0;
+        for (CraftRecipe recipe : recipes) {
+            MachineRecipe model = modelFromCraft(machineType, ordinal, recipe);
+            if (model != null) {
+                converted.add(model);
+                ordinal++;
+            }
+        }
+        return converted;
+    }
+
+    private static MachineRecipe modelFromCraft(String machineType, int ordinal, CraftRecipe recipe) {
+        if (recipe == null || !recipe.isMachineRecipe()) {
+            return null;
+        }
+        List<MachineRecipe.ItemInput> itemInputs = new ArrayList<MachineRecipe.ItemInput>();
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            MachineRecipe.ItemInput input = itemInputForIngredient(ingredient, false);
+            if (input != null) {
+                itemInputs.add(input);
+            }
+        }
+        for (Ingredient tool : recipe.getTools()) {
+            MachineRecipe.ItemInput input = itemInputForIngredient(tool, true);
+            if (input != null) {
+                itemInputs.add(input);
+            }
+        }
+        ItemStack circuit = recipe.getCircuit();
+        ItemKey circuitKey = circuit == null ? null : ItemKey.of(circuit);
+        if (circuitKey != null) {
+            boolean present = false;
+            for (MachineRecipe.ItemInput input : itemInputs) {
+                if (!input.tool()) {
+                    continue;
+                }
+                for (int i = 0; i < input.choiceCount(); i++) {
+                    if (circuitKey.equals(input.item(i))) {
+                        present = true;
+                        break;
+                    }
+                }
+                if (present) {
+                    break;
+                }
+            }
+            if (!present) {
+                itemInputs.add(
+                    new MachineRecipe.ItemInput(
+                        new ItemKey[] { circuitKey },
+                        new int[] { 1 },
+                        true,
+                        -1));
+            }
+        }
+        List<MachineRecipe.FluidInput> fluidInputs = new ArrayList<MachineRecipe.FluidInput>();
+        for (Map.Entry<FluidKey, Long> entry : recipe.getFluidInputs()
+            .entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue()
+                .longValue() <= 0L) {
+                continue;
+            }
+            int amount = (int) Math.min(Integer.MAX_VALUE, entry.getValue()
+                .longValue());
+            fluidInputs.add(new MachineRecipe.FluidInput(new FluidKey[] { entry.getKey() }, new int[] { amount }, -1));
+        }
+        List<MachineRecipe.ItemOutput> itemOutputs = new ArrayList<MachineRecipe.ItemOutput>();
+        ItemStack primary = recipe.getOutput();
+        if (primary != null && primary.getItem() != null && primary.stackSize > 0) {
+            ItemKey primaryKey = ItemKey.of(primary);
+            if (primaryKey != null) {
+                itemOutputs.add(new MachineRecipe.ItemOutput(primaryKey, primary.stackSize, 10000));
+            }
+        }
+        for (CraftRecipe.ItemOutput extra : recipe.getChanceOutputs()) {
+            if (extra == null || extra.getItem() == null || extra.getCount() <= 0 || extra.getChance() <= 0) {
+                continue;
+            }
+            itemOutputs.add(
+                new MachineRecipe.ItemOutput(
+                    extra.getItem(),
+                    extra.getCount(),
+                    Math.min(10000, extra.getChance())));
+        }
+        List<MachineRecipe.FluidOutput> fluidOutputs = new ArrayList<MachineRecipe.FluidOutput>();
+        LinkedHashSet<FluidKey> seenFluids = new LinkedHashSet<FluidKey>();
+        for (CraftRecipe.FluidOutput output : recipe.getChanceFluidOutputs()) {
+            if (output == null || output.getFluid() == null || output.getAmount() <= 0L || output.getChance() <= 0) {
+                continue;
+            }
+            seenFluids.add(output.getFluid());
+            fluidOutputs.add(
+                new MachineRecipe.FluidOutput(
+                    output.getFluid(),
+                    (int) Math.min(Integer.MAX_VALUE, output.getAmount()),
+                    Math.min(10000, output.getChance())));
+        }
+        for (Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
+            .entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue()
+                .longValue() <= 0L || seenFluids.contains(entry.getKey())) {
+                continue;
+            }
+            seenFluids.add(entry.getKey());
+            fluidOutputs.add(
+                new MachineRecipe.FluidOutput(
+                    entry.getKey(),
+                    (int) Math.min(Integer.MAX_VALUE, entry.getValue()
+                        .longValue()),
+                    10000));
+        }
+        ItemKey special = recipe.getSpecialItem() == null ? null : ItemKey.of(recipe.getSpecialItem());
+        return new MachineRecipe(
+            machineType,
+            machineType,
+            ordinal,
+            itemInputs.toArray(new MachineRecipe.ItemInput[itemInputs.size()]),
+            fluidInputs.toArray(new MachineRecipe.FluidInput[fluidInputs.size()]),
+            itemOutputs.toArray(new MachineRecipe.ItemOutput[itemOutputs.size()]),
+            fluidOutputs.toArray(new MachineRecipe.FluidOutput[fluidOutputs.size()]),
+            false,
+            recipe.getGtDuration(),
+            recipe.getGtEut(),
+            0,
+            special);
+    }
+
+    private static MachineRecipe.ItemInput itemInputForIngredient(Ingredient ingredient, boolean tool) {
+        if (ingredient == null || ingredient.getAccepted()
+            .isEmpty()) {
+            return null;
+        }
+        List<ItemKey> keys = new ArrayList<ItemKey>();
+        for (ItemStack stack : ingredient.getAccepted()) {
+            if (stack == null || stack.getItem() == null) {
+                continue;
+            }
+            ItemKey key = ItemKey.of(stack);
+            if (key != null && !keys.contains(key)) {
+                keys.add(key);
+            }
+        }
+        if (keys.isEmpty()) {
+            return null;
+        }
+        int[] counts = new int[keys.size()];
+        Arrays.fill(counts, 1);
+        return new MachineRecipe.ItemInput(keys.toArray(new ItemKey[keys.size()]), counts, tool, -1);
     }
 
     private static void tickPlans() {
         PlanOutcome outcome = currentPlan.getAndSet(null);
         if (outcome != null) {
             diz(outcome.line);
+            if (outcome.record != null) {
+                recordPlanLines.add(outcome.record);
+            }
             if (outcome.failure != null) {
                 falhar(outcome.failure);
             }
@@ -1171,7 +1408,7 @@ public class ProvaCircuitoReal {
         planStartedNanos = 0L;
         if (planCursor >= circuits.size()) {
             diz("PLANOS terminados");
-            phase = 7;
+            phase = 8;
             return;
         }
         final CircuitTarget circuit = circuits.get(planCursor++);
@@ -1228,10 +1465,15 @@ public class ProvaCircuitoReal {
                     }
                     String line = describePlan(circuit, plan, elapsed, checker);
                     if (!cancelFlag.get() && generation == currentPlanGeneration) {
-                        currentPlan.set(
-                            new PlanOutcome(
-                                line,
-                                plan.isPossible() && !"ok".equals(checker) ? "plan checker: " + checker : null));
+                        String failure = null;
+                        if (!plan.isPossible()) {
+                            failure = "plano " + circuit.label + " impossivel: faltam itens=["
+                                + describeMissingItems(plan.getMissingItems()) + "] fluidos=["
+                                + describeMissingFluids(plan.getMissingFluids()) + "]";
+                        } else if (!"ok".equals(checker)) {
+                            failure = "plan checker: " + checker;
+                        }
+                        currentPlan.set(new PlanOutcome(line, failure, describePlanRecord(circuit, plan)));
                     }
                 } catch (Throwable error) {
                     if (!cancelFlag.get() && generation == currentPlanGeneration) {
@@ -1239,7 +1481,8 @@ public class ProvaCircuitoReal {
                             new PlanOutcome(
                                 "PLANO " + circuit.label + " erro=" + error.getClass().getSimpleName() + ": "
                                     + compact(safeMessage(error), 240),
-                                "plano " + circuit.label + " falhou: " + error.getClass().getSimpleName()));
+                                "plano " + circuit.label + " falhou: " + error.getClass().getSimpleName(),
+                                null));
                     }
                 }
             }
@@ -1295,6 +1538,746 @@ public class ProvaCircuitoReal {
         return limitJoin(values, 6, 120);
     }
 
+    private static String describePlanRecord(CircuitTarget circuit, CraftPlan plan) {
+        StringBuilder builder = new StringBuilder();
+        builder.append("resultado\t")
+            .append(cleanText(circuit.label))
+            .append("\tpossivel\t")
+            .append(plan.isPossible() ? 1 : 0)
+            .append("\tpassos\t")
+            .append(plan.getSteps()
+                .size())
+            .append('\n');
+        List<CraftStep> steps = plan.getSteps();
+        for (int i = 0; i < steps.size(); i++) {
+            CraftStep step = steps.get(i);
+            CraftRecipe recipe = step.getRecipe();
+            ItemStack output = recipe.getOutput();
+            int outputNumber = output == null ? -1 : recording.numberIfPresent(output);
+            String machine = recipe.isMachineRecipe() ? recipe.getMachineType() : "mesa";
+            builder.append("passo\t")
+                .append(cleanText(circuit.label))
+                .append('\t')
+                .append(i)
+                .append('\t')
+                .append(step.getTimes())
+                .append('\t')
+                .append(outputNumber)
+                .append('\t')
+                .append(recipe.getOutputCount())
+                .append('\t')
+                .append(cleanText(machine == null ? "" : machine))
+                .append('\t')
+                .append(cleanText(recipe.getId() == null ? "" : recipe.getId()))
+                .append('\n');
+        }
+        return builder.toString();
+    }
+
+    private static String cleanText(String text) {
+        return text == null ? "" : text.replace('\t', ' ')
+            .replace('\n', ' ')
+            .replace('\r', ' ');
+    }
+
+    /**
+     * Writes everything the tests need into {@code scc-gravacao}: table recipes as the mod has
+     * them, every machine recipe model, the item table with container/fluid behaviour, the ore
+     * dictionary, the raw stock and the machine environment. Work is split into short server-tick
+     * slices so the server is never held for a whole recording.
+     */
+    private static final class Recording {
+
+        final File dir;
+        final RecipeSource tableSource;
+        final Map<ItemKey, Integer> nums = new LinkedHashMap<ItemKey, Integer>();
+        final List<String> itemRows = new ArrayList<String>();
+        final List<CraftRecipe> tableRecipes = new ArrayList<CraftRecipe>();
+        final List<MachineRecipe> models = new ArrayList<MachineRecipe>();
+        final String[] oreNames;
+        final List<ItemKey> tableOutputs;
+        final List<String> modelSourceTypes = new ArrayList<String>();
+        final List<Map.Entry<ItemKey, Long>> stockEntries;
+        final Map<String, List<MachineRecipe>> modelsByType = new LinkedHashMap<String, List<MachineRecipe>>();
+        final Set<String> loadedModelTypes = new LinkedHashSet<String>();
+        final Set<CraftRecipe> seenTable = Collections.newSetFromMap(new IdentityHashMap<CraftRecipe, Boolean>());
+        int tableCount;
+        int modelCount;
+        final int oreCount;
+        final int stockCount;
+        int itemCount;
+        int stage;
+        int tableOutputCursor;
+        int tableCursor;
+        int modelSourceCursor;
+        List<MachineRecipe> currentModelSource;
+        String currentModelSourceType;
+        int currentModelSourceOffset;
+        int modelCursor;
+        int oreCursor;
+        int stockCursor;
+        int itemCursor;
+        BufferedWriter stockWriter;
+        final BufferedWriter tableWriter;
+        final BufferedWriter modelWriter;
+        final BufferedWriter oreWriter;
+        final BufferedWriter itemWriter;
+
+        Recording(File dir, RecipeSource tableSource) throws IOException {
+            this.dir = dir;
+            this.tableSource = tableSource;
+            if (!dir.exists() && !dir.mkdirs()) {
+                throw new IOException("nao foi possivel criar " + dir.getAbsolutePath());
+            }
+            File oldPlans = new File(dir, "planos.tsv");
+            if (oldPlans.exists()) {
+                oldPlans.delete();
+            }
+            writeSmallFile(new File(dir, "formato.tsv"), "versao\t2\n");
+
+            List<ItemKey> outputs = tableSource.outputKeys() == null ? Collections.<ItemKey>emptyList()
+                : new ArrayList<ItemKey>(tableSource.outputKeys());
+            this.tableOutputs = outputs;
+            for (MapInfo info : maps) {
+                if (info.index != null && info.type != null && !info.type.isEmpty()) {
+                    modelSourceTypes.add(info.type);
+                }
+            }
+            for (String type : MachineRecipeCatalog.knownListNames()) {
+                if (type != null && !type.isEmpty()) {
+                    modelSourceTypes.add(type);
+                }
+            }
+            String[] extra = new String[] { "minecraft:furnace", "ae2:inscriber", "enderio:alloy_smelter",
+                "enderio:sag_mill", "enderio:vat", "railcraft:coke_oven", "railcraft:blast_furnace" };
+            for (String type : extra) {
+                modelSourceTypes.add(type);
+            }
+            this.stockEntries = new ArrayList<Map.Entry<ItemKey, Long>>(rawStock.entrySet());
+            this.stockCount = stockEntries.size();
+
+            StringBuilder machinesText = new StringBuilder();
+            for (String age : new String[] { "ULV", "LV", "MV", "HV" }) {
+                for (String machine : machinesForAge(age)) {
+                    machinesText.append(age)
+                        .append('\t')
+                        .append(machine)
+                        .append('\t')
+                        .append(machineVoltage(machine, age))
+                        .append("\t1\n");
+                }
+            }
+            writeSmallFile(new File(dir, "maquinas.tsv"), machinesText.toString());
+
+            StringBuilder circuitsText = new StringBuilder();
+            for (int i = 0; i < circuits.size(); i++) {
+                CircuitTarget circuit = circuits.get(i);
+                String tier = i < CIRCUIT_AGES.length ? CIRCUIT_AGES[i] : "HV";
+                circuitsText.append("circuito\t")
+                    .append(cleanText(circuit.label))
+                    .append('\t')
+                    .append(num(circuit.stack))
+                    .append("\t1\tHV\t")
+                    .append(tier)
+                    .append('\n');
+            }
+            writeSmallFile(new File(dir, "circuitos.tsv"), circuitsText.toString());
+
+            String[] names = OreDictionary.getOreNames();
+            names = names == null ? new String[0] : names.clone();
+            Arrays.sort(names);
+            this.oreNames = names;
+            this.oreCount = names.length;
+
+            this.tableWriter = openWriter(new File(dir, "receitas.tsv.gz"), true);
+            this.modelWriter = openWriter(new File(dir, "modelos.tsv.gz"), true);
+            this.oreWriter = openWriter(new File(dir, "oredict.tsv"), false);
+            this.itemWriter = openWriter(new File(dir, "itens.tsv"), false);
+        }
+
+        String stageName() {
+            if (stage == 0) {
+                return "tabela-coleta";
+            }
+            if (stage == 1) {
+                return "tabela";
+            }
+            if (stage == 2) {
+                return "modelos-coleta";
+            }
+            if (stage == 3) {
+                return "modelos";
+            }
+            if (stage == 4) {
+                return "oredict";
+            }
+            if (stage == 5) {
+                return "estoque";
+            }
+            if (stage == 6) {
+                return "itens";
+            }
+            return "fim";
+        }
+
+        boolean step(long deadline) throws IOException {
+            if (stage == 0) {
+                int progressed = 0;
+                while (tableOutputCursor < tableOutputs.size() && (progressed == 0 || now() < deadline)) {
+                    ItemKey key = tableOutputs.get(tableOutputCursor++);
+                    List<CraftRecipe> recipes = tableSource.recipesFor(key);
+                    if (recipes != null) {
+                        for (CraftRecipe recipe : recipes) {
+                            if (recipe != null && !recipe.isMachineRecipe() && seenTable.add(recipe)) {
+                                tableRecipes.add(recipe);
+                            }
+                        }
+                    }
+                    progressed++;
+                }
+                if (tableOutputCursor >= tableOutputs.size()) {
+                    tableCount = tableRecipes.size();
+                    tableOutputs.clear();
+                    seenTable.clear();
+                    tableCursor = 0;
+                    stage = 1;
+                }
+                return false;
+            }
+            if (stage == 1) {
+                int wrote = 0;
+                while (tableCursor < tableCount && (wrote == 0 || now() < deadline)) {
+                    writeTable(tableRecipes.get(tableCursor++));
+                    wrote++;
+                }
+                if (tableCursor >= tableCount) {
+                    tableRecipes.clear();
+                    stage = 2;
+                }
+                return false;
+            }
+            if (stage == 2) {
+                int progressed = 0;
+                while (now() < deadline || progressed == 0) {
+                    if (currentModelSource != null) {
+                        while (currentModelSourceOffset < currentModelSource.size()
+                            && (progressed == 0 || now() < deadline)) {
+                            MachineRecipe model = currentModelSource.get(currentModelSourceOffset++);
+                            if (model != null) {
+                                String actualType = model.machineType();
+                                List<MachineRecipe> bucket = modelsByType.get(actualType);
+                                if (bucket == null) {
+                                    bucket = new ArrayList<MachineRecipe>();
+                                    modelsByType.put(actualType, bucket);
+                                }
+                                bucket.add(model);
+                                loadedModelTypes.add(actualType);
+                            }
+                            progressed++;
+                        }
+                        if (currentModelSourceOffset >= currentModelSource.size()) {
+                            if (currentModelSourceType != null) {
+                                loadedModelTypes.add(currentModelSourceType);
+                            }
+                            currentModelSource = null;
+                            currentModelSourceType = null;
+                            currentModelSourceOffset = 0;
+                        }
+                        if (progressed > 0 && now() >= deadline) {
+                            break;
+                        }
+                        if (currentModelSource != null) {
+                            continue;
+                        }
+                    }
+                    boolean found = false;
+                    while (modelSourceCursor < modelSourceTypes.size()) {
+                        String type = modelSourceTypes.get(modelSourceCursor++);
+                        if (type == null || loadedModelTypes.contains(type)) {
+                            continue;
+                        }
+                        currentModelSourceType = type;
+                        currentModelSource = machineModelsFor(type);
+                        currentModelSourceOffset = 0;
+                        found = true;
+                        break;
+                    }
+                    if (!found) {
+                        break;
+                    }
+                    if (progressed == 0 && now() >= deadline) {
+                        continue;
+                    }
+                }
+                if (currentModelSource == null && modelSourceCursor >= modelSourceTypes.size()) {
+                    LinkedHashSet<String> orderedTypes = new LinkedHashSet<String>(Arrays.asList(TYPICAL_MACHINES));
+                    orderedTypes.addAll(modelsByType.keySet());
+                    models.clear();
+                    for (String type : orderedTypes) {
+                        List<MachineRecipe> list = modelsByType.get(type);
+                        if (list != null) {
+                            models.addAll(list);
+                        }
+                    }
+                    modelsByType.clear();
+                    modelCount = models.size();
+                    modelCursor = 0;
+                    stage = 3;
+                }
+                return false;
+            }
+            if (stage == 3) {
+                int wrote = 0;
+                while (modelCursor < modelCount && (wrote == 0 || now() < deadline)) {
+                    writeModel(models.get(modelCursor++));
+                    wrote++;
+                }
+                if (modelCursor >= modelCount) {
+                    models.clear();
+                    stage = 4;
+                }
+                return false;
+            }
+            if (stage == 4) {
+                int wrote = 0;
+                while (oreCursor < oreCount && (wrote == 0 || now() < deadline)) {
+                    writeOre(oreNames[oreCursor++]);
+                    wrote++;
+                }
+                if (oreCursor >= oreCount) {
+                    stage = 5;
+                }
+                return false;
+            }
+            if (stage == 5) {
+                if (stockWriter == null) {
+                    stockWriter = openWriter(new File(dir, "estoque.tsv"), false);
+                }
+                int wrote = 0;
+                while (stockCursor < stockEntries.size() && (wrote == 0 || now() < deadline)) {
+                    Map.Entry<ItemKey, Long> entry = stockEntries.get(stockCursor++);
+                    stockWriter.write(
+                        num(entry.getKey()
+                            .toStack(1)) + "\t" + entry.getValue() + "\n");
+                    wrote++;
+                }
+                if (stockCursor >= stockEntries.size()) {
+                    closeQuietly(stockWriter);
+                    stockWriter = null;
+                    stage = 6;
+                }
+                return false;
+            }
+            if (stage == 6) {
+                int wrote = 0;
+                while (itemCursor < itemRows.size() && (wrote == 0 || now() < deadline)) {
+                    itemWriter.write(itemRows.get(itemCursor++));
+                    itemWriter.write('\n');
+                    wrote++;
+                }
+                if (itemCursor >= itemRows.size()) {
+                    this.itemCount = itemRows.size();
+                    stage = 7;
+                }
+                return false;
+            }
+            closeQuietly(tableWriter);
+            closeQuietly(modelWriter);
+            closeQuietly(oreWriter);
+            closeQuietly(itemWriter);
+            stage = 8;
+            return true;
+        }
+
+        void close() {
+            closeQuietly(tableWriter);
+            closeQuietly(modelWriter);
+            closeQuietly(oreWriter);
+            closeQuietly(itemWriter);
+            closeQuietly(stockWriter);
+            stockWriter = null;
+        }
+
+        void writePlanResults(List<String> lines) throws IOException {
+            StringBuilder builder = new StringBuilder();
+            if (lines != null) {
+                for (String line : lines) {
+                    if (line == null) {
+                        continue;
+                    }
+                    builder.append(line);
+                    if (!line.endsWith("\n")) {
+                        builder.append('\n');
+                    }
+                }
+            }
+            writeSmallFile(new File(dir, "planos.tsv"), builder.toString());
+        }
+
+        int numberIfPresent(ItemStack stack) {
+            if (stack == null || stack.getItem() == null) {
+                return -1;
+            }
+            try {
+                ItemStack single = stack.copy();
+                single.stackSize = 1;
+                Integer value = nums.get(ItemKey.of(single));
+                return value == null ? -1 : value.intValue();
+            } catch (Throwable ignored) {
+                return -1;
+            }
+        }
+
+        int num(ItemStack stack) {
+            if (stack == null || stack.getItem() == null) {
+                throw new IllegalArgumentException("item vazio na gravacao");
+            }
+            ItemStack single = stack.copy();
+            single.stackSize = 1;
+            ItemKey key = ItemKey.of(single);
+            if (key == null) {
+                throw new IllegalArgumentException("item sem chave: " + stackId(stack));
+            }
+            Integer existing = nums.get(key);
+            if (existing != null) {
+                return existing.intValue();
+            }
+            int number = nums.size();
+            nums.put(key, Integer.valueOf(number));
+            itemRows.add(null);
+            itemRows.set(number, captureItem(number, single));
+            return number;
+        }
+
+        private String captureItem(int number, ItemStack stack) {
+            String registry = registryName(stack);
+            String nbt = stack.stackTagCompound == null ? "null" : cleanText(String.valueOf(stack.stackTagCompound));
+            String name;
+            try {
+                name = cleanText(String.valueOf(stack.getDisplayName()));
+            } catch (Throwable ignored) {
+                name = "?";
+            }
+            int maxDamage = 0;
+            boolean damageable = false;
+            int maxStack = 64;
+            try {
+                maxDamage = stack.getMaxDamage();
+                damageable = stack.isItemStackDamageable();
+                maxStack = Math.max(1, stack.getMaxStackSize());
+            } catch (Throwable ignored) {
+                // keep defaults
+            }
+            boolean hasContainer = false;
+            String containerSpec = "";
+            try {
+                hasContainer = stack.getItem()
+                    .hasContainerItem(stack);
+                if (hasContainer) {
+                    ItemStack result = stack.getItem()
+                        .getContainerItem(stack.copy());
+                    if (result != null && result.getItem() != null) {
+                        containerSpec = registryName(result) + "/" + result.getItemDamage() + " "
+                            + (result.stackTagCompound == null ? "null"
+                                : cleanText(String.valueOf(result.stackTagCompound)));
+                    }
+                }
+            } catch (Throwable ignored) {
+                // no container callback
+            }
+            boolean ifluid = false;
+            int capacity = 0;
+            try {
+                ifluid = stack.getItem() instanceof IFluidContainerItem;
+                if (ifluid) {
+                    capacity = ((IFluidContainerItem) stack.getItem()).getCapacity(stack.copy());
+                }
+            } catch (Throwable ignored) {
+                // no fluid interface
+            }
+            String fluidSpec = "-";
+            try {
+                FluidContainerInfo info = FluidContainerInfo.of(stack);
+                if (info != null && info.getFluid() != null && info.getAmount() > 0L) {
+                    ItemStack empty = info.getEmptyContainer();
+                    int emptyNumber = empty == null || empty.getItem() == null ? -1 : num(empty);
+                    fluidSpec = cleanText(info.getFluid()
+                        .getName()) + "*" + info.getAmount() + "*" + emptyNumber + "*"
+                        + (info.recipeReturnsEmpty() ? 1 : 0);
+                }
+            } catch (Throwable ignored) {
+                // not a filled fluid container
+            }
+            StringBuilder builder = new StringBuilder(192);
+            builder.append(number)
+                .append('\t')
+                .append(registry)
+                .append('\t')
+                .append(stack.getItemDamage())
+                .append('\t')
+                .append(nbt)
+                .append('\t')
+                .append(name)
+                .append('\t')
+                .append(maxDamage)
+                .append('/')
+                .append(damageable)
+                .append('/')
+                .append(maxStack)
+                .append('\t')
+                .append(containerSpec)
+                .append('\t')
+                .append(stack.getItem()
+                    .getClass()
+                    .getName())
+                .append('\t')
+                .append(ifluid ? 1 : 0)
+                .append('\t')
+                .append(capacity)
+                .append('\t')
+                .append(fluidSpec)
+                .append('\t')
+                .append(hasContainer ? 1 : 0);
+            return builder.toString();
+        }
+
+        private static String registryName(ItemStack stack) {
+            try {
+                Object name = Item.itemRegistry.getNameForObject(stack.getItem());
+                return name == null ? stack.getItem()
+                    .getClass()
+                    .getName() : cleanText(String.valueOf(name));
+            } catch (Throwable ignored) {
+                return stack.getItem()
+                    .getClass()
+                    .getName();
+            }
+        }
+
+        private void writeTable(CraftRecipe recipe) throws IOException {
+            StringBuilder builder = new StringBuilder(256);
+            builder.append("mesa\t")
+                .append(num(recipe.getOutput()))
+                .append('*')
+                .append(recipe.getOutputCount())
+                .append('\t');
+            appendIngredients(builder, recipe.getIngredients());
+            builder.append('\t');
+            appendIngredients(builder, recipe.getTools());
+            builder.append('\t');
+            appendFluids(builder, recipe.getFluidInputs());
+            builder.append('\t');
+            appendFluids(builder, recipe.getFluidOutputs());
+            builder.append('\t')
+                .append(cleanText(recipe.getId() == null ? "" : recipe.getId()))
+                .append('\t');
+            boolean first = true;
+            for (ItemStack leftover : recipe.getLeftovers()) {
+                if (leftover == null || leftover.getItem() == null) {
+                    continue;
+                }
+                if (!first) {
+                    builder.append(';');
+                }
+                first = false;
+                builder.append(num(leftover))
+                    .append('*')
+                    .append(leftover.stackSize);
+            }
+            builder.append('\n');
+            tableWriter.write(builder.toString());
+        }
+
+        private void appendIngredients(StringBuilder builder, List<Ingredient> ingredients) {
+            boolean firstSlot = true;
+            for (Ingredient ingredient : ingredients) {
+                if (!firstSlot) {
+                    builder.append(';');
+                }
+                firstSlot = false;
+                boolean firstChoice = true;
+                for (ItemStack stack : ingredient.getAccepted()) {
+                    if (stack == null || stack.getItem() == null) {
+                        continue;
+                    }
+                    if (!firstChoice) {
+                        builder.append('|');
+                    }
+                    firstChoice = false;
+                    builder.append(num(stack))
+                        .append('*')
+                        .append(stack.stackSize);
+                }
+            }
+        }
+
+        private static void appendFluids(StringBuilder builder, Map<FluidKey, Long> fluids) {
+            boolean first = true;
+            for (Map.Entry<FluidKey, Long> entry : fluids.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) {
+                    continue;
+                }
+                if (!first) {
+                    builder.append(';');
+                }
+                first = false;
+                builder.append(cleanText(entry.getKey()
+                    .getName()))
+                    .append('*')
+                    .append(entry.getValue());
+            }
+        }
+
+        private void writeModel(MachineRecipe model) throws IOException {
+            StringBuilder builder = new StringBuilder(256);
+            builder.append(cleanText(model.machineType()))
+                .append('\t')
+                .append(cleanText(model.mapName()))
+                .append('\t')
+                .append(model.ordinal())
+                .append('\t')
+                .append(model.hidden() ? 1 : 0)
+                .append('\t')
+                .append(model.duration())
+                .append('\t')
+                .append(model.euT())
+                .append('\t')
+                .append(model.specialValue())
+                .append('\t');
+            if (model.specialItem() == null) {
+                builder.append('-');
+            } else {
+                builder.append(num(model.specialItem()
+                    .toStack(1)));
+            }
+            builder.append('\t');
+            boolean first = true;
+            for (int i = 0; i < model.itemOutputCount(); i++) {
+                MachineRecipe.ItemOutput output = model.itemOutput(i);
+                if (!first) {
+                    builder.append(';');
+                }
+                first = false;
+                builder.append(num(output.item()
+                    .toStack(1)))
+                    .append('*')
+                    .append(output.count())
+                    .append('*')
+                    .append(output.chance());
+            }
+            builder.append('\t');
+            first = true;
+            for (int i = 0; i < model.fluidOutputCount(); i++) {
+                MachineRecipe.FluidOutput output = model.fluidOutput(i);
+                if (!first) {
+                    builder.append(';');
+                }
+                first = false;
+                builder.append(cleanText(output.fluid()
+                    .getName()))
+                    .append('*')
+                    .append(output.amount())
+                    .append('*')
+                    .append(output.chance());
+            }
+            builder.append('\t');
+            first = true;
+            for (int i = 0; i < model.itemInputCount(); i++) {
+                MachineRecipe.ItemInput input = model.itemInput(i);
+                if (!first) {
+                    builder.append(';');
+                }
+                first = false;
+                builder.append(input.tool() ? 'T' : 'I')
+                    .append(':')
+                    .append(input.slot())
+                    .append(':');
+                for (int j = 0; j < input.choiceCount(); j++) {
+                    if (j > 0) {
+                        builder.append('|');
+                    }
+                    builder.append(num(input.item(j)
+                        .toStack(1)))
+                        .append('*')
+                        .append(input.count(j));
+                }
+            }
+            builder.append('\t');
+            first = true;
+            for (int i = 0; i < model.fluidInputCount(); i++) {
+                MachineRecipe.FluidInput input = model.fluidInput(i);
+                if (!first) {
+                    builder.append(';');
+                }
+                first = false;
+                builder.append(input.slot())
+                    .append(':');
+                for (int j = 0; j < input.choiceCount(); j++) {
+                    if (j > 0) {
+                        builder.append('|');
+                    }
+                    builder.append(cleanText(input.fluid(j)
+                        .getName()))
+                        .append('*')
+                        .append(input.amount(j));
+                }
+            }
+            builder.append('\n');
+            modelWriter.write(builder.toString());
+        }
+
+        private void writeOre(String name) throws IOException {
+            StringBuilder builder = new StringBuilder(name);
+            builder.append('\t');
+            boolean first = true;
+            List<ItemStack> stacks = OreDictionary.getOres(name);
+            if (stacks != null) {
+                for (ItemStack stack : stacks) {
+                    if (stack == null || stack.getItem() == null) {
+                        continue;
+                    }
+                    if (!first) {
+                        builder.append(';');
+                    }
+                    first = false;
+                    builder.append(num(stack))
+                        .append('*')
+                        .append(stack.stackSize);
+                }
+            }
+            builder.append('\n');
+            oreWriter.write(builder.toString());
+        }
+
+        private static void closeQuietly(BufferedWriter writer) {
+            if (writer == null) {
+                return;
+            }
+            try {
+                writer.close();
+            } catch (IOException ignored) {
+                // server shutting down
+            }
+        }
+    }
+
+    private static BufferedWriter openWriter(File file, boolean gzip) throws IOException {
+        java.io.OutputStream out = new FileOutputStream(file);
+        if (gzip) {
+            out = new GZIPOutputStream(out, 1 << 16);
+        }
+        return new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8), 1 << 16);
+    }
+
+    private static void writeSmallFile(File file, String text) throws IOException {
+        BufferedWriter writer = openWriter(file, false);
+        try {
+            writer.write(text);
+        } finally {
+            writer.close();
+        }
+    }
+
     private static final class MapInfo {
 
         final String type;
@@ -1342,10 +2325,12 @@ public class ProvaCircuitoReal {
 
         final String line;
         final String failure;
+        final String record;
 
-        PlanOutcome(String line, String failure) {
+        PlanOutcome(String line, String failure, String record) {
             this.line = line;
             this.failure = failure;
+            this.record = record;
         }
     }
 }
