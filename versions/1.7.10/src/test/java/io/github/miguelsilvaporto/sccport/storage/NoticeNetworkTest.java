@@ -459,11 +459,14 @@ class NoticeNetworkTest {
         assertEquals(null, remainder);
         assertTrue(view.isRefreshing(), "our own mutation raised a notice");
         assertEquals(Long.valueOf(8L), view.count(key));
+        assertTrue(!view.isRefreshing(), "the own notice is handled once");
+        chest.reads = 0L;
         view.advanceRefresh(1L);
+        long oneRound = chest.reads;
+        assertTrue(oneRound > 0L && oneRound <= 27L, "the idle round reads the chest once: " + oneRound);
         chest.reads = 0L;
         view.advanceRefresh(2L);
-        view.advanceRefresh(3L);
-        assertEquals(0L, chest.reads, "the own notice does not read for ever");
+        assertEquals(0L, chest.reads, "the idle round does not read every tick");
         assertEquals(
             Long.valueOf(8L),
             view.list()

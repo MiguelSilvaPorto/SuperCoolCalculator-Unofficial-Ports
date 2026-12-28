@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -130,14 +131,16 @@ public final class NetworkView implements ItemStore {
     /** Foreign slots read in one tick while the network is first discovered. */
     private static final int DISCOVERY_SLOT_BUDGET = 1024;
     private static final long DISCOVERY_NANOS_BUDGET = 1_200_000L;
-    /** Foreign slots read in one background turn of an unannounced or safety round. */
-    private static final int BACKGROUND_SLOT_BUDGET = 512;
-    private static final long BACKGROUND_NANOS_BUDGET = 2_000_000L;
-    /** A source that announces changes is checked once in a while in case a notice was lost. */
-    static final long SAFETY_ROUND_TICKS = 1200L;
-    private static final long FAST_POLL_TICKS = 10L;
-    private static final long QUIET_POLL_TICKS = 40L;
-    private static final long FIRST_SILENT_DELAY_TICKS = 20L;
+    /** Foreign slots read per tick while a window, order or other consumer waits. */
+    public static final int DEMAND_SLOT_BUDGET = 512;
+    private static final long DEMAND_NANOS_BUDGET = 2_000_000L;
+    /** Foreign slots read per tick by the cheap background round when nobody waits. */
+    static final int IDLE_SLOT_BUDGET = 64;
+    private static final long IDLE_NANOS_BUDGET = 2_000_000L;
+    /** Quiet time after a background round before the next idle round starts. */
+    static final long IDLE_REST_TICKS = 20L;
+    /** How long a consumer's freshness request stays alive without being renewed. */
+    private static final long DEMAND_HOLD_TICKS = 40L;
     private static final int[] HORIZONTAL_DX = { -1, 1, 0, 0 };
     private static final int[] HORIZONTAL_DZ = { 0, 0, -1, 1 };
 
@@ -191,11 +194,15 @@ public final class NetworkView implements ItemStore {
     private long discoveryTotalSlots;
     private long discoveryDoneSlots;
     private boolean scheduledPass;
-    private boolean scheduledPassAgain;
-    private boolean scheduledPassForce;
+    private boolean scheduledPassDemand;
     private boolean noticeFlushedThisTick;
     private long fallbackServerTick;
     private long lastDiscoveryTurn = Long.MIN_VALUE;
+    private final IdentityHashMap<Object, Long> freshOwners = new IdentityHashMap<Object, Long>();
+    private boolean demandWasActive;
+    private boolean demandPending;
+    private long idleRestUntil = Long.MIN_VALUE;
+    private int missingWaits;
 
     NetworkView(StorageWorld world) {
         this.world = world;
@@ -252,13 +259,13 @@ public final class NetworkView implements ItemStore {
         return (int) percent;
     }
 
-    /** Called by open terminal windows: unannounced storages are read more often while one is open. */
+    /** Called by open terminal windows: everything is read in demand rounds while one is open. */
     public void windowOpened(Object owner) {
         if (owner != null && openWindows.add(owner)) {
-            for (Source source : sources) {
-                if (!source.keyed && !source.noticeTrusted && !source.noticeProven) {
-                    source.nextDueTick = Math.min(source.nextDueTick, clock + FAST_POLL_TICKS);
-                }
+            boolean wasActive = hasDemand();
+            idleRestUntil = Long.MIN_VALUE;
+            if (!wasActive) {
+                demandPending = true;
             }
         }
     }
@@ -269,54 +276,40 @@ public final class NetworkView implements ItemStore {
         }
     }
 
-    private boolean windowOpen() {
-        return !openWindows.isEmpty();
+    /**
+     * Keeps this network on demand while a consumer is waiting for its stock. Consumers renew
+     * this every tick or every check; it lapses shortly after the last request so an abandoned
+     * consumer cannot keep the network at the expensive cadence.
+     */
+    public void keepFresh(Object owner) {
+        if (owner == null) {
+            return;
+        }
+        boolean wasActive = hasDemand();
+        freshOwners.put(owner, Long.valueOf(clock + DEMAND_HOLD_TICKS));
+        idleRestUntil = Long.MIN_VALUE;
+        if (!wasActive) {
+            demandPending = true;
+        }
     }
 
-    /** True when this source is expected to announce changes through the world. */
-    private static final ClassValue<Boolean> TILE_NOTIFIES = new ClassValue<Boolean>() {
-
-        @Override
-        protected Boolean computeValue(Class<?> type) {
-            String name = type.getName();
-            if (name.startsWith("gregtech.") || name.startsWith("gtPlusPlus.")
-                || name.startsWith("appeng.")
-                || name.startsWith("mcp.mobius.betterbarrels.")
-                || name.startsWith("com.jaquadro.")
-                || name.startsWith("crazypants.")) {
-                return Boolean.FALSE;
-            }
-            Class<?> each = type;
-            while (each != null && each != net.minecraft.tileentity.TileEntity.class) {
-                for (java.lang.reflect.Method method : each.getDeclaredMethods()) {
-                    String methodName = method.getName();
-                    if ("markDirty".equals(methodName) || "func_70296_d".equals(methodName)
-                        || "onInventoryChanged".equals(methodName)) {
-                        return Boolean.FALSE;
-                    }
-                }
-                each = each.getSuperclass();
-            }
-            return Boolean.TRUE;
-        }
-    };
-
-    private static boolean storageAnnouncesChanges(BulkStorage bulk) {
-        if (bulk == null) {
-            return false;
-        }
-        if (keyed(bulk)) {
+    private boolean hasDemand() {
+        if (!openWindows.isEmpty()) {
             return true;
         }
-        if (bulk instanceof DrawerBulkStorage || bulk instanceof SingleItemBulkStorage) {
+        if (freshOwners.isEmpty()) {
             return false;
         }
-        Object identity = identity(bulk);
-        if (!(identity instanceof net.minecraft.tileentity.TileEntity)) {
-            return false;
+        Iterator<Map.Entry<Object, Long>> iterator = freshOwners.entrySet()
+            .iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next()
+                .getValue()
+                .longValue() <= clock) {
+                iterator.remove();
+            }
         }
-        return TILE_NOTIFIES.get(((net.minecraft.tileentity.TileEntity) identity).getClass())
-            .booleanValue();
+        return !freshOwners.isEmpty();
     }
 
     public StorageWorld world() {
@@ -552,10 +545,11 @@ public final class NetworkView implements ItemStore {
         return version;
     }
 
-    /** True while a pass, a discovery or an announced change is still unread. */
+    /** True while a pass, a discovery, a demanded refresh or an announced change is still unread. */
     public boolean isRefreshing() {
         return snapshotBuilt && (discoveryActive || passRunning
             || passAgain
+            || demandPending
             || !dirtySources.isEmpty()
             || !pendingNoticePositions.isEmpty());
     }
@@ -583,6 +577,15 @@ public final class NetworkView implements ItemStore {
         hasTicked = true;
         clock = tick;
         noticeFlushedThisTick = false;
+        boolean demand = hasDemand();
+        if (demand && !demandWasActive) {
+            idleRestUntil = Long.MIN_VALUE;
+            demandPending = true;
+            if (passRunning && scheduledPass && !scheduledPassDemand) {
+                restartScheduledPass();
+            }
+        }
+        demandWasActive = demand;
         if (!snapshotBuilt) {
             startIncrementalDiscovery();
         } else if (!sourcesBuilt && !discoveryActive) {
@@ -604,7 +607,11 @@ public final class NetworkView implements ItemStore {
         if (!passRunning) {
             refreshChangedSources();
         }
-        did |= backgroundTick();
+        if (did) {
+            did |= checkKeyedVersions();
+        } else {
+            did |= backgroundTick();
+        }
         return did;
     }
 
@@ -617,9 +624,14 @@ public final class NetworkView implements ItemStore {
     public boolean readMissing() {
         if (!snapshotBuilt) {
             buildSnapshot();
+            missingWaits = 0;
             return true;
         }
         refreshCalls++;
+        boolean demand = hasDemand();
+        if (demand && passRunning && scheduledPass && !scheduledPassDemand) {
+            restartScheduledPass();
+        }
         boolean did = false;
         if (!discoveryActive && (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty())) {
             boolean whole = dirtyTotalSlots() <= CLICK_REFRESH_SLOT_BUDGET;
@@ -628,13 +640,13 @@ public final class NetworkView implements ItemStore {
                 whole ? Long.MAX_VALUE : System.nanoTime() + NOTICE_NANOS_BUDGET,
                 whole);
             if (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty()) {
-                return false;
+                return waitOrFresh();
             }
         }
         if (discoveryActive) {
             boolean whole = discoveryRemainingSlots() <= CLICK_REFRESH_SLOT_BUDGET;
             if (!whole && hasTicked && lastDiscoveryTurn == clock) {
-                return false;
+                return waitOrFresh();
             }
             if (!whole) {
                 lastDiscoveryTurn = clock;
@@ -643,8 +655,9 @@ public final class NetworkView implements ItemStore {
                 whole ? Integer.MAX_VALUE : DISCOVERY_SLOT_BUDGET,
                 whole ? Long.MAX_VALUE : System.nanoTime() + DISCOVERY_NANOS_BUDGET);
             if (discoveryActive) {
-                return false;
+                return waitOrFresh();
             }
+            demandPending = false;
         }
         if (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty()) {
             boolean whole = dirtyTotalSlots() <= CLICK_REFRESH_SLOT_BUDGET;
@@ -653,52 +666,142 @@ public final class NetworkView implements ItemStore {
                 whole ? Long.MAX_VALUE : System.nanoTime() + NOTICE_NANOS_BUDGET,
                 whole);
             if (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty()) {
-                return false;
+                return waitOrFresh();
             }
         }
-        if (!passRunning && !passAgain) {
-            return !dirtySources.isEmpty() ? false : true;
+        if (!passRunning && !passAgain && !demand) {
+            missingWaits = 0;
+            return true;
         }
-        if (did) {
-            return !passRunning && !passAgain;
+        if (did && !passRunning) {
+            passAgain = false;
+            demandPending = false;
+            missingWaits = 0;
+            return true;
         }
         refreshChangedSources();
         if (!passRunning) {
+            if (!passAgain && !demand) {
+                missingWaits = 0;
+                return true;
+            }
             if (!startPass()) {
-                return !passAgain;
+                passAgain = false;
+                demandPending = false;
+                missingWaits = 0;
+                return true;
             }
             passAgain = false;
         }
         boolean wholePass = foreignSlots(CLICK_REFRESH_SLOT_BUDGET) <= CLICK_REFRESH_SLOT_BUDGET;
-        int slotsLeft = wholePass ? Integer.MAX_VALUE : REFRESH_SLOT_BUDGET;
+        int turnBudget = demand ? DEMAND_SLOT_BUDGET : REFRESH_SLOT_BUDGET;
+        int slotsLeft = wholePass ? Integer.MAX_VALUE : turnBudget;
         long deadline = wholePass ? Long.MAX_VALUE : System.nanoTime() + REFRESH_NANOS_BUDGET;
-        while (true) {
+        while (passIndex < sources.size()) {
+            Source source = sources.get(passIndex);
+            if (!source.keyed) {
+                slotsLeft -= source.step(slotsLeft, deadline);
+                if (source.cursor < source.slotCount) {
+                    return waitOrFresh();
+                }
+                source.cursor = 0;
+                finishScheduledScan(source);
+            }
+            passIndex++;
+        }
+        passRunning = false;
+        passSeen = null;
+        passIndex = 0;
+        scheduledPass = false;
+        scheduledPassDemand = false;
+        passAgain = false;
+        completedPasses++;
+        demandPending = false;
+        missingWaits = 0;
+        return true;
+    }
+
+    /** Counts one bounded wait turn; after a generous number of unstable turns the read is forced. */
+    private boolean waitOrFresh() {
+        missingWaits++;
+        if (missingWaits < missingTurnLimit()) {
+            return false;
+        }
+        forceMissingNow();
+        missingWaits = 0;
+        return true;
+    }
+
+    private int missingTurnLimit() {
+        long slots = discoveryActive ? discoveryRemainingSlots() : foreignSlots(Integer.MAX_VALUE);
+        long perTurn = discoveryActive ? DISCOVERY_SLOT_BUDGET : DEMAND_SLOT_BUDGET;
+        long turns = (slots + perTurn - 1L) / perTurn;
+        long limit = 32L + 2L * turns;
+        return (int) Math.min(1000L, Math.max(64L, limit));
+    }
+
+    /** The last resort when a network changes or fails faster than a pass can finish. */
+    private void forceMissingNow() {
+        if (discoveryActive) {
+            while (discoveryActive) {
+                discoveryStep(Integer.MAX_VALUE, Long.MAX_VALUE);
+            }
+        }
+        if (!sourcesBuilt && !discoveryActive) {
+            ensureSources();
+        }
+        if (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty()) {
+            processDirtySources(Integer.MAX_VALUE, Long.MAX_VALUE, true);
+            if (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty()) {
+                acknowledgeAllNotices();
+            }
+        }
+        if (passRunning) {
             while (passIndex < sources.size()) {
                 Source source = sources.get(passIndex);
                 if (!source.keyed) {
-                    slotsLeft -= source.step(slotsLeft, deadline);
-                    if (source.cursor < source.slotCount) {
-                        return false;
-                    }
+                    source.step(Integer.MAX_VALUE, Long.MAX_VALUE);
+                    source.cursor = 0;
+                    finishScheduledScan(source);
                 }
                 passIndex++;
             }
             passRunning = false;
             passSeen = null;
-            if (!passAgain) {
-                completedPasses++;
-                return true;
-            }
-            if (!wholePass) {
-                return false;
-            }
-            passAgain = false;
-            if (!startPass()) {
-                return !passAgain;
-            }
-            slotsLeft = Integer.MAX_VALUE;
-            deadline = Long.MAX_VALUE;
+            passIndex = 0;
+            scheduledPass = false;
+            scheduledPassDemand = false;
+            completedPasses++;
         }
+        passAgain = false;
+        demandPending = false;
+    }
+
+    private void restartScheduledPass() {
+        passRunning = false;
+        passSeen = null;
+        passIndex = 0;
+        scheduledPass = false;
+        scheduledPassDemand = false;
+        passAgain = false;
+        for (Source source : sources) {
+            source.cursor = 0;
+            source.scanChanged = false;
+        }
+    }
+
+    private boolean checkKeyedVersions() {
+        boolean did = false;
+        for (Source source : sources) {
+            if (source.keyed && source.bulk != null) {
+                long now = contentVersion(source.bulk);
+                if (now != source.storageVersion) {
+                    source.recomputeKeyed();
+                    did = true;
+                }
+            }
+        }
+        return did;
     }
 
     private long dirtyTotalSlots() {
@@ -988,17 +1091,13 @@ public final class NetworkView implements ItemStore {
     }
 
     private void initSchedulesAfterDiscovery() {
+        idleRestUntil = Long.MIN_VALUE;
+        demandPending = false;
+        passAgain = false;
         for (Source source : sources) {
             source.cursor = 0;
             source.scanChanged = false;
             source.lastReadTick = clock;
-            source.quietReads = 0;
-            source.nextSafetyTick = clock + SAFETY_ROUND_TICKS;
-            if (source.keyed || source.noticeTrusted || source.noticeProven) {
-                source.nextDueTick = source.nextSafetyTick;
-            } else {
-                source.nextDueTick = clock + FIRST_SILENT_DELAY_TICKS;
-            }
         }
     }
 
@@ -1065,7 +1164,6 @@ public final class NetworkView implements ItemStore {
             }
             if (typeChanged) {
                 restructure();
-                acknowledgeAllNotices();
                 noticeFlushedThisTick = true;
                 return true;
             }
@@ -1078,9 +1176,6 @@ public final class NetworkView implements ItemStore {
                     source.storageVersion = 0L;
                     source.readNoticeSeq = seq;
                     source.lastReadTick = clock;
-                    source.nextSafetyTick = clock + SAFETY_ROUND_TICKS;
-                    source.nextDueTick = source.noticeTrusted || source.noticeProven ? source.nextSafetyTick
-                        : clock + FIRST_SILENT_DELAY_TICKS;
                     if (source.noticeSeq == seq) {
                         dirtySources.remove(source);
                     }
@@ -1092,16 +1187,8 @@ public final class NetworkView implements ItemStore {
                 source.recomputeKeyed();
                 source.readNoticeSeq = seq;
                 source.lastReadTick = clock;
-                source.nextSafetyTick = clock + SAFETY_ROUND_TICKS;
-                source.nextDueTick = source.nextSafetyTick;
-                if (source.keyed) {
-                    source.noticeProven = true;
-                    if (source.noticeSeq == seq) {
-                        dirtySources.remove(source);
-                    }
-                } else {
+                if (source.keyed && source.noticeSeq == seq) {
                     dirtySources.remove(source);
-                    source.nextDueTick = clock;
                 }
                 usedBudget += 1;
                 if (slotBudget != Integer.MAX_VALUE) {
@@ -1111,26 +1198,13 @@ public final class NetworkView implements ItemStore {
             } else {
                 long seq = source.noticeSeq;
                 Object oldIdentity = source.targetIdentity;
-                long beforeVersion = version;
                 source.reconcileWith(live);
                 identitiesChanged = identitiesChanged || oldIdentity != source.targetIdentity;
                 source.readNoticeSeq = seq;
                 source.lastReadTick = clock;
                 source.scanChanged = false;
-                if (version != beforeVersion) {
-                    source.lastChangeTick = clock;
-                    source.quietReads = 0;
-                }
                 if (source.noticeSeq == seq) {
                     dirtySources.remove(source);
-                }
-                source.nextSafetyTick = clock + SAFETY_ROUND_TICKS;
-                if (live != null) {
-                    source.noticeProven = true;
-                    source.nextDueTick = source.nextSafetyTick;
-                } else {
-                    source.nextDueTick = source.noticeTrusted || source.noticeProven ? source.nextSafetyTick
-                        : clock + FIRST_SILENT_DELAY_TICKS;
                 }
                 usedBudget += needed;
                 if (slotBudget != Integer.MAX_VALUE) {
@@ -1149,57 +1223,27 @@ public final class NetworkView implements ItemStore {
     }
 
     private boolean backgroundTick() {
-        boolean did = false;
-        for (Source source : sources) {
-            if (source.keyed && source.bulk != null) {
-                long now = contentVersion(source.bulk);
-                if (now != source.storageVersion) {
-                    source.recomputeKeyed();
-                    did = true;
-                }
-            }
-        }
+        boolean did = checkKeyedVersions();
+        boolean demand = hasDemand();
+        int budget = demand ? DEMAND_SLOT_BUDGET : IDLE_SLOT_BUDGET;
+        long nanos = demand ? DEMAND_NANOS_BUDGET : IDLE_NANOS_BUDGET;
         if (passRunning && scheduledPass) {
-            did |= stepScheduledPass(BACKGROUND_SLOT_BUDGET, System.nanoTime() + BACKGROUND_NANOS_BUDGET);
+            did |= stepScheduledPass(budget, System.nanoTime() + nanos);
             return did;
         }
         if (passRunning) {
             return did;
         }
-        boolean due = false;
-        for (Source source : sources) {
-            if (!source.keyed && source.nextDueTick <= clock) {
-                due = true;
-                break;
-            }
-        }
-        if (!due && !passAgain && !scheduledPassForce && !scheduledPassAgain) {
+        if (clock < idleRestUntil) {
             return did;
         }
-        boolean force = passAgain || scheduledPassForce || scheduledPassAgain;
-        boolean hadAgain = passAgain;
-        boolean hadForce = scheduledPassForce;
-        boolean hadScheduledAgain = scheduledPassAgain;
         if (!startPass()) {
             return true;
         }
         scheduledPass = true;
+        scheduledPassDemand = demand;
         passAgain = false;
-        scheduledPassForce = false;
-        scheduledPassAgain = false;
-        if (force) {
-            for (Source source : sources) {
-                if (!source.keyed) {
-                    source.nextDueTick = Math.min(source.nextDueTick, clock);
-                }
-            }
-        }
-        did |= stepScheduledPass(BACKGROUND_SLOT_BUDGET, System.nanoTime() + BACKGROUND_NANOS_BUDGET);
-        if (passRunning && force && !did) {
-            // no progress this tick; keep the pass for the next tick
-            scheduledPassAgain = hadAgain || hadScheduledAgain;
-            scheduledPassForce = hadForce;
-        }
+        did |= stepScheduledPass(budget, System.nanoTime() + nanos);
         return did;
     }
 
@@ -1224,11 +1268,8 @@ public final class NetworkView implements ItemStore {
         passRunning = false;
         passSeen = null;
         passIndex = 0;
+        passAgain = false;
         completedPasses++;
-        if (passAgain) {
-            passAgain = false;
-            scheduledPassAgain = true;
-        }
         return true;
     }
 
@@ -1250,10 +1291,6 @@ public final class NetworkView implements ItemStore {
                 passIndex++;
                 continue;
             }
-            if (!scheduledPassForce && source.nextDueTick > clock) {
-                passIndex++;
-                continue;
-            }
             if (source.cursor == 0) {
                 source.scanChanged = false;
             }
@@ -1272,46 +1309,25 @@ public final class NetworkView implements ItemStore {
             passSeen = null;
             passIndex = 0;
             scheduledPass = false;
-            scheduledPassForce = false;
+            scheduledPassDemand = false;
+            passAgain = false;
             completedPasses++;
-            if (scheduledPassAgain) {
-                scheduledPassAgain = false;
-                if (!scheduledPassForce) {
-                    for (Source source : sources) {
-                        if (!source.keyed) {
-                            source.nextDueTick = Math.min(source.nextDueTick, clock);
-                        }
-                    }
-                    scheduledPassForce = true;
+            demandPending = false;
+            if (hasDemand() && !sources.isEmpty()) {
+                if (startPass()) {
+                    scheduledPass = true;
+                    scheduledPassDemand = true;
                 }
+            } else {
+                idleRestUntil = clock + IDLE_REST_TICKS;
             }
         }
         return did;
     }
 
     private void finishScheduledScan(Source source) {
-        boolean changed = source.scanChanged;
         source.scanChanged = false;
         source.lastReadTick = clock;
-        source.nextSafetyTick = clock + SAFETY_ROUND_TICKS;
-        if (changed) {
-            source.lastChangeTick = clock;
-            source.quietReads = 0;
-        } else {
-            source.quietReads = Math.min(source.quietReads + 1, 16);
-        }
-        if (source.keyed || source.noticeTrusted || source.noticeProven) {
-            source.nextDueTick = source.nextSafetyTick;
-        } else {
-            long base = windowOpen() ? FAST_POLL_TICKS : QUIET_POLL_TICKS;
-            if (changed) {
-                source.nextDueTick = clock + base;
-            } else {
-                int shift = Math.min(source.quietReads, 7);
-                long interval = Math.min(SAFETY_ROUND_TICKS, base << shift);
-                source.nextDueTick = clock + interval;
-            }
-        }
     }
 
     /** Alias for {@link #version()} used by callers that name the stock a snapshot. */
@@ -2250,16 +2266,9 @@ public final class NetworkView implements ItemStore {
         Object targetIdentity;
         /** Its storage is also reached through another connector. */
         boolean shared;
-        /** A standard storage expected to announce changes, or one that has done so. */
-        boolean noticeTrusted;
-        boolean noticeProven;
         long noticeSeq;
         long readNoticeSeq;
         long lastReadTick;
-        long lastChangeTick;
-        long nextDueTick = Long.MAX_VALUE;
-        long nextSafetyTick = Long.MAX_VALUE;
-        int quietReads;
         boolean scanChanged;
 
         Source(ConnectorRef connector, BulkStorage bulk, boolean keyed) {
@@ -2267,7 +2276,6 @@ public final class NetworkView implements ItemStore {
             this.connectors.add(connector);
             this.bulk = bulk;
             this.keyed = keyed;
-            this.noticeTrusted = storageAnnouncesChanges(bulk);
             this.targetIdentity = identity(bulk);
             if (keyed) {
                 this.storageVersion = contentVersion(bulk);

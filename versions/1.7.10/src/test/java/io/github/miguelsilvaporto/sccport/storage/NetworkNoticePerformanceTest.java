@@ -47,7 +47,10 @@ class NetworkNoticePerformanceTest {
                     + idleReads
                     + " msPerTick="
                     + ms(idleNanos / 100L));
-            assertEquals(0L, idleReads, "an idle network reads nothing per tick");
+            assertTrue(idleReads > 0L, "the demand round reads the stock");
+            assertTrue(
+                idleReads <= 100L * NetworkView.DEMAND_SLOT_BUDGET,
+                "the demand round reads a bounded share per tick: " + idleReads);
             assertEquals(
                 Long.valueOf(10L * chests),
                 view.list()

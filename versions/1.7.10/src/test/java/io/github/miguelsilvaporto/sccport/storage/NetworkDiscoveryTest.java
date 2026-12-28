@@ -112,7 +112,7 @@ class NetworkDiscoveryTest {
     }
 
     @Test
-    void idleNetworkDoesNotReadAfterDiscovery() {
+    void idleNetworkReadsOnlyItsCheapShareAfterDiscovery() {
         SpreadChestFixture fixture = SpreadChestFixture.closedLogsToPlanks(128);
         NetworkView view = fixture.view;
         int tick = 0;
@@ -122,13 +122,21 @@ class NetworkDiscoveryTest {
             view.advanceRefresh(tick);
         }
         assertFalse(view.isDiscovering());
-        SpreadChestFixture.CountingChest.resetCounters();
-        for (int i = 0; i < 100; i++) {
+        for (SpreadChestFixture.ExternalChest spot : fixture.spots) {
+            spot.chest.ownReads = 0L;
+        }
+        long maxReads = 0L;
+        for (int i = 0; i < 120; i++) {
+            SpreadChestFixture.CountingChest.resetCounters();
             tick++;
             view.advanceRefresh(tick);
             view.list();
+            maxReads = Math.max(maxReads, SpreadChestFixture.CountingChest.reads);
         }
-        assertEquals(0L, SpreadChestFixture.CountingChest.reads, "an idle network reads nothing per tick");
+        for (SpreadChestFixture.ExternalChest spot : fixture.spots) {
+            assertTrue(spot.chest.ownReads > 0L, "the idle round reaches every storage");
+        }
+        assertTrue(maxReads <= NetworkView.IDLE_SLOT_BUDGET, "idle share per tick: " + maxReads);
     }
 
     @Test

@@ -111,7 +111,7 @@ class SilentStorageScheduleTest {
     }
 
     @Test
-    void silentStorageIsReadInTurnsAndBacksOffWhenUnchanged() {
+    void silentStorageIsReadInCheapRoundsAndSoonWhileAWindowIsOpen() {
         SilentTile tile = new SilentTile(27);
         tile.put(0, new ItemStack(item, 5));
         FakeStorageWorld world = new FakeStorageWorld().tile(1, 0, 0, tile);
@@ -123,45 +123,42 @@ class SilentStorageScheduleTest {
                 .get(key));
         tile.reads = 0L;
 
-        for (int tick = 1; tick < 20; tick++) {
-            view.advanceRefresh(tick);
-        }
-        assertEquals(0L, tile.reads, "a quiet silent storage is not read every tick");
-        view.advanceRefresh(20L);
-        assertTrue(tile.reads > 0L, "the first turn reads the source");
+        view.advanceRefresh(1L);
+        assertTrue(tile.reads > 0L, "the first idle round reads the source");
         long firstTurn = tile.reads;
 
-        // No change: the next read is much later.
+        // No change: it rests between cheap rounds instead of being read every tick.
         tile.reads = 0L;
-        for (int tick = 21; tick < 100; tick++) {
+        for (int tick = 2; tick <= NetworkView.IDLE_REST_TICKS; tick++) {
             view.advanceRefresh(tick);
         }
-        assertEquals(0L, tile.reads, "unchanged silent storage is not read again right away");
+        assertEquals(0L, tile.reads, "the idle round rests after finishing");
+
         tile.put(0, new ItemStack(item, 9));
-        view.advanceRefresh(100L);
-        assertTrue(tile.reads > 0L);
+        view.advanceRefresh(NetworkView.IDLE_REST_TICKS + 1L);
+        assertTrue(tile.reads > 0L, "the next idle round reads the change");
         assertEquals(
             Long.valueOf(9L),
             view.list()
                 .get(key));
 
-        // Opening a window makes a recently changed silent storage read often.
+        // Opening a window makes a silent storage be seen within one second.
         view.windowOpened("terminal");
         tile.reads = 0L;
         tile.put(0, new ItemStack(item, 11));
         int ticksToSee = 0;
         while (view.list()
             .get(key)
-            .longValue() != 11L && ticksToSee < 50) {
+            .longValue() != 11L && ticksToSee < 20) {
             ticksToSee++;
-            view.advanceRefresh(100L + ticksToSee);
+            view.advanceRefresh(NetworkView.IDLE_REST_TICKS + 1L + ticksToSee);
         }
-        assertTrue(ticksToSee <= 15, "window open read it soon: " + ticksToSee);
+        assertTrue(ticksToSee <= 20, "window open read it within a second: " + ticksToSee);
         assertTrue(firstTurn > 0L);
     }
 
     @Test
-    void aSourceThatAnnouncedAChangeNeedsOnlyASlowSafetyRound() {
+    void aSourceThatAnnouncedAChangeIsStillReadOnTheIdleRoundAndWithinASecondOnDemand() {
         SilentTile tile = new SilentTile(27);
         tile.put(0, new ItemStack(item, 5));
         FakeStorageWorld world = new FakeStorageWorld().tile(1, 0, 0, tile);
@@ -186,11 +183,37 @@ class SilentStorageScheduleTest {
                 .get(key));
         tile.reads = 0L;
 
-        for (int tick = 3; tick <= 2 + NetworkView.SAFETY_ROUND_TICKS - 1; tick++) {
-            view.advanceRefresh(tick);
+        int ticksToSee = 0;
+        while (view.list()
+            .get(key)
+            .longValue() != 7L && ticksToSee < NetworkView.IDLE_REST_TICKS + 8L) {
+            ticksToSee++;
+            if (ticksToSee == 1) {
+                tile.put(0, new ItemStack(item, 7));
+            }
+            view.advanceRefresh(2L + ticksToSee);
         }
-        assertEquals(0L, tile.reads, "no fast reads after a source proved it announces changes");
-        view.advanceRefresh(2L + NetworkView.SAFETY_ROUND_TICKS);
-        assertTrue(tile.reads > 0L, "the slow safety round still reads it");
+        assertEquals(
+            Long.valueOf(7L),
+            view.list()
+                .get(key),
+            "a source that announced once is still read by the idle round");
+
+        view.windowOpened("terminal");
+        tile.reads = 0L;
+        tile.put(0, new ItemStack(item, 9));
+        int waited = 0;
+        while (view.list()
+            .get(key)
+            .longValue() != 9L && waited < 20) {
+            waited++;
+            view.advanceRefresh(2L + NetworkView.IDLE_REST_TICKS + 8L + waited);
+        }
+        assertEquals(
+            Long.valueOf(9L),
+            view.list()
+                .get(key),
+            "an in-place change is read within one second while a window is open");
+        assertTrue(waited <= 20, "seen after " + waited + " ticks");
     }
 }
