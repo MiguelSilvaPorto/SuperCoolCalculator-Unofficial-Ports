@@ -291,3 +291,110 @@ exactly as crafting one by one.
   also still asks `InventoryBulkStorage` to verify its per-storage total after a slot extraction, which scans that
   chest's slots (measured in the slow rows above).
 - Classes of other mods that extend a Forge recipe without a matching rule of their own are taken as what they extend.
+
+## The network hears changes and reads in small turns (task 114)
+
+### Why `fdd7cb62` took 6.7 s
+
+`7e44ba97` read all 128 chests (3,456 slots) in one `list()` call: 291 ms, and every tick repeated
+that scan. `fdd7cb62` spread a pass over 256-slot turns, but **only the terminal's ten-tick list
+poll started a turn**: `ContainerTerminal.detectAndSendChanges()` had no per-tick advance, so
+`StockLog.look()` -> `NetworkView.list()` -> `refreshBudgeted()` read one 256-slot piece every
+`POLL_INTERVAL_TICKS` = 10 ticks (0.5 s). 3,456 / 256 = 14 turns × 0.5 s = 7 s, matching the
+measured 6,749 ms in 13–14 small list pieces. `WorkLoad.pause` multiplies that poll interval on a
+network marked heavy, and `StockLog.pauseUntil` can hold the list comparison back too, so the heavy
+brake can stretch it further. `a4afe9ab` added a per-tick `advanceRefresh`, but still read every
+source in turns even when idle and still charged first discovery to one click/open turn.
+
+### What changed
+
+- **Notice.** `BlockStorageConnector` and `BlockCable` override Forge's
+  `Block.onNeighborChange(IBlockAccess, x, y, z, tileX, tileY, tileZ)`. Forge's
+  `TileEntity.markDirty()` calls `World.func_147453_f(x, y, z, block)`, which walks the six
+  neighbours and calls `Block.onNeighborChange` on each; the connector host receives the changed
+  tile's coordinates. The call only looks up the cached `NetworkView` by the connector host's
+  site and marks the sources targeting `(tileX, tileY, tileZ)` dirty (`noticeSeq`), plus any
+  sources sharing the same storage identity and the other half of a double chest when its chest
+  type matches. No chunk exists check passes through `StorageWorld.isLoaded`; no slot is read. For
+  double chests Forge's `InventoryLargeChest.markDirty()` calls `markDirty()` on both halves, and a
+  connector beside either half receives its neighbour notification; a notice at either half also
+  finds a connector targeting the other half when both halves are loaded.
+  `NetworkCache.tickServer()` (called from `SccPort.onServerTick`) and the open terminal share
+  `NetworkView.advanceRefresh(tick)`; a notice therefore reaches the snapshot on the next tick,
+  and a click, order or list flushes pending notices before deciding. Repeated notices for the
+  same source in one tick cost one map lookup and one flag bump.
+- **Storages that do not announce.** Checked in the pack's jars and the adapters: Storage Drawers
+  drawers/controllers (`DrawerCompat`/`DrawerBulkStorage`; its `markDirty` calls
+  `group.markDirtyIfNeeded()`, not the tile's world notification), GregTech digital and super
+  chests (`GregTechCompat` -> `SingleItemBulkStorage`, and `MTEDigitalChestBase`/`MTEQuantumChest`),
+  JABBA barrels / deep storage units (`DeepStorageCompat` -> `SingleItemBulkStorage`; JABBA's own
+  `TileEntityBarrel.markDirty` does call `super.markDirty`, but changes through the barrel storage
+  API are not guaranteed to), Applied Energistics chests/drives (`appeng.*`; inventory changes
+  notify the AE network, not `TileEntity.markDirty`), GregTech buses and machine slots
+  (`MetaTileEntity` inventory methods do not call `World.func_147453_f`), non-`TileEntity`
+  inventories, and tile entities that override `markDirty` without calling `super`. These are
+  classified as unannounced and read in adaptive turns: `nextDueTick` starts at 20 ticks, a
+  content change resets it to 10 ticks (window open) / 40 ticks (no window), and repeated
+  unchanged turns double the interval up to `SAFETY_ROUND_TICKS = 1200`; opening a terminal wakes
+  unannounced sources to the 10-tick window poll. A source that ever gives a notice becomes
+  `noticeProven` and joins ordinary chests at only the 1200-tick safety round.
+- **First discovery.** The first call now starts an incremental discovery shared by the whole
+  cached view: connector metadata is resolved lazily, one source at a time, and slots are read
+  with `DISCOVERY_SLOT_BUDGET = 1024` logical slots and a 1.2 ms deadline per tick. Sources are
+  sorted by distance to the nearest open window/consumer (`NetworkView.focus`, registered by
+  `NetworkCache.view` and `ContainerTerminal`), falling back to the scan origin; sources nearest
+  to a player window are read first. Progress is exposed as `isDiscovering()`, `discoveryPercent()`
+  and done/total connectors; `ContainerTerminal` sends `TerminalReadingMessage` and the client
+  draws `gui.scc_unofficial.terminal.reading` ("Reading network... %s%%" / "Lendo a rede... %s%%")
+  instead of a partial list. A notice arriving during discovery is queued and processed after it.
+  `OrderServer`, `RequesterOrders`, `CraftExecutor`, `TileEntityCalculationCrafter` and
+  `MonitorServer` wait for discovery before deciding or showing a count; clicks/orders that fit
+  `CLICK_REFRESH_SLOT_BUDGET` finish it inside the call. The terminal, monitors, orders,
+  requesters, crafters, controllers and open windows share one `NetworkView` (same snapshot,
+  same pass, same tick turn), and a second consumer in the same tick cannot start another turn.
+- **Cheaper reads.** `Source.readSlot()` reads an ordinary `InventoryBulkStorage` slot with one
+  `getStackInSlot` call (`readForSnapshot`) instead of `getCount` + `getPrototype`; the seen-set
+  is pre-sized once for a discovery/pass, released when a source completes, and target/identity
+  indexes store a single source directly (lists only for duplicates).
+
+### Measurements
+
+Fixture: `SpreadChestFixture.logsAndKindsToPlanks(n, n)` / `closedLogsToKinds` with 27 slots per
+chest, counted `CountingChest` slot reads. Counts are deterministic; times are from the test JVM
+on a machine also running other Gradle builds (vary with load; timing tests are named below).
+
+| Case | 128 chests | 512 chests | 2,000 chests |
+| --- | --- | --- | --- |
+| Idle, 100 ticks (`advanceRefresh` + `list`), reads | 0 (0.019 ms/tick) | 0 (0.039 ms/tick) | 0 (0.237 ms/tick) |
+| One chest changed, next tick | 27 reads, 0.353 ms | 27 reads, 0.323 ms | 27 reads, 0.849 ms |
+| All chests changed in one tick | 2 ticks, 3,456 reads, max 1.458 ms | 7 ticks, 13,824 reads, max 1.196 ms | 27 ticks, 54,000 reads, max 1.495 ms |
+| Pipe changing one chest every tick (20 ticks) | max 27 reads/tick, max 0.189 ms | max 27 reads/tick, max 0.254 ms | max 27 reads/tick, max 0.770 ms |
+| First discovery | 4 ticks, 3,456 reads, max 0.839 ms | 14 ticks, 13,824 reads, max 1.870 ms | 54 ticks, 54,000 reads, max 1.407 ms |
+| Open terminal shows an announced change | 1 tick | 1 tick | 1 tick |
+
+Before: `7e44ba97` read all 128 chests in one tick, 291 ms; `fdd7cb62` took 6,749 ms in 13–14
+pieces because each turn waited for the next 10-tick terminal poll. The 2,000-chest discovery
+stays below 5 ms per tick (largest measured tick 1.4 ms; a loaded machine can show longer pauses).
+All 128 changed chests are seen within 2 ticks (2 ticks); one changed chest reads only that
+chest (27 slot calls); idle reads zero.
+
+### Tests
+
+- `NoticeNetworkTest`: next tick reads only the changed chest; double chest both halves; unloaded
+  and removed chest; replaced inventory; two connectors on one chest count once; notice during our
+  own insert is handled once and stops; missing vs present item; throwing foreign chest; one
+  network seen from two positions; notices themselves read no slot.
+- `SilentStorageScheduleTest`: silent storage turns/backoff, window wakeup, and once-notified
+  source only at the 1200-tick safety round.
+- `NetworkDiscoveryTest`: 128-chest incremental progress/finish, partial stock not final, idle
+  zero reads, nearest window first, second consumer shares one turn, order executor refuses to
+  decide with half a large stock (`scc.craft.msg.network_reading`).
+- `NetworkNoticePerformanceTest`: the counted/ms table above and the named timing test
+  `discoveryAt128512And2000ChestsStaysWithinASmallTickShare` (the 2000-chest limit is 5 ms).
+- `SpreadChestTerminalRefreshTest`: announced change reaches an open terminal in at most two
+  ticks at 128/512/2000 (`anAnnouncedChangeReachesTheOpenTerminalInTwoTicksAtAllSizes`), and
+  first discovery sends `TerminalReadingMessage` with progress before any list.
+- `TerminalMessageTest`: `TerminalReadingMessage` roundtrip and malformed-buffer rejection;
+  `TerminalLangTest`/`TerminalLangExtraTest` check en_US and pt_BR keys and placeholders.
+- Existing `SpreadChestConservationTest` (2,000 seeds, 12 steps each) and
+  `SpreadChestFastPathTest` still pass; every take still calls the storage's own slot methods.

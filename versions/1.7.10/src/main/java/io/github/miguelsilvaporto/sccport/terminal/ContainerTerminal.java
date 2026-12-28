@@ -388,8 +388,7 @@ public class ContainerTerminal extends SccContainer {
         if (!lastReadingSent || percent != lastReadingPercent) {
             lastReadingSent = true;
             lastReadingPercent = percent;
-            SccPort.network
-                .sendTo(new TerminalReadingMessage(x, y, z, true, percent), (EntityPlayerMP) player);
+            SccPort.network.sendTo(new TerminalReadingMessage(x, y, z, true, percent), (EntityPlayerMP) player);
         }
     }
 

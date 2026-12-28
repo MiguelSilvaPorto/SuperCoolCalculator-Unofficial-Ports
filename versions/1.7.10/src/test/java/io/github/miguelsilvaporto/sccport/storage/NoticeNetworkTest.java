@@ -29,7 +29,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import sun.misc.Unsafe;
 
 /** The network hears of chest changes at once and reads just what changed. */
@@ -227,11 +229,15 @@ class NoticeNetworkTest {
         NoticeWorld world = worldWithTwoChests(first, other);
         NetworkView view = NetworkCache.view(world, 1, 0, 0);
         assertNotNull(view);
-        assertEquals(2, view.storages()
-            .size());
+        assertEquals(
+            2,
+            view.storages()
+                .size());
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(12L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(12L),
+            view.list()
+                .get(key));
         first.reads = 0L;
         other.reads = 0L;
 
@@ -244,8 +250,34 @@ class NoticeNetworkTest {
         assertEquals(0L, other.reads, "an unrelated chest was read");
         assertTrue(first.reads > 0L, "the changed chest was read");
         assertTrue(totalReads <= 2L * 27L, "only the changed chest: " + totalReads);
-        assertEquals(Long.valueOf(11L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(11L),
+            view.list()
+                .get(key));
+    }
+
+    @Test
+    void standaloneConnectorHearsNoticeToo() {
+        CountingChest chest = new CountingChest();
+        chest.setInventorySlotContents(0, new ItemStack(item, 5));
+        NoticeWorld world = NoticeWorld.create();
+        world.put(1, 0, 0, new BlockStorageConnector(), 5, new TileEntityStorageConnector(5));
+        world.put(2, 0, 0, new TestChestBlock(), 0, chest);
+        NetworkView view = NetworkCache.view(world, 1, 0, 0);
+        assertNotNull(view);
+        ItemKey key = ItemKey.of(new ItemStack(item, 1));
+        assertEquals(
+            Long.valueOf(5L),
+            view.list()
+                .get(key));
+        chest.reads = 0L;
+        chest.setInventorySlotContents(0, new ItemStack(item, 3));
+        view.advanceRefresh(1L);
+        assertTrue(chest.reads > 0L);
+        assertEquals(
+            Long.valueOf(3L),
+            view.list()
+                .get(key));
     }
 
     @Test
@@ -262,8 +294,10 @@ class NoticeNetworkTest {
         world.put(3, 0, 0, new TestChestBlock(), 0, second);
         NetworkView view = NetworkCache.view(world, 1, 0, 0);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(12L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(12L),
+            view.list()
+                .get(key));
         InventoryLargeChest large = new InventoryLargeChest("container.chestDouble", first, second);
         first.reads = 0L;
         second.reads = 0L;
@@ -272,8 +306,10 @@ class NoticeNetworkTest {
         large.markDirty(); // what a player's slot change does in Slot.onSlotChanged
 
         view.advanceRefresh(1L);
-        assertEquals(Long.valueOf(9L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(9L),
+            view.list()
+                .get(key));
         assertTrue(first.reads > 0L || second.reads > 0L, "the double chest was read");
 
         // A connector beside the other half hears that half directly too.
@@ -288,12 +324,16 @@ class NoticeNetworkTest {
         secondWorld.put(2, 0, 0, new TestChestBlock(), 0, left);
         secondWorld.put(3, 0, 0, new TestChestBlock(), 0, right);
         NetworkView otherView = NetworkCache.view(secondWorld, 4, 0, 0);
-        assertEquals(Long.valueOf(5L), otherView.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            otherView.list()
+                .get(key));
         right.setInventorySlotContents(0, new ItemStack(item, 1));
         otherView.advanceRefresh(1L);
-        assertEquals(Long.valueOf(3L), otherView.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(3L),
+            otherView.list()
+                .get(key));
     }
 
     @Test
@@ -309,24 +349,30 @@ class NoticeNetworkTest {
         single.put(2, 0, 0, new TestChestBlock(), 0, target);
         NetworkView view = NetworkCache.view(single, 1, 0, 0);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(5L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            view.list()
+                .get(key));
         target.reads = 0L;
 
         single.unload(2, 0, 0);
         single.func_147453_f(2, 0, 0, new TestChestBlock());
         view.advanceRefresh(1L);
         assertEquals(0L, target.reads, "an unloaded chest is not read");
-        assertTrue(view.list()
-            .isEmpty(), "an unloaded chest leaves the stock");
+        assertTrue(
+            view.list()
+                .isEmpty(),
+            "an unloaded chest leaves the stock");
 
         single.put(2, 0, 0, new TestChestBlock(), 0, target);
         target.setInventorySlotContents(0, new ItemStack(item, 6));
         single.remove(2, 0, 0);
         single.func_147453_f(2, 0, 0, new TestChestBlock());
         view.advanceRefresh(2L);
-        assertTrue(view.list()
-            .isEmpty(), "a removed chest leaves the stock");
+        assertTrue(
+            view.list()
+                .isEmpty(),
+            "a removed chest leaves the stock");
         assertEquals(0L, target.reads, "a removed chest is not read");
     }
 
@@ -341,8 +387,10 @@ class NoticeNetworkTest {
         single.put(2, 0, 0, new TestChestBlock(), 0, old);
         NetworkView view = NetworkCache.view(single, 1, 0, 0);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(5L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            view.list()
+                .get(key));
         old.reads = 0L;
 
         CountingChest replacement = new CountingChest();
@@ -350,8 +398,10 @@ class NoticeNetworkTest {
         single.put(2, 0, 0, new TestChestBlock(), 0, replacement);
         single.func_147453_f(2, 0, 0, new TestChestBlock());
         view.advanceRefresh(1L);
-        assertEquals(Long.valueOf(9L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(9L),
+            view.list()
+                .get(key));
         assertEquals(0L, old.reads, "the replaced old chest is not read");
     }
 
@@ -370,16 +420,23 @@ class NoticeNetworkTest {
         world.put(2, 0, 1, new BlockCable(), BlockCable.META_CABLE, second);
         world.put(2, 0, 0, new TestChestBlock(), 0, chest);
         NetworkView view = NetworkCache.view(world, 1, 0, 0);
-        assertEquals(2, view.storages()
-            .size());
+        assertEquals(
+            2,
+            view.storages()
+                .size());
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(5L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            view.list()
+                .get(key));
 
         chest.setInventorySlotContents(0, new ItemStack(item, 4));
         view.advanceRefresh(1L);
-        assertEquals(Long.valueOf(4L), view.list()
-            .get(key), "the chest is counted once");
+        assertEquals(
+            Long.valueOf(4L),
+            view.list()
+                .get(key),
+            "the chest is counted once");
     }
 
     @Test
@@ -393,8 +450,10 @@ class NoticeNetworkTest {
         world.put(2, 0, 0, new TestChestBlock(), 0, chest);
         NetworkView view = NetworkCache.view(world, 1, 0, 0);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(5L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            view.list()
+                .get(key));
 
         ItemStack remainder = view.insert(new ItemStack(item, 3), false);
         assertEquals(null, remainder);
@@ -405,8 +464,10 @@ class NoticeNetworkTest {
         view.advanceRefresh(2L);
         view.advanceRefresh(3L);
         assertEquals(0L, chest.reads, "the own notice does not read for ever");
-        assertEquals(Long.valueOf(8L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(8L),
+            view.list()
+                .get(key));
     }
 
     @Test
@@ -418,15 +479,18 @@ class NoticeNetworkTest {
         world.put(1, 0, 0, new BlockCable(), BlockCable.META_CABLE, cable);
         world.put(2, 0, 0, new TestChestBlock(), 0, chest);
         NetworkView view = NetworkCache.view(world, 1, 0, 0);
-        assertTrue(view.list()
-            .isEmpty());
+        assertTrue(
+            view.list()
+                .isEmpty());
         chest.setInventorySlotContents(0, new ItemStack(item, 5));
         view.advanceRefresh(1L);
-        assertTrue(view.list()
-            .isEmpty());
+        assertTrue(
+            view.list()
+                .isEmpty());
         view.advanceRefresh(2L);
-        assertTrue(view.list()
-            .isEmpty());
+        assertTrue(
+            view.list()
+                .isEmpty());
     }
 
     @Test
@@ -443,11 +507,15 @@ class NoticeNetworkTest {
         NetworkView second = NetworkCache.view(world, 1, 0, 1);
         assertTrue(first == second, "one network has one view for both positions");
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(5L), first.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            first.list()
+                .get(key));
         chest.setInventorySlotContents(0, new ItemStack(item, 8));
         first.advanceRefresh(1L);
-        assertEquals(Long.valueOf(8L), second.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(8L),
+            second.list()
+                .get(key));
     }
 }

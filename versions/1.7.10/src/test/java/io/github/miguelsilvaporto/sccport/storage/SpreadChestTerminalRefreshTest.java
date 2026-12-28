@@ -310,13 +310,13 @@ class SpreadChestTerminalRefreshTest {
                 Map<ItemKey, Long> known = (Map<ItemKey, Long>) stock.invoke(log);
                 Long count = known == null ? null : known.get(logKey);
                 if (fixture.view.version() != before && seenVersion == fixture.view.version()
-                    && count != null && count.longValue() == 10L * chestCount - 5L) {
+                    && count != null
+                    && count.longValue() == 10L * chestCount - 5L) {
                     seen = true;
                     break;
                 }
             }
-            System.out.println(
-                "TERMINAL ALL SIZES chests=" + chestCount + " ticks=" + ticks + " seen=" + seen);
+            System.out.println("TERMINAL ALL SIZES chests=" + chestCount + " ticks=" + ticks + " seen=" + seen);
             assertTrue(seen, "the open terminal showed the change at " + chestCount + " chests");
             assertTrue(ticks <= 2, "the terminal showed it in at most two ticks: " + ticks);
         }

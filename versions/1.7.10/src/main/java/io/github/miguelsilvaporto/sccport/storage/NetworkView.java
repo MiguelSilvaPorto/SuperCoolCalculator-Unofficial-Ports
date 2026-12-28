@@ -279,8 +279,7 @@ public final class NetworkView implements ItemStore {
         @Override
         protected Boolean computeValue(Class<?> type) {
             String name = type.getName();
-            if (name.startsWith("gregtech.")
-                || name.startsWith("gtPlusPlus.")
+            if (name.startsWith("gregtech.") || name.startsWith("gtPlusPlus.")
                 || name.startsWith("appeng.")
                 || name.startsWith("mcp.mobius.betterbarrels.")
                 || name.startsWith("com.jaquadro.")
@@ -316,8 +315,7 @@ public final class NetworkView implements ItemStore {
         if (!(identity instanceof net.minecraft.tileentity.TileEntity)) {
             return false;
         }
-        return TILE_NOTIFIES
-            .get(((net.minecraft.tileentity.TileEntity) identity).getClass())
+        return TILE_NOTIFIES.get(((net.minecraft.tileentity.TileEntity) identity).getClass())
             .booleanValue();
     }
 
@@ -460,10 +458,7 @@ public final class NetworkView implements ItemStore {
         }
         boolean noticed = false;
         if (!noticeFlushedThisTick && (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty())) {
-            noticed = processDirtySources(
-                CLICK_REFRESH_SLOT_BUDGET,
-                System.nanoTime() + NOTICE_NANOS_BUDGET,
-                true);
+            noticed = processDirtySources(CLICK_REFRESH_SLOT_BUDGET, System.nanoTime() + NOTICE_NANOS_BUDGET, true);
         }
         // The old callers (tests, simple tools) ask a list without ticking the network. They
         // keep the bounded turns; once a tick or a real notice arrived, the notification path
@@ -559,7 +554,9 @@ public final class NetworkView implements ItemStore {
 
     /** True while a pass, a discovery or an announced change is still unread. */
     public boolean isRefreshing() {
-        return snapshotBuilt && (discoveryActive || passRunning || passAgain || !dirtySources.isEmpty()
+        return snapshotBuilt && (discoveryActive || passRunning
+            || passAgain
+            || !dirtySources.isEmpty()
             || !pendingNoticePositions.isEmpty());
     }
 
@@ -1066,12 +1063,12 @@ public final class NetworkView implements ItemStore {
                 live = found;
                 break;
             }
-        if (typeChanged) {
-            restructure();
-            acknowledgeAllNotices();
-            noticeFlushedThisTick = true;
-            return true;
-        }
+            if (typeChanged) {
+                restructure();
+                acknowledgeAllNotices();
+                noticeFlushedThisTick = true;
+                return true;
+            }
             if (source.keyed) {
                 long seq = source.noticeSeq;
                 if (live == null) {
@@ -1343,10 +1340,7 @@ public final class NetworkView implements ItemStore {
         }
         boolean noticed = false;
         if (!noticeFlushedThisTick && (!dirtySources.isEmpty() || !pendingNoticePositions.isEmpty())) {
-            noticed = processDirtySources(
-                CLICK_REFRESH_SLOT_BUDGET,
-                System.nanoTime() + NOTICE_NANOS_BUDGET,
-                true);
+            noticed = processDirtySources(CLICK_REFRESH_SLOT_BUDGET, System.nanoTime() + NOTICE_NANOS_BUDGET, true);
         }
         if (!hasTicked && !sawNotice && !noticed) {
             refreshBudgeted();
@@ -1705,14 +1699,10 @@ public final class NetworkView implements ItemStore {
 
     /** A click, take or put uses the latest announced changes before it decides. */
     private void flushNoticesForOperation() {
-        if (!snapshotBuilt || discoveryActive
-            || dirtySources.isEmpty() && pendingNoticePositions.isEmpty()) {
+        if (!snapshotBuilt || discoveryActive || dirtySources.isEmpty() && pendingNoticePositions.isEmpty()) {
             return;
         }
-        processDirtySources(
-            CLICK_REFRESH_SLOT_BUDGET,
-            System.nanoTime() + NOTICE_NANOS_BUDGET,
-            true);
+        processDirtySources(CLICK_REFRESH_SLOT_BUDGET, System.nanoTime() + NOTICE_NANOS_BUDGET, true);
     }
 
     private static int indexOf(int[] slots, int slot) {

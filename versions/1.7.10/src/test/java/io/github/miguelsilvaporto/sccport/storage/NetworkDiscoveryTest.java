@@ -11,6 +11,8 @@ import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
+import org.junit.jupiter.api.Test;
+
 import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
@@ -20,8 +22,6 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
-
-import org.junit.jupiter.api.Test;
 
 /** The first reading of a large network is shared and spread over small ticks. */
 class NetworkDiscoveryTest {
@@ -37,7 +37,8 @@ class NetworkDiscoveryTest {
         view.advanceRefresh(0L);
         assertTrue(view.discoveryTotalSlots() == totalConnectors, "every connector is accounted for");
         assertTrue(view.discoveryDoneSlots() > 0L, "the first turn read something");
-        assertTrue(view.discoveryDoneSlots() < totalConnectors,
+        assertTrue(
+            view.discoveryDoneSlots() < totalConnectors,
             "a bounded part was read: " + view.discoveryDoneSlots());
         assertTrue(view.isDiscovering(), "the network is not complete after one small turn");
         assertTrue(view.discoveryPercent() >= 0 && view.discoveryPercent() < 100);
@@ -55,8 +56,10 @@ class NetworkDiscoveryTest {
         assertFalse(view.isDiscovering(), "discovery ended in " + ticks + " ticks");
         assertEquals(100, view.discoveryPercent());
         assertEquals(totalConnectors, view.discoveryDoneSlots());
-        assertEquals(Long.valueOf(1280L), view.list()
-            .get(logKey));
+        assertEquals(
+            Long.valueOf(1280L),
+            view.list()
+                .get(logKey));
         assertTrue(ticks >= 2 && ticks < 30, "finished in bounded ticks: " + ticks);
     }
 
@@ -74,8 +77,7 @@ class NetworkDiscoveryTest {
 
             @Override
             public List<CraftRecipe> recipesFor(ItemKey key) {
-                return planksKey.equals(key) ? Collections.singletonList(recipe)
-                    : Collections.<CraftRecipe>emptyList();
+                return planksKey.equals(key) ? Collections.singletonList(recipe) : Collections.<CraftRecipe>emptyList();
             }
         };
         ItemKey logKey = ItemKey.of(new ItemStack(log, 1));

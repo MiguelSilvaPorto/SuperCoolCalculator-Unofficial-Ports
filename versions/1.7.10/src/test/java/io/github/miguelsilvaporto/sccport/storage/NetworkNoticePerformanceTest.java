@@ -48,8 +48,10 @@ class NetworkNoticePerformanceTest {
                     + " msPerTick="
                     + ms(idleNanos / 100L));
             assertEquals(0L, idleReads, "an idle network reads nothing per tick");
-            assertEquals(Long.valueOf(10L * chests), view.list()
-                .get(logKey));
+            assertEquals(
+                Long.valueOf(10L * chests),
+                view.list()
+                    .get(logKey));
 
             // One chest changed: the next tick reads only that chest.
             SpreadChestFixture.ExternalChest changedSpot = fixture.spots.get(fixture.spots.size() - 1);
@@ -153,15 +155,11 @@ class NetworkNoticePerformanceTest {
             long maxTickNanos = System.nanoTime() - start;
             long firstTickNanos = maxTickNanos;
             long maxAfterFirstNanos = 0L;
-            int slowTick = 0;
             while (view.isDiscovering() && ticks < 1000) {
                 long tickStart = System.nanoTime();
                 view.advanceRefresh(ticks);
                 long tickNanos = System.nanoTime() - tickStart;
-                if (tickNanos > maxAfterFirstNanos) {
-                    maxAfterFirstNanos = tickNanos;
-                    slowTick = ticks;
-                }
+                maxAfterFirstNanos = Math.max(maxAfterFirstNanos, tickNanos);
                 maxTickNanos = Math.max(maxTickNanos, tickNanos);
                 ticks++;
             }
@@ -182,13 +180,13 @@ class NetworkNoticePerformanceTest {
                     + " firstTickMs="
                     + ms(firstTickNanos)
                     + " maxAfterFirstMs="
-                    + ms(maxAfterFirstNanos)
-                    + " slowTick="
-                    + slowTick);
+                    + ms(maxAfterFirstNanos));
             assertFalse(view.isDiscovering());
             ItemKey logKey = ItemKey.of(new ItemStack(fixture.log, 1));
-            assertEquals(Long.valueOf(10L * chests), view.list()
-                .get(logKey));
+            assertEquals(
+                Long.valueOf(10L * chests),
+                view.list()
+                    .get(logKey));
             assertTrue(maxTickNanos < 50_000_000L, "no discovery tick is huge: " + ms(maxTickNanos) + " ms");
             if (chests == 2000) {
                 assertTrue(maxTickNanos <= 5_000_000L, "2000 chests discovery tick " + ms(maxTickNanos) + " ms");

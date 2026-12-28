@@ -117,8 +117,10 @@ class SilentStorageScheduleTest {
         FakeStorageWorld world = new FakeStorageWorld().tile(1, 0, 0, tile);
         NetworkView view = viewWith(world);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(5L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            view.list()
+                .get(key));
         tile.reads = 0L;
 
         for (int tick = 1; tick < 20; tick++) {
@@ -138,8 +140,10 @@ class SilentStorageScheduleTest {
         tile.put(0, new ItemStack(item, 9));
         view.advanceRefresh(100L);
         assertTrue(tile.reads > 0L);
-        assertEquals(Long.valueOf(9L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(9L),
+            view.list()
+                .get(key));
 
         // Opening a window makes a recently changed silent storage read often.
         view.windowOpened("terminal");
@@ -163,8 +167,10 @@ class SilentStorageScheduleTest {
         FakeStorageWorld world = new FakeStorageWorld().tile(1, 0, 0, tile);
         NetworkView view = viewWith(world);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(5L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            view.list()
+                .get(key));
         view.advanceRefresh(1L);
         tile.reads = 0L;
 
@@ -174,8 +180,10 @@ class SilentStorageScheduleTest {
         view.noticeAt(1, 0, 0);
         view.advanceRefresh(2L);
         assertTrue(tile.reads > 0L, "the announced change was read");
-        assertEquals(Long.valueOf(6L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(6L),
+            view.list()
+                .get(key));
         tile.reads = 0L;
 
         for (int tick = 3; tick <= 2 + NetworkView.SAFETY_ROUND_TICKS - 1; tick++) {

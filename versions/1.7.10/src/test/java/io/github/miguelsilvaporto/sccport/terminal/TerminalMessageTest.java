@@ -168,7 +168,11 @@ class TerminalMessageTest {
         assertEquals(37, in.getPercent());
 
         ByteBuf badPercent = Unpooled.buffer();
-        badPercent.writeInt(0).writeInt(0).writeInt(0).writeBoolean(true).writeInt(101);
+        badPercent.writeInt(0)
+            .writeInt(0)
+            .writeInt(0)
+            .writeBoolean(true)
+            .writeInt(101);
         TerminalReadingMessage bad = new TerminalReadingMessage();
         bad.fromBytes(badPercent);
         assertFalse(bad.isValid());
