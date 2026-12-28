@@ -74,7 +74,9 @@ public final class OrderTreeClientState {
 
     public static int rule(int x, int y, int z, ItemStack item, int page, int pageSize, String op) {
         int nonce = nextNonce();
-        OrderNetwork.sendToServer(OrderTreeRequestMessage.rule(x, y, z, nonce, item, page, pageSize, op));
+        OrderNetwork.sendToServer(
+            OrderTreeRequestMessage.rule(x, y, z, nonce, item, page, pageSize, op),
+            ClientNetwork.player());
         return nonce;
     }
 

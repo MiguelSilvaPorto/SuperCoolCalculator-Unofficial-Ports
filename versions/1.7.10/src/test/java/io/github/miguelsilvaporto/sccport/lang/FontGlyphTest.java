@@ -69,14 +69,19 @@ class FontGlyphTest {
                     problems.add(
                         moduleRoot().relativize(file)
                             .toString()
-                            .replace('\\', '/') + ":" + (i + 1)
+                            .replace('\\', '/') + ":"
+                            + (i + 1)
                             + " has U+"
                             + String.format("%04X", Integer.valueOf(c))
-                            + " '" + c + "'");
+                            + " '"
+                            + c
+                            + "'");
                 }
             }
         }
-        assertTrue(problems.isEmpty(), "characters without a glyph in the 1.7.10 font:\n" + String.join("\n", problems));
+        assertTrue(
+            problems.isEmpty(),
+            "characters without a glyph in the 1.7.10 font:\n" + String.join("\n", problems));
     }
 
     private static Path moduleRoot() {

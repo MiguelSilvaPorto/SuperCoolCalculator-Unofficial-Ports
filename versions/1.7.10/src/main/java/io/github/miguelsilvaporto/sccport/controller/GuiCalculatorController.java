@@ -193,8 +193,8 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             return;
         }
         FontRenderer textFont = font == null ? fontRendererObj : font;
-        TooltipLayout.Placement place = TooltipLayout.place(lines, width, height, mouseX, mouseY,
-            ClientFont.width(textFont));
+        TooltipLayout.Placement place = TooltipLayout
+            .place(lines, width, height, mouseX, mouseY, ClientFont.width(textFont));
         int x = place.backgroundLeft;
         int y = place.backgroundTop;
         int w = place.backgroundRight - x;
@@ -323,11 +323,10 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         int barH = ControllerTabsLayout.ENERGY_BAR_H;
         SccGui.inset(barX, barY, barW, barH);
         if (powerOn && capacity > 0) {
-            int fill = (int) Math.min(
-                barW - 2L,
-                (long) (barW - 2) * Math.max(0L, stored) / Math.max(1, capacity));
+            int fill = (int) Math.min(barW - 2L, (long) (barW - 2) * Math.max(0L, stored) / Math.max(1, capacity));
             if (fill > 0) {
-                SccGui.rect(barX + 1, barY + 1, barX + 1 + fill, barY + barH - 1, online ? SccGui.ACCENT : SccGui.MUTED);
+                SccGui
+                    .rect(barX + 1, barY + 1, barX + 1 + fill, barY + barH - 1, online ? SccGui.ACCENT : SccGui.MUTED);
             }
         }
         String energyText = powerOn
@@ -685,8 +684,13 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 SccGui.MUTED);
         }
         int by = py + ph - 17;
-        boolean fitHover = in(mouseX, mouseY, px + ControllerTabsLayout.FULL_MAP_FIT_DX, by,
-            ControllerTabsLayout.FULL_MAP_FIT_W, ControllerTabsLayout.FULL_MAP_BUTTON_H);
+        boolean fitHover = in(
+            mouseX,
+            mouseY,
+            px + ControllerTabsLayout.FULL_MAP_FIT_DX,
+            by,
+            ControllerTabsLayout.FULL_MAP_FIT_W,
+            ControllerTabsLayout.FULL_MAP_BUTTON_H);
         ControllerUi.drawButton(
             fontRendererObj,
             px + ControllerTabsLayout.FULL_MAP_FIT_DX,
@@ -697,8 +701,13 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             false,
             true,
             fitHover);
-        boolean topHover = in(mouseX, mouseY, px + ControllerTabsLayout.FULL_MAP_TOP_DX, by,
-            ControllerTabsLayout.FULL_MAP_TOP_W, ControllerTabsLayout.FULL_MAP_BUTTON_H);
+        boolean topHover = in(
+            mouseX,
+            mouseY,
+            px + ControllerTabsLayout.FULL_MAP_TOP_DX,
+            by,
+            ControllerTabsLayout.FULL_MAP_TOP_W,
+            ControllerTabsLayout.FULL_MAP_BUTTON_H);
         ControllerUi.drawButton(
             fontRendererObj,
             px + ControllerTabsLayout.FULL_MAP_TOP_DX,
@@ -1628,13 +1637,23 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 return;
             }
             int by = py + ph - 17;
-            if (in(mouseX, mouseY, px + ControllerTabsLayout.FULL_MAP_FIT_DX, by,
-                ControllerTabsLayout.FULL_MAP_FIT_W, ControllerTabsLayout.FULL_MAP_BUTTON_H)) {
+            if (in(
+                mouseX,
+                mouseY,
+                px + ControllerTabsLayout.FULL_MAP_FIT_DX,
+                by,
+                ControllerTabsLayout.FULL_MAP_FIT_W,
+                ControllerTabsLayout.FULL_MAP_BUTTON_H)) {
                 fullMapView.fit();
                 return;
             }
-            if (in(mouseX, mouseY, px + ControllerTabsLayout.FULL_MAP_TOP_DX, by,
-                ControllerTabsLayout.FULL_MAP_TOP_W, ControllerTabsLayout.FULL_MAP_BUTTON_H)) {
+            if (in(
+                mouseX,
+                mouseY,
+                px + ControllerTabsLayout.FULL_MAP_TOP_DX,
+                by,
+                ControllerTabsLayout.FULL_MAP_TOP_W,
+                ControllerTabsLayout.FULL_MAP_BUTTON_H)) {
                 fullMapView.toggleTopView();
                 return;
             }

@@ -251,9 +251,8 @@ public final class ControllerRecipesPanel {
             }
         }
         if (list.isEmpty()) {
-            String empty = ControllerUi.tr(
-                "scc.gui.reciperules.empty",
-                "No recipe rules yet - the network plans as usual.");
+            String empty = ControllerUi
+                .tr("scc.gui.reciperules.empty", "No recipe rules yet - the network plans as usual.");
             List<?> emptyLines = font.listFormattedStringToWidth(empty, w - 4);
             int ey = y + 6;
             int shownEmpty = Math.min(emptyLines.size(), ControllerTabsLayout.RECIPE_EMPTY_MAX_LINES);

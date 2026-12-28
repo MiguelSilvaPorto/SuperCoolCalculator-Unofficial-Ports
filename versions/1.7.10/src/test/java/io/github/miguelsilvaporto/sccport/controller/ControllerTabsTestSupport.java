@@ -97,7 +97,8 @@ final class ControllerTabsTestSupport {
     }
 
     static Path moduleRoot() {
-        Path direct = Paths.get("").toAbsolutePath();
+        Path direct = Paths.get("")
+            .toAbsolutePath();
         if (Files.isDirectory(direct.resolve("src/main/resources/assets"))) {
             return direct;
         }

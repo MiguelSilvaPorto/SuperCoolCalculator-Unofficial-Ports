@@ -340,10 +340,20 @@ public final class ControllerRulesPanel {
         } else {
             SccGui.clipped(font, input, fieldX + 4, rowY + 5, fieldW - 8, SccGui.TEXT);
         }
-        if (in(mouseX, mouseY, inputSlotX, inputSlotY, ControllerTabsLayout.EDITOR_SLOT_SIZE,
+        if (in(
+            mouseX,
+            mouseY,
+            inputSlotX,
+            inputSlotY,
+            ControllerTabsLayout.EDITOR_SLOT_SIZE,
             ControllerTabsLayout.EDITOR_SLOT_SIZE)
-            || in(mouseX, mouseY, x + ControllerTabsLayout.EDITOR_LABEL_X, rowY,
-                ControllerTabsLayout.EDITOR_LABEL_W, 16)) {
+            || in(
+                mouseX,
+                mouseY,
+                x + ControllerTabsLayout.EDITOR_LABEL_X,
+                rowY,
+                ControllerTabsLayout.EDITOR_LABEL_W,
+                16)) {
             tooltip = wrap(
                 font,
                 "\u00a7f" + ControllerUi.tr("scc.gui.rules.input", "Input"),
@@ -442,10 +452,20 @@ public final class ControllerRulesPanel {
             StandingOrders.SMELT.equals(output),
             true,
             smeltHover);
-        if (in(mouseX, mouseY, outSlotX, rowY, ControllerTabsLayout.EDITOR_SLOT_SIZE,
+        if (in(
+            mouseX,
+            mouseY,
+            outSlotX,
+            rowY,
+            ControllerTabsLayout.EDITOR_SLOT_SIZE,
             ControllerTabsLayout.EDITOR_SLOT_SIZE)
-            || in(mouseX, mouseY, x + ControllerTabsLayout.EDITOR_LABEL_X, rowY,
-                ControllerTabsLayout.EDITOR_LABEL_W, 16)) {
+            || in(
+                mouseX,
+                mouseY,
+                x + ControllerTabsLayout.EDITOR_LABEL_X,
+                rowY,
+                ControllerTabsLayout.EDITOR_LABEL_W,
+                16)) {
             tooltip = wrap(
                 font,
                 "\u00a7f" + ControllerUi.tr("scc.gui.rules.output", "Result"),
@@ -639,7 +659,12 @@ public final class ControllerRulesPanel {
         int outSlotX = x + ControllerTabsLayout.EDITOR_SLOT_X;
         int smeltX = x + ControllerTabsLayout.EDITOR_FIELD_X;
         int smeltW = w - ControllerTabsLayout.EDITOR_FIELD_X - 2;
-        if (in(mouseX, mouseY, outSlotX, rowY, ControllerTabsLayout.EDITOR_SLOT_SIZE,
+        if (in(
+            mouseX,
+            mouseY,
+            outSlotX,
+            rowY,
+            ControllerTabsLayout.EDITOR_SLOT_SIZE,
             ControllerTabsLayout.EDITOR_SLOT_SIZE)) {
             if (button == 0) {
                 inputFocused = false;

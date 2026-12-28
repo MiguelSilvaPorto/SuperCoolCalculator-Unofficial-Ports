@@ -99,17 +99,13 @@ public final class ControllerItemPickerModel {
     }
 
     public int[] craftableButton() {
-        return new int[] {
-            left + ControllerTabsLayout.pickerCraftableX(), top + 19,
-            ControllerTabsLayout.PICKER_CRAFTABLE_W, SEARCH_H
-        };
+        return new int[] { left + ControllerTabsLayout.pickerCraftableX(), top + 19,
+            ControllerTabsLayout.PICKER_CRAFTABLE_W, SEARCH_H };
     }
 
     public int[] searchField() {
-        return new int[] {
-            left + ControllerTabsLayout.PICKER_SEARCH_X, top + 19,
-            ControllerTabsLayout.pickerSearchWidth(), SEARCH_H
-        };
+        return new int[] { left + ControllerTabsLayout.PICKER_SEARCH_X, top + 19,
+            ControllerTabsLayout.pickerSearchWidth(), SEARCH_H };
     }
 
     public int gridX() {

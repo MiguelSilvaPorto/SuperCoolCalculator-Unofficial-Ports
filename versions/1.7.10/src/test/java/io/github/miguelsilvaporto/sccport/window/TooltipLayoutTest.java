@@ -49,14 +49,16 @@ class TooltipLayoutTest {
         int[][] screens = { { 854, 480 }, { 320, 240 } };
         for (int[] screen : screens) {
             int maxWidth = TooltipLayout.maxLineWidth(screen[0]);
-            int[][] mouse = { { 0, 0 }, { screen[0] - 1, 0 }, { 0, screen[1] - 1 },
-                { screen[0] - 1, screen[1] - 1 }, { screen[0] / 2, screen[1] / 2 } };
+            int[][] mouse = { { 0, 0 }, { screen[0] - 1, 0 }, { 0, screen[1] - 1 }, { screen[0] - 1, screen[1] - 1 },
+                { screen[0] / 2, screen[1] / 2 } };
             for (int[] at : mouse) {
                 TooltipLayout.Placement place = TooltipLayout.place(lines, screen[0], screen[1], at[0], at[1], font);
                 inside(place, screen[0], screen[1]);
                 assertFalse(place.lines.isEmpty(), "tooltip has no lines");
                 for (String line : place.lines) {
-                    assertTrue(font.of(line) <= maxWidth, "line wider than tooltip: " + font.of(line) + " > " + maxWidth);
+                    assertTrue(
+                        font.of(line) <= maxWidth,
+                        "line wider than tooltip: " + font.of(line) + " > " + maxWidth);
                 }
             }
         }
@@ -76,6 +78,9 @@ class TooltipLayoutTest {
             joined.append(line.replace("\u00a77", ""))
                 .append(' ');
         }
-        assertTrue(joined.toString().contains("twelve"), "text was dropped: " + joined);
+        assertTrue(
+            joined.toString()
+                .contains("twelve"),
+            "text was dropped: " + joined);
     }
 }
