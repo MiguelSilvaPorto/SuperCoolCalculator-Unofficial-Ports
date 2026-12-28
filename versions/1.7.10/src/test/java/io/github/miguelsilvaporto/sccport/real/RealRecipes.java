@@ -30,6 +30,7 @@ import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.util.RegistrySimple;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.IFluidContainerItem;
 
 import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
@@ -152,8 +153,13 @@ public final class RealRecipes implements RecipeSource {
         }
     }
 
-    /** Stand-in item: original registry id, NBT tools with real wear, simple container items. */
-    static final class RealItem extends Item {
+    /**
+     * Stand-in item: original registry id, NBT tools with real wear, simple container items. Like
+     * GregTech's MetaBaseItem, every stand-in also implements IFluidContainerItem with capacity 0
+     * and no fluid unless a recorded container says otherwise; this catches tools being mistaken
+     * for fluid containers.
+     */
+    static final class RealItem extends Item implements IFluidContainerItem {
 
         final String registryId;
         final String displayName;
@@ -179,6 +185,26 @@ public final class RealRecipes implements RecipeSource {
                 }
             }
             return displayName;
+        }
+
+        @Override
+        public FluidStack getFluid(ItemStack container) {
+            return null;
+        }
+
+        @Override
+        public int getCapacity(ItemStack container) {
+            return 0;
+        }
+
+        @Override
+        public int fill(ItemStack container, FluidStack resource, boolean doFill) {
+            return 0;
+        }
+
+        @Override
+        public FluidStack drain(ItemStack container, int maxDrain, boolean doDrain) {
+            return null;
         }
 
         @Override
