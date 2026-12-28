@@ -31,7 +31,7 @@ final class VaultContentClaims {
 
         final String place;
         /** The loaded vault that goes on under this id. */
-        WeakReference<TileEntityItemVault> holder;
+        WeakReference<TileEntityVaultStorage> holder;
         long last;
         /** Versions made or loaded since the server started that only the chunk of the vault can refer to. */
         final List<Long> versions = new ArrayList<Long>();
@@ -62,7 +62,7 @@ final class VaultContentClaims {
      * refused costs only a file more.
      */
     static synchronized boolean claim(File directory, String id, String owner, String place, long version,
-        TileEntityItemVault vault) {
+        TileEntityVaultStorage vault) {
         if (!place.equals(owner)) {
             return false;
         }
@@ -71,12 +71,12 @@ final class VaultContentClaims {
             claim = new Claim(place);
             CLAIMS.put(name(directory, id), claim);
         }
-        TileEntityItemVault holder = claim.holder == null ? null : claim.holder.get();
+        TileEntityVaultStorage holder = claim.holder == null ? null : claim.holder.get();
         // One of another world object belongs to a world that was closed: a dimension is loaded only once.
         if (holder != null && holder != vault && !holder.isInvalid() && holder.getWorldObj() == vault.getWorldObj()) {
             return false;
         }
-        claim.holder = new WeakReference<TileEntityItemVault>(vault);
+        claim.holder = new WeakReference<TileEntityVaultStorage>(vault);
         if (!claim.versions.contains(version)) {
             claim.versions.add(version);
         }
@@ -85,11 +85,11 @@ final class VaultContentClaims {
     }
 
     /** A number no file of this id has or had. */
-    static synchronized long next(File directory, String id, String place, TileEntityItemVault vault) {
+    static synchronized long next(File directory, String id, String place, TileEntityVaultStorage vault) {
         Claim claim = CLAIMS.get(name(directory, id));
         if (claim == null) {
             claim = new Claim(place);
-            claim.holder = new WeakReference<TileEntityItemVault>(vault);
+            claim.holder = new WeakReference<TileEntityVaultStorage>(vault);
             CLAIMS.put(name(directory, id), claim);
         }
         long version = Math.max(claim.last + 1L, System.currentTimeMillis());
@@ -101,7 +101,7 @@ final class VaultContentClaims {
     }
 
     /** The vault left with its chunk; whoever is loaded at its place later goes on. */
-    static synchronized void release(File directory, String id, TileEntityItemVault vault) {
+    static synchronized void release(File directory, String id, TileEntityVaultStorage vault) {
         Claim claim = CLAIMS.get(name(directory, id));
         if (claim != null && claim.holder != null && claim.holder.get() == vault) {
             claim.holder = null;

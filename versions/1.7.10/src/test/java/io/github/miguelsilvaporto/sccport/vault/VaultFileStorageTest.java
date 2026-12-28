@@ -48,7 +48,7 @@ class VaultFileStorageTest {
             .toFile();
     }
 
-    private static File fileOf(File world, TileEntityItemVault vault) {
+    private static File fileOf(File world, TileEntityVaultStorage vault) {
         return VaultContentFiles
             .file(new File(world, VaultContentFiles.DIRECTORY), vault.contentId(), vault.savedVersion());
     }
@@ -164,6 +164,177 @@ class VaultFileStorageTest {
         reloaded.readFromNBT(nextChunk);
         assertEquals(LARGE * 2L, reloaded.stored());
         assertEquals(2L, reloaded.countOf(ItemKey.of(stacks.get(17))));
+    }
+
+    @Test
+    void aLargeFluidVaultLeavesTheChunkAndReloadsFromItsFile() {
+        File dir = worldDirectory();
+        VaultBlockWorld world = VaultBlockWorld.create(dir);
+        StorageTier tier = StorageTier.SINGULARITY;
+        BlockVaultStorage block = VaultStorage.block(VaultKind.FLUID, tier);
+        TileEntityFluidVault vault = new TileEntityFluidVault(tier, VaultTestFluids.FACTORY);
+        world.put(0, 0, 0, block, vault);
+        for (int i = 0; i < LARGE; i++) {
+            assertEquals(
+                5L,
+                vault.fluidStore()
+                    .fillKey(VaultTestFluids.key(i % 2 == 0 ? VaultTestFluids.WATER : VaultTestFluids.LAVA, i), 5L,
+                        false));
+        }
+        NBTTagCompound tag = new NBTTagCompound();
+        vault.writeToNBT(tag);
+        assertFalse(tag.hasKey("store"), "a large fluid vault must not travel inside the chunk tag");
+        assertTrue(tag.hasKey("storeId", 8));
+        File folder = new File(dir, VaultContentFiles.DIRECTORY);
+        assertTrue(
+            VaultContentFiles
+                .file(folder, tag.getString("storeId"), tag.getLong("storeVersion"))
+                .isFile());
+
+        VaultBlockWorld reloadedWorld = VaultBlockWorld.create(dir);
+        TileEntityFluidVault reloaded = new TileEntityFluidVault(tier, VaultTestFluids.FACTORY);
+        reloadedWorld.put(0, 0, 0, block, reloaded);
+        reloaded.readFromNBT(tag);
+        assertFalse(reloaded.storeDamaged());
+        assertEquals(LARGE * 5L, reloaded.totalAmount());
+        assertEquals(
+            5L,
+            reloaded.fluidStore()
+                .amountOf(VaultTestFluids.key(VaultTestFluids.WATER, 0)));
+        NBTTagCompound again = new NBTTagCompound();
+        reloaded.writeToNBT(again);
+        assertFalse(again.hasKey("store"));
+        assertEquals(tag.getString("storeId"), again.getString("storeId"));
+    }
+
+    @Test
+    void aLargeFluidVaultDropsAndPlacesTheReferenceToItsFile() {
+        File dir = worldDirectory();
+        VaultBlockWorld world = VaultBlockWorld.create(dir);
+        StorageTier tier = StorageTier.SINGULARITY;
+        BlockVaultStorage block = VaultStorage.block(VaultKind.FLUID, tier);
+        TileEntityFluidVault vault = new TileEntityFluidVault(tier, VaultTestFluids.FACTORY);
+        world.put(0, 0, 0, block, vault);
+        for (int i = 0; i < LARGE; i++) {
+            vault.fluidStore()
+                .fillKey(VaultTestFluids.key(VaultTestFluids.WATER, i), 3L, false);
+        }
+        List<ItemStack> drops = VaultStorage.dropStacks(block, vault);
+        assertEquals(1, drops.size());
+        NBTTagCompound blockTag = drops.get(0).stackTagCompound.getCompoundTag("BlockEntityTag");
+        assertFalse(blockTag.hasKey("store"), "the fluid contents must not travel in the item");
+        assertTrue(blockTag.hasKey("storeId", 8));
+        assertTrue(
+            VaultContentFiles
+                .file(new File(dir, VaultContentFiles.DIRECTORY), blockTag.getString("storeId"), blockTag.getLong("storeVersion"))
+                .isFile());
+
+        VaultBlockWorld placedWorld = VaultBlockWorld.create(dir);
+        TileEntityFluidVault placed = new TileEntityFluidVault(tier, VaultTestFluids.FACTORY);
+        placedWorld.put(0, 0, 0, block, placed);
+        assertTrue(VaultStorage.applyItemStore(drops.get(0), placed));
+        assertFalse(placed.storeDamaged());
+        assertEquals(LARGE * 3L, placed.totalAmount());
+    }
+
+    @Test
+    void anOldInlineFluidVaultMovesOverWithoutLoss() {
+        File dir = worldDirectory();
+        VaultFluidStore old = new VaultFluidStore(-1, -1, null, VaultTestFluids.FACTORY);
+        for (int i = 0; i < LARGE; i++) {
+            old.fillKey(VaultTestFluids.key(i % 2 == 0 ? VaultTestFluids.WATER : VaultTestFluids.LAVA, i), 5L, false);
+        }
+        NBTTagCompound legacy = new NBTTagCompound();
+        legacy.setString("tier", StorageTier.SINGULARITY.id());
+        legacy.setTag("Connector", new NBTTagCompound());
+        NBTTagCompound storeTag = new NBTTagCompound();
+        old.save(storeTag);
+        legacy.setTag("store", storeTag);
+
+        VaultBlockWorld world = VaultBlockWorld.create(dir);
+        TileEntityFluidVault migrated = new TileEntityFluidVault(StorageTier.SINGULARITY, VaultTestFluids.FACTORY);
+        world.put(0, 0, 0, VaultStorage.block(VaultKind.FLUID, StorageTier.SINGULARITY), migrated);
+        migrated.readFromNBT(legacy);
+        assertFalse(migrated.storeDamaged());
+        assertEquals(LARGE * 5L, migrated.totalAmount());
+        assertNotNull(migrated.contentId());
+        assertTrue(fileOf(dir, migrated).isFile());
+
+        NBTTagCompound next = new NBTTagCompound();
+        migrated.writeToNBT(next);
+        assertFalse(next.hasKey("store"), "the chunk must drop the inline fluid store after the move");
+        assertTrue(next.hasKey("storeId", 8));
+
+        VaultBlockWorld restartWorld = VaultBlockWorld.create(dir);
+        TileEntityFluidVault reloaded = new TileEntityFluidVault(StorageTier.SINGULARITY, VaultTestFluids.FACTORY);
+        restartWorld.put(0, 0, 0, VaultStorage.block(VaultKind.FLUID, StorageTier.SINGULARITY), reloaded);
+        reloaded.readFromNBT(next);
+        assertEquals(LARGE * 5L, reloaded.totalAmount());
+    }
+
+    @Test
+    void oldInlineFluidAndEnergyVaultsStillOpenAndStayInlineWhenSmall() {
+        File dir = worldDirectory();
+        VaultBlockWorld world = VaultBlockWorld.create(dir);
+
+        VaultFluidStore oldFluidStore = new VaultFluidStore(6, 8000, null, VaultTestFluids.FACTORY);
+        oldFluidStore.fillKey(VaultTestFluids.key(VaultTestFluids.WATER, 4), 7000L, false);
+        oldFluidStore.fillKey(VaultTestFluids.key(VaultTestFluids.LAVA, -1), 1000L, false);
+        NBTTagCompound oldFluid = new NBTTagCompound();
+        oldFluid.setString("tier", StorageTier.RED_DWARF.id());
+        oldFluid.setTag("Connector", new NBTTagCompound());
+        NBTTagCompound fluidStoreTag = new NBTTagCompound();
+        oldFluidStore.save(fluidStoreTag);
+        oldFluid.setTag("store", fluidStoreTag);
+        TileEntityFluidVault fluid = new TileEntityFluidVault(StorageTier.RED_DWARF, VaultTestFluids.FACTORY);
+        world.put(0, 0, 0, VaultStorage.block(VaultKind.FLUID, StorageTier.RED_DWARF), fluid);
+        fluid.readFromNBT(oldFluid);
+        assertEquals(8000L, fluid.totalAmount());
+        assertEquals(
+            7000L,
+            fluid.fluidStore()
+                .amountOf(VaultTestFluids.key(VaultTestFluids.WATER, 4)));
+        NBTTagCompound fluidWritten = new NBTTagCompound();
+        fluid.writeToNBT(fluidWritten);
+        assertTrue(fluidWritten.hasKey("store"));
+
+        NBTTagCompound oldEnergy = new NBTTagCompound();
+        oldEnergy.setString("tier", StorageTier.BASIC.id());
+        oldEnergy.setTag("Connector", new NBTTagCompound());
+        NBTTagCompound energyStore = new NBTTagCompound();
+        energyStore.setLong("fe", 4321L);
+        oldEnergy.setTag("store", energyStore);
+        TileEntityEnergyVault energy = new TileEntityEnergyVault(StorageTier.BASIC);
+        world.put(1, 0, 0, VaultStorage.block(VaultKind.ENERGY, StorageTier.BASIC), energy);
+        energy.readFromNBT(oldEnergy);
+        assertEquals(4321L, energy.storedExact());
+        NBTTagCompound energyWritten = new NBTTagCompound();
+        energy.writeToNBT(energyWritten);
+        assertTrue(energyWritten.hasKey("store"));
+    }
+
+    @Test
+    void fluidAndEnergyVaultsObeyTheChunkLimitAndMoveToFiles() {
+        File dir = worldDirectory();
+        VaultBlockWorld world = VaultBlockWorld.create(dir);
+        VaultContentClaims.chunkBytes(world, 0, 0, VaultContentFiles.CHUNK_LIMIT);
+
+        TileEntityFluidVault fluid = new TileEntityFluidVault(StorageTier.BASIC, VaultTestFluids.FACTORY);
+        world.put(0, 0, 0, VaultStorage.block(VaultKind.FLUID, StorageTier.BASIC), fluid);
+        fluid.fluidStore()
+            .fillKey(VaultTestFluids.key(VaultTestFluids.WATER, -1), 1000L, false);
+        NBTTagCompound fluidTag = new NBTTagCompound();
+        fluid.writeToNBT(fluidTag);
+        assertTrue(fluidTag.hasKey("storeId", 8), "fluid vault over the chunk limit must move to a file");
+        assertFalse(fluidTag.hasKey("store"));
+
+        TileEntityEnergyVault energy = new TileEntityEnergyVault(StorageTier.BASIC);
+        world.put(1, 0, 0, VaultStorage.block(VaultKind.ENERGY, StorageTier.BASIC), energy);
+        energy.giveEnergy(5000L, false);
+        NBTTagCompound energyTag = new NBTTagCompound();
+        energy.writeToNBT(energyTag);
+        assertTrue(energyTag.hasKey("storeId", 8), "energy vault over the chunk limit must move to a file");
+        assertFalse(energyTag.hasKey("store"));
     }
 
     @Test

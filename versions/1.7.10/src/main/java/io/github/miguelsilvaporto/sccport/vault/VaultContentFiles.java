@@ -187,7 +187,7 @@ final class VaultContentFiles {
     /**
      * Writes one version, trying a few times: on Windows a virus scanner or a backup may hold the file for a moment.
      */
-    static boolean write(File directory, String id, long version, String owner, VaultItemStore.Snapshot contents) {
+    static boolean write(File directory, String id, long version, String owner, VaultStoreSnapshot contents) {
         IOException last = null;
         for (int attempt = 0; attempt < TRIES; attempt++) {
             if (attempt > 0) {
@@ -214,7 +214,7 @@ final class VaultContentFiles {
     }
 
     private static void writeOnce(File directory, String id, long version, String owner,
-        VaultItemStore.Snapshot contents) throws IOException {
+        VaultStoreSnapshot contents) throws IOException {
         if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
             throw new IOException("no folder " + directory);
         }

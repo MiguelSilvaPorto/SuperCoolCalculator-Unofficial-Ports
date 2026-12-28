@@ -1,5 +1,9 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.io.File;
+import java.util.List;
+import java.util.UUID;
+
 import net.minecraft.block.Block;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
@@ -7,6 +11,7 @@ import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
+import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -30,6 +35,19 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     protected long fillUsed;
     protected long fillTotal;
     protected int countedBytes;
+    /** Id under which this vault, and no other, writes its files; null as long as it has none. */
+    protected String contentId;
+    /** Where the vault stood when it got the id. */
+    protected String contentPlace;
+    protected long savedVersion = -1L;
+    /** State of the store that file holds. */
+    protected long savedContents = Long.MIN_VALUE;
+    /** A file whose contents are not in the store: no world yet, busy, or broken. Written back unchanged. */
+    protected NBTTagCompound waiting;
+    protected boolean damagedReference;
+    protected long nextLook;
+    /** What this vault holds inside its chunk, see {@link VaultContentClaims#chunkBytes}. */
+    protected long countedContents = Long.MIN_VALUE;
 
     protected TileEntityVaultStorage() {}
 
@@ -85,36 +103,394 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     /** Writes the kind-specific store compound ({@code entries}, {@code tanks} or {@code fe}). */
     protected abstract void saveStoreTo(NBTTagCompound store);
 
-    /** Reads the kind-specific store compound. */
-    protected abstract void loadStoreFrom(NBTTagCompound store);
+    /** Reads the kind-specific store compound into the live store. */
+    protected abstract void applyStoreTag(NBTTagCompound store);
 
-    /** Writes the store part of the chunk tag; a large item vault overrides this with a file reference. */
-    protected void writeStoreToTag(NBTTagCompound tag) {
-        NBTTagCompound store = new NBTTagCompound();
-        saveStoreTo(store);
-        tag.setTag("store", store);
-        if (worldObj != null) {
-            countInChunk(VaultContentFiles.compressedSize(store));
-        }
+    /** Reads the kind-specific store compound. */
+    protected void loadStoreFrom(NBTTagCompound source) {
+        forgetFile();
+        applyStoreTag(source);
     }
 
-    /** Reads the store part of the chunk tag; a large item vault overrides this with a file reference. */
+    /** The current contents, safe to write on another thread. */
+    protected abstract VaultStoreSnapshot snapshot();
+
+    /** The version of the live store, used to notice changes since its file was written. */
+    protected abstract long storeContentVersion();
+
+    /** Number of distinct entries in the live store, for the inline limit. */
+    protected abstract int storeKinds();
+
+    /** Total contents shown on a dropped item reference. */
+    protected abstract long storedAmount();
+
+    /** Splits the live store into item-tag-sized parts when no file can be written. */
+    protected abstract List<NBTTagCompound> splitStore(int maxCompressedBytes);
+
+    protected abstract void markStoreDamaged();
+
+    protected abstract boolean storeIsDamaged();
+
+    /** Writes the store part of the chunk tag; a large vault puts it in a versioned file instead. */
+    protected void writeStoreToTag(NBTTagCompound tag) {
+        File directory = VaultContentFiles.directory(worldObj);
+        if (waiting != null || damagedReference) {
+            countInChunk(0);
+            if (waiting != null && waiting.hasKey("storeId", 8)) {
+                tag.setString("storeId", waiting.getString("storeId"));
+                tag.setLong("storeVersion", versionIn(waiting));
+                keepForOthers(directory, waiting.getString("storeId"), versionIn(waiting));
+            }
+            if (damagedReference) {
+                tag.setBoolean("storeDamaged", true);
+            }
+            return;
+        }
+        leaveMovedId(directory);
+        long version = storeContentVersion();
+        if (contentId != null && savedContents == version) {
+            countInChunk(0);
+            writeReference(tag, directory);
+            return;
+        }
+        NBTTagCompound storeTag = new NBTTagCompound();
+        saveStoreTo(storeTag);
+        if (directory == null) {
+            tag.setTag("store", storeTag);
+            return;
+        }
+        if (staysInChunk(version, storeTag)) {
+            if (contentId != null) {
+                returnToChunk(directory);
+            }
+            tag.setTag("store", storeTag);
+            return;
+        }
+        if (writeFile(directory)) {
+            countInChunk(0);
+            writeReference(tag, directory);
+            VaultContentClaims.written(directory, contentId, savedVersion);
+            return;
+        }
+        int size = VaultContentFiles.compressedSize(storeTag);
+        if (countInChunk(size) <= VaultContentFiles.CHUNK_EMERGENCY_LIMIT) {
+            tag.setTag("store", storeTag);
+            return;
+        }
+        // Too much for the chunk, which would then not be saved at all: the contents wait in memory for their file.
+        countInChunk(0);
+        submit(directory, true);
+        writeReference(tag, directory);
+    }
+
+    /** Reads the store part of the chunk tag; a file reference is loaded through the versioned files. */
     protected void readStoreFromTag(NBTTagCompound tag) {
-        if (tag != null && tag.hasKey("store")) {
-            loadStoreFrom(tag.getCompoundTag("store"));
+        forgetFile();
+        if (tag == null) {
+            return;
+        }
+        if (!tag.getString("storeId")
+            .isEmpty()) {
+            readReference(tag, false);
+            return;
+        }
+        if (tag.getBoolean("storeDamaged")) {
+            damagedReference = true;
+            markStoreDamaged();
+            return;
+        }
+        if (tag.hasKey("store", 10)) {
+            NBTTagCompound storeTag = tag.getCompoundTag("store");
+            applyStoreTag(storeTag);
+            File directory = VaultContentFiles.directory(worldObj);
+            if (directory != null && !staysInChunk(storeContentVersion(), storeTag)) {
+                if (writeFile(directory)) {
+                    countInChunk(0);
+                }
+            }
         }
     }
 
     /** Notes what this vault holds inside its chunk; returns what all vaults of the chunk hold there now. */
     protected long countInChunk(int bytes) {
+        countedContents = Long.MIN_VALUE;
         int change = bytes - countedBytes;
         countedBytes = bytes;
         return VaultContentClaims.chunkBytes(worldObj, xCoord >> 4, zCoord >> 4, change);
     }
 
+    private boolean staysInChunk(long version, NBTTagCompound storeTag) {
+        if (storeKinds() > VaultContentFiles.INLINE_TYPE_LIMIT) {
+            return false;
+        }
+        int size = countedBytes;
+        if (countedContents != version) {
+            size = VaultContentFiles.compressedSize(storeTag);
+        }
+        if (size > VaultContentFiles.INLINE_COMPRESSED_LIMIT) {
+            return false;
+        }
+        long together = countInChunk(size);
+        countedContents = version;
+        return together <= VaultContentFiles.CHUNK_LIMIT;
+    }
+
+    private void returnToChunk(File directory) {
+        VaultContentClaims.release(directory, contentId, this);
+        contentId = null;
+        contentPlace = null;
+        savedVersion = -1L;
+        savedContents = Long.MIN_VALUE;
+    }
+
+    private static long versionIn(NBTTagCompound reference) {
+        return reference.hasKey("storeVersion", 4) ? reference.getLong("storeVersion") : -1L;
+    }
+
+    private void writeReference(NBTTagCompound tag, File directory) {
+        tag.setString("storeId", contentId);
+        tag.setLong("storeVersion", savedVersion);
+        keepForOthers(directory, contentId, savedVersion);
+    }
+
+    /** Whoever asks for the tag without saving a chunk may carry it away and bring it back at any time. */
+    private static void keepForOthers(File directory, String id, long version) {
+        if (directory != null && !VaultSavedChunks.beingWritten()) {
+            VaultContentFiles.keep(directory, id, version);
+        }
+    }
+
+    /** The vault was put somewhere else after it was read: the id stays with the place. */
+    private void leaveMovedId(File directory) {
+        if (contentId != null && directory != null && !place().equals(contentPlace)) {
+            VaultContentFiles.keep(directory, contentId, savedVersion);
+            VaultContentClaims.release(directory, contentId, this);
+            contentId = null;
+            contentPlace = null;
+            savedVersion = -1L;
+            savedContents = Long.MIN_VALUE;
+        }
+    }
+
+    private String place() {
+        return VaultContentClaims.place(worldObj, xCoord, yCoord, zCoord);
+    }
+
+    /** Writes the contents as they are now into a new version; false when that is not possible. */
+    private boolean writeFile(File directory) {
+        long version = storeContentVersion();
+        VaultStoreSnapshot contents = snapshot();
+        String id = contentId == null ? UUID.randomUUID()
+            .toString() : contentId;
+        String place = place();
+        long fileVersion = VaultContentClaims.next(directory, id, place, this);
+        if (!VaultContentFiles.write(directory, id, fileVersion, place, contents)) {
+            return false;
+        }
+        contentId = id;
+        contentPlace = place;
+        savedVersion = fileVersion;
+        savedContents = version;
+        return true;
+    }
+
+    /** Gives the contents as they are now a new version that is written by the other thread. */
+    private void submit(File directory, boolean failed) {
+        long version = storeContentVersion();
+        VaultStoreSnapshot contents = snapshot();
+        if (contentId == null) {
+            contentId = UUID.randomUUID()
+                .toString();
+        }
+        String place = place();
+        savedVersion = VaultContentClaims.next(directory, contentId, place, this);
+        contentPlace = place;
+        savedContents = version;
+        VaultContentWriter.submit(directory, contentId, savedVersion, place, contents, failed);
+    }
+
+    private void forgetFile() {
+        contentId = null;
+        contentPlace = null;
+        savedVersion = -1L;
+        savedContents = Long.MIN_VALUE;
+        waiting = null;
+        damagedReference = false;
+        nextLook = 0L;
+    }
+
+    /**
+     * Brings in the contents of a file. Only the vault at the place the file names goes on under its id; every other
+     * one, and every placed item, keeps the contents and writes them under an id of its own.
+     */
+    private void readReference(NBTTagCompound tag, boolean item) {
+        String id = tag.getString("storeId");
+        long version = versionIn(tag);
+        File directory = VaultContentFiles.directory(worldObj);
+        NBTTagCompound reference = (NBTTagCompound) tag.copy();
+        forgetFile();
+        if (directory == null) {
+            wait(reference, false);
+            return;
+        }
+        VaultStoreSnapshot memory = VaultContentWriter.contents(directory, id, version);
+        VaultContentFiles.Loaded loaded = memory == null ? VaultContentFiles.load(directory, id, version)
+            : new VaultContentFiles.Loaded(
+                memory.toTag(),
+                false,
+                false,
+                version,
+                VaultContentWriter.owner(directory, id, version));
+        if (loaded.store == null) {
+            wait(reference, !loaded.busy);
+            nextLook = System.currentTimeMillis() + 5_000L;
+            SccPort.LOG.warn(
+                "Vault file {} version {} at {} {}; the vault refuses work and nothing is changed",
+                id,
+                version,
+                place(),
+                loaded.busy ? "is held by another program" : "is missing or damaged");
+            if (!loaded.busy) {
+                VaultContentWriter.tellOperators("scc.vault.damaged");
+            }
+            return;
+        }
+        applyStoreTag(loaded.store);
+        if (loaded.recovered && version >= 0L) {
+            SccPort.LOG.error(
+                "Vault file {} version {} at {} is missing or damaged; took version {} instead, contents may differ",
+                id,
+                version,
+                place(),
+                loaded.version);
+            VaultContentWriter.tellOperators("scc.vault.recovered", xCoord, yCoord, zCoord);
+        }
+        if (!item && VaultContentClaims.claim(directory, id, loaded.owner, place(), loaded.version, this)) {
+            contentId = id;
+            contentPlace = place();
+            savedVersion = loaded.version;
+            savedContents = loaded.recovered ? Long.MIN_VALUE : storeContentVersion();
+            return;
+        }
+        // Until the chunk of this vault is saved with an id of its own, the disk still refers to the other one.
+        VaultContentFiles.keep(directory, id, loaded.version);
+        if (item) {
+            VaultContentFiles.used(directory, id, loaded.version);
+        }
+        worldObj.markTileEntityChunkModified(xCoord, yCoord, zCoord, this);
+    }
+
+    private void wait(NBTTagCompound reference, boolean damaged) {
+        waiting = reference;
+        damagedReference = damaged;
+        // nobody may put anything into a store whose contents are not known
+        markStoreDamaged();
+    }
+
+    /**
+     * The reference the dropped item carries, or null when it has to carry the contents themselves. The version is
+     * written before the item can name it, so an item never names a file that is not on the disk; when it cannot be
+     * written the contents go into the items themselves as before.
+     */
+    NBTTagCompound referenceForDrop() {
+        File directory = VaultContentFiles.directory(worldObj);
+        NBTTagCompound reference = new NBTTagCompound();
+        if (waiting != null || damagedReference) {
+            if (waiting != null && waiting.hasKey("storeId", 8)) {
+                reference.setString("storeId", waiting.getString("storeId"));
+                reference.setLong("storeVersion", versionIn(waiting));
+                reference.setLong("storeUsed", waiting.getLong("fillUsed"));
+                if (directory != null) {
+                    VaultContentFiles.keep(directory, waiting.getString("storeId"), versionIn(waiting));
+                }
+            }
+            if (damagedReference) {
+                reference.setBoolean("storeDamaged", true);
+            }
+            return reference;
+        }
+        if (directory == null) {
+            return null;
+        }
+        leaveMovedId(directory);
+        long version = storeContentVersion();
+        if (contentId == null || savedContents != version) {
+            if (contentId == null && storeKinds() <= VaultContentFiles.INLINE_TYPE_LIMIT) {
+                NBTTagCompound storeTag = new NBTTagCompound();
+                saveStoreTo(storeTag);
+                if (VaultContentFiles.compressedSize(storeTag) <= VaultContentFiles.INLINE_COMPRESSED_LIMIT) {
+                    return null;
+                }
+            }
+            if (!writeFile(directory)) {
+                return null;
+            }
+        } else if (!VaultContentFiles.exists(directory, contentId, savedVersion) && !writeFile(directory)) {
+            return null;
+        }
+        VaultContentFiles.keep(directory, contentId, savedVersion);
+        reference.setString("storeId", contentId);
+        reference.setLong("storeVersion", savedVersion);
+        reference.setLong("storeUsed", storedAmount());
+        return reference;
+    }
+
+    /** Applies a dropped item that carries a file reference instead of an inline store. */
+    boolean applyStoreReference(NBTTagCompound blockTag) {
+        if (blockTag.getString("storeId")
+            .isEmpty()) {
+            forgetFile();
+            damagedReference = true;
+            markStoreDamaged();
+            return true;
+        }
+        NBTTagCompound reference = (NBTTagCompound) blockTag.copy();
+        reference.setLong("fillUsed", blockTag.getLong("storeUsed"));
+        readReference(reference, true);
+        return true;
+    }
+
     /** True when the store is unreadable; the tile refuses work and never deletes the file. */
     public boolean storeDamaged() {
-        return false;
+        return damaged();
+    }
+
+    /** True when the external file could not be read; the vault refuses all work. */
+    public boolean damaged() {
+        return damagedReference || storeIsDamaged();
+    }
+
+    public boolean isDamaged() {
+        return damaged();
+    }
+
+    public String storeError() {
+        return damaged() ? "scc.vault.damaged" : null;
+    }
+
+    protected final boolean pendingReference() {
+        return waiting != null || damagedReference;
+    }
+
+    protected final long waitingFillUsed() {
+        return waiting == null ? 0L : waiting.getLong("fillUsed");
+    }
+
+    /** The game reads a tile entity before it has a world: here a waiting file is looked for again. */
+    protected final void retryWaiting() {
+        if (waiting != null && !damagedReference && VaultContentFiles.directory(worldObj) != null
+            && System.currentTimeMillis() >= nextLook) {
+            readReference(waiting, false);
+            recomputeFill();
+        }
+    }
+
+    String contentId() {
+        return contentId;
+    }
+
+    long savedVersion() {
+        return savedVersion;
     }
 
     /** Called whenever content changed; no per-tick work. */
@@ -154,6 +530,10 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     public void onChunkUnload() {
         super.onChunkUnload();
         countInChunk(0);
+        File directory = VaultContentFiles.directory(worldObj);
+        if (contentId != null && directory != null) {
+            VaultContentClaims.release(directory, contentId, this);
+        }
         if (worldObj != null && !worldObj.isRemote) {
             NetworkCache.invalidateChunk(worldObj, xCoord >> 4, zCoord >> 4);
         }

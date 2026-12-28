@@ -152,27 +152,13 @@ public final class VaultStorage {
             return result;
         }
         List<NBTTagCompound> parts = new ArrayList<NBTTagCompound>();
-        if (tile instanceof TileEntityItemVault) {
-            TileEntityItemVault itemVault = (TileEntityItemVault) tile;
-            NBTTagCompound reference = itemVault.referenceForDrop();
-            if (reference != null) {
-                result.add(withStoreReference(block, reference));
-                return result;
-            }
-            // Small contents, or no file can be written: the items carry everything themselves.
-            parts.addAll(
-                itemVault.itemStore()
-                    .splitStore(MAX_DROP_COMPRESSED_BYTES));
-        } else if (tile instanceof TileEntityFluidVault) {
-            parts.addAll(
-                ((TileEntityFluidVault) tile).fluidStore()
-                    .splitStore(MAX_DROP_COMPRESSED_BYTES));
-        } else if (tile instanceof TileEntityEnergyVault) {
-            NBTTagCompound store = new NBTTagCompound();
-            ((TileEntityEnergyVault) tile).energyStore()
-                .save(store);
-            parts.add(store);
+        NBTTagCompound reference = tile.referenceForDrop();
+        if (reference != null) {
+            result.add(withStoreReference(block, reference));
+            return result;
         }
+        // Small contents, or no file can be written: the items carry everything themselves.
+        parts.addAll(tile.splitStore(MAX_DROP_COMPRESSED_BYTES));
         if (parts.isEmpty()) {
             result.add(new ItemStack(block, 1, 0));
             return result;
@@ -193,9 +179,8 @@ public final class VaultStorage {
             return false;
         }
         NBTTagCompound blockTag = root.getCompoundTag("BlockEntityTag");
-        if (tile instanceof TileEntityItemVault
-            && (blockTag.hasKey("storeId", 8) || blockTag.hasKey("storeDamaged", 1))) {
-            boolean applied = ((TileEntityItemVault) tile).applyStoreReference(blockTag);
+        if (blockTag.hasKey("storeId", 8) || blockTag.hasKey("storeDamaged", 1)) {
+            boolean applied = tile.applyStoreReference(blockTag);
             if (applied) {
                 tile.afterStoreLoaded();
             }

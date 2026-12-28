@@ -57,7 +57,7 @@ public final class VaultItemStore extends BulkInventory {
     }
 
     /** The contents at one moment, made in one short pass; may be read by any thread. */
-    static final class Snapshot {
+    static final class Snapshot implements VaultStoreSnapshot {
 
         private final ItemKey[] keys;
         private final long[] counts;
@@ -77,11 +77,13 @@ public final class VaultItemStore extends BulkInventory {
             this.stored = stored;
         }
 
-        long stored() {
+        @Override
+        public long stored() {
             return stored;
         }
 
-        NBTTagCompound toTag() {
+        @Override
+        public NBTTagCompound toTag() {
             NBTTagList list = new NBTTagList();
             for (int i = 0; i < keys.length; i++) {
                 if (counts[i] > 0L) {

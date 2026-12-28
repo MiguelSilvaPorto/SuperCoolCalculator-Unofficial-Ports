@@ -32,10 +32,10 @@ final class VaultContentWriter {
         final String id;
         final long version;
         final String owner;
-        final VaultItemStore.Snapshot contents;
+        final VaultStoreSnapshot contents;
         boolean failed;
 
-        Job(File directory, String id, long version, String owner, VaultItemStore.Snapshot contents) {
+        Job(File directory, String id, long version, String owner, VaultStoreSnapshot contents) {
             this.directory = directory;
             this.id = id;
             this.version = version;
@@ -62,7 +62,7 @@ final class VaultContentWriter {
     }
 
     /** Writes on the other thread; {@code failed} ones wait a moment first. */
-    static void submit(File directory, String id, long version, String owner, VaultItemStore.Snapshot contents,
+    static void submit(File directory, String id, long version, String owner, VaultStoreSnapshot contents,
         boolean failed) {
         synchronized (JOBS) {
             Job job = new Job(directory, id, version, owner, contents);
@@ -130,7 +130,7 @@ final class VaultContentWriter {
     }
 
     /** The contents of a version that is not on the disk yet, or null. */
-    static VaultItemStore.Snapshot contents(File directory, String id, long version) {
+    static VaultStoreSnapshot contents(File directory, String id, long version) {
         if (!waiting) {
             return null;
         }
