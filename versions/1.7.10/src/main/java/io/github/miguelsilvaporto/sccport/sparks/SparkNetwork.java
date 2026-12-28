@@ -10,7 +10,7 @@ import cpw.mods.fml.relauncher.Side;
 /** Packet registration and the 64-block nearby broadcast used by all sparks. */
 public final class SparkNetwork {
 
-    public static final String CHANNEL = "scc_unofficial_sparks";
+    public static final String CHANNEL = "scc_sparks";
     public static final double NEARBY_RADIUS = 64.0D;
     private static SimpleNetworkWrapper channel;
 

@@ -20,11 +20,13 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.order.OrderKeys;
@@ -122,6 +124,15 @@ final class TransferCalculatorOrders implements TransferOrders.Backend {
     @Override
     public RecipeSource recipeSource() {
         return RecipePreparer.current();
+    }
+
+    @Override
+    public RecipeRules recipeRules() {
+        NetworkView current = view();
+        if (current == null) {
+            return RecipeRules.EMPTY;
+        }
+        return ControllerRules.recipeRules(world(), current);
     }
 
     @Override

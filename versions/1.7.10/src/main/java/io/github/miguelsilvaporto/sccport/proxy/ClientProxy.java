@@ -29,7 +29,9 @@ import io.github.miguelsilvaporto.sccport.client.nei.NeiRecipeBridge;
 import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
 import io.github.miguelsilvaporto.sccport.client.sparks.UpgradeFxClient;
 import io.github.miguelsilvaporto.sccport.client.star.StructureHintHud;
+import io.github.miguelsilvaporto.sccport.controller.ControllerSyncMessage;
 import io.github.miguelsilvaporto.sccport.controller.GuiCalculatorController;
+import io.github.miguelsilvaporto.sccport.controller.client.ControllerSyncClient;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.ContainerStarForge;
 import io.github.miguelsilvaporto.sccport.forge.ForgeRendererIds;
@@ -287,7 +289,8 @@ public class ClientProxy extends CommonProxy {
                         new io.github.miguelsilvaporto.sccport.order.OrderAvailableRequestMessage(
                             accepted.getX(),
                             accepted.getY(),
-                            accepted.getZ()));
+                            accepted.getZ()),
+                        Minecraft.getMinecraft().thePlayer);
                 }
             }
         });
@@ -336,6 +339,17 @@ public class ClientProxy extends CommonProxy {
                 } catch (IllegalArgumentException e) {
                     SccPort.LOG.warn("Ignoring invalid recipe page answer", e);
                 }
+            }
+        });
+    }
+
+    @Override
+    public void handleControllerSync(final ControllerSyncMessage message) {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                ControllerSyncClient.handle(message);
             }
         });
     }

@@ -4,13 +4,13 @@ import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 
@@ -19,7 +19,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarModule;
  * {@code gear/StarAnvilMenu.java}. Slots 0/1 are gear and addon stored on the block entity;
  * slots 2..46 are the 27 main inventory and 9 hotbar slots at the original coordinates.
  */
-public class ContainerStarAnvil extends Container {
+public class ContainerStarAnvil extends SccContainer {
 
     public static final int WIDTH = 236;
     public static final int HEIGHT = 240;
@@ -76,6 +76,10 @@ public class ContainerStarAnvil extends Container {
         return tile.getStackInSlot(1);
     }
 
+    public InventoryPlayer playerInventory() {
+        return playerInventory;
+    }
+
     public int posX() {
         return posX;
     }
@@ -128,13 +132,14 @@ public class ContainerStarAnvil extends Container {
         boolean moved;
         if (index < 2) {
             moved = ForgeContainerTransfer.move(slotList(), stack, 2, SLOT_COUNT, true);
-        } else if (StellarGear.isGear(stack)) {
-            moved = ForgeContainerTransfer.move(slotList(), stack, 0, 1, false);
-        } else if (AnvilLogic.isAddon(stack)) {
-            moved = ForgeContainerTransfer.move(slotList(), stack, 1, 2, false);
-        } else {
-            return null;
-        }
+        } else
+            if (StellarGear.isGear(stack) || io.github.miguelsilvaporto.sccport.tools.StellarPocket.isPocket(stack)) {
+                moved = ForgeContainerTransfer.move(slotList(), stack, 0, 1, false);
+            } else if (AnvilLogic.isAddon(stack) || AnvilLogic.isPocketAddon(tile.getStackInSlot(0), stack)) {
+                moved = ForgeContainerTransfer.move(slotList(), stack, 1, 2, false);
+            } else {
+                return null;
+            }
         if (!moved) {
             return null;
         }
@@ -157,12 +162,17 @@ public class ContainerStarAnvil extends Container {
         boolean changed = false;
 
         if (action == BUTTON_UPGRADE) {
-            AnvilLogic.UpgradeKind kind = AnvilLogic.applyUpgrade(tool, addon);
+            ItemStack[] main = player != null && player.inventory != null ? player.inventory.mainInventory
+                : playerInventory.mainInventory;
+            AnvilLogic.UpgradeKind kind = AnvilLogic.applyUpgrade(tool, addon, main);
             if (kind != AnvilLogic.UpgradeKind.NONE) {
                 if (addon != null && addon.stackSize <= 0) {
                     tile.setInventorySlotContents(1, null);
                 } else {
                     tile.markDirty();
+                }
+                if (kind == AnvilLogic.UpgradeKind.POCKET) {
+                    playerInventory.markDirty();
                 }
                 if (world != null) {
                     BlockStarAnvil.playUpgradeEffects(world, posX, posY, posZ, kind, StellarGear.tier(tool));
@@ -234,7 +244,14 @@ public class ContainerStarAnvil extends Container {
 
         @Override
         public boolean isItemValid(ItemStack stack) {
-            return tool ? StellarGear.isGear(stack) : AnvilLogic.isAddon(stack);
+            if (tool) {
+                return StellarGear.isGear(stack)
+                    || io.github.miguelsilvaporto.sccport.tools.StellarPocket.isPocket(stack);
+            }
+            ItemStack toolStack = inventory instanceof TileEntityStarAnvil
+                ? ((TileEntityStarAnvil) inventory).getStackInSlot(0)
+                : null;
+            return AnvilLogic.isAddon(stack) || AnvilLogic.isPocketAddon(toolStack, stack);
         }
 
         @Override

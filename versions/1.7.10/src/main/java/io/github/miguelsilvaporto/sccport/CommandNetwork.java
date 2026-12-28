@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
@@ -14,6 +15,8 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
+import io.github.miguelsilvaporto.sccport.guide.Guide;
+import io.github.miguelsilvaporto.sccport.guide.GuideNetwork;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeCatalog;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeStats;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -30,21 +33,54 @@ public class CommandNetwork extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/scc help [command] | network [x y z] | list | status | power [on|off] | <setting> [value]";
+        return "/scc help [command] | guide [chapter] [heading] | network [x y z] | list | status | power [on|off] | <setting> [value]";
     }
 
     @SuppressWarnings("unchecked")
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
         boolean operator = sender.canCommandSenderUseCommand(2, "scc");
-        String[] words = args.length == 2 && "help".equalsIgnoreCase(args[0]) ? SccHelp.suggestions(operator)
-            : ControllerCommandLogic.suggestions(args, operator);
+        String[] words;
+        if (args.length >= 2 && "guide".equalsIgnoreCase(args[0])) {
+            words = guideSuggestions(args);
+        } else if (args.length == 2 && "help".equalsIgnoreCase(args[0])) {
+            words = SccHelp.suggestions(operator);
+        } else {
+            words = ControllerCommandLogic.suggestions(args, operator);
+            if (args.length == 1) {
+                String[] withGuide = new String[words.length + 1];
+                System.arraycopy(words, 0, withGuide, 0, words.length);
+                withGuide[words.length] = "guide";
+                words = withGuide;
+            }
+        }
         return getListOfStringsMatchingLastWord(args, words);
+    }
+
+    private static String[] guideSuggestions(String[] args) {
+        if (args.length == 2) {
+            List<String> ids = Guide.chapterIds();
+            return ids.toArray(new String[ids.size()]);
+        }
+        if (args.length == 3) {
+            List<String> heads = Guide.headNames(args[1]);
+            return heads.toArray(new String[heads.size()]);
+        }
+        return new String[0];
     }
 
     @Override
     public int getRequiredPermissionLevel() {
         return 0;
+    }
+
+    /**
+     * In 1.7.10 the game refuses every command it does not know to all players who are no operators, whatever level the
+     * command asks for. Help and the manual are for everyone; what changes or shows more asks for the operator itself.
+     */
+    @Override
+    public boolean canCommandSenderUseCommand(ICommandSender sender) {
+        return true;
     }
 
     @Override
@@ -62,6 +98,20 @@ public class CommandNetwork extends CommandBase {
                 return;
             }
             sendStatus(sender);
+            return;
+        }
+        if ("guide".equalsIgnoreCase(args[0])) {
+            if (!(sender instanceof EntityPlayerMP)) {
+                sender.addChatMessage(new ChatComponentTranslation("scc.cmd.guide.player"));
+                return;
+            }
+            if (args.length > 3) {
+                sender.addChatMessage(new ChatComponentTranslation("scc.cmd.guide.usage"));
+                return;
+            }
+            String chapter = args.length >= 2 ? args[1] : "";
+            String head = args.length >= 3 ? args[2] : "";
+            GuideNetwork.sendOpen((EntityPlayerMP) sender, chapter, head);
             return;
         }
         ControllerCommandLogic.Result handled = ControllerCommandLogic.handle(ControllerConfig.get(), args, operator);
@@ -111,6 +161,11 @@ public class CommandNetwork extends CommandBase {
                 sender.addChatMessage(new ChatComponentTranslation("scc.cmd.network.usage"));
                 return;
             }
+        }
+        if (!operator && sender instanceof EntityPlayer
+            && ((EntityPlayer) sender).getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D * 64.0D) {
+            sender.addChatMessage(new ChatComponentTranslation("scc.cmd.network.usage"));
+            return;
         }
         NetworkView view = NetworkCache.view(world, x, y, z);
         if (view == null) {

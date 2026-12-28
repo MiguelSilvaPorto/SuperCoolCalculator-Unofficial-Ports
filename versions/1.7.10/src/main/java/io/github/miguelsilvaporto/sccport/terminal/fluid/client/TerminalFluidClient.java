@@ -3,12 +3,15 @@ package io.github.miguelsilvaporto.sccport.terminal.fluid.client;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSearch;
@@ -77,7 +80,10 @@ public final class TerminalFluidClient {
 
     public static void sendRowClick(int x, int y, int z, TerminalFluidKey fluid, int button, boolean shift,
         boolean ctrl) {
-        SccPort.network.sendToServer(TerminalFluidClickMessage.row(x, y, z, fluid, button, shift, ctrl));
+        NetworkMessageGuard.sendToServer(
+            SccPort.network,
+            TerminalFluidClickMessage.row(x, y, z, fluid, button, shift, ctrl),
+            player());
     }
 
     public static void sendOrderFluid(int x, int y, int z, TerminalFluidKey fluid) {
@@ -99,7 +105,15 @@ public final class TerminalFluidClient {
             key = null;
         }
         int amount = shift && !ctrl ? TerminalFluidClickMessage.LIMIT_ONE_BUCKET : TerminalFluidClickMessage.LIMIT_ALL;
-        SccPort.network.sendToServer(TerminalFluidClickMessage.carried(x, y, z, key, button, shift, ctrl, amount));
+        NetworkMessageGuard.sendToServer(
+            SccPort.network,
+            TerminalFluidClickMessage.carried(x, y, z, key, button, shift, ctrl, amount),
+            player());
+    }
+
+    private static EntityPlayer player() {
+        Minecraft mc = Minecraft.getMinecraft();
+        return mc == null ? null : mc.thePlayer;
     }
 
 }

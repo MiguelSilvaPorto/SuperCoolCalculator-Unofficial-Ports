@@ -189,6 +189,19 @@ The terminal recipe follows data/scc/recipe/terminal.json (iron, glass pane, red
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/CraftRecipe.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanning.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderServer.java
+- network/CraftJob.java (multi-machine scheduling, machine count per step, ETA), network/MachineShare.java
+  (fair player/order machine quotas with rotation), network/JobDetails.java and
+  client/screen/JobsPanel.java (per-step machine count, machine name/place and ETA display)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/OrderShare.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/OrderLedger.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingOrderJob.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingEngine.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingTime.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/NetworkReport.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/ProcessingCalculatorScreen.java
+  -> versions/1.7.10/src/main/resources/assets/scc_processing/lang/en_US.lang and pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_parts/lang/en_US.lang and pt_BR.lang
+  (see docs/research/many-machines.md)
 - client/screen/SccWindows.java (window position offsets, pinning and reset)
 - client/screen/SccGui.java (pin_big glyph)
 - network/FluidBuckets.java, network/TerminalMenu.java, network/TerminalItemPayload.java,
@@ -1181,3 +1194,186 @@ Gear and network sounds (gear-sounds task):
   Sound events adapted from the 1.7.3 names in de/scc/calculator/client/gear/ModuleSounds.java,
   GearChargeWarning.java, GearLook.java, client/NetworkHum.java, client/screen/JobSounds.java,
   client/SccSoundGate.java and the gear/network sound call sites listed in docs/research/sounds.md.
+
+Guide Book / SCC Manual (guide-book task):
+- de/scc/calculator/client/guide/Guide.java, GuideScreen.java, GuideRecipes.java and
+  GuideOpener.java (chapters, layout, palette, controls, part builders, recipe pictures,
+  search-free screen, links, tooltips and item-page/opening behavior adapted; the port adds
+  header search, item indexing, optional NEI opening and a 1.7.10 recipe lookup)
+  de/scc/calculator/network/GuideItem.java, GuideOpenPayload.java, SccCommands.java,
+  SccHelp.java, SccRegistry.java (guide item/tab/recipe), client/SccClientSetup.java and
+  client/SccClientEvents.java (manual flip model), and gear/StellarPocket.java (manual as a
+  carried item) as behavior references
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/guide/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/guide/client/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/CommandNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/SccHelp.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/itemmodel/ItemModelCatalog.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/itemmodel/ItemModelClient.java
+- x/data/scc/recipe/guide.json (shapeless book + redstone -> one SCC Manual)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/guide/GuideMod.java
+- x/assets/scc/models/item/guide.json, guide_open1.json, guide_open2.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/
+- x/assets/scc/textures/item/guide.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/guide.png
+- x/assets/scc/textures/gui/guide/great_harvester.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/gui/guide/great_harvester.png
+- x/assets/scc/lang/en_us.json and pt_br.json (scc.guide.*, item.scc.guide and guide-related
+  tab/help/command wordings adapted and corrected for the 1.7.10 port)
+  -> versions/1.7.10/src/main/resources/assets/scc_guide/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_guide/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/pt_BR.lang
+- docs/research/guide-book.md (study, chapter map, omitted features and verification notes)
+
+Controller Map, Rules and Recipes tabs (rules task):
+- de/scc/calculator/network/RecipeRules.java (rule keys, limits, pick/order/never/material
+  entries, ops, import, wire marks, encode/decode and rule queries)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/RecipeRules.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerRules.java
+- de/scc/calculator/client/RecipeRulesClient.java, network/RecipeRulePayload.java (rule actions,
+  terminal edit semantics and per-network sync idea)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/RecipeRules.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerSyncMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderTreeRequestMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderServer.java
+- de/scc/calculator/client/screen/RecipePicker.java (badge, red/dim cards, rank, machine cycle,
+  Shift-click/right-click/Ctrl-right-click and tooltips)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecipeData.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecipeBuilder.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderRecipeCodec.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderRecipePickerModel.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/client/OrderTreePanel.java
+- de/scc/calculator/client/screen/CalculatorControllerScreen.java (tabs, rail buttons, map,
+  timeout/compress controls, footer rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/GuiCalculatorController.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerSyncData.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerSyncClient.java
+- de/scc/calculator/client/screen/ControllerRulesPanel.java (standing order list/editor, statuses,
+  thresholds, furnace result and messages)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerRulesPanel.java
+- de/scc/calculator/client/screen/ControllerRecipeRulesPanel.java, ControllerMaterialPanel.java
+  (recipe rule list/editor, material cards, tag chooser and click handling)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerRecipesPanel.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerUi.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerItemPickerModel.java
+- de/scc/calculator/client/screen/ConstellationView.java, ConstellationScreen.java (map idea, pan,
+  zoom, turn, fit, top view, tooltips) adapted to the live 1.7.10 NetworkView snapshot
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/client/ControllerMapView.java
+- de/scc/calculator/network/StandingOrders.java (rule model, validation, loop protection, limits,
+  statuses, inflow/overflow, smelt output and NBT format)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/StandingOrders.java
+- de/scc/calculator/network/AutoCompress.java (reversible 9x/4x table, keep modes and atomic
+  pack/unpack idea)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/AutoCompress.java
+- de/scc/calculator/network/OrderTimeouts.java (choices, names, clamp, next and tick precedence)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/OrderTimeouts.java
+- de/scc/calculator/network/CraftJob.java (patience/idle timeout applied to waiting orders)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingOrderJob.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingOrders.java
+- de/scc/calculator/calc/CraftSim.java, CraftJob.java, ProcessingCalculatorBlockEntity.java (network
+  rule hooks in recipe/machine/material selection)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/CraftPlanner.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/AvailabilityChecker.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderPlanning.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderMaxPlanner.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderTreePlanner.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderTreeBuilder.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/AvailableServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/RequesterOrders.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferOrders.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/TransferCalculatorOrders.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerJoin.java
+- x/assets/scc/lang/en_us.json and pt_br.json (controller rules/recipes/material/compress/timeout,
+  picker rule/machine, constellation map and message texts adapted for the 1.7.10 port)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_order/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_order/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_processing/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_processing/lang/pt_BR.lang
+- docs/research/controller-rules.md (study, control inventory, rule semantics, port decisions and
+  reviewer checklist)
+Tool and armour client visuals (gear-visuals task):
+- x/assets/scc/textures/entity/star_shield.png (copied byte-for-byte)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/entity/star_shield.png
+- de/scc/calculator/client/gear/GearLook.java, GearClient.java, ExoFx.java, ExoClient.java,
+  ExoArmorModel.java, ExoModelClient.java, ExoScreen.java, GearPanel.java, StellarGearScreen.java,
+  StarShieldRenderer.java, StarArrowRenderer.java, PlasmaSickleRenderer.java, HammerPreview.java,
+  ModuleHud.java, ModuleQuickScreen.java, ModuleScreen.java, GearHologram.java,
+  GearChargeWarning.java, StarSightClient.java, StarWingsClient.java, ModuleSounds.java and the
+  stage/screen numbers of ModuleScreen.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/
+  -> GearLookMath.java, ExoFxRules.java, StarSightRules.java, StarShieldTransform.java,
+     HammerPreview.java, ModuleHudRules.java, GearHologramRules.java (new pure-rules helpers)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/GearMining.java
+     (hammerTargets / limitHammerByEnergy) and PlasmaSickleEntity.java, StarArrowEntity.java
+     (full-bright render hooks)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/sparks/SparkClient.java
+     (blockCrack crumb particle)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+     (moduleHud, moduleHudPos, moduleFx keys from SccConfig)
+- Keybind names and texts from x/assets/scc/lang/en_us.json and pt_br.json
+  (key.categories.scc, key.scc.module_menu)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/pt_BR.lang
+- docs/research/gear-visuals.md (study, mapping of every client/gear class, reviewer checklist)
+- Listed-only classes studied without porting code/assets: ChronoDialItemRenderer, ChronoDialRenderer,
+  ConstellationPedestalScreen, GadgetClient, GravityClient, LittleStarLight, LittleStarRenderer,
+  MiniSunRenderer, OrbitLook, PlanetariumProjection, PlanetariumRenderer, PlanetariumScreen,
+  PocketScreen, PocketWheelScreen, StarVoxels, VoxelMesh.
+Stellar Pocket, Portable Scanner, Design Brush and Energizing Socket (pocket-scanner task):
+- de/scc/calculator/gear/StellarPocket.java, StellarPocketItem.java, PocketMenu.java,
+  client/gear/PocketScreen.java, PocketWheelScreen.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/StellarPocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ItemStellarPocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/PocketInventory.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ContainerPocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/EntityStellarPocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/GuiPocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/GuiPocketWheel.java
+- de/scc/calculator/network/PortableScannerItem.java, ScannerContents.java,
+  ScannerRefreshPayload.java, ScannerViewPayload.java, client/screen/ScannerScreen.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ScannerContents.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ScannerServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/PortableScannerItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ScannerRefreshMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ScannerViewMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/GuiScanner.java
+- de/scc/calculator/network/DesignBrushItem.java, DesignBrushPayload.java,
+  client/DesignBrushScreen.java, client/SccDesigns.java, client/BlockDesignSetup.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/DesignBrushItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/BrushDesigns.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/DesignBrushScreen.java
+- de/scc/calculator/compat/powah/EnergizingSocketBlock.java, EnergizingSocketBlockEntity.java,
+  EnergizingSocketMenu.java, PowahRods.java, PowahSocket.java, client/powah/EnergizingSocketScreen.java,
+  EnergizingSocketRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/BlockEnergizingSocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/TileEntityEnergizingSocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/SocketState.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ContainerEnergizingSocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/GuiEnergizingSocket.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/SocketBlockRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/client/SocketTileRenderer.java
+- de/scc/calculator/client/screen/ScannerScreen.java, compat/SccInfoPages.java,
+  client/gear/StarAnvilScreen.java and network/SccRegistry.java (pocket upgrade route and tab order)
+  -> Star Anvil pocket upgrade integration in AnvilLogic.java, ContainerStarAnvil.java,
+     TileEntityStarAnvil.java, BlockStarAnvil.java, GuiStarAnvil.java, NeiRecipePages.java,
+     NeiPage.java, NeiRecipeAdapter.java and SccTab.java
+Assets copied (renamed to the port namespaces):
+- x/assets/scc/textures/item/design_brush.png    -> assets/scc_unofficial/textures/items/design_brush.png and assets/scc_tools/textures/items/design_brush.png
+- x/assets/scc/textures/item/portable_scanner.png -> assets/scc_unofficial/textures/items/portable_scanner.png and assets/scc_tools/textures/items/portable_scanner.png
+- x/assets/scc/textures/item/stellar_pocket.png  -> assets/scc_tools/textures/items/stellar_pocket.png
+- x/assets/scc/textures/block/energizing_socket_{side,top,bottom,pillar,floor}.png
+  -> versions/1.7.10/src/main/resources/assets/scc_tools/textures/blocks/
+- x/assets/scc/models/item/design_brush.json, portable_scanner.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/
+Texts adapted from x/assets/scc/lang/en_us.json and pt_br.json:
+- versions/1.7.10/src/main/resources/assets/scc_tools/lang/en_US.lang
+- versions/1.7.10/src/main/resources/assets/scc_tools/lang/pt_BR.lang
+Recipes adapted from x/data/scc/recipe/{stellar_pocket,portable_scanner,design_brush,energizing_socket,
+stellar_pocket_upgrade_18,stellar_pocket_upgrade_27}.json into ToolsRecipes.java and NeiRecipePages.java;
+stellar_pocket tags have no 1.7.10 item-tag equivalent and are documented in docs/research/pocket-scanner.md.
+The energizing_socket recipe is a documented GTNH substitute because Powah is absent.

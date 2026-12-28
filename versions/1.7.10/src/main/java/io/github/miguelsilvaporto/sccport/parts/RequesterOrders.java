@@ -13,6 +13,7 @@ import java.util.Map;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
@@ -20,6 +21,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
@@ -92,14 +94,12 @@ public final class RequesterOrders {
         if (view == null || !tile.hasTerminal(view)) {
             row.state = "noterminal";
             row.nextAt = world.getTotalWorldTime() + 100L;
-            tile.markSync();
             return false;
         }
         RecipeSource source = RecipePreparer.current();
         if (source == null || !source.isReady()) {
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;
-            tile.markSync();
             return false;
         }
         final Map<ItemKey, Long> stock;
@@ -110,12 +110,12 @@ public final class RequesterOrders {
         } catch (Throwable ignored) {
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;
-            tile.markSync();
             return false;
         }
         final int amount = (int) Math.min(wanted, MAX_ORDER);
         final ItemKey key = row.item;
         final RecipeChoices choices = OrderChoices.choicesFor(world, tile.owner());
+        final RecipeRules rules = ControllerRules.recipeRules(world, view);
         final int token = ++row.requestId;
         row.inFlight = true;
         row.waiting = 600;
@@ -123,7 +123,6 @@ public final class RequesterOrders {
         synchronized (RequesterOrders.class) {
             active++;
         }
-        tile.markSync();
         worker().submit(new OrderWorker.Job<CraftPlan>() {
 
             @Override
@@ -137,7 +136,8 @@ public final class RequesterOrders {
                     FluidOption.AUTO,
                     Collections.<ItemKey, Long>emptyMap(),
                     Collections.<ItemKey>emptySet(),
-                    choices);
+                    choices,
+                    rules);
             }
         }, new OrderWorker.Done<CraftPlan>() {
 

@@ -259,7 +259,7 @@ public class ModuleEvents {
             }
         } else if (active == null || ours || active.getAmplifier() < level - 1) {
             if (!ours || active.getAmplifier() != level - 1 || active.getDuration() <= 20) {
-                player.addPotionEffect(new PotionEffect(Potion.regeneration.id, 60, level - 1, true));
+                QuietEffects.add(player, Potion.regeneration.id, 60, level - 1);
             }
         }
     }

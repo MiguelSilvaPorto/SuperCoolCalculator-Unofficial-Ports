@@ -20,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -59,7 +60,7 @@ public final class OrderMaxPlanner {
             Collections.<ItemKey>emptySet(),
             Collections.<String>emptySet(),
             RecipeChoices.NONE,
-            null);
+            (BooleanSupplier) null);
     }
 
     /** Largest amount with seeds, held machine tools and free ghost-circuit machine types. */
@@ -76,7 +77,7 @@ public final class OrderMaxPlanner {
             machineTools,
             freeCircuitTypes,
             RecipeChoices.NONE,
-            null);
+            (BooleanSupplier) null);
     }
 
     /** Largest craftable amount with the player's fixed recipe and ingredient choices. */
@@ -144,7 +145,7 @@ public final class OrderMaxPlanner {
             machineTools,
             freeCircuitTypes,
             choices,
-            null);
+            (BooleanSupplier) null);
     }
 
     /**
@@ -168,10 +169,68 @@ public final class OrderMaxPlanner {
             cancellation);
     }
 
+    /** Largest amount obeying fixed choices and network rules. */
+    public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, RecipeRules rules) {
+        return evaluate(
+            target,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            PlanEnvironment.DEFAULT,
+            rules,
+            null);
+    }
+
+    /** Largest amount obeying fixed choices, network rules and cancellation. */
+    public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, RecipeRules rules, BooleanSupplier cancellation) {
+        return evaluate(
+            target,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            PlanEnvironment.DEFAULT,
+            rules,
+            cancellation);
+    }
+
     /** Full search with held tools, free-circuit types, choices, environment and cancellation. */
     public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment,
+        BooleanSupplier cancellation) {
+        return evaluate(
+            target,
+            liveStock,
+            source,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            environment,
+            RecipeRules.EMPTY,
+            cancellation);
+    }
+
+    /** Full search with held tools, free-circuit types, choices, environment, rules and cancellation. */
+    public static Result evaluate(ItemStack target, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules,
         BooleanSupplier cancellation) {
         checkCancelled(cancellation);
         if (target == null) {
@@ -190,6 +249,7 @@ public final class OrderMaxPlanner {
         Map<ItemKey, Long> seeds = seedStock == null ? Collections.<ItemKey, Long>emptyMap() : seedStock;
         Set<ItemKey> tools = machineTools == null ? Collections.<ItemKey>emptySet() : machineTools;
         Set<String> freeCircuits = freeCircuitTypes == null ? Collections.<String>emptySet() : freeCircuitTypes;
+        RecipeRules safeRules = rules == null ? RecipeRules.EMPTY : rules;
         CraftPlan probe = plan(
             single,
             1L,
@@ -202,6 +262,7 @@ public final class OrderMaxPlanner {
             freeCircuits,
             safeChoices,
             environment,
+            safeRules,
             cancellation);
         if (!probe.isPossible()) {
             return new Result(0, OrderPlanData.reasonKeyFor(probe));
@@ -223,6 +284,7 @@ public final class OrderMaxPlanner {
                 freeCircuits,
                 safeChoices,
                 environment,
+                safeRules,
                 cancellation);
             if (plan.isPossible()) {
                 low = next;
@@ -249,6 +311,7 @@ public final class OrderMaxPlanner {
                 freeCircuits,
                 safeChoices,
                 environment,
+                safeRules,
                 cancellation);
             if (plan.isPossible()) {
                 low = mid;
@@ -261,7 +324,7 @@ public final class OrderMaxPlanner {
 
     private static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
-        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules,
         BooleanSupplier cancellation) {
         return CraftPlanner.plan(
             target,
@@ -276,6 +339,7 @@ public final class OrderMaxPlanner {
             freeCircuitTypes,
             choices,
             environment,
+            rules,
             cancellation);
     }
 

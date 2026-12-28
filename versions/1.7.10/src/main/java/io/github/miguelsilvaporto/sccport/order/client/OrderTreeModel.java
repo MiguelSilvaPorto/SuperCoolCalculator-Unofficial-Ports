@@ -32,7 +32,7 @@ public final class OrderTreeModel {
     public static final int VISIBLE_ROWS = 9;
     public static final int LIST_X_INSET = 4;
     public static final int LIST_WIDTH = 312;
-    public static final int LIST_HEIGHT = VISIBLE_ROWS * ROW_H;
+    public static final int LIST_HEIGHT = 176;
     public static final int OPTION_W = 220;
     public static final int OPTION_ROW = 18;
     public static final int OPTION_VISIBLE = 8;
@@ -422,7 +422,9 @@ public final class OrderTreeModel {
             return null;
         }
         int listTop = y + TOP;
-        if (mouseX < x + 6 || mouseX >= x + WIDTH - 10 || mouseY < listTop || mouseY >= listTop + LIST_HEIGHT) {
+        if (mouseX < x + 6 || mouseX >= x + WIDTH - 10
+            || mouseY < listTop
+            || mouseY >= listTop + VISIBLE_ROWS * ROW_H) {
             return null;
         }
         int index = (int) ((mouseY - listTop) / ROW_H) + scroll;

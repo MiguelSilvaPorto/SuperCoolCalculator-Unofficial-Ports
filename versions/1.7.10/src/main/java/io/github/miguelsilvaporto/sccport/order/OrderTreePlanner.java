@@ -12,6 +12,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -54,10 +55,66 @@ public final class OrderTreePlanner {
             PlanEnvironment.DEFAULT);
     }
 
+    /** Tree without free ghost circuits, obeying the network's recipe rules. */
+    public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        RecipeChoices choices, RecipeRules rules) {
+        return planAndBuild(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            seedStock,
+            machineTools,
+            Collections.<String>emptySet(),
+            choices,
+            rules);
+    }
+
+    /** Builds the tree obeying the network's recipe rules. */
+    public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, RecipeRules rules) {
+        return planAndBuild(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            PlanEnvironment.DEFAULT,
+            rules);
+    }
+
     /** Builds the tree of the plan that an order would get with the machines of this network. */
     public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment) {
+        return planAndBuild(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            environment,
+            RecipeRules.EMPTY);
+    }
+
+    /** Builds the tree of the plan that an order would get with machines and recipe rules. */
+    public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, RecipeRules rules) {
         ItemKey targetKey = ItemKey.of(target);
         if (targetKey == null || source == null) {
             return OrderTreeData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
@@ -76,7 +133,9 @@ public final class OrderTreePlanner {
             freeCircuitTypes == null ? Collections.<String>emptySet() : freeCircuitTypes,
             choices,
             environment,
+            rules == null ? RecipeRules.EMPTY : rules,
             null);
-        return OrderTreeBuilder.build(nonce, target, amount, plan, planning, source, choices);
+        return OrderTreeBuilder
+            .build(nonce, target, amount, plan, planning, source, choices, rules == null ? RecipeRules.EMPTY : rules);
     }
 }

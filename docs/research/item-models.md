@@ -78,12 +78,16 @@ Supported, in the order they appear in the original files:
 Model vertices are normalized to `0..1` (`v_norm = v_json / 16`). A display entry gives
 
 ```
-D_norm = T(tx/16, ty/16, tz/16) * Rz(rz) * Ry(ry) * Rx(rx) * S(sx, sy, sz)
+D_norm = T(tx/16, ty/16, tz/16) * Rx(rx) * Ry(ry) * Rz(rz) * S(sx, sy, sz)
 ```
 
 Minecraft 1.21 `ItemTransform.apply` uses JOML `Quaternionf.rotationXYZ(rx, ry, rz)`.
-Working out that quaternion (`Qz * Qy * Qx`) proves the order is **X first, then Y, then Z**:
-`D = T * Rz * Ry * Rx * S` (not `Rx * Ry * Rz`). Translation is stored in JSON pixels and
+JOML defines it as `rotationX(rx).rotateY(ry).rotateZ(rz)`, so the matrix is `Rx * Ry * Rz` and a
+point is turned by **Z first**: `D = T * Rx * Ry * Rz * S`. An earlier version of this port had the
+order the other way round, which tilted every item with two or more angles (drill, blade, bow,
+wrench, terminals). Two proofs: a vanilla block icon `[30, 225, 0]` keeps its upright edges upright
+only this way, and the handle of the blocking shield `[45, 155, 0]` lies in the hand (0.23 blocks)
+instead of 1.12 blocks beside it (`StarShieldTransformTest.theHandleLiesInTheHand`). Translation is stored in JSON pixels and
 divided by 16 (clamped to 5 blocks, scale to 4). Modern `ItemRenderer.render` applies
 `D_norm` and then `T(-0.5, -0.5, -0.5)`, so its model matrix is `M_disp = D_norm * C` with
 `C = T(-0.5)`.
@@ -168,10 +172,9 @@ C_first = T(0.5) * S(2.5) * Ry(-45) * D_firstperson_righthand * C
 ```
 
 After `C_first` the old swing rotations are conjugated by `Ry(-45)` and equal the 1.21
-swing exactly; the equip progress and swing translations also stay the same. The old
-first-person bow-use pose is still applied by vanilla around `C_first`, so the pulled bow
-is held and switches its `pulling`/`pull` model frames, but its exact bow pose differs
-slightly from 1.21.
+swing exactly; the equip progress and swing translations also stay the same. While a
+bow is drawn or a shield blocks, 1.7.10 adds a pose of its own after `S(0.4)`;
+`FirstPersonUse` takes it back and puts the 1.21.1 pose there (`FirstPersonUseTest`).
 
 ### Item frame (`ItemRenderType.ENTITY` with `RenderItem.renderInFrame`)
 
@@ -249,8 +252,6 @@ orientation is the 1.7.10 one; the model itself uses the original `fixed` transf
 - 1.7.10 has no off hand; only `firstperson_righthand` / `thirdperson_righthand`.
 - Other players' wireless terminal open pose is not synced; local and inventory animation
   matches the original.
-- Bow/blade first-person use pose keeps the 1.7.10 hand animation; model frames and
-  transforms match the original at rest and while swinging.
 - Item frame rotation has 4 steps (1.7.10 limit), not 8.
 - The drill/blade/bow GUI uses the existing flat icon, as required; the 3D model is for
   hand and ground.

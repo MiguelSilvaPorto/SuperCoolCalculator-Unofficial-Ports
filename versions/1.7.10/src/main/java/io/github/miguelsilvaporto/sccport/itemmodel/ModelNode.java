@@ -180,8 +180,7 @@ public final class ModelNode {
                 return ModelMath.multiply(m, center);
             }
             case CONTEXT_FIRST_PERSON: {
-                float[] m = ModelMath.multiply(FIRST_PERSON_BASE, displayMatrix);
-                return ModelMath.multiply(m, center);
+                return firstPersonMatrix(FIRST_PERSON_BASE);
             }
             case CONTEXT_FRAME:
             default: {
@@ -189,6 +188,15 @@ public final class ModelNode {
                 return ModelMath.multiply(m, center);
             }
         }
+    }
+
+    /** First person matrix on another base than the resting hand, see {@link FirstPersonUse}. */
+    public float[] firstPersonMatrix(float[] base) {
+        if (separate) {
+            return resolveView(CONTEXT_FIRST_PERSON).firstPersonMatrix(base);
+        }
+        float[] m = ModelMath.multiply(base, displayFor(CONTEXT_FIRST_PERSON).normalizedMatrix());
+        return ModelMath.multiply(m, ModelMath.translation(-0.5F, -0.5F, -0.5F));
     }
 
     /** Keeps every GUI vertex inside the 16x16 slot, scaling and shifting only when needed. */

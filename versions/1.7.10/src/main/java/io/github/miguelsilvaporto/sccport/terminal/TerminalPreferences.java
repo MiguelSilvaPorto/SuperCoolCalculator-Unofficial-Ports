@@ -46,6 +46,9 @@ public final class TerminalPreferences {
     private static final String KEY_GEAR_CHARGE_WARNING = "gearChargeWarning";
     private static final String KEY_STAR_SOUNDS = "starSounds";
     private static final String KEY_MUTED_SOUNDS = "mutedSounds";
+    private static final String KEY_MODULE_HUD = "moduleHud";
+    private static final String KEY_MODULE_HUD_POS = "moduleHudPos";
+    private static final String KEY_MODULE_FX = "moduleFx";
 
     /** Original default jobSoundVolume (JobSounds clamps it to 0..1). */
     public static final float DEFAULT_JOB_SOUND_VOLUME = 0.6F;
@@ -74,6 +77,9 @@ public final class TerminalPreferences {
     private boolean gearChargeWarning = true;
     private boolean starSounds = true;
     private List<String> mutedSounds = new ArrayList<String>();
+    private boolean moduleHud = true;
+    private String moduleHudPos = "bottom_right";
+    private boolean moduleFx = true;
 
     /** Default bar of the original 1.7.3 terminal. */
     public static List<String> defaultPinnedBar() {
@@ -254,6 +260,42 @@ public final class TerminalPreferences {
         return new ArrayList<String>(mutedSounds);
     }
 
+    /** Original SccConfig.moduleHud: the small module strip on the screen, default on. */
+    public boolean isModuleHud() {
+        return moduleHud;
+    }
+
+    public void setModuleHud(boolean moduleHud) {
+        this.moduleHud = moduleHud;
+    }
+
+    /** Original SccConfig.moduleHudPos: top_left, top_right, bottom_left or bottom_right. */
+    public String getModuleHudPos() {
+        return moduleHudPos;
+    }
+
+    public void setModuleHudPos(String moduleHudPos) {
+        this.moduleHudPos = sanitizeCorner(moduleHudPos);
+    }
+
+    /** Original SccConfig.moduleFx: speed, jump and armour glint particles, default on. */
+    public boolean isModuleFx() {
+        return moduleFx;
+    }
+
+    public void setModuleFx(boolean moduleFx) {
+        this.moduleFx = moduleFx;
+    }
+
+    public static String sanitizeCorner(String value) {
+        if ("top_left".equals(value) || "top_right".equals(value)
+            || "bottom_left".equals(value)
+            || "bottom_right".equals(value)) {
+            return value;
+        }
+        return "bottom_right";
+    }
+
     /** Search history of the terminal, newest first. */
     public List<String> getSearchHistory() {
         return new ArrayList<String>(searchHistory);
@@ -406,6 +448,9 @@ public final class TerminalPreferences {
         jobSoundVolume = readFloat(properties, KEY_JOB_SOUND_VOLUME, DEFAULT_JOB_SOUND_VOLUME, 0.0F, 1.0F);
         gearChargeWarning = readBoolean(properties, KEY_GEAR_CHARGE_WARNING, true);
         starSounds = readBoolean(properties, KEY_STAR_SOUNDS, true);
+        moduleHud = readBoolean(properties, KEY_MODULE_HUD, true);
+        moduleHudPos = sanitizeCorner(properties.getProperty(KEY_MODULE_HUD_POS));
+        moduleFx = readBoolean(properties, KEY_MODULE_FX, true);
         mutedSounds = new ArrayList<String>();
         for (String sound : splitComma(properties.getProperty(KEY_MUTED_SOUNDS))) {
             setMuted(sound, true);
@@ -454,6 +499,9 @@ public final class TerminalPreferences {
         properties.setProperty(KEY_GEAR_CHARGE_WARNING, Boolean.toString(gearChargeWarning));
         properties.setProperty(KEY_STAR_SOUNDS, Boolean.toString(starSounds));
         properties.setProperty(KEY_MUTED_SOUNDS, joinList(mutedSounds));
+        properties.setProperty(KEY_MODULE_HUD, Boolean.toString(moduleHud));
+        properties.setProperty(KEY_MODULE_HUD_POS, moduleHudPos);
+        properties.setProperty(KEY_MODULE_FX, Boolean.toString(moduleFx));
         properties.setProperty(KEY_SEARCH_HISTORY, encodeSearchHistory());
         properties.setProperty(KEY_PINNED_ITEMS, joinList(pinnedItems));
         properties.setProperty(KEY_WINDOW_POS, encodeWindowPos());
@@ -518,6 +566,9 @@ public final class TerminalPreferences {
         jobSoundVolume = DEFAULT_JOB_SOUND_VOLUME;
         gearChargeWarning = true;
         starSounds = true;
+        moduleHud = true;
+        moduleHudPos = "bottom_right";
+        moduleFx = true;
         mutedSounds = new ArrayList<String>();
         searchHistory = new ArrayList<String>();
         pinnedItems = new ArrayList<String>();

@@ -23,6 +23,13 @@ final class BreakingIc2Tools {
         if (stack == null || stack.getItem() == null) {
             return false;
         }
+        // Every GregTech tool, also a plain steel pickaxe, has the interface; its own data says whether it takes power.
+        if (stack.hasTagCompound() && stack.getTagCompound()
+            .hasKey("GT.ToolStats", 10)) {
+            return stack.getTagCompound()
+                .getCompoundTag("GT.ToolStats")
+                .getBoolean("Electric");
+        }
         try {
             Class<?> type = stack.getItem()
                 .getClass();

@@ -7,6 +7,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -19,10 +20,15 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
 
+import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
+import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundRules;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
 /** Server manager of processing order jobs (waiting for machines, progress, save/load). */
 public final class ProcessingOrders {
@@ -92,6 +98,11 @@ public final class ProcessingOrders {
      */
     public static ProcessingOrderJob start(World world, int anchorX, int anchorY, int anchorZ, EntityPlayerMP player,
         CraftPlan plan) {
+        return start(world, anchorX, anchorY, anchorZ, player, plan, patienceFor(world, anchorX, anchorY, anchorZ));
+    }
+
+    public static ProcessingOrderJob start(World world, int anchorX, int anchorY, int anchorZ, EntityPlayerMP player,
+        CraftPlan plan, int patienceTicks) {
         if (world == null || world.isRemote || plan == null || !plan.isPossible()) {
             return null;
         }
@@ -99,8 +110,14 @@ public final class ProcessingOrders {
         if (data == null) {
             return null;
         }
-        ProcessingOrderJob job = ProcessingOrderJob
-            .create(allocateId(), anchorX, anchorY, anchorZ, player == null ? "" : player.getCommandSenderName(), plan);
+        ProcessingOrderJob job = ProcessingOrderJob.create(
+            allocateId(),
+            anchorX,
+            anchorY,
+            anchorZ,
+            player == null ? "" : player.getCommandSenderName(),
+            plan,
+            patienceTicks);
         if (job == null) {
             return null;
         }
@@ -115,17 +132,30 @@ public final class ProcessingOrders {
         return job;
     }
 
+    private static int patienceFor(World world, int x, int y, int z) {
+        try {
+            NetworkView view = NetworkCache.view(world, x, y, z);
+            int controllerSeconds = ControllerRules.orderTimeout(world, view);
+            ControllerConfig config = ControllerConfig.get();
+            return OrderTimeouts.ticks(controllerSeconds, 0, config.orderTimeout(), config.orderTimeoutMax());
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
     /** Resets the idle gate when a server session starts so persisted jobs are loaded once. */
     public static void serverStarted() {
         gateChecked = false;
         hasWork = true;
         MachineRecipeCatalog.clear();
+        OrderShare.clear();
     }
 
     public static void serverStopping() {
         gateChecked = false;
         hasWork = false;
         MachineRecipeCatalog.clear();
+        OrderShare.clear();
     }
 
     /** Ticks every job of a world without blocking; returns the number of active jobs. */
@@ -142,8 +172,14 @@ public final class ProcessingOrders {
             return 0;
         }
         boolean removed = false;
+        Map<NetworkView, List<ProcessingOrderHost.MachineSlot>> slotCache = new IdentityHashMap<NetworkView, List<ProcessingOrderHost.MachineSlot>>();
         for (ProcessingOrderJob job : current) {
-            ProcessingOrderHost jobHost = new WorldOrderHost(world, job.anchorX(), job.anchorY(), job.anchorZ());
+            ProcessingOrderHost jobHost = new WorldOrderHost(
+                world,
+                job.anchorX(),
+                job.anchorY(),
+                job.anchorZ(),
+                slotCache);
             job.tick(jobHost);
             if (job.isFinished()) {
                 data.store.remove(job);

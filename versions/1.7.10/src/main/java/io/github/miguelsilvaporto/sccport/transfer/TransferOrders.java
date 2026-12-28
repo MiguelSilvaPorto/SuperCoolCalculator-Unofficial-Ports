@@ -16,6 +16,7 @@ import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.order.OrderKeys;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
@@ -60,6 +61,11 @@ public final class TransferOrders {
         /** Player fixed choices that apply to this export order; none when it has no player. */
         default RecipeChoices choices() {
             return RecipeChoices.NONE;
+        }
+
+        /** Network recipe rules of the controller this export order runs on. */
+        default RecipeRules recipeRules() {
+            return RecipeRules.EMPTY;
         }
 
         /** Executes the plan on the live network on the server thread. Null means failure. */
@@ -158,6 +164,7 @@ public final class TransferOrders {
         final Map<ItemKey, Long> stock;
         final FluidStore fluids;
         final RecipeChoices choices;
+        final RecipeRules rules;
         try {
             Map<ItemKey, Long> live = backend.stockSnapshot();
             stock = live == null ? Collections.<ItemKey, Long>emptyMap() : new LinkedHashMap<ItemKey, Long>(live);
@@ -165,6 +172,8 @@ public final class TransferOrders {
             fluids = liveFluids == null ? FluidStore.empty() : liveFluids;
             RecipeChoices backendChoices = backend.choices();
             choices = backendChoices == null ? RecipeChoices.NONE : backendChoices;
+            RecipeRules backendRules = backend.recipeRules();
+            rules = backendRules == null ? RecipeRules.EMPTY : backendRules;
         } catch (Throwable failure) {
             markFailure(key, now);
             if (!quiet) {
@@ -188,7 +197,8 @@ public final class TransferOrders {
                     FluidOption.AUTO,
                     Collections.<ItemKey, Long>emptyMap(),
                     Collections.<ItemKey>emptySet(),
-                    choices);
+                    choices,
+                    rules);
             }
         }, new OrderWorker.Done<CraftPlan>() {
 

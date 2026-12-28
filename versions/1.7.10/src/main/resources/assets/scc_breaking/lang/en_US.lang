@@ -44,6 +44,7 @@ scc.gui.breaking.state.notool=No tool inserted
 scc.gui.breaking.state.redstone=Stopped by redstone
 scc.gui.breaking.state.shed=Paused: power shortage
 scc.gui.breaking.state.spent=Stopped: tool at 1 durability
+scc.gui.breaking.state.broken=Stopped: the tool is broken, repair it
 scc.gui.breaking.state.working=Breaking
 scc.guide.special.breaking=Breaks blocks out of storage and gives you the real drops. It takes one filtered block at a time, places it in a safe single-block copy of the world and asks what mining it would produce - so the game's own rules apply: Fortune multiplies ore, Silk Touch returns the block itself, and a mod with its own drop code gets its own drops. Blocks that need the real world around them (tile entities with contents, NBT block items, neighbour or light lookups) are refused instead of guessed.
 scc.guide.special.breaking2=Put a tool in it. Every tier adds one level of Fortune on top of that tool - but only if the tool already has Fortune. A plain pickaxe stays a plain pickaxe. The tool wears like it does in your hand: one point per block for durability tools (Unbreaking helps), energy for Stellar Drills, IC2 electric tools and GregTech tools, and energy-absorbing upgrades for EnderIO tools. Keep tool (the default) stops at one point left instead of breaking the tool - repair it or swap it. Only the Singularity keeps every tool whole.

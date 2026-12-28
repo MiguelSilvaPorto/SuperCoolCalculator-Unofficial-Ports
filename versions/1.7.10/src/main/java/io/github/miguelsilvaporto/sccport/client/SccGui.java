@@ -60,6 +60,15 @@ public final class SccGui extends Gui {
     public static final int HINT_TEXT = -8550502;
     public static final int BAR_TIGHT = -2594214;
     public static final int STAGE_HINT = -6310968;
+    public static final int ROW_ALT = 0x14FFFFFF;
+    public static final int ROW_HOVER = 0x30FFFFFF;
+    public static final int GRID_HOVER = 0x33FFFFFF;
+    public static final int GLYPH = 0xFF63C8F0;
+    public static final int GLYPH_OFF = 0xFF4A5364;
+    public static final int TREE_CRAFT = 0xFF4A7FB5;
+    public static final int SCROLL_TRACK = 0xFF171D26;
+    public static final int SCROLL_THUMB = 0xFF4A5568;
+    public static final int BADGE_BG = 0xD00E1219;
 
     private static final Map<String, String[]> GLYPHS = new HashMap<String, String[]>();
 
@@ -84,11 +93,96 @@ public final class SccGui extends Gui {
             "hidden",
             new String[] { ".......#", "..#####.", ".#...##.", "#..##..#", "#..##..#", ".##...#.", ".#####..",
                 "#......." });
+        GLYPHS.put(
+            "plus",
+            new String[] { "........", "...##...", "...##...", ".######.", ".######.", "...##...", "...##...",
+                "........" });
+        GLYPHS.put(
+            "minus",
+            new String[] { "........", "........", "........", ".######.", ".######.", "........", "........",
+                "........" });
+        GLYPHS.put(
+            "check",
+            new String[] { "........", "......##", ".....##.", "##..##..", ".##.##..", "..###...", "...#....",
+                "........" });
+        GLYPHS.put(
+            "cross",
+            new String[] { "........", ".#....#.", "..#..#..", "...##...", "...##...", "..#..#..", ".#....#.",
+                "........" });
+        GLYPHS.put(
+            "arrow_left",
+            new String[] { "........", "...#....", "..##....", ".#######", ".#######", "..##....", "...#....",
+                "........" });
+        GLYPHS.put(
+            "arrow_right",
+            new String[] { "........", "....#...", "....##..", "#######.", "#######.", "....##..", "....#...",
+                "........" });
+        GLYPHS.put(
+            "pin",
+            new String[] { "..####..", ".##..##.", ".##..##.", "..####..", ".######.", "...##...", "...##...",
+                "....#..." });
+        GLYPHS.put(
+            "gear",
+            new String[] { "..#..#..", ".######.", ".##..##.", "##....##", "##....##", ".##..##.", ".######.",
+                "..#..#.." });
+        GLYPHS.put(
+            "trash",
+            new String[] { "..####..", ".######.", "........", "########", ".#.##.#.", ".#.##.#.", ".#.##.#.",
+                "..####.." });
+        GLYPHS.put(
+            "play",
+            new String[] { "........", ".##.....", ".####...", ".######.", ".#######", ".######.", ".####...",
+                ".##....." });
+        GLYPHS.put(
+            "stop",
+            new String[] { "........", "..####..", "..####..", "..####..", "..####..", "..####..", "........",
+                "........" });
+        GLYPHS.put(
+            "fuel",
+            new String[] { "...##...", "..####..", ".##..##.", ".##..##.", ".######.", ".######.", "..####..",
+                "........" });
+        GLYPHS.put(
+            "clock",
+            new String[] { "..####..", ".#....#.", "#..##..#", "#..#...#", "#..#...#", "#......#", ".#....#.",
+                "..####.." });
+        GLYPHS.put(
+            "matter",
+            new String[] { "...##...", "..####..", ".##..##.", "###..###", ".##..##.", "..####..", "...##...",
+                "........" });
+        GLYPHS.put(
+            "refresh",
+            new String[] { "..####..", ".##..##.", ".#....#.", "........", "........", ".#....#.", ".##..##.",
+                "..####.." });
+        GLYPHS.put(
+            "search",
+            new String[] { "..###...", ".#...#..", "#.....#.", "#.....#.", ".#...#..", "..###.#.", ".......#",
+                "........" });
+        GLYPHS.put(
+            "star",
+            new String[] { "...##...", "...##...", ".######.", "########", ".######.", "..####..", ".##..##.",
+                "........" });
+        GLYPHS.put(
+            "up",
+            new String[] { "........", "...##...", "..####..", ".######.", "########", "........", "........",
+                "........" });
+        GLYPHS.put(
+            "down",
+            new String[] { "........", "........", "........", "########", ".######.", "..####..", "...##...",
+                "........" });
     }
 
     private SccGui() {}
 
     public static void rect(int x1, int y1, int x2, int y2, int color) {
+        int alpha = color >>> 24;
+        if (alpha > 0 && alpha < 26) {
+            // The game leaves out everything fainter than a tenth: row bands and soft edges would not be there at all.
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            drawRect(x1, y1, x2, y2, color);
+            GL11.glPopAttrib();
+            return;
+        }
         drawRect(x1, y1, x2, y2, color);
     }
 
@@ -229,6 +323,19 @@ public final class SccGui extends Gui {
         fittedResult(font, text, x, y, maxWidth, color);
     }
 
+    /**
+     * Draws the first of the texts that fits at the font's own size, the last one cut if none does. For numbers:
+     * a shrunk pixel font loses strokes and 8, 0 and 6 can no longer be told apart.
+     */
+    public static void firstFitting(FontRenderer font, String[] texts, int x, int y, int maxWidth, int color) {
+        if (font != null) {
+            TextFit.Fit fit = TextFit
+                .clip(TextFit.firstFitting(texts, maxWidth, widthOf(font)), maxWidth, widthOf(font));
+            // The shadow keeps the text readable where a bright bar lies under it.
+            font.drawStringWithShadow(fit.shown, x, y, color);
+        }
+    }
+
     /** Same as {@link #fitted} and says whether the text had to be cut (show the full text in a tooltip). */
     public static boolean fittedResult(FontRenderer font, String text, int x, int y, int maxWidth, int color) {
         if (font == null) {
@@ -248,8 +355,43 @@ public final class SccGui extends Gui {
         return fit.cut;
     }
 
+    static String[] glyphArt(String glyph) {
+        return GLYPHS.get(glyph);
+    }
+
     public static boolean hasGlyph(String glyph) {
         return glyph != null && GLYPHS.containsKey(glyph);
+    }
+
+    public static void outline(int x, int y, int w, int h, int color) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        rect(x, y, x + w, y + 1, color);
+        rect(x, y + h - 1, x + w, y + h, color);
+        rect(x, y, x + 1, y + h, color);
+        rect(x + w - 1, y, x + w, y + h, color);
+    }
+
+    public static void verticalScrollbar(int x, int y, int height, int count, int columns, int rows, int scroll) {
+        int totalRows = (count + columns - 1) / columns;
+        if (totalRows <= rows) {
+            return;
+        }
+        int thumbHeight = Math.max(12, height * rows / totalRows);
+        int thumbY = y + (height - thumbHeight) * scroll / Math.max(1, totalRows - rows);
+        rect(x, y, x + 4, y + height, SCROLL_TRACK);
+        rect(x + 1, thumbY + 1, x + 3, thumbY + thumbHeight - 1, SCROLL_THUMB);
+        rect(x + 1, thumbY + 1, x + 2, thumbY + thumbHeight - 1, ACCENT);
+    }
+
+    public static void arrow(int x, int centerY, int width, int color) {
+        int body = Math.max(4, width - 4);
+        rect(x, centerY - 1, x + body, centerY + 1, color);
+        for (int row = 0; row < 4; row++) {
+            int half = 4 - row;
+            rect(x + body + row, centerY - half, x + body + row + 1, centerY + half, color);
+        }
     }
 
     public static void glyph(String glyph, int x, int y, int w, int h, int color) {

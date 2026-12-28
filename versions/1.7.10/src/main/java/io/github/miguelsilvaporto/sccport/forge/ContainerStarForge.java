@@ -4,18 +4,19 @@ import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 
 /**
  * Star Forge window container adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
  * {@code star/StarForgeMenu.java}: work, matter, output, overclock and regulator slots, then the
  * player inventory at the original coordinates (window 176x182).
  */
-public class ContainerStarForge extends Container {
+public class ContainerStarForge extends SccContainer {
 
     public static final int WIDTH = 176;
     public static final int HEIGHT = 182;
