@@ -113,6 +113,18 @@ class Hunt(unittest.TestCase):
                          "finish pushed a commit that was only on local main; it was never fetched, joined or tested: "
                          + out.strip())
 
+    def test_bug_work_after_a_half_finished_finish_is_thrown_away(self):
+        one = self.start("one", "--claim", "a.txt")
+        self.commit(one, "first.txt", "first\n")
+        with open(one / "b.txt"):  # Windows cannot remove a folder with an open file
+            self.run_tool("finish", "one", "--test", OK)
+        if not one.is_dir():
+            self.skipTest("this system removes folders in use")
+        self.assertTrue(self.in_main("first.txt"))
+        self.commit(one, "second.txt", "second\n")
+        code, out = self.run_tool("finish", "one", "--test", OK)
+        self.assertTrue(self.in_remote("second.txt"), "finish removed the task with new commits in it: " + out.strip())
+
     def test_bug_drop_deletes_ignored_files(self):
         one = self.start("one", "--claim", "a.txt")
         info = self.repo / ".git" / "info" / "exclude"

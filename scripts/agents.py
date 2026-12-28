@@ -746,7 +746,11 @@ def cmd_finish(a):
     slug, t = task(data, a.task, change=True)
     wt = Path(t["folder"])
     if t.get("published"):  # the last try could not remove the folder
-        return leave(slug, t, a)
+        if contains(MAIN, ref(t)) and not (wt.is_dir() and lines("status", "--porcelain", cwd=wt)):
+            return leave(slug, t, a)
+        with state() as now:  # work went on in the folder since then: publish that as well
+            now["tasks"][slug].pop("published", None)
+        t.pop("published")
     if not wt.is_dir():
         raise Stop(f"the folder of {slug} is gone; the commits are in {t['branch']}, end the task with drop")
     if lines("status", "--porcelain", cwd=wt):

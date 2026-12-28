@@ -14,6 +14,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 import io.github.miguelsilvaporto.sccport.gear.StellarModuleItem;
 import io.github.miguelsilvaporto.sccport.tier.OmniMiningUpgradeItem;
 import io.github.miguelsilvaporto.sccport.tier.StarAnvilUpgrade;
+import io.github.miguelsilvaporto.sccport.tools.StellarPocket;
 
 /**
  * Pure rules of the Star Anvil, adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -28,7 +29,8 @@ public final class AnvilLogic {
         WINGS,
         OMNI,
         TIER,
-        MODULE
+        MODULE,
+        POCKET
     }
 
     private AnvilLogic() {}
@@ -46,6 +48,43 @@ public final class AnvilLogic {
         return item instanceof StarCoreItem || item instanceof OmniMiningUpgradeItem
             || item instanceof StellarModuleItem
             || isElytra(stack);
+    }
+
+    /** Pocket upgrade stand-in for the 1.7.10-absent smithing table: pocket + shard + ingot. */
+    public static boolean isPocketAddon(ItemStack tool, ItemStack addon) {
+        if (!StellarPocket.isPocket(tool) || nextPocketSize(tool) < 0) {
+            return false;
+        }
+        if (addon == null || addon.stackSize <= 0) {
+            return false;
+        }
+        return addon.getItem() == ForgeMaterials.STAR_SHARD || addon.getItem() == ForgeMaterials.STELLAR_STEEL_INGOT;
+    }
+
+    /** 9 -> 18 -> 27, or -1 for a pocket that cannot be upgraded. */
+    public static int nextPocketSize(ItemStack pocket) {
+        if (!StellarPocket.isPocket(pocket)) {
+            return -1;
+        }
+        int size = StellarPocket.size(pocket);
+        return size == 9 ? 18 : (size == 18 ? 27 : -1);
+    }
+
+    /**
+     * One of the two materials lies in the addon slot, the other one has to be in the main inventory. A smithing table
+     * uses up its template too, so both are paid.
+     */
+    public static boolean canPocketUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory) {
+        return isPocketAddon(tool, addon) && count(mainInventory, otherPocketMaterial(addon)) >= 1;
+    }
+
+    private static Item otherPocketMaterial(ItemStack addon) {
+        return addon.getItem() == ForgeMaterials.STAR_SHARD ? ForgeMaterials.STELLAR_STEEL_INGOT
+            : ForgeMaterials.STAR_SHARD;
+    }
+
+    public static boolean canUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory) {
+        return StellarPocket.isPocket(tool) ? canPocketUpgrade(tool, addon, mainInventory) : canUpgrade(tool, addon);
     }
 
     public static boolean canInstallWings(ItemStack tool, ItemStack addon) {
@@ -120,6 +159,36 @@ public final class AnvilLogic {
             }
         }
         return UpgradeKind.NONE;
+    }
+
+    /** As {@link #applyUpgrade(ItemStack, ItemStack)}, and larger pockets for a Star Shard and an ingot. */
+    public static UpgradeKind applyUpgrade(ItemStack tool, ItemStack addon, ItemStack[] mainInventory) {
+        if (!StellarPocket.isPocket(tool)) {
+            return applyUpgrade(tool, addon);
+        }
+        if (!canPocketUpgrade(tool, addon, mainInventory) || !consumeOne(mainInventory, otherPocketMaterial(addon))) {
+            return UpgradeKind.NONE;
+        }
+        addon.stackSize--;
+        StellarPocket.setSlots(tool, nextPocketSize(tool));
+        return UpgradeKind.POCKET;
+    }
+
+    private static boolean consumeOne(ItemStack[] mainInventory, Item item) {
+        if (mainInventory == null || item == null) {
+            return false;
+        }
+        for (int i = 0; i < mainInventory.length; i++) {
+            ItemStack stack = mainInventory[i];
+            if (stack != null && stack.getItem() == item && stack.stackSize > 0) {
+                stack.stackSize--;
+                if (stack.stackSize <= 0) {
+                    mainInventory[i] = null;
+                }
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean canResonate(ItemStack tool) {

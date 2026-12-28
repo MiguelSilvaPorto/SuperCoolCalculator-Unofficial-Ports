@@ -12,7 +12,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
-import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.Vec3;
@@ -258,7 +257,7 @@ public class ShieldEvents {
                 front)) {
                 continue;
             }
-            living.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 60, 1, true));
+            QuietEffects.add(living, Potion.moveSlowdown.id, 60, 1);
         }
         Sparks.burst(world, SparkKind.END_ROD, fx, fy, fz, 40, 1.2D, 0.6D, 1.2D, 0.15D);
         ServerSounds.playAtEntity(world, player, SoundCues.SHIELD_NOVA_BEACON);

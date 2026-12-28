@@ -1,0 +1,61 @@
+# scc_tools textos em português do Brasil
+item.stellar_pocket.name=Bolso Estelar
+item.portable_scanner.name=Escâner Portátil
+item.design_brush.name=Pincel de Padrões
+tile.energizing_socket.name=Soquete Energizante
+container.energizing_socket=Soquete Energizante
+key.scc.pocket=Bolso Estelar (toque: guardar, segure: retirar)
+key.categories.scc=SCC - Super Cool Calculator
+
+scc.pocket.best=Melhor ferramenta para %s: %s
+scc.pocket.empty=O bolso está vazio - toque a tecla com uma ferramenta na mão.
+scc.pocket.full=O Bolso Estelar está cheio.
+scc.pocket.hint.click=Clique numa ferramenta ou pressione 1-9 - o centro guarda sua ferramenta
+scc.pocket.hint.hold=Aponte para uma ferramenta e solte
+scc.pocket.invfull=Nenhum espaço livre no inventário para o item na sua mão.
+scc.pocket.nobetter=Nenhuma ferramenta melhor para %s no bolso.
+scc.pocket.nofit=%s não cabe no Bolso Estelar - apenas ferramentas, armas, dispositivos e Equipamento Estelar.
+scc.pocket.none=Você não tem um Bolso Estelar no inventário.
+scc.pocket.open=Abrir bolso
+scc.pocket.putaway=Guardar: %s
+scc.pocket.slot=Apenas ferramentas, armas, dispositivos e Equipamento Estelar
+scc.pocket.tip.key=%s: toque para guardar a ferramenta na mão (olhando um bloco: a melhor ferramenta para ele), segure para retirar uma
+scc.pocket.tip.more=... e mais %s
+scc.pocket.tip.slots=%s / %s ferramentas
+scc.pocket.tip.upgrade=Mais espaços: Bigorna Estelar com Fragmento Estelar + Lingote de Aço Estelar (9 → 18 → 27)
+scc.pocket.anvil.title=Bolso Estelar (%s / %s ferramentas)
+scc.pocket.anvil.ready=Pronto: %s
+scc.pocket.anvil.need_template=Coloque Fragmento Estelar ou Lingote de Aço Estelar no espaço inferior.
+scc.pocket.anvil.need_ingot=Coloque um Lingote de Aço Estelar no inventário.
+scc.pocket.anvil.need_shard=Coloque um Fragmento Estelar no inventário.
+scc.pocket.anvil.max=Tamanho máximo do bolso alcançado
+scc.pocket.anvil.waiting=Pronto para %s espaços
+
+scc.brush.standard=Padrão
+scc.brush.gear_same=Já pintado: %s
+scc.brush.painted_gear=%s pintado: %s
+scc.brush.tip.design=Desenho: %s
+scc.brush.tip.choose=Clique com o botão direito no ar para escolher um desenho
+scc.brush.tip.gear=Equipamento Estelar na mão secundária (Backhand): clique com o botão direito no ar para pintá-lo, ou abra a janela de desenhos e pinte equipamentos carregados.
+scc.brush.gui.standard=Padrão devolve a cor original do equipamento.
+scc.brush.gui.design=O pincel guarda este desenho.
+scc.brush.gui.hint=Clique no Equipamento Estelar abaixo para pintá-lo.
+scc.brush.gui.no_gear=Você não leva Equipamento Estelar que possa ser pintado.
+
+scc.tip.portable_scanner=Clique com o botão direito em qualquer bloco com inventário ou tanque para ver o que há dentro - classificado e pesquisável, como um terminal para apenas aquele bloco. Somente leitura.
+scc.msg.scanner.nothing=Este bloco não tem inventário ou tanque para escanear
+scc.gui.scanner.empty=Vazio
+scc.gui.scanner.summary=%s tipos, %s itens
+
+scc.tip.energizing_socket=Coloque um receptor RF acima e itens com capacidade RF dentro (até 8). Cada item armazena energia e define a taxa de transferência (capacidade / 1000 por tick). Sem itens, sem carga. Energia de uma rede SCC ou de uma entrada RF CoFH.
+scc.socket.full=Todos os 8 espaços de item estão ocupados.
+scc.gui.socket.buffer=Reserva: %s / %s FE
+scc.gui.socket.rate=%s FE/t para o receptor
+scc.gui.socket.rods=Itens: %s / %s
+scc.gui.socket.state.0=Sem itens - insira itens com capacidade RF para carregar.
+scc.gui.socket.state.1=Nenhum receptor RF CoFH em cima.
+scc.gui.socket.state.2=Pronto - aguardando espaço no receptor.
+scc.gui.socket.state.3=Sem energia - conecte um cabo SCC ou um cabo RF CoFH.
+scc.gui.socket.state.4=Itens aquecendo (1 segundo).
+scc.gui.socket.state.5=Carregando o receptor.
+scc.gui.socket.title=Soquete Energizante

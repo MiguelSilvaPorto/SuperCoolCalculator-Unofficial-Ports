@@ -11,8 +11,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -135,13 +137,56 @@ public final class NetworkMachines {
                             site.z(),
                             target,
                             calculator.settings(),
-                            calculator.redstonePowered()));
+                            calculator.redstonePowered(),
+                            calculator.tier(),
+                            calculator.targetX(),
+                            calculator.targetY(),
+                            calculator.targetZ()));
                 }
             } catch (Throwable ignored) {
                 // foreign tile
             }
         }
         return slots;
+    }
+
+    /**
+     * The machine at this place as a calculator at the other place would see it, whether one stands there or not. Null
+     * when the machine is not there any more or is another one. Both chunks must be loaded.
+     */
+    static MachineTarget machineAt(World world, String machineId, int calculatorX, int calculatorY, int calculatorZ,
+        int machineX, int machineY, int machineZ) {
+        for (final ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            if (calculatorX + side.offsetX != machineX || calculatorY + side.offsetY != machineY
+                || calculatorZ + side.offsetZ != machineZ) {
+                continue;
+            }
+            // never placed in the world, it only looks
+            TileEntityProcessingCalculator stand = new TileEntityProcessingCalculator() {
+
+                @Override
+                public int facing() {
+                    return side.ordinal();
+                }
+            };
+            stand.setWorldObj(world);
+            stand.xCoord = calculatorX;
+            stand.yCoord = calculatorY;
+            stand.zCoord = calculatorZ;
+            MachineTarget target = stand.machineInFront();
+            return target != null && target.id()
+                .equals(machineId) ? target : null;
+        }
+        return null;
+    }
+
+    /** True when a block with a tile entity and the name from this machine id stands there. */
+    static boolean sameBlockAt(World world, String machineId, int x, int y, int z) {
+        if (world.getTileEntity(x, y, z) == null) {
+            return false;
+        }
+        String name = Block.blockRegistry.getNameForObject(world.getBlock(x, y, z));
+        return machineId.endsWith(":" + name);
     }
 
     public static Info scan(World world, NetworkView view) {

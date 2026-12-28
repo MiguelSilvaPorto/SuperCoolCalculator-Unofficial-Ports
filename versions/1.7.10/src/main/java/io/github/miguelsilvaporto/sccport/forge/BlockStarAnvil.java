@@ -180,7 +180,9 @@ public class BlockStarAnvil extends BlockContainer {
             return;
         }
         playSoundAt(world, x, y, z, SoundCues.ANVIL_UPGRADE_TABLE);
-        if (kind == AnvilLogic.UpgradeKind.WINGS) {
+        if (kind == AnvilLogic.UpgradeKind.POCKET) {
+            Sparks.burst(world, SparkKind.END_ROD, x + 0.5D, y + 1.1D, z + 0.5D, 24, 0.35D, 0.2D, 0.35D, 0.05D);
+        } else if (kind == AnvilLogic.UpgradeKind.WINGS) {
             playSoundAt(world, x, y, z, SoundCues.ANVIL_WINGS_ELYTRA);
             Sparks.burst(world, SparkKind.END_ROD, x + 0.5D, y + 1.1D, z + 0.5D, 30, 0.4D, 0.2D, 0.4D, 0.05D);
         } else if (kind == AnvilLogic.UpgradeKind.OMNI || kind == AnvilLogic.UpgradeKind.MODULE) {

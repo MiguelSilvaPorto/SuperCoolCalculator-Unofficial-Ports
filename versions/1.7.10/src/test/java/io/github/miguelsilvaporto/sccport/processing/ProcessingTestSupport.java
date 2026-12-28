@@ -529,6 +529,26 @@ final class ProcessingTestSupport {
         }
 
         @Override
+        public boolean hasStoredItemContents() {
+            return !inputs.isEmpty() || !tools.isEmpty();
+        }
+
+        @Override
+        public boolean hasInputFluidContents() {
+            return !fluids.isEmpty();
+        }
+
+        @Override
+        public boolean hasOutputItemContents() {
+            return !outputs.isEmpty();
+        }
+
+        @Override
+        public boolean hasOutputFluidContents() {
+            return !outputFluids.isEmpty();
+        }
+
+        @Override
         public Map<ItemKey, Integer> inputContents() {
             Map<ItemKey, Integer> copy = new LinkedHashMap<ItemKey, Integer>();
             for (Map.Entry<ItemKey, Integer> entry : inputs.entrySet()) {

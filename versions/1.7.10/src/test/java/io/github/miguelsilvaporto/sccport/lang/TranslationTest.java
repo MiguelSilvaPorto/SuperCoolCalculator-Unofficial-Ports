@@ -46,7 +46,7 @@ class TranslationTest {
 
     private static final String[] EXPECTED_DOMAINS = { "scc_breaking/lang", "scc_crafters/lang", "scc_deco/lang",
         "scc_forge/lang", "scc_guide/lang", "scc_order/lang", "scc_parts/lang", "scc_processing/lang", "scc_sky/lang",
-        "scc_terminals/lang", "scc_transfer/lang", "scc_unofficial/lang", "scc_unofficial/gear_lang",
+        "scc_terminals/lang", "scc_tools/lang", "scc_transfer/lang", "scc_unofficial/lang", "scc_unofficial/gear_lang",
         "scc_unofficial/terminal_fluid/lang", "scc_vault/lang", "scc_window/lang" };
 
     private static final Pattern KEY_PATTERN = Pattern.compile("^[A-Za-z0-9_.-]+$");
@@ -96,6 +96,7 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc_processing.gui.routing.short.in", "layout code IN");
         ALLOWED_EQUAL.put("scc_processing.gui.routing.short.off", "layout code OFF");
         ALLOWED_EQUAL.put("scc_processing.gui.routing.short.out", "layout code OUT");
+        ALLOWED_EQUAL.put("key.categories.scc", "name of the mod");
         ALLOWED_EQUAL.put("scc.gui.breaking.rate", "unit format");
         ALLOWED_EQUAL.put("scc.gui.breaking.rate.od", "unit format");
         ALLOWED_EQUAL.put("scc.gui.breaking.overdrive", "original term Overdrive");

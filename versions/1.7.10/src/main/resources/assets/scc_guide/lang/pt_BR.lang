@@ -612,7 +612,7 @@ item.guide.name=Manual do SCC
 
 key.scc.guide=Abrir Manual do SCC / página do item
 
-key.categories.scc=SCC
+key.categories.scc=SCC - Super Cool Calculator
 scc.help.cmd.guide=Abre o Manual do SCC.
 scc.help.cmd.guide.more=Sem argumento abre a primeira página. Um id de capítulo e um título opcional levam direto à seção: /scc guide quarry.
 scc.cmd.guide.player=Só um jogador pode abrir o Manual do SCC com este comando.

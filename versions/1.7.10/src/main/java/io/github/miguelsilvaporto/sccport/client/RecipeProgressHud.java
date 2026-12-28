@@ -65,18 +65,14 @@ public final class RecipeProgressHud {
             boolean running = progress.state == RecipeProgress.RUNNING;
             boolean failed = progress.state == RecipeProgress.FAILED;
             int height = running ? 34 : 20;
+            String notice = running ? null : tr(failed ? "scc.hud.analysis.failed" : "scc.hud.analysis.done");
+            int width = running ? WIDTH : Math.max(WIDTH, font.getStringWidth(notice) + 13);
             int accent = running ? SccGui.ACCENT : failed ? SccGui.BAD : SccGui.GOOD;
-            Gui.drawRect(X, Y, X + WIDTH, Y + height, SccGui.BORDER);
-            Gui.drawRect(X + 1, Y + 1, X + WIDTH - 1, Y + height - 1, 0xFF000000 | SccGui.PANEL & 0xFFFFFF);
+            Gui.drawRect(X, Y, X + width, Y + height, SccGui.BORDER);
+            Gui.drawRect(X + 1, Y + 1, X + width - 1, Y + height - 1, 0xFF000000 | SccGui.PANEL & 0xFFFFFF);
             Gui.drawRect(X, Y, X + 2, Y + height, accent);
             if (!running) {
-                text(
-                    font,
-                    tr(failed ? "scc.hud.analysis.failed" : "scc.hud.analysis.done"),
-                    LEFT,
-                    Y + 6,
-                    accent,
-                    WIDTH - 13);
+                font.drawString(notice, LEFT, Y + 6, accent);
                 return;
             }
             String percent = progress.permille / 10 + "%";
@@ -102,7 +98,7 @@ public final class RecipeProgressHud {
     }
 
     private static void text(FontRenderer font, String text, int x, int y, int color, int room) {
-        font.drawString(font.trimStringToWidth(text, room), x, y, color);
+        SccGui.fittedText(font, text, x, y, room, color);
     }
 
     private static String tr(String key, Object... arguments) {

@@ -200,10 +200,15 @@ class ItemModelParserTest {
         float[] m = ModelMath.rotationXYZ(90.0F, 90.0F, 0.0F);
         float[] out = new float[3];
         ModelMath.transformDirection(m, 1.0F, 0.0F, 0.0F, out);
-        // Rx(90) leaves X, then Ry(90) maps X to -Z: R = Ry * Rx (rotationXYZ).
+        // rotationXYZ = Rx * Ry * Rz: Ry(90) maps X to -Z, then Rx(90) maps -Z to Y.
         assertEquals(0.0F, out[0], 1.0E-5F);
-        assertEquals(0.0F, out[1], 1.0E-5F);
-        assertEquals(-1.0F, out[2], 1.0E-5F);
+        assertEquals(1.0F, out[1], 1.0E-5F);
+        assertEquals(0.0F, out[2], 1.0E-5F);
+
+        // The vanilla block icon [30, 225, 0]: its upright edges stay upright on the screen.
+        ModelMath.transformDirection(ModelMath.rotationXYZ(30.0F, 225.0F, 0.0F), 0.0F, 1.0F, 0.0F, out);
+        assertEquals(0.0F, out[0], 1.0E-5F);
+        assertTrue(out[1] > 0.8F);
 
         float[] transform = ModelMath.translation(3.0F, 4.0F, 5.0F);
         transform = ModelMath.multiply(transform, ModelMath.rotationY(37.0F));
