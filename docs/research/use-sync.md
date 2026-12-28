@@ -148,6 +148,25 @@ branch was written. Their use and dismantle paths were checked the same way:
 - `ProcessingCalculator` wrench dismantling uses the same `PartWrenchLogic`/`PlayerItems.give` path;
   pending machine returns are captured by `WrenchDrops` and given to the player.
 
+## Client use answers audited
+
+A use that returns true on the client for `onItemUseFirst`, or cancels a client
+`PlayerInteractEvent`, never reaches the server. The third-version audit found and fixed these
+places; `ClientUseAnswersTest` calls every mod item that overrides `onItemUseFirst` with a client
+world and demands `false`.
+
+| Place | Client behavior | Server behavior |
+|---|---|---|
+| `StellarBladeItem.onItemUseFirst` / `StellarDrillItem.onItemUseFirst` -> `GearLink.tryLink` | Returns `false` before touching the held stack, NBT or messages | Links the held gear, calls `PlayerItems.changed`, sends the linked message (after the PUT check) |
+| `BlockCalculatorController.onBlockActivated` | Does not open the controller window while `GearLink.attemptsLink` says the held blade/drill is linking this block | Checks BUILD and returns true; the link itself is sent by `onItemUseFirst` |
+| `MonitorEvents.onLeftClick` | Returns without canceling `PlayerInteractEvent` or setting `useBlock`/`useItem` to DENY | Cancels the server event and runs `MonitorActions.leftClickStorage` |
+| `ItemWrench.onItemUseFirst` | Only records the client spin tick and returns `false`; `onItemUse` delegates to `PartWrenchLogic`, which returns on remote before changing the world | Turns/dismantles after the server-side rights check; `ItemWrench.onItemUseFirst` returns true server-side |
+| `FacadeItem.onItemUse` | Intentionally not `onItemUseFirst`: answers `true` on the client so the block-use packet still reaches the server | Applies the facade after BUILD and syncs the held stack |
+| `BlockStorageTerminal`, `BlockCraftingTerminal`, `BlockTerminalPanel`, `BlockMonitor`, `BlockCable`, `BlockStorageConnector`, `BlockProcessingCalculator`, `BlockLogicCalculator`, `BlockVaultStorage`, `BlockGravityLift` `onBlockActivated` | Only answer `true` or run client-side screen code; no world or inventory answer is accepted as final | Checks rights and opens the window/runs the action on the server |
+| `GadgetEvents.onInteract` (`EntityInteractEvent`, not `PlayerInteractEvent`) | Cancels only the local trade/ride fallback and swings; the click packet is already sent | Cancels the server event and records/runs the gauntlet or lasso click |
+| `onLeftClickEntity` | No mod item overrides it; `GearClient` only draws particles on `AttackEntityEvent` | `GearEvents.onAttack` cancels out-of-reach blade attacks and spends energy on the server only |
+| Key and mouse events (`GearClient.onClientTick` swing, `ToolsClientEvents` pocket key, `LiftClient` ride key, `MultiblockNumberHud` probe, GUI buttons) | Open client screens or send a message; they do not change the server's world instead of a message | The matching message handler validates player, distance and rights before acting |
+
 ## Key and action messages checked
 
 - Gravity: `LiftRequestMessage` (ride request; no slots).

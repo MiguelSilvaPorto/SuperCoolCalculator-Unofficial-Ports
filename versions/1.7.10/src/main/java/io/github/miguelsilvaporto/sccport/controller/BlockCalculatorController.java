@@ -113,8 +113,11 @@ public class BlockCalculatorController extends SettingsBlockContainer {
             return true;
         }
         if (world.isRemote) {
-            // the window is client code; naming it here would stop a dedicated server from starting
-            SccPort.proxy.openController(world, x, y, z);
+            if (!io.github.miguelsilvaporto.sccport.gear.GearLink
+                .attemptsLink(player, player.getCurrentEquippedItem(), world, x, y, z)) {
+                // the window is client code; naming it here would stop a dedicated server from starting
+                SccPort.proxy.openController(world, x, y, z);
+            }
         }
         return true;
     }

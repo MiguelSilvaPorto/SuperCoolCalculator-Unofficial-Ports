@@ -32,6 +32,9 @@ public final class MonitorEvents {
             return;
         }
         World world = event.world;
+        if (world.isRemote) {
+            return;
+        }
         int x = event.x;
         int y = event.y;
         int z = event.z;

@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.gear;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
@@ -125,8 +126,23 @@ public final class GearLink {
         return dx * dx + dy * dy + dz * dz <= RANGE * RANGE;
     }
 
+    /** True when the held tool is about to link this block, so the client must not open a window for it. */
+    public static boolean attemptsLink(EntityPlayer player, ItemStack stack, World world, int x, int y, int z) {
+        if (player == null || world == null || player.isSneaking() || stack == null) {
+            return false;
+        }
+        Item item = stack.getItem();
+        if (!(item instanceof StellarBladeItem) && !(item instanceof StellarDrillItem)) {
+            return false;
+        }
+        return isLinkBlock(world.getBlock(x, y, z));
+    }
+
     public static boolean tryLink(ItemStack stack, World world, int x, int y, int z, EntityPlayer player) {
         if (stack == null || world == null || !StellarGear.isGear(stack)) {
+            return false;
+        }
+        if (world.isRemote) {
             return false;
         }
         if (!isLinkBlock(world.getBlock(x, y, z))) {
@@ -137,9 +153,6 @@ public final class GearLink {
         }
         int dimension = world.provider == null ? 0 : world.provider.dimensionId;
         setLink(stack, dimension, x, y, z);
-        if (world.isRemote) {
-            return true;
-        }
         PlayerItems.changed(player);
         if (player != null) {
             player.addChatMessage(new ChatComponentTranslation("scc.gear.msg.linked", x, y, z));
