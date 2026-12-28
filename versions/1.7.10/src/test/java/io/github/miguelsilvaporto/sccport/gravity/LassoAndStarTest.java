@@ -468,12 +468,7 @@ class LassoAndStarTest {
     @Test
     void theStarLeavesItemsInsideAnotherClaimAlone() {
         star();
-        EntityItem inside = new EntityItem(
-            world,
-            2.5D,
-            65.0D,
-            2.5D,
-            new ItemStack(GravityTestWorld.LOOT, 1));
+        EntityItem inside = new EntityItem(world, 2.5D, 65.0D, 2.5D, new ItemStack(GravityTestWorld.LOOT, 1));
         world.entities.add(inside);
         GravityProtection.guard = new GravityProtection.Guard() {
 
@@ -488,12 +483,7 @@ class LassoAndStarTest {
             }
         };
         assertFalse(LittleStarEntity.wants(inside, player), "inside a claim");
-        EntityItem outside = new EntityItem(
-            world,
-            1.5D,
-            65.0D,
-            0.5D,
-            new ItemStack(GravityTestWorld.LOOT, 1));
+        EntityItem outside = new EntityItem(world, 1.5D, 65.0D, 0.5D, new ItemStack(GravityTestWorld.LOOT, 1));
         world.entities.add(outside);
         assertTrue(LittleStarEntity.wants(outside, player));
     }

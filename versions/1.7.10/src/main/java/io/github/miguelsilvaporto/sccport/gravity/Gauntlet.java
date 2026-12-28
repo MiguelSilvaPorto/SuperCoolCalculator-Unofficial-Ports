@@ -472,10 +472,11 @@ public final class Gauntlet {
                 if (GravityProtection.mayPlaceAt(player, world, entity.posX, entity.boundingBox.minY, entity.posZ)) {
                     orbs.add((EntityXPOrb) entity);
                 }
-            } else if (entity instanceof EntityItem && !fixed(entity) && !heldByAnyone(entity)
+            } else if (entity instanceof EntityItem && !fixed(entity)
+                && !heldByAnyone(entity)
                 && GravityProtection.mayPlaceAt(player, world, entity.posX, entity.boundingBox.minY, entity.posZ)) {
-                items.add((EntityItem) entity);
-            }
+                    items.add((EntityItem) entity);
+                }
         }
         if (items.isEmpty() && orbs.isEmpty()) {
             GravityNotices.send(player, EnumChatFormatting.GRAY, "scc.gauntlet.nothing");

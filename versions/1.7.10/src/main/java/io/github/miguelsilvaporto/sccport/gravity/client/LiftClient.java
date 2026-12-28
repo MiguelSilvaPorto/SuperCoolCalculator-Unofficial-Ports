@@ -87,12 +87,7 @@ public final class LiftClient implements GravityLift.ClientPass {
         boolean sneaked = sneak && !lastSneak;
         lastJump = jump;
         lastSneak = sneak;
-        tick(
-            player,
-            minecraft.theWorld.provider.dimensionId,
-            jumped,
-            sneaked,
-            minecraft.currentScreen == null);
+        tick(player, minecraft.theWorld.provider.dimensionId, jumped, sneaked, minecraft.currentScreen == null);
     }
 
     /** One tick of the ride and of the keys; independent of the game so that it can be tested. */

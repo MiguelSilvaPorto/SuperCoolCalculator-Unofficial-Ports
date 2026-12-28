@@ -34,13 +34,13 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.ReflectionHelper;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
 
 /** Rides are decided on the server; the player's own game moves him, as in the original. */
 public final class GravityLift {
@@ -378,10 +378,13 @@ public final class GravityLift {
         }
         FlightGuard guard = new FlightGuard(mp, channel);
         try {
-            if (channel.pipeline().get(FLIGHT_HANDLER) != null) {
-                channel.pipeline().remove(FLIGHT_HANDLER);
+            if (channel.pipeline()
+                .get(FLIGHT_HANDLER) != null) {
+                channel.pipeline()
+                    .remove(FLIGHT_HANDLER);
             }
-            channel.pipeline().addBefore("packet_handler", FLIGHT_HANDLER, guard);
+            channel.pipeline()
+                .addBefore("packet_handler", FLIGHT_HANDLER, guard);
             FLIGHT_GUARDS.put(id, guard);
         } catch (RuntimeException error) {
             if (!guardWarned) {
@@ -432,8 +435,10 @@ public final class GravityLift {
 
         void remove() {
             try {
-                if (channel.pipeline().get(FLIGHT_HANDLER) == this) {
-                    channel.pipeline().remove(FLIGHT_HANDLER);
+                if (channel.pipeline()
+                    .get(FLIGHT_HANDLER) == this) {
+                    channel.pipeline()
+                        .remove(FLIGHT_HANDLER);
                 }
             } catch (Throwable ignored) {
                 // The connection may already be closed.

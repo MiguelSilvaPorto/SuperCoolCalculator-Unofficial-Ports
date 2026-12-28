@@ -416,11 +416,17 @@ class GravityLiftTest {
             .setPower(false);
         connectRider();
         assertTrue(GravityLift.start(rider, 0, 10, 0, true));
-        assertNotNull(channel.pipeline().get("scc_gravity:flight_guard"));
+        assertNotNull(
+            channel.pipeline()
+                .get("scc_gravity:flight_guard"));
         GravityLift.clear();
-        assertNull(channel.pipeline().get("scc_gravity:flight_guard"));
+        assertNull(
+            channel.pipeline()
+                .get("scc_gravity:flight_guard"));
         assertTrue(GravityLift.start(rider, 0, 10, 0, true));
-        assertNotNull(channel.pipeline().get("scc_gravity:flight_guard"));
+        assertNotNull(
+            channel.pipeline()
+                .get("scc_gravity:flight_guard"));
         rider.failAlive = true;
         try {
             GravityLift.tick(rider);
@@ -428,7 +434,9 @@ class GravityLiftTest {
         } catch (IllegalStateException expected) {
             // expected: the ride must still be put back
         }
-        assertNull(channel.pipeline().get("scc_gravity:flight_guard"));
+        assertNull(
+            channel.pipeline()
+                .get("scc_gravity:flight_guard"));
         assertNull(GravityLift.rideOf(rider.id));
     }
 }
