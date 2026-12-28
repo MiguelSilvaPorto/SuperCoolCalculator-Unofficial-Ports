@@ -245,8 +245,10 @@ public final class ProcessingEngine {
     private int lastProgress = -1;
     private int progressSameTicks;
     private String lastStallReason = "";
-    /** Tool or special item the current machine lacks and the storage did not have, or null. */
-    private ItemKey waitingTool;
+    /** The machine was found again after a restart and its contents were not looked at yet. */
+    private boolean foundAgain;
+    /** Tools and special items the current machine lacks and the storage did not have. */
+    private final Set<ItemKey> waitingTools = new LinkedHashSet<ItemKey>();
 
     public ProcessingEngine(ItemStore storage) {
         if (storage == null) {
@@ -348,9 +350,9 @@ public final class ProcessingEngine {
         return delivered;
     }
 
-    /** A tool this task waits for while it keeps its machine; whoever can should put it into the storage. */
-    public ItemKey waitingTool() {
-        return waitingTool;
+    /** Tools this task waits for while it keeps its machine; whoever can should put them into the storage. */
+    public Set<ItemKey> waitingTools() {
+        return waitingTools;
     }
 
     /** Last report of items/fluids found in the machine that the engine did not put there. */
@@ -799,7 +801,9 @@ public final class ProcessingEngine {
     }
 
     private void tickBound(List<Offer> offers) {
-        waitingTool = null;
+        if (!waitingTools.isEmpty()) {
+            waitingTools.clear();
+        }
         if (machine != null && !safeAvailable(machine)) {
             if (safeSalvageAfterGone(machine)) {
                 salvage(machine);
@@ -831,6 +835,7 @@ public final class ProcessingEngine {
             if (rebound != null) {
                 machine = rebound.target;
                 rememberPlace(rebound);
+                foundAgain = true;
                 activeSettings = rebound.settings == null ? settings : rebound.settings;
                 activePowered = rebound.redstonePowered;
                 restoredMachineId = "";
@@ -1100,12 +1105,13 @@ public final class ProcessingEngine {
                 continue;
             }
             if (prep.result == PrepResult.MISSING_TOOL) {
-                if (runsSent > 0 && hasLoadedWork()) {
+                if (runsSent > 0
+                    && (hasLoadedWork() || outputTakenUnits < runsSent * (long) recipe.outputCount())) {
                     // A tool for a later batch went missing while this task already owns a
                     // machine; keep the order and report instead of losing what is loaded.
                     status = Status.WAITING_STALLED;
                     message = prep.message == null ? "" : prep.message;
-                    waitingTool = prep.item;
+                    layDownTools(machine);
                     return;
                 }
                 missingTool = prep.item;
@@ -1266,6 +1272,16 @@ public final class ProcessingEngine {
         String ghostFailure = prepareGhostCircuit(target, useGhost);
         if (ghostFailure != null) {
             return Prep.missing(PrepResult.IMPOSSIBLE, null, 0L, ghostFailure);
+        }
+
+        ItemKey lacking = lackingTool(target, requiredTools, desiredSpecial);
+        if (lacking != null) {
+            return Prep.missing(
+                PrepResult.MISSING_TOOL,
+                lacking,
+                1L,
+                lacking.equals(desiredSpecial) ? "Missing special item: " + describe(lacking)
+                    : missingToolMessage(lacking, useGhost));
         }
 
         List<ItemKey> addedTools = null;
@@ -1720,7 +1736,36 @@ public final class ProcessingEngine {
             && !recipe.selfConsuming();
     }
 
+    /**
+     * After a restart another machine of the same kind may stand there, because the old one was broken while the order
+     * slept. Then nothing of the run is left, and waiting for its result would never end.
+     */
+    private boolean runVanished() {
+        if (!foundAgain) {
+            return false;
+        }
+        foundAgain = false;
+        if (safeProgress(machine) < 0 || safeBusy(machine)
+            || safeRunning(machine)
+            || !ownedInputs.isEmpty()
+            || !ownedFluids.isEmpty()
+            || insertedSpecial != null
+            || outputTakenUnits >= runsSent * (long) recipe.outputCount()
+            || safeHasStoredItemContents(machine)
+            || safeHasOutputItemContents(machine)
+            || safeHasInputFluidContents(machine)
+            || safeHasOutputFluidContents(machine)) {
+            return false;
+        }
+        machineLost();
+        tickStopping();
+        return true;
+    }
+
     private void tickWaitingSimple() {
+        if (runVanished()) {
+            return;
+        }
         if (windingDown) {
             runsPlanned = runsSent;
         }
@@ -1881,6 +1926,9 @@ public final class ProcessingEngine {
         }
         refreshOwnership(machine);
         collectOutputs(machine, true);
+        if (runVanished()) {
+            return;
+        }
 
         boolean busy = safeBusy(machine);
         boolean running = safeRunning(machine);
@@ -1952,18 +2000,20 @@ public final class ProcessingEngine {
             return;
         }
 
-        if (foreign != null) {
-            status = Status.WAITING_FOREIGN;
-            message = foreign;
-            return;
-        }
-        if (!outputsComplete && !working && (ownedInputsCount() > 0L || ownedFluidsCount() > 0L)) {
+        if (!outputsComplete && !working && (foreign == null
+            ? ownedInputsCount() > 0L || ownedFluidsCount() > 0L
+            : hasInputsOfARun(machine))) {
             String missing = replaceLostTools(machine, requiredTools, desiredSpecial, useGhost);
             if (missing != null) {
                 status = Status.WAITING_STALLED;
                 message = missing;
                 return;
             }
+        }
+        if (foreign != null) {
+            status = Status.WAITING_FOREIGN;
+            message = foreign;
+            return;
         }
         if (stall != null) {
             status = classifyStall(stall);
@@ -1985,14 +2035,19 @@ public final class ProcessingEngine {
      */
     private String replaceLostTools(MachineTarget target, Set<ItemKey> requiredTools, ItemKey desiredSpecial,
         boolean useGhost) {
+        ItemKey lacking = lackingTool(target, requiredTools, desiredSpecial);
+        if (lacking != null) {
+            layDownTools(target);
+            return lacking.equals(desiredSpecial) ? "Missing special item: " + describe(lacking)
+                : missingToolMessage(lacking, useGhost);
+        }
         for (ItemKey key : requiredTools) {
             if (safeCountTool(target, key) > 0) {
                 continue;
             }
             ItemStack got = extractQuietly(key, 1);
             if (got == null || got.stackSize < 1) {
-                waitingTool = key;
-                return missingToolMessage(key, useGhost);
+                continue;
             }
             if (safeInsertTool(target, key, 1) > 0) {
                 addOwnerTool(key, 1L);
@@ -2001,23 +2056,67 @@ public final class ProcessingEngine {
                 }
             } else {
                 addPending(key, 1L);
-                flushPending();
             }
         }
         if (desiredSpecial != null && safeSpecialSlotItem(target) == null) {
             ItemStack got = extractQuietly(desiredSpecial, 1);
-            if (got == null || got.stackSize < 1) {
-                waitingTool = desiredSpecial;
-                return "Missing special item: " + describe(desiredSpecial);
-            }
-            if (safeInsertSpecialItem(target, desiredSpecial, 1) > 0) {
-                insertedSpecial = desiredSpecial;
-            } else {
-                addPending(desiredSpecial, 1L);
-                flushPending();
+            if (got != null && got.stackSize > 0) {
+                if (safeInsertSpecialItem(target, desiredSpecial, 1) > 0) {
+                    insertedSpecial = desiredSpecial;
+                } else {
+                    addPending(desiredSpecial, 1L);
+                }
             }
         }
+        flushPending();
         return null;
+    }
+
+    /**
+     * True when the ingredients of a whole run are in the machine, whoever put them there. The player may have taken
+     * them out and put them back; they count as his then, but the run only needs its tool to go on.
+     */
+    private boolean hasInputsOfARun(MachineTarget target) {
+        for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
+            .entrySet()) {
+            if (safeCountIngredient(target, entry.getKey()) < entry.getValue()
+                .longValue()) {
+                return false;
+            }
+        }
+        for (RecipeFluid fluid : recipe.fluidIngredients()) {
+            if (safeCountFluid(target, fluid.fluid()) < fluid.amount()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Notes every tool that is neither in the machine nor in the storage. Returns the first one, or null. */
+    private ItemKey lackingTool(MachineTarget target, Set<ItemKey> requiredTools, ItemKey desiredSpecial) {
+        if (desiredSpecial != null && !desiredSpecial.equals(safeSpecialSlotItem(target))
+            && safeStorageCount(desiredSpecial) < 1L) {
+            waitingTools.add(desiredSpecial);
+        }
+        for (ItemKey key : requiredTools) {
+            if (safeCountTool(target, key) <= 0 && safeStorageCount(key) < 1L) {
+                waitingTools.add(key);
+            }
+        }
+        return waitingTools.isEmpty() ? null
+            : waitingTools.iterator()
+                .next();
+    }
+
+    /**
+     * One of several tools is missing, so the others are of no use here. Two tasks that each kept a part of the same
+     * set would wait for each other for ever.
+     */
+    private void layDownTools(MachineTarget target) {
+        if (!safeBusy(target) && !safeRunning(target)) {
+            returnOwnedToolsAndSpecial(target);
+            flushPending();
+        }
     }
 
     private void collectOutputs(MachineTarget target, boolean creditMain) {

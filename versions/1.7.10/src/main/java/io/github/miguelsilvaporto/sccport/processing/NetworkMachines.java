@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -177,6 +178,15 @@ public final class NetworkMachines {
                 .equals(machineId) ? target : null;
         }
         return null;
+    }
+
+    /** True when a block with a tile entity and the name from this machine id stands there. */
+    static boolean sameBlockAt(World world, String machineId, int x, int y, int z) {
+        if (world.getTileEntity(x, y, z) == null) {
+            return false;
+        }
+        String name = Block.blockRegistry.getNameForObject(world.getBlock(x, y, z));
+        return machineId.endsWith(":" + name);
     }
 
     public static Info scan(World world, NetworkView view) {

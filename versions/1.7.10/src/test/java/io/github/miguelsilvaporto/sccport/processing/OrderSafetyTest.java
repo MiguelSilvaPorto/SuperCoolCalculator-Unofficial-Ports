@@ -896,6 +896,19 @@ class OrderSafetyTest {
         work.finish(ProcessingOrderJob.State.FAILED, 3L, 0L);
     }
 
+    @Test
+    void aMachineReplacedWhileTheNetworkSleptAfterARestartEndsTheOrder() {
+        Working work = new Working("replaced", 1, 3);
+        work.ticks(3);
+        work.world.unloadChunkAt(0, 0);
+        work.restart();
+        work.ticks(3);
+        work.world.breakMachine(work.machines.get(0), true);
+        work.world.putMachineBack(work.machines.get(0));
+        work.world.loadChunkAt(0, 0);
+        work.finish(ProcessingOrderJob.State.FAILED, 3L, 0L);
+    }
+
     // --- defect 7: machines are shared inside one network, and only by orders that can use them
 
     @Test

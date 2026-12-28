@@ -208,9 +208,12 @@ public final class WorldOrderHost implements ProcessingOrderHost {
         if (!world.blockExists(machineX, machineY, machineZ)) {
             return MachineLook.UNLOADED;
         }
-        return MachineLook.standing(
-            NetworkMachines
-                .machineAt(world, machineId, calculatorX, calculatorY, calculatorZ, machineX, machineY, machineZ));
+        MachineTarget target = NetworkMachines
+            .machineAt(world, machineId, calculatorX, calculatorY, calculatorZ, machineX, machineY, machineZ);
+        if (target == null && NetworkMachines.sameBlockAt(world, machineId, machineX, machineY, machineZ)) {
+            return MachineLook.UNLOADED; // it is there but not ready; to forget it would lose what is inside
+        }
+        return MachineLook.standing(target);
     }
 
     @Override

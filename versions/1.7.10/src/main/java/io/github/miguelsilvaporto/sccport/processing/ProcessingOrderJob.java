@@ -386,6 +386,9 @@ public final class ProcessingOrderJob {
         boolean offered = true;
         ProcessingEngine.Offer offer;
         ProcessingOrderHost.MachineSlot boundSlot;
+        ProcessingOrderHost.MachineSlot seenSlot;
+        /** False while it lacks a tool nobody could give it; then the others of the set may go to another order. */
+        boolean toolsReady = true;
 
         MachineUse(int stepIndex, ProcessingEngine engine, long observedRuns, String machineId) {
             this.stepIndex = stepIndex;
@@ -1283,8 +1286,11 @@ public final class ProcessingOrderJob {
         }
         use.offered = matched != null;
         if (matched != null && use.machineId != null && !use.machineId.isEmpty()) {
-            use.remember(matched);
-            use.machineIdentity = safeIdentity(matched.target, use.machineId);
+            if (use.seenSlot != matched || use.machineIdentity == null) {
+                use.seenSlot = matched;
+                use.remember(matched);
+                use.machineIdentity = safeIdentity(matched.target, use.machineId);
+            }
             if (use.stepIndex >= 0 && use.stepIndex < steps.size() && (use.maxProgress <= 0 || (tickSeq & 3L) == 0L)) {
                 TaughtRecipe useRecipe = steps.get(use.stepIndex).recipe;
                 if (useRecipe != null) {
@@ -1316,9 +1322,14 @@ public final class ProcessingOrderJob {
             use.observedRuns = done;
         }
         if (engine.isActive()) {
-            if (engine.waitingTool() != null && !aborting && !cancelRequested) {
-                // It may well be parked in another machine of this very order.
-                obtainTool(host, engine.waitingTool(), null, slots, now);
+            use.toolsReady = true;
+            if (!engine.waitingTools()
+                .isEmpty() && !aborting
+                && !cancelRequested) {
+                // They may well be parked in another machine of this very order.
+                for (ItemKey key : engine.waitingTools()) {
+                    use.toolsReady &= obtainTool(host, key, null, slots, now);
+                }
             }
             return;
         }
@@ -2646,7 +2657,7 @@ public final class ProcessingOrderJob {
     private boolean toolInUse(ItemKey key) {
         for (MachineUse use : uses) {
             TaughtRecipe recipe = steps.get(use.stepIndex).recipe;
-            if (recipe != null && toolsOf(recipe).contains(key)) {
+            if (use.toolsReady && recipe != null && toolsOf(recipe).contains(key)) {
                 return true;
             }
         }
