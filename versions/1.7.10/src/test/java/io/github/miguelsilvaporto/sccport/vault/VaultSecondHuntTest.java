@@ -26,7 +26,6 @@ import net.minecraftforge.fluids.FluidStack;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -992,7 +991,6 @@ class VaultSecondHuntTest {
 
     // ---- synchronous break time ---------------------------------------------------------------------------
 
-    @Disabled("HOLE hunt-vaults-2 timing: breaking 50 changed vaults writes 50 files synchronously on the server thread (0.8-1.9 s; 841 ms alone)")
     @Test
     void breakingFiftyChangedLargeVaultsInOneTickDoesNotStopTheServer() throws Exception {
         VaultSavedGame game = new VaultSavedGame(

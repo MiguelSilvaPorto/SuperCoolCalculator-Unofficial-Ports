@@ -277,6 +277,7 @@ final class VaultContentWriter {
             JOBS.clear();
             waiting = false;
         }
+        VaultContentPreparer.forget();
         for (Job job : lost) {
             SccPort.LOG.error(
                 "The contents of vault {} ({} items at {}) could not be written before the server stopped",
@@ -293,6 +294,7 @@ final class VaultContentWriter {
             waiting = false;
         }
         await0();
+        VaultContentPreparer.forget();
     }
 
     private static void await0() {

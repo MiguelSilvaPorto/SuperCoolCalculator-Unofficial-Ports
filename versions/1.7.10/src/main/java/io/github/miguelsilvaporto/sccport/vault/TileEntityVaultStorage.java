@@ -48,6 +48,8 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     protected long nextLook;
     /** What this vault holds inside its chunk, see {@link VaultContentClaims#chunkBytes}. */
     protected long countedContents = Long.MIN_VALUE;
+    private final Object preparationLock = new Object();
+    private VaultContentPreparer.Prepared preparation;
 
     protected TileEntityVaultStorage() {}
 
@@ -137,15 +139,9 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         if (waiting != null || damagedReference) {
             countInChunk(0);
             if (waiting != null && waiting.hasKey("storeId", 8)) {
-                String id = waiting.getString("storeId");
-                long version = versionIn(waiting);
-                if (directory == null || VaultContentFiles.exists(directory, id, version)) {
-                    tag.setString("storeId", id);
-                    tag.setLong("storeVersion", version);
-                    keepForOthers(directory, id, version);
-                } else {
-                    tag.setBoolean("storeDamaged", true);
-                }
+                tag.setString("storeId", waiting.getString("storeId"));
+                tag.setLong("storeVersion", versionIn(waiting));
+                keepForOthers(directory, waiting.getString("storeId"), versionIn(waiting));
             }
             if (damagedReference) {
                 tag.setBoolean("storeDamaged", true);
@@ -267,6 +263,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         contentPlace = null;
         savedVersion = -1L;
         savedContents = Long.MIN_VALUE;
+        clearPreparation();
     }
 
     private static long versionIn(NBTTagCompound reference) {
@@ -305,6 +302,9 @@ public abstract class TileEntityVaultStorage extends TileEntity {
     /** Writes the contents as they are now into a new version; false when that is not possible. */
     private boolean writeFile(File directory) {
         long version = storeContentVersion();
+        if (usePrepared(version, directory)) {
+            return true;
+        }
         VaultStoreSnapshot contents = snapshot();
         String id = contentId == null ? UUID.randomUUID()
             .toString() : contentId;
@@ -318,6 +318,105 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         savedVersion = fileVersion;
         savedContents = version;
         return true;
+    }
+
+    /** Uses the version already written on a background thread, waiting only when it is still running. */
+    private boolean usePrepared(long version, File directory) {
+        String place = place();
+        VaultContentPreparer.Prepared prep;
+        boolean discard = false;
+        synchronized (preparationLock) {
+            prep = preparation;
+            if (prep == null) {
+                return false;
+            }
+            if (!VaultContentPreparer.isCurrent(prep.generation) || prep.storeVersion != version
+                || contentId == null
+                || !prep.id.equals(contentId)
+                || !prep.place.equals(place)) {
+                preparation = null;
+                discard = true;
+            }
+        }
+        if (discard) {
+            VaultContentPreparer.cancel(prep);
+            return false;
+        }
+        if (!VaultContentPreparer.finish(prep)) {
+            synchronized (preparationLock) {
+                if (preparation == prep) {
+                    preparation = null;
+                }
+            }
+            return false;
+        }
+        synchronized (preparationLock) {
+            if (preparation != prep) {
+                return false;
+            }
+            if (!VaultContentFiles.exists(directory, prep.id, prep.fileVersion)) {
+                preparation = null;
+                return false;
+            }
+            preparation = null;
+        }
+        contentId = prep.id;
+        contentPlace = prep.place;
+        savedVersion = prep.fileVersion;
+        savedContents = version;
+        return true;
+    }
+
+    /** Starts preparing the first change after a save on a background thread while the vault stands. */
+    private void prepareInBackground() {
+        if (worldObj == null || worldObj.isRemote || waiting != null || damagedReference || storeIsDamaged()) {
+            return;
+        }
+        if (contentId == null || storeKinds() < VaultContentFiles.PREPARE_MIN_KINDS) {
+            return;
+        }
+        long version = storeContentVersion();
+        if (savedContents != Long.MIN_VALUE && version != savedContents + 1L) {
+            return;
+        }
+        File directory = VaultContentFiles.directory(worldObj);
+        if (directory == null) {
+            return;
+        }
+        String id = contentId;
+        String place = place();
+        VaultStoreSnapshot contents = snapshot();
+        long fileVersion = VaultContentClaims.next(directory, id, place, this);
+        final VaultContentPreparer.Prepared prep = new VaultContentPreparer.Prepared(
+            directory,
+            id,
+            fileVersion,
+            place,
+            version,
+            contents);
+        VaultContentPreparer.Prepared old;
+        synchronized (preparationLock) {
+            if (!id.equals(contentId) || storeContentVersion() != version) {
+                return;
+            }
+            old = preparation;
+            preparation = prep;
+        }
+        if (old != null && old != prep) {
+            VaultContentPreparer.cancel(old);
+        }
+        VaultContentPreparer.schedule(prep);
+    }
+
+    private void clearPreparation() {
+        VaultContentPreparer.Prepared old;
+        synchronized (preparationLock) {
+            old = preparation;
+            preparation = null;
+        }
+        if (old != null) {
+            VaultContentPreparer.cancel(old);
+        }
     }
 
     /**
@@ -342,6 +441,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         waiting = null;
         damagedReference = false;
         nextLook = 0L;
+        clearPreparation();
     }
 
     /**
@@ -423,17 +523,11 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         NBTTagCompound reference = new NBTTagCompound();
         if (waiting != null || damagedReference) {
             if (waiting != null && waiting.hasKey("storeId", 8)) {
-                String id = waiting.getString("storeId");
-                long version = versionIn(waiting);
-                if (directory == null || VaultContentFiles.exists(directory, id, version)) {
-                    reference.setString("storeId", id);
-                    reference.setLong("storeVersion", version);
-                    reference.setLong("storeUsed", waiting.getLong("fillUsed"));
-                    if (directory != null) {
-                        VaultContentFiles.keep(directory, id, version);
-                    }
-                } else {
-                    reference.setBoolean("storeDamaged", true);
+                reference.setString("storeId", waiting.getString("storeId"));
+                reference.setLong("storeVersion", versionIn(waiting));
+                reference.setLong("storeUsed", waiting.getLong("fillUsed"));
+                if (directory != null) {
+                    VaultContentFiles.keep(directory, waiting.getString("storeId"), versionIn(waiting));
                 }
             }
             if (damagedReference) {
@@ -531,6 +625,7 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         recomputeFill();
         markDirty();
         updateFillMetadata();
+        prepareInBackground();
     }
 
     /** Called after a dropped item's store was loaded into a freshly placed block. */

@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.vault;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -51,6 +52,8 @@ final class VaultContentFiles {
     static final int CHUNK_EMERGENCY_LIMIT = 640 * 1024;
     /** The largest a chunk may become when it has to carry the contents because no file could be written. */
     static final int CHUNK_FALLBACK_LIMIT = 960 * 1024;
+    /** Small vaults compress in well under a millisecond; preparing them ahead only costs threads and files. */
+    static final int PREPARE_MIN_KINDS = 64;
     private static final int TRIES = 3;
 
     private VaultContentFiles() {}
@@ -187,17 +190,46 @@ final class VaultContentFiles {
         return new File(directory, id + "." + version + ".tmp");
     }
 
+    /** Packs the compressed body of a version off the server thread. */
+    static byte[] pack(VaultStoreSnapshot contents) {
+        try {
+            NBTTagCompound root = new NBTTagCompound();
+            root.setTag("store", contents.toTag());
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            GZIPOutputStream packed = new FastGzip(bytes);
+            DataOutputStream body = new DataOutputStream(new BufferedOutputStream(packed, 1 << 16));
+            CompressedStreamTools.write(root, body);
+            body.flush();
+            packed.finish();
+            return bytes.toByteArray();
+        } catch (IOException e) {
+            return null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /**
      * Writes one version, trying a few times: on Windows a virus scanner or a backup may hold the file for a moment.
      */
     static boolean write(File directory, String id, long version, String owner, VaultStoreSnapshot contents) {
+        return writeAttempts(directory, id, version, owner, contents, null);
+    }
+
+    /** Writes a version whose compressed body was prepared off the server thread. */
+    static boolean writePrepared(File directory, String id, long version, String owner, byte[] produced) {
+        return writeAttempts(directory, id, version, owner, null, produced);
+    }
+
+    private static boolean writeAttempts(File directory, String id, long version, String owner,
+        VaultStoreSnapshot contents, byte[] produced) {
         IOException last = null;
         for (int attempt = 0; attempt < TRIES; attempt++) {
             if (attempt > 0) {
                 pause(attempt);
             }
             try {
-                writeOnce(directory, id, version, owner, contents);
+                writeOnce(directory, id, version, owner, contents, produced);
                 return true;
             } catch (IOException e) {
                 last = e;
@@ -216,8 +248,8 @@ final class VaultContentFiles {
         }
     }
 
-    private static void writeOnce(File directory, String id, long version, String owner, VaultStoreSnapshot contents)
-        throws IOException {
+    private static void writeOnce(File directory, String id, long version, String owner, VaultStoreSnapshot contents,
+        byte[] produced) throws IOException {
         if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
             throw new IOException("no folder " + directory);
         }
@@ -226,8 +258,6 @@ final class VaultContentFiles {
             throw new IOException("exists already: " + target);
         }
         File temp = temp(directory, id, version);
-        NBTTagCompound root = new NBTTagCompound();
-        root.setTag("store", contents.toTag());
         try (FileOutputStream file = new FileOutputStream(temp)) {
             DataOutputStream out = new DataOutputStream(new BufferedOutputStream(file, 1 << 16));
             out.writeInt(MAGIC);
@@ -235,11 +265,17 @@ final class VaultContentFiles {
             out.writeUTF(owner);
             out.writeUTF(id);
             out.writeLong(version);
-            GZIPOutputStream packed = new FastGzip(out);
-            DataOutputStream body = new DataOutputStream(new BufferedOutputStream(packed, 1 << 16));
-            CompressedStreamTools.write(root, body);
-            body.flush();
-            packed.finish();
+            if (produced != null) {
+                out.write(produced);
+            } else {
+                NBTTagCompound root = new NBTTagCompound();
+                root.setTag("store", contents.toTag());
+                GZIPOutputStream packed = new FastGzip(out);
+                DataOutputStream body = new DataOutputStream(new BufferedOutputStream(packed, 1 << 16));
+                CompressedStreamTools.write(root, body);
+                body.flush();
+                packed.finish();
+            }
             out.flush();
             file.getFD()
                 .sync();
