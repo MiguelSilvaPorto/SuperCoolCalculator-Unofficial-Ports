@@ -18,6 +18,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 
 /**
  * Rules and placed-block replacement for tier upgrades. Adapted from Super Cool Calculator 1.7.3
@@ -178,6 +179,9 @@ public final class TierUpgrades {
             return true;
         }
         if (world.isRemote) {
+            return true;
+        }
+        if (!SccSecurity.checkNear(player, world, x, y, z, SccSecurity.Right.BUILD)) {
             return true;
         }
         Upgradable upgradable = (Upgradable) clicked;

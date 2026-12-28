@@ -28,6 +28,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
@@ -284,6 +285,9 @@ public class BlockProcessingCalculator extends SettingsBlockContainer implements
         }
         if (!(world.getTileEntity(x, y, z) instanceof TileEntityProcessingCalculator)) {
             return false;
+        }
+        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+            return true;
         }
         player.openGui(SccPort.instance, SccPort.GUI_PROCESSING, world, x, y, z);
         return true;

@@ -10,6 +10,7 @@ import net.minecraft.world.World;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.netty.buffer.ByteBuf;
 
 /** Asks the server which role and number the looked-at block has in its multiblock. */
@@ -82,6 +83,9 @@ public final class MultiblockProbeMessage implements IMessage {
                     return null;
                 }
                 if (player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D) > 64.0D) {
+                    return null;
+                }
+                if (!SccSecurity.checkNear(player, world, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                     return null;
                 }
                 MultiblockProbe.Result result = MultiblockProbe.resolve(world, message.x, message.y, message.z);

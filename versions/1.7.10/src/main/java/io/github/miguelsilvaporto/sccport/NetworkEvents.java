@@ -148,7 +148,8 @@ public class NetworkEvents {
         if (event.world.blockExists(event.x, event.y, event.z)) {
             Block block = event.world.getBlock(event.x, event.y, event.z);
             if (block instanceof BlockCable || NetworkBlocks.isNetworkBlock(block)
-                || block instanceof BlockSecurityTerminal) {
+                || block instanceof BlockSecurityTerminal
+                || io.github.miguelsilvaporto.sccport.parts.PartWrenchLogic.isOwnBlock(block)) {
                 TileEntity tile = event.world.getTileEntity(event.x, event.y, event.z);
                 if (!SccSecurity.checkBreak(event.getPlayer(), event.world, event.x, event.y, event.z, tile)) {
                     cancel(event);

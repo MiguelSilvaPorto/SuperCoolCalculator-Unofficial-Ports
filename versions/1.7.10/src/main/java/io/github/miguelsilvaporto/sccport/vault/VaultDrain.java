@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -46,6 +47,9 @@ public final class VaultDrain {
         }
         TileEntity tile = world.getTileEntity(ref.x(), ref.y(), ref.z());
         if (!(tile instanceof TileEntityVaultStorage)) {
+            return 0L;
+        }
+        if (!SccSecurity.check(player, world, ref.x(), ref.y(), ref.z(), SccSecurity.Right.BUILD)) {
             return 0L;
         }
         TileEntityVaultStorage vault = (TileEntityVaultStorage) tile;

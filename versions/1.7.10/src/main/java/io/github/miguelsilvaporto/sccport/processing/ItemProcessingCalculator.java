@@ -20,6 +20,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 
 /** Item of the six Processing Calculator blocks. */
 public class ItemProcessingCalculator extends ItemBlock {
@@ -31,6 +32,9 @@ public class ItemProcessingCalculator extends ItemBlock {
     @Override
     public boolean placeBlockAt(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ, int metadata) {
+        if (!SccSecurity.checkJoin(player, world, x, y, z)) {
+            return false;
+        }
         ForgeDirection clicked = ForgeDirection.getOrientation(side);
         int facing = (clicked == ForgeDirection.UNKNOWN ? ForgeDirection.NORTH : clicked.getOpposite()).ordinal();
         return super.placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, facing);

@@ -54,6 +54,7 @@ import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettingsHost;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -192,6 +193,9 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         String error = decoded.validate();
         if (error != null) {
             return error;
+        }
+        if (SccSecurity.securityEnabled() && player != null && !LogicAccess.mayEdit(player, this)) {
+            return "rights";
         }
         for (LogicPlan.Node node : decoded.nodes) {
             if ("surplus".equals(node.type) && !LogicAccess.mayTake(player, this)) {
@@ -1294,6 +1298,10 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
             errors.put(Integer.valueOf(node.id), "nofluid");
             return 0L;
         }
+        if (!LogicAccess.mayTake(owner, view)) {
+            errors.put(Integer.valueOf(node.id), "rightstake");
+            return 0L;
+        }
         ItemKey item = key.item();
         long keep = Math.max(0L, node.num("keep"));
         long excess = view.count(item) - keep;
@@ -1441,6 +1449,10 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
 
     private long order(NetworkView view, LogicPlan.Node node, long on, long target, long now) {
         long[] memory = memory(node.id, 5);
+        if (!LogicAccess.mayOrder(owner, view)) {
+            errors.put(Integer.valueOf(node.id), "rights");
+            return 0L;
+        }
         target = Math.max(0L, Math.min(target, 2305843009213693951L));
         boolean rising = on != 0L && memory[0] == 0L;
         memory[0] = on != 0L ? 1L : 0L;
@@ -1638,6 +1650,11 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
             return;
         }
         NetworkView view = networkView();
+        if (!LogicAccess.mayOrder(owner, view)) {
+            errors.put(Integer.valueOf(nodeId), "rights");
+            memory(nodeId, 5)[2] = 0L;
+            return;
+        }
         if (view != null) {
             view.keepFresh(this);
             boolean missing = outcome != null && outcome.error() != null

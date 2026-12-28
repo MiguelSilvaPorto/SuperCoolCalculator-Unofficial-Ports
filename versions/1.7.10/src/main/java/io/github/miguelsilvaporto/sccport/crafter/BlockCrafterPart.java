@@ -9,6 +9,7 @@ import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 
 /** Shared base of the crafter_lattice and crafter_spire multiblock parts. */
 public abstract class BlockCrafterPart extends Block {
@@ -75,6 +76,10 @@ public abstract class BlockCrafterPart extends Block {
         io.github.miguelsilvaporto.sccport.crafter.TileEntityGreatCrafter core = Multiblock.coreFor(world, x, y, z);
         if (core == null) {
             return false;
+        }
+        if (!world.isRemote
+            && !SccSecurity.check(player, world, core.xCoord, core.yCoord, core.zCoord, SccSecurity.Right.BUILD)) {
+            return true;
         }
         if (player.isSneaking()) {
             if (!world.isRemote) {

@@ -535,6 +535,10 @@ public final class OrderServer {
         final boolean maxRequest = message.isMaxRequest();
         final RecipeChoices rawChoices = OrderChoices.choicesFor(player);
         final long epoch = EPOCH.get();
+        final int planX = message.getX();
+        final int planY = message.getY();
+        final int planZ = message.getZ();
+        final World planWorld = world;
         final OrderPlanTracker.Search search = PLAN_TRACKER
             .begin(player, message.getX(), message.getY(), message.getZ());
         worker().submit(new OrderWorker.Job<PlanTask>() {
@@ -606,6 +610,9 @@ public final class OrderServer {
                 boolean current = PLAN_TRACKER.isCurrent(search);
                 PLAN_TRACKER.finish(search);
                 if (EPOCH.get() != epoch || !current || !isOnline(player)) {
+                    return;
+                }
+                if (!SccSecurity.check(player, planWorld, planX, planY, planZ, SccSecurity.Right.ORDER)) {
                     return;
                 }
                 if (result != null && result.save) {
@@ -721,6 +728,10 @@ public final class OrderServer {
             @Override
             public void done(OrderTask task, Throwable error) {
                 if (EPOCH.get() != epoch || !isOnline(player)) {
+                    return;
+                }
+                // Order planning waits on a worker thread; a right taken away meanwhile must stop it.
+                if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.ORDER)) {
                     return;
                 }
                 if (error != null) {

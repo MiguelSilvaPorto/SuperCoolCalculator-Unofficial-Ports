@@ -148,6 +148,9 @@ public final class LogicEditHandler implements IMessageHandler<LogicEditPayload,
                 || !(world.getTileEntity(x, y, z) instanceof TileEntityLogicCalculator)) {
                 return;
             }
+            if (!LogicAccess.mayEdit(player, (TileEntityLogicCalculator) world.getTileEntity(x, y, z))) {
+                return;
+            }
             try {
                 NetworkView view = NetworkCache.view(world, x, y, z);
                 if (view == null) {

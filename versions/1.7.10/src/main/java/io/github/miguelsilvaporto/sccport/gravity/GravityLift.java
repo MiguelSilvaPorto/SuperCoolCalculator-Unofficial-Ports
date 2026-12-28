@@ -36,6 +36,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.ReflectionHelper;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.netty.channel.Channel;
@@ -158,6 +159,10 @@ public final class GravityLift {
     static boolean start(EntityPlayer player, int x, int y, int z, boolean up) {
         World world = player.worldObj;
         if (world == null || !player.isEntityAlive() || player.ridingEntity != null) {
+            return false;
+        }
+        // The request may have waited in the network queue for a tick; ask again now.
+        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
             return false;
         }
         UUID id = player.getUniqueID();
@@ -286,6 +291,11 @@ public final class GravityLift {
 
     /** Text for a click with an empty hand. */
     static void status(EntityPlayer player, TileEntityGravityLift tile) {
+        if (player != null && tile != null
+            && !SccSecurity.check(player, tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord,
+                SccSecurity.Right.BUILD)) {
+            return;
+        }
         if (!ControllerConfig.get()
             .power()) {
             GravityNotices.info(player, "scc.lift.status.free");

@@ -30,6 +30,12 @@ public final class SccSecurity {
 
     private SccSecurity() {}
 
+    /** True only when the controller setting turns rights checks on. */
+    public static boolean securityEnabled() {
+        return ControllerConfig.get()
+            .security();
+    }
+
     /** One right bit; enum order is the column order of the Security Terminal window. */
     public enum Right {
 
@@ -168,8 +174,7 @@ public final class SccSecurity {
         if (player == null || view == null || right == null) {
             return true;
         }
-        if (!ControllerConfig.get()
-            .security()) {
+        if (!securityEnabled()) {
             return true;
         }
         if (isOperator(player)) {
@@ -191,8 +196,7 @@ public final class SccSecurity {
         if (view == null || right == null) {
             return true;
         }
-        if (!ControllerConfig.get()
-            .security()) {
+        if (!securityEnabled()) {
             return true;
         }
         TileEntityCalculatorController controller = firstController(view);
@@ -234,7 +238,8 @@ public final class SccSecurity {
     }
 
     public static boolean check(EntityPlayer player, World world, int x, int y, int z, Right right) {
-        if (world == null || world.isRemote) {
+        if (world == null || world.isRemote || player == null || right == null || !securityEnabled()
+            || isOperator(player)) {
             return true;
         }
         NetworkView view;
@@ -252,11 +257,21 @@ public final class SccSecurity {
      * Outside a network there is nothing to check and the action stays open as before.
      */
     public static boolean checkNear(EntityPlayer player, World world, int x, int y, int z, Right right) {
-        if (world == null || world.isRemote || player == null || right == null) {
+        if (world == null || world.isRemote || player == null || right == null || !securityEnabled()
+            || isOperator(player)) {
             return true;
         }
         NetworkView view = touchingNetwork(world, x, y, z);
         return view == null || check(player, view, right);
+    }
+
+    /** The UUID-only version of {@link #checkNear} for a block still in flight. */
+    public static boolean mayNear(UUID playerId, World world, int x, int y, int z, Right right) {
+        if (world == null || world.isRemote || right == null || !securityEnabled()) {
+            return true;
+        }
+        NetworkView view = touchingNetwork(world, x, y, z);
+        return view == null || mayId(playerId, view, right);
     }
 
     private static NetworkView touchingNetwork(World world, int x, int y, int z) {
@@ -298,8 +313,7 @@ public final class SccSecurity {
         if (player == null || world == null || world.isRemote) {
             return true;
         }
-        if (!ControllerConfig.get()
-            .security()) {
+        if (!securityEnabled()) {
             return true;
         }
         if (isOperator(player)) {
@@ -318,6 +332,13 @@ public final class SccSecurity {
         } catch (Throwable ignored) {
             view = null;
         }
+        if ((view == null || controllers(view).isEmpty()) && world.blockExists(x, y, z)
+            && !NetworkBlocks.isNetworkBlock(world.getBlock(x, y, z))) {
+            NetworkView near = touchingNetwork(world, x, y, z);
+            if (near != null) {
+                view = near;
+            }
+        }
         return check(player, view, Right.BUILD);
     }
 
@@ -326,8 +347,7 @@ public final class SccSecurity {
         if (player == null || view == null) {
             return true;
         }
-        if (!ControllerConfig.get()
-            .security()) {
+        if (!securityEnabled()) {
             return true;
         }
         if (isOperator(player)) {
@@ -346,12 +366,23 @@ public final class SccSecurity {
         return true;
     }
 
+    /** Placement helper that also tells the player why a secured network refused the block. */
+    public static boolean checkJoin(EntityPlayer player, World world, int placedX, int placedY, int placedZ) {
+        if (player == null || world == null || world.isRemote) {
+            return true;
+        }
+        if (!mayJoin(player, world, placedX, placedY, placedZ)) {
+            say(player, "scc.msg.security.denied", new ChatComponentTranslation("scc.right.build"));
+            return false;
+        }
+        return true;
+    }
+
     public static boolean mayJoin(EntityPlayer player, World world, int placedX, int placedY, int placedZ) {
         if (world == null || player == null || world.isRemote) {
             return true;
         }
-        if (!ControllerConfig.get()
-            .security()) {
+        if (!securityEnabled()) {
             return true;
         }
         for (int dx = -1; dx <= 1; dx++) {

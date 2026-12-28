@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.crafter;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Common proxy of the crafter mod; nothing here touches client-only classes. */
@@ -23,6 +24,9 @@ public class CrafterProxy {
         if (id == CrafterMod.GUI_GREAT_CRAFTER && player != null && world != null && world.blockExists(x, y, z)) {
             net.minecraft.tileentity.TileEntity tile = world.getTileEntity(x, y, z);
             if (tile instanceof TileEntityGreatCrafter) {
+                if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                    return null;
+                }
                 return new ContainerGreatCrafter(player, (TileEntityGreatCrafter) tile, world, x, y, z);
             }
         }

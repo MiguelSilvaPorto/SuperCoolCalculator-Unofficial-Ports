@@ -273,7 +273,7 @@ public final class PartWrenchLogic {
         if (world.isRemote) {
             return true;
         }
-        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+        if (!SccSecurity.checkNear(player, world, x, y, z, SccSecurity.Right.BUILD)) {
             return true;
         }
         world.setBlockMetadataWithNotify(x, y, z, turned, 3);

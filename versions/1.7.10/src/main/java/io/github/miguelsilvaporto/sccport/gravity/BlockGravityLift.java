@@ -26,6 +26,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -142,10 +143,13 @@ public class BlockGravityLift extends SettingsBlockContainer {
     @Override
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
         float hitY, float hitZ) {
-        if (player.getCurrentEquippedItem() != null) {
+        if (player == null || world == null || player.getCurrentEquippedItem() != null) {
             return false;
         }
         if (!world.isRemote) {
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return true;
+            }
             TileEntity tile = world.getTileEntity(x, y, z);
             if (tile instanceof TileEntityGravityLift) {
                 GravityLift.status(player, (TileEntityGravityLift) tile);

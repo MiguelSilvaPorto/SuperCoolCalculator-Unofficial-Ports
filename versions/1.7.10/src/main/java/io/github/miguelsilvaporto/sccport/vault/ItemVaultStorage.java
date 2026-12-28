@@ -12,6 +12,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.tier.StorageTier;
 
 /**
@@ -35,6 +36,9 @@ public class ItemVaultStorage extends ItemBlock {
 
     public boolean placeBlockAt(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ, int metadata) {
+        if (!SccSecurity.checkJoin(player, world, x, y, z)) {
+            return false;
+        }
         return super.placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, 0);
     }
 

@@ -4,6 +4,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Big (3×3) and Huge (5×5) Calculation Crafters, built from lattice and spire parts. */
@@ -56,6 +57,9 @@ public class BlockGreatCrafter extends BlockCalculationCrafter {
         }
         if (player.isSneaking()) {
             if (!world.isRemote) {
+                if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                    return true;
+                }
                 TileEntity tile = world.getTileEntity(x, y, z);
                 if (tile instanceof TileEntityGreatCrafter) {
                     announce(world, x, y, z, (TileEntityGreatCrafter) tile, player);
@@ -64,6 +68,9 @@ public class BlockGreatCrafter extends BlockCalculationCrafter {
             return true;
         }
         if (!world.isRemote) {
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return true;
+            }
             CrafterGui.openGreat(player, world, x, y, z);
         }
         return true;

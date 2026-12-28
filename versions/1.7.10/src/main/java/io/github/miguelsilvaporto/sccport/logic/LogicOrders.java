@@ -43,6 +43,7 @@ import io.github.miguelsilvaporto.sccport.order.OrderChoices;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.terminal.TileEntityCraftingTerminal;
@@ -151,6 +152,9 @@ public final class LogicOrders {
             || target.getItem() == null
             || amount <= 0
             || nodeId <= 0) {
+            return false;
+        }
+        if (SccSecurity.securityEnabled() && !SccSecurity.mayId(owner, view, SccSecurity.Right.ORDER)) {
             return false;
         }
         RecipePreparer preparer = RecipePreparer.current();

@@ -161,6 +161,20 @@ public final class SecurityTestSupport {
             tiles.remove(Long.valueOf(key));
         }
 
+        @Override
+        public void setTileEntity(int x, int y, int z, TileEntity tile) {
+            long key = key(x, y, z);
+            if (tile == null) {
+                tiles.remove(Long.valueOf(key));
+                return;
+            }
+            tile.setWorldObj(this);
+            tile.xCoord = x;
+            tile.yCoord = y;
+            tile.zCoord = z;
+            tiles.put(Long.valueOf(key), tile);
+        }
+
         public void unload(int x, int y, int z) {
             unloaded.add(Long.valueOf(key(x, y, z)));
         }

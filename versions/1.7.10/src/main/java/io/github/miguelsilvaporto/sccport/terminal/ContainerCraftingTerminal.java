@@ -18,6 +18,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -186,6 +187,10 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         }
         ShiftCraftSession session = pendingShift;
         NetworkView network = NetworkCache.view(world, getX(), getY(), getZ());
+        if (!SccSecurity.may(terminalPlayer(), network, SccSecurity.Right.TAKE)) {
+            cancelPendingShift();
+            return;
+        }
         lastShiftTick = world.getTotalWorldTime();
         boolean crafted;
         long start = System.nanoTime();

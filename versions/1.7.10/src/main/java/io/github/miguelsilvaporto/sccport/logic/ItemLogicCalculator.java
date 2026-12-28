@@ -18,6 +18,8 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
+
 /** Block item of the Logic Calculator. */
 public class ItemLogicCalculator extends ItemBlock {
 
@@ -34,6 +36,9 @@ public class ItemLogicCalculator extends ItemBlock {
     @Override
     public boolean placeBlockAt(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ, int metadata) {
+        if (!SccSecurity.checkJoin(player, world, x, y, z)) {
+            return false;
+        }
         int facing = player == null ? ForgeDirection.NORTH.ordinal()
             : BlockLogicCalculator.facingFromYaw(player.rotationYaw);
         return super.placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, facing);

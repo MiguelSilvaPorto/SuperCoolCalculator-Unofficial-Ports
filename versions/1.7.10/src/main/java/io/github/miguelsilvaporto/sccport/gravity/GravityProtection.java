@@ -19,7 +19,9 @@ import net.minecraftforge.common.util.FakePlayerFactory;
 
 import com.mojang.authlib.GameProfile;
 
+import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.parts.PartProtection;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 
 /** Asks the protection mods the same way the wrench and the machines of this mod do. */
 final class GravityProtection {
@@ -51,16 +53,28 @@ final class GravityProtection {
 
     /** Spawn protection and claims: may the player change something here? */
     static boolean mayPlace(EntityPlayer player, World world, int x, int y, int z) {
+        if (!SccSecurity.checkNear(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+            return false;
+        }
         return !spawnProtected(player, world, x, y, z) && guard.allowsPlacing(player, world, x, y, z);
     }
 
     static boolean mayBreak(EntityPlayer player, World world, int x, int y, int z, Block block, int meta) {
+        boolean allowed = NetworkBlocks.isNetworkBlock(block)
+            ? SccSecurity.checkBreak(player, world, x, y, z, world.getTileEntity(x, y, z))
+            : SccSecurity.checkNear(player, world, x, y, z, SccSecurity.Right.BUILD);
+        if (!allowed) {
+            return false;
+        }
         return !spawnProtected(player, world, x, y, z) && guard.allowsBreaking(player, world, x, y, z, block, meta);
     }
 
     /** For a block or creature still in flight; its thrower may have left the game. */
     static boolean mayPlace(UUID owner, String name, World world, int x, int y, int z) {
         if (owner == null) {
+            return false;
+        }
+        if (!SccSecurity.mayNear(owner, world, x, y, z, SccSecurity.Right.BUILD)) {
             return false;
         }
         EntityPlayer actor = null;
