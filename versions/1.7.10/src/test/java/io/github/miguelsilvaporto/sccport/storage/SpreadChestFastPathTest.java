@@ -39,7 +39,10 @@ class SpreadChestFastPathTest {
         TileEntityChest chest = new TileEntityChest();
         chest.setInventorySlotContents(0, TestItems.stack(item, 10));
         NetworkView view = oneInventory(chest);
-        assertEquals(Long.valueOf(10L), view.list().get(key));
+        assertEquals(
+            Long.valueOf(10L),
+            view.list()
+                .get(key));
 
         ItemStack moved = chest.getStackInSlot(0);
         chest.setInventorySlotContents(0, null);

@@ -3,11 +3,11 @@ package io.github.miguelsilvaporto.sccport.storage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
- 
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
- 
+
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
@@ -168,7 +168,10 @@ class NetworkNoticePerformanceTest {
                 tiles.add(tile);
             }
             NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
-            assertEquals(Long.valueOf(5L * chests), view.list().get(key));
+            assertEquals(
+                Long.valueOf(5L * chests),
+                view.list()
+                    .get(key));
             for (SilentStorageScheduleTest.SilentTile tile : tiles) {
                 tile.reads = 0L;
             }
@@ -197,23 +200,22 @@ class NetworkNoticePerformanceTest {
             last.put(0, new ItemStack(item, 9));
             view.windowOpened("terminal");
             int ticksToSee = 0;
-            long maxWait = (chests * 27L + NetworkView.DEMAND_SLOT_BUDGET - 1L)
-                / NetworkView.DEMAND_SLOT_BUDGET + 12L;
+            long maxWait = (chests * 27L + NetworkView.DEMAND_SLOT_BUDGET - 1L) / NetworkView.DEMAND_SLOT_BUDGET + 12L;
             while (ticksToSee < maxWait) {
                 ticksToSee++;
                 view.advanceRefresh(100L + ticksToSee);
-                Long count = view.list().get(key);
+                Long count = view.list()
+                    .get(key);
                 if (count != null && count.longValue() == 5L * chests + 4L) {
                     break;
                 }
             }
             System.out.println(
-                "SILENT hand change chests=" + chests
-                    + " ticks="
-                    + ticksToSee
-                    + " reads="
-                    + totalReads(tiles));
-            assertEquals(Long.valueOf(5L * chests + 4L), view.list().get(key));
+                "SILENT hand change chests=" + chests + " ticks=" + ticksToSee + " reads=" + totalReads(tiles));
+            assertEquals(
+                Long.valueOf(5L * chests + 4L),
+                view.list()
+                    .get(key));
             if (chests == 128) {
                 assertTrue(ticksToSee <= 20, "a silent change at 128 chests is seen within one second: " + ticksToSee);
             }

@@ -40,7 +40,11 @@ class BoundedRefreshTest {
         view.noticeAt(changed.x, 0, changed.z);
         tick++;
         view.advanceRefresh(tick);
-        assertEquals(Long.valueOf(1275L), view.list().get(logKey), "the announced change was read");
+        assertEquals(
+            Long.valueOf(1275L),
+            view.list()
+                .get(logKey),
+            "the announced change was read");
 
         // The storage then changes in place without a notice, as hoppers and pipes do.
         changed.chest.setInventorySlotContents(20, new ItemStack(fixture.log, 2));
@@ -51,7 +55,11 @@ class BoundedRefreshTest {
             tick++;
             view.advanceRefresh(tick);
         }
-        assertEquals(Long.valueOf(1272L), view.list().get(logKey), "the in-place change was seen within one second");
+        assertEquals(
+            Long.valueOf(1272L),
+            view.list()
+                .get(logKey),
+            "the in-place change was seen within one second");
         for (SpreadChestFixture.ExternalChest spot : fixture.spots) {
             assertTrue(spot.chest.ownReads > 0L, "every storage was read within one second while a window was open");
         }
@@ -98,7 +106,10 @@ class BoundedRefreshTest {
             tiles.add(tile);
         }
         NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
-        assertEquals(128, view.storages().size());
+        assertEquals(
+            128,
+            view.storages()
+                .size());
         int tick = finishDiscovery(view, 0);
         view.windowOpened("terminal");
         for (int i = 0; i < 1000; i++) {
@@ -106,7 +117,10 @@ class BoundedRefreshTest {
             view.advanceRefresh(tick);
         }
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(640L), view.list().get(key));
+        assertEquals(
+            Long.valueOf(640L),
+            view.list()
+                .get(key));
         for (SilentTile tile : tiles) {
             tile.reads = 0L;
         }
@@ -118,7 +132,11 @@ class BoundedRefreshTest {
             tick++;
             view.advanceRefresh(tick);
         }
-        assertEquals(Long.valueOf(644L), view.list().get(key), "the silent storage was read within one second");
+        assertEquals(
+            Long.valueOf(644L),
+            view.list()
+                .get(key),
+            "the silent storage was read within one second");
         for (SilentTile tile : tiles) {
             assertTrue(tile.reads > 0L, "every silent storage was read within one second while a window was open");
         }

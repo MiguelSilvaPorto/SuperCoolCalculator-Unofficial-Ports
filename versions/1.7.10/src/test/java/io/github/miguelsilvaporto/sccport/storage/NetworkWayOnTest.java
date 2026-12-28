@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntityChest;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.jupiter.api.AfterEach;
@@ -136,13 +135,22 @@ class NetworkWayOnTest {
         world.tile(2, 0, -1, second);
         NetworkView left = NetworkCache.view(world, 0, 0, 0);
         NetworkView right = NetworkCache.view(world, 2, 0, 0);
-        assertEquals(1, left.storages().size());
-        assertEquals(1, right.storages().size());
+        assertEquals(
+            1,
+            left.storages()
+                .size());
+        assertEquals(
+            1,
+            right.storages()
+                .size());
 
         world.cable(1, 0, 0);
         NetworkCache.invalidate(world);
         NetworkView joined = NetworkCache.view(world, 0, 0, 0);
-        assertEquals(2, joined.storages().size());
+        assertEquals(
+            2,
+            joined.storages()
+                .size());
         assertEquals(
             Long.valueOf(10L),
             joined.list()

@@ -112,10 +112,17 @@ class NoticeEdgeTest {
         callback.armed = true;
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
 
-        assertEquals(Long.valueOf(640L), view.list().get(key));
+        assertEquals(
+            Long.valueOf(640L),
+            view.list()
+                .get(key));
         assertTrue(view.isRefreshing(), "a notice during the snapshot build stays pending");
         view.advanceRefresh(1L);
-        assertEquals(Long.valueOf(644L), view.list().get(key), "the pending notice was read on the next tick");
+        assertEquals(
+            Long.valueOf(644L),
+            view.list()
+                .get(key),
+            "the pending notice was read on the next tick");
     }
 
     @Test
@@ -136,7 +143,10 @@ class NoticeEdgeTest {
         vault.insertKey(key, 5L, false);
         world.tile(127, 0, 2, vault);
         NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
-        assertEquals(Long.valueOf(640L), view.list().get(key));
+        assertEquals(
+            Long.valueOf(640L),
+            view.list()
+                .get(key));
 
         CallbackInventory callback = new CallbackInventory(item, 5, 127, 2);
         callback.view[0] = view;
@@ -146,7 +156,11 @@ class NoticeEdgeTest {
         view.advanceRefresh(1L);
         assertTrue(view.isRefreshing(), "the notice during restructuring stays pending");
         view.advanceRefresh(2L);
-        assertEquals(Long.valueOf(644L), view.list().get(key), "the notice was read after restructuring");
+        assertEquals(
+            Long.valueOf(644L),
+            view.list()
+                .get(key),
+            "the notice was read after restructuring");
     }
 
     @Test
@@ -157,15 +171,28 @@ class NoticeEdgeTest {
         NetworkView first = NetworkCache.view(firstWorld, 1, 0, 0);
         NetworkView second = NetworkCache.view(secondWorld, 1, 0, 0);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(5L), first.list().get(key));
-        assertEquals(Long.valueOf(7L), second.list().get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            first.list()
+                .get(key));
+        assertEquals(
+            Long.valueOf(7L),
+            second.list()
+                .get(key));
 
         ((TileEntityChest) secondWorld.getTileEntity(2, 0, 0)).setInventorySlotContents(0, new ItemStack(item, 9));
         assertTrue(second.isRefreshing(), "the second dimension heard its notice");
         assertFalse(first.isRefreshing(), "the first dimension did not hear it");
         second.advanceRefresh(1L);
-        assertEquals(Long.valueOf(9L), second.list().get(key));
-        assertEquals(Long.valueOf(5L), first.list().get(key), "the first dimension stock is unchanged");
+        assertEquals(
+            Long.valueOf(9L),
+            second.list()
+                .get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            first.list()
+                .get(key),
+            "the first dimension stock is unchanged");
     }
 
     private static NoticeNetworkTest.NoticeWorld chestWorld(Item item, int count) {
@@ -185,7 +212,10 @@ class NoticeEdgeTest {
         NoticeNetworkTest.NoticeWorld world = chestWorld(item, 5);
         NetworkView old = NetworkCache.view(world, 1, 0, 0);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(5L), old.list().get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            old.list()
+                .get(key));
         old.windowOpened("terminal");
         NetworkCache.invalidate(world);
 
@@ -193,7 +223,11 @@ class NoticeEdgeTest {
         for (int tick = 1; tick <= 20; tick++) {
             old.advanceRefresh(tick);
         }
-        assertEquals(Long.valueOf(9L), old.list().get(key), "the held view still reaches its stock in one second");
+        assertEquals(
+            Long.valueOf(9L),
+            old.list()
+                .get(key),
+            "the held view still reaches its stock in one second");
     }
 
     @Test
@@ -207,13 +241,19 @@ class NoticeEdgeTest {
         world.chest(2, 0, 0, 0, chest);
         NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(5L), view.list().get(key));
+        assertEquals(
+            Long.valueOf(5L),
+            view.list()
+                .get(key));
 
         world.unloading = true;
         chest.reads = 0L;
         view.noticeAt(2, 0, 0);
         view.advanceRefresh(1L);
-        assertTrue(view.list().isEmpty(), "the unloading storage leaves the stock");
+        assertTrue(
+            view.list()
+                .isEmpty(),
+            "the unloading storage leaves the stock");
         assertEquals(0L, chest.reads, "an unloading chunk is not read");
     }
 
@@ -232,7 +272,10 @@ class NoticeEdgeTest {
         }
         NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertEquals(Long.valueOf(640L), view.list().get(key));
+        assertEquals(
+            Long.valueOf(640L),
+            view.list()
+                .get(key));
         for (SilentStorageScheduleTest.SilentTile tile : tiles) {
             tile.reads = 0L;
             tile.put(0, new ItemStack(item, 9));
@@ -254,11 +297,17 @@ class NoticeEdgeTest {
         }
         assertTrue(firstTickReads <= 2048L, "one notice turn is bounded: " + firstTickReads);
         int ticks = 0;
-        while (view.list().get(key).longValue() != 1152L && ticks < 20) {
+        while (view.list()
+            .get(key)
+            .longValue() != 1152L && ticks < 20) {
             ticks++;
             view.advanceRefresh(1L + ticks);
         }
-        assertEquals(Long.valueOf(1152L), view.list().get(key), "all notices were seen");
+        assertEquals(
+            Long.valueOf(1152L),
+            view.list()
+                .get(key),
+            "all notices were seen");
     }
 
     @Test
@@ -272,7 +321,9 @@ class NoticeEdgeTest {
         world.put(2, 0, 0, new NoticeNetworkTest.TestChestBlock(), 0, chest);
         NetworkView view = NetworkCache.view(world, 1, 0, 0);
         ItemKey key = ItemKey.of(new ItemStack(item, 1));
-        assertTrue(view.list().isEmpty());
+        assertTrue(
+            view.list()
+                .isEmpty());
 
         ItemStack remainder = view.insert(new ItemStack(item, 10), false);
         assertNull(remainder, "the setter wrote before throwing, so all ten arrived");

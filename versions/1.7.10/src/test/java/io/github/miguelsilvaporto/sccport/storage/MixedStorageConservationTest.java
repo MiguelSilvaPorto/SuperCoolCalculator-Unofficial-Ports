@@ -124,7 +124,8 @@ class MixedStorageConservationTest {
         }
 
         int size() {
-            return telling ? (chest == null ? 0 : chest.getSizeInventory()) : (silent == null ? 0 : silent.slots.length);
+            return telling ? (chest == null ? 0 : chest.getSizeInventory())
+                : (silent == null ? 0 : silent.slots.length);
         }
 
         ItemStack get(int slot) {
@@ -204,8 +205,10 @@ class MixedStorageConservationTest {
                 add(pool, key, random.nextInt(200));
             }
             view = NetworkScanner.scan(storageWorld, 0, 0, 0);
-            assertEquals(4, view.storages()
-                .size());
+            assertEquals(
+                4,
+                view.storages()
+                    .size());
             initial = totalsAll();
             assertEquals(visible(), view.list(), "the initial stock");
             tick();
@@ -371,13 +374,14 @@ class MixedStorageConservationTest {
                     site.set(slot, key.toStack(amount));
                     add(pool, key, -amount);
                     notifyIfTelling(site);
-                } else if (ItemKey.of(stack).equals(key) && stack.stackSize < 64) {
-                    int room = 64 - stack.stackSize;
-                    int amount = 1 + random.nextInt((int) Math.min(room, total(pool, key)));
-                    stack.stackSize += amount;
-                    add(pool, key, -amount);
-                    notifyIfTelling(site);
-                }
+                } else if (ItemKey.of(stack)
+                    .equals(key) && stack.stackSize < 64) {
+                        int room = 64 - stack.stackSize;
+                        int amount = 1 + random.nextInt((int) Math.min(room, total(pool, key)));
+                        stack.stackSize += amount;
+                        add(pool, key, -amount);
+                        notifyIfTelling(site);
+                    }
             } else {
                 List<Integer> occupied = new ArrayList<Integer>();
                 List<Integer> empty = new ArrayList<Integer>();
@@ -389,8 +393,10 @@ class MixedStorageConservationTest {
                     }
                 }
                 if (!occupied.isEmpty() && !empty.isEmpty()) {
-                    int from = occupied.get(random.nextInt(occupied.size())).intValue();
-                    int to = empty.get(random.nextInt(empty.size())).intValue();
+                    int from = occupied.get(random.nextInt(occupied.size()))
+                        .intValue();
+                    int to = empty.get(random.nextInt(empty.size()))
+                        .intValue();
                     ItemStack stack = site.raw(from);
                     site.set(from, null);
                     site.set(to, stack);
@@ -611,8 +617,11 @@ class MixedStorageConservationTest {
             assertNotNull(result, "the order has a result");
             for (Map.Entry<ItemKey, Long> entry : result.getHomeless()
                 .entrySet()) {
-                add(held, entry.getKey(), entry.getValue()
-                    .longValue());
+                add(
+                    held,
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
             }
             assertConserved("after order");
             settle("after order in seed " + random);
@@ -693,8 +702,10 @@ class MixedStorageConservationTest {
                 add(world.held, entry.getKey(), got.stackSize);
                 world.assertConserved("after final extract in seed " + seed);
             }
-            assertTrue(world.visible()
-                .isEmpty(), "loaded storages still hold items in seed " + seed);
+            assertTrue(
+                world.visible()
+                    .isEmpty(),
+                "loaded storages still hold items in seed " + seed);
             world.assertVisibleNow("final listing in seed " + seed);
             world.assertConserved("end of seed " + seed);
         }

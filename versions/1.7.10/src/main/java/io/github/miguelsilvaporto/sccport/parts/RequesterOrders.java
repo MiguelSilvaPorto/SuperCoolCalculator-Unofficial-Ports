@@ -431,7 +431,8 @@ public final class RequesterOrders {
         row.jobFails = Math.min(row.jobFails + 1, 30);
         row.state = "jobfailed";
         row.lastFail = Localized.translate("scc_parts.requester.fail.execution_failed");
-        long now = tile != null && tile.getWorldObj() != null ? tile.getWorldObj().getTotalWorldTime() : 0L;
+        long now = tile != null && tile.getWorldObj() != null ? tile.getWorldObj()
+            .getTotalWorldTime() : 0L;
         row.nextAt = now + backoffSeconds(row, true) * 20L;
         row.period = backoffSeconds(row, true) * 20;
         if (tile != null) {

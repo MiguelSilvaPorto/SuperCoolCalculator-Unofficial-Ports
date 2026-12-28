@@ -1617,7 +1617,8 @@ public final class NetworkView implements ItemStore {
                     }
                 }
                 int before = remaining;
-                StorageLogic.SlotExtraction result = StorageLogic.extractKnownSlots(bulk, slots, key, remaining, simulate);
+                StorageLogic.SlotExtraction result = StorageLogic
+                    .extractKnownSlots(bulk, slots, key, remaining, simulate);
                 if (result.taken > 0) {
                     taken += (int) result.taken;
                     remaining -= (int) result.taken;
@@ -1708,8 +1709,8 @@ public final class NetworkView implements ItemStore {
      * the stock remembered makes that one chest read again; everything else is applied as a delta.
      * Returns true when the source was read again and its slot index is fresh.
      */
-    private boolean reconcileAfterExtract(Source source, BulkStorage bulk, int[] slots, StorageLogic.SlotExtraction result,
-        ItemKey key) {
+    private boolean reconcileAfterExtract(Source source, BulkStorage bulk, int[] slots,
+        StorageLogic.SlotExtraction result, ItemKey key) {
         boolean mismatch = result.storageFailed;
         boolean[] changed = new boolean[slots.length];
         for (int i = 0; i < result.changes.size(); i++) {
