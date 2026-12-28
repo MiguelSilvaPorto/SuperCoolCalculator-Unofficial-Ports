@@ -432,6 +432,52 @@ class MultiblockFaultTest {
     }
 
     @Test
+    void resultsAreNeverTakenFromAnOldOutputBus() {
+        Plant plant = new Plant();
+        ProcessingEngine engine = loadedRound(plant, 1);
+        plant.work();
+        plant.work();
+        // The chunk of the output bus alone was loaded again; the list still has the old object.
+        FakeBus old = plant.output;
+        plant.output = plant.copy(old);
+        plant.output.tile = plant.part(3, plant.output);
+        for (int i = 0; i < 5; i++) {
+            engine.tick(plant.offered());
+        }
+        assertEquals(1, countIn(old, plate), "the old object is not touched");
+        assertEquals(1, store.count(key(plate)) + countIn(plant.output, plate));
+        // GregTech looks at its structure again and lists the bus in use.
+        plant.collapse();
+        plant.form(false);
+        finish(plant, engine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status(), engine.message());
+        assertEquals(1, store.count(key(plate)));
+    }
+
+    @Test
+    void theOrderPausesWithTheReasonWhileAPartIsUnloaded() {
+        Plant plant = new Plant();
+        ProcessingEngine engine = loadedRound(plant, 2);
+        plant.work();
+        plant.work();
+        // The energy, a bus without our items or anything else of the structure is enough.
+        plant.loaded(false, plant.inputX[1]);
+        for (int i = 0; i < 5; i++) {
+            engine.tick(plant.offered());
+        }
+        assertTrue(
+            engine.message()
+                .contains("chunk_unloaded"),
+            engine.message());
+        assertEquals(1, countIn(plant.output, plate));
+        assertEquals(1, store.count(key(ingot)), "no new round in a machine that is only half there");
+        plant.loaded(true, plant.inputX[1]);
+        finish(plant, engine);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status(), engine.message());
+        assertEquals(2, store.count(key(plate)));
+    }
+
+    @Test
     void aBrokenBusReturnsOnlyWhatIsLeft() {
         Plant plant = new Plant();
         ProcessingEngine engine = loadedRound(plant, 1);
