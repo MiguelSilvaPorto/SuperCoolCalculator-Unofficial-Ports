@@ -160,6 +160,9 @@ public final class PartMachineLogic {
         if (world == null || world.isRemote || stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
             return false;
         }
+        if (WrenchDrops.record(stack)) {
+            return true;
+        }
         try {
             EntityItem entity = new EntityItem(world, x, y, z, stack.copy());
             entity.delayBeforeCanPickup = 10;

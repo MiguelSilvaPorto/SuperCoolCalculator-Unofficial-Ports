@@ -26,6 +26,7 @@ import net.minecraft.world.World;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Compact SCC base for RF receivers; 8 RF rod slots, internal buffer and beam renderer. */
@@ -135,6 +136,9 @@ public class BlockEnergizingSocket extends BlockContainer {
             List<ItemStack> drops = socket.drainRods();
             for (ItemStack stack : drops) {
                 if (stack == null || stack.stackSize <= 0) {
+                    continue;
+                }
+                if (WrenchDrops.record(stack)) {
                     continue;
                 }
                 EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack);

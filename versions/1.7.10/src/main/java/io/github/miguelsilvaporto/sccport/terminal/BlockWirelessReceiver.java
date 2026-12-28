@@ -234,6 +234,20 @@ public class BlockWirelessReceiver extends BlockContainer {
     }
 
     @Override
+    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
+        if (world != null && !world.isRemote
+            && (player == null || player.capabilities == null || !player.capabilities.isCreativeMode)) {
+            dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
+        }
+        return super.removedByPlayer(world, player, x, y, z, willHarvest);
+    }
+
+    @Override
+    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
+        // removedByPlayer already dropped the receiver link while the tile entity existed.
+    }
+
+    @Override
     public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
         drops.add(receiverStack(world, x, y, z));
