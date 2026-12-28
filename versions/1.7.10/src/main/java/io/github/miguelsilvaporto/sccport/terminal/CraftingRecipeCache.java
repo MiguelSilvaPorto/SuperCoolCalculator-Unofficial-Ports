@@ -235,7 +235,8 @@ public final class CraftingRecipeCache {
                 return null;
             }
         }
-        if (first == null || second == null || first.getItem() == null
+        if (first == null || second == null
+            || first.getItem() == null
             || first.getItem() != second.getItem()
             || first.stackSize != 1
             || second.stackSize != 1) {

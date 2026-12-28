@@ -555,8 +555,7 @@ class BreakingTileTest {
         config.setBreakTicks(0, 10);
         Rig rig = new Rig(SccTier.BASIC);
         for (int slot = 0; slot < 27; slot++) {
-            rig.source
-                .setInventorySlotContents(slot, BreakingTestSupport.stack(BreakingTestSupport.STONE_ITEM, 64));
+            rig.source.setInventorySlotContents(slot, BreakingTestSupport.stack(BreakingTestSupport.STONE_ITEM, 64));
         }
         rig.filter(0, BreakingTestSupport.stack(BreakingTestSupport.STONE_ITEM, 1));
         rig.tile.setInventorySlotContents(0, BreakingTestSupport.pickaxe());

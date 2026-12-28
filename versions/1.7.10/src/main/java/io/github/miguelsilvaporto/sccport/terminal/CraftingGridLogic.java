@@ -462,8 +462,8 @@ public final class CraftingGridLogic {
     }
 
     /** Starts a shift-crafting session; the server window ticks it with a 2 ms budget each tick. */
-    public static ShiftCraftSession startShiftCraft(CraftingGridState state, RecipeFinder finder,
-        IInventory playerMain, ItemStore network, List<ItemStack> homeless, CraftListener listener) {
+    public static ShiftCraftSession startShiftCraft(CraftingGridState state, RecipeFinder finder, IInventory playerMain,
+        ItemStore network, List<ItemStack> homeless, CraftListener listener) {
         return new ShiftCraftSession(state, finder, playerMain, network, homeless, listener);
     }
 

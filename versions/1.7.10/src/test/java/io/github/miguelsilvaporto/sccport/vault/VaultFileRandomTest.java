@@ -438,10 +438,10 @@ class VaultFileRandomTest {
             .list();
         if (names != null) {
             for (String name : names) {
-                cleaned += VaultContentCleaner.clean(
-                    game.folder(),
-                    name,
-                    System.currentTimeMillis() + VaultContentCleaner.AGE_MILLIS + 60_000L) ? 1 : 0;
+                cleaned += VaultContentCleaner
+                    .clean(game.folder(), name, System.currentTimeMillis() + VaultContentCleaner.AGE_MILLIS + 60_000L)
+                        ? 1
+                        : 0;
             }
         }
         crash();

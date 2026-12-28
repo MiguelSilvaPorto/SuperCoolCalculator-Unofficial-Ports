@@ -4,7 +4,6 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal;
 
-import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -44,7 +43,8 @@ public final class PlayerCraftListener implements CraftingGridLogic.CraftListene
         if (matrix == null) {
             return;
         }
-        FMLCommonHandler.instance().firePlayerCraftingEvent(player, result, matrix);
+        FMLCommonHandler.instance()
+            .firePlayerCraftingEvent(player, result, matrix);
         if (world != null) {
             result.onCrafting(world, player, result.stackSize);
         }

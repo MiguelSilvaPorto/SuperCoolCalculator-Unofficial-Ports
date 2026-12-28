@@ -264,7 +264,9 @@ public final class ShiftCraftSession {
         // a book on a special craft). Add what the batch produced on top of that state instead of
         // overwriting the event's items.
         for (Map.Entry<ItemKey, Long> entry : virtualPlayer.inserted.entrySet()) {
-            long amount = entry.getValue() == null ? 0L : entry.getValue().longValue();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
             if (amount <= 0L) {
                 continue;
             }
@@ -675,7 +677,9 @@ public final class ShiftCraftSession {
             }
             List<ItemStack> extracted = new ArrayList<ItemStack>();
             for (Map.Entry<ItemKey, Long> entry : delta.entrySet()) {
-                long amount = entry.getValue() == null ? 0L : entry.getValue().longValue();
+                long amount = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
                 if (amount <= 0L) {
                     continue;
                 }
@@ -699,12 +703,15 @@ public final class ShiftCraftSession {
                 }
             }
             for (Map.Entry<ItemKey, Long> entry : delta.entrySet()) {
-                long amount = entry.getValue() == null ? 0L : entry.getValue().longValue();
+                long amount = entry.getValue() == null ? 0L
+                    : entry.getValue()
+                        .longValue();
                 if (amount >= 0L) {
                     continue;
                 }
                 int give = (int) Math.min(Integer.MAX_VALUE, -amount);
-                ItemStack stack = entry.getKey().toStack(give);
+                ItemStack stack = entry.getKey()
+                    .toStack(give);
                 ItemStack rest;
                 try {
                     rest = actual.insert(stack, false);
@@ -731,7 +738,9 @@ public final class ShiftCraftSession {
                 }
                 if (rest != null && rest.stackSize > 0) {
                     extraHomeless.add(rest.copy());
-                    SccPort.LOG.warn("Could not put back {} items after a failed batch extract", Integer.valueOf(rest.stackSize));
+                    SccPort.LOG.warn(
+                        "Could not put back {} items after a failed batch extract",
+                        Integer.valueOf(rest.stackSize));
                 }
             }
         }

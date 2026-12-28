@@ -184,7 +184,9 @@ final class VaultContentFiles {
         return new File(directory, id + "." + version + ".tmp");
     }
 
-    /** Writes one version, trying a few times: on Windows a virus scanner or a backup may hold the file for a moment. */
+    /**
+     * Writes one version, trying a few times: on Windows a virus scanner or a backup may hold the file for a moment.
+     */
     static boolean write(File directory, String id, long version, String owner, VaultItemStore.Snapshot contents) {
         IOException last = null;
         for (int attempt = 0; attempt < TRIES; attempt++) {

@@ -226,7 +226,11 @@ class VaultFileStorageTest {
         // Crash before the new temp file was moved into place: only the version before and a
         // partial temp file remain.
         Files.delete(main.toPath());
-        Files.write(new File(main.getPath().replace(".dat", ".tmp")).toPath(), new byte[] { 1, 2, 3, 4 });
+        Files.write(
+            new File(
+                main.getPath()
+                    .replace(".dat", ".tmp")).toPath(),
+            new byte[] { 1, 2, 3, 4 });
 
         VaultBlockWorld crashedWorld = VaultBlockWorld.create(dir);
         TileEntityItemVault recovered = place(crashedWorld, 0, 0, 0);
