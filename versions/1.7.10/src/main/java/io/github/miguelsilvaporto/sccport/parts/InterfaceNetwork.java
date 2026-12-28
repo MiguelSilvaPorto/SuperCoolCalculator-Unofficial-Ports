@@ -92,12 +92,20 @@ public final class InterfaceNetwork {
      * Inserts an outside stack straight into the live network. Returns null when everything fit,
      * otherwise the remainder. Simulation and real scans use the same inventory list.
      */
+    private static boolean ready(NetworkView view) {
+        if (view == null) {
+            return false;
+        }
+        view.keepFresh(view);
+        return !view.isDiscovering() || view.readMissing();
+    }
+
     public static ItemStack insert(InterfaceEngine engine, NetworkView view, ItemStack stack, boolean simulate) {
         if (engine == null || stack == null || stack.stackSize <= 0) {
             return stack == null ? null : stack.copy();
         }
         if (view == null || view.storages()
-            .isEmpty()) {
+            .isEmpty() || !ready(view)) {
             return stack.copy();
         }
         List<IInventory> list = inventories(view);
@@ -115,13 +123,14 @@ public final class InterfaceNetwork {
             return leftovers;
         }
         List<ItemStack> drained = engine.emptyBuffer();
+        boolean canStore = view != null && !view.storages()
+            .isEmpty() && ready(view);
         for (ItemStack stack : drained) {
             if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
                 continue;
             }
             ItemStack remainder = stack;
-            if (view != null && !view.storages()
-                .isEmpty()) {
+            if (canStore) {
                 try {
                     remainder = view.insert(stack.copy(), false);
                 } catch (Throwable ignored) {
@@ -141,7 +150,7 @@ public final class InterfaceNetwork {
             return null;
         }
         if (view == null || view.storages()
-            .isEmpty()) {
+            .isEmpty() || !ready(view)) {
             return stack.copy();
         }
         try {

@@ -274,9 +274,21 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
             }
         }
 
+        private NetworkView readyView() {
+            NetworkView current = view();
+            if (current == null) {
+                return null;
+            }
+            current.keepFresh(TileEntityProcessingCalculator.this);
+            if (current.isDiscovering() && !current.readMissing()) {
+                return null;
+            }
+            return current;
+        }
+
         @Override
         public long getAmount(FluidKey fluid) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             if (current == null || fluid == null) {
                 return 0L;
             }
@@ -291,7 +303,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
         @Override
         public long drain(FluidKey fluid, long amount, boolean simulate) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             if (current == null || fluid == null || amount <= 0L) {
                 return 0L;
             }
@@ -305,7 +317,7 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
         @Override
         public long fill(FluidKey fluid, long amount, boolean simulate) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             if (current == null || fluid == null || amount <= 0L) {
                 return 0L;
             }
@@ -319,25 +331,25 @@ public class TileEntityProcessingCalculator extends TileEntity implements BlockS
 
         @Override
         public Map<ItemKey, Long> list() {
-            NetworkView current = view();
+            NetworkView current = readyView();
             return current == null ? Collections.<ItemKey, Long>emptyMap() : current.list();
         }
 
         @Override
         public long count(ItemKey key) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             return current == null || key == null ? 0L : current.count(key);
         }
 
         @Override
         public ItemStack insert(ItemStack input, boolean simulate) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             return current == null ? input : current.insert(input, simulate);
         }
 
         @Override
         public ItemStack extract(ItemKey key, int amount, boolean simulate) {
-            NetworkView current = view();
+            NetworkView current = readyView();
             return current == null ? null : current.extract(key, amount, simulate);
         }
     }

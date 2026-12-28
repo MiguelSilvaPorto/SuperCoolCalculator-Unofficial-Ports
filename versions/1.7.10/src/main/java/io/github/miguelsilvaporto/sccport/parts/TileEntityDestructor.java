@@ -262,6 +262,10 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
             setStatus("offline");
             return false;
         }
+        view.keepFresh(this);
+        if (view.isDiscovering() && !view.readMissing()) {
+            return false;
+        }
         if (PartMachineLogic.holdsItems(targetTile)) {
             setStatus("inventory");
             return false;

@@ -7,8 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -16,8 +24,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
@@ -28,6 +38,91 @@ import io.github.miguelsilvaporto.sccport.storage.StorageAccess;
 import io.github.miguelsilvaporto.sccport.tier.StorageTier;
 
 class VaultNetworkTest {
+
+    private static final class TestChest extends TileEntity implements IInventory {
+
+        private final ItemStack[] slots = new ItemStack[27];
+
+        int totalItems() {
+            int total = 0;
+            for (ItemStack stack : slots) {
+                if (stack != null) {
+                    total += stack.stackSize;
+                }
+            }
+            return total;
+        }
+
+        @Override
+        public int getSizeInventory() {
+            return slots.length;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return slots[slot] == null ? null : slots[slot].copy();
+        }
+
+        @Override
+        public ItemStack decrStackSize(int slot, int count) {
+            ItemStack stack = slots[slot];
+            if (stack == null || count <= 0) {
+                return null;
+            }
+            int take = Math.min(count, stack.stackSize);
+            ItemStack out = stack.copy();
+            out.stackSize = take;
+            stack.stackSize -= take;
+            if (stack.stackSize <= 0) {
+                slots[slot] = null;
+            }
+            return out;
+        }
+
+        @Override
+        public ItemStack getStackInSlotOnClosing(int slot) {
+            return getStackInSlot(slot);
+        }
+
+        @Override
+        public void setInventorySlotContents(int slot, ItemStack stack) {
+            slots[slot] = stack == null || stack.stackSize <= 0 ? null : stack.copy();
+        }
+
+        @Override
+        public String getInventoryName() {
+            return "test";
+        }
+
+        @Override
+        public boolean hasCustomInventoryName() {
+            return false;
+        }
+
+        @Override
+        public int getInventoryStackLimit() {
+            return 64;
+        }
+
+        @Override
+        public void markDirty() {}
+
+        @Override
+        public boolean isUseableByPlayer(EntityPlayer player) {
+            return true;
+        }
+
+        @Override
+        public void openInventory() {}
+
+        @Override
+        public void closeInventory() {}
+
+        @Override
+        public boolean isItemValidForSlot(int slot, ItemStack stack) {
+            return true;
+        }
+    }
 
     private Item itemA;
     private Item itemB;
@@ -92,6 +187,50 @@ class VaultNetworkTest {
         assertEquals(20, taken.stackSize);
         assertEquals(44L, vault.countOf(ItemKey.of(stone)));
         assertEquals(44L, vault.stored());
+    }
+
+    @Test
+    void vaultWindowDrainWaitsForTheFirstReadingBeforeMovingAnything() {
+        VaultTestSupport.FakeWorld world = new VaultTestSupport.FakeWorld();
+        TileEntityItemVault vault = world.putVault(0, 1, 0, VaultKind.ITEM, StorageTier.SINGULARITY);
+        vault.setTierHint(StorageTier.SINGULARITY);
+        ItemKey key = ItemKey.of(VaultTestSupport.stack(itemA, 1));
+        vault.itemStore()
+            .insertKey(key, 7L, false);
+        List<TestChest> chests = new ArrayList<TestChest>();
+        Block chestBlock = new Block(Material.rock) {};
+        for (int i = 0; i < 256; i++) {
+            world.putCable(i, 0, 0);
+            world.putBlock(i, 0, 1, new BlockStorageConnector(), new TileEntityStorageConnector(3));
+            world.setMetadata(i, 0, 1, 3);
+            TestChest chest = new TestChest();
+            chests.add(chest);
+            world.putBlock(i, 0, 2, chestBlock, chest);
+        }
+        NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
+        assertEquals(
+            257,
+            view.storages()
+                .size());
+        ConnectorRef ref = null;
+        for (ConnectorRef each : view.storages()) {
+            if (each.targetsSelf()) {
+                ref = each;
+                break;
+            }
+        }
+        assertNotNull(ref, "the vault is its own connector");
+        view.advanceRefresh(0L);
+        assertTrue(view.isDiscovering(), "the first turn only read part of the 256 chests");
+
+        long moved = VaultDrain.drainItems(null, vault, view, ref);
+        assertEquals(0L, moved, "the window may not drain into a half-read network");
+        assertEquals(7L, vault.itemStore().countOf(key));
+        int stored = 0;
+        for (TestChest chest : chests) {
+            stored += chest.totalItems();
+        }
+        assertEquals(0, stored, "no target chest was written while the network was still being read");
     }
 
     @Test

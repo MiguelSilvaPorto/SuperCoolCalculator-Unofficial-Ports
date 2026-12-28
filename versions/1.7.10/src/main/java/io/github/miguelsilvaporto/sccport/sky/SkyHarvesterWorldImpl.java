@@ -161,6 +161,10 @@ public final class SkyHarvesterWorldImpl implements SkyHarvesterWorld {
         if (view == null) {
             return stack;
         }
+        view.keepFresh(this);
+        if (view.isDiscovering() && !view.readMissing()) {
+            return stack.copy();
+        }
         ItemStack remainder = view.insert(stack.copy(), false);
         return remainder == null || remainder.stackSize <= 0 ? null : remainder;
     }

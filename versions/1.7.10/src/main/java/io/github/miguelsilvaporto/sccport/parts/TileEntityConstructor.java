@@ -246,6 +246,10 @@ public class TileEntityConstructor extends TileEntity implements SettingsCardHos
             .isEmpty()) {
             return false;
         }
+        view.keepFresh(this);
+        if (view.isDiscovering() && !view.readMissing()) {
+            return false;
+        }
         for (String entry : ordered) {
             Item item = ItemFilter.itemOfEntry(entry);
             if (item == null) {

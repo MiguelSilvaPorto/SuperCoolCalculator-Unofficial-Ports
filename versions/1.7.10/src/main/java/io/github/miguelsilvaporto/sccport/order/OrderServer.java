@@ -757,6 +757,11 @@ public final class OrderServer {
                     return;
                 }
                 if (hasMachineStep(plan)) {
+                    network.keepFresh(player);
+                    if ((network.isDiscovering() || network.isRefreshing()) && !network.readMissing()) {
+                        PENDING_ORDERS.add(new PendingOrder(player, message, network, epoch));
+                        return;
+                    }
                     if (!FluidOutputStorage
                         .hasEnoughFluidStorage(plan, new NetworkFluidStore(new NetworkFluids(network)))) {
                         sendResult(

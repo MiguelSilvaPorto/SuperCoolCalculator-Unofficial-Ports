@@ -91,6 +91,7 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
     private transient boolean everyTick;
     private transient boolean needsNetwork;
     private transient int activeActions;
+    private final transient Map<Integer, LogicOrders.PlanOutcome> pendingOutcomes = new HashMap<Integer, LogicOrders.PlanOutcome>();
     private transient long tick;
     private transient long lastLiveSent;
     private transient final Set<Integer> pendingEdges = new HashSet<Integer>();
@@ -506,7 +507,14 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         NetworkView view = null;
         if (needsNetwork) {
             view = networkView();
+            if (view != null) {
+                view.keepFresh(this);
+                if (view.isDiscovering() && !view.readMissing()) {
+                    return;
+                }
+            }
         }
+        applyPendingOutcomes(view, now);
         if (owner != null && (radioScope == null || !owner.equals(radioScopeOwner))) {
             radioScope = LogicRadio.scope(owner);
             radioScopeOwner = owner;
@@ -1629,6 +1637,21 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
         if (node == null || !"order".equals(node.type)) {
             return;
         }
+        NetworkView view = networkView();
+        if (view != null) {
+            view.keepFresh(this);
+            boolean missing = outcome != null && outcome.error() != null
+                && outcome.error()
+                    .startsWith("missing\u0001");
+            if (view.isDiscovering() && !view.readMissing()) {
+                pendingOutcomes.put(Integer.valueOf(nodeId), outcome);
+                return;
+            }
+            if (missing && view.isRefreshing() && !view.readMissing()) {
+                pendingOutcomes.put(Integer.valueOf(nodeId), outcome);
+                return;
+            }
+        }
         long[] memory = memory(nodeId, 5);
         if (memory[2] <= now) {
             return;
@@ -1643,7 +1666,9 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
             refused(node, memory, now, "norecipe");
             return;
         }
-        NetworkView view = networkView();
+        if (view == null) {
+            view = networkView();
+        }
         NetworkView.Site terminal = LogicOrders.terminalSite(worldObj, view);
         if (terminal == null) {
             errors.put(Integer.valueOf(nodeId), "noterminal");
@@ -1731,6 +1756,25 @@ public class TileEntityLogicCalculator extends TileEntity implements BlockSettin
             .replace('\u0001', ' ')
             .replace('\u0002', ' ');
         return text.length() > 120 ? text.substring(0, 120) : text;
+    }
+
+    private void applyPendingOutcomes(NetworkView view, long now) {
+        if (pendingOutcomes.isEmpty() || view == null) {
+            return;
+        }
+        if (view.isDiscovering() || view.isRefreshing()) {
+            view.keepFresh(this);
+            if (!view.readMissing()) {
+                return;
+            }
+        }
+        List<Integer> ids = new ArrayList<Integer>(pendingOutcomes.keySet());
+        for (Integer id : ids) {
+            LogicOrders.PlanOutcome outcome = pendingOutcomes.remove(id);
+            if (outcome != null) {
+                applyPlanOutcome(id.intValue(), outcome, now);
+            }
+        }
     }
 
     private boolean gapFilled(NetworkView view, String error) {

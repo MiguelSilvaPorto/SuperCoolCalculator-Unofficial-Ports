@@ -1818,6 +1818,34 @@ public final class NetworkView implements ItemStore {
         return extract(ItemKey.of(prototype), amount, simulate);
     }
 
+    /**
+     * Takes up to {@code amount}. A short take while a refresh is still running finishes the
+     * missing part when it fits in one turn and tries the rest once more.
+     */
+    public ItemStack extractFresh(ItemKey key, int amount, boolean simulate) {
+        if (key == null || amount <= 0) {
+            return null;
+        }
+        ItemStack taken = extract(key, amount, simulate);
+        int got = taken == null ? 0 : taken.stackSize;
+        if (got >= amount || !isRefreshing()) {
+            return taken;
+        }
+        if (!readMissing()) {
+            return taken;
+        }
+        if (got <= 0) {
+            return extract(key, amount, simulate);
+        }
+        ItemStack more = extract(key, amount - got, simulate);
+        if (more == null || more.stackSize <= 0) {
+            return taken;
+        }
+        ItemStack combined = taken.copy();
+        combined.stackSize = got + more.stackSize;
+        return combined;
+    }
+
     // ---------------------------------------------------------------------------------------
     // Shared stock snapshot
     // ---------------------------------------------------------------------------------------

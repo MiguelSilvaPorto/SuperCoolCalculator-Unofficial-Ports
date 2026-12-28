@@ -157,6 +157,10 @@ public final class LogicOrders {
         if (preparer == null || !preparer.isReady()) {
             return false;
         }
+        view.keepFresh(owner == null ? view : owner);
+        if (view.isDiscovering() && !view.readMissing()) {
+            return false;
+        }
         final Map<ItemKey, Long> liveStock;
         final FluidStore liveFluids;
         final NetworkMachines.Info machines;

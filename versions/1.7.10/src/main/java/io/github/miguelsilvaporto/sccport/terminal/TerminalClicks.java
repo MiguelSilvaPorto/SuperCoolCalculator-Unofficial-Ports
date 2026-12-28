@@ -188,29 +188,10 @@ public final class TerminalClicks {
      * when it fits in one turn and tries the rest once more.
      */
     private static ItemStack extractFresh(ItemStore storage, ItemKey target, int amount, boolean simulate) {
-        ItemStack taken = storage.extract(target, amount, simulate);
-        int got = taken == null ? 0 : taken.stackSize;
-        if (got >= amount || !(storage instanceof NetworkView)) {
-            return taken;
+        if (storage instanceof NetworkView) {
+            return ((NetworkView) storage).extractFresh(target, amount, simulate);
         }
-        NetworkView view = (NetworkView) storage;
-        if (!view.isRefreshing()) {
-            return taken;
-        }
-        boolean fresh = view.readMissing();
-        if (!fresh) {
-            return taken;
-        }
-        if (got <= 0) {
-            return storage.extract(target, amount, simulate);
-        }
-        ItemStack more = storage.extract(target, amount - got, simulate);
-        if (more == null || more.stackSize <= 0) {
-            return taken;
-        }
-        ItemStack combined = taken.copy();
-        combined.stackSize = got + more.stackSize;
-        return combined;
+        return storage.extract(target, amount, simulate);
     }
 
     private static boolean moveStorageToPlayer(ItemStore storage, IInventory playerMain, ItemKey target) {

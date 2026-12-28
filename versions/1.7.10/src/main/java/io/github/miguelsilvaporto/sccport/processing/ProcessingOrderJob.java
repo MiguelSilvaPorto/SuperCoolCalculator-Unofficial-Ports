@@ -35,6 +35,7 @@ import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
 /** One persistent asynchronous order: table steps plus taught-machine steps. */
 public final class ProcessingOrderJob {
@@ -622,6 +623,9 @@ public final class ProcessingOrderJob {
         if (storage == null) {
             return false;
         }
+        if (!prepareNetwork(storage, this)) {
+            return false;
+        }
         Map<ItemKey, Long> available;
         try {
             available = storage.list();
@@ -1055,6 +1059,9 @@ public final class ProcessingOrderJob {
     /** One server tick. Never blocks; waiting for a machine or for storage space just returns. */
     public void tick(ProcessingOrderHost host) {
         if (host == null) {
+            return;
+        }
+        if (!prepareNetwork(host.storage(), this)) {
             return;
         }
         if (state == State.RETURNING) {
@@ -2143,9 +2150,21 @@ public final class ProcessingOrderJob {
         return true;
     }
 
+    private static boolean prepareNetwork(ItemStore storage, Object owner) {
+        if (!(storage instanceof NetworkView)) {
+            return true;
+        }
+        NetworkView view = (NetworkView) storage;
+        view.keepFresh(owner);
+        return !view.isDiscovering() || view.readMissing();
+    }
+
     private boolean ensureFromNetwork(ItemStore storage, ItemKey key, long atLeast, long now) {
         if (key == null || atLeast <= 0L) {
             return true;
+        }
+        if (storage instanceof NetworkView && !prepareNetwork(storage, this)) {
+            return false;
         }
         long have = stock.count(key);
         if (have >= atLeast) {

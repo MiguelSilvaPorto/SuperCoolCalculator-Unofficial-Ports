@@ -268,6 +268,10 @@ public final class QuarryWorldImpl implements QuarryWorld {
         if (view == null) {
             return stack;
         }
+        view.keepFresh(this);
+        if (view.isDiscovering() && !view.readMissing()) {
+            return stack.copy();
+        }
         ItemStack remainder = view.insert(stack.copy(), false);
         return remainder == null || remainder.stackSize <= 0 ? null : remainder;
     }
@@ -309,6 +313,10 @@ public final class QuarryWorldImpl implements QuarryWorld {
         }
         NetworkView view = NetworkCache.view(world, coreX, coreY, coreZ);
         if (view == null) {
+            return null;
+        }
+        view.keepFresh(this);
+        if (view.isDiscovering() && !view.readMissing()) {
             return null;
         }
         ItemStack extracted = view.extract(prototype, amount, false);

@@ -197,6 +197,10 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
                     full = true;
                     break;
                 }
+                view.keepFresh(this);
+                if (view.isDiscovering() && !view.readMissing()) {
+                    break;
+                }
                 ItemKey key = ItemKey.of(stack);
                 if (refused != null && refused.contains(key)) {
                     continue;

@@ -41,6 +41,7 @@ import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import sun.misc.Unsafe;
 
@@ -561,6 +562,54 @@ class LogicTileTest {
         assertEquals(5, tile.valueOf(1));
         assertEquals(0, count(chest, LogicTestSupport.RUBY));
         assertEquals(15, count(target, LogicTestSupport.RUBY));
+    }
+
+    @Test
+    void halfDiscoveredStockDoesNotTriggerSurplusUntilTheReadingFinishes() {
+        NetworkCache.clear();
+        LogicTestWorld big = LogicTestWorld.create();
+        TileEntityLogicCalculator calculator = new TileEntityLogicCalculator();
+        big.putTile(0, 64, 0, LogicBlocks.block(), ForgeDirection.NORTH.ordinal(), calculator);
+        int chests = 256;
+        for (int i = 0; i < chests; i++) {
+            int x = i + 1;
+            big.putTile(x, 64, 0, new BlockCable(), BlockCable.META_CABLE, new TileEntityCable(true));
+            int north = ForgeDirection.NORTH.ordinal();
+            big.putTile(x, 64, -1, new BlockStorageConnector(), north, new TileEntityStorageConnector(north));
+            TileEntityChest chest = new TileEntityChest();
+            big.putTile(x, 64, -2, LogicTestSupport.CHEST_BLOCK, 0, chest);
+            chest.setInventorySlotContents(0, new ItemStack(LogicTestSupport.RUBY, 10));
+        }
+        LogicPlan plan = plan();
+        LogicPlan.Node surplus = add(plan, 1, "surplus");
+        surplus.params.put("item", "logic_test:ruby");
+        surplus.params.put("keep", "0");
+        surplus.params.put("rate", "9999");
+        surplus.params.put("destroy", "1");
+        surplus.params.put("on", "1");
+        assertNull(calculator.applyFromEditor(actor, plan.encode()));
+
+        NetworkView view = NetworkCache.view(big, 0, 64, 0);
+        view.advanceRefresh(0L);
+        assertTrue(view.isDiscovering(), "the first turn only read a share of the chests");
+        calculator.evaluateForTests(0L, true);
+        int present = 0;
+        for (int i = 1; i <= chests; i++) {
+            present += count((TileEntityChest) big.getTileEntity(i, 64, -2), LogicTestSupport.RUBY);
+        }
+        assertEquals(chests * 10, present, "no surplus may be removed from a half-read network");
+
+        for (int tick = 1; tick <= 40 && present > 0; tick++) {
+            big.time = tick;
+            view.advanceRefresh(tick);
+            calculator.evaluateForTests(tick, true);
+            present = 0;
+            for (int i = 1; i <= chests; i++) {
+                present += count((TileEntityChest) big.getTileEntity(i, 64, -2), LogicTestSupport.RUBY);
+            }
+        }
+        assertEquals(0, present, "once the reading is done the whole surplus is removed");
+        assertFalse(view.isDiscovering(), "the reading ended in bounded turns");
     }
 
     @Test

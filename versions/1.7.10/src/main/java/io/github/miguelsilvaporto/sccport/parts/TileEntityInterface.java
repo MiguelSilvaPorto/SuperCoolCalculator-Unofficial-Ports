@@ -196,6 +196,13 @@ public class TileEntityInterface extends TileEntity
         if (worldObj == null || worldObj.isRemote) {
             return;
         }
+        NetworkView view = networkView();
+        if (view != null) {
+            view.keepFresh(this);
+            if (view.isDiscovering() && !view.readMissing()) {
+                return;
+            }
+        }
         if (cooldown > 0) {
             cooldown--;
             return;
@@ -203,7 +210,6 @@ public class TileEntityInterface extends TileEntity
         cooldown = EVERY;
         try {
             flushReturns();
-            NetworkView view = networkView();
             if (view != null && !view.storages()
                 .isEmpty()) {
                 InterfaceStepResult result = InterfaceNetwork.step(engine, view);
@@ -223,7 +229,15 @@ public class TileEntityInterface extends TileEntity
         NetworkView view = networkView();
         boolean online = view != null && !view.storages()
             .isEmpty();
-        if (!online && ++returnWait < RETURN_WAIT_PASSES) {
+        if (online) {
+            view.keepFresh(this);
+            if (view.isDiscovering() && !view.readMissing()) {
+                if (++returnWait < RETURN_WAIT_PASSES) {
+                    return;
+                }
+                online = false;
+            }
+        } else if (++returnWait < RETURN_WAIT_PASSES) {
             return;
         }
         returnWait = 0;
@@ -262,6 +276,10 @@ public class TileEntityInterface extends TileEntity
         NetworkView view = networkView();
         if (view == null || view.storages()
             .isEmpty()) {
+            return stack.copy();
+        }
+        view.keepFresh(this);
+        if (view.isDiscovering() && !view.readMissing()) {
             return stack.copy();
         }
         return InterfaceNetwork.insert(engine, view, stack.copy(), simulate);
@@ -601,6 +619,12 @@ public class TileEntityInterface extends TileEntity
             return;
         }
         NetworkView view = networkView();
+        if (view != null) {
+            view.keepFresh(this);
+            if (view.isDiscovering() && !view.readMissing()) {
+                view = null;
+            }
+        }
         List<ItemStack> leftovers = InterfaceNetwork.emptyInto(engine, view);
         for (ItemStack stack : leftovers) {
             dropStack(stack);
