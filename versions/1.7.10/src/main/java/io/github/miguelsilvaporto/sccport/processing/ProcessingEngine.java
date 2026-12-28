@@ -662,14 +662,45 @@ public final class ProcessingEngine {
                 activeSettings = matching.settings == null ? settings : matching.settings;
                 activePowered = matching.redstonePowered;
             } else if (safeAvailable(machine)) {
-                // The machine/chunk is temporarily not offered (unloaded): do not touch it and
-                // do not give up the order; it resumes when the block exists again.
-                status = Status.WAITING_MACHINE;
-                message = "Waiting for the machine to load";
+                if (missingOfferMeansUnloaded(machine)) {
+                    // The machine/chunk is temporarily not offered (unloaded): do not touch it and
+                    // do not give up the order; it resumes when the block exists again.
+                    status = Status.WAITING_MACHINE;
+                    message = "Waiting for the machine to load";
+                    return;
+                }
+                // Every chunk is loaded but the front block is no longer offered: the block the
+                // calculator faced is gone. Reconcile what we left by coordinates and stop.
+                stopBoundGone();
                 return;
             }
         }
         tickBound(offers);
+    }
+
+    private boolean missingOfferMeansUnloaded(MachineTarget target) {
+        StructuredTarget structured = structuredOf(target);
+        if (structured != null) {
+            return !structured.fullyLoaded();
+        }
+        return true;
+    }
+
+    private void stopBoundGone() {
+        if (safeSalvageAfterGone(machine)) {
+            salvage(machine);
+        } else if (structuredOf(machine) != null) {
+            reconcileStructuredLedger(structuredOf(machine));
+            takeAllStructuredLedger(structuredOf(machine));
+        }
+        releaseMachine();
+        if (phase != Phase.STOPPING) {
+            beginStop(
+                Status.FAILED_MACHINE_GONE,
+                Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
+                null);
+        }
+        tickStopping();
     }
 
     private void tickBound(List<Offer> offers) {

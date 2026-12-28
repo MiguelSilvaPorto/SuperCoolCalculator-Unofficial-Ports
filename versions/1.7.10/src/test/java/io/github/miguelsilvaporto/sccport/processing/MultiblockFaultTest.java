@@ -514,6 +514,27 @@ class MultiblockFaultTest {
     }
 
     @Test
+    void removingTheFacedBusStillLetsCancelReturnTheOtherParts() {
+        Plant plant = new Plant();
+        stock(1);
+        ProcessingEngine engine = engine();
+        assertTrue(engine.start(recipe(), 1));
+        // The calculator faces the second bus, which holds nothing; the items are in the
+        // first bus and the input hatch.
+        TestMultiTarget byBus = TestMultiTarget
+            .wrapPart((FakePartTile) plant.inputs.get(1).tile, "by-bus", TYPE, plant.controller.map);
+        engine.tick(Collections.<MachineTarget>singletonList(byBus));
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status(), engine.message());
+        assertEquals(1, countIn(plant.inputs.get(0), ingot));
+        assertTrue(engine.cancel());
+        plant.world.remove(plant.inputX[1], 64, 0);
+        for (int i = 0; i < 5; i++) {
+            engine.tick(Collections.<MachineTarget>emptyList());
+        }
+        assertAllReturned(plant, engine, 1);
+    }
+
+    @Test
     void whatABusDoesNotGiveBackIsNotReturnedASecondTime() {
         Plant plant = new Plant();
         stock(1);
