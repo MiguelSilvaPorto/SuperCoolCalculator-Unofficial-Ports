@@ -1160,4 +1160,44 @@ class ProcessingEngineTest {
         assertEquals(4L, store.total());
         assertTrue(after.tools.isEmpty() && after.inputs.isEmpty() && after.outputs.isEmpty());
     }
+
+    /** A network may say there is room and then have none, for example when its last chest was just broken. */
+    @Test
+    void whatPullTookButCouldNotStoreIsKeptThroughResetSaveAndTheNextTask() {
+        Item out = item("kept_out");
+        Item iron = item("kept_iron");
+        Item plate = item("kept_plate");
+        final boolean[] broken = { true };
+        TestStore store = new TestStore() {
+
+            @Override
+            public ItemStack insert(ItemStack input, boolean simulate) {
+                return broken[0] && !simulate ? input : super.insert(input, simulate);
+            }
+        };
+        store.put(iron, 1);
+        FakeMachine machine = new FakeMachine("m", "test:machine");
+        machine.putOutput(stack(out, 5));
+        ProcessingEngine engine = new ProcessingEngine(store);
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(
+            Long.valueOf(5L),
+            engine.pendingItems()
+                .get(key(out)));
+        engine.reset();
+        ProcessingEngine loaded = new ProcessingEngine(store);
+        loaded.readFromNBT(engine.writeToNBT());
+        TaughtRecipe recipe = recipe(
+            "kept",
+            "test:machine",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1));
+        machine.attach(recipe, 1);
+        assertTrue(loaded.start(recipe, 1));
+        broken[0] = false;
+        runToEnd(loaded, machine);
+        assertEquals(5L, store.count(key(out)));
+        assertEquals(1L, store.count(key(plate)));
+        assertEquals(6L, store.total());
+    }
 }
