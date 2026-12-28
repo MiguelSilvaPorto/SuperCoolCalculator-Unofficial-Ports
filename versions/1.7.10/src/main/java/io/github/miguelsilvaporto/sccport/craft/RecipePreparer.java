@@ -676,6 +676,7 @@ public final class RecipePreparer implements RecipeSource {
             failState(cause, built.getReport());
             return;
         }
+        CraftingRecipeCache.recipesChanged();
         cache = built;
         report = built.getReport();
         statusMessage = "ready";

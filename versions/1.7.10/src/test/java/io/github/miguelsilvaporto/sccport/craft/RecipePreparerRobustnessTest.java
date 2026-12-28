@@ -31,6 +31,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingGridLogic;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingRecipeCache;
 
 class RecipePreparerRobustnessTest {
 
@@ -148,6 +150,43 @@ class RecipePreparerRobustnessTest {
                 }
                 return null;
             });
+    }
+
+    @Test
+    void cacheSeesAMiddleRecipeReplacedWhileThePreparerCaptures() throws Exception {
+        RecipeCacheTestSupport.Names names = new RecipeCacheTestSupport.Names();
+        Item baseFirst = names.item("test:base_first");
+        Item baseMid = names.item("test:base_mid");
+        Item baseLast = names.item("test:base_last");
+        Item outFirst = names.item("test:out_first");
+        Item outOld = names.item("test:out_old");
+        Item outNew = names.item("test:out_new");
+        Item outLast = names.item("test:out_last");
+        final TestRecipeInput input = new TestRecipeInput();
+        input.recipes.add(new ShapedRecipes(1, 1, new ItemStack[] { stack(baseFirst, 1) }, stack(outFirst, 1)));
+        input.recipes.add(new ShapedRecipes(1, 1, new ItemStack[] { stack(baseMid, 1) }, stack(outOld, 1)));
+        input.recipes.add(new ShapedRecipes(1, 1, new ItemStack[] { stack(baseLast, 1) }, stack(outLast, 1)));
+        CraftingRecipeCache cache = new CraftingRecipeCache(new CraftingRecipeCache.RecipeTable() {
+
+            @Override
+            public List<IRecipe> recipes() {
+                return input.recipes;
+            }
+        });
+        cache.prepare();
+        RecipePreparer preparer = new RecipePreparer(input, new File(tempDir, "settle-cache.cache"), names, null, 2, 10);
+        preparer.start();
+        // The list object, its size and its last recipe stay the same; only a middle recipe changes.
+        input.recipes.set(1, new ShapedRecipes(1, 1, new ItemStack[] { stack(baseMid, 1) }, stack(outNew, 1)));
+        TestRecipeInput.runToDone(preparer, 5000);
+        assertTrue(preparer.isReady(), String.valueOf(preparer.getNotReadyReason()));
+        ItemStack[] grid = new ItemStack[9];
+        grid[0] = stack(baseMid, 1);
+        CraftingGridLogic.RecipeMatch match = cache.lookup(null, grid);
+        assertNotNull(match);
+        ItemStack result = match.result(grid);
+        assertNotNull(result);
+        assertEquals(outNew, result.getItem(), "the recipe cache kept the recipe from before capture");
     }
 
     @Test
