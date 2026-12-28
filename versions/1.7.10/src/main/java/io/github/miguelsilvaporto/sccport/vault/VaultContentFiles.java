@@ -8,12 +8,14 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.zip.Deflater;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -81,6 +83,15 @@ final class VaultContentFiles {
             this.owner = owner;
             this.id = id;
             this.version = version;
+        }
+    }
+
+    /** Large contents have to be written quickly; the files get a little larger for it. */
+    private static final class FastGzip extends GZIPOutputStream {
+
+        FastGzip(OutputStream out) throws IOException {
+            super(out, 1 << 14);
+            def.setLevel(Deflater.BEST_SPEED);
         }
     }
 
@@ -219,7 +230,7 @@ final class VaultContentFiles {
             out.writeUTF(owner);
             out.writeUTF(id);
             out.writeLong(version);
-            GZIPOutputStream packed = new GZIPOutputStream(out, 1 << 14);
+            GZIPOutputStream packed = new FastGzip(out);
             DataOutputStream body = new DataOutputStream(new BufferedOutputStream(packed, 1 << 16));
             CompressedStreamTools.write(root, body);
             body.flush();

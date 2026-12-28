@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
@@ -41,7 +42,7 @@ class VaultFileSafetyTest {
 
     @AfterEach
     void stop() {
-        game.crash();
+        game.close();
     }
 
     private static ItemKey key(int kind) {
@@ -287,6 +288,33 @@ class VaultFileSafetyTest {
             2L * KINDS,
             game.place(0, 5, 64, 1, item)
                 .stored());
+    }
+
+    @Test
+    void savingWaitsForASlowDiskHoweverLongItTakes() {
+        VaultItemStore store = new VaultItemStore(-1L, null);
+        store.insertKey(key(1), 5L, false);
+        File slow = new File(game.folder(), "slow") {
+
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public boolean isDirectory() {
+                try {
+                    Thread.sleep(11_000L);
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                return super.isDirectory();
+            }
+        };
+        assertTrue(slow.mkdirs());
+        VaultContentWriter.submit(slow, "id", 3L, "0,0,0,0,", store.snapshot(), false);
+        VaultContentWriter.await();
+        assertTrue(
+            VaultContentFiles.file(slow, "id", 3L)
+                .isFile(),
+            "the chunk would have been saved without the file");
     }
 
     /** Contents too large for the chunk that cannot be written either: they stay in memory until it works. */

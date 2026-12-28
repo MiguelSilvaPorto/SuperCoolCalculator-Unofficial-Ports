@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.vault;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -79,9 +80,24 @@ final class VaultSavedGame {
         if (world == null) {
             world = VaultBlockWorld.create(root, dimension);
             worlds.put(dimension, world);
-            loaders.put(dimension, new Loader(dimension == 0 ? root : new File(root, "DIM" + dimension)));
+            File folder = dimension == 0 ? root : new File(root, "DIM" + dimension);
+            prepareRegion(new File(folder, "region/r.0.0.mca"));
+            loaders.put(dimension, new Loader(folder));
         }
         return world;
+    }
+
+    /** An empty region file as the game makes it, but in one write instead of two thousand. */
+    private static void prepareRegion(File file) {
+        if (!file.exists()) {
+            file.getParentFile()
+                .mkdirs();
+            try {
+                Files.write(file.toPath(), new byte[8192]);
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
     }
 
     Loader loader(int dimension) {
@@ -183,9 +199,14 @@ final class VaultSavedGame {
     void crash() {
         worlds.clear();
         loaders.clear();
-        RegionFileCache.clearRegionFileReferences();
         VaultContentWriter.forget();
         VaultContentClaims.clear();
+    }
+
+    /** Gives the region files free; the game keeps them open, and opening them takes longer than all the rest. */
+    void close() {
+        crash();
+        RegionFileCache.clearRegionFileReferences();
     }
 
     File folder() {

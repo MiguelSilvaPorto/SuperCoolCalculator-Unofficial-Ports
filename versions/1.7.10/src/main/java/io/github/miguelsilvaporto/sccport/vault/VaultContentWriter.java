@@ -25,7 +25,6 @@ final class VaultContentWriter {
     private static final long AGAIN_MILLIS = 5_000L;
     private static final long AGAIN_MOST_MILLIS = 300_000L;
     private static final long TELL_MILLIS = 600_000L;
-    private static final long WAIT_MILLIS = 10_000L;
 
     private static final class Job {
 
@@ -169,20 +168,19 @@ final class VaultContentWriter {
         return failures;
     }
 
-    /** Waits for the versions that are just being written; nothing to do in nearly all calls. */
+    /**
+     * Waits for the versions that are just being written; nothing to do in nearly all calls. There is no time limit:
+     * going on would save a chunk or a player that names a file which is not there. The thread always comes to an end,
+     * since every version is tried only a few times.
+     */
     static void await() {
         if (!waiting) {
             return;
         }
-        long end = System.currentTimeMillis() + WAIT_MILLIS;
         synchronized (JOBS) {
             while (thread != null) {
-                long left = end - System.currentTimeMillis();
-                if (left <= 0L) {
-                    return;
-                }
                 try {
-                    JOBS.wait(left);
+                    JOBS.wait();
                 } catch (InterruptedException e) {
                     Thread.currentThread()
                         .interrupt();
