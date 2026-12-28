@@ -385,6 +385,78 @@ class MultiblockEngineTest {
     }
 
     @Test
+    void toolInAnotherBusIsBorrowedWithoutADuplicateOrStall() {
+        for (boolean copyInStorage : new boolean[] { false, true }) {
+            Fixture f = new Fixture();
+            FakeBus bus1 = new FakeBus(2);
+            FakeBus bus2 = new FakeBus(2);
+            f.input(bus1)
+                .input(bus2)
+                .output(new FakeBus(2));
+            Item ingot = item("other_tool_ingot");
+            Item plate = item("other_tool_plate");
+            Item tool = item("Shape_Other_Bus");
+            bus2.setInventorySlotContents(0, stack(tool, 1));
+            bus2.blockedKey = key(ingot);
+            TaughtRecipe recipe = toolRecipe("other-bus-" + copyInStorage, plate, ingot, tool);
+            ProcessingTestSupport.TestStore store = new ProcessingTestSupport.TestStore();
+            store.put(ingot, 1);
+            if (copyInStorage) {
+                store.put(tool, 1);
+            }
+            TestMultiTarget target = f.wrap("other-bus-tool-" + copyInStorage);
+            ProcessingEngine engine = new ProcessingEngine(store);
+            assertTrue(engine.start(recipe, 1));
+            engine.tick(Collections.singletonList(target));
+            assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status(), engine.message());
+            assertEquals(1, countIn(bus1, key(ingot)));
+            assertEquals(1, countIn(bus2, key(tool)));
+            assertEquals(copyInStorage ? 1L : 0L, store.count(key(tool)), "no second tool copy is taken");
+
+            bus1.setInventorySlotContents(0, null);
+            f.output()
+                .setInventorySlotContents(0, stack(plate, 1));
+            engine.tick(Collections.singletonList(target));
+            assertEquals(ProcessingEngine.Status.DONE, engine.status(), engine.message());
+            assertEquals(1L, store.count(key(plate)));
+            assertEquals(1, countIn(bus2, key(tool)));
+            assertEquals(copyInStorage ? 1L : 0L, store.count(key(tool)));
+        }
+    }
+
+    @Test
+    void toolInAnotherBusIsRefusedCleanlyWithInputSeparation() {
+        Fixture f = new Fixture();
+        FakeBus bus1 = new FakeBus(2);
+        FakeBus bus2 = new FakeBus(2);
+        f.input(bus1)
+            .input(bus2)
+            .output(new FakeBus(2));
+        f.tile.meta.inputSeparation = true;
+        Item ingot = item("separated_tool_ingot");
+        Item plate = item("separated_tool_plate");
+        Item tool = item("Shape_Separated_Bus");
+        bus2.setInventorySlotContents(0, stack(tool, 1));
+        bus2.blockedKey = key(ingot);
+        TaughtRecipe recipe = toolRecipe("separated-tool", plate, ingot, tool);
+        ProcessingTestSupport.TestStore store = new ProcessingTestSupport.TestStore();
+        store.put(ingot, 1);
+        store.put(tool, 1);
+        TestMultiTarget target = f.wrap("separated-tool-target");
+        String refusal = target.refusal(recipe);
+        assertNotNull(refusal);
+        assertTrue(refusal.contains("tool_other_bus"), refusal);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        engine.tick(Collections.singletonList(target));
+        assertEquals(ProcessingEngine.Status.FAILED_IMPOSSIBLE, engine.status(), engine.message());
+        assertEquals(1L, store.count(key(ingot)));
+        assertEquals(1L, store.count(key(tool)));
+        assertEquals(0, countNonZero(bus1));
+        assertEquals(1, countIn(bus2, key(tool)));
+    }
+
+    @Test
     void placementFailureRollsBackEveryExtractedItemAndFluid() {
         Standard s = standard();
         Item a = item("rollback_a");

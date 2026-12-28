@@ -218,6 +218,7 @@ scc_processing.refusal.output_bus_full=GregTech multiblock output bus is full
 scc_processing.refusal.output_hatch_full=GregTech multiblock output hatch is full
 scc_processing.refusal.no_steam_hatch=The steam multiblock has no steam hatch
 scc_processing.refusal.other_circuit=Input bus %s has the circuit %s selected, which would mix with this recipe. Clear it or turn on input separation
+scc_processing.refusal.tool_other_bus=The tool %s is in input bus %s, which input separation does not combine; move it to the recipe's bus
 scc_processing.msg.cannot_clear=The machine does not give back our %s
 scc_processing.refusal.chunk_unloaded=The multiblock's chunk is not loaded
 scc_processing.refusal.not_multiblock_tile=This block is not part of a GregTech multiblock

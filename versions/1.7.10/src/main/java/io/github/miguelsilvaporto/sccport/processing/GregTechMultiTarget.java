@@ -690,6 +690,10 @@ public class GregTechMultiTarget implements StructuredTarget {
             if (circuit != null) {
                 return circuit;
             }
+            String separated = separatedToolElsewhere(recipe, ghostCircuit, bus);
+            if (separated != null) {
+                return separated;
+            }
         }
         List<RecipeFluid> fluidInputs = recipe.fluidIngredients();
         if (!fluidInputs.isEmpty()) {
@@ -928,6 +932,20 @@ public class GregTechMultiTarget implements StructuredTarget {
 
     /** Tools, real circuit and special item this bus still lacks, one of each. */
     private List<ItemKey> missingTools(TaughtRecipe recipe, Object bus, boolean ghostCircuit) {
+        Set<ItemKey> wanted = wantedTools(recipe, ghostCircuit);
+        boolean pooled = !inputSeparationEnabled();
+        List<ItemKey> missing = new ArrayList<ItemKey>();
+        for (ItemKey tool : wanted) {
+            // GregTech reads a programmed circuit in the controller slot for every bus.
+            boolean inController = tool.equals(recipe.circuit()) && tool.equals(controllerItem());
+            if (countInBus(bus, tool) <= 0 && !inController && !(pooled && countInBuses(tool) > 0)) {
+                missing.add(tool);
+            }
+        }
+        return missing;
+    }
+
+    private Set<ItemKey> wantedTools(TaughtRecipe recipe, boolean ghostCircuit) {
         Set<ItemKey> wanted = new LinkedHashSet<ItemKey>(recipe.toolKeys());
         if (recipe.circuit() != null && !ghostCircuit) {
             wanted.add(recipe.circuit());
@@ -935,15 +953,46 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (recipe.specialItem() != null && !hasSpecialSlot()) {
             wanted.add(recipe.specialItem());
         }
-        List<ItemKey> missing = new ArrayList<ItemKey>();
-        for (ItemKey tool : wanted) {
-            // GregTech reads a programmed circuit in the controller slot for every bus.
-            boolean inController = tool.equals(recipe.circuit()) && tool.equals(controllerItem());
-            if (countInBus(bus, tool) <= 0 && !inController) {
-                missing.add(tool);
+        return wanted;
+    }
+
+    private boolean inputSeparationEnabled() {
+        Object separated = GregTechRecipes.invoke(controllerMeta, "isInputSeparationEnabled");
+        return Boolean.TRUE.equals(separated);
+    }
+
+    private int countInBuses(ItemKey key) {
+        int count = 0;
+        for (MultiblockStructure.Part part : usableInputBusParts()) {
+            count += countInBus(part.meta, key);
+        }
+        return count;
+    }
+
+    /** With input separation another bus's tool is not visible; say so instead of duplicating it. */
+    private String separatedToolElsewhere(TaughtRecipe recipe, boolean ghostCircuit,
+        MultiblockStructure.Part chosen) {
+        if (!inputSeparationEnabled() || chosen == null) {
+            return null;
+        }
+        for (ItemKey tool : wantedTools(recipe, ghostCircuit)) {
+            if (tool.equals(recipe.circuit()) && tool.equals(controllerItem())) {
+                continue;
+            }
+            if (countInBus(chosen.meta, tool) > 0) {
+                continue;
+            }
+            for (MultiblockStructure.Part part : usableInputBusParts()) {
+                if (part == chosen) {
+                    continue;
+                }
+                if (countInBus(part.meta, tool) > 0) {
+                    return Localized
+                        .key("scc_processing.refusal.tool_other_bus", describeItem(tool), Integer.valueOf(part.number));
+                }
             }
         }
-        return missing;
+        return null;
     }
 
     private static Map<ItemKey, Integer> consumedItems(TaughtRecipe recipe) {
@@ -995,8 +1044,7 @@ public class GregTechMultiTarget implements StructuredTarget {
      * belongs to this recipe too and could turn the items into something else.
      */
     private String foreignCircuit(TaughtRecipe recipe, MultiblockStructure.Part chosen) {
-        Object separated = GregTechRecipes.invoke(controllerMeta, "isInputSeparationEnabled");
-        if (Boolean.TRUE.equals(separated)) {
+        if (inputSeparationEnabled()) {
             return null;
         }
         for (MultiblockStructure.Part part : usableInputBusParts()) {
