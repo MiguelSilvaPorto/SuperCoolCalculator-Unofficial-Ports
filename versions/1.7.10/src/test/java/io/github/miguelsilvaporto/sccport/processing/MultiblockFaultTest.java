@@ -35,6 +35,7 @@ import gregtech.test.FakeMultiTile.FakeRecipeMap;
 import gregtech.test.FakeMultiTile.FakeSteamMeta;
 import gregtech.test.TestMultiTarget;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
  * Faults in the middle of the work of a multiblock. The fakes behave as GregTech does: a broken
@@ -343,6 +344,49 @@ class MultiblockFaultTest {
             engine.tick(plant.offered());
         }
         assertAllReturned(plant, engine, 2);
+    }
+
+    @Test
+    void ghostCircuitIsRestoredOnTheReloadedBusNotTheOldOne() {
+        Plant plant = new Plant();
+        Item circuit = item("programmed_circuit");
+        FakeBus bus = plant.inputs.get(0);
+        bus.setInventorySlotContents(bus.getCircuitSlot(), stack(circuit, 0, 7));
+        TaughtRecipe ghost = new TaughtRecipe(
+            "fault-ghost",
+            TYPE,
+            key(plate),
+            1,
+            Arrays.asList(new RecipeIngredient(key(ingot), 1, false), RecipeIngredient.tool(key(tool))),
+            Collections.singletonList(new RecipeFluid(fkey(water), 500)),
+            null,
+            Collections.singletonList(new RecipeFluid(fkey(steam), 500)),
+            false,
+            key(circuit, 2),
+            null,
+            -1,
+            -1);
+        stock(1);
+        ProcessingEngine engine = engine();
+        assertTrue(engine.start(ghost, 1));
+        engine.tick(plant.offered());
+        assertEquals(ProcessingEngine.Status.WAITING_OUTPUT, engine.status(), engine.message());
+        assertEquals(
+            key(circuit, 2),
+            ItemKey.of(bus.getStackInSlot(bus.getCircuitSlot())));
+        FakeBus old = bus;
+        FakeBus fresh = plant.copy(old);
+        plant.inputs.set(0, fresh);
+        fresh.tile = plant.part(plant.inputX[0], fresh);
+        assertTrue(engine.cancel());
+        for (int i = 0; i < 5; i++) {
+            engine.tick(plant.offered());
+        }
+        assertTrue(engine.isFinished(), engine.status() + " " + engine.message());
+        ItemStack restored = fresh.getStackInSlot(fresh.getCircuitSlot());
+        assertNotNull(restored, "the player's previous ghost selection is restored on the live bus");
+        assertEquals(key(circuit, 7), ItemKey.of(restored));
+        assertEquals(0, restored.stackSize);
     }
 
     @Test

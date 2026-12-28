@@ -1659,11 +1659,13 @@ public class GregTechMultiTarget implements StructuredTarget {
 
     @Override
     public boolean selectableCircuit() {
-        if (activeBus != null && busCircuitSlot(activeBus) >= 0) {
+        Object active = liveMetaOf(activeBus);
+        if (active != null && busCircuitSlot(active) >= 0) {
             return true;
         }
         for (MultiblockStructure.Part part : usableInputBusParts()) {
-            if (busCircuitSlot(part.meta) >= 0) {
+            Object live = liveMetaOf(part.meta);
+            if (live != null && busCircuitSlot(live) >= 0) {
                 return true;
             }
         }
@@ -1707,28 +1709,71 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     private Object ghostBus() {
-        if (activeBus != null && busCircuitSlot(activeBus) >= 0) {
-            return activeBus;
+        Object active = liveMetaOf(activeBus);
+        if (active != null && busCircuitSlot(active) >= 0) {
+            return active;
         }
-        for (MultiblockStructure.Part part : usableInputBusParts()) {
-            if (busCircuitSlot(part.meta) >= 0 && selectedCircuitOf(part.meta) != null) {
-                return part.meta;
+        if (structure != null) {
+            List<MultiblockStructure.Part> parts = structure.usableInputBusses();
+            for (MultiblockStructure.Part part : parts) {
+                Object live = liveMetaOf(part.meta);
+                if (live != null && busCircuitSlot(live) >= 0 && selectedCircuitOf(live) != null) {
+                    return live;
+                }
             }
-        }
-        for (MultiblockStructure.Part part : usableInputBusParts()) {
-            if (busCircuitSlot(part.meta) >= 0) {
-                return part.meta;
+            for (MultiblockStructure.Part part : parts) {
+                Object live = liveMetaOf(part.meta);
+                if (live != null && busCircuitSlot(live) >= 0) {
+                    return live;
+                }
             }
         }
         return null;
     }
 
+    /**
+     * The meta object the loaded world uses at the place of this part. A chunk reload gives a
+     * bus a new object while GregTech keeps listing the old one; reading or writing the old
+     * object would lose the player's circuit selection and leave ours behind.
+     */
+    private Object liveMetaOf(Object meta) {
+        if (meta == null) {
+            return null;
+        }
+        if (structure == null) {
+            return meta;
+        }
+        MultiblockStructure.Part part = structure.partOf(meta);
+        if (part == null) {
+            return meta;
+        }
+        if (!positioned(part.y)) {
+            return LiveTiles.current(part.tile) ? part.meta : null;
+        }
+        World world = LiveTiles.worldOf(part.tile);
+        if (world == null) {
+            world = LiveTiles.worldOf(controllerTile);
+        }
+        if (world == null) {
+            return part.meta;
+        }
+        if (!world.blockExists(part.x, part.y, part.z)) {
+            return null;
+        }
+        Object fresh = GregTechRecipes.invoke(world.getTileEntity(part.x, part.y, part.z), "getMetaTileEntity");
+        if (fresh != null && MultiblockStructure.isUsableInput(part.role, fresh)) {
+            return fresh;
+        }
+        return null;
+    }
+
     private ItemKey selectedCircuitOf(Object bus) {
-        int slot = busCircuitSlot(bus);
+        Object live = liveMetaOf(bus);
+        int slot = busCircuitSlot(live);
         if (slot < 0) {
             return null;
         }
-        ItemStack current = stack(inventory(bus), slot);
+        ItemStack current = stack(inventory(live), slot);
         return current == null || current.getItem() == null ? null : ItemKey.of(current);
     }
 
