@@ -13,19 +13,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
 import java.util.zip.GZIPInputStream;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.JsonToNBT;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ObjectIntIdentityMap;
 import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.util.RegistrySimple;
@@ -33,14 +32,19 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import cpw.mods.fml.common.registry.RegistryDelegate;
+import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
-import io.github.miguelsilvaporto.sccport.craft.MachineCircuit;
+import io.github.miguelsilvaporto.sccport.craft.MissingKind;
 import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
-import io.github.miguelsilvaporto.sccport.craft.ReachabilitySource;
+import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
+import io.github.miguelsilvaporto.sccport.processing.MachineRecipeIndex;
+import io.github.miguelsilvaporto.sccport.processing.MachineRecipeSource;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipes;
 import io.github.miguelsilvaporto.sccport.processing.RecipeFluid;
 import io.github.miguelsilvaporto.sccport.processing.RecipeIngredient;
@@ -53,7 +57,7 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
  * property {@code scc.real.recipes}. Only for tests; items and tools are lightweight stand-ins
  * that behave like the real ones where the planner looks (NBT, container item and wear).
  */
-public final class RealRecipes implements RecipeSource, ReachabilitySource {
+public final class RealRecipes implements RecipeSource {
 
     private static final AtomicInteger NEXT_ITEM_ID = new AtomicInteger(40000);
     private static final AtomicInteger NEXT_NAME = new AtomicInteger();
@@ -74,8 +78,8 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
     private final CraftRecipe[] builtRecipes;
     private final Map<String, Network> networks = new LinkedHashMap<String, Network>();
     private final Map<String, Integer> numberByName = new HashMap<String, Integer>();
-    private final Map<String, Reachable> reachCache = new HashMap<String, Reachable>();
-    private Graph graph;
+    private final Map<List<String>, RecipeSource> sources = new HashMap<List<String>, RecipeSource>();
+    private final Table table;
     private int builtCount;
 
     public static final class Network {
@@ -85,8 +89,7 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
         private final Map<ItemKey, Long> stock;
         private final Map<ItemKey, Integer> stockNumbers;
 
-        Network(String name, List<String> machineTypes, Map<ItemKey, Long> stock,
-            Map<ItemKey, Integer> stockNumbers) {
+        Network(String name, List<String> machineTypes, Map<ItemKey, Long> stock, Map<ItemKey, Integer> stockNumbers) {
             this.name = name;
             this.machineTypes = Collections.unmodifiableList(new ArrayList<String>(machineTypes));
             this.stock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(stock));
@@ -224,17 +227,16 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
         }
 
         private ItemStack wearOnce(ItemStack stack) {
-            NBTTagCompound tag = stack.stackTagCompound == null ? null
-                : (NBTTagCompound) stack.stackTagCompound.copy();
+            NBTTagCompound tag = stack.stackTagCompound == null ? null : (NBTTagCompound) stack.stackTagCompound.copy();
             if (tag == null || !tag.hasKey("GT.ToolStats", 10)) {
                 // Like the real GT tool item: a bare placeholder stack without material NBT has
                 // no usable container result (ToolLogic treats it as a template to resolve).
                 return null;
             }
-            long step = 100L;
-            Long known = stepByDamage.get(Long.valueOf(stack.getItemDamage()));
-            if (known != null) {
-                step = known.longValue();
+            Long step = stepByDamage.get(Long.valueOf(stack.getItemDamage()));
+            if (step == null) {
+                // No tool of this type gave anything back in the recording: electric tools without charge.
+                return null;
             }
             ItemStack copy = new ItemStack(this, 1, stack.getItemDamage());
             NBTTagCompound stats = tag.getCompoundTag("GT.ToolStats");
@@ -308,8 +310,7 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
             if (def.name != null && !def.name.isEmpty()) {
                 item.displayNames.putIfAbsent(Integer.valueOf(damage), def.name);
             }
-            if (def.name != null && !def.name.isEmpty() && !numberByName.containsKey(def.name)
-                && damage == 0) {
+            if (def.name != null && !def.name.isEmpty() && !numberByName.containsKey(def.name) && damage == 0) {
                 numberByName.put(def.name, Integer.valueOf(i));
             }
         }
@@ -359,7 +360,8 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
             List<Integer> list = entry.getValue();
             int[] values = new int[list.size()];
             for (int j = 0; j < values.length; j++) {
-                values[j] = list.get(j).intValue();
+                values[j] = list.get(j)
+                    .intValue();
             }
             keyNumbers.put(entry.getKey(), values);
         }
@@ -377,7 +379,8 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
             }
             ContainerSpec parsed = parseContainerSpec(def.containerSpec);
             if (parsed.itemId.equals(def.itemId) && parsed.damage == def.damage
-                && parsed.nbtText != null && parsed.nbtText.contains("GT.ToolStats")) {
+                && parsed.nbtText != null
+                && parsed.nbtText.contains("GT.ToolStats")) {
                 item.gtTool = true;
                 long step = toolStep(def, parsed);
                 if (step > 0L) {
@@ -456,7 +459,7 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
         }
         this.builtRecipes = new CraftRecipe[lineCount];
         readNetworks(folder.resolve("redes.tsv"));
-        this.graph = buildGraph();
+        this.table = new Table();
     }
 
     private static long toolStep(StackDef def, ContainerSpec container) {
@@ -540,8 +543,7 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
             register(created, NEXT_ITEM_ID.getAndIncrement(), registryName);
         } catch (RuntimeException e) {
             // Registry name already used by a foreign item: register under a unique name.
-            register(created, NEXT_ITEM_ID.getAndIncrement(),
-                "real:" + id + "_" + NEXT_NAME.incrementAndGet());
+            register(created, NEXT_ITEM_ID.getAndIncrement(), "real:" + id + "_" + NEXT_NAME.incrementAndGet());
         }
         itemsById.put(id, created);
         return created;
@@ -719,9 +721,15 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
     public Map<ItemKey, Long> stockFromNumbers(Map<Integer, Long> counts) {
         Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
         for (Map.Entry<Integer, Long> entry : counts.entrySet()) {
-            ItemKey key = key(entry.getKey().intValue());
+            ItemKey key = key(
+                entry.getKey()
+                    .intValue());
             Long current = stock.get(key);
-            stock.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + entry.getValue().longValue()));
+            stock.put(
+                key,
+                Long.valueOf(
+                    (current == null ? 0L : current.longValue()) + entry.getValue()
+                        .longValue()));
         }
         return stock;
     }
@@ -752,8 +760,8 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
             String[] p = line.split("\t", -1);
             if ("rede".equals(p[0])) {
                 if (currentName != null) {
-                    networks.put(currentName, buildNetwork(currentName, currentMachines, currentCounts,
-                        currentNumbers));
+                    networks
+                        .put(currentName, buildNetwork(currentName, currentMachines, currentCounts, currentNumbers));
                 }
                 currentName = p[1].trim();
                 currentMachines = new ArrayList<String>();
@@ -780,8 +788,8 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
                 int number = Integer.parseInt(p[1].trim());
                 long count = Long.parseLong(p[2].trim());
                 Long prev = currentCounts.get(Integer.valueOf(number));
-                currentCounts.put(Integer.valueOf(number),
-                    Long.valueOf((prev == null ? 0L : prev.longValue()) + count));
+                currentCounts
+                    .put(Integer.valueOf(number), Long.valueOf((prev == null ? 0L : prev.longValue()) + count));
                 if (!currentNumbers.containsKey(Integer.valueOf(number))) {
                     currentNumbers.put(Integer.valueOf(number), Integer.valueOf(number));
                 }
@@ -797,10 +805,15 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
         Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
         Map<ItemKey, Integer> stockNumbers = new LinkedHashMap<ItemKey, Integer>();
         for (Map.Entry<Integer, Long> entry : counts.entrySet()) {
-            int number = entry.getKey().intValue();
+            int number = entry.getKey()
+                .intValue();
             ItemKey key = key(number);
             Long prev = stock.get(key);
-            stock.put(key, Long.valueOf((prev == null ? 0L : prev.longValue()) + entry.getValue().longValue()));
+            stock.put(
+                key,
+                Long.valueOf(
+                    (prev == null ? 0L : prev.longValue()) + entry.getValue()
+                        .longValue()));
             if (!stockNumbers.containsKey(key)) {
                 stockNumbers.put(key, Integer.valueOf(number));
             }
@@ -841,8 +854,46 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
         if (star < 0) {
             return 1;
         }
-        return Integer.parseInt(output.substring(star + 1)
-            .trim());
+        return Integer.parseInt(
+            output.substring(star + 1)
+                .trim());
+    }
+
+    /** A machine recipe as the mod reads it, or null when nothing goes in. */
+    private TaughtRecipe taughtRecipe(int lineIndex) {
+        String[] p = Arrays.copyOf(recipeLines[lineIndex].split("\t", -1), 6);
+        List<RecipeIngredient> all = new ArrayList<RecipeIngredient>(machineIngredients(p[2]));
+        List<RecipeFluid> fluidIn = recipeFluids(p[4]);
+        if (all.isEmpty() && fluidIn.isEmpty()) {
+            return null;
+        }
+        ItemKey circuit = null;
+        for (RecipeIngredient tool : toolIngredients(p[3])) {
+            if (circuit == null && isCircuit(tool.item())) {
+                circuit = tool.item();
+            } else {
+                all.add(tool);
+            }
+        }
+        ItemStack output = stackInternal(outputNumber(p[1]), 1);
+        return new TaughtRecipe(
+            "real:" + lineIndex,
+            p[0].trim(),
+            ItemKey.of(output),
+            outputCount(p[1]),
+            all,
+            fluidIn,
+            null,
+            recipeFluids(p[5]),
+            false,
+            circuit,
+            null,
+            -1,
+            -1);
+    }
+
+    private static boolean isCircuit(ItemKey key) {
+        return "gregtech:gt.integrated_circuit".equals(((RealItem) key.getItem()).registryId);
     }
 
     private CraftRecipe buildRecipe(int lineIndex) {
@@ -869,41 +920,7 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
             }
             recipe = CraftRecipe.of(output, ingredients, id);
         } else {
-            List<RecipeIngredient> ingredients = machineIngredients(p[2]);
-            List<RecipeIngredient> tools = toolIngredients(p[3]);
-            List<RecipeFluid> fluidIn = recipeFluids(p[4]);
-            List<RecipeFluid> fluidOut = recipeFluids(p[5]);
-            if (ingredients.isEmpty() && fluidIn.isEmpty() && tools.isEmpty()) {
-                throw new IllegalArgumentException("machine recipe without input: " + line);
-            }
-            if (ingredients.isEmpty() && fluidIn.isEmpty()) {
-                // A machine recipe with only kept tools cannot run; keep it out of plans.
-                recipe = null;
-            } else {
-                List<RecipeIngredient> all = new ArrayList<RecipeIngredient>(ingredients.size() + tools.size());
-                all.addAll(ingredients);
-                all.addAll(tools);
-                TaughtRecipe taught = new TaughtRecipe(
-                    id,
-                    machine,
-                    ItemKey.of(output),
-                    outCount,
-                    all,
-                    fluidIn,
-                    Collections.<io.github.miguelsilvaporto.sccport.processing.RecipeByproduct>emptyList(),
-                    fluidOut,
-                    false,
-                    0,
-                    0L);
-                recipe = MachineRecipes.toCraftRecipe(taught);
-                if (recipe == null) {
-                    recipe = null;
-                }
-            }
-        }
-        if (recipe == null) {
-            // Remember a placeholder sentinel so we do not parse again. Use a tiny dummy? We
-            // keep an explicit null in the array and a parallel built flag.
+            recipe = MachineRecipes.toCraftRecipe(taughtRecipe(lineIndex));
         }
         builtRecipes[lineIndex] = recipe;
         builtCount++;
@@ -1143,525 +1160,133 @@ public final class RealRecipes implements RecipeSource, ReachabilitySource {
                 .trim() };
     }
 
-    private static final class IntBuf {
-
-        int[] values = new int[64];
-        int size;
-
-        void add(int value) {
-            if (size == values.length) {
-                values = Arrays.copyOf(values, values.length * 2);
-            }
-            values[size++] = value;
-        }
-
-        int get(int index) {
-            return values[index];
-        }
-
-        int[] toArray() {
-            return Arrays.copyOf(values, size);
-        }
-    }
-
-    private static final class Graph {
-
-        int nodeCount;
-        int recipeCount;
-        int slotCount;
-        int[] defNode;
-        Map<Item, Map<Integer, Integer>> nodeByItemDamage;
-        Map<Item, Integer> wildcardByItem;
-        Map<String, Integer> fluidNodeByName;
-        List<String> fluidNames;
-        List<String> machineTypes;
-        int[] recipeOutputNode;
-        int[] recipeMachine;
-        int[] recipeRemaining;
-        int[] recipeFluidStart;
-        int[] recipeFluidNodes;
-        int[] nodeEdgeStart;
-        int[] nodeEdgeSlot;
-        int[] slotRecipe;
-        int[] wildcardOfNode;
-
-        int nodeId(Item item, int damage) {
-            Map<Integer, Integer> byDamage = nodeByItemDamage.get(item);
-            if (byDamage == null) {
-                return -1;
-            }
-            Integer value = byDamage.get(Integer.valueOf(damage));
-            return value == null ? -1 : value.intValue();
-        }
-    }
-
-    private Graph buildGraph() {
-        final class Nodes {
-
-            final Map<Item, Map<Integer, Integer>> byItem = new HashMap<Item, Map<Integer, Integer>>();
-            final Map<Item, Integer> wildcard = new HashMap<Item, Integer>();
-            final List<Item> items = new ArrayList<Item>();
-            final List<Integer> damages = new ArrayList<Integer>();
-
-            int node(Item item, int damage) {
-                Map<Integer, Integer> byDamage = byItem.get(item);
-                if (byDamage == null) {
-                    byDamage = new HashMap<Integer, Integer>();
-                    byItem.put(item, byDamage);
-                }
-                Integer existing = byDamage.get(Integer.valueOf(damage));
-                if (existing != null) {
-                    return existing.intValue();
-                }
-                int id = items.size();
-                items.add(item);
-                damages.add(Integer.valueOf(damage));
-                byDamage.put(Integer.valueOf(damage), Integer.valueOf(id));
-                return id;
-            }
-
-            int wildcard(Item item) {
-                Integer existing = wildcard.get(item);
-                if (existing != null) {
-                    return existing.intValue();
-                }
-                int id = node(item, 32767);
-                wildcard.put(item, Integer.valueOf(id));
-                return id;
-            }
-        }
-
-        Graph g = new Graph();
-        Nodes nodes = new Nodes();
-        int defCount = defs.size();
-        int[] defNode = new int[defCount];
-        for (int i = 0; i < defCount; i++) {
-            StackDef def = defs.get(i);
-            RealItem item = itemsById.get(def.itemId);
-            if (item == null) {
-                item = item(def.itemId, def.name);
-            }
-            int wild = nodes.wildcard(item);
-            defNode[i] = def.damage == 32767 ? wild : nodes.node(item, def.damage);
-        }
-        int lineCount = recipeLines.length;
-        int[] outputNode = new int[lineCount];
-        int[] recipeMachine = new int[lineCount];
-        int[] remaining = new int[lineCount];
-        int[] fluidStart = new int[lineCount + 1];
-        Map<String, Integer> machineIds = new LinkedHashMap<String, Integer>();
-        List<String> machineTypes = new ArrayList<String>();
-        Map<String, Integer> fluidIds = new LinkedHashMap<String, Integer>();
-        List<String> fluidNames = new ArrayList<String>();
-        IntBuf edgeNode = new IntBuf();
-        IntBuf edgeSlot = new IntBuf();
-        IntBuf slotRecipe = new IntBuf();
-        IntBuf fluidOutputs = new IntBuf();
-        for (int i = 0; i < lineCount; i++) {
-            String line = recipeLines[i];
-            String[] p = line.split("\t", -1);
-            String machine = p[0];
-            if (!"mesa".equals(machine)) {
-                Integer mid = machineIds.get(machine);
-                if (mid == null) {
-                    mid = Integer.valueOf(machineTypes.size());
-                    machineIds.put(machine, mid);
-                    machineTypes.add(machine);
-                }
-                recipeMachine[i] = mid.intValue();
-            } else {
-                recipeMachine[i] = -1;
-            }
-            outputNode[i] = defNode[outputNumbers[i]];
-            int rem = 0;
-            if (p.length > 2 && !p[2].isEmpty()) {
-                String[] slots = p[2].split(";", -1);
-                for (String slot : slots) {
-                    if (slot.isEmpty()) {
-                        continue;
+    /**
+     * The recipes a network really has in the game: the table recipes and those of its own machines,
+     * put together by the classes the mod itself uses.
+     */
+    public synchronized RecipeSource source(Network network) {
+        List<String> machines = new ArrayList<String>(network.machineTypes());
+        Collections.sort(machines);
+        RecipeSource source = sources.get(machines);
+        if (source == null) {
+            List<TaughtRecipe> taught = new ArrayList<TaughtRecipe>();
+            for (int line = 0; line < recipeLines.length; line++) {
+                if (machines.contains(recipeLines[line].substring(0, recipeLines[line].indexOf('\t')))) {
+                    TaughtRecipe recipe = taughtRecipe(line);
+                    if (recipe != null) {
+                        taught.add(recipe);
                     }
-                    int sid = slotRecipe.size;
-                    slotRecipe.add(i);
-                    rem++;
-                    String[] alternatives = slot.split("\\|", -1);
-                    for (String alternative : alternatives) {
-                        if (alternative.isEmpty()) {
-                            continue;
+                }
+            }
+            source = new MachineRecipeSource(table, MachineRecipeIndex.of(taught));
+            sources.put(machines, source);
+        }
+        return source;
+    }
+
+    /** A plan as an order of the player asks for it. */
+    public CraftPlan plan(String networkName, ItemKey target, int amount, FluidStore fluids) {
+        Network network = network(networkName);
+        return OrderPlanning.planCraft(
+            target.toStack(1),
+            amount,
+            network.stock(),
+            source(network),
+            fluids,
+            FluidOption.AUTO,
+            network.stock(),
+            Collections.<ItemKey>emptySet(),
+            new HashSet<String>(network.machineTypes()),
+            RecipeChoices.NONE,
+            environment(network),
+            null);
+    }
+
+    /** One powered LV machine of every type of the network. */
+    public static PlanEnvironment environment(Network network) {
+        PlanEnvironment.Builder builder = PlanEnvironment.builder()
+            .noMachines();
+        for (String machine : network.machineTypes()) {
+            builder.machine(machine, 1, 32L, true);
+        }
+        return builder.build();
+    }
+
+    /** Raw material by the English name, because the recording has no ore dictionary. */
+    private static final java.util.regex.Pattern RAW_NAME = java.util.regex.Pattern
+        .compile("(?!(Small|Tiny) Pile).*(Ingot|Dust|Ore|Wood|Sand|Gravel|Cobblestone|Diamond|Emerald|Redstone)");
+
+    /** The table recipes alone, listed like the prepared recipe cache of the mod. */
+    private final class Table implements RecipeSource {
+
+        private final Map<ItemKey, List<CraftRecipe>> byOutput = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
+        private final Map<Item, List<ItemKey>> byItem;
+
+        Table() {
+            for (int line = 0; line < recipeLines.length; line++) {
+                if (!recipeLines[line].startsWith("mesa\t")) {
+                    continue;
+                }
+                CraftRecipe recipe = buildRecipe(line);
+                List<CraftRecipe> list = byOutput.get(recipe.getOutputKey());
+                if (list == null) {
+                    list = new ArrayList<CraftRecipe>(2);
+                    byOutput.put(recipe.getOutputKey(), list);
+                }
+                list.add(recipe);
+            }
+            byItem = RecipeSource.keysByItem(byOutput.keySet());
+        }
+
+        @Override
+        public Set<ItemKey> outputKeys() {
+            return byOutput.keySet();
+        }
+
+        @Override
+        public MissingKind missingKind(ItemKey key) {
+            MissingKind kind = RecipeSource.super.missingKind(key);
+            if (kind == MissingKind.SYMBOL) {
+                return kind;
+            }
+            if (RAW_NAME.matcher(
+                key.toStack(1)
+                    .getDisplayName())
+                .matches()) {
+                return MissingKind.RAW;
+            }
+            // Like the game, which looks through the lists of the machines this network does not have.
+            for (ItemKey same : keysByItem.get(key.getItem())) {
+                if (same.getDamage() == key.getDamage()) {
+                    for (int number : numbersByKey.get(same)) {
+                        if (outputOffsets[number] < outputOffsets[number + 1]) {
+                            return MissingKind.MADE_ELSEWHERE;
                         }
-                        int number = itemNumber(alternative);
-                        edgeNode.add(defNode[number]);
-                        edgeSlot.add(sid);
                     }
                 }
             }
-            if (p.length > 3 && !p[3].isEmpty()) {
-                String[] tools = p[3].split(";", -1);
-                for (String tool : tools) {
-                    if (tool.isEmpty()) {
-                        continue;
-                    }
-                    int sid = -1;
-                    String[] alternatives = tool.split("\\|", -1);
-                    for (String alternative : alternatives) {
-                        if (alternative.isEmpty()) {
-                            continue;
-                        }
-                        int number = itemNumber(alternative);
-                        StackDef td = defs.get(number);
-                        if ("gregtech:gt.integrated_circuit".equals(td.itemId)) {
-                            continue;
-                        }
-                        if (sid < 0) {
-                            sid = slotRecipe.size;
-                            slotRecipe.add(i);
-                            rem++;
-                        }
-                        edgeNode.add(defNode[number]);
-                        edgeSlot.add(sid);
+            return kind;
+        }
+
+        @Override
+        public List<CraftRecipe> recipesFor(ItemKey output) {
+            List<CraftRecipe> found = byOutput.get(output);
+            return found == null ? Collections.<CraftRecipe>emptyList() : found;
+        }
+
+        @Override
+        public List<CraftRecipe> recipesMatchingOutput(ItemStack pattern) {
+            List<CraftRecipe> result = new ArrayList<CraftRecipe>();
+            List<ItemKey> keys = byItem.get(pattern.getItem());
+            if (keys != null) {
+                for (ItemKey key : keys) {
+                    if (RecipeSource.patternMatches(pattern, key)) {
+                        result.addAll(byOutput.get(key));
                     }
                 }
             }
-            if (p.length > 4 && !p[4].isEmpty()) {
-                String[] fluids = p[4].split(";", -1);
-                for (String fluid : fluids) {
-                    if (fluid.isEmpty()) {
-                        continue;
-                    }
-                    int star = fluid.lastIndexOf('*');
-                    if (star <= 0) {
-                        continue;
-                    }
-                    String name = fluid.substring(0, star);
-                    Integer fid = fluidIds.get(name);
-                    if (fid == null) {
-                        fid = Integer.valueOf(nodes.items.size());
-                        nodes.items.add(null);
-                        nodes.damages.add(Integer.valueOf(-1));
-                        fluidIds.put(name, fid);
-                        fluidNames.add(name);
-                    }
-                    int sid = slotRecipe.size;
-                    slotRecipe.add(i);
-                    rem++;
-                    edgeNode.add(fid.intValue());
-                    edgeSlot.add(sid);
-                }
-            }
-            remaining[i] = rem;
-            fluidStart[i] = fluidOutputs.size;
-            if (p.length > 5 && !p[5].isEmpty()) {
-                String[] fluids = p[5].split(";", -1);
-                for (String fluid : fluids) {
-                    if (fluid.isEmpty()) {
-                        continue;
-                    }
-                    int star = fluid.lastIndexOf('*');
-                    String name = star <= 0 ? fluid : fluid.substring(0, star);
-                    Integer fid = fluidIds.get(name);
-                    if (fid == null) {
-                        fid = Integer.valueOf(nodes.items.size());
-                        nodes.items.add(null);
-                        nodes.damages.add(Integer.valueOf(-1));
-                        fluidIds.put(name, fid);
-                        fluidNames.add(name);
-                    }
-                    fluidOutputs.add(fid.intValue());
-                }
-            }
+            return result;
         }
-        fluidStart[lineCount] = fluidOutputs.size;
-        g.nodeCount = nodes.items.size();
-        g.recipeCount = lineCount;
-        g.slotCount = slotRecipe.size;
-        g.defNode = defNode;
-        g.nodeByItemDamage = nodes.byItem;
-        g.wildcardByItem = nodes.wildcard;
-        g.fluidNodeByName = fluidIds;
-        g.fluidNames = fluidNames;
-        g.machineTypes = machineTypes;
-        g.recipeOutputNode = outputNode;
-        g.recipeMachine = recipeMachine;
-        g.recipeRemaining = remaining;
-        g.recipeFluidStart = fluidStart;
-        g.recipeFluidNodes = fluidOutputs.toArray();
-        g.slotRecipe = slotRecipe.toArray();
-        int[] starts = new int[g.nodeCount + 1];
-        int edgeCount = edgeNode.size;
-        for (int i = 0; i < edgeCount; i++) {
-            int node = edgeNode.get(i);
-            if (node >= 0 && node < g.nodeCount) {
-                starts[node + 1]++;
-            }
-        }
-        for (int i = 0; i < g.nodeCount; i++) {
-            starts[i + 1] += starts[i];
-        }
-        int[] fill = Arrays.copyOf(starts, starts.length);
-        int[] edgeSlots = new int[edgeCount];
-        for (int i = 0; i < edgeCount; i++) {
-            int node = edgeNode.get(i);
-            if (node >= 0 && node < g.nodeCount) {
-                edgeSlots[fill[node]++] = edgeSlot.get(i);
-            }
-        }
-        g.nodeEdgeStart = starts;
-        g.nodeEdgeSlot = edgeSlots;
-        int[] wildcardOfNode = new int[g.nodeCount];
-        Arrays.fill(wildcardOfNode, -1);
-        for (int id = 0; id < g.nodeCount; id++) {
-            Item item = nodes.items.get(id);
-            if (item == null) {
-                continue;
-            }
-            Integer wild = nodes.wildcard.get(item);
-            if (wild != null) {
-                wildcardOfNode[id] = wild.intValue();
-            }
-        }
-        g.wildcardOfNode = wildcardOfNode;
-        return g;
-    }
-
-    private static int itemNumber(String entry) {
-        int star = entry.indexOf('*');
-        String text = star < 0 ? entry : entry.substring(0, star);
-        return Integer.parseInt(text.trim());
-    }
-
-    private int nodeOfKey(ItemKey key) {
-        if (key == null || key.getItem() == null) {
-            return -1;
-        }
-        int[] numbers = numbersByKey.get(key);
-        if (numbers != null && numbers.length > 0) {
-            return graph.defNode[numbers[0]];
-        }
-        return graph.nodeId(key.getItem(), key.getDamage());
-    }
-
-    private static final class ClosureRun {
-
-        final Graph graph;
-        final boolean[] machineAllowed;
-        final boolean[] reached;
-        final int[] queue;
-        int head;
-        int tail;
-        final int[] remaining;
-        final boolean[] slotDone;
-        final boolean[] activated;
-
-        ClosureRun(Graph graph, boolean[] machineAllowed) {
-            this.graph = graph;
-            this.machineAllowed = machineAllowed;
-            this.reached = new boolean[graph.nodeCount];
-            this.queue = new int[graph.nodeCount];
-            this.remaining = graph.recipeRemaining.clone();
-            this.slotDone = new boolean[graph.slotCount];
-            this.activated = new boolean[graph.recipeCount];
-        }
-
-        void mark(int node) {
-            if (node < 0 || node >= graph.nodeCount || reached[node]) {
-                return;
-            }
-            reached[node] = true;
-            queue[tail++] = node;
-            int wild = graph.wildcardOfNode[node];
-            if (wild >= 0 && wild != node && !reached[wild]) {
-                reached[wild] = true;
-                queue[tail++] = wild;
-            }
-        }
-
-        boolean allowed(int recipe) {
-            int mid = graph.recipeMachine[recipe];
-            return mid < 0 || (mid < machineAllowed.length && machineAllowed[mid]);
-        }
-
-        void activate(int recipe) {
-            if (activated[recipe] || !allowed(recipe)) {
-                return;
-            }
-            activated[recipe] = true;
-            mark(graph.recipeOutputNode[recipe]);
-            int start = graph.recipeFluidStart[recipe];
-            int end = graph.recipeFluidStart[recipe + 1];
-            for (int i = start; i < end; i++) {
-                mark(graph.recipeFluidNodes[i]);
-            }
-        }
-
-        void run(BooleanSupplier cancelled) {
-            for (int i = 0; i < graph.recipeCount; i++) {
-                if (remaining[i] == 0) {
-                    activate(i);
-                }
-            }
-            while (head < tail) {
-                if (cancelled != null && (head & 2047) == 0 && cancelled.getAsBoolean()) {
-                    throw new java.util.concurrent.CancellationException("order plan cancelled");
-                }
-                int node = queue[head++];
-                int start = graph.nodeEdgeStart[node];
-                int end = graph.nodeEdgeStart[node + 1];
-                for (int e = start; e < end; e++) {
-                    int slot = graph.nodeEdgeSlot[e];
-                    if (slotDone[slot]) {
-                        continue;
-                    }
-                    slotDone[slot] = true;
-                    int recipe = graph.slotRecipe[slot];
-                    if (activated[recipe] || !allowed(recipe)) {
-                        continue;
-                    }
-                    remaining[recipe]--;
-                    if (remaining[recipe] == 0) {
-                        activate(recipe);
-                    }
-                }
-            }
-        }
-    }
-
-    private static void appendNodes(StringBuilder key, int[] nodes) {
-        int[] copy = Arrays.copyOf(nodes, nodes.length);
-        Arrays.sort(copy);
-        for (int node : copy) {
-            key.append(node)
-                .append(',');
-        }
-    }
-
-    @Override
-    public synchronized Reachable computeReachable(Map<ItemKey, Long> stock, Map<ItemKey, Long> seedStock,
-        Set<ItemKey> machineTools, FluidStore fluids, PlanEnvironment environment, BooleanSupplier cancelled) {
-        final Graph g = graph;
-        PlanEnvironment env = environment == null ? PlanEnvironment.DEFAULT : environment;
-        FluidStore fluidStore = fluids == null ? FluidStore.empty() : fluids;
-        boolean[] machineAllowed = new boolean[g.machineTypes.size()];
-        StringBuilder cacheKey = new StringBuilder(256);
-        for (int i = 0; i < machineAllowed.length; i++) {
-            machineAllowed[i] = env.canRunMachine(g.machineTypes.get(i));
-            cacheKey.append(machineAllowed[i] ? '1' : '0');
-        }
-        cacheKey.append('|');
-        int[] stockNodes = nodesOf(stock, true);
-        int[] seedNodes = nodesOf(seedStock, true);
-        int[] toolNodes = nodesOf(machineTools, false);
-        appendNodes(cacheKey, stockNodes);
-        cacheKey.append('|');
-        appendNodes(cacheKey, seedNodes);
-        cacheKey.append('|');
-        appendNodes(cacheKey, toolNodes);
-        cacheKey.append('|');
-        int[] fluidNodes = new int[g.fluidNames.size()];
-        for (int i = 0; i < g.fluidNames.size(); i++) {
-            String name = g.fluidNames.get(i);
-            Fluid fluid = this.fluids.get(name);
-            if (fluid == null) {
-                fluid = new Fluid(name);
-                this.fluids.put(name, fluid);
-            }
-            long amount = fluidStore.getAmount(FluidKey.of(fluidStack(fluid, 1)));
-            fluidNodes[i] = amount > 0L ? g.fluidNodeByName.get(name)
-                .intValue() : -1;
-            cacheKey.append(amount > 0L ? '1' : '0');
-        }
-        String key = cacheKey.toString();
-        Reachable cached = reachCache.get(key);
-        if (cached != null) {
-            return cached;
-        }
-        ClosureRun run = new ClosureRun(g, machineAllowed);
-        for (int node : stockNodes) {
-            run.mark(node);
-        }
-        for (int node : seedNodes) {
-            run.mark(node);
-        }
-        for (int node : toolNodes) {
-            run.mark(node);
-        }
-        for (int node : fluidNodes) {
-            run.mark(node);
-        }
-        run.run(cancelled);
-        final boolean[] reached = run.reached;
-        Reachable computed = new Reachable() {
-
-            @Override
-            public boolean contains(ItemKey key) {
-                if (key == null || key.getItem() == null) {
-                    return false;
-                }
-                int node = nodeOfKey(key);
-                return node >= 0 && reached[node];
-            }
-
-            @Override
-            public boolean containsTemplate(ItemStack template) {
-                if (template == null || template.getItem() == null) {
-                    return false;
-                }
-                int node;
-                if (template.getItemDamage() == 32767) {
-                    Integer wild = g.wildcardByItem.get(template.getItem());
-                    node = wild == null ? -1 : wild.intValue();
-                } else {
-                    node = g.nodeId(template.getItem(), template.getItemDamage());
-                }
-                return node >= 0 && reached[node];
-            }
-
-            @Override
-            public boolean containsFluid(FluidKey fluid) {
-                if (fluid == null) {
-                    return false;
-                }
-                Integer node = g.fluidNodeByName.get(fluid.getName());
-                return node != null && reached[node.intValue()];
-            }
-        };
-        reachCache.put(key, computed);
-        return computed;
-    }
-
-    private int[] nodesOf(Map<ItemKey, Long> keys, boolean requireCount) {
-        if (keys == null || keys.isEmpty()) {
-            return new int[0];
-        }
-        int[] tmp = new int[keys.size()];
-        int n = 0;
-        for (Map.Entry<ItemKey, Long> entry : keys.entrySet()) {
-            if (requireCount && (entry.getValue() == null || entry.getValue()
-                .longValue() <= 0L)) {
-                continue;
-            }
-            int node = nodeOfKey(entry.getKey());
-            if (node >= 0) {
-                tmp[n++] = node;
-            }
-        }
-        return Arrays.copyOf(tmp, n);
-    }
-
-    private int[] nodesOf(Set<ItemKey> keys, boolean requireCount) {
-        if (keys == null || keys.isEmpty()) {
-            return new int[0];
-        }
-        int[] tmp = new int[keys.size()];
-        int n = 0;
-        for (ItemKey key : keys) {
-            if (key == null) {
-                continue;
-            }
-            int node = nodeOfKey(key);
-            if (node >= 0) {
-                tmp[n++] = node;
-            }
-        }
-        return Arrays.copyOf(tmp, n);
     }
 
     public static String configuredFolder() {

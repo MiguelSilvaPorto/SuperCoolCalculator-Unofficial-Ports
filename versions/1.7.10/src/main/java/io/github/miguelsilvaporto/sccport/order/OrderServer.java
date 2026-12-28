@@ -790,8 +790,11 @@ public final class OrderServer {
         final Map<ItemKey, Long> stock;
         final FluidStore fluids;
         final NetworkMachines.Info machines;
+        final PlanEnvironment environment;
 
-        NetworkSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines) {
+        NetworkSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines,
+            PlanEnvironment environment) {
+            this.environment = environment;
             this.stock = stock;
             this.fluids = fluids;
             this.machines = machines;
@@ -803,7 +806,7 @@ public final class OrderServer {
         Map<ItemKey, Long> stock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
         FluidStore fluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
         NetworkMachines.Info machines = NetworkMachines.scan(world, network);
-        return new NetworkSnapshot(stock, fluids, machines);
+        return new NetworkSnapshot(stock, fluids, machines, planEnvironment(world, network, machines));
     }
 
     /** Server thread handler for tree, recipe page, ingredient option and fixed choice requests. */
@@ -892,7 +895,8 @@ public final class OrderServer {
                         snap.stock,
                         snap.machines.heldTools(),
                         snap.machines.selectableCircuitTypes(),
-                        pruned.kept);
+                        pruned.kept,
+                        snap.environment);
                     return new TreeTask(treeBytes(tree), pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
                     SccPort.LOG.warn("Craft tree failed", e);
@@ -1164,7 +1168,9 @@ public final class OrderServer {
                         snap.fluids,
                         snap.stock,
                         snap.machines.heldTools(),
-                        updated);
+                        snap.machines.selectableCircuitTypes(),
+                        updated,
+                        snap.environment);
                     return new TreeTask(treeBytes(tree), updated, pruned.dropped, changed || !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
                     SccPort.LOG.warn("Fixed recipe request failed", e);
@@ -1296,7 +1302,9 @@ public final class OrderServer {
                         snap.fluids,
                         snap.stock,
                         snap.machines.heldTools(),
-                        updated);
+                        snap.machines.selectableCircuitTypes(),
+                        updated,
+                        snap.environment);
                     return new TreeTask(treeBytes(tree), updated, pruned.dropped, changed || !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
                     SccPort.LOG.warn("Fixed ingredient request failed", e);
@@ -1390,7 +1398,7 @@ public final class OrderServer {
         }
     }
 
-    private static PlanEnvironment planEnvironment(World world, NetworkView network, NetworkMachines.Info machines) {
+    static PlanEnvironment planEnvironment(World world, NetworkView network, NetworkMachines.Info machines) {
         PlanEnvironment.Builder builder = PlanEnvironment.builder();
         if (machines.machineUnits()
             .isEmpty()) {

@@ -3,15 +3,14 @@ package io.github.miguelsilvaporto.sccport.real;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
 
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -20,13 +19,9 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
-import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
-import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
-import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.ToolSummary;
-import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Real-pack regressions loaded from {@code scc.real.recipes}; skipped when it is not given. */
@@ -46,9 +41,17 @@ class RealRecipesPlannerTest {
         assertTrue(plan.isPossible(), describe(real, plan));
         assertEquals(PlanProblem.NONE, plan.getProblem());
         assertFalse(plan.isLimitReached());
-        assertEquals(1, plan.getSteps().size(), describe(real, plan));
-        CraftStep step = plan.getSteps().get(0);
-        assertEquals("gregtech:gt.recipe.alloysmelter", step.getRecipe().getMachineType());
+        assertEquals(
+            1,
+            plan.getSteps()
+                .size(),
+            describe(real, plan));
+        CraftStep step = plan.getSteps()
+            .get(0);
+        assertEquals(
+            "gregtech:gt.recipe.alloysmelter",
+            step.getRecipe()
+                .getMachineType());
         assertEquals(2L, step.getTimes());
         assertCount(plan.getItemsTaken(), real.key(4619), 2L);
         assertCount(plan.getItemsTaken(), real.key(12958), 2L);
@@ -63,14 +66,30 @@ class RealRecipesPlannerTest {
         assertTrue(plan.isPossible(), describe(real, plan));
         assertEquals(PlanProblem.NONE, plan.getProblem());
         assertFalse(plan.isLimitReached());
-        assertEquals(1, plan.getSteps().size(), describe(real, plan));
-        assertEquals("gregtech:gt.recipe.metalbender", plan.getSteps().get(0).getRecipe().getMachineType());
-        assertEquals(8L, plan.getSteps().get(0).getTimes());
+        assertEquals(
+            1,
+            plan.getSteps()
+                .size(),
+            describe(real, plan));
+        assertEquals(
+            "gregtech:gt.recipe.metalbender",
+            plan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getMachineType());
+        assertEquals(
+            8L,
+            plan.getSteps()
+                .get(0)
+                .getTimes());
         assertCount(plan.getItemsTaken(), real.key(452), 8L);
         assertCount(plan.getItemsLeft(), real.key(4041), 8L);
         assertFalse(plan.hasMissing(), describe(real, plan));
-        for (ItemKey missing : plan.getMissingItems().keySet()) {
-            assertFalse(displayName(missing).toLowerCase(Locale.ROOT).contains("extruder shape"));
+        for (ItemKey missing : plan.getMissingItems()
+            .keySet()) {
+            assertFalse(
+                displayName(missing).toLowerCase(Locale.ROOT)
+                    .contains("extruder shape"));
         }
     }
 
@@ -81,9 +100,17 @@ class RealRecipesPlannerTest {
         assertTrue(plan.isPossible(), describe(real, plan));
         assertEquals(PlanProblem.NONE, plan.getProblem());
         assertFalse(plan.isLimitReached());
-        assertEquals(1, plan.getSteps().size(), describe(real, plan));
-        CraftStep step = plan.getSteps().get(0);
-        assertEquals("gregtech:gt.recipe.metalbender", step.getRecipe().getMachineType());
+        assertEquals(
+            1,
+            plan.getSteps()
+                .size(),
+            describe(real, plan));
+        CraftStep step = plan.getSteps()
+            .get(0);
+        assertEquals(
+            "gregtech:gt.recipe.metalbender",
+            step.getRecipe()
+                .getMachineType());
         assertEquals(16L, step.getTimes());
         assertCount(plan.getItemsTaken(), real.key(4619), 16L);
         assertCount(plan.getItemsLeft(), real.key(4251), 16L);
@@ -98,9 +125,17 @@ class RealRecipesPlannerTest {
         assertTrue(plan.isPossible(), describe(real, plan));
         assertEquals(PlanProblem.NONE, plan.getProblem());
         assertFalse(plan.isLimitReached());
-        assertEquals(1, plan.getSteps().size(), describe(real, plan));
-        CraftStep step = plan.getSteps().get(0);
-        assertEquals("gregtech:gt.recipe.wiremill", step.getRecipe().getMachineType());
+        assertEquals(
+            1,
+            plan.getSteps()
+                .size(),
+            describe(real, plan));
+        CraftStep step = plan.getSteps()
+            .get(0);
+        assertEquals(
+            "gregtech:gt.recipe.wiremill",
+            step.getRecipe()
+                .getMachineType());
         assertEquals(4L, step.getTimes());
         assertCount(plan.getItemsTaken(), real.key(4619), 4L);
         assertCount(plan.getItemsLeft(), real.key(4777), 8L);
@@ -115,17 +150,40 @@ class RealRecipesPlannerTest {
         assertFalse(plan.isPossible(), describe(real, plan));
         assertEquals(PlanProblem.NONE, plan.getProblem());
         assertFalse(plan.isLimitReached(), describe(real, plan));
-        assertFalse(plan.getSteps().isEmpty(), describe(real, plan));
+        assertFalse(
+            plan.getSteps()
+                .isEmpty(),
+            describe(real, plan));
         for (CraftStep step : plan.getSteps()) {
-            assertFalse(step.getRecipe().isMachineRecipe(), "G1 has no machines: " + step);
+            assertFalse(
+                step.getRecipe()
+                    .isMachineRecipe(),
+                "G1 has no machines: " + step);
         }
-        assertEquals(1, plan.getMissingItems().size(), describe(real, plan));
-        Map.Entry<ItemKey, Long> missing = plan.getMissingItems().entrySet().iterator().next();
-        assertEquals("Glass Tube", missing.getKey().toStack(1).getDisplayName());
+        assertEquals(
+            1,
+            plan.getMissingItems()
+                .size(),
+            describe(real, plan));
+        Map.Entry<ItemKey, Long> missing = plan.getMissingItems()
+            .entrySet()
+            .iterator()
+            .next();
+        assertEquals(
+            "Glass Tube",
+            missing.getKey()
+                .toStack(1)
+                .getDisplayName());
         assertEquals(Long.valueOf(1L), missing.getValue());
-        assertTrue(plan.getMissingFluids().isEmpty(), describe(real, plan));
+        assertTrue(
+            plan.getMissingFluids()
+                .isEmpty(),
+            describe(real, plan));
         assertNoPlaceholderMissing(plan);
-        assertTrue(plan.getTools().size() > 0, "G1 Vacuum Tube needs tools: " + describe(real, plan));
+        assertTrue(
+            plan.getTools()
+                .size() > 0,
+            "G1 Vacuum Tube needs tools: " + describe(real, plan));
         for (ToolSummary tool : plan.getTools()) {
             assertEquals(0L, tool.getToolsTaken(), "G1 has no stock tools: " + tool);
             assertTrue(tool.getToolsCrafted() > 0L, "tool must be made from stock material: " + tool);
@@ -143,15 +201,39 @@ class RealRecipesPlannerTest {
         assertFalse(plan.isPossible(), describe(real, plan));
         assertEquals(PlanProblem.NONE, plan.getProblem());
         assertFalse(plan.isLimitReached(), describe(real, plan));
-        assertEquals(2, plan.getSteps().size(), describe(real, plan));
-        assertEquals(1, plan.getMissingItems().size(), describe(real, plan));
-        Map.Entry<ItemKey, Long> missing = plan.getMissingItems().entrySet().iterator().next();
-        assertEquals("Integrated Logic Circuit", missing.getKey().toStack(1).getDisplayName());
+        assertEquals(
+            2,
+            plan.getSteps()
+                .size(),
+            describe(real, plan));
+        assertEquals(
+            1,
+            plan.getMissingItems()
+                .size(),
+            describe(real, plan));
+        Map.Entry<ItemKey, Long> missing = plan.getMissingItems()
+            .entrySet()
+            .iterator()
+            .next();
+        assertEquals(
+            "Integrated Logic Circuit",
+            missing.getKey()
+                .toStack(1)
+                .getDisplayName());
         assertEquals(Long.valueOf(1L), missing.getValue());
-        assertTrue(plan.getMissingFluids().isEmpty(), describe(real, plan));
-        assertTrue(real.recipesFor(missing.getKey()).isEmpty(), "raw missing item must have no recipe");
+        assertTrue(
+            plan.getMissingFluids()
+                .isEmpty(),
+            describe(real, plan));
+        assertTrue(
+            real.recipesFor(missing.getKey())
+                .isEmpty(),
+            "raw missing item must have no recipe");
         assertNoPlaceholderMissing(plan);
-        assertTrue(plan.getTools().isEmpty(), describe(real, plan));
+        assertTrue(
+            plan.getTools()
+                .isEmpty(),
+            describe(real, plan));
     }
 
     @Test
@@ -162,19 +244,43 @@ class RealRecipesPlannerTest {
             assertFalse(plan.isPossible(), net + " " + describe(real, plan));
             assertEquals(PlanProblem.NONE, plan.getProblem(), net + " " + describe(real, plan));
             assertFalse(plan.isLimitReached(), net + " " + describe(real, plan));
-            assertFalse(plan.getSteps().isEmpty(), net + " " + describe(real, plan));
+            assertFalse(
+                plan.getSteps()
+                    .isEmpty(),
+                net + " " + describe(real, plan));
             assertNoPlaceholderMissing(plan);
             if ("G3".equals(net)) {
-                assertEquals(1, plan.getMissingItems().size(), describe(real, plan));
-                Map.Entry<ItemKey, Long> missing = plan.getMissingItems().entrySet().iterator().next();
-                assertEquals("Mold (Ball)", missing.getKey().toStack(1).getDisplayName());
-                assertTrue(plan.getMissingFluids().isEmpty(), describe(real, plan));
+                assertEquals(
+                    1,
+                    plan.getMissingItems()
+                        .size(),
+                    describe(real, plan));
+                Map.Entry<ItemKey, Long> missing = plan.getMissingItems()
+                    .entrySet()
+                    .iterator()
+                    .next();
+                assertEquals(
+                    "Mold (Ball)",
+                    missing.getKey()
+                        .toStack(1)
+                        .getDisplayName());
+                assertTrue(
+                    plan.getMissingFluids()
+                        .isEmpty(),
+                    describe(real, plan));
                 assertToolsCraftedFromWorkshop(plan, "G3");
             } else {
-                assertTrue(plan.getMissingItems().isEmpty(), describe(real, plan));
+                assertTrue(
+                    plan.getMissingItems()
+                        .isEmpty(),
+                    describe(real, plan));
                 assertCountFluid(plan, "molten.brass", 144L);
                 assertCountFluid(plan, "molten.steel", 576L);
-                assertEquals(2, plan.getMissingFluids().size(), describe(real, plan));
+                assertEquals(
+                    2,
+                    plan.getMissingFluids()
+                        .size(),
+                    describe(real, plan));
                 assertToolsCraftedFromWorkshop(plan, net);
             }
         }
@@ -188,61 +294,79 @@ class RealRecipesPlannerTest {
             assertFalse(plan.isPossible(), net + " " + describe(real, plan));
             assertEquals(PlanProblem.NONE, plan.getProblem(), net + " " + describe(real, plan));
             assertFalse(plan.isLimitReached(), net + " " + describe(real, plan));
-            assertEquals(1, plan.getSteps().size(), net + " " + describe(real, plan));
+            assertEquals(
+                1,
+                plan.getSteps()
+                    .size(),
+                net + " " + describe(real, plan));
             assertEquals(
                 "gregtech:gt.recipe.assembler",
-                plan.getSteps().get(0).getRecipe().getMachineType());
-            assertEquals(1, plan.getMissingItems().size(), net + " " + describe(real, plan));
-            Map.Entry<ItemKey, Long> missing = plan.getMissingItems().entrySet().iterator().next();
-            assertEquals("Counter Sensor Location Card", missing.getKey().toStack(1).getDisplayName());
+                plan.getSteps()
+                    .get(0)
+                    .getRecipe()
+                    .getMachineType());
+            assertEquals(
+                1,
+                plan.getMissingItems()
+                    .size(),
+                net + " " + describe(real, plan));
+            Map.Entry<ItemKey, Long> missing = plan.getMissingItems()
+                .entrySet()
+                .iterator()
+                .next();
+            assertEquals(
+                "Counter Sensor Location Card",
+                missing.getKey()
+                    .toStack(1)
+                    .getDisplayName());
             assertEquals(Long.valueOf(1L), missing.getValue());
-            assertTrue(plan.getMissingFluids().isEmpty(), describe(real, plan));
-            assertTrue(real.recipesFor(missing.getKey()).isEmpty(), "missing card has no recipe in the pack");
+            assertTrue(
+                plan.getMissingFluids()
+                    .isEmpty(),
+                describe(real, plan));
+            assertTrue(
+                real.recipesFor(missing.getKey())
+                    .isEmpty(),
+                "missing card has no recipe in the pack");
             assertNoPlaceholderMissing(plan);
-            assertTrue(plan.getTools().isEmpty(), net + " " + describe(real, plan));
+            assertTrue(
+                plan.getTools()
+                    .isEmpty(),
+                net + " " + describe(real, plan));
         }
     }
 
     private static CraftPlan plan(RealRecipes real, String networkName, int targetNumber, int amount) {
+        CraftPlan plan = real.plan(networkName, real.key(targetNumber), amount, FluidStore.empty());
         RealRecipes.Network network = real.network(networkName);
-        ItemStack target = real.stack(targetNumber, 1);
-        return OrderPlanning.planCraft(
-            target,
-            amount,
-            network.stock(),
-            real,
-            FluidStore.empty(),
-            FluidOption.AUTO,
-            Collections.<ItemKey, Long>emptyMap(),
-            Collections.<ItemKey>emptySet(),
-            RecipeChoices.NONE,
-            environment(network),
-            null);
-    }
-
-    private static PlanEnvironment environment(RealRecipes.Network network) {
-        if (network.machineTypes()
-            .isEmpty()) {
-            return PlanEnvironment.builder()
-                .noMachines()
-                .build();
+        if (plan.isPossible()) {
+            assertNull(
+                PlanChecker.check(
+                    plan,
+                    amount,
+                    network.stock(),
+                    FluidStore.empty(),
+                    RealRecipes.environment(network)),
+                describe(real, plan));
         }
-        PlanEnvironment.Builder builder = PlanEnvironment.builder();
-        for (String machine : network.machineTypes()) {
-            builder.machine(machine, 1, 32L, true);
-        }
-        return builder.build();
+        return plan;
     }
 
     private static void assertToolsCraftedFromWorkshop(CraftPlan plan, String net) {
         if ("G4".equals(net)) {
-            assertFalse(plan.getTools().isEmpty(), "G4 uses its stock tools");
+            assertFalse(
+                plan.getTools()
+                    .isEmpty(),
+                "G4 uses its stock tools");
             for (ToolSummary tool : plan.getTools()) {
                 assertTrue(tool.getToolsTaken() > 0L, "G4 should take its stock tools: " + tool);
                 assertEquals(0L, tool.getToolsCrafted(), "G4 does not craft tools: " + tool);
             }
         } else {
-            assertFalse(plan.getTools().isEmpty(), net + " needs crafted tools");
+            assertFalse(
+                plan.getTools()
+                    .isEmpty(),
+                net + " needs crafted tools");
             for (ToolSummary tool : plan.getTools()) {
                 assertEquals(0L, tool.getToolsTaken(), net + " has no stock tools: " + tool);
                 assertTrue(tool.getToolsCrafted() > 0L, net + " must craft tools: " + tool);
@@ -252,21 +376,26 @@ class RealRecipesPlannerTest {
 
     private static void assertNoCircuitOrScrewdriver(CraftPlan plan, String context) {
         for (CraftStep step : plan.getSteps()) {
-            String output = displayName(step.getRecipe().getOutputKey()).toLowerCase(Locale.ROOT);
+            String output = displayName(
+                step.getRecipe()
+                    .getOutputKey()).toLowerCase(Locale.ROOT);
             assertFalse(output.contains("programmed circuit"), context + " step " + output);
             assertFalse(output.contains("screwdriver"), context + " step " + output);
-            for (ItemKey used : step.getItemsUsed().keySet()) {
+            for (ItemKey used : step.getItemsUsed()
+                .keySet()) {
                 String name = displayName(used).toLowerCase(Locale.ROOT);
                 assertFalse(name.contains("programmed circuit"), context + " used " + name);
                 assertFalse(name.contains("screwdriver"), context + " used " + name);
             }
         }
-        for (ItemKey taken : plan.getItemsTaken().keySet()) {
+        for (ItemKey taken : plan.getItemsTaken()
+            .keySet()) {
             String name = displayName(taken).toLowerCase(Locale.ROOT);
             assertFalse(name.contains("programmed circuit"), context + " taken " + name);
             assertFalse(name.contains("screwdriver"), context + " taken " + name);
         }
-        for (ItemKey missing : plan.getMissingItems().keySet()) {
+        for (ItemKey missing : plan.getMissingItems()
+            .keySet()) {
             String name = displayName(missing).toLowerCase(Locale.ROOT);
             assertFalse(name.contains("programmed circuit"), context + " missing " + name);
             assertFalse(name.contains("screwdriver"), context + " missing " + name);
@@ -274,7 +403,8 @@ class RealRecipesPlannerTest {
     }
 
     private static void assertNoPlaceholderMissing(CraftPlan plan) {
-        for (ItemKey key : plan.getMissingItems().keySet()) {
+        for (ItemKey key : plan.getMissingItems()
+            .keySet()) {
             String registry = "";
             try {
                 registry = String.valueOf(Item.itemRegistry.getNameForObject(key.getItem()));
@@ -295,8 +425,11 @@ class RealRecipesPlannerTest {
     }
 
     private static void assertCountFluid(CraftPlan plan, String fluidName, long expected) {
-        for (Map.Entry<FluidKey, Long> entry : plan.getMissingFluids().entrySet()) {
-            if (fluidName.equals(entry.getKey().getName())) {
+        for (Map.Entry<FluidKey, Long> entry : plan.getMissingFluids()
+            .entrySet()) {
+            if (fluidName.equals(
+                entry.getKey()
+                    .getName())) {
                 assertEquals(Long.valueOf(expected), entry.getValue());
                 return;
             }
@@ -308,7 +441,8 @@ class RealRecipesPlannerTest {
         if (key == null) {
             return "null";
         }
-        return key.toStack(1).getDisplayName();
+        return key.toStack(1)
+            .getDisplayName();
     }
 
     private static String describe(RealRecipes real, CraftPlan plan) {
@@ -318,7 +452,9 @@ class RealRecipesPlannerTest {
             .append(" problem=")
             .append(plan.getProblem())
             .append(" steps=")
-            .append(plan.getSteps().size())
+            .append(
+                plan.getSteps()
+                    .size())
             .append(" taken=")
             .append(plan.getItemsTaken())
             .append(" missing=")
@@ -332,9 +468,10 @@ class RealRecipesPlannerTest {
             builder.append("\n  ")
                 .append(step.getTimes())
                 .append("x ")
-                .append(recipe.getOutputKey()
-                    .toStack(1)
-                    .getDisplayName())
+                .append(
+                    recipe.getOutputKey()
+                        .toStack(1)
+                        .getDisplayName())
                 .append(" [")
                 .append(recipe.isMachineRecipe() ? recipe.getMachineType() : "mesa")
                 .append("] items=")

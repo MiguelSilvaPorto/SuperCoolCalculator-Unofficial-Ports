@@ -117,8 +117,22 @@ public final class CraftRecipe {
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs) {
-        this(output, ingredients, storedLeftovers, machineType, tools, fluidInputs, null, null, null, null, false, -1, -1,
-            null, null);
+        this(
+            output,
+            ingredients,
+            storedLeftovers,
+            machineType,
+            tools,
+            fluidInputs,
+            null,
+            null,
+            null,
+            null,
+            false,
+            -1,
+            -1,
+            null,
+            null);
     }
 
     private CraftRecipe(ItemStack output, List<Ingredient> ingredients, List<ItemStack> storedLeftovers,

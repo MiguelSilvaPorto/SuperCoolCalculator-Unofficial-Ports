@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
 
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import org.apache.logging.log4j.LogManager;
@@ -39,12 +40,14 @@ public final class RecipeCache implements RecipeSource {
     private final Map<String, Integer> unknownKinds;
     private final Throwable firstFailure;
     private final String report;
+    private final Map<Item, List<ItemKey>> keysByItem;
     private volatile AvailabilityIndex availabilityIndex;
 
     private RecipeCache(Map<ItemKey, List<CraftRecipe>> index, RecipeAnalysis analysis, byte[] fingerprint,
         int recipeCount, int usableRecipeCount, int unknownCount, int refusedCount, int failedCount,
         Map<String, Integer> unknownKinds, Throwable firstFailure, String report) {
         this.index = index;
+        this.keysByItem = RecipeSource.keysByItem(index.keySet());
         this.analysis = analysis;
         this.fingerprint = fingerprint == null ? null : fingerprint.clone();
         this.recipeCount = recipeCount;
@@ -510,12 +513,13 @@ public final class RecipeCache implements RecipeSource {
             return Collections.emptyList();
         }
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
-        for (Map.Entry<ItemKey, List<CraftRecipe>> entry : index.entrySet()) {
-            ItemKey key = entry.getKey();
-            if (!RecipeSource.patternMatches(pattern, key)) {
-                continue;
+        List<ItemKey> keys = keysByItem.get(pattern.getItem());
+        if (keys != null) {
+            for (ItemKey key : keys) {
+                if (RecipeSource.patternMatches(pattern, key)) {
+                    result.addAll(index.get(key));
+                }
             }
-            result.addAll(entry.getValue());
         }
         return result;
     }

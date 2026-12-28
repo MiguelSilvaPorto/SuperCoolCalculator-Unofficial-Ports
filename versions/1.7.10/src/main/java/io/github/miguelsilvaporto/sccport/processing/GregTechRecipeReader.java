@@ -14,6 +14,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.item.ItemStack;
@@ -101,6 +102,25 @@ public final class GregTechRecipeReader {
             }
         }
         return readRecipes(recipes, machineType, mapName);
+    }
+
+    /** Adds every item, without its NBT, that a recipe of this map gives; does not read anything else. */
+    static void addOutputs(Object map, Set<ItemKey> into) {
+        Object all = map == null ? null : invoke(map, "getAllRecipes");
+        if (!(all instanceof Collection)) {
+            return;
+        }
+        for (Object recipe : (Collection<?>) all) {
+            Object outputs = recipe == null ? null : get(access(recipe.getClass()).outputs, recipe);
+            if (!(outputs instanceof ItemStack[])) {
+                continue;
+            }
+            for (ItemStack output : (ItemStack[]) outputs) {
+                if (output != null && output.getItem() != null) {
+                    into.add(ItemKey.of(new ItemStack(output.getItem(), 1, output.getItemDamage())));
+                }
+            }
+        }
     }
 
     /** Reads a raw collection of GTRecipe objects; public for tests and scale benchmarks. */

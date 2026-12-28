@@ -1,22 +1,16 @@
 package io.github.miguelsilvaporto.sccport.craft;
 
-import java.util.Map;
-import java.util.Set;
-import java.util.function.BooleanSupplier;
-
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /**
- * Optional fast forward-closure view of a recipe source for the planner: which items, templates
- * and fluids can possibly be made from a stock and the available machines, ignoring counts and
- * craft costs. Sources that can build this cheaply implement it; the planner uses it only to skip
- * branches that can never lead to a possible plan.
+ * A recipe source that can list all its recipes as a {@link RecipeGraph}. The planner uses the
+ * graph to skip ways that can never lead to a possible plan.
  */
-public interface ReachabilitySource {
+public interface ReachabilitySource extends RecipeSource {
 
-    /** What can possibly be made from a stock; all queries are over-approximations. */
+    /** What can possibly be made from a stock; all answers are over-approximations. */
     interface Reachable {
 
         boolean contains(ItemKey key);
@@ -26,10 +20,6 @@ public interface ReachabilitySource {
         boolean containsFluid(FluidKey fluid);
     }
 
-    /**
-     * Computes the forward closure for this stock and environment. Callers must not mutate the
-     * maps or sets while it runs.
-     */
-    Reachable computeReachable(Map<ItemKey, Long> stock, Map<ItemKey, Long> seedStock,
-        Set<ItemKey> machineTools, FluidStore fluids, PlanEnvironment environment, BooleanSupplier cancelled);
+    /** The graph of all recipes, or null when they cannot be listed (yet). */
+    RecipeGraph recipeGraph();
 }

@@ -133,15 +133,21 @@ public final class GregTechRecipes {
         if (isIntegratedCircuit(stack)) {
             return true;
         }
-        try {
-            Class<?> circuit = Class.forName("gregtech.common.items.ItemIntegratedCircuit");
-            if (circuit.isInstance(stack.getItem())) {
-                return true;
+        return CircuitItem.TYPE != null && CircuitItem.TYPE.isInstance(stack.getItem());
+    }
+
+    /** The circuit item of GregTech, looked up once; GregTech is optional. */
+    private static final class CircuitItem {
+
+        static final Class<?> TYPE = find();
+
+        private static Class<?> find() {
+            try {
+                return Class.forName("gregtech.common.items.ItemIntegratedCircuit");
+            } catch (ClassNotFoundException | LinkageError e) {
+                return null;
             }
-        } catch (Throwable ignored) {
-            // GregTech is optional and may not be present in unit tests.
         }
-        return false;
     }
 
     static boolean isGhostCircuitKey(ItemKey key) {

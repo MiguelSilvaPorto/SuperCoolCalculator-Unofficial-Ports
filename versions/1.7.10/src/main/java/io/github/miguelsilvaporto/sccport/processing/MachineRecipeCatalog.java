@@ -10,12 +10,17 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.minecraft.item.ItemStack;
+
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Cache of output indexes keyed by machine type. Safe for concurrent planner threads. */
 public final class MachineRecipeCatalog {
@@ -26,6 +31,7 @@ public final class MachineRecipeCatalog {
     private static final ConcurrentHashMap<String, Integer> BUILDS = new ConcurrentHashMap<String, Integer>();
     private static final ConcurrentHashMap<String, MachineRecipeStats.ListStats> STATS = new ConcurrentHashMap<String, MachineRecipeStats.ListStats>();
     private static volatile Map<String, Object> gregTechMaps;
+    private static volatile Set<ItemKey> everyOutput;
 
     private MachineRecipeCatalog() {}
 
@@ -160,12 +166,42 @@ public final class MachineRecipeCatalog {
         return maps;
     }
 
+    /**
+     * True when any machine of the pack, on this network or not, gives this item. Reads only the
+     * outputs of the lists, once.
+     */
+    static boolean madeSomewhere(ItemKey key) {
+        Set<ItemKey> made = everyOutput;
+        if (made == null) {
+            synchronized (MachineRecipeCatalog.class) {
+                made = everyOutput;
+                if (made == null) {
+                    made = new HashSet<ItemKey>();
+                    for (Object map : gregTechMaps().values()) {
+                        try {
+                            GregTechRecipeReader.addOutputs(map, made);
+                        } catch (RuntimeException | LinkageError error) {
+                            SccPort.LOG.warn("Could not read the outputs of a machine recipe list", error);
+                        }
+                    }
+                    for (TaughtRecipe recipe : MachineRecipeSource.furnaceRecipes()) {
+                        made.add(recipe.output());
+                    }
+                    everyOutput = made;
+                }
+            }
+        }
+        return made.contains(ItemKey.of(new ItemStack(key.getItem(), 1, key.getDamage())));
+    }
+
     /** Drops every cached index, stats and interning pool (server start/stop, tests). */
     public static void clear() {
         CACHE.clear();
         BUILDS.clear();
         STATS.clear();
         gregTechMaps = null;
+        everyOutput = null;
+        MachineRecipeSource.clearGraphs();
         GregTechRecipeReader.clearCaches();
     }
 

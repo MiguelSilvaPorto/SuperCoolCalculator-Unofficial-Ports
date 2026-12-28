@@ -808,6 +808,13 @@ public final class RecipePreparer implements RecipeSource {
         return currentCache.getOutputKeys();
     }
 
+    /** The ready cache itself: it never changes, while this object gets a new one after a reload. */
+    @Override
+    public RecipeSource content() {
+        RecipeCache currentCache = cache;
+        return currentCache == null || state != State.READY ? this : currentCache;
+    }
+
     @Override
     public java.util.Set<ItemKey> outputKeys() {
         RecipeCache currentCache = cache;
@@ -824,6 +831,12 @@ public final class RecipePreparer implements RecipeSource {
             return Collections.emptyList();
         }
         return currentCache.recipesFor(output);
+    }
+
+    @Override
+    public MissingKind missingKind(ItemKey key) {
+        RecipeSource current = content();
+        return current == this ? RecipeSource.super.missingKind(key) : current.missingKind(key);
     }
 
     @Override

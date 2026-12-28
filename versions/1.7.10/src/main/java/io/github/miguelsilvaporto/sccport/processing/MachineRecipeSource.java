@@ -16,17 +16,40 @@ import java.util.Map;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
+import io.github.miguelsilvaporto.sccport.craft.MissingKind;
+import io.github.miguelsilvaporto.sccport.craft.ReachabilitySource;
+import io.github.miguelsilvaporto.sccport.craft.RecipeGraph;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Combines crafting-table recipes with indexed machine recipes (taught, furnace, AE2, GT). */
-public final class MachineRecipeSource implements RecipeSource {
+public final class MachineRecipeSource implements ReachabilitySource {
+
+    private static final int REMEMBERED_GRAPHS = 4;
+    /** Building a graph reads every recipe, so the last ones are kept for the next requests. */
+    private static final Map<List<Object>, RecipeGraph> GRAPHS = new LinkedHashMap<List<Object>, RecipeGraph>(
+        8,
+        0.75F,
+        true) {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<List<Object>, RecipeGraph> eldest) {
+            return size() > REMEMBERED_GRAPHS;
+        }
+    };
 
     private final RecipeSource base;
+    /** Graph of the last call and what it was made of; guarded by GRAPHS. */
+    private List<Object> ownParts;
+    private RecipeGraph ownGraph;
     private final List<TaughtRecipe> machineRecipes;
     private final MachineRecipeIndex directIndex;
     private volatile MachineRecipeIndex taughtIndex;
     private final String[] lazyMachineTypes;
+    /** True for the source of a real network, which reads the lists of its machines from the game. */
+    private final boolean lazy;
 
     public MachineRecipeSource(RecipeSource base, List<TaughtRecipe> machineRecipes) {
         this.base = base;
@@ -42,6 +65,7 @@ public final class MachineRecipeSource implements RecipeSource {
         this.directIndex = MachineRecipeIndex.of(copy);
         this.taughtIndex = MachineRecipeIndex.empty();
         this.lazyMachineTypes = new String[0];
+        this.lazy = false;
     }
 
     /** Direct constructor with an already-built index (used by tests and caches). */
@@ -51,6 +75,7 @@ public final class MachineRecipeSource implements RecipeSource {
         this.directIndex = index == null ? MachineRecipeIndex.empty() : index;
         this.taughtIndex = MachineRecipeIndex.empty();
         this.lazyMachineTypes = new String[0];
+        this.lazy = false;
     }
 
     private MachineRecipeSource(RecipeSource base, List<String> machineTypes, List<TaughtRecipe> taught) {
@@ -75,6 +100,7 @@ public final class MachineRecipeSource implements RecipeSource {
             }
         }
         this.lazyMachineTypes = types.toArray(new String[types.size()]);
+        this.lazy = true;
     }
 
     /**
@@ -143,6 +169,73 @@ public final class MachineRecipeSource implements RecipeSource {
         return result;
     }
 
+    /** Graph of the table and machine recipes; null while the table recipes cannot be listed. */
+    @Override
+    public RecipeGraph recipeGraph() {
+        RecipeSource table = base == null ? null : base.content();
+        if (table != null && (!table.isReady() || table.outputKeys()
+            .isEmpty())) {
+            return null;
+        }
+        List<Object> parts = new ArrayList<Object>();
+        parts.add(new Same(table));
+        parts.add(new Same(machineRecipes.isEmpty() && directIndex.recipeCount() > 0 ? directIndex : null));
+        for (TaughtRecipe recipe : machineRecipes) {
+            parts.add(new Same(recipe));
+        }
+        for (String type : lazyMachineTypes) {
+            parts.add(new Same(MachineRecipeCatalog.indexFor(type)));
+        }
+        synchronized (GRAPHS) {
+            if (parts.equals(ownParts)) {
+                return ownGraph;
+            }
+            RecipeGraph graph = GRAPHS.get(parts);
+            if (graph == null) {
+                List<CraftRecipe> recipes = new ArrayList<CraftRecipe>();
+                if (table != null) {
+                    for (ItemKey output : table.outputKeys()) {
+                        addAll(recipes, table.recipesFor(output));
+                    }
+                }
+                recipes.addAll(extraRecipes());
+                graph = RecipeGraph.of(recipes);
+                GRAPHS.put(parts, graph);
+            }
+            ownParts = parts;
+            ownGraph = graph;
+            return graph;
+        }
+    }
+
+    /** Forgets every graph (server start and stop). */
+    static void clearGraphs() {
+        synchronized (GRAPHS) {
+            GRAPHS.clear();
+            RecipeGraph.forgetTools();
+        }
+    }
+
+    /** Compares two parts of a source by identity. */
+    private static final class Same {
+
+        private final Object part;
+
+        Same(Object part) {
+            this.part = part;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(part);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Same && ((Same) other).part == part;
+        }
+    }
+
     @Override
     public List<CraftRecipe> recipesFor(ItemKey output) {
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
@@ -203,6 +296,17 @@ public final class MachineRecipeSource implements RecipeSource {
                     .recipesMatchingOutput(pattern));
         }
         return result;
+    }
+
+    /** An item is only unknown when no table recipe and no machine of the whole pack makes it. */
+    @Override
+    public MissingKind missingKind(ItemKey key) {
+        MissingKind kind = base == null ? ReachabilitySource.super.missingKind(key) : base.missingKind(key);
+        if (kind == MissingKind.UNKNOWN && (!recipesMatchingOutput(new ItemStack(key.getItem(), 1, key.getDamage()))
+            .isEmpty() || lazy && MachineRecipeCatalog.madeSomewhere(key))) {
+            return MissingKind.MADE_ELSEWHERE;
+        }
+        return kind;
     }
 
     private static void addAll(List<CraftRecipe> target, List<CraftRecipe> source) {

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.item.ItemStack;
 
@@ -36,7 +37,15 @@ final class ToolWear {
         }
     }
 
+    /** Uses of whole tools; finding them out takes a while and depends on nothing but the tool. */
+    private static final Map<Key, Long> KNOWN = new ConcurrentHashMap<Key, Long>();
+
     private final Map<Key, Track> tracks = new HashMap<Key, Track>();
+
+    /** For a new game, where the tools may have other settings. */
+    static void forget() {
+        KNOWN.clear();
+    }
 
     long remainingUses(ItemStack stack, ToolKind kind) {
         if (kind == null || !ToolLogic.isValid(stack)) {
@@ -48,7 +57,13 @@ final class ToolWear {
         if (kind.getMode() == ToolKind.WearMode.ONE_USE) {
             return 1L;
         }
-        return track(stack, kind).remaining();
+        Key key = new Key(kind, ItemKey.of(stack));
+        Long uses = KNOWN.get(key);
+        if (uses == null) {
+            uses = Long.valueOf(track(stack, kind).remaining());
+            KNOWN.put(key, uses);
+        }
+        return uses.longValue();
     }
 
     Advance advance(ItemStack stack, ToolKind kind, long uses) {
@@ -149,9 +164,64 @@ final class ToolWear {
 
         long remaining() {
             if (lifespan == -2L) {
+                long quick = quickLife();
+                if (quick != 0L) {
+                    return quick;
+                }
                 simulateUntil(Long.MAX_VALUE);
             }
             return lifespan == UNKNOWN ? UNKNOWN : lifespan;
+        }
+
+        /**
+         * GregTech tools only count up their damage. When two uses do just that to a copy, the uses up
+         * to shortly before the end are worked out and only the last ones are really tried. 0 when the
+         * tool behaves in any other way, UNKNOWN when it never wears out.
+         */
+        private long quickLife() {
+            ItemStack start = checkpoints.get(0);
+            if (kind.getMode() != ToolKind.WearMode.NBT_WEAR || start.stackTagCompound == null
+                || !start.stackTagCompound.hasKey("GT.ToolStats", 10)) {
+                return 0L;
+            }
+            ItemStack once = ToolLogic.useTool(start, kind);
+            ItemStack twice = once == null ? null : ToolLogic.useTool(once, kind);
+            if (twice == null) {
+                return once == null ? 1L : 2L;
+            }
+            long damage = damage(start);
+            long step = damage(once) - damage;
+            if (step <= 0L || !ToolLogic.sameStack(once, withDamage(start, damage + step))
+                || !ToolLogic.sameStack(twice, withDamage(start, damage + 2L * step))) {
+                return 0L;
+            }
+            long max = maxDamage(start);
+            long skipped = max <= 0L ? ToolLogic.MAX_WEAR_COMPARE_USES : Math.max(0L, (max - damage) / step - 2L);
+            ItemStack late = withDamage(start, damage + skipped * step);
+            for (long uses = skipped + 1L; uses <= skipped + 4L; uses++) {
+                late = ToolLogic.useTool(late, kind);
+                if (late == null) {
+                    return uses;
+                }
+            }
+            return max <= 0L ? UNKNOWN : 0L;
+        }
+
+        private static long damage(ItemStack tool) {
+            return tool.stackTagCompound.getCompoundTag("GT.ToolStats")
+                .getLong("Damage");
+        }
+
+        private static long maxDamage(ItemStack tool) {
+            return tool.stackTagCompound.getCompoundTag("GT.ToolStats")
+                .getLong("MaxDamage");
+        }
+
+        private static ItemStack withDamage(ItemStack tool, long damage) {
+            ItemStack copy = tool.copy();
+            copy.stackTagCompound.getCompoundTag("GT.ToolStats")
+                .setLong("Damage", damage);
+            return copy;
         }
 
         ItemStack stateAt(long uses) {

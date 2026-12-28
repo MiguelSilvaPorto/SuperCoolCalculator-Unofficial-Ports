@@ -263,6 +263,26 @@ public final class PlanEnvironment {
         return false;
     }
 
+    /** Highest voltage of a machine of this type that can work now, or 0 when there is none. */
+    public long highestVoltage(String machineType) {
+        if (!restrictMachines) {
+            return Long.MAX_VALUE;
+        }
+        long highest = 0L;
+        for (Map.Entry<String, List<MachineUnit>> entry : machines.entrySet()) {
+            if (!TaughtRecipeNames.ANY_MACHINE.equals(machineType) && !entry.getKey()
+                .equals(machineType)) {
+                continue;
+            }
+            for (MachineUnit unit : entry.getValue()) {
+                if (unit.powered && !unit.busy) {
+                    highest = Math.max(highest, unit.voltage);
+                }
+            }
+        }
+        return highest;
+    }
+
     /**
      * Time and energy of one recipe run on the machines available for {@code machineType}, or
      * null when no powered machine can reach the recipe voltage. Recipe duration is divided by
@@ -274,7 +294,9 @@ public final class PlanEnvironment {
         }
         List<MachineUnit> units;
         if (!restrictMachines) {
-            units = Collections.singletonList(new MachineUnit(machineType, DEFAULT_VOLTAGE, true, false));
+            // Nothing is known about the network: assume a machine that can run the recipe.
+            long voltage = Math.max(DEFAULT_VOLTAGE, voltageFor(euPerTick));
+            units = Collections.singletonList(new MachineUnit(machineType, voltage, true, false));
         } else if (TaughtRecipeNames.ANY_MACHINE.equals(machineType)) {
             units = new ArrayList<MachineUnit>();
             for (List<MachineUnit> list : machines.values()) {
