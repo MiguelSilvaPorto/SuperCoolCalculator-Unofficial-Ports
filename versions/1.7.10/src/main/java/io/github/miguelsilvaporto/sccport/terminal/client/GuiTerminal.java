@@ -603,6 +603,15 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
      * right click with a filled container empties it into the network.
      */
     private boolean clickFluid(TerminalCell cell, int mouseButton) {
+        if (mouseButton == 2 && cell != null && cell.fluid() != null) {
+            TerminalFluidClient.sendOrderFluid(
+                terminalX,
+                terminalY,
+                terminalZ,
+                cell.fluid()
+                    .getKey());
+            return true;
+        }
         if (mouseButton != 0 && mouseButton != 1) {
             return false;
         }
@@ -1514,7 +1523,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             drawTooltip(itemTooltip(hovered.item()), mouseX, mouseY);
         } else {
             TerminalFluidEntry fluid = hovered.fluid();
-            drawTooltip(TerminalFluidClient.tooltipLines(fluid.getKey(), fluid.getAmount(), false), mouseX, mouseY);
+            drawTooltip(TerminalFluidClient.tooltipLines(fluid.getKey(), fluid.getAmount(), true), mouseX, mouseY);
         }
     }
 

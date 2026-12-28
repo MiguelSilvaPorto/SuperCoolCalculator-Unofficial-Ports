@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
@@ -799,6 +800,46 @@ public final class OrderServer {
             this.fluids = fluids;
             this.machines = machines;
         }
+    }
+
+    /** Plans and starts making new fluid for an order from the terminal fluid view. */
+    public static boolean startFluidOrder(World world, int x, int y, int z, EntityPlayerMP player, FluidKey fluid,
+        long amount) {
+        if (world == null || world.isRemote || player == null || fluid == null || amount <= 0L) {
+            return false;
+        }
+        NetworkSnapshot snap;
+        try {
+            snap = snapshot(world, x, y, z);
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not open network for fluid order", e);
+            return false;
+        }
+        RecipePreparer preparer = RecipePreparer.current();
+        if (preparer == null) {
+            return false;
+        }
+        RecipeSource source = snap.machines.source(preparer);
+        if (!source.isReady()) {
+            return false;
+        }
+        CraftPlan plan = OrderPlanning.planFluid(
+            fluid,
+            amount,
+            snap.stock,
+            source,
+            snap.fluids,
+            FluidOption.AUTO,
+            snap.stock,
+            snap.machines.heldTools(),
+            snap.machines.selectableCircuitTypes(),
+            RecipeChoices.NONE,
+            snap.environment,
+            null);
+        if (plan == null || !plan.isPossible() || !hasMachineStep(plan)) {
+            return false;
+        }
+        return ProcessingOrders.start(world, x, y, z, player, plan) != null;
     }
 
     private static NetworkSnapshot snapshot(World world, int x, int y, int z) {

@@ -16,6 +16,7 @@ import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
@@ -307,6 +308,56 @@ public final class OrderPlanning {
             choices == null ? RecipeChoices.NONE : choices,
             environment,
             cancellation);
+    }
+
+    /** Plans a new fluid amount from the network stock and fluids (the target fluid is made new). */
+    public static CraftPlan planFluid(FluidKey fluid, long amount, Map<ItemKey, Long> liveStock, RecipeSource source,
+        FluidStore liveFluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment,
+        BooleanSupplier cancellation) {
+        if (fluid == null) {
+            throw new IllegalArgumentException("fluid");
+        }
+        Map<ItemKey, Long> planning = planningStock(liveStock, null);
+        FluidStore fluids = planningFluids(liveFluids, fluid);
+        return CraftPlanner.planFluid(
+            fluid,
+            amount,
+            planning,
+            source,
+            fluids,
+            option,
+            Collections.<ItemKey>emptyList(),
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices == null ? RecipeChoices.NONE : choices,
+            environment,
+            cancellation);
+    }
+
+    /** Fluid snapshot for planning where the target fluid is removed like a target item. */
+    public static FluidStore planningFluids(final FluidStore live, final FluidKey target) {
+        if (live == null || target == null) {
+            return live == null ? FluidStore.empty() : live;
+        }
+        return new FluidStore() {
+
+            @Override
+            public long getAmount(FluidKey fluid) {
+                return target.equals(fluid) ? 0L : live.getAmount(fluid);
+            }
+
+            @Override
+            public long drain(FluidKey fluid, long amount, boolean simulate) {
+                return target.equals(fluid) ? 0L : live.drain(fluid, amount, simulate);
+            }
+
+            @Override
+            public long fill(FluidKey fluid, long amount, boolean simulate) {
+                return live.fill(fluid, amount, simulate);
+            }
+        };
     }
 
     /** Builds the full plan answer (with live stock amounts) for a plan request. */

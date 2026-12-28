@@ -188,6 +188,7 @@ scc_processing.gui.custom.byproduct.scroll=Shift + rolar: chance (Ctrl: 1%%)
 scc_processing.msg.unknown_fluid=fluido desconhecido
 scc_processing.msg.unknown_item=item desconhecido
 scc_processing.msg.missing_fluid=Falta fluido: %s
+scc_processing.msg.waiting_fluid_room=Aguardando espaço nos tanques da rede
 scc_processing.msg.missing_item_count=Faltam %sx %s
 scc_processing.msg.missing_item=Falta %s
 scc_processing.msg.missing_tool=Falta ferramenta: %s

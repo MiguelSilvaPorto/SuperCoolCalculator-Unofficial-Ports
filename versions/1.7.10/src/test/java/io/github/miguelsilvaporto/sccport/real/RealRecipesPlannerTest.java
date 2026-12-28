@@ -314,7 +314,7 @@ class RealRecipesPlannerTest {
             assertFalse(plan.isLimitReached(), net + " " + describe(real, plan));
             boolean g3 = "G3".equals(net);
             assertEquals(
-                g3 ? 30 : "G2".equals(net) ? 26 : 20,
+                g3 ? 32 : "G2".equals(net) ? 26 : 20,
                 plan.getSteps()
                     .size(),
                 net + " " + describe(real, plan));

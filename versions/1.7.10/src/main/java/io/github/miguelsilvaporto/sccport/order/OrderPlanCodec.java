@@ -22,7 +22,7 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 public final class OrderPlanCodec {
 
     private static final int MAGIC = 0x53434F50;
-    private static final int VERSION = 4;
+    private static final int VERSION = 5;
     private static final int MAX_DECOMPRESSED_BYTES = 8 * 1024 * 1024;
     private static final int MAX_LIST_ENTRIES = 1000000;
     private static final int MAX_TEXT_CHARS = 512;
@@ -133,8 +133,14 @@ public final class OrderPlanCodec {
         throws IOException {
         OrderWire.writeVarInt(out, list.size());
         for (OrderPlanData.Step step : list) {
-            OrderWire.writeKey(out, step.getOutput(), resolver);
-            OrderWire.writeVarInt(out, step.getOutputCount());
+            out.writeBoolean(step.isFluid());
+            if (step.isFluid()) {
+                OrderWire.writeFluid(out, step.getOutputFluid(), resolver);
+                OrderWire.writeVarLong(out, step.getFluidAmount());
+            } else {
+                OrderWire.writeKey(out, step.getOutput(), resolver);
+                OrderWire.writeVarInt(out, step.getOutputCount());
+            }
             OrderWire.writeVarLong(out, step.getTimes());
         }
     }
@@ -296,13 +302,24 @@ public final class OrderPlanCodec {
         int count = readCount(in);
         List<OrderPlanData.Step> list = new ArrayList<OrderPlanData.Step>(Math.min(count, 1024));
         for (int i = 0; i < count; i++) {
-            ItemKey output = OrderWire.readKey(in, resolver);
-            int outputCount = OrderWire.readVarInt(in);
-            long times = readNonNegative(in);
-            if (outputCount <= 0) {
-                throw new IOException("output count out of range");
+            boolean fluid = in.readBoolean();
+            if (fluid) {
+                FluidKey outputFluid = OrderWire.readFluid(in, resolver);
+                long amount = OrderWire.readVarLong(in);
+                long times = readNonNegative(in);
+                if (outputFluid == null || amount <= 0L || times <= 0L) {
+                    throw new IOException("fluid step out of range");
+                }
+                list.add(new OrderPlanData.Step(outputFluid, amount, times));
+            } else {
+                ItemKey output = OrderWire.readKey(in, resolver);
+                int outputCount = OrderWire.readVarInt(in);
+                long times = readNonNegative(in);
+                if (output == null || outputCount <= 0 || times <= 0L) {
+                    throw new IOException("output count out of range");
+                }
+                list.add(new OrderPlanData.Step(output, outputCount, times));
             }
-            list.add(new OrderPlanData.Step(output, outputCount, times));
         }
         return list;
     }
