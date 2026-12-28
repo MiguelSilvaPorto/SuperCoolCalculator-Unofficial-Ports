@@ -7,11 +7,11 @@ package io.github.miguelsilvaporto.sccport.distributor;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.forge.ForgeContainerTransfer;
 
 /** Container of the Stellar Distributor window. */

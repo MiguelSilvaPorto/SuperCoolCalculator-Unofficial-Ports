@@ -9,12 +9,12 @@ package io.github.miguelsilvaporto.sccport.parts;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.ICrafting;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.iface.InterfaceEngine;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 

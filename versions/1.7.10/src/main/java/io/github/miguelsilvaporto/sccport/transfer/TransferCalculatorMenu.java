@@ -7,13 +7,13 @@ package io.github.miguelsilvaporto.sccport.transfer;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.ICrafting;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 
 /**
  * Container of the Transfer Calculator. It owns only the player's own 36 slots (3x9 and hotbar);

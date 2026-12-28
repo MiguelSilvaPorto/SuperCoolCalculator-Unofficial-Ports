@@ -7,9 +7,10 @@
 package io.github.miguelsilvaporto.sccport.terminal;
 
 import net.minecraft.entity.player.EntityPlayer;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 
 /** Empty container (no slots, as the original window) that validates the clicked monitor. */
 public class ContainerCalculatorMonitor extends SccContainer {

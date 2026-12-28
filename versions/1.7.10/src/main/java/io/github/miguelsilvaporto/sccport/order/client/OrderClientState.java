@@ -56,8 +56,7 @@ public final class OrderClientState {
             return;
         }
         ItemStack stack = target.toStack(1);
-        OrderNetwork
-            .sendToServer(new OrderPlanRequestMessage(x, y, z, nonce, stack, 1, true), ClientNetwork.player());
+        OrderNetwork.sendToServer(new OrderPlanRequestMessage(x, y, z, nonce, stack, 1, true), ClientNetwork.player());
     }
 
     public static void requestOrder(int x, int y, int z, ItemKey target, int amount) {

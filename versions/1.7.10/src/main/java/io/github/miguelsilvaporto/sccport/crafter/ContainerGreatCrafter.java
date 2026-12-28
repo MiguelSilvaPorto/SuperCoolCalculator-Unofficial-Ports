@@ -1,8 +1,9 @@
 package io.github.miguelsilvaporto.sccport.crafter;
 
 import net.minecraft.entity.player.EntityPlayer;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 
 /** 176×170 window container with no item slots; all data comes from the synced tile entity. */
 public class ContainerGreatCrafter extends SccContainer {

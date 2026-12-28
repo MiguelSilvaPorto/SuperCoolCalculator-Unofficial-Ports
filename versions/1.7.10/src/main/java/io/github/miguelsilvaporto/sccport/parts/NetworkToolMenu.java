@@ -5,8 +5,9 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import net.minecraft.entity.player.EntityPlayer;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.item.ItemStack;
+
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 
 public class NetworkToolMenu extends SccContainer {
 

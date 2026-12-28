@@ -79,8 +79,10 @@ public final class TerminalFluidClient {
 
     public static void sendRowClick(int x, int y, int z, TerminalFluidKey fluid, int button, boolean shift,
         boolean ctrl) {
-        NetworkMessageGuard
-            .sendToServer(SccPort.network, TerminalFluidClickMessage.row(x, y, z, fluid, button, shift, ctrl), player());
+        NetworkMessageGuard.sendToServer(
+            SccPort.network,
+            TerminalFluidClickMessage.row(x, y, z, fluid, button, shift, ctrl),
+            player());
     }
 
     public static void sendCarriedClick(int x, int y, int z, ItemStack cursor, int button, boolean shift,

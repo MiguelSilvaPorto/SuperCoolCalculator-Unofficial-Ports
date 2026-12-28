@@ -9,11 +9,12 @@ package io.github.miguelsilvaporto.sccport.parts;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 
 public class DestructorMenu extends SccContainer {
 

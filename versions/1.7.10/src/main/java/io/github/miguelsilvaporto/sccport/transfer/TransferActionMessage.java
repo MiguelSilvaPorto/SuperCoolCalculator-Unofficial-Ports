@@ -26,7 +26,7 @@ import io.netty.buffer.ByteBuf;
  */
 public final class TransferActionMessage implements IMessage {
 
-    public static final int MAX_BYTES = NetworkMessageGuard.MAX_BYTES;
+    private static final int MAX_BYTES = NetworkMessageGuard.MAX_BYTES;
     public static final int CYCLE_MODE = 1;
     public static final int CYCLE_REDSTONE = 2;
     public static final int TOGGLE_BLACKLIST = 3;

@@ -5,8 +5,9 @@
 package io.github.miguelsilvaporto.sccport.tools;
 
 import net.minecraft.entity.player.EntityPlayer;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.item.ItemStack;
+
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 
 /** A container with no slots; the scanner window is read-only. */
 public final class ToolsMenu extends SccContainer {

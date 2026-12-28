@@ -43,8 +43,7 @@ public abstract class SccContainer extends Container {
                         if (inSlot.stackSize >= capacity) {
                             return inSlot.copy();
                         }
-                    } else if (slot.canTakeStack(player) && slot.isItemValid(cursor)
-                        && cursor.stackSize > capacity) {
+                    } else if (slot.canTakeStack(player) && slot.isItemValid(cursor) && cursor.stackSize > capacity) {
                         return inSlot.copy();
                     }
                 }
@@ -152,7 +151,8 @@ public abstract class SccContainer extends Container {
     }
 
     private static boolean sameStack(ItemStack a, ItemStack b) {
-        return a != null && b != null && a.getItem() == b.getItem()
+        return a != null && b != null
+            && a.getItem() == b.getItem()
             && a.getItemDamage() == b.getItemDamage()
             && ItemStack.areItemStackTagsEqual(a, b);
     }

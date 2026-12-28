@@ -3,11 +3,11 @@ package io.github.miguelsilvaporto.sccport.sky;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.ICrafting;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.forge.ForgeContainerTransfer;
 
 /** Window of the Sky Harvester: lens slot, five matter slots, toggle buttons and progress. */

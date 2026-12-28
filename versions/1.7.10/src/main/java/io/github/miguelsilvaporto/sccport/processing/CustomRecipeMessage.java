@@ -8,8 +8,6 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
-
-import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
@@ -18,6 +16,7 @@ import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.netty.buffer.ByteBuf;
 
 /** Saves or deletes one own recipe; the server validates distance, block, module, slot and NBT. */

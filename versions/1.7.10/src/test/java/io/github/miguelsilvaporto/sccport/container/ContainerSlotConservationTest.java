@@ -20,12 +20,10 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.inventory.Container;
-import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.IChatComponent;
@@ -105,6 +103,7 @@ class ContainerSlotConservationTest {
     private static final Item CARD = register(new QuarryCardItem(QuarryCardItem.Kind.VOID), "scc_click_test:card");
     private static final Item SURVEY = register(new QuarrySurveyItem(), "scc_click_test:survey");
     private static final Item POCKET = register(new ItemStellarPocket(), "scc_click_test:pocket");
+
     private static final class FillBlock extends Block {
 
         FillBlock() {
@@ -251,15 +250,13 @@ class ContainerSlotConservationTest {
                 world.rand = new Random(7L);
                 Field providerField = World.class.getDeclaredField("provider");
                 providerField.setAccessible(true);
-                providerField.set(
-                    world,
-                    new WorldProvider() {
+                providerField.set(world, new WorldProvider() {
 
-                        @Override
-                        public String getDimensionName() {
-                            return "ClickTest";
-                        }
-                    });
+                    @Override
+                    public String getDimensionName() {
+                        return "ClickTest";
+                    }
+                });
                 return world;
             } catch (ReflectiveOperationException e) {
                 throw new ExceptionInInitializerError(e);
@@ -547,377 +544,207 @@ class ContainerSlotConservationTest {
         Probe source = new Probe(DistributorItems.SOURCE_MODULE, 64);
         Probe charging = new Probe(DistributorItems.CHARGING_MODULE, 64);
 
-        list.add(
-            new MenuCase(
-                "Destructor",
-                new MenuBuilder() {
+        list.add(new MenuCase("Destructor", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        if (!client) {
-                            world.putTile(0, 0, 0, new TileEntityDestructor());
-                        }
-                        return new DestructorMenu(player, world, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64,
-                gear));
-        list.add(
-            new MenuCase(
-                "BreakingCalculator",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                if (!client) {
+                    world.putTile(0, 0, 0, new TileEntityDestructor());
+                }
+                return new DestructorMenu(player, world, 0, 0, 0);
+            }
+        }, -1, any64, gear));
+        list.add(new MenuCase("BreakingCalculator", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        if (!client) {
-                            world.putTile(0, 0, 0, new TileEntityBreakingCalculator());
-                        }
-                        return new BreakingCalculatorMenu(player, world, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64,
-                gear));
-        list.add(
-            new MenuCase(
-                "EnergizingSocket",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                if (!client) {
+                    world.putTile(0, 0, 0, new TileEntityBreakingCalculator());
+                }
+                return new BreakingCalculatorMenu(player, world, 0, 0, 0);
+            }
+        }, -1, any64, gear));
+        list.add(new MenuCase("EnergizingSocket", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerEnergizingSocket(
-                            player.inventory,
-                            new TileEntityEnergizingSocket(),
-                            world,
-                            0,
-                            0,
-                            0);
-                    }
-                },
-                -1,
-                rod));
-        list.add(
-            new MenuCase(
-                "StarAnvil",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerEnergizingSocket(
+                    player.inventory,
+                    new TileEntityEnergizingSocket(),
+                    world,
+                    0,
+                    0,
+                    0);
+            }
+        }, -1, rod));
+        list.add(new MenuCase("StarAnvil", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerStarAnvil(
-                            player.inventory,
-                            new TileEntityStarAnvil(),
-                            world,
-                            0,
-                            0,
-                            0);
-                    }
-                },
-                -1,
-                gear,
-                core64));
-        list.add(
-            new MenuCase(
-                "StarForge",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerStarAnvil(player.inventory, new TileEntityStarAnvil(), world, 0, 0, 0);
+            }
+        }, -1, gear, core64));
+        list.add(new MenuCase("StarForge", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerStarForge(
-                            player.inventory,
-                            new TileEntityStarForge(),
-                            world,
-                            0,
-                            0,
-                            0);
-                    }
-                },
-                -1,
-                work,
-                matter,
-                overclock,
-                regulator));
-        list.add(
-            new MenuCase(
-                "Distributor",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerStarForge(player.inventory, new TileEntityStarForge(), world, 0, 0, 0);
+            }
+        }, -1, work, matter, overclock, regulator));
+        list.add(new MenuCase("Distributor", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new DistributorContainer(player.inventory, new TileEntityStellarDistributor());
-                    }
-                },
-                -1,
-                range,
-                fe,
-                source,
-                charging));
-        list.add(
-            new MenuCase(
-                "SkyHarvester",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new DistributorContainer(player.inventory, new TileEntityStellarDistributor());
+            }
+        }, -1, range, fe, source, charging));
+        list.add(new MenuCase("SkyHarvester", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerSkyHarvester(player.inventory, new TileEntitySkyHarvester());
-                    }
-                },
-                -1,
-                lens));
-        list.add(
-            new MenuCase(
-                "StarQuarry",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerSkyHarvester(player.inventory, new TileEntitySkyHarvester());
+            }
+        }, -1, lens));
+        list.add(new MenuCase("StarQuarry", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerStarQuarry(player.inventory, new TileEntityStarQuarry());
-                    }
-                },
-                -1,
-                card,
-                fill,
-                survey));
-        list.add(
-            new MenuCase(
-                "Pocket",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerStarQuarry(player.inventory, new TileEntityStarQuarry());
+            }
+        }, -1, card, fill, survey));
+        list.add(new MenuCase("Pocket", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        int locked = 35;
-                        if (client) {
-                            return new ContainerPocket(player.inventory, 9, locked);
-                        }
-                        return new ContainerPocket(player.inventory, player.inventory.mainInventory[locked], locked);
-                    }
-                },
-                35,
-                any64,
-                any16,
-                gearOne));
-        list.add(
-            new MenuCase(
-                "Interface",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                int locked = 35;
+                if (client) {
+                    return new ContainerPocket(player.inventory, 9, locked);
+                }
+                return new ContainerPocket(player.inventory, player.inventory.mainInventory[locked], locked);
+            }
+        }, 35, any64, any16, gearOne));
+        list.add(new MenuCase("Interface", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        if (!client) {
-                            world.putTile(0, 0, 0, new TileEntityInterface());
-                        }
-                        return new InterfaceMenu(player, world, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64,
-                any16,
-                any1));
-        list.add(
-            new MenuCase(
-                "Connector",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                if (!client) {
+                    world.putTile(0, 0, 0, new TileEntityInterface());
+                }
+                return new InterfaceMenu(player, world, 0, 0, 0);
+            }
+        }, -1, any64, any16, any1));
+        list.add(new MenuCase("Connector", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerConnector(player.inventory, world, 0, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "Constructor",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerConnector(player.inventory, world, 0, 0, 0, 0);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("Constructor", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ConstructorMenu(player, world, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "Emitter",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ConstructorMenu(player, world, 0, 0, 0);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("Emitter", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new EmitterMenu(player, world, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "ItemCollector",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new EmitterMenu(player, world, 0, 0, 0);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("ItemCollector", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ItemCollectorMenu(player, world, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "Requester",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ItemCollectorMenu(player, world, 0, 0, 0);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("Requester", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new RequesterMenu(player, world, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "NetworkTool",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new RequesterMenu(player, world, 0, 0, 0);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("NetworkTool", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new NetworkToolMenu();
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "ToolsMenu",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new NetworkToolMenu();
+            }
+        }, -1, any64));
+        list.add(new MenuCase("ToolsMenu", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ToolsMenu();
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "GreatCrafter",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ToolsMenu();
+            }
+        }, -1, any64));
+        list.add(new MenuCase("GreatCrafter", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerGreatCrafter(
-                            player,
-                            new TileEntityGreatCrafter(),
-                            world,
-                            0,
-                            0,
-                            0);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "CustomRecipe",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerGreatCrafter(player, new TileEntityGreatCrafter(), world, 0, 0, 0);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("CustomRecipe", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new CustomRecipeMenu(player, world, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "ProcessingCalculator",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new CustomRecipeMenu(player, world, 0, 0, 0);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("ProcessingCalculator", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ProcessingCalculatorMenu(player, world, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "TransferCalculator",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ProcessingCalculatorMenu(player, world, 0, 0, 0);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("TransferCalculator", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new TransferCalculatorMenu(player, world, 0, 0, 0);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "CalculatorMonitor",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new TransferCalculatorMenu(player, world, 0, 0, 0);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("CalculatorMonitor", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerCalculatorMonitor(player, world, 0, 0, 0, -1);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "Terminal",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerCalculatorMonitor(player, world, 0, 0, 0, -1);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("Terminal", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerTerminal(player, world, 0, 0, 0, !client);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "CraftingTerminal",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerTerminal(player, world, 0, 0, 0, !client);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("CraftingTerminal", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerCraftingTerminal(
-                            player,
-                            world,
-                            0,
-                            0,
-                            0,
-                            (CraftingGridAccess) null,
-                            !client);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "WallTerminal",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerCraftingTerminal(player, world, 0, 0, 0, (CraftingGridAccess) null, !client);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("WallTerminal", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerWallTerminal(player, world, 0, 0, 0, -1, !client);
-                    }
-                },
-                -1,
-                any64));
-        list.add(
-            new MenuCase(
-                "WirelessTerminal",
-                new MenuBuilder() {
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerWallTerminal(player, world, 0, 0, 0, -1, !client);
+            }
+        }, -1, any64));
+        list.add(new MenuCase("WirelessTerminal", new MenuBuilder() {
 
-                    @Override
-                    public Container build(TestPlayer player, TestWorld world, boolean client) {
-                        return new ContainerWirelessTerminal(player, world, 0, 0, 0, false, !client);
-                    }
-                },
-                -1,
-                any64));
+            @Override
+            public Container build(TestPlayer player, TestWorld world, boolean client) {
+                return new ContainerWirelessTerminal(player, world, 0, 0, 0, false, !client);
+            }
+        }, -1, any64));
         return list;
     }
 
@@ -941,12 +768,19 @@ class ContainerSlotConservationTest {
                     for (int button = 0; button <= 1; button++) {
                         player.inventory.setItemStack(cursor.copy());
                         click(container, player, prefix, slotId, button, 0);
-                        if (wasEmpty && button == 0 && slot.getHasStack() && slot.getStack().getItem() == cursor.getItem()) {
+                        if (wasEmpty && button == 0
+                            && slot.getHasStack()
+                            && slot.getStack()
+                                .getItem() == cursor.getItem()) {
                             int cap = Math.min(slot.getSlotStackLimit(), cursor.getMaxStackSize());
                             assertTrue(
                                 slot.getStack().stackSize <= cap,
-                                prefix + " mode 0 overfilled slot " + slotId + " to " + slot.getStack().stackSize
-                                    + " cap " + cap);
+                                prefix + " mode 0 overfilled slot "
+                                    + slotId
+                                    + " to "
+                                    + slot.getStack().stackSize
+                                    + " cap "
+                                    + cap);
                         }
                     }
                 }
@@ -975,8 +809,12 @@ class ContainerSlotConservationTest {
                                 int cap = Math.min(slot.getSlotStackLimit(), hotbar.getMaxStackSize());
                                 assertTrue(
                                     slot.getStack().stackSize <= cap,
-                                    prefix + " mode 2 overfilled slot " + slotId + " to " + slot.getStack().stackSize
-                                        + " cap " + cap);
+                                    prefix + " mode 2 overfilled slot "
+                                        + slotId
+                                        + " to "
+                                        + slot.getStack().stackSize
+                                        + " cap "
+                                        + cap);
                             }
                         } else {
                             click(container, player, prefix, slotId, button, 2);
@@ -1016,8 +854,10 @@ class ContainerSlotConservationTest {
                 container = box[0];
                 for (int slotId = 0; slotId < container.inventorySlots.size(); slotId++) {
                     Slot slot = container.getSlot(slotId);
-                    ItemStack cursor = slot.getHasStack() ? stack(slot.getStack().getItem(), 1)
-                        : stack(menu.probes[slotId % menu.probes.length]);
+                    ItemStack cursor = slot.getHasStack() ? stack(
+                        slot.getStack()
+                            .getItem(),
+                        1) : stack(menu.probes[slotId % menu.probes.length]);
                     player.inventory.setItemStack(cursor);
                     click(container, player, prefix, slotId, 0, 6);
                     player.inventory.setItemStack(cursor.copy());

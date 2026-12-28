@@ -55,10 +55,7 @@ public final class NetworkMessageGuard {
         if (size > MAX_BYTES) {
             if (player != null) {
                 player.addChatMessage(
-                    new ChatComponentTranslation(
-                        TOO_LARGE_KEY,
-                        Integer.valueOf(size),
-                        Integer.valueOf(MAX_BYTES)));
+                    new ChatComponentTranslation(TOO_LARGE_KEY, Integer.valueOf(size), Integer.valueOf(MAX_BYTES)));
             }
             return false;
         }

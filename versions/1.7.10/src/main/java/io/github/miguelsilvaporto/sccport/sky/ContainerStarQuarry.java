@@ -2,10 +2,10 @@ package io.github.miguelsilvaporto.sccport.sky;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.forge.ForgeContainerTransfer;
 
 /** Window of the Star Quarry: 6 card slots, 9 buffer slots, fill and survey slots and actions. */

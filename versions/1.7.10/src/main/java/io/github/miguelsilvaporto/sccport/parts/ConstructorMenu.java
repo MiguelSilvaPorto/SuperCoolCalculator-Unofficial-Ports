@@ -7,10 +7,11 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import net.minecraft.entity.player.EntityPlayer;
-import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 
 public class ConstructorMenu extends SccContainer {
 

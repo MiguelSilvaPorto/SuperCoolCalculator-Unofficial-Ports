@@ -58,15 +58,17 @@ public final class OrderTreeClientState {
 
     public static int requestRecipes(int x, int y, int z, ItemStack item, int page, int pageSize) {
         int nonce = nextNonce();
-        OrderNetwork
-            .sendToServer(OrderTreeRequestMessage.recipes(x, y, z, nonce, item, page, pageSize), ClientNetwork.player());
+        OrderNetwork.sendToServer(
+            OrderTreeRequestMessage.recipes(x, y, z, nonce, item, page, pageSize),
+            ClientNetwork.player());
         return nonce;
     }
 
     public static int requestIngredientOptions(int x, int y, int z, ItemStack item, String ingredientKey) {
         int nonce = nextNonce();
-        OrderNetwork
-            .sendToServer(OrderTreeRequestMessage.ingredient(x, y, z, nonce, item, ingredientKey), ClientNetwork.player());
+        OrderNetwork.sendToServer(
+            OrderTreeRequestMessage.ingredient(x, y, z, nonce, item, ingredientKey),
+            ClientNetwork.player());
         return nonce;
     }
 
