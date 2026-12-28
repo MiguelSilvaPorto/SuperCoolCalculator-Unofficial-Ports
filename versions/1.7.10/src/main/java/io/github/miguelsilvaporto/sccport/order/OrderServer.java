@@ -82,6 +82,22 @@ public final class OrderServer {
         .newSetFromMap(new WeakHashMap<EntityPlayerMP, Boolean>());
     private static final Map<EntityPlayerMP, PlanSignature> LAST_PLAN = new WeakHashMap<EntityPlayerMP, PlanSignature>();
     private static final Map<EntityPlayerMP, Long> LAST_PLAN_TICK = new WeakHashMap<EntityPlayerMP, Long>();
+    private static final List<PendingOrder> PENDING_ORDERS = new ArrayList<PendingOrder>();
+
+    private static final class PendingOrder {
+
+        final EntityPlayerMP player;
+        final OrderRequestMessage message;
+        final NetworkView network;
+        final long epoch;
+
+        PendingOrder(EntityPlayerMP player, OrderRequestMessage message, NetworkView network, long epoch) {
+            this.player = player;
+            this.message = message;
+            this.network = network;
+            this.epoch = epoch;
+        }
+    }
 
     private static final class PlanSignature {
 
@@ -160,6 +176,7 @@ public final class OrderServer {
             WAITING.clear();
             LAST_PLAN.clear();
             LAST_PLAN_TICK.clear();
+            PENDING_ORDERS.clear();
             CRAFTABLE_SYNC.clear();
             craftableCache = null;
             craftablePayload = null;
@@ -320,6 +337,11 @@ public final class OrderServer {
     /** Called every server tick after recipe preparation; drains queued requests and worker results. */
     public static void tickServer() {
         try {
+            tickPendingOrders();
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Order refresh failed", e);
+        }
+        try {
             REQUESTS.drain();
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Order request failed", e);
@@ -380,6 +402,33 @@ public final class OrderServer {
 
     private static boolean isOnline(EntityPlayerMP player) {
         return player != null && player.playerNetServerHandler != null;
+    }
+
+    /** Goes on reading the storages of orders that are waiting for the missing part, one turn each tick. */
+    private static void tickPendingOrders() {
+        if (PENDING_ORDERS.isEmpty()) {
+            return;
+        }
+        Iterator<PendingOrder> waiting = PENDING_ORDERS.iterator();
+        while (waiting.hasNext()) {
+            PendingOrder pending = waiting.next();
+            if (EPOCH.get() != pending.epoch || !isOnline(pending.player)) {
+                waiting.remove();
+                continue;
+            }
+            boolean fresh;
+            try {
+                fresh = !pending.network.isRefreshing() || pending.network.readMissing();
+            } catch (RuntimeException e) {
+                SccPort.LOG.warn("Could not read the missing part of an order", e);
+                waiting.remove();
+                continue;
+            }
+            if (fresh) {
+                waiting.remove();
+                handleOrderRequest(pending.player, pending.message, true);
+            }
+        }
     }
 
     /** Handler entry point for plan requests; must run on the server thread. */
@@ -544,6 +593,11 @@ public final class OrderServer {
 
     /** Handler entry point for order requests; must run on the server thread. */
     public static void handleOrderRequest(EntityPlayerMP player, OrderRequestMessage message) {
+        handleOrderRequest(player, message, false);
+    }
+
+    private static void handleOrderRequest(final EntityPlayerMP player, final OrderRequestMessage message,
+        final boolean refreshed) {
         if (player == null || message == null || !message.isValid()) {
             return;
         }
@@ -578,8 +632,10 @@ public final class OrderServer {
         final FluidStore liveFluids;
         final NetworkMachines.Info machines;
         final RecipeRules rules;
+        final NetworkView snapshotView;
         try {
             NetworkView network = NetworkCache.view(world, x, y, z);
+            snapshotView = network;
             liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
@@ -640,6 +696,14 @@ public final class OrderServer {
                     return;
                 }
                 if (!plan.isPossible()) {
+                    if (plan.hasMissing() && !refreshed && snapshotView.isRefreshing()) {
+                        if (snapshotView.readMissing()) {
+                            handleOrderRequest(player, message, true);
+                        } else {
+                            PENDING_ORDERS.add(new PendingOrder(player, message, snapshotView, epoch));
+                        }
+                        return;
+                    }
                     String reason;
                     if (plan.hasMissing()) {
                         reason = OrderKeys.REASON_MISSING;

@@ -1,0 +1,203 @@
+package io.github.miguelsilvaporto.sccport.storage;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
+
+import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldProvider;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.chunk.IChunkProvider;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.order.AvailableServer;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.StockLog;
+import sun.misc.Unsafe;
+
+/** A change made outside reaches an open terminal inside a second with 128 spread chests. */
+class SpreadChestTerminalRefreshTest {
+
+    private static final Unsafe UNSAFE;
+
+    static {
+        try {
+            Field field = Unsafe.class.getDeclaredField("theUnsafe");
+            field.setAccessible(true);
+            UNSAFE = (Unsafe) field.get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    private static final class QuietNetwork extends SimpleNetworkWrapper {
+
+        QuietNetwork() {
+            super("scc_spread_terminal_refresh_test");
+        }
+
+        @Override
+        public void sendTo(IMessage message, EntityPlayerMP player) {}
+
+        @Override
+        public void sendToAll(IMessage message) {}
+    }
+
+    private static final class FakeWorld extends World {
+
+        private Map<Long, Block> blocks;
+        private Map<Long, Integer> metadata;
+        private Map<Long, TileEntity> tiles;
+        long time;
+
+        private FakeWorld() {
+            super(null, "", (WorldSettings) null, (WorldProvider) null, null);
+        }
+
+        static FakeWorld create() {
+            try {
+                FakeWorld world = (FakeWorld) UNSAFE.allocateInstance(FakeWorld.class);
+                world.blocks = new HashMap<Long, Block>();
+                world.metadata = new HashMap<Long, Integer>();
+                world.tiles = new HashMap<Long, TileEntity>();
+                world.isRemote = false;
+                return world;
+            } catch (InstantiationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        private static long key(int x, int y, int z) {
+            return ((long) x & 0x3FFFFFFL) << 38 | ((long) z & 0x3FFFFFFL) << 12 | ((long) y & 0xFFFL);
+        }
+
+        @Override
+        public boolean blockExists(int x, int y, int z) {
+            return blocks.containsKey(Long.valueOf(key(x, y, z)));
+        }
+
+        @Override
+        public Block getBlock(int x, int y, int z) {
+            return blocks.get(Long.valueOf(key(x, y, z)));
+        }
+
+        @Override
+        public int getBlockMetadata(int x, int y, int z) {
+            Integer meta = metadata.get(Long.valueOf(key(x, y, z)));
+            return meta == null ? 0 : meta.intValue();
+        }
+
+        @Override
+        public TileEntity getTileEntity(int x, int y, int z) {
+            return tiles.get(Long.valueOf(key(x, y, z)));
+        }
+
+        @Override
+        public long getTotalWorldTime() {
+            return time;
+        }
+
+        @Override
+        public void markTileEntityChunkModified(int x, int y, int z, TileEntity tile) {}
+
+        @Override
+        protected IChunkProvider createChunkProvider() {
+            return null;
+        }
+
+        @Override
+        protected int func_152379_p() {
+            return 0;
+        }
+
+        @Override
+        public Entity getEntityByID(int id) {
+            return null;
+        }
+    }
+
+    private SimpleNetworkWrapper previousNetwork;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        NetworkCache.clear();
+        StockLog.clear();
+        AvailableServer.reset();
+        previousNetwork = SccPort.network;
+        SccPort.network = (SimpleNetworkWrapper) UNSAFE.allocateInstance(QuietNetwork.class);
+    }
+
+    @AfterEach
+    void tearDown() {
+        SccPort.network = previousNetwork;
+        AvailableServer.reset();
+        NetworkCache.clear();
+        StockLog.clear();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void outsideChangeReachesTheOpenTerminalWithinTwentyTicks() throws Exception {
+        SpreadChestFixture fixture = SpreadChestFixture.logsToPlanks(128);
+        ItemKey logKey = ItemKey.of(new ItemStack(fixture.log, 1));
+        FakeWorld world = FakeWorld.create();
+        EntityPlayerMP player = (EntityPlayerMP) UNSAFE.allocateInstance(EntityPlayerMP.class);
+        player.worldObj = world;
+        player.inventory = new InventoryPlayer(null);
+        ContainerTerminal container = new ContainerTerminal(player, world, 0, 64, 0, false);
+        Field serverSide = ContainerTerminal.class.getDeclaredField("serverSide");
+        serverSide.setAccessible(true);
+        UNSAFE.putBoolean(container, UNSAFE.objectFieldOffset(serverSide), true);
+        Field views = NetworkCache.class.getDeclaredField("VIEWS");
+        views.setAccessible(true);
+        ((Map<Object, Object>) views.get(null)).put(new NetworkView.Site(world, 0, 64, 0), fixture.view);
+        Method of = StockLog.class.getDeclaredMethod("of", NetworkView.class);
+        of.setAccessible(true);
+        StockLog log = (StockLog) of.invoke(null, fixture.view);
+        Method logVersion = StockLog.class.getDeclaredMethod("version");
+        logVersion.setAccessible(true);
+
+        world.time = 0L;
+        container.detectAndSendChanges();
+        world.time = 1L;
+        container.detectAndSendChanges();
+        long before = fixture.view.version();
+        SpreadChestFixture.ExternalChest last = fixture.spots.get(fixture.spots.size() - 1);
+        last.chest.setInventorySlotContents(20, new ItemStack(fixture.log, 5));
+        int ticks = 0;
+        boolean seen = false;
+        while (ticks < 20) {
+            ticks++;
+            world.time++;
+            container.detectAndSendChanges();
+            long seenVersion = ((Long) logVersion.invoke(log)).longValue();
+            if (fixture.view.version() != before && seenVersion == fixture.view.version()) {
+                seen = true;
+                break;
+            }
+        }
+        Method stock = StockLog.class.getDeclaredMethod("stock");
+        stock.setAccessible(true);
+        Map<ItemKey, Long> known = (Map<ItemKey, Long>) stock.invoke(log);
+        Long count = known.get(logKey);
+        System.out.println("TERMINAL REFRESH 128 chests: ticks=" + ticks + " seen=" + seen + " count=" + count);
+        assertTrue(seen, "the open terminal did not notice within a second: " + ticks + " ticks");
+        assertEquals(Long.valueOf(1275L), count, "the terminal knows the changed count");
+    }
+}

@@ -211,6 +211,77 @@ JVM uses the in-memory `FakeStorageWorld` and fake adapters for drawers, digital
 storages and GregTech-style storages. Existing adapter and network tests are run in the usual
 build to cover their slot rules.
 
+## Outside changes, missing parts and the grid after a click (task 113)
+
+### Reading the missing part
+
+`NetworkView.isRefreshing()` says that a pass still has storages that were not read in the
+current turn. Before a player click or an order gives up because an item is missing,
+`NetworkView.readMissing()` finishes that pass:
+
+- a network whose foreign slots fit in `CLICK_REFRESH_SLOT_BUDGET` (4,096 slots, so 128 chests of
+  27 slots) finishes the whole missing part inside the click;
+- a larger network advances one bounded turn (256 slots and 2 ms) per call, so the click or
+  order stays open and goes on in every following tick without a pause until the pass is done;
+- only after that pass is complete may the click or order end on "nothing left".
+
+The shift-craft session refills empty pattern slots from the freshly read stock and continues
+crafting. `CraftExecutor`, the terminal item click, `OrderServer` and `RequesterOrders` all use the
+same rule; `OrderServer` and `RequesterOrders` park orders that wait for a large pass and advance
+them in `tickServer()`.
+
+Measured on a busy machine (deterministic read counts; the millisecond value is noisy):
+finishing the missing part of 128 chests after six partial turns read the remaining 1,920 slots
+with 3,411 `getStackInSlot` calls in 2.9 ms.
+
+### How long an outside change takes to be noticed
+
+An open terminal advances one bounded refresh turn per game tick (`ContainerTerminal` calls
+`NetworkView.advanceRefresh(tick)`; all windows of a network share one turn). The tick counts are
+from `SpreadChestRefreshTest` with one bounded turn per `list()` call:
+
+| Chests | Slots | Ticks to notice | Full-pass `getStackInSlot` reads | Time for all turns |
+| --- | --- | --- | --- | --- |
+| 128 | 3,456 | 14 (0.7 s) | 6,376 | 9.3 ms |
+| 512 | 13,824 | 54 (2.7 s) | 14,848 | 25.0 ms |
+| 2,000 | 54,000 | 212 (10.6 s) | 58,238 | 167.9 ms |
+
+The 512 and 2,000 fixtures use one kind per chest plus the extra slot, so the read counts are
+smaller than the 128 fixture; each logical slot costs one read when empty and two when occupied.
+The 2,000-chest test uses a straight cable chain because 2,000 chests with branches would exceed
+the scanner's 4,096-node limit.
+
+Compare with commit `7e44ba97`: its `list()` walked every connector live on each 10-tick terminal
+poll, so an outside change was seen on the next poll (at most 10 ticks at any size) but made
+6,144 / 14,848 / 58,000 slot reads in that one tick. The bounded pass spreads the same work over
+14 / 54 / 212 ticks; every tick stays within the 256-slot refresh budget, and WorkLoad stretches
+turns further when a network is expensive. At 128 chests the player sees a hand-placed item in
+the open terminal in 11-14 ticks (measured `SpreadChestTerminalRefreshTest`), under a second.
+
+### The grid after a shift click
+
+- A click that uses up everything leaves the grid empty and keeps the remembered pattern.
+- A click that stops in the middle (full inventory or partial stock) gets its emptied pattern slots
+  filled again from the network; leftover ingredients of a group go back to the network first,
+  then to an empty grid slot (matching pattern slots first), and only then to the player
+  inventory and homeless drops.
+- With a full inventory no craft happens and the grid and pattern stay untouched.
+- With a network that refuses inserts, returned group ingredients stay in the grid while it has
+  room and never go into the player inventory.
+- `ShiftCraftSession`, `CraftingGridLogic.putIntoGrid` and `CraftingGridLogicTest` cover these
+  four cases; `SpreadChestCraftingTest` checks the pattern survives a click that uses every
+  plank.
+
+### Conservation with changes between plan and take
+
+`SpreadChestCraftingTest.outsideChangeBetweenGroupPlanAndTakeConservesEveryItem` changes a chest
+after `Group.plan`'s simulated extract and before the real take: the group plans 225, really takes
+1785, crafts 224, leaves one plank in the grid and seven at the outside actor; total planks stay
+1,800 with no loss or duplication. The existing 2,000-seed `SpreadChestConservationTest` and the
+random `CraftingBatchTest` runs (`thousandsOfRandomGridsEndLikeCraftingOneByOne`,
+`toolsAndBucketsAndNbtResultsMatchOneByOne`) pass unchanged; the grouped and slow paths still end
+exactly as crafting one by one.
+
 ## Left open
 
 - Comparing 50,000 kinds after a change still walks over all of them, once for all windows. A list of changed kinds from

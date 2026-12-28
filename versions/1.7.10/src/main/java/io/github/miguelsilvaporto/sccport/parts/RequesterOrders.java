@@ -6,8 +6,11 @@
  */
 package io.github.miguelsilvaporto.sccport.parts;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.item.ItemStack;
@@ -42,6 +45,24 @@ public final class RequesterOrders {
 
     private static OrderWorker worker;
     private static int active;
+    private static final List<PendingRequest> PENDING = new ArrayList<PendingRequest>();
+
+    private static final class PendingRequest {
+
+        final TileEntityRequester tile;
+        final int rowIndex;
+        final long requestedAmount;
+        final boolean quiet;
+        final int token;
+
+        PendingRequest(TileEntityRequester tile, int rowIndex, long requestedAmount, boolean quiet, int token) {
+            this.tile = tile;
+            this.rowIndex = rowIndex;
+            this.requestedAmount = requestedAmount;
+            this.quiet = quiet;
+            this.token = token;
+        }
+    }
 
     private RequesterOrders() {}
 
@@ -135,17 +156,54 @@ public final class RequesterOrders {
     }
 
     public static boolean hasPending() {
-        return worker != null && (active > 0 || worker.pendingCompletions() > 0);
+        return !PENDING.isEmpty() || worker != null && (active > 0 || worker.pendingCompletions() > 0);
     }
 
     /** Drains finished jobs; call once per server tick. Cheap when no order is active. */
     public static void tickServer() {
+        tickPending();
         if (!hasPending()) {
             return;
         }
         OrderWorker current = worker;
         if (current != null) {
             current.drain();
+        }
+    }
+
+    /** Advances the open reads of orders that lacked items only because the stock was not read yet. */
+    private static void tickPending() {
+        if (PENDING.isEmpty()) {
+            return;
+        }
+        Iterator<PendingRequest> waiting = PENDING.iterator();
+        while (waiting.hasNext()) {
+            PendingRequest pending = waiting.next();
+            TileEntityRequester tile = pending.tile;
+            if (tile == null || tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote) {
+                waiting.remove();
+                continue;
+            }
+            RequesterRow row = tile.row(pending.rowIndex);
+            if (row.requestId != pending.token) {
+                waiting.remove();
+                continue;
+            }
+            NetworkView live = tile.orderView();
+            boolean fresh;
+            try {
+                fresh = live == null || !live.isRefreshing() || live.readMissing();
+            } catch (Throwable ignored) {
+                fresh = false;
+            }
+            if (!fresh) {
+                continue;
+            }
+            waiting.remove();
+            row.inFlight = false;
+            if (live != null) {
+                request(tile, pending.rowIndex, row, pending.requestedAmount, pending.quiet, true);
+            }
         }
     }
 
@@ -158,6 +216,7 @@ public final class RequesterOrders {
             }
             worker = null;
         }
+        PENDING.clear();
         active = 0;
     }
 
@@ -174,6 +233,11 @@ public final class RequesterOrders {
      */
     public static boolean request(final TileEntityRequester tile, final int rowIndex, final RequesterRow row,
         long wanted, final boolean quiet) {
+        return request(tile, rowIndex, row, wanted, quiet, false);
+    }
+
+    private static boolean request(final TileEntityRequester tile, final int rowIndex, final RequesterRow row,
+        long wanted, final boolean quiet, final boolean refreshed) {
         if (tile == null || row == null || row.item == null || row.inFlight || wanted <= 0L) {
             return false;
         }
@@ -225,7 +289,7 @@ public final class RequesterOrders {
 
             @Override
             public void done(PlannedOrder order, Throwable error) {
-                complete(tile, rowIndex, key, amount, quiet, token, order, error);
+                complete(tile, rowIndex, key, amount, quiet, token, order, error, refreshed);
             }
         });
         return true;
@@ -236,7 +300,7 @@ public final class RequesterOrders {
     }
 
     private static void complete(TileEntityRequester tile, int rowIndex, ItemKey key, int requestedAmount,
-        boolean quiet, int token, PlannedOrder order, Throwable error) {
+        boolean quiet, int token, PlannedOrder order, Throwable error, boolean refreshed) {
         try {
             CraftPlan plan = order == null ? null : order.getPlan();
             int amount = order == null ? requestedAmount : order.getAmount();
@@ -260,6 +324,20 @@ public final class RequesterOrders {
             }
             if (error != null || plan == null || !plan.isPossible()) {
                 boolean missing = plan != null && plan.hasMissing();
+                if (missing && !refreshed) {
+                    NetworkView view = tile.orderView();
+                    if (view != null && view.isRefreshing()) {
+                        if (view.readMissing()) {
+                            request(tile, rowIndex, row, requestedAmount, quiet, true);
+                            return;
+                        }
+                        row.inFlight = true;
+                        row.waiting = 600;
+                        row.state = "order";
+                        PENDING.add(new PendingRequest(tile, rowIndex, requestedAmount, quiet, token));
+                        return;
+                    }
+                }
                 row.jobFails = Math.min(row.jobFails + 1, 30);
                 row.fails = Math.min(row.fails + 1, 30);
                 row.state = missing ? "missing" : "norecipe";

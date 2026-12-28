@@ -116,6 +116,11 @@ public final class NetworkView implements ItemStore {
 
     /** Foreign slots looked at in one refresh call; the walk continues in turns on the next call. */
     public static final int REFRESH_SLOT_BUDGET = 256;
+    /**
+     * Foreign slots a click may read in one turn to be sure that nothing is left; a pass that
+     * fits in this budget is finished inside the click, a larger one goes on in turns.
+     */
+    public static final int CLICK_REFRESH_SLOT_BUDGET = 4096;
     /** Wall-clock cap for one refresh call, so a slow foreign container cannot stall a tick. */
     private static final long REFRESH_NANOS_BUDGET = 2_000_000L;
 
@@ -142,6 +147,8 @@ public final class NetworkView implements ItemStore {
     private int extractCalls;
     private int refreshCalls;
     private int refreshPasses;
+    private long completedPasses;
+    private long lastRefreshTurn = Long.MIN_VALUE;
 
     NetworkView(StorageWorld world) {
         this.world = world;
@@ -328,6 +335,80 @@ public final class NetworkView implements ItemStore {
     /** Rises with every change applied to the shared stock snapshot. */
     public long version() {
         return version;
+    }
+
+    /** True while a pass still has storages it has not read in this turn of the network. */
+    public boolean isRefreshing() {
+        return snapshotBuilt && (passRunning || passAgain);
+    }
+
+    /** Rises whenever a whole pass over the foreign storages finishes. */
+    public long completedRefreshPasses() {
+        return completedPasses;
+    }
+
+    /** One bounded refresh turn per game tick, shared by all open windows of this network. */
+    public boolean advanceRefresh(long tick) {
+        if (!snapshotBuilt || lastRefreshTurn == tick) {
+            return false;
+        }
+        lastRefreshTurn = tick;
+        refreshBudgeted();
+        return true;
+    }
+
+    /**
+     * Reads the storages that are still older than the last change. A network whose foreign
+     * slots fit in {@link #CLICK_REFRESH_SLOT_BUDGET} finishes the whole missing part in this
+     * call; a larger one advances one bounded turn and returns false, so the caller goes on in
+     * the next tick. Returns true when no storage is left unread.
+     */
+    public boolean readMissing() {
+        if (!snapshotBuilt) {
+            buildSnapshot();
+            return true;
+        }
+        if (!passRunning && !passAgain) {
+            return true;
+        }
+        refreshCalls++;
+        refreshChangedSources();
+        if (!passRunning) {
+            if (!startPass()) {
+                return !passAgain;
+            }
+            passAgain = false;
+        }
+        boolean wholePass = foreignSlots(CLICK_REFRESH_SLOT_BUDGET) <= CLICK_REFRESH_SLOT_BUDGET;
+        int slotsLeft = wholePass ? Integer.MAX_VALUE : REFRESH_SLOT_BUDGET;
+        long deadline = wholePass ? Long.MAX_VALUE : System.nanoTime() + REFRESH_NANOS_BUDGET;
+        while (true) {
+            while (passIndex < sources.size()) {
+                Source source = sources.get(passIndex);
+                if (!source.keyed) {
+                    slotsLeft -= source.step(slotsLeft, deadline);
+                    if (source.cursor < source.slotCount) {
+                        return false;
+                    }
+                }
+                passIndex++;
+            }
+            passRunning = false;
+            passSeen = null;
+            if (!passAgain) {
+                completedPasses++;
+                return true;
+            }
+            if (!wholePass) {
+                return false;
+            }
+            passAgain = false;
+            if (!startPass()) {
+                return !passAgain;
+            }
+            slotsLeft = Integer.MAX_VALUE;
+            deadline = Long.MAX_VALUE;
+        }
     }
 
     /** Alias for {@link #version()} used by callers that name the stock a snapshot. */
@@ -949,12 +1030,7 @@ public final class NetworkView implements ItemStore {
         moveSnapshot(new LinkedHashMap<ItemKey, Long>(snapshot), fresh);
     }
 
-    private void refreshBudgeted() {
-        refreshCalls++;
-        if (!snapshotBuilt) {
-            buildSnapshot();
-            return;
-        }
+    private void refreshChangedSources() {
         for (int i = 0; i < sources.size(); i++) {
             Source source = sources.get(i);
             long signature = source.computeSignature();
@@ -974,6 +1050,15 @@ public final class NetworkView implements ItemStore {
                 source.recomputeKeyed();
             }
         }
+    }
+
+    private void refreshBudgeted() {
+        refreshCalls++;
+        if (!snapshotBuilt) {
+            buildSnapshot();
+            return;
+        }
+        refreshChangedSources();
         // A running pass is always finished; whatever changed meanwhile is seen by the one after it. A network that
         // fits into one turn is read completely, without looking at the clock: ordinary chests are never behind.
         int slotsLeft = REFRESH_SLOT_BUDGET;
@@ -992,7 +1077,7 @@ public final class NetworkView implements ItemStore {
                 deadline = 0L;
             }
             if (deadline == 0L) {
-                deadline = foreignSlots() <= REFRESH_SLOT_BUDGET ? Long.MAX_VALUE
+                deadline = foreignSlots(REFRESH_SLOT_BUDGET) <= REFRESH_SLOT_BUDGET ? Long.MAX_VALUE
                     : System.nanoTime() + REFRESH_NANOS_BUDGET;
             }
             while (passIndex < sources.size()) {
@@ -1007,12 +1092,15 @@ public final class NetworkView implements ItemStore {
             }
             passRunning = false;
             passSeen = null;
+            if (!passAgain) {
+                completedPasses++;
+            }
         }
     }
 
-    private int foreignSlots() {
+    private int foreignSlots(int limit) {
         int total = 0;
-        for (int i = 0; i < sources.size() && total <= REFRESH_SLOT_BUDGET; i++) {
+        for (int i = 0; i < sources.size() && total <= limit; i++) {
             Source source = sources.get(i);
             total += source.keyed ? 0 : source.slotCount;
         }

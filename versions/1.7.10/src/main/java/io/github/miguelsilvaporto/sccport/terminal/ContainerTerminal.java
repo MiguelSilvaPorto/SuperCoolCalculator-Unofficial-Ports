@@ -322,6 +322,27 @@ public class ContainerTerminal extends SccContainer {
             feed.restart();
             listCheckWanted = true;
         }
+        NetworkView active = NetworkCache.peek(world, x, y, z);
+        if (active != null) {
+            StockLog log = StockLog.of(active);
+            long factor = WorkLoad.pause(active, 1L);
+            if (!log.paused(now) && (factor <= 1L || now % factor == 0L)) {
+                long start = System.nanoTime();
+                if (active.advanceRefresh(now)) {
+                    WorkLoad.spent(
+                        WorkLoad.Kind.TERMINALS,
+                        active,
+                        world.provider == null ? 0 : world.provider.dimensionId,
+                        x,
+                        y,
+                        z,
+                        System.nanoTime() - start);
+                }
+            }
+            if (active.version() != log.version()) {
+                listCheckWanted = true;
+            }
+        }
         if (listCheckWanted || now >= nextPoll || nextPoll > now + LONGEST_POLL_TICKS) {
             checkNetwork();
         }

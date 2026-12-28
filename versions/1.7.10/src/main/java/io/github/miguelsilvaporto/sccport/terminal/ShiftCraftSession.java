@@ -34,6 +34,13 @@ import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 public final class ShiftCraftSession {
 
     private static final int SLOTS = CraftingGridState.SLOTS;
+    private static final int WORKED = 1;
+    private static final int NO_RECIPE = 0;
+    private static final int NO_ROOM = -1;
+    private static final int STOPPED = -2;
+    private static final int RECOVER_READY = 1;
+    private static final int RECOVER_WAIT = 0;
+    private static final int RECOVER_NOTHING = -1;
 
     private final CraftingGridState state;
     private final CraftingGridLogic.RecipeFinder finder;
@@ -46,6 +53,7 @@ public final class ShiftCraftSession {
     private boolean stepping;
     private int crafts;
     private int groups;
+    private long waitingFromPass = -1L;
 
     private CraftingGridLogic.RecipeMatch match;
     private ItemKey[] matchedKeys;
@@ -101,16 +109,58 @@ public final class ShiftCraftSession {
         InventoryCrafting matrix = CraftingGridLogic.matrixOf(state.snapshotGrid());
         stepping = true;
         try {
-            do {
-                if (!work(matrix, network)) {
+            boolean bonusUsed = false;
+            while (!done) {
+                int outcome = work(matrix, network);
+                boolean timeLeft = deadlineNanos == Long.MAX_VALUE || System.nanoTime() < deadlineNanos;
+                if (outcome == STOPPED || outcome == NO_ROOM) {
                     done = true;
+                    break;
+                }
+                if (outcome == NO_RECIPE) {
+                    int recovered = recover(matrix, network);
+                    if (recovered == RECOVER_WAIT) {
+                        break;
+                    }
+                    if (recovered == RECOVER_NOTHING) {
+                        done = true;
+                        break;
+                    }
+                    if (!timeLeft) {
+                        if (bonusUsed) {
+                            done = true;
+                            break;
+                        }
+                        bonusUsed = true;
+                    }
+                    continue;
                 }
                 if (crafts >= CraftingGridLogic.MAX_SHIFT_CRAFTS) {
                     done = true;
+                    break;
                 }
-            } while (!done && (deadlineNanos == Long.MAX_VALUE || System.nanoTime() < deadlineNanos));
-            if (!done && !workPossible(matrix)) {
-                done = true;
+                if (!timeLeft) {
+                    ItemStack possible = resultFor(matrix);
+                    if (possible != null) {
+                        if (roomFor(possible) <= 0) {
+                            done = true;
+                        }
+                        break;
+                    }
+                    int recovered = recover(matrix, network);
+                    if (recovered == RECOVER_WAIT) {
+                        break;
+                    }
+                    if (recovered == RECOVER_NOTHING) {
+                        done = true;
+                        break;
+                    }
+                    if (bonusUsed) {
+                        done = true;
+                        break;
+                    }
+                    bonusUsed = true;
+                }
             }
         } catch (RuntimeException e) {
             done = true;
@@ -123,35 +173,67 @@ public final class ShiftCraftSession {
         return crafts > before;
     }
 
-    /** One group or one craft. False when nothing more can be crafted. */
-    private boolean work(InventoryCrafting matrix, ItemStore network) {
-        findRecipe(matrix);
-        ItemStack[] grid = CraftingGridLogic.snapshotOf(matrix);
-        ItemStack result = CraftingGridState.normalize(match != null ? match.result(grid) : finder.result(grid));
+    /** One group or one craft. */
+    private int work(InventoryCrafting matrix, ItemStore network) {
+        ItemStack result = resultFor(matrix);
         if (result == null) {
-            return false;
+            return NO_RECIPE;
         }
         int room = roomFor(result);
         if (room <= 0) {
-            return false;
+            return NO_ROOM;
         }
         if (match != null && match.repeatable()) {
             Group group = Group
                 .plan(matrix, state, network, Math.min(room, CraftingGridLogic.MAX_SHIFT_CRAFTS - crafts));
             if (group != null) {
                 runGroup(group, matrix, network, result);
-                return true;
+                return WORKED;
             }
         }
-        craftOne(matrix, network, result);
-        return true;
+        if (!craftOne(matrix, network, result)) {
+            return STOPPED;
+        }
+        return WORKED;
+    }
+
+    /** Before giving up for a missing recipe or ingredient, fill from the network and read the missing part. */
+    private int recover(InventoryCrafting matrix, ItemStore network) {
+        if (crafts <= 0 || !(network instanceof NetworkView)) {
+            return RECOVER_NOTHING;
+        }
+        NetworkView view = (NetworkView) network;
+        CraftingGridLogic.refillMatrix(matrix, state, network);
+        if (workPossible(matrix)) {
+            waitingFromPass = -1L;
+            return RECOVER_READY;
+        }
+        if (waitingFromPass < 0L) {
+            if (!view.isRefreshing()) {
+                return RECOVER_NOTHING;
+            }
+            waitingFromPass = view.completedRefreshPasses();
+        }
+        if (view.completedRefreshPasses() == waitingFromPass) {
+            if (!view.readMissing() && view.completedRefreshPasses() == waitingFromPass) {
+                return RECOVER_WAIT;
+            }
+        }
+        CraftingGridLogic.refillMatrix(matrix, state, network);
+        boolean ready = workPossible(matrix);
+        waitingFromPass = -1L;
+        return ready ? RECOVER_READY : RECOVER_NOTHING;
+    }
+
+    private ItemStack resultFor(InventoryCrafting matrix) {
+        findRecipe(matrix);
+        ItemStack[] grid = CraftingGridLogic.snapshotOf(matrix);
+        return CraftingGridState.normalize(match != null ? match.result(grid) : finder.result(grid));
     }
 
     /** True when a click that stopped at its deadline really has nothing left to craft. */
     private boolean workPossible(InventoryCrafting matrix) {
-        findRecipe(matrix);
-        ItemStack[] grid = CraftingGridLogic.snapshotOf(matrix);
-        ItemStack result = CraftingGridState.normalize(match != null ? match.result(grid) : finder.result(grid));
+        ItemStack result = resultFor(matrix);
         return result != null && roomFor(result) > 0;
     }
 
@@ -184,23 +266,24 @@ public final class ShiftCraftSession {
         return (int) (accepted / result.stackSize);
     }
 
-    private void craftOne(InventoryCrafting matrix, ItemStore network, ItemStack result) {
+    private boolean craftOne(InventoryCrafting matrix, ItemStore network, ItemStack result) {
         CraftingGridLogic.Consume prepared = CraftingGridLogic.prepareConsume(matrix);
         if (prepared == null) {
             // Another mod's item failed before anything was consumed: no event, no result.
             done = true;
-            return;
+            return false;
         }
         ItemStack given = result.copy();
         announce(given, matrix);
         if (!CraftingGridLogic.executeConsume(matrix, prepared, playerMain, network, homeless, listener)) {
             done = true;
-            return;
+            return false;
         }
         // Counted here: from now on the grid has changed and must be written back.
         crafts++;
         CraftingGridLogic.refillMatrix(matrix, state, network);
         give(given, matrix, network);
+        return true;
     }
 
     private void announce(ItemStack given, InventoryCrafting matrix) {
@@ -228,7 +311,7 @@ public final class ShiftCraftSession {
                     group.consume(matrix);
                     crafts++;
                     if (receiver.accept()) {
-                        group.giveBack(network, playerMain, homeless);
+                        group.giveBack(network, matrix, playerMain, homeless);
                         return;
                     }
                     continue;
@@ -241,7 +324,7 @@ public final class ShiftCraftSession {
                 if (!untouched) {
                     // A listener changed the grid or the inventory: finish this craft the plain
                     // way with everything back in its place, and calculate again.
-                    group.giveBack(network, playerMain, homeless);
+                    group.giveBack(network, matrix, playerMain, homeless);
                     CraftingGridLogic.Consume prepared = CraftingGridLogic.prepareConsume(matrix);
                     if (prepared != null && CraftingGridLogic
                         .executeConsume(matrix, prepared, playerMain, network, homeless, listener)) {
@@ -257,17 +340,20 @@ public final class ShiftCraftSession {
                 crafts++;
                 if (given.stackSize == result.stackSize && resultKey.matches(given)) {
                     if (receiver.accept()) {
-                        group.giveBack(network, playerMain, homeless);
+                        group.giveBack(network, matrix, playerMain, homeless);
                         return;
                     }
                 } else {
-                    group.giveBack(network, playerMain, homeless);
+                    group.giveBack(network, matrix, playerMain, homeless);
                     give(given, matrix, network);
                     return;
                 }
             }
         } finally {
-            group.giveBack(network, playerMain, homeless);
+            group.giveBack(network, matrix, playerMain, homeless);
+            if (network instanceof NetworkView) {
+                CraftingGridLogic.refillMatrix(matrix, state, network);
+            }
             if (crafts > before) {
                 playerMain.markDirty();
             }
@@ -351,10 +437,12 @@ public final class ShiftCraftSession {
         private final int[] seenSizes = new int[SLOTS];
         private final int[] seenDamage = new int[SLOTS];
         private int wanted;
+        private CraftingGridState gridState;
 
         /** Null when these crafts are not all alike and have to be done one by one. */
         static Group plan(InventoryCrafting matrix, CraftingGridState state, ItemStore network, int limit) {
             Group group = new Group();
+            group.gridState = state;
             for (int i = 0; i < SLOTS; i++) {
                 ItemStack stack = CraftingGridState.normalize(matrix.getStackInSlot(i));
                 ItemKey pattern = network == null ? null : state.patternKey(i);
@@ -508,7 +596,7 @@ public final class ShiftCraftSession {
         }
 
         /** Returns what an interrupted group did not use. Normally there is nothing. */
-        void giveBack(ItemStore network, IInventory playerMain, List<ItemStack> homeless) {
+        void giveBack(ItemStore network, InventoryCrafting matrix, IInventory playerMain, List<ItemStack> homeless) {
             for (Map.Entry<ItemKey, int[]> entry : held.entrySet()) {
                 int amount = entry.getValue()[0];
                 if (amount <= 0) {
@@ -524,6 +612,9 @@ public final class ShiftCraftSession {
                     SccPort.LOG.warn("Could not put crafting ingredients back into the network", e);
                 }
                 left = CraftingGridState.normalize(left);
+                if (left != null) {
+                    left = CraftingGridLogic.putIntoGrid(matrix, gridState, left);
+                }
                 if (left != null) {
                     left = CraftingGridState
                         .normalize(StorageLogic.insert(Collections.singletonList(playerMain), left, false));
