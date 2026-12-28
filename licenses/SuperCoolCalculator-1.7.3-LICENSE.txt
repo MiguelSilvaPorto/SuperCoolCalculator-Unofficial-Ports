@@ -1212,3 +1212,31 @@ Guide Book / SCC Manual (guide-book task):
   -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/en_US.lang
   -> versions/1.7.10/src/main/resources/assets/scc_distributor/lang/pt_BR.lang
 - docs/research/guide-book.md (study, chapter map, omitted features and verification notes)
+Tool and armour client visuals (gear-visuals task):
+- x/assets/scc/textures/entity/star_shield.png (copied byte-for-byte)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/entity/star_shield.png
+- de/scc/calculator/client/gear/GearLook.java, GearClient.java, ExoFx.java, ExoClient.java,
+  ExoArmorModel.java, ExoModelClient.java, ExoScreen.java, GearPanel.java, StellarGearScreen.java,
+  StarShieldRenderer.java, StarArrowRenderer.java, PlasmaSickleRenderer.java, HammerPreview.java,
+  ModuleHud.java, ModuleQuickScreen.java, ModuleScreen.java, GearHologram.java,
+  GearChargeWarning.java, StarSightClient.java, StarWingsClient.java, ModuleSounds.java and the
+  stage/screen numbers of ModuleScreen.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/gear/
+  -> GearLookMath.java, ExoFxRules.java, StarSightRules.java, StarShieldTransform.java,
+     HammerPreview.java, ModuleHudRules.java, GearHologramRules.java (new pure-rules helpers)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/GearMining.java
+     (hammerTargets / limitHammerByEnergy) and PlasmaSickleEntity.java, StarArrowEntity.java
+     (full-bright render hooks)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/sparks/SparkClient.java
+     (blockCrack crumb particle)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+     (moduleHud, moduleHudPos, moduleFx keys from SccConfig)
+- Keybind names and texts from x/assets/scc/lang/en_us.json and pt_br.json
+  (key.categories.scc, key.scc.module_menu)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/gear_lang/pt_BR.lang
+- docs/research/gear-visuals.md (study, mapping of every client/gear class, reviewer checklist)
+- Listed-only classes studied without porting code/assets: ChronoDialItemRenderer, ChronoDialRenderer,
+  ConstellationPedestalScreen, GadgetClient, GravityClient, LittleStarLight, LittleStarRenderer,
+  MiniSunRenderer, OrbitLook, PlanetariumProjection, PlanetariumRenderer, PlanetariumScreen,
+  PocketScreen, PocketWheelScreen, StarVoxels, VoxelMesh.

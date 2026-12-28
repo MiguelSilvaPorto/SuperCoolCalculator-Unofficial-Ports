@@ -82,9 +82,12 @@ public final class ModelMath {
         }
     }
 
-    /** Same rotation order as JOML Quaternionf.rotationXYZ: X first, then Y, then Z (Rz * Ry * Rx). */
+    /**
+     * Same as JOML Quaternionf.rotationXYZ, which is rotationX(x).rotateY(y).rotateZ(z): the matrix is
+     * Rx * Ry * Rz, so a point is turned by Z first.
+     */
     public static float[] rotationXYZ(float x, float y, float z) {
-        return multiply(rotationZ(z), multiply(rotationY(y), rotationX(x)));
+        return multiply(rotationX(x), multiply(rotationY(y), rotationZ(z)));
     }
 
     /** Returns a * b: b is applied to the point first. */

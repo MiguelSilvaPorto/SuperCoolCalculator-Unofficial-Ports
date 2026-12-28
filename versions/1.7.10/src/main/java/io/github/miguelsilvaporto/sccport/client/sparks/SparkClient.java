@@ -6,9 +6,11 @@
  */
 package io.github.miguelsilvaporto.sccport.client.sparks;
 
+import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.EntityBubbleFX;
 import net.minecraft.client.particle.EntityCritFX;
+import net.minecraft.client.particle.EntityDiggingFX;
 import net.minecraft.client.particle.EntityEnchantmentTableParticleFX;
 import net.minecraft.client.particle.EntityExplodeFX;
 import net.minecraft.client.particle.EntityFX;
@@ -131,6 +133,18 @@ public final class SparkClient {
         spawnRaw(minecraft, world, kind, x, y, z, vx, vy, vz, rgb, size, rgb, false);
     }
 
+    /** A flame of another size (0.5 is the 1.21 SMALL_FLAME) or the blue soul fire flame. */
+    public static void flame(World world, double x, double y, double z, double vx, double vy, double vz, float scale,
+        boolean soul) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (world == null || minecraft == null || minecraft.theWorld == null || minecraft.effectRenderer == null) {
+            return;
+        }
+        if (allowed(minecraft, world)) {
+            minecraft.effectRenderer.addEffect(new FlameFX(world, x, y, z, vx, vy, vz, scale, soul));
+        }
+    }
+
     /** Moving/tinted dust with DustParticleOptions colour and size. */
     public static void dust(World world, double x, double y, double z, double vx, double vy, double vz, int rgb,
         float size) {
@@ -145,6 +159,28 @@ public final class SparkClient {
             return;
         }
         spawnRaw(minecraft, world, SparkKind.DUST, x, y, z, vx, vy, vz, rgb, size, rgb, false);
+    }
+
+    /**
+     * One vanilla block-digging crumb (the 1.7.10 form of 1.21 BlockParticleOption): the block's
+     * own icon with the game's particle setting, colour multiplier and gravity. It goes through
+     * EffectRenderer's terrain layer, so no texture is bound here.
+     */
+    public static void blockCrack(World world, Block block, int metadata, int side, double x, double y, double z,
+        double vx, double vy, double vz, int blockX, int blockY, int blockZ) {
+        if (world == null || block == null) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft == null || minecraft.theWorld == null || minecraft.effectRenderer == null) {
+            return;
+        }
+        if (!allowed(minecraft, world)) {
+            return;
+        }
+        EntityDiggingFX crumb = new EntityDiggingFX(world, x, y, z, vx, vy, vz, block, metadata, side);
+        crumb.applyColourMultiplier(blockX, blockY, blockZ);
+        minecraft.effectRenderer.addEffect(crumb);
     }
 
     /** Dust with DustColorTransitionOptions from -> to colour over its life. */
@@ -209,8 +245,10 @@ public final class SparkClient {
             case SQUID_INK:
                 effect = new EntitySuspendFX(world, x, y, z, vx, vy, vz);
                 break;
-            case FLAME:
             case SOUL_FIRE_FLAME:
+                effect = new FlameFX(world, x, y, z, vx, vy, vz, 1.0F, true);
+                break;
+            case FLAME:
                 effect = new EntityFlameFX(world, x, y, z, vx, vy, vz);
                 break;
             case ENCHANT:

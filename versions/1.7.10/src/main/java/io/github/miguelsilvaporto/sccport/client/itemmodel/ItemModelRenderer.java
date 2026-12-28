@@ -19,6 +19,8 @@ import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.EnumAction;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
@@ -29,6 +31,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.itemmodel.FirstPersonUse;
 import io.github.miguelsilvaporto.sccport.itemmodel.ItemModelCatalog;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelBatch;
 import io.github.miguelsilvaporto.sccport.itemmodel.ModelNode;
@@ -126,7 +129,16 @@ public final class ItemModelRenderer implements IItemRenderer {
         if (view == null || view.batches.isEmpty()) {
             return;
         }
-        draw(view, item, type, context, view.matrix(context));
+        float[] matrix = view.matrix(context);
+        if (context == ModelNode.CONTEXT_FIRST_PERSON && living instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer) living;
+            if (player.getItemInUseCount() > 0 && item.getItemUseAction() == EnumAction.bow) {
+                float used = item.getMaxItemUseDuration()
+                    - (player.getItemInUseCount() - ItemModelClient.partialTicks + 1.0F);
+                matrix = view.firstPersonMatrix(FirstPersonUse.bowBase(used));
+            }
+        }
+        draw(view, item, type, context, matrix);
     }
 
     private static void applyMatrix(float[] matrix) {
