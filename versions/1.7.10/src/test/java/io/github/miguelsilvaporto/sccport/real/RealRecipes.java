@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -212,8 +211,20 @@ public final class RealRecipes implements RecipeSource {
 
         StackDef(String itemId, int damage, String nbtText, String name, int maxDamage, boolean damageable,
             int maxStack, String containerSpec, String itemClass) {
-            this(itemId, damage, nbtText, name, maxDamage, damageable, maxStack, containerSpec, itemClass, false, 0,
-                "", -1);
+            this(
+                itemId,
+                damage,
+                nbtText,
+                name,
+                maxDamage,
+                damageable,
+                maxStack,
+                containerSpec,
+                itemClass,
+                false,
+                0,
+                "",
+                -1);
         }
 
         StackDef(String itemId, int damage, String nbtText, String name, int maxDamage, boolean damageable,
@@ -397,8 +408,7 @@ public final class RealRecipes implements RecipeSource {
                 return null;
             }
             int amount = Math.min(maxDrain, entry.amount);
-            if (doDrain && container != null && entry.empty != null
-                && container.getItem() == entry.empty.getItem()) {
+            if (doDrain && container != null && entry.empty != null && container.getItem() == entry.empty.getItem()) {
                 container.setItemDamage(entry.empty.getItemDamage());
                 container.stackTagCompound = entry.empty.stackTagCompound == null ? null
                     : (NBTTagCompound) entry.empty.stackTagCompound.copy();
@@ -774,19 +784,14 @@ public final class RealRecipes implements RecipeSource {
                     } catch (NumberFormatException ignored) {
                         continue;
                     }
-                    if (amount <= 0 || parts[0].trim().isEmpty()) {
+                    if (amount <= 0 || parts[0].trim()
+                        .isEmpty()) {
                         continue;
                     }
                     Fluid fluid = recordedFluid(parts[0].trim());
                     ItemStack empty = emptyNumber >= 0 ? stackInternal(emptyNumber, 1) : null;
                     item.addFluidEntry(
-                        new FluidEntry(
-                            def.damage,
-                            parseNbtOrNull(def.nbtText),
-                            fluid,
-                            amount,
-                            empty,
-                            def.capacity));
+                        new FluidEntry(def.damage, parseNbtOrNull(def.nbtText), fluid, amount, empty, def.capacity));
                 }
             }
         }
@@ -1281,8 +1286,9 @@ public final class RealRecipes implements RecipeSource {
         int outNumber = outputNumber(p[1]);
         int outCount = outputCount(p[1]);
         ItemStack output = stackInternal(outNumber, outCount);
-        String id = completeRecording && raw.length > 6 && !raw[6].trim().isEmpty() ? raw[6].trim()
-            : "real:" + lineIndex;
+        String id = completeRecording && raw.length > 6
+            && !raw[6].trim()
+                .isEmpty() ? raw[6].trim() : "real:" + lineIndex;
         CraftRecipe recipe;
         if ("mesa".equals(machine)) {
             List<Ingredient> ingredients = tableIngredients(p[2]);
@@ -1768,8 +1774,9 @@ public final class RealRecipes implements RecipeSource {
     /** True when the configured folder is the extended complete recording (without opening it). */
     public static boolean configuredCompleteFolder() {
         String folder = configuredFolder();
-        return folder != null && Files.exists(Paths.get(folder)
-            .resolve("modelos.tsv.gz"));
+        return folder != null && Files.exists(
+            Paths.get(folder)
+                .resolve("modelos.tsv.gz"));
     }
 
     public int recordedModelCount() {
@@ -1834,8 +1841,9 @@ public final class RealRecipes implements RecipeSource {
         loadRecordedOre();
         Map<String, List<ItemStack>> copy = new LinkedHashMap<String, List<ItemStack>>();
         for (Map.Entry<String, List<ItemStack>> entry : recordedOre.entrySet()) {
-            List<ItemStack> stacks = new ArrayList<ItemStack>(entry.getValue()
-                .size());
+            List<ItemStack> stacks = new ArrayList<ItemStack>(
+                entry.getValue()
+                    .size());
             for (ItemStack stack : entry.getValue()) {
                 stacks.add(stack.copy());
             }
@@ -1852,7 +1860,8 @@ public final class RealRecipes implements RecipeSource {
         Path path = folder.resolve("oredict.tsv");
         if (Files.exists(path)) {
             for (String line : readLines(path, false)) {
-                if (line.trim().isEmpty() || line.startsWith("#")) {
+                if (line.trim()
+                    .isEmpty() || line.startsWith("#")) {
                     continue;
                 }
                 String[] p = line.split("\t", -1);
@@ -1917,7 +1926,8 @@ public final class RealRecipes implements RecipeSource {
         Path path = folder.resolve("estoque.tsv");
         if (Files.exists(path)) {
             for (String line : readLines(path, false)) {
-                if (line.trim().isEmpty() || line.startsWith("#")) {
+                if (line.trim()
+                    .isEmpty() || line.startsWith("#")) {
                     continue;
                 }
                 String[] p = line.split("\t", -1);
@@ -1948,7 +1958,8 @@ public final class RealRecipes implements RecipeSource {
         Path machinesPath = folder.resolve("maquinas.tsv");
         if (Files.exists(machinesPath)) {
             for (String line : readLines(machinesPath, false)) {
-                if (line.trim().isEmpty() || line.startsWith("#")) {
+                if (line.trim()
+                    .isEmpty() || line.startsWith("#")) {
                     continue;
                 }
                 String[] p = line.split("\t", -1);
@@ -1967,7 +1978,8 @@ public final class RealRecipes implements RecipeSource {
         Path plansPath = folder.resolve("circuitos.tsv");
         if (Files.exists(plansPath)) {
             for (String line : readLines(plansPath, false)) {
-                if (line.trim().isEmpty() || line.startsWith("#")) {
+                if (line.trim()
+                    .isEmpty() || line.startsWith("#")) {
                     continue;
                 }
                 String[] p = line.split("\t", -1);
@@ -1992,7 +2004,8 @@ public final class RealRecipes implements RecipeSource {
             Map<String, Integer> expectedSteps = new LinkedHashMap<String, Integer>();
             Map<String, List<RecordedStep>> steps = new LinkedHashMap<String, List<RecordedStep>>();
             for (String line : readLines(resultsPath, false)) {
-                if (line.trim().isEmpty() || line.startsWith("#")) {
+                if (line.trim()
+                    .isEmpty() || line.startsWith("#")) {
                     continue;
                 }
                 String[] p = line.split("\t", -1);
@@ -2027,8 +2040,8 @@ public final class RealRecipes implements RecipeSource {
             for (Map.Entry<String, Boolean> entry : possible.entrySet()) {
                 String label = entry.getKey();
                 List<RecordedStep> list = steps.get(label);
-                int count = expectedSteps.containsKey(label) ? expectedSteps.get(label).intValue()
-                    : (list == null ? 0 : list.size());
+                int count = expectedSteps.containsKey(label) ? expectedSteps.get(label)
+                    .intValue() : (list == null ? 0 : list.size());
                 recordedPlanResults.add(
                     new RecordedPlanResult(
                         label,
@@ -2044,7 +2057,8 @@ public final class RealRecipes implements RecipeSource {
         List<String> lines = readLines(path, true);
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
-            if (line.trim().isEmpty()) {
+            if (line.trim()
+                .isEmpty()) {
                 continue;
             }
             try {
@@ -2074,7 +2088,8 @@ public final class RealRecipes implements RecipeSource {
         int duration = Integer.parseInt(p[4].trim());
         int euT = Integer.parseInt(p[5].trim());
         int specialValue = Integer.parseInt(p[6].trim());
-        ItemKey special = "-".equals(p[7].trim()) || p[7].trim().isEmpty() ? null : key(Integer.parseInt(p[7].trim()));
+        ItemKey special = "-".equals(p[7].trim()) || p[7].trim()
+            .isEmpty() ? null : key(Integer.parseInt(p[7].trim()));
         MachineRecipe.ItemOutput[] itemOutputs = parseModelItemOutputs(p[8]);
         MachineRecipe.FluidOutput[] fluidOutputs = parseModelFluidOutputs(p[9]);
         MachineRecipe.ItemInput[] itemInputs = parseModelItemInputs(p[10]);
@@ -2135,7 +2150,9 @@ public final class RealRecipes implements RecipeSource {
             if (colon < 0) {
                 throw new IllegalArgumentException("fluid input slot: " + slotText);
             }
-            int slot = Integer.parseInt(slotText.substring(0, colon).trim());
+            int slot = Integer.parseInt(
+                slotText.substring(0, colon)
+                    .trim());
             String[] choices = slotText.substring(colon + 1)
                 .split("\\|", -1);
             FluidKey[] fluids = new FluidKey[choices.length];
@@ -2147,7 +2164,9 @@ public final class RealRecipes implements RecipeSource {
                     throw new IllegalArgumentException("fluid input choice: " + choice);
                 }
                 fluids[i] = fluidKey(choice.substring(0, star));
-                amounts[i] = Integer.parseInt(choice.substring(star + 1).trim());
+                amounts[i] = Integer.parseInt(
+                    choice.substring(star + 1)
+                        .trim());
             }
             result.add(new MachineRecipe.FluidInput(fluids, amounts, slot));
         }

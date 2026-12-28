@@ -2321,12 +2321,7 @@ public final class CraftPlanner {
         for (int gi = 0; gi < groups.size(); gi++) {
             IngredientGroup group = groups.get(gi);
             long uses = Math.multiplyExact(times, (long) group.count);
-            Outcome supplied = supplyIngredient(
-                trial,
-                group.ingredient,
-                uses,
-                depth + 1,
-                !recipe.isMachineRecipe());
+            Outcome supplied = supplyIngredient(trial, group.ingredient, uses, depth + 1, !recipe.isMachineRecipe());
             if (!supplied.isSuccess()) {
                 return supplied;
             }
@@ -2638,7 +2633,8 @@ public final class CraftPlanner {
         });
         result = Collections.unmodifiableList(result);
         if (byAmount instanceof ConcurrentHashMap) {
-            List<CraftRecipe> previous = ((ConcurrentHashMap<Long, List<CraftRecipe>>) byAmount).putIfAbsent(amountKey, result);
+            List<CraftRecipe> previous = ((ConcurrentHashMap<Long, List<CraftRecipe>>) byAmount)
+                .putIfAbsent(amountKey, result);
             if (previous != null) {
                 return previous;
             }
@@ -2649,8 +2645,10 @@ public final class CraftPlanner {
     }
 
     private boolean shareGapCache() {
-        return reachable != null && fluidOption == FluidOption.AUTO && rules.isEmpty()
-            && !choices.hasFixedRecipes() && !choices.hasFixedIngredients();
+        return reachable != null && fluidOption == FluidOption.AUTO
+            && rules.isEmpty()
+            && !choices.hasFixedRecipes()
+            && !choices.hasFixedIngredients();
     }
 
     /** Weight of everything missing for one run; see {@link MissingKind}. */
@@ -4612,7 +4610,8 @@ public final class CraftPlanner {
         for (int i = 0; i < state.produced.size(); i++) {
             ItemKey key = state.produced.keyAt(i);
             Long amount = state.produced.valueAt(i);
-            if (key != null && amount != null && amount.longValue() > 0L
+            if (key != null && amount != null
+                && amount.longValue() > 0L
                 && ToolLogic.templateMatches(template, key.toStack(1))) {
                 return true;
             }
@@ -5263,7 +5262,8 @@ public final class CraftPlanner {
             for (int i = 0; i < state.produced.size(); i++) {
                 ItemKey producedKey = state.produced.keyAt(i);
                 Long value = state.produced.valueAt(i);
-                if (value != null && value.longValue() > 0L && producedKey != null
+                if (value != null && value.longValue() > 0L
+                    && producedKey != null
                     && producedKey.getItem() == item
                     && templateMatches(template, producedKey.toStack(1))) {
                     return true;
@@ -5348,8 +5348,8 @@ public final class CraftPlanner {
                 continue;
             }
             ItemStack candidate = producedKey.toStack(1);
-            if ((strictNbt ? ToolLogic.exactMatch(template, candidate)
-                : ToolLogic.templateMatches(template, candidate)) && !keys.contains(producedKey)) {
+            if ((strictNbt ? ToolLogic.exactMatch(template, candidate) : ToolLogic.templateMatches(template, candidate))
+                && !keys.contains(producedKey)) {
                 keys.add(producedKey);
             }
         }
@@ -6074,12 +6074,7 @@ public final class CraftPlanner {
             if (itemOutput != null && ingredientIsOutput(ingredient, recipe) && recipe.selfConsumedPerRun() > 0L) {
                 // The item result is consumed as an ingredient; use it as an ordinary input.
             }
-            Outcome supplied = supplyIngredient(
-                trial,
-                ingredient,
-                times,
-                depth + 1,
-                !recipe.isMachineRecipe());
+            Outcome supplied = supplyIngredient(trial, ingredient, times, depth + 1, !recipe.isMachineRecipe());
             if (!supplied.isSuccess()) {
                 return supplied;
             }
@@ -6771,8 +6766,10 @@ public final class CraftPlanner {
             if ((ownedMask & OWN_TOOL_COUNTERS) == 0) {
                 SmallMap<ToolKind, ToolCounter> copy = new SmallMap<ToolKind, ToolCounter>();
                 for (int i = 0; i < toolCounters.size(); i++) {
-                    copy.put(toolCounters.keyAt(i), toolCounters.valueAt(i)
-                        .copy());
+                    copy.put(
+                        toolCounters.keyAt(i),
+                        toolCounters.valueAt(i)
+                            .copy());
                 }
                 toolCounters = copy;
                 ownedMask |= OWN_TOOL_COUNTERS;
@@ -6784,8 +6781,10 @@ public final class CraftPlanner {
             if ((ownedMask & OWN_TOOL_DETAILS) == 0) {
                 SmallMap<ItemKey, ToolDetailState> copy = new SmallMap<ItemKey, ToolDetailState>();
                 for (int i = 0; i < toolDetails.size(); i++) {
-                    copy.put(toolDetails.keyAt(i), toolDetails.valueAt(i)
-                        .copy());
+                    copy.put(
+                        toolDetails.keyAt(i),
+                        toolDetails.valueAt(i)
+                            .copy());
                 }
                 toolDetails = copy;
                 ownedMask |= OWN_TOOL_DETAILS;

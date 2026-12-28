@@ -93,14 +93,21 @@ class RealRobotRecordingTest {
         assertTrue(bytes > 0L && bytes < 60L * 1024L * 1024L, "scc-gravacao size in bytes=" + bytes);
         for (String name : new String[] { "formato.tsv", "itens.tsv", "receitas.tsv.gz", "modelos.tsv.gz",
             "oredict.tsv", "estoque.tsv", "maquinas.tsv", "circuitos.tsv", "planos.tsv" }) {
-            assertTrue(Files.exists(real.folder()
-                .resolve(name)), "missing recording file " + name);
+            assertTrue(
+                Files.exists(
+                    real.folder()
+                        .resolve(name)),
+                "missing recording file " + name);
         }
         assertTrue(real.recordedModelCount() > 0, "recorded machine models");
-        assertFalse(real.recordedMachines()
-            .isEmpty(), "recorded machine list");
-        assertFalse(real.recordedOreDictionary()
-            .isEmpty(), "recorded ore dictionary");
+        assertFalse(
+            real.recordedMachines()
+                .isEmpty(),
+            "recorded machine list");
+        assertFalse(
+            real.recordedOreDictionary()
+                .isEmpty(),
+            "recorded ore dictionary");
         List<RealRecipes.RecordedPlan> plans = real.recordedPlans();
         assertEquals(9, plans.size(), "robot plans");
         Map<String, RealRecipes.RecordedPlanResult> results = new HashMap<String, RealRecipes.RecordedPlanResult>();
@@ -144,10 +151,14 @@ class RealRobotRecordingTest {
             assertTrue(
                 recordedResult.possible,
                 recorded.label + " was impossible in the robot recording; missingItems="
-                    + plan.getMissingItems() + " missingFluids=" + plan.getMissingFluids());
+                    + plan.getMissingItems()
+                    + " missingFluids="
+                    + plan.getMissingFluids());
             assertTrue(
                 plan.isPossible(),
-                recorded.label + " is impossible in replay; missingItems=" + plan.getMissingItems() + " missingFluids="
+                recorded.label + " is impossible in replay; missingItems="
+                    + plan.getMissingItems()
+                    + " missingFluids="
                     + plan.getMissingFluids());
             assertEquals(recordedResult.possible, plan.isPossible(), recorded.label);
             assertEquals(
@@ -155,7 +166,10 @@ class RealRobotRecordingTest {
                 plan.getSteps()
                     .size(),
                 recorded.label + " steps");
-            assertEquals(recordedResult.stepCount, recordedResult.steps.size(), recorded.label + " recorded step lines");
+            assertEquals(
+                recordedResult.stepCount,
+                recordedResult.steps.size(),
+                recorded.label + " recorded step lines");
             assertNull(
                 PlanChecker.check(
                     plan,
@@ -178,8 +192,10 @@ class RealRobotRecordingTest {
                 assertEquals(
                     expected.machine,
                     actual.getRecipe()
-                        .isMachineRecipe() ? actual.getRecipe()
-                            .getMachineType() : "mesa",
+                        .isMachineRecipe()
+                            ? actual.getRecipe()
+                                .getMachineType()
+                            : "mesa",
                     recorded.label + " step " + i + " machine");
                 assertEquals(
                     expected.outputCount,
