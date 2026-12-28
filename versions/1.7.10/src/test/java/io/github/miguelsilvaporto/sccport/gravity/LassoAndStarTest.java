@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Random;
@@ -12,6 +13,7 @@ import java.util.UUID;
 import net.minecraft.block.Block;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
@@ -202,6 +204,31 @@ class LassoAndStarTest {
         assertEquals(0, cows());
         assertEquals(2, count(false));
         assertEquals(1, count(true));
+    }
+
+    @Test
+    void catchingACreatureClosesEveryOpenWindow() {
+        bubbles(5, 1);
+        GravityTestWorld.Cow cow = cow();
+        GravityTestWorld.Player other = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        Container inventory = new Container() {
+
+            @Override
+            public boolean canInteractWith(EntityPlayer player) {
+                return true;
+            }
+        };
+        Container open = new Container() {
+
+            @Override
+            public boolean canInteractWith(EntityPlayer player) {
+                return true;
+            }
+        };
+        other.inventoryContainer = inventory;
+        other.openContainer = open;
+        assertTrue(StarLassoItem.tryCatch(player, lasso, cow));
+        assertSame(inventory, other.openContainer, "a window that still says yes is closed too");
     }
 
     @Test

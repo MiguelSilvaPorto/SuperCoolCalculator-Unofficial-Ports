@@ -185,12 +185,11 @@ public class StarLassoItem extends GadgetItem {
         return true;
     }
 
-    /** Somebody may look into the saddlebags right now; what he takes would exist twice. */
+    /** Somebody may look into the saddlebags or trade with the creature right now; what he takes would exist twice. */
     private static void closeWindows(World world) {
         for (Object each : world.playerEntities.toArray()) {
             EntityPlayer other = (EntityPlayer) each;
-            if (other.openContainer != null && other.openContainer != other.inventoryContainer
-                && !other.openContainer.canInteractWith(other)) {
+            if (other.openContainer != null && other.openContainer != other.inventoryContainer) {
                 other.closeScreen();
             }
         }
