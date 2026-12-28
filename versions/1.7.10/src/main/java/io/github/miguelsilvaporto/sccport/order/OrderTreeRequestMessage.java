@@ -133,8 +133,12 @@ public final class OrderTreeRequestMessage implements IMessage {
         message.page = page;
         message.pageSize = pageSize;
         message.ruleOp = op;
-        if (!message.itemPresent || page < 0 || pageSize < 1 || pageSize > OrderLimits.MAX_RECIPE_PAGE || op == null
-            || op.isEmpty() || op.length() > MAX_RULE_OP_CHARS) {
+        if (!message.itemPresent || page < 0
+            || pageSize < 1
+            || pageSize > OrderLimits.MAX_RECIPE_PAGE
+            || op == null
+            || op.isEmpty()
+            || op.length() > MAX_RULE_OP_CHARS) {
             message.valid = false;
         }
         return message;

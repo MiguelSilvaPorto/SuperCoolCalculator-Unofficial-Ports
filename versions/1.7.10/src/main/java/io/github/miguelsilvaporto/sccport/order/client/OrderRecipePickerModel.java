@@ -544,14 +544,7 @@ public final class OrderRecipePickerModel {
             OrderRecipeData.Card data = card.card();
             if (data.isMachineChoosable() && machineHovered(card, mouseX, mouseY)) {
                 String next = nextMachine(data);
-                return new Pick(
-                    false,
-                    null,
-                    Action.PICK_MACHINE,
-                    null,
-                    data.getMachineType(),
-                    next,
-                    false);
+                return new Pick(false, null, Action.PICK_MACHINE, null, data.getMachineType(), next, false);
             }
             if (button == 1 || shift) {
                 String typeId = recipeType(data);
@@ -616,7 +609,10 @@ public final class OrderRecipePickerModel {
             case NEVER_TYPE:
                 return "never\t" + encodedItemKey + "\t" + pick.typeId + "\t" + (pick.neverOn ? "1" : "0");
             case NEVER_RECIPE:
-                return "never\t" + encodedItemKey + "\t" + RecipeRules.recipeEntry(pick.recipeId) + "\t"
+                return "never\t" + encodedItemKey
+                    + "\t"
+                    + RecipeRules.recipeEntry(pick.recipeId)
+                    + "\t"
                     + (pick.neverOn ? "1" : "0");
             case PICK_MACHINE:
                 return "pick\t@" + pick.machineCategory + "\t" + (pick.machineNext == null ? "" : pick.machineNext);

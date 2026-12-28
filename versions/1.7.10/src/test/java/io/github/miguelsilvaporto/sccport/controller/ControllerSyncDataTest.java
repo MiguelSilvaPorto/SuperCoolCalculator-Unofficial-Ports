@@ -35,12 +35,35 @@ class ControllerSyncDataTest {
         assertEquals(3, decoded.getCompressMode());
         assertEquals(-1, decoded.getOrderTimeout());
         assertEquals(Arrays.asList("minecraft:crafting", "test:furnace"), decoded.getRecipeTypes());
-        assertEquals(2, decoded.getMapSites().size());
-        assertEquals(1, decoded.getMapSites().get(0).x());
-        assertEquals(64, decoded.getMapSites().get(0).y());
-        assertEquals(2, decoded.getMapSites().get(0).z());
-        assertEquals("controller", decoded.getMapSites().get(0).kind());
-        assertEquals("Calculator Controller", decoded.getMapSites().get(0).name());
+        assertEquals(
+            2,
+            decoded.getMapSites()
+                .size());
+        assertEquals(
+            1,
+            decoded.getMapSites()
+                .get(0)
+                .x());
+        assertEquals(
+            64,
+            decoded.getMapSites()
+                .get(0)
+                .y());
+        assertEquals(
+            2,
+            decoded.getMapSites()
+                .get(0)
+                .z());
+        assertEquals(
+            "controller",
+            decoded.getMapSites()
+                .get(0)
+                .kind());
+        assertEquals(
+            "Calculator Controller",
+            decoded.getMapSites()
+                .get(0)
+                .name());
         assertEquals(2, decoded.getAsleepCount());
         assertTrue(decoded.isTruncated());
         assertTrue(original.sameState(decoded));

@@ -65,8 +65,9 @@ public final class ControllerRules {
     /** Copy of the lead controller's recipe rules, safe to carry to a worker thread. */
     public static RecipeRules recipeRules(World world, NetworkView view) {
         TileEntityCalculatorController controller = lead(world, view);
-        return controller == null ? RecipeRules.EMPTY : controller.recipeRules()
-            .copy();
+        return controller == null ? RecipeRules.EMPTY
+            : controller.recipeRules()
+                .copy();
     }
 
     /** The network order patience in seconds, 0 when default; see OrderTimeouts. */

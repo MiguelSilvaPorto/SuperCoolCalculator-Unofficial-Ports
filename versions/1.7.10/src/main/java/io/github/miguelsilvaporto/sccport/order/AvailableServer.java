@@ -21,6 +21,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityChecker;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityIndex;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityRecipes;
@@ -31,7 +32,6 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
-import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeSource;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;

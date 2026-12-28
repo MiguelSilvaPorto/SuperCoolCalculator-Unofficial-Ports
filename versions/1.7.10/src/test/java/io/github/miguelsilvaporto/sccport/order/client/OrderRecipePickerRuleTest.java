@@ -113,14 +113,8 @@ class OrderRecipePickerRuleTest {
         picker.beginRequest(0, 9);
         assertTrue(
             picker.accept(
-                OrderRecipeData.page(
-                    9,
-                    target,
-                    0,
-                    4,
-                    4,
-                    Arrays.asList(craft, furnace, forbiddenRecipe, forbiddenType),
-                    summary)));
+                OrderRecipeData
+                    .page(9, target, 0, 4, 4, Arrays.asList(craft, furnace, forbiddenRecipe, forbiddenType), summary)));
         assertTrue(picker.hasRule());
         assertEquals("craft:one", picker.getPreferredRecipe());
         assertEquals(Arrays.asList("test:furnace", "minecraft:crafting"), picker.getRuleOrder());
@@ -129,16 +123,32 @@ class OrderRecipePickerRuleTest {
         assertFalse(picker.forbidsRecipeId("craft:one"));
         assertEquals("craft:one", picker.effectiveFixedRecipe());
         assertFalse(picker.isAutomaticFixed());
-        assertEquals(4, picker.cards().size());
+        assertEquals(
+            4,
+            picker.cards()
+                .size());
 
-        OrderRecipePickerModel.CardLayout craftLayout = picker.cards().get(0);
-        OrderRecipePickerModel.CardLayout furnaceLayout = picker.cards().get(1);
-        OrderRecipePickerModel.CardLayout forbiddenRecipeLayout = picker.cards().get(2);
-        OrderRecipePickerModel.CardLayout forbiddenTypeLayout = picker.cards().get(3);
-        assertEquals(2, furnaceLayout.card().getRank());
-        assertTrue(furnaceLayout.card().isMachineChoosable());
-        assertTrue(forbiddenRecipeLayout.card().isForbidden());
-        assertTrue(forbiddenTypeLayout.card().isForbiddenType());
+        OrderRecipePickerModel.CardLayout craftLayout = picker.cards()
+            .get(0);
+        OrderRecipePickerModel.CardLayout furnaceLayout = picker.cards()
+            .get(1);
+        OrderRecipePickerModel.CardLayout forbiddenRecipeLayout = picker.cards()
+            .get(2);
+        OrderRecipePickerModel.CardLayout forbiddenTypeLayout = picker.cards()
+            .get(3);
+        assertEquals(
+            2,
+            furnaceLayout.card()
+                .getRank());
+        assertTrue(
+            furnaceLayout.card()
+                .isMachineChoosable());
+        assertTrue(
+            forbiddenRecipeLayout.card()
+                .isForbidden());
+        assertTrue(
+            forbiddenTypeLayout.card()
+                .isForbiddenType());
 
         // Left click picks the recipe.
         int cardX = picker.areaX() + 5;
@@ -226,7 +236,8 @@ class OrderRecipePickerRuleTest {
         picker.beginRequest(0, 3);
         assertTrue(picker.accept(OrderRecipeData.page(3, target, 0, 2, 2, Arrays.asList(automaticPin, pinned))));
 
-        OrderRecipePickerModel.CardLayout first = picker.cards().get(0);
+        OrderRecipePickerModel.CardLayout first = picker.cards()
+            .get(0);
         int mx = picker.areaX() + 1 + first.machineX() + 3;
         int my = picker.cardY(first) + (first.height() - 18) / 2 + 3;
         assertTrue(picker.machineHovered(first, mx, my));
@@ -238,7 +249,8 @@ class OrderRecipePickerRuleTest {
         assertEquals("pick\t@test:furnace\ttest:furnace", OrderRecipePickerModel.actionOp(cycle1, "key"));
 
         // Clicking the already pinned machine returns to automatic (empty pick).
-        OrderRecipePickerModel.CardLayout second = picker.cards().get(1);
+        OrderRecipePickerModel.CardLayout second = picker.cards()
+            .get(1);
         int mx2 = picker.areaX() + 1 + second.machineX() + 3;
         int my2 = picker.cardY(second) + (second.height() - 18) / 2 + 3;
         OrderRecipePickerModel.Pick cycle2 = picker.click(mx2, my2, 0);
@@ -272,7 +284,11 @@ class OrderRecipePickerRuleTest {
         picker.open(target, 1, null, null, 100, 50, 310, 208, 1);
         picker.beginRequest(0, 2);
         assertTrue(picker.accept(OrderRecipeData.page(2, target, 0, 1, 1, Collections.singletonList(card))));
-        assertFalse(picker.cards().get(0).card().isMachineChoosable());
+        assertFalse(
+            picker.cards()
+                .get(0)
+                .card()
+                .isMachineChoosable());
         assertNull(picker.click(5, 5, 0));
         assertFalse(picker.isOpen());
     }

@@ -212,8 +212,8 @@ public final class StandingOrders {
                 continue;
             }
             Item otherOutput = ItemFilter.itemOf(other.output.substring(2));
-            if (otherOutput != null && other.filter().accepts(new ItemStack(produced))
-                && inputFilter.accepts(new ItemStack(otherOutput))) {
+            if (otherOutput != null && other.filter()
+                .accepts(new ItemStack(produced)) && inputFilter.accepts(new ItemStack(otherOutput))) {
                 return true;
             }
         }
@@ -227,7 +227,9 @@ public final class StandingOrders {
     private String newId() {
         String id;
         do {
-            id = Integer.toHexString(ThreadLocalRandom.current().nextInt(4096, 65536));
+            id = Integer.toHexString(
+                ThreadLocalRandom.current()
+                    .nextInt(4096, 65536));
         } while (find(id) != null);
         return id;
     }
@@ -271,7 +273,8 @@ public final class StandingOrders {
             return trimmed;
         }
         if (trimmed.startsWith("#")) {
-            String tag = trimmed.substring(1).trim();
+            String tag = trimmed.substring(1)
+                .trim();
             return tag.isEmpty() ? null : "t:" + tag;
         }
         Item item = ItemFilter.itemOf(trimmed);
@@ -618,8 +621,9 @@ public final class StandingOrders {
         }
         List<ItemKey> matching = new ArrayList<ItemKey>();
         for (Map.Entry<ItemKey, Long> entry : stock.entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null || entry.getValue()
-                .longValue() <= 0L) {
+            if (entry.getKey() == null || entry.getValue() == null
+                || entry.getValue()
+                    .longValue() <= 0L) {
                 continue;
             }
             if (!rule.filter()
@@ -739,18 +743,16 @@ public final class StandingOrders {
             boolean machineStep = hasMachineStep(plan);
             boolean accepted = false;
             if (machineStep) {
-                ProcessingOrderJob job = ProcessingOrders.start(world, controller.xCoord, controller.yCoord,
-                    controller.zCoord, null, plan);
+                ProcessingOrderJob job = ProcessingOrders
+                    .start(world, controller.xCoord, controller.yCoord, controller.zCoord, null, plan);
                 if (job != null) {
                     activeJobs.add(job);
                     ruleJobs.add(new RuleJob(rule.id, job));
                     accepted = true;
                 }
             } else {
-                ExecutionResult result = CraftExecutor.execute(
-                    plan,
-                    view,
-                    new NetworkFluidStore(new NetworkFluids(view)));
+                ExecutionResult result = CraftExecutor
+                    .execute(plan, view, new NetworkFluidStore(new NetworkFluids(view)));
                 if (result != null && result.isSuccess()) {
                     accepted = true;
                 } else if (result != null) {
@@ -781,8 +783,9 @@ public final class StandingOrders {
 
     private static boolean hasMachineStep(CraftPlan plan) {
         for (CraftStep step : plan.getSteps()) {
-            if (step != null && step.getRecipe() != null && step.getRecipe()
-                .isMachineRecipe()) {
+            if (step != null && step.getRecipe() != null
+                && step.getRecipe()
+                    .isMachineRecipe()) {
                 return true;
             }
         }
@@ -807,8 +810,9 @@ public final class StandingOrders {
             return;
         }
         for (Map.Entry<ItemKey, Long> entry : homeless.entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null || entry.getValue()
-                .longValue() <= 0L) {
+            if (entry.getKey() == null || entry.getValue() == null
+                || entry.getValue()
+                    .longValue() <= 0L) {
                 continue;
             }
             long left = entry.getValue()

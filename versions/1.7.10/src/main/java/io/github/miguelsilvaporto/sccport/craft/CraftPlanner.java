@@ -2091,7 +2091,9 @@ public final class CraftPlanner {
             List<CraftRecipe> allowed = rules.applyTo(key, all);
             String networkPick = rules.preferredRecipe(key);
             boolean networkChosen = networkPick != null && allowed.size() == 1
-                && networkPick.equals(allowed.get(0).getId());
+                && networkPick.equals(
+                    allowed.get(0)
+                        .getId());
             if (networkChosen) {
                 result = allowed;
             } else {
@@ -2546,7 +2548,8 @@ public final class CraftPlanner {
         }
         for (int i = 0; i < networkPreferred.size(); i++) {
             if (networkPreferred.get(i)
-                .equals(key) || ToolLogic.templateMatches(
+                .equals(key)
+                || ToolLogic.templateMatches(
                     template,
                     networkPreferred.get(i)
                         .toStack(1))) {

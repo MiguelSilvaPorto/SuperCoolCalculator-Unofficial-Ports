@@ -3,10 +3,8 @@ package io.github.miguelsilvaporto.sccport.storage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -100,13 +98,22 @@ class AutoCompressTest {
         addPair(source, gemA, gemB, 4);
         AutoCompress.Table table = AutoCompress.build(source);
         assertNotNull(table);
-        assertEquals(3, table.pairs().size());
+        assertEquals(
+            3,
+            table.pairs()
+                .size());
         AutoCompress.Pair first = table.pairFor(key(stack(nugget, 1)));
         assertNotNull(first);
         assertEquals(9, first.count());
         assertEquals(key(stack(ingot, 1)), first.upper());
-        assertEquals(4, table.pairFor(key(stack(gemA, 1))).count());
-        assertEquals(key(stack(gemB, 1)), table.pairFor(key(stack(gemA, 1))).upper());
+        assertEquals(
+            4,
+            table.pairFor(key(stack(gemA, 1)))
+                .count());
+        assertEquals(
+            key(stack(gemB, 1)),
+            table.pairFor(key(stack(gemA, 1)))
+                .upper());
         AutoCompress.Pair blockPair = table.pairProducing(key(stack(block, 1)));
         assertNotNull(blockPair);
         assertEquals(key(stack(ingot, 1)), blockPair.lower());
@@ -200,13 +207,7 @@ class AutoCompressTest {
             int b = random.nextInt(4);
             int g = random.nextInt(15);
             int gb = random.nextInt(3);
-            NetworkView view = viewWith(
-                new int[] { n, i, b, g, gb },
-                nugget,
-                ingot,
-                block,
-                gem,
-                gemBlock);
+            NetworkView view = viewWith(new int[] { n, i, b, g, gb }, nugget, ingot, block, gem, gemBlock);
             long before = weighted(view, nuggetKey, ingotKey, blockKey, gemKey, gemBlockKey);
             for (int step = 0; step < 8; step++) {
                 int op = random.nextInt(4);
@@ -215,7 +216,8 @@ class AutoCompressTest {
                 } else if (op == 1) {
                     AutoCompress.pack(view, table, AutoCompress.KEEP_64, 1 + random.nextInt(5));
                 } else if (op == 2) {
-                    AutoCompress.unpack(view, table, random.nextBoolean() ? nuggetKey : ingotKey, 1 + random.nextInt(3));
+                    AutoCompress
+                        .unpack(view, table, random.nextBoolean() ? nuggetKey : ingotKey, 1 + random.nextInt(3));
                 } else {
                     AutoCompress.unpack(view, table, gemKey, 1 + random.nextInt(2));
                 }
@@ -229,7 +231,9 @@ class AutoCompressTest {
 
     private static long weighted(NetworkView view, ItemKey nugget, ItemKey ingot, ItemKey block, ItemKey gem,
         ItemKey gemBlock) {
-        return view.count(nugget) + view.count(ingot) * 9L + view.count(block) * 81L + view.count(gem)
+        return view.count(nugget) + view.count(ingot) * 9L
+            + view.count(block) * 81L
+            + view.count(gem)
             + view.count(gemBlock) * 4L;
     }
 

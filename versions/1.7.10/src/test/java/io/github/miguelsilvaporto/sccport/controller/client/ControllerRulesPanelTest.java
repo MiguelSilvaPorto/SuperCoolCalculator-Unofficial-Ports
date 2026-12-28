@@ -95,7 +95,8 @@ class ControllerRulesPanelTest {
         // New rules focus the input field; typing feeds the item id.
         panel.keyTyped('i', 0);
         panel.keyTyped(':', 0);
-        for (char c : inputEntry.substring(2).toCharArray()) {
+        for (char c : inputEntry.substring(2)
+            .toCharArray()) {
             panel.keyTyped(c, 0);
         }
         // Output slot (inflow layout) opens the item picker; save is at the bottom.
@@ -105,9 +106,7 @@ class ControllerRulesPanelTest {
         panel.mouseClicked(10, 185, 0, 0, 0, 300, 200, data(""));
         assertFalse(panel.isEditing());
         assertEquals(1, actions.size());
-        assertEquals(
-            "rule:+" + inputEntry + "\t" + outputEntry + "\t0\t1000\t2",
-            actions.get(0));
+        assertEquals("rule:+" + inputEntry + "\t" + outputEntry + "\t0\t1000\t2", actions.get(0));
     }
 
     @Test
@@ -152,9 +151,7 @@ class ControllerRulesPanelTest {
         String inputEntry = "i:" + Item.itemRegistry.getNameForObject(input);
         String outputEntry = "i:" + Item.itemRegistry.getNameForObject(output);
         StandingOrders orders = new StandingOrders();
-        assertEquals(
-            null,
-            orders.apply("+" + inputEntry + "\t" + outputEntry + "\t0\t1000\t2"));
+        assertEquals(null, orders.apply("+" + inputEntry + "\t" + outputEntry + "\t0\t1000\t2"));
         String encoded = orders.encode();
         String id = StandingOrders.decode(encoded)
             .get(0)

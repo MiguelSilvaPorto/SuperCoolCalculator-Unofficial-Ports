@@ -25,6 +25,8 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
+import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
@@ -38,8 +40,6 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
-import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
-import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
@@ -792,8 +792,7 @@ public final class OrderServer {
         final NetworkMachines.Info machines;
         final RecipeRules rules;
 
-        NetworkSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines,
-            RecipeRules rules) {
+        NetworkSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines, RecipeRules rules) {
             this.stock = stock;
             this.fluids = fluids;
             this.machines = machines;
@@ -850,7 +849,8 @@ public final class OrderServer {
     }
 
     /** Applies one recipe-rule op from the order-tree recipe picker and sends a fresh page. */
-    private static void handleRuleAction(EntityPlayerMP player, OrderTreeRequestMessage message, World world, long now) {
+    private static void handleRuleAction(EntityPlayerMP player, OrderTreeRequestMessage message, World world,
+        long now) {
         ItemStack itemStack = OrderValidation.validTarget(message.getItemStack());
         if (itemStack == null) {
             return;
@@ -874,9 +874,14 @@ public final class OrderServer {
                 player.addChatMessage(new ChatComponentTranslation("scc.msg.reciperules." + error));
             }
         }
-        OrderTreeRequestMessage pageMessage = OrderTreeRequestMessage
-            .recipes(message.getX(), message.getY(), message.getZ(), message.getNonce(), itemStack, message.getPage(),
-                message.getPageSize());
+        OrderTreeRequestMessage pageMessage = OrderTreeRequestMessage.recipes(
+            message.getX(),
+            message.getY(),
+            message.getZ(),
+            message.getNonce(),
+            itemStack,
+            message.getPage(),
+            message.getPageSize());
         if (pageMessage.isValid()) {
             handleRecipePage(player, pageMessage, world, now);
         }

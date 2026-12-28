@@ -69,8 +69,7 @@ public final class OrderTimeouts {
      * limits both finite and Never values, as in the original.
      */
     public static int ticks(int controllerSeconds, int playerSeconds, int serverDefault, int serverMax) {
-        int seconds = controllerSeconds != 0 ? controllerSeconds
-            : (playerSeconds != 0 ? playerSeconds : serverDefault);
+        int seconds = controllerSeconds != 0 ? controllerSeconds : (playerSeconds != 0 ? playerSeconds : serverDefault);
         if (seconds == 0) {
             return 0;
         }

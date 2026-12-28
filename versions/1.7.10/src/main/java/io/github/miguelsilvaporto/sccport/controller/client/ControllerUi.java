@@ -26,8 +26,8 @@ import org.lwjgl.opengl.GL12;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
-import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.controller.StandingOrders;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -78,19 +78,9 @@ public final class ControllerUi {
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(true);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            render.renderItemAndEffectIntoGUI(
-                font,
-                mc.getTextureManager(),
-                stack,
-                x,
-                y);
+            render.renderItemAndEffectIntoGUI(font, mc.getTextureManager(), stack, x, y);
             if (stack.stackSize > 1) {
-                render.renderItemOverlayIntoGUI(
-                    font,
-                    mc.getTextureManager(),
-                    stack,
-                    x,
-                    y);
+                render.renderItemOverlayIntoGUI(font, mc.getTextureManager(), stack, x, y);
             }
             if (scale != 1.0F) {
                 GL11.glPopMatrix();
@@ -333,8 +323,10 @@ public final class ControllerUi {
             }
             order.append(i + 1)
                 .append(' ')
-                .append(recipeEntryLabel(rule.order()
-                    .get(i)));
+                .append(
+                    recipeEntryLabel(
+                        rule.order()
+                            .get(i)));
         }
         StringBuilder never = new StringBuilder();
         for (String entry : rule.never()) {

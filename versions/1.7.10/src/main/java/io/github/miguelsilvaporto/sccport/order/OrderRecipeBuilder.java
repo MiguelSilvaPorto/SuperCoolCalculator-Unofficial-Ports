@@ -24,7 +24,15 @@ public final class OrderRecipeBuilder {
 
     public static OrderRecipeData build(int nonce, ItemStack itemStack, int page, int pageSize, RecipeSource source,
         RecipeChoices choices, Map<ItemKey, Long> stock) {
-        return build(nonce, itemStack, page, pageSize, source, choices, stock, RecipeRules.EMPTY,
+        return build(
+            nonce,
+            itemStack,
+            page,
+            pageSize,
+            source,
+            choices,
+            stock,
+            RecipeRules.EMPTY,
             Collections.<String>emptySet());
     }
 
@@ -82,8 +90,8 @@ public final class OrderRecipeBuilder {
             boolean runnable = machineType == null || RecipeRules.CRAFTING_TYPE.equals(machineType)
                 || machines.contains(machineType) && !machineForbidden;
             String machinePick = machineType == null ? null : safeRules.machinePick(machineType);
-            List<String> machineChoices = choosable ? machineChoices(machineType, machines) : Collections
-                .<String>emptyList();
+            List<String> machineChoices = choosable ? machineChoices(machineType, machines)
+                : Collections.<String>emptyList();
             List<OrderRecipeData.Slot> slots = slots(recipe, safeChoices, stock);
             cards.add(
                 new OrderRecipeData.Card(
@@ -103,7 +111,8 @@ public final class OrderRecipeBuilder {
         return OrderRecipeData.page(nonce, item, page, pageSize, total, cards, safeRules.forItem(item));
     }
 
-    private static boolean hasAllowedRecipe(List<CraftRecipe> recipes, ItemKey item, String recipeId, RecipeRules rules) {
+    private static boolean hasAllowedRecipe(List<CraftRecipe> recipes, ItemKey item, String recipeId,
+        RecipeRules rules) {
         for (CraftRecipe recipe : recipes) {
             if (recipe == null || !recipeId.equals(recipe.getId())) {
                 continue;

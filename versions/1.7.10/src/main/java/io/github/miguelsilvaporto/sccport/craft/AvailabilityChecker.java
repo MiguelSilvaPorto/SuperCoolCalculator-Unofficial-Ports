@@ -1077,17 +1077,17 @@ public final class AvailabilityChecker {
         if (!guard.stopped()) {
             // Recipes that need no item slot at all (fluid-only recipes, or machine self recipes
             // whose only item slots are the seed): check them before processing the queue.
-                for (AvailabilityIndex part : ctx.graph.parts()) {
-                    for (RecipeNode node : part.nodes()) {
-                        if (!guard.tick()) {
-                            break;
-                        }
-                        if (!ctx.recipeAllowed(node)) {
-                            continue;
-                        }
-                        if (node.selfPerRun > 0L && node.netGain <= 0L) {
-                            continue;
-                        }
+            for (AvailabilityIndex part : ctx.graph.parts()) {
+                for (RecipeNode node : part.nodes()) {
+                    if (!guard.tick()) {
+                        break;
+                    }
+                    if (!ctx.recipeAllowed(node)) {
+                        continue;
+                    }
+                    if (node.selfPerRun > 0L && node.netGain <= 0L) {
+                        continue;
+                    }
                     if (node.closureSlots == 0) {
                         if (fluidsReady(node, ctx.fluids) && (node.selfPerRun <= 0L || reachable.contains(node.output)
                             || seedStockCount(ctx, node.output) >= node.selfPerRun)) {
@@ -1227,15 +1227,7 @@ public final class AvailabilityChecker {
 
         RunContext(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids, FluidOption option,
             Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes) {
-            this(
-                graph,
-                stock,
-                fluids,
-                option,
-                seedStock,
-                machineTools,
-                freeCircuitTypes,
-                RecipeRules.EMPTY);
+            this(graph, stock, fluids, option, seedStock, machineTools, freeCircuitTypes, RecipeRules.EMPTY);
         }
 
         RunContext(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids, FluidOption option,
@@ -1346,7 +1338,8 @@ public final class AvailabilityChecker {
                     }
                     String type = candidate.recipe.getMachineType();
                     String typeName = type == null || type.isEmpty() ? RecipeRules.CRAFTING_TYPE : type;
-                    if (rules.forbidsRecipe(output, typeName) || rules.forbidsRecipeId(output, candidate.recipe.getId())) {
+                    if (rules.forbidsRecipe(output, typeName)
+                        || rules.forbidsRecipeId(output, candidate.recipe.getId())) {
                         continue;
                     }
                     if (type != null && rules.forbidsMachine(type, type)) {

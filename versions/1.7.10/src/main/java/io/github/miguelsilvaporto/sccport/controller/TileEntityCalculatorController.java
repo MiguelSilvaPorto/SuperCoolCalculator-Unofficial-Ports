@@ -400,8 +400,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                 RecipePreparer preparer = RecipePreparer.current();
                 if (compressMode > 0 && preparer != null && preparer.isReady()) {
                     AutoCompress.Table table = AutoCompress.table(preparer);
-                    if (!table.isEmpty() && AutoCompress.pack(view, table, compressMode, AutoCompress.OPS_PER_SECOND,
-                        new AutoCompress.HomelessSink() {
+                    if (!table.isEmpty() && AutoCompress
+                        .pack(view, table, compressMode, AutoCompress.OPS_PER_SECOND, new AutoCompress.HomelessSink() {
 
                             @Override
                             public void drop(ItemKey item, long amount) {
@@ -434,12 +434,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         while (remaining > 0L) {
             int chunk = (int) Math.min(64L, remaining);
             ItemStack stack = item.toStack(chunk);
-            EntityItem entity = new EntityItem(
-                worldObj,
-                xCoord + 0.5D,
-                yCoord + 0.5D,
-                zCoord + 0.5D,
-                stack);
+            EntityItem entity = new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack);
             worldObj.spawnEntityInWorld(entity);
             remaining -= chunk;
         }
@@ -763,7 +758,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     }
 
     private static boolean isSharedAction(String action) {
-        return action.startsWith("rule:") || action.startsWith("recipe:") || action.startsWith("compress:")
+        return action.startsWith("rule:") || action.startsWith("recipe:")
+            || action.startsWith("compress:")
             || action.startsWith("timeout:");
     }
 
@@ -788,7 +784,10 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
         if (action.startsWith("compress:")) {
             try {
-                setCompressMode(Integer.parseInt(action.substring("compress:".length()).trim()));
+                setCompressMode(
+                    Integer.parseInt(
+                        action.substring("compress:".length())
+                            .trim()));
             } catch (NumberFormatException ignored) {
                 return true;
             }
@@ -796,7 +795,10 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
         if (action.startsWith("timeout:")) {
             try {
-                setOrderTimeoutSeconds(Integer.parseInt(action.substring("timeout:".length()).trim()));
+                setOrderTimeoutSeconds(
+                    Integer.parseInt(
+                        action.substring("timeout:".length())
+                            .trim()));
             } catch (NumberFormatException ignored) {
                 return true;
             }

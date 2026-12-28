@@ -28,9 +28,9 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
-import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.order.OrderRecipeData;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeRequestMessage;
@@ -219,14 +219,8 @@ public final class OrderTreePanel {
         if (op == null) {
             return;
         }
-        int nonce = OrderTreeClientState.rule(
-            terminalX,
-            terminalY,
-            terminalZ,
-            item.toStack(1),
-            picker.getPage(),
-            picker.getPageSize(),
-            op);
+        int nonce = OrderTreeClientState
+            .rule(terminalX, terminalY, terminalZ, item.toStack(1), picker.getPage(), picker.getPageSize(), op);
         picker.beginRequest(picker.getPage(), nonce);
     }
 
@@ -309,12 +303,8 @@ public final class OrderTreePanel {
                 }
                 return true;
             }
-            OrderRecipePickerModel.Pick pick = picker.click(
-                mouseX,
-                mouseY,
-                button,
-                GuiScreen.isShiftKeyDown(),
-                GuiScreen.isCtrlKeyDown());
+            OrderRecipePickerModel.Pick pick = picker
+                .click(mouseX, mouseY, button, GuiScreen.isShiftKeyDown(), GuiScreen.isCtrlKeyDown());
             if (pick != null) {
                 if (pick.isRuleAction()) {
                     sendRuleAction(pick);
@@ -997,10 +987,12 @@ public final class OrderTreePanel {
         boolean forbidden = card.isForbidden() || picker.forbidsType(OrderRecipePickerModel.recipeType(card))
             || picker.forbidsRecipeId(card.getRecipeId());
         String effectiveFixed = picker.effectiveFixedRecipe();
-        boolean fixed = !forbidden && (card.isFixed() || effectiveFixed != null && effectiveFixed
-            .equals(card.getRecipeId()));
-        boolean planned = !fixed && !forbidden && picker.getPlannedRecipeId() != null && picker.getPlannedRecipeId()
-            .equals(card.getRecipeId());
+        boolean fixed = !forbidden
+            && (card.isFixed() || effectiveFixed != null && effectiveFixed.equals(card.getRecipeId()));
+        boolean planned = !fixed && !forbidden
+            && picker.getPlannedRecipeId() != null
+            && picker.getPlannedRecipeId()
+                .equals(card.getRecipeId());
         boolean hoverCard = picker.cardAt(mouseX, mouseY) == layout;
         SccGui.rect(cardX, cardY, cardX + cardW, cardY + height, hoverCard ? SccGui.ROW_HOVER : SccGui.ROW_ALT);
         if (forbidden) {
@@ -1114,8 +1106,7 @@ public final class OrderTreePanel {
         if (machineStack != null) {
             icons.add(new Icon(machineStack, machineX + 1, machineY + 1));
         } else {
-            SccGui.glyph("gear", machineX, machineY, 18, 18,
-                card.isMachineRunnable() ? SccGui.GLYPH : SccGui.BAD);
+            SccGui.glyph("gear", machineX, machineY, 18, 18, card.isMachineRunnable() ? SccGui.GLYPH : SccGui.BAD);
         }
         int textX = machineX + 22;
         int textWidth = Math.max(10, cardX + cardW - 4 - textX);
@@ -1158,21 +1149,17 @@ public final class OrderTreePanel {
                 int count = card.getMachineChoices()
                     .size();
                 lines.add(
-                    EnumChatFormatting.GRAY + I18n.format(
-                        "scc.gui.tree.pick.machine.cycle",
-                        typeName,
-                        Integer.valueOf(count)));
+                    EnumChatFormatting.GRAY
+                        + I18n.format("scc.gui.tree.pick.machine.cycle", typeName, Integer.valueOf(count)));
             }
             tooltipLines = lines;
         } else if (hoverCard && !overSlot && tooltipLines.isEmpty()) {
             List<String> lines = new ArrayList<String>();
             if (forbidden) {
                 if (card.isForbiddenType()) {
-                    lines.add(
-                        EnumChatFormatting.RED + I18n.format("scc.gui.reciperules.card.never.tip", typeName));
+                    lines.add(EnumChatFormatting.RED + I18n.format("scc.gui.reciperules.card.never.tip", typeName));
                 } else {
-                    lines.add(
-                        EnumChatFormatting.RED + I18n.format("scc.gui.reciperules.card.never.one.tip"));
+                    lines.add(EnumChatFormatting.RED + I18n.format("scc.gui.reciperules.card.never.one.tip"));
                 }
                 lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.tree.pick.card.tip"));
             } else if (fixed) {
@@ -1186,13 +1173,10 @@ public final class OrderTreePanel {
             }
             if (card.getRank() > 0) {
                 lines.add(
-                    EnumChatFormatting.GOLD + I18n.format(
-                        "scc.gui.reciperules.card.rank",
-                        Integer.valueOf(card.getRank()),
-                        typeName));
+                    EnumChatFormatting.GOLD
+                        + I18n.format("scc.gui.reciperules.card.rank", Integer.valueOf(card.getRank()), typeName));
             }
-            lines.add(
-                EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.reciperules.card.keys", typeName));
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.reciperules.card.keys", typeName));
             lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.reciperules.card.keys2", typeName));
             tooltipLines = lines;
         }
@@ -1203,9 +1187,8 @@ public final class OrderTreePanel {
         lines.add(EnumChatFormatting.GOLD + I18n.format("scc.gui.reciperules.badge.title"));
         if (picker.getPreferredRecipe() != null) {
             lines.add(
-                EnumChatFormatting.GRAY + I18n.format(
-                    "scc.gui.reciperules.prefers",
-                    shortRuleName(picker.getPreferredRecipe())));
+                EnumChatFormatting.GRAY
+                    + I18n.format("scc.gui.reciperules.prefers", shortRuleName(picker.getPreferredRecipe())));
         }
         String summary = ruleSummary();
         if (!summary.isEmpty()) {

@@ -20,7 +20,6 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
 import io.github.miguelsilvaporto.sccport.controller.ControllerSyncData;
 import io.github.miguelsilvaporto.sccport.controller.StandingOrders;
-import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 
 /** Rules tab: list of standing orders and the editor. */
 @SideOnly(Side.CLIENT)
@@ -140,7 +139,12 @@ public final class ControllerRulesPanel {
     private void drawList(FontRenderer font, int x, int y, int w, int h, int mouseX, int mouseY,
         List<StandingOrders.Rule> list, long gameTime) {
         if (list.isEmpty()) {
-            SccGui.fitted(font, ControllerUi.tr("scc.gui.rules.empty", "No standing orders yet."), x + 2, y + 6, w - 4,
+            SccGui.fitted(
+                font,
+                ControllerUi.tr("scc.gui.rules.empty", "No standing orders yet."),
+                x + 2,
+                y + 6,
+                w - 4,
                 SccGui.TEXT);
             String tip = ControllerUi.tr(
                 "scc.gui.rules.empty.tip",
@@ -165,13 +169,7 @@ public final class ControllerRulesPanel {
             boolean hover = mouseX >= x && mouseX < x + listW && mouseY >= ry && mouseY < ry + ROW - 1;
             SccGui.rect(x, ry, x + listW, ry + ROW - 2, hover ? SccGui.ROW_HOVER : SccGui.ROW_ALT);
             drawRuleIcon(font, rule, x + 2, ry + 2);
-            SccGui.glyph(
-                "arrow_right",
-                x + 21,
-                ry + 7,
-                8,
-                8,
-                rule.enabled() ? SccGui.ACCENT : SccGui.MUTED);
+            SccGui.glyph("arrow_right", x + 21, ry + 7, 8, 8, rule.enabled() ? SccGui.ACCENT : SccGui.MUTED);
             ItemStack out = StandingOrders.iconForOutput(rule);
             SccGui.slot(x + 29, ry + 2);
             ControllerUi.drawItem(font, out, x + 30, ry + 3);
@@ -188,7 +186,11 @@ public final class ControllerRulesPanel {
             int stateColour = stateColour(rule);
             SccGui.clipped(font, state, x + 50, ry + 12, listW - 86, stateColour);
             boolean toggleHover = in(mouseX, mouseY, x + listW - 34, ry + 3, 14, 14);
-            drawSmallButton(x + listW - 34, ry + 3, toggleHover, rule.enabled() ? "stop" : "play",
+            drawSmallButton(
+                x + listW - 34,
+                ry + 3,
+                toggleHover,
+                rule.enabled() ? "stop" : "play",
                 rule.enabled() ? SccGui.BAD : SccGui.GOOD);
             boolean delHover = in(mouseX, mouseY, x + listW - 18, ry + 3, 14, 14);
             drawSmallButton(x + listW - 18, ry + 3, delHover, "trash", SccGui.MUTED);
@@ -201,9 +203,8 @@ public final class ControllerRulesPanel {
             } else if (delHover) {
                 tooltip = java.util.Arrays.asList(
                     "\u00a7f" + ControllerUi.tr("scc.gui.rules.delete", "Delete rule"),
-                    "\u00a77" + ControllerUi.tr(
-                        "scc.gui.rules.delete.tip",
-                        "Removes the rule. Running jobs still finish."));
+                    "\u00a77"
+                        + ControllerUi.tr("scc.gui.rules.delete.tip", "Removes the rule. Running jobs still finish."));
             } else if (hover) {
                 List<String> lines = new ArrayList<String>();
                 lines.add("\u00a7f" + title);
@@ -213,16 +214,12 @@ public final class ControllerRulesPanel {
                 }
                 if (rule.total() > 0L) {
                     lines.add(
-                        "\u00a77" + ControllerUi.tr(
-                            "scc.gui.rules.total",
-                            "Ordered so far: %s",
-                            Long.valueOf(rule.total())));
+                        "\u00a77"
+                            + ControllerUi.tr("scc.gui.rules.total", "Ordered so far: %s", Long.valueOf(rule.total())));
                 }
                 lines.add(
-                    "\u00a77" + ControllerUi.tr(
-                        "scc.gui.rules.jobs",
-                        "At most %s job(s) at once",
-                        Integer.valueOf(rule.maxJobs())));
+                    "\u00a77" + ControllerUi
+                        .tr("scc.gui.rules.jobs", "At most %s job(s) at once", Integer.valueOf(rule.maxJobs())));
                 lines.add("\u00a78" + ControllerUi.tr("scc.gui.rules.edit.tip", "Click to edit"));
                 tooltip = lines;
             }
@@ -252,7 +249,8 @@ public final class ControllerRulesPanel {
         } else {
             font.drawString("#", x + 6, y + 5, SccGui.WARN);
         }
-        if (rule.input().startsWith("t:")) {
+        if (rule.input()
+            .startsWith("t:")) {
             font.drawString("#", x + 11, y + 10, SccGui.WARN);
         }
     }
@@ -298,7 +296,8 @@ public final class ControllerRulesPanel {
     private void drawEditor(FontRenderer font, int x, int y, int w, int h, int mouseX, int mouseY) {
         SccGui.fitted(
             font,
-            ControllerUi.tr(newRule ? "scc.gui.rules.new" : "scc.gui.rules.editing", newRule ? "New rule" : "Edit rule"),
+            ControllerUi
+                .tr(newRule ? "scc.gui.rules.new" : "scc.gui.rules.editing", newRule ? "New rule" : "Edit rule"),
             x + 2,
             y + 1,
             w - 4,
@@ -387,9 +386,8 @@ public final class ControllerRulesPanel {
                 tooltip = wrap(
                     font,
                     "\u00a7f" + keep,
-                    "\u00a77" + ControllerUi.tr(
-                        "scc.gui.rules.threshold.tip",
-                        "Steps of 100 - Shift 800, Ctrl 6,400."));
+                    "\u00a77"
+                        + ControllerUi.tr("scc.gui.rules.threshold.tip", "Steps of 100 - Shift 800, Ctrl 6,400."));
             }
             rowY += 18;
         }
@@ -467,16 +465,8 @@ public final class ControllerRulesPanel {
         int by = y + h - 17;
         int saveW = 56;
         boolean saveHover = in(mouseX, mouseY, x, by, saveW, 15);
-        ControllerUi.drawButton(
-            font,
-            x,
-            by,
-            saveW,
-            15,
-            ControllerUi.tr("scc.gui.rules.save", "Save"),
-            false,
-            true,
-            saveHover);
+        ControllerUi
+            .drawButton(font, x, by, saveW, 15, ControllerUi.tr("scc.gui.rules.save", "Save"), false, true, saveHover);
         boolean cancelHover = in(mouseX, mouseY, x + saveW + 4, by, w - saveW - 4, 15);
         ControllerUi.drawButton(
             font,
@@ -702,8 +692,13 @@ public final class ControllerRulesPanel {
             }
             return true;
         }
-        if (typedChar >= 32 && typedChar != 127 && input.length() < 200 && keyCode != 29 && keyCode != 42
-            && keyCode != 54 && keyCode != 56 && keyCode != 184) {
+        if (typedChar >= 32 && typedChar != 127
+            && input.length() < 200
+            && keyCode != 29
+            && keyCode != 42
+            && keyCode != 54
+            && keyCode != 56
+            && keyCode != 184) {
             input += typedChar;
             errorKey = null;
             return true;

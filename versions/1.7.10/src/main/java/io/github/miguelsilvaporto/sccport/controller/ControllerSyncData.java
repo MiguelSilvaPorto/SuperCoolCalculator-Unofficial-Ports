@@ -23,7 +23,6 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 import net.minecraft.world.World;
 
-import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -216,8 +215,9 @@ public final class ControllerSyncData {
                 sites.add(new MapSite(site.x(), site.y(), site.z(), kindOf(id), name));
             }
         }
-        int asleep = view == null ? 0 : view.asleep()
-            .size();
+        int asleep = view == null ? 0
+            : view.asleep()
+                .size();
         return new NetworkViewBase(
             new ArrayList<String>(types),
             sites,
@@ -245,12 +245,18 @@ public final class ControllerSyncData {
         if (id.contains("wireless") || id.contains("antenna")) {
             return "wireless";
         }
-        if (id.contains("harvester") || id.contains("quarry") || id.contains("star_forge")
-            || id.contains("star_anvil") || id.contains("focus_pylon") || id.contains("distributor")) {
+        if (id.contains("harvester") || id.contains("quarry")
+            || id.contains("star_forge")
+            || id.contains("star_anvil")
+            || id.contains("focus_pylon")
+            || id.contains("distributor")) {
             return "star";
         }
-        if (id.contains("requester") || id.contains("interface") || id.contains("transfer")
-            || id.contains("processing") || id.contains("crafter") || id.contains("calculator")) {
+        if (id.contains("requester") || id.contains("interface")
+            || id.contains("transfer")
+            || id.contains("processing")
+            || id.contains("crafter")
+            || id.contains("calculator")) {
             return "machine";
         }
         return "machine";
@@ -258,10 +264,12 @@ public final class ControllerSyncData {
 
     public static ControllerSyncData capture(World world, NetworkView view, TileEntityCalculatorController lead,
         TileEntityCalculatorController viewer, NetworkViewBase base) {
-        String rules = lead == null ? "" : lead.recipeRules()
-            .encode();
-        String orders = lead == null ? "" : lead.standingOrders()
-            .encode();
+        String rules = lead == null ? ""
+            : lead.recipeRules()
+                .encode();
+        String orders = lead == null ? ""
+            : lead.standingOrders()
+                .encode();
         int compress = lead == null ? 0 : lead.compressMode();
         int timeout = lead == null ? 0 : lead.orderTimeoutSeconds();
         NetworkViewBase safeBase = base;
@@ -317,8 +325,7 @@ public final class ControllerSyncData {
             return null;
         }
         try {
-            NBTTagCompound root = CompressedStreamTools
-                .read(new DataInputStream(new ByteArrayInputStream(raw)));
+            NBTTagCompound root = CompressedStreamTools.read(new DataInputStream(new ByteArrayInputStream(raw)));
             if (root == null) {
                 return null;
             }
@@ -347,13 +354,7 @@ public final class ControllerSyncData {
                 if (name.length() > 256) {
                     name = name.substring(0, 256);
                 }
-                sites.add(
-                    new MapSite(
-                        tag.getInteger("x"),
-                        tag.getInteger("y"),
-                        tag.getInteger("z"),
-                        kind,
-                        name));
+                sites.add(new MapSite(tag.getInteger("x"), tag.getInteger("y"), tag.getInteger("z"), kind, name));
             }
             return new ControllerSyncData(
                 rules,

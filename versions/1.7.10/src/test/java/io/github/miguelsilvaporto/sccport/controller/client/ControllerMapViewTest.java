@@ -24,15 +24,7 @@ class ControllerMapViewTest {
         sites.add(new ControllerSyncData.MapSite(2, 64, 2, "terminal", "Terminal"));
         sites.add(new ControllerSyncData.MapSite(3, 64, 2, "machine", "Furnace"));
         sites.addAll(Arrays.asList(extra));
-        return new ControllerSyncData(
-            "",
-            "",
-            0,
-            0,
-            Collections.<String>emptyList(),
-            sites,
-            0,
-            false);
+        return new ControllerSyncData("", "", 0, 0, Collections.<String>emptyList(), sites, 0, false);
     }
 
     @Test
@@ -41,11 +33,20 @@ class ControllerMapViewTest {
         ControllerSyncData data = data();
         view.open(data, 0, 64, 0, 0, 0, 220, 160, true);
         assertEquals(data, view.data());
-        assertEquals(5, view.sites().size());
-        assertEquals(3, view.links().size(), "adjacent horizontal sites and the vertical two-rung pair");
+        assertEquals(
+            5,
+            view.sites()
+                .size());
+        assertEquals(
+            3,
+            view.links()
+                .size(),
+            "adjacent horizontal sites and the vertical two-rung pair");
         for (ControllerMapView.Link link : view.links()) {
-            ControllerSyncData.MapSite a = data.getMapSites().get(link.a);
-            ControllerSyncData.MapSite b = data.getMapSites().get(link.b);
+            ControllerSyncData.MapSite a = data.getMapSites()
+                .get(link.a);
+            ControllerSyncData.MapSite b = data.getMapSites()
+                .get(link.b);
             int dx = Math.abs(a.x() - b.x());
             int dy = Math.abs(a.y() - b.y());
             int dz = Math.abs(a.z() - b.z());
@@ -62,8 +63,10 @@ class ControllerMapViewTest {
         assertTrue(view.mousePressed(view.nodeX(0), view.nodeY(0), 0));
         assertEquals(0, view.selected());
         assertNotNull(view.tooltip(view.nodeX(0), view.nodeY(0)));
-        assertEquals(4, view.tooltipFor(0)
-            .size());
+        assertEquals(
+            4,
+            view.tooltipFor(0)
+                .size());
 
         // Dragging empty space pans every node by the same delta.
         double beforeX = view.nodeX(1);
@@ -101,11 +104,21 @@ class ControllerMapViewTest {
         view.resize(5, 5, 120, 90);
         assertEquals(5, view.left());
         assertEquals(120, view.width());
-        assertEquals(3, view.links().size());
+        assertEquals(
+            3,
+            view.links()
+                .size());
         ControllerMapView empty = new ControllerMapView();
         empty.open(
-            new ControllerSyncData("", "", 0, 0, Collections.<String>emptyList(),
-                Collections.<ControllerSyncData.MapSite>emptyList(), 0, false),
+            new ControllerSyncData(
+                "",
+                "",
+                0,
+                0,
+                Collections.<String>emptyList(),
+                Collections.<ControllerSyncData.MapSite>emptyList(),
+                0,
+                false),
             0,
             64,
             0,
@@ -133,7 +146,10 @@ class ControllerMapViewTest {
             220,
             160,
             true);
-        assertEquals(4, far.links().size());
+        assertEquals(
+            4,
+            far.links()
+                .size());
     }
 
     @Test

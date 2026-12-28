@@ -9,8 +9,6 @@ package io.github.miguelsilvaporto.sccport.controller.client;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.util.StatCollector;
-
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.SccGui;
@@ -372,7 +370,9 @@ public final class ControllerMapView {
         }
         ControllerSyncData.MapSite site = list.get(index);
         List<String> lines = new ArrayList<String>();
-        lines.add("\u00a7f" + (site.name().isEmpty() ? kindName(site.kind()) : site.name()));
+        lines.add(
+            "\u00a7f" + (site.name()
+                .isEmpty() ? kindName(site.kind()) : site.name()));
         lines.add("\u00a77" + kindName(site.kind()));
         lines.add(
             "\u00a77" + ControllerUi.tr(

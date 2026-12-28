@@ -82,8 +82,7 @@ public final class OrderRecipeData {
                 false,
                 false,
                 0,
-                machineType != null && !machineType.isEmpty()
-                    && !RecipeRules.CRAFTING_TYPE.equals(machineType),
+                machineType != null && !machineType.isEmpty() && !RecipeRules.CRAFTING_TYPE.equals(machineType),
                 true,
                 null,
                 Collections.<String>emptyList());
@@ -215,8 +214,8 @@ public final class OrderRecipeData {
             Collections.<String>emptyList());
     }
 
-    public static OrderRecipeData page(int nonce, ItemKey item, int page, int pageSize, int totalCount, List<Card> cards,
-        RecipeRules.Rule rule) {
+    public static OrderRecipeData page(int nonce, ItemKey item, int page, int pageSize, int totalCount,
+        List<Card> cards, RecipeRules.Rule rule) {
         boolean has = rule != null;
         return new OrderRecipeData(
             nonce,

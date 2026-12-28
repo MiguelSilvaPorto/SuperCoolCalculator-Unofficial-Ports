@@ -177,8 +177,7 @@ public final class RecipeRules {
         private final long at;
         private final ItemKey item;
 
-        public Rule(String key, String pick, List<String> order, List<String> never, String by, long at,
-            ItemKey item) {
+        public Rule(String key, String pick, List<String> order, List<String> never, String by, long at, ItemKey item) {
             this.key = key == null ? "" : key;
             this.pick = pick == null ? "" : pick;
             this.order = order == null ? Collections.<String>emptyList()
@@ -291,8 +290,9 @@ public final class RecipeRules {
 
     public boolean forbidsRecipe(ItemKey item, String type) {
         Rule rule = forItem(item);
-        return rule != null && type != null && rule.never()
-            .contains(type);
+        return rule != null && type != null
+            && rule.never()
+                .contains(type);
     }
 
     public boolean forbidsRecipe(CraftRecipe recipe) {
@@ -327,7 +327,8 @@ public final class RecipeRules {
         }
         Rule rule = forItem(item);
         return rule != null && !rule.never()
-            .isEmpty() && rule.never()
+            .isEmpty()
+            && rule.never()
                 .contains(recipeEntry(recipeId));
     }
 
@@ -350,8 +351,9 @@ public final class RecipeRules {
 
     public boolean forbidsMachine(String category, String machine) {
         Rule rule = forCategory(category);
-        return rule != null && machine != null && rule.never()
-            .contains(machine);
+        return rule != null && machine != null
+            && rule.never()
+                .contains(machine);
     }
 
     public String machinePick(String category) {
@@ -479,7 +481,9 @@ public final class RecipeRules {
         }
         if (hasOrder(item) || hasMachineOrderOnAny(allowed)) {
             final ItemKey ruleItem = item;
-            Collections.sort(allowed, (first, second) -> Integer.compare(recipeRank(ruleItem, first), recipeRank(ruleItem, second)));
+            Collections.sort(
+                allowed,
+                (first, second) -> Integer.compare(recipeRank(ruleItem, first), recipeRank(ruleItem, second)));
         }
         return allowed;
     }
@@ -544,10 +548,8 @@ public final class RecipeRules {
             return "full";
         }
         String pick = current == null ? "" : current.pick();
-        List<String> order = current == null ? new ArrayList<String>()
-            : new ArrayList<String>(current.order());
-        List<String> never = current == null ? new ArrayList<String>()
-            : new ArrayList<String>(current.never());
+        List<String> order = current == null ? new ArrayList<String>() : new ArrayList<String>(current.order());
+        List<String> never = current == null ? new ArrayList<String>() : new ArrayList<String>(current.never());
         String value = parts.length > 2 ? parts[2] : "";
         switch (parts[0]) {
             case "pick":

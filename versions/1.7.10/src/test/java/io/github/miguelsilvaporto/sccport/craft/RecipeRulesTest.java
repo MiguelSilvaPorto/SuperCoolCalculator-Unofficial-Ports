@@ -87,28 +87,51 @@ class RecipeRulesTest {
         assertEquals("bad", rules.apply("nonsense\t" + outKey + "\tx", "bob", 1L));
 
         assertNull(rules.apply("pick\t" + outKey + "\trecipe-a", "bob", 10L));
-        assertEquals("recipe-a", rules.get(outKey).pick());
-        assertEquals("bob", rules.get(outKey).by());
-        assertEquals(10L, rules.get(outKey).at());
+        assertEquals(
+            "recipe-a",
+            rules.get(outKey)
+                .pick());
+        assertEquals(
+            "bob",
+            rules.get(outKey)
+                .by());
+        assertEquals(
+            10L,
+            rules.get(outKey)
+                .at());
 
         assertNull(rules.apply("front\t" + outKey + "\ttype-b", "alice", 20L));
         assertNull(rules.apply("front\t" + outKey + "\ttype-a", "alice", 21L));
-        assertEquals(Arrays.asList("type-a", "type-b"), rules.get(outKey).order());
+        assertEquals(
+            Arrays.asList("type-a", "type-b"),
+            rules.get(outKey)
+                .order());
         assertNull(rules.apply("move\t" + outKey + "\ttype-a\t1", "alice", 22L));
-        assertEquals(Arrays.asList("type-b", "type-a"), rules.get(outKey).order());
+        assertEquals(
+            Arrays.asList("type-b", "type-a"),
+            rules.get(outKey)
+                .order());
         assertNull(rules.apply("move\t" + outKey + "\ttype-c\t-1", "alice", 23L));
-        assertEquals(Arrays.asList("type-b", "type-a", "type-c"), rules.get(outKey).order());
+        assertEquals(
+            Arrays.asList("type-b", "type-a", "type-c"),
+            rules.get(outKey)
+                .order());
         assertNull(rules.apply("unrank\t" + outKey + "\ttype-b", "alice", 24L));
-        assertEquals(Arrays.asList("type-a", "type-c"), rules.get(outKey).order());
+        assertEquals(
+            Arrays.asList("type-a", "type-c"),
+            rules.get(outKey)
+                .order());
 
         // never removes an order entry and clears a matching preferred recipe.
         assertNull(rules.apply("never\t" + outKey + "\ttype-c\t1", "alice", 25L));
-        assertEquals(Arrays.asList("type-a"), rules.get(outKey).order());
+        assertEquals(
+            Arrays.asList("type-a"),
+            rules.get(outKey)
+                .order());
         assertTrue(rules.forbidsRecipe(key(out), "type-c"));
         assertNull(rules.apply("never\t" + outKey + "\ttype-c\t0", "alice", 26L));
         assertFalse(rules.forbidsRecipe(key(out), "type-c"));
-        assertNull(rules.apply("never\t" + outKey + "\t" + RecipeRules.recipeEntry("r:one") + "\t1",
-            "alice", 27L));
+        assertNull(rules.apply("never\t" + outKey + "\t" + RecipeRules.recipeEntry("r:one") + "\t1", "alice", 27L));
         assertTrue(rules.forbidsRecipeId(key(out), "r:one"));
         assertEquals("=r:one", RecipeRules.recipeEntry("r:one"));
         assertEquals("=a%2Cb", RecipeRules.recipeEntry("a,b"));
@@ -120,7 +143,10 @@ class RecipeRulesTest {
         assertTrue(rules.forbidsRecipeId(key(out), "recipe-b"));
         assertNull(rules.apply("pick\t" + outKey + "\trecipe-b", "alice", 30L));
         assertFalse(rules.forbidsRecipeId(key(out), "recipe-b"));
-        assertEquals("recipe-b", rules.get(outKey).pick());
+        assertEquals(
+            "recipe-b",
+            rules.get(outKey)
+                .pick());
 
         // machine rule and clearing a pick removes the empty rule.
         String machineKey = RecipeRules.CAT + "test:smelter";
@@ -135,7 +161,11 @@ class RecipeRulesTest {
 
         assertNull(rules.apply("never\t" + outKey + "\ttype-a\t1", "alice", 33L));
         assertNull(rules.apply("never\t" + outKey + "\t=recipe-b\t1", "alice", 34L));
-        assertEquals("", rules.get(outKey).pick(), "never on the preferred recipe clears it");
+        assertEquals(
+            "",
+            rules.get(outKey)
+                .pick(),
+            "never on the preferred recipe clears it");
         assertNull(rules.apply("never\t" + outKey + "\t=recipe-b\t1", "alice", 35L));
         assertTrue(rules.forbidsRecipeId(key(out), "recipe-b"));
         assertNull(rules.apply("never\t" + outKey + "\ttype-a\t1", "alice", 36L)); // idempotent
@@ -143,7 +173,9 @@ class RecipeRulesTest {
         assertNull(rules.get(outKey));
 
         // Comma in a recipe id is escaped in wire entries.
-        assertTrue(RecipeRules.recipeEntry("a:b,c").contains("%2C"));
+        assertTrue(
+            RecipeRules.recipeEntry("a:b,c")
+                .contains("%2C"));
         assertEquals("b", RecipeRules.recipeEntryName(RecipeRules.recipeEntry("a:b")));
         assertEquals("b,c", RecipeRules.recipeEntryName(RecipeRules.recipeEntry("a:b,c")));
 
@@ -153,7 +185,11 @@ class RecipeRulesTest {
         for (int i = 0; i < RecipeRules.MAX_ENTRIES; i++) {
             assertNull(limited.apply("move\t" + limitKey + "\tt" + i + "\t1", "x", 1L));
         }
-        assertEquals(RecipeRules.MAX_ENTRIES, limited.get(limitKey).order().size());
+        assertEquals(
+            RecipeRules.MAX_ENTRIES,
+            limited.get(limitKey)
+                .order()
+                .size());
         assertEquals("full", limited.apply("move\t" + limitKey + "\tt-extra\t1", "x", 1L));
         RecipeRules limitedNever = new RecipeRules(codec, null);
         for (int i = 0; i < RecipeRules.MAX_NEVER; i++) {
@@ -185,26 +221,40 @@ class RecipeRulesTest {
         String encoded = rules.encode();
         RecipeRules decoded = RecipeRules.decode(encoded, codec, null);
         assertEquals(encoded, decoded.encode());
-        assertEquals("a:b,c", decoded.get(keyA).pick());
-        assertEquals("alice", decoded.get(keyA).by());
-        assertEquals(102L, decoded.get(keyA).at());
+        assertEquals(
+            "a:b,c",
+            decoded.get(keyA)
+                .pick());
+        assertEquals(
+            "alice",
+            decoded.get(keyA)
+                .by());
+        assertEquals(
+            102L,
+            decoded.get(keyA)
+                .at());
         assertTrue(decoded.forbidsRecipeId(key(a), "only-this"));
         assertEquals("test:oven", decoded.machinePick("test:oven"));
         assertEquals(Collections.singletonList(key(b)), decoded.preferredMaterials(Arrays.asList(key(b), key(a))));
 
         StringBuilder marks = new StringBuilder();
         decoded.wireMarks(marks);
-        String[] parts = marks.toString().split(" ");
+        String[] parts = marks.toString()
+            .split(" ");
         assertEquals(3, parts.length);
         RecipeRules marksRules = new RecipeRules(codec, null);
         for (String part : parts) {
             marksRules.readMark(part);
         }
-        assertEquals("a:b,c", marksRules.get(keyA).pick());
-        assertEquals("test:oven", marksRules.get(RecipeRules.CAT + "test:oven").pick());
         assertEquals(
-            Collections.singletonList(key(b)),
-            marksRules.preferredMaterials(Arrays.asList(key(b), key(a))));
+            "a:b,c",
+            marksRules.get(keyA)
+                .pick());
+        assertEquals(
+            "test:oven",
+            marksRules.get(RecipeRules.CAT + "test:oven")
+                .pick());
+        assertEquals(Collections.singletonList(key(b)), marksRules.preferredMaterials(Arrays.asList(key(b), key(a))));
 
         RecipeRules copy = decoded.copy();
         assertNull(copy.apply("del\t" + keyA, "x", 1L));
@@ -212,11 +262,21 @@ class RecipeRulesTest {
 
         UUID importer = UUID.randomUUID();
         RecipeRules importerRules = new RecipeRules(codec, null);
-        assertEquals(2, importerRules.importFrom(importer, "pick\t" + keyA + "\timported\npick\t" + RecipeRules.CAT
-            + "test:oven\ttest:oven", "migrator", 200L));
+        assertEquals(
+            2,
+            importerRules.importFrom(
+                importer,
+                "pick\t" + keyA + "\timported\npick\t" + RecipeRules.CAT + "test:oven\ttest:oven",
+                "migrator",
+                200L));
         assertEquals(-1, importerRules.importFrom(importer, "pick\t" + keyB + "\tother", "migrator", 201L));
-        assertEquals("imported", importerRules.get(keyA).pick());
-        assertTrue(importerRules.importedText().contains(importer.toString()));
+        assertEquals(
+            "imported",
+            importerRules.get(keyA)
+                .pick());
+        assertTrue(
+            importerRules.importedText()
+                .contains(importer.toString()));
         RecipeRules withImported = RecipeRules.decode(importerRules.encode(), codec, null);
         withImported.readImported(importerRules.importedText());
         assertEquals(-1, withImported.importFrom(importer, "pick\t" + keyB + "\tx", "m", 202L));
@@ -242,28 +302,36 @@ class RecipeRulesTest {
             }
         });
         assertFalse(rules.hasMaterialRules());
-        assertTrue(rules.preferredMaterials(Arrays.asList(plankKey, stoneKey))
-            .isEmpty());
+        assertTrue(
+            rules.preferredMaterials(Arrays.asList(plankKey, stoneKey))
+                .isEmpty());
         String materialTag = RecipeRules.MAT + "#planks";
         String materialAll = RecipeRules.MAT_ALL;
         assertNull(rules.apply("move\t" + materialTag + "\t" + codec.encode(stoneKey) + "\t1", "x", 1L));
         assertNull(rules.apply("move\t" + materialAll + "\t" + codec.encode(logKey) + "\t1", "x", 1L));
         assertNull(rules.apply("move\t" + materialAll + "\t" + codec.encode(plankKey) + "\t1", "x", 1L));
         assertTrue(rules.hasMaterialRules());
-        assertEquals(2, rules.materialRules().size());
-        assertTrue(rules.materialRules().get(0).materialTag().equals("planks"));
-        assertTrue(rules.materialRules().get(1).materialTag().isEmpty());
-        // The tag list only covers option lists where at least half of the options are in the tag.
         assertEquals(
-            Arrays.asList(stoneKey, plankKey),
-            rules.preferredMaterials(Arrays.asList(plankKey, stoneKey)));
+            2,
+            rules.materialRules()
+                .size());
+        assertTrue(
+            rules.materialRules()
+                .get(0)
+                .materialTag()
+                .equals("planks"));
+        assertTrue(
+            rules.materialRules()
+                .get(1)
+                .materialTag()
+                .isEmpty());
+        // The tag list only covers option lists where at least half of the options are in the tag.
+        assertEquals(Arrays.asList(stoneKey, plankKey), rules.preferredMaterials(Arrays.asList(plankKey, stoneKey)));
         // One of three options is in the tag: the tag rule is skipped and the all rule applies.
         assertEquals(
             Arrays.asList(logKey, plankKey),
             rules.preferredMaterials(Arrays.asList(plankKey, stoneKey, logKey)));
-        assertEquals(
-            Arrays.asList(logKey, plankKey),
-            rules.preferredMaterials(Arrays.asList(plankKey, logKey)));
+        assertEquals(Arrays.asList(logKey, plankKey), rules.preferredMaterials(Arrays.asList(plankKey, logKey)));
         assertTrue(
             rules.preferredMaterials(Collections.singletonList(plankKey))
                 .isEmpty());
@@ -284,7 +352,10 @@ class RecipeRulesTest {
         CraftRecipe crusher = machine(TestItems.stack(out, 1), "test:crusher", TestItems.stack(baseC, 1));
         List<CraftRecipe> recipes = Arrays.asList(craft, furnace, crusher);
 
-        assertEquals(3, rules.applyTo(outKey, recipes).size());
+        assertEquals(
+            3,
+            rules.applyTo(outKey, recipes)
+                .size());
         assertNull(rules.apply("never\t" + outRuleKey + "\t" + RecipeRules.CRAFTING_TYPE + "\t1", "x", 1L));
         assertEquals(Arrays.asList(furnace, crusher), rules.applyTo(outKey, recipes));
         assertNull(rules.apply("never\t" + outRuleKey + "\t=" + furnace.getId() + "\t1", "x", 1L));
@@ -293,11 +364,15 @@ class RecipeRulesTest {
         assertEquals(Collections.singletonList(crusher), rules.applyTo(outKey, recipes));
 
         assertNull(rules.apply("pick\t" + outRuleKey + "\t" + furnace.getId(), "x", 1L));
-        assertEquals(Collections.singletonList(furnace), rules.applyTo(outKey, recipes),
+        assertEquals(
+            Collections.singletonList(furnace),
+            rules.applyTo(outKey, recipes),
             "a preferred recipe picks exactly that recipe when allowed");
         assertNull(rules.apply("never\t" + outRuleKey + "\ttest:furnace\t1", "x", 1L));
         assertTrue(rules.forbidsRecipe(outKey, "test:furnace"));
-        assertEquals(Collections.singletonList(crusher), rules.applyTo(outKey, recipes),
+        assertEquals(
+            Collections.singletonList(crusher),
+            rules.applyTo(outKey, recipes),
             "a preferred recipe forbidden by type falls back to the allowed list");
         assertNull(rules.apply("del\t" + outRuleKey, "x", 1L));
         assertNull(rules.apply("pick\t" + outRuleKey + "\t" + furnace.getId(), "x", 1L));
@@ -358,8 +433,17 @@ class RecipeRulesTest {
             RecipeChoices.NONE,
             rules);
         assertTrue(plan.isPossible());
-        assertTrue(plan.getSteps().get(0).getRecipe().getMachineType() != null);
-        assertFalse(plan.getSteps().get(0).getRecipe().getId().equals(craft.getId()));
+        assertTrue(
+            plan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getMachineType() != null);
+        assertFalse(
+            plan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getId()
+                .equals(craft.getId()));
 
         // Never a single recipe.
         rules.apply("del\t" + outRule, "x", 1L);
@@ -378,7 +462,12 @@ class RecipeRulesTest {
             RecipeChoices.NONE,
             rules);
         assertTrue(plan.isPossible());
-        assertFalse(plan.getSteps().get(0).getRecipe().getId().equals(furnace.getId()));
+        assertFalse(
+            plan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getId()
+                .equals(furnace.getId()));
 
         // Order tries the ranked kind first even if another recipe is cheaper.
         rules.apply("del\t" + outRule, "x", 1L);
@@ -397,7 +486,12 @@ class RecipeRulesTest {
             RecipeChoices.NONE,
             rules);
         assertTrue(plan.isPossible());
-        assertEquals(crusher.getId(), plan.getSteps().get(0).getRecipe().getId());
+        assertEquals(
+            crusher.getId(),
+            plan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getId());
 
         // Preferred recipe beats the player's fixed recipe, and network never beats a player's fixed recipe.
         rules.apply("del\t" + outRule, "x", 1L);
@@ -417,7 +511,12 @@ class RecipeRulesTest {
             fixedCraft,
             rules);
         assertTrue(plan.isPossible());
-        assertEquals(crusher.getId(), plan.getSteps().get(0).getRecipe().getId());
+        assertEquals(
+            crusher.getId(),
+            plan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getId());
         rules.apply("del\t" + outRule, "x", 1L);
         rules.apply("never\t" + outRule + "\t" + RecipeRules.CRAFTING_TYPE + "\t1", "x", 1L);
         plan = CraftPlanner.plan(
@@ -434,7 +533,12 @@ class RecipeRulesTest {
             fixedCraft,
             rules);
         assertTrue(plan.isPossible(), "network never wins over the player's fixed recipe");
-        assertFalse(plan.getSteps().get(0).getRecipe().getId().equals(craft.getId()));
+        assertFalse(
+            plan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getId()
+                .equals(craft.getId()));
 
         // A forbidden preferred recipe falls back to the allowed recipes.
         rules.apply("del\t" + outRule, "x", 1L);
@@ -454,7 +558,12 @@ class RecipeRulesTest {
             RecipeChoices.NONE,
             rules);
         assertTrue(plan.isPossible());
-        assertFalse(plan.getSteps().get(0).getRecipe().getId().equals(furnace.getId()));
+        assertFalse(
+            plan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getId()
+                .equals(furnace.getId()));
 
         // Machine rule forbids the furnace category; machine pick ranks it.
         rules.apply("del\t" + outRule, "x", 1L);
@@ -473,7 +582,12 @@ class RecipeRulesTest {
             RecipeChoices.NONE,
             rules);
         assertTrue(plan.isPossible());
-        assertFalse(plan.getSteps().get(0).getRecipe().getId().equals(furnace.getId()));
+        assertFalse(
+            plan.getSteps()
+                .get(0)
+                .getRecipe()
+                .getId()
+                .equals(furnace.getId()));
 
         // Preferred material rule chooses the first listed kind before the cheaper kind.
         rules.apply("del\t@test:furnace", "x", 1L);
@@ -482,14 +596,10 @@ class RecipeRulesTest {
         ItemKey optionBKey = key(optionB);
         CraftRecipe mixed = CraftRecipe.of(
             TestItems.stack(out, 1),
-            Arrays.asList(
-                Ingredient.of(TestItems.stack(optionA, 1), TestItems.stack(optionB, 1))));
+            Arrays.asList(Ingredient.of(TestItems.stack(optionA, 1), TestItems.stack(optionB, 1))));
         TestRecipeSource optionalSource = new TestRecipeSource().add(mixed);
         RecipeRules materialRules = new RecipeRules(codec, null);
-        materialRules.apply(
-            "move\t" + RecipeRules.MAT_ALL + "\t" + codec.encode(optionBKey) + "\t1",
-            "x",
-            1L);
+        materialRules.apply("move\t" + RecipeRules.MAT_ALL + "\t" + codec.encode(optionBKey) + "\t1", "x", 1L);
         plan = CraftPlanner.plan(
             TestItems.stack(out, 1),
             1L,
@@ -530,7 +640,9 @@ class RecipeRulesTest {
             Long.MAX_VALUE,
             null,
             cache);
-        assertFalse(unavailable.getAvailable().contains(outKey));
+        assertFalse(
+            unavailable.getAvailable()
+                .contains(outKey));
         rules.apply("del\t@test:furnace", "x", 1L);
         rules.apply("del\t" + outRule, "x", 1L);
         AvailabilityChecker.Result available = AvailabilityChecker.compute(
@@ -546,7 +658,9 @@ class RecipeRulesTest {
             Long.MAX_VALUE,
             null,
             cache);
-        assertTrue(available.getAvailable().contains(outKey));
+        assertTrue(
+            available.getAvailable()
+                .contains(outKey));
         assertEquals(
             AvailabilityChecker.Verdict.YES,
             AvailabilityChecker.canMake(

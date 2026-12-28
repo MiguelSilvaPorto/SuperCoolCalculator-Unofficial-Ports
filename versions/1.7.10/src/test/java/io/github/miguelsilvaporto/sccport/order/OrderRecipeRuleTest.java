@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -113,9 +112,14 @@ class OrderRecipeRuleTest {
         OrderRecipeData plain = OrderRecipeBuilder
             .build(1, targetStack, 0, 6, source, RecipeChoices.NONE, stock, rules, machines);
         assertFalse(plain.hasRule());
-        assertEquals(2, plain.getCards().size());
-        OrderRecipeData.Card plainCraft = plain.getCards().get(0);
-        OrderRecipeData.Card plainFurnace = plain.getCards().get(1);
+        assertEquals(
+            2,
+            plain.getCards()
+                .size());
+        OrderRecipeData.Card plainCraft = plain.getCards()
+            .get(0);
+        OrderRecipeData.Card plainFurnace = plain.getCards()
+            .get(1);
         assertFalse(plainCraft.isForbidden());
         assertFalse(plainFurnace.isForbidden());
         assertEquals(0, plainCraft.getRank());
@@ -135,10 +139,16 @@ class OrderRecipeRuleTest {
         assertTrue(blocked.hasRule());
         assertEquals(craft.getId(), blocked.getPreferredRecipe());
         assertEquals(Collections.singletonList("test:furnace"), blocked.getRuleOrder());
-        assertTrue(blocked.getRuleNever().contains(RecipeRules.CRAFTING_TYPE));
-        assertTrue(blocked.getRuleNever().contains(RecipeRules.recipeEntry(furnace.getId())));
-        OrderRecipeData.Card blockedCraft = blocked.getCards().get(0);
-        OrderRecipeData.Card blockedFurnace = blocked.getCards().get(1);
+        assertTrue(
+            blocked.getRuleNever()
+                .contains(RecipeRules.CRAFTING_TYPE));
+        assertTrue(
+            blocked.getRuleNever()
+                .contains(RecipeRules.recipeEntry(furnace.getId())));
+        OrderRecipeData.Card blockedCraft = blocked.getCards()
+            .get(0);
+        OrderRecipeData.Card blockedFurnace = blocked.getCards()
+            .get(1);
         assertTrue(blockedCraft.isForbiddenType());
         assertFalse(blockedCraft.isForbiddenRecipe());
         assertTrue(blockedFurnace.isForbiddenRecipe());
@@ -153,8 +163,14 @@ class OrderRecipeRuleTest {
         RecipeChoices playerFixedCraft = RecipeChoices.NONE.withRecipe(targetKey, craft.getId());
         OrderRecipeData preferred = OrderRecipeBuilder
             .build(3, targetStack, 0, 6, source, playerFixedCraft, stock, rules, machines);
-        assertTrue(preferred.getCards().get(1).isFixed());
-        assertFalse(preferred.getCards().get(0).isFixed());
+        assertTrue(
+            preferred.getCards()
+                .get(1)
+                .isFixed());
+        assertFalse(
+            preferred.getCards()
+                .get(0)
+                .isFixed());
 
         // The preferred recipe is forbidden by its type: the player's allowed craft recipe is used.
         assertNull(rules.apply("never\t" + ruleKey + "\t" + RecipeRules.CRAFTING_TYPE + "\t0", "x", 1L));
@@ -162,22 +178,42 @@ class OrderRecipeRuleTest {
         OrderRecipeData fallback = OrderRecipeBuilder
             .build(4, targetStack, 0, 6, source, playerFixedCraft, stock, rules, machines);
         assertEquals(furnace.getId(), fallback.getPreferredRecipe());
-        assertTrue(fallback.getCards().get(1).isForbiddenType());
-        assertFalse(fallback.getCards().get(1).isFixed());
-        assertTrue(fallback.getCards().get(0).isFixed());
-        assertEquals(craft.getId(), fallback.getCards().get(0).getRecipeId());
+        assertTrue(
+            fallback.getCards()
+                .get(1)
+                .isForbiddenType());
+        assertFalse(
+            fallback.getCards()
+                .get(1)
+                .isFixed());
+        assertTrue(
+            fallback.getCards()
+                .get(0)
+                .isFixed());
+        assertEquals(
+            craft.getId(),
+            fallback.getCards()
+                .get(0)
+                .getRecipeId());
 
         // Machine never makes the machine slot not runnable; picking it clears that never.
         assertNull(rules.apply("del\t" + ruleKey, "x", 1L));
         assertNull(rules.apply("never\t@test:furnace\ttest:furnace\t1", "x", 1L));
         OrderRecipeData machineNever = OrderRecipeBuilder
             .build(5, targetStack, 0, 6, source, RecipeChoices.NONE, stock, rules, machines);
-        assertFalse(machineNever.getCards().get(1).isMachineRunnable());
-        assertNull(machineNever.getCards().get(1).getMachinePick());
+        assertFalse(
+            machineNever.getCards()
+                .get(1)
+                .isMachineRunnable());
+        assertNull(
+            machineNever.getCards()
+                .get(1)
+                .getMachinePick());
         assertNull(rules.apply("pick\t@" + "test:furnace\ttest:furnace", "x", 1L));
         OrderRecipeData machineRule = OrderRecipeBuilder
             .build(6, targetStack, 0, 6, source, RecipeChoices.NONE, stock, rules, machines);
-        OrderRecipeData.Card machineCard = machineRule.getCards().get(1);
+        OrderRecipeData.Card machineCard = machineRule.getCards()
+            .get(1);
         assertTrue(machineCard.isMachineRunnable());
         assertEquals("test:furnace", machineCard.getMachinePick());
 
@@ -185,8 +221,14 @@ class OrderRecipeRuleTest {
         assertNull(rules.apply("del\t@test:furnace", "x", 1L));
         OrderRecipeData noMachine = OrderRecipeBuilder
             .build(7, targetStack, 0, 6, source, RecipeChoices.NONE, stock, rules, Collections.<String>emptySet());
-        assertFalse(noMachine.getCards().get(1).isMachineRunnable());
-        assertTrue(noMachine.getCards().get(0).isMachineRunnable());
+        assertFalse(
+            noMachine.getCards()
+                .get(1)
+                .isMachineRunnable());
+        assertTrue(
+            noMachine.getCards()
+                .get(0)
+                .isMachineRunnable());
     }
 
     @Test
@@ -228,7 +270,8 @@ class OrderRecipeRuleTest {
         assertEquals("recipe:one", decoded.getPreferredRecipe());
         assertEquals(Arrays.asList("test:furnace", "minecraft:crafting"), decoded.getRuleOrder());
         assertEquals(Arrays.asList("test:other", "=recipe:two"), decoded.getRuleNever());
-        OrderRecipeData.Card roundtrip = decoded.getCards().get(0);
+        OrderRecipeData.Card roundtrip = decoded.getCards()
+            .get(0);
         assertEquals("recipe:one", roundtrip.getRecipeId());
         assertEquals(2, roundtrip.getOutputCount());
         assertEquals("test:furnace", roundtrip.getMachineType());
@@ -241,11 +284,25 @@ class OrderRecipeRuleTest {
         assertEquals("test:furnace", roundtrip.getMachinePick());
         assertEquals(Arrays.asList("test:furnace", "test:other"), roundtrip.getMachineChoices());
         OrderRecipeData limited = page.withAcceptedLimit(1);
-        assertEquals(1, limited.getCards().get(0).getSlots().get(0).getOptions().size());
+        assertEquals(
+            1,
+            limited.getCards()
+                .get(0)
+                .getSlots()
+                .get(0)
+                .getOptions()
+                .size());
         assertTrue(limited.hasRule());
         assertEquals("recipe:one", limited.getPreferredRecipe());
-        assertEquals(3, limited.getCards().get(0).getRank());
-        assertTrue(limited.getCards().get(0).isForbiddenType());
+        assertEquals(
+            3,
+            limited.getCards()
+                .get(0)
+                .getRank());
+        assertTrue(
+            limited.getCards()
+                .get(0)
+                .isForbiddenType());
     }
 
     @Test
@@ -272,12 +329,20 @@ class OrderRecipeRuleTest {
         assertEquals(ItemKey.of(stack), ItemKey.of(in.getItemStack()));
         assertEquals(0, buf.readableBytes());
 
-        assertFalse(OrderTreeRequestMessage.rule(0, 0, 0, 1, stack, 0, 6, "").isValid());
-        assertFalse(OrderTreeRequestMessage.rule(0, 0, 0, 1, stack, 0, 6, null).isValid());
+        assertFalse(
+            OrderTreeRequestMessage.rule(0, 0, 0, 1, stack, 0, 6, "")
+                .isValid());
+        assertFalse(
+            OrderTreeRequestMessage.rule(0, 0, 0, 1, stack, 0, 6, null)
+                .isValid());
         char[] tooLong = new char[OrderTreeRequestMessage.MAX_RULE_OP_CHARS + 1];
         Arrays.fill(tooLong, 'x');
-        assertFalse(OrderTreeRequestMessage.rule(0, 0, 0, 1, stack, 0, 6, new String(tooLong)).isValid());
-        assertFalse(OrderTreeRequestMessage.rule(0, 0, 0, 1, stack, -1, 6, "front\tk\tt").isValid());
+        assertFalse(
+            OrderTreeRequestMessage.rule(0, 0, 0, 1, stack, 0, 6, new String(tooLong))
+                .isValid());
+        assertFalse(
+            OrderTreeRequestMessage.rule(0, 0, 0, 1, stack, -1, 6, "front\tk\tt")
+                .isValid());
         assertFalse(
             OrderTreeRequestMessage.rule(0, 0, 0, 1, stack, 0, OrderLimits.MAX_RECIPE_PAGE + 1, "front\tk\tt")
                 .isValid());
@@ -320,8 +385,13 @@ class OrderRecipeRuleTest {
             rules);
         assertEquals(OrderTreeData.Kind.TREE, tree.getKind());
         assertNotNull(tree.getRoot());
-        assertEquals(furnace.getId(), tree.getRoot().getRecipeId());
-        assertTrue(tree.getRoot().isFixedRecipe());
+        assertEquals(
+            furnace.getId(),
+            tree.getRoot()
+                .getRecipeId());
+        assertTrue(
+            tree.getRoot()
+                .isFixedRecipe());
 
         // Forbid the preferred recipe: the tree falls back to the allowed craft recipe.
         assertNull(rules.apply("never\t" + ruleKey + "\t=" + furnace.getId() + "\t1", "x", 1L));
@@ -337,6 +407,9 @@ class OrderRecipeRuleTest {
             RecipeChoices.NONE,
             rules);
         assertNotNull(fallback.getRoot());
-        assertEquals(craft.getId(), fallback.getRoot().getRecipeId());
+        assertEquals(
+            craft.getId(),
+            fallback.getRoot()
+                .getRecipeId());
     }
 }

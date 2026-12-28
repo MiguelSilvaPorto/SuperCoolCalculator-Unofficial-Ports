@@ -14,13 +14,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.ObjectIntIdentityMap;
+import net.minecraft.util.RegistryNamespaced;
+import net.minecraft.util.RegistrySimple;
 
 import org.junit.jupiter.api.Test;
 
 import cpw.mods.fml.common.registry.RegistryDelegate;
-import net.minecraft.util.ObjectIntIdentityMap;
-import net.minecraft.util.RegistryNamespaced;
-import net.minecraft.util.RegistrySimple;
 
 /** Standing order ops, validation, loop protection, limits and wire format. */
 class StandingOrdersTest {
@@ -86,8 +86,10 @@ class StandingOrdersTest {
         assertNull(orders.apply("+" + body(entryA, entryB, 0, 1000, 2)));
         StandingOrders.Rule rule = orders.rules()
             .get(0);
-        assertEquals(4, rule.id()
-            .length());
+        assertEquals(
+            4,
+            rule.id()
+                .length());
         assertTrue(rule.enabled());
         assertEquals(StandingOrders.MODE_INFLOW, rule.mode());
         assertEquals(1000L, rule.threshold());
@@ -121,8 +123,10 @@ class StandingOrdersTest {
             assertNull(many.apply("+" + body(entryA, entryB, 0, i, 2)));
         }
         assertEquals("full", many.apply("+" + body(entryA, entryB, 0, 100, 2)));
-        assertEquals(StandingOrders.MAX_RULES, many.rules()
-            .size());
+        assertEquals(
+            StandingOrders.MAX_RULES,
+            many.rules()
+                .size());
     }
 
     @Test
@@ -152,12 +156,19 @@ class StandingOrdersTest {
         assertEquals(4, copy.maxJobs());
         assertFalse(copy.enabled());
 
-        List<StandingOrders.Rule> decoded = StandingOrders.decode(
-            "broken line\n" + encoded + "\nnot\tnumber\tline\t0\t0\t1\t1\tdamaged");
+        List<StandingOrders.Rule> decoded = StandingOrders
+            .decode("broken line\n" + encoded + "\nnot\tnumber\tline\t0\t0\t1\t1\tdamaged");
         assertEquals(1, decoded.size());
-        assertEquals(rule.id(), decoded.get(0).id());
-        assertTrue(StandingOrders.decode(null).isEmpty());
-        assertTrue(StandingOrders.decode("").isEmpty());
+        assertEquals(
+            rule.id(),
+            decoded.get(0)
+                .id());
+        assertTrue(
+            StandingOrders.decode(null)
+                .isEmpty());
+        assertTrue(
+            StandingOrders.decode("")
+                .isEmpty());
         assertNotEquals(null, encoded);
     }
 

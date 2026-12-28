@@ -34,7 +34,10 @@ public final class ControllerSyncMessage implements IMessage {
         this.transferId = transferId;
         this.index = index;
         this.total = total;
-        if (data == null || data.length > MAX_CHUNK_BYTES || total < 1 || total > MAX_CHUNKS || index < 0
+        if (data == null || data.length > MAX_CHUNK_BYTES
+            || total < 1
+            || total > MAX_CHUNKS
+            || index < 0
             || index >= total) {
             valid = false;
         } else {
@@ -56,8 +59,11 @@ public final class ControllerSyncMessage implements IMessage {
             index = buf.readUnsignedByte();
             total = buf.readUnsignedByte();
             int length = buf.readInt();
-            if (length < 0 || length > MAX_CHUNK_BYTES || buf.readableBytes() != length || total < 1
-                || total > MAX_CHUNKS || index >= total) {
+            if (length < 0 || length > MAX_CHUNK_BYTES
+                || buf.readableBytes() != length
+                || total < 1
+                || total > MAX_CHUNKS
+                || index >= total) {
                 valid = false;
                 return;
             }

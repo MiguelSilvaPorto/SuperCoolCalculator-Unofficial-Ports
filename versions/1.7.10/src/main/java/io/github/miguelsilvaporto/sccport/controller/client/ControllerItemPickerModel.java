@@ -318,7 +318,9 @@ public final class ControllerItemPickerModel {
     }
 
     public ItemStack hovered(double mouseX, double mouseY) {
-        if (!open || mouseX < gridX() || mouseX >= gridX() + gridW() || mouseY < gridY()
+        if (!open || mouseX < gridX()
+            || mouseX >= gridX() + gridW()
+            || mouseY < gridY()
             || mouseY >= gridY() + gridH()) {
             return null;
         }

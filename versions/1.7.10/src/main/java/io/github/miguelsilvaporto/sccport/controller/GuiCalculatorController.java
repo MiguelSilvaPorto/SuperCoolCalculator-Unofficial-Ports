@@ -94,8 +94,11 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
 
             @Override
             public void sendAction(String action) {
-                ControllerNetwork.sendAction(GuiCalculatorController.this.x, GuiCalculatorController.this.y,
-                    GuiCalculatorController.this.z, action);
+                ControllerNetwork.sendAction(
+                    GuiCalculatorController.this.x,
+                    GuiCalculatorController.this.y,
+                    GuiCalculatorController.this.z,
+                    action);
             }
 
             @Override
@@ -392,16 +395,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
     }
 
     private void drawRulesTab(ControllerSyncData data, int contentY, int contentH, int mouseX, int mouseY) {
-        rulesPanel.draw(
-            fontRendererObj,
-            left + 8,
-            contentY,
-            W - 16,
-            contentH,
-            mouseX,
-            mouseY,
-            data,
-            worldTime());
+        rulesPanel.draw(fontRendererObj, left + 8, contentY, W - 16, contentH, mouseX, mouseY, data, worldTime());
         List<String> tip = rulesPanel.tooltip();
         if (tip != null && !tip.isEmpty()) {
             hoverTooltip = tip;
@@ -409,15 +403,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
     }
 
     private void drawRecipesTab(ControllerSyncData data, int contentY, int contentH, int mouseX, int mouseY) {
-        recipesPanel.draw(
-            fontRendererObj,
-            left + 8,
-            contentY,
-            W - 16,
-            contentH,
-            mouseX,
-            mouseY,
-            data);
+        recipesPanel.draw(fontRendererObj, left + 8, contentY, W - 16, contentH, mouseX, mouseY, data);
         List<String> tip = recipesPanel.tooltip();
         if (tip != null && !tip.isEmpty()) {
             hoverTooltip = tip;
@@ -472,8 +458,10 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         for (int i = 0; i < first.size(); i++) {
             ControllerSyncData.MapSite a = first.get(i);
             ControllerSyncData.MapSite b = second.get(i);
-            if (a.x() != b.x() || a.y() != b.y() || a.z() != b.z() || !a.kind()
-                .equals(b.kind())
+            if (a.x() != b.x() || a.y() != b.y()
+                || a.z() != b.z()
+                || !a.kind()
+                    .equals(b.kind())
                 || !a.name()
                     .equals(b.name())) {
                 return false;
@@ -523,7 +511,11 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 double y1 = view.nodeY(link.a);
                 double x2 = view.nodeX(link.b);
                 double y2 = view.nodeY(link.b);
-                drawLine((int) Math.round(x1), (int) Math.round(y1), (int) Math.round(x2), (int) Math.round(y2),
+                drawLine(
+                    (int) Math.round(x1),
+                    (int) Math.round(y1),
+                    (int) Math.round(x2),
+                    (int) Math.round(y2),
                     0x884A9CC4);
             }
             for (int i = 0; i < sites.size(); i++) {
@@ -671,23 +663,22 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             topHover);
         if (fitHover) {
             hoverTooltip = Collections.singletonList(
-                "\u00a77" + ControllerText
-                    .tr("scc.constellation.btn.fit.tip", "Shows the whole network again, seen at an angle from above."));
+                "\u00a77" + ControllerText.tr(
+                    "scc.constellation.btn.fit.tip",
+                    "Shows the whole network again, seen at an angle from above."));
         } else if (topHover) {
             hoverTooltip = Collections.singletonList(
                 "\u00a77" + ControllerText
                     .tr("scc.constellation.btn.top.tip", "Straight from above, north up - like a map."));
         } else if (closeHover) {
-            hoverTooltip = Collections.singletonList(
-                "\u00a77" + ControllerUi.tr("scc.gui.tree.close", "Close"));
+            hoverTooltip = Collections.singletonList("\u00a77" + ControllerUi.tr("scc.gui.tree.close", "Close"));
         }
         if (!hoverTooltip.isEmpty()) {
             drawHoveringText(hoverTooltip, mouseX, mouseY, fontRendererObj);
         }
     }
 
-    private static void drawPickerStyleButton(FontRenderer font, String glyph, int[] rect, boolean hover,
-        int colour) {
+    private static void drawPickerStyleButton(FontRenderer font, String glyph, int[] rect, boolean hover, int colour) {
         SccGui.raised(
             rect[0],
             rect[1],
@@ -722,7 +713,8 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             itemPicker.overClose(mouseX, mouseY) ? SccGui.BAD : SccGui.MUTED);
         int[] field = itemPicker.searchField();
         SccGui.textField(field[0], field[1], field[2], field[3], true);
-        if (itemPicker.getSearch().isEmpty()) {
+        if (itemPicker.getSearch()
+            .isEmpty()) {
             SccGui.clipped(
                 fontRendererObj,
                 ControllerUi.tr("scc.gui.pick.search", "Search..."),
@@ -859,9 +851,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                     mode != 0,
                     java.util.Arrays.asList(
                         "\u00a7f" + ControllerUi.tr("scc.gui.compress", "Auto-compress"),
-                        "\u00a77" + ControllerUi.tr(
-                            "scc.gui.compress.mode." + mode,
-                            "Off"),
+                        "\u00a77" + ControllerUi.tr("scc.gui.compress.mode." + mode, "Off"),
                         "\u00a77" + ControllerUi.tr(
                             "scc.gui.compress.tip",
                             "The network packs nuggets into ingots and ingots into blocks in the background."))));
@@ -1698,8 +1688,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             }
         }
         if (tab == TAB_RECIPES) {
-            if (recipesPanel
-                .mouseClicked(mouseX, mouseY, mouseButton, left + 8, contentY, W - 16, contentH, data)) {
+            if (recipesPanel.mouseClicked(mouseX, mouseY, mouseButton, left + 8, contentY, W - 16, contentH, data)) {
                 return;
             }
         }
@@ -1843,10 +1832,8 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             int max = Math.max(0, breakdownRows(te).size() - visible);
             scroll = Math.max(0, Math.min(max, scroll - (wheel > 0 ? 1 : -1)));
         } else if (tab == TAB_MAP) {
-            mapView.mouseScrolled(
-                mapView.left() + mapView.width() / 2.0D,
-                mapView.top() + mapView.height() / 2.0D,
-                wheel);
+            mapView
+                .mouseScrolled(mapView.left() + mapView.width() / 2.0D, mapView.top() + mapView.height() / 2.0D, wheel);
         } else if (tab == TAB_RULES) {
             rulesPanel.mouseScrolled(wheel);
         } else if (tab == TAB_RECIPES) {

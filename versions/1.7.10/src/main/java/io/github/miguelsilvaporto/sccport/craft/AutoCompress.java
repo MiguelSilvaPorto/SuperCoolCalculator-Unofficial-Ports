@@ -302,8 +302,7 @@ public final class AutoCompress {
                         .intValue(),
                     depth.get(second.lower())
                         .intValue());
-                return byDepth != 0 ? byDepth
-                    : keyName(first.lower()).compareTo(keyName(second.lower()));
+                return byDepth != 0 ? byDepth : keyName(first.lower()).compareTo(keyName(second.lower()));
             }
         });
         return new Table(map, ordered);

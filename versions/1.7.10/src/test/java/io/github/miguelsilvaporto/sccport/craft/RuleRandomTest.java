@@ -93,10 +93,8 @@ class RuleRandomTest {
                 recipe(targetStack, "craft:b", baseBStack),
                 machine(targetStack, "machine:c", "test:furnace", baseCStack),
                 machine(targetStack, "machine:d", "test:crusher", extraStack),
-                CraftRecipe.of(
-                    targetStack,
-                    Arrays.asList(Ingredient.of(baseAStack, baseBStack, baseCStack)),
-                    "mix:ab"));
+                CraftRecipe
+                    .of(targetStack, Arrays.asList(Ingredient.of(baseAStack, baseBStack, baseCStack)), "mix:ab"));
             Collections.shuffle(pool, random);
             int recipeCount = 2 + random.nextInt(4);
             for (int i = 0; i < recipeCount; i++) {
@@ -115,38 +113,36 @@ class RuleRandomTest {
             if (action == 0) {
                 rules.apply("never\t" + ruleKey + "\t" + RecipeRules.CRAFTING_TYPE + "\t1", "test", 1L);
             } else if (action == 1) {
-                rules.apply("never\t" + ruleKey + "\t=" + candidates.get(random.nextInt(candidates.size())).getId() + "\t1",
-                    "test", 1L);
+                rules.apply(
+                    "never\t" + ruleKey
+                        + "\t="
+                        + candidates.get(random.nextInt(candidates.size()))
+                            .getId()
+                        + "\t1",
+                    "test",
+                    1L);
             } else if (action == 2) {
                 rules.apply(
-                    "front\t" + ruleKey + "\t"
+                    "front\t" + ruleKey
+                        + "\t"
                         + RecipeRules.recipeType(candidates.get(random.nextInt(candidates.size()))),
                     "test",
                     1L);
             } else if (action == 3) {
                 rules.apply(
-                    "pick\t" + ruleKey + "\t" + candidates.get(random.nextInt(candidates.size())).getId(),
+                    "pick\t" + ruleKey
+                        + "\t"
+                        + candidates.get(random.nextInt(candidates.size()))
+                            .getId(),
                     "test",
                     1L);
             } else if (action == 4) {
-                rules.apply(
-                    "never\t@" + "test:furnace\ttest:furnace\t1",
-                    "test",
-                    1L);
+                rules.apply("never\t@" + "test:furnace\ttest:furnace\t1", "test", 1L);
             } else if (action == 5) {
-                rules.apply(
-                    "front\t" + RecipeRules.MAT_ALL + "\t" + codec.encode(key(baseC)) + "\t1",
-                    "test",
-                    1L);
+                rules.apply("front\t" + RecipeRules.MAT_ALL + "\t" + codec.encode(key(baseC)) + "\t1", "test", 1L);
             } else if (action == 6) {
-                rules.apply(
-                    "move\t" + RecipeRules.MAT_ALL + "\t" + codec.encode(key(baseB)) + "\t1",
-                    "test",
-                    1L);
-                rules.apply(
-                    "move\t" + RecipeRules.MAT_ALL + "\t" + codec.encode(key(baseA)) + "\t1",
-                    "test",
-                    1L);
+                rules.apply("move\t" + RecipeRules.MAT_ALL + "\t" + codec.encode(key(baseB)) + "\t1", "test", 1L);
+                rules.apply("move\t" + RecipeRules.MAT_ALL + "\t" + codec.encode(key(baseA)) + "\t1", "test", 1L);
             } else if (action == 7) {
                 rules.apply("pick\t@" + "test:furnace\ttest:furnace", "test", 1L);
             }
@@ -159,7 +155,10 @@ class RuleRandomTest {
             }
             RecipeChoices choices = RecipeChoices.NONE;
             if (random.nextInt(3) == 0) {
-                choices = choices.withRecipe(targetKey, candidates.get(0).getId());
+                choices = choices.withRecipe(
+                    targetKey,
+                    candidates.get(0)
+                        .getId());
             }
             CraftPlan plan = CraftPlanner.plan(
                 targetStack,
@@ -191,8 +190,13 @@ class RuleRandomTest {
                 assertEquals(
                     plannerSays,
                     available,
-                    "planner/availability differ in case " + caseIndex + " action=" + action + " rules="
-                        + rules.encode() + " stock=" + stock);
+                    "planner/availability differ in case " + caseIndex
+                        + " action="
+                        + action
+                        + " rules="
+                        + rules.encode()
+                        + " stock="
+                        + stock);
             }
             if (!plannerSays) {
                 blocked++;
@@ -257,10 +261,25 @@ class RuleRandomTest {
                 Collections.<String>emptySet(),
                 choices,
                 rules);
-            assertEquals(firstSteps.size(), second.getSteps().size());
+            assertEquals(
+                firstSteps.size(),
+                second.getSteps()
+                    .size());
             for (int i = 0; i < firstSteps.size(); i++) {
-                assertEquals(firstSteps.get(i).getRecipe().getId(), second.getSteps().get(i).getRecipe().getId());
-                assertEquals(firstSteps.get(i).getTimes(), second.getSteps().get(i).getTimes());
+                assertEquals(
+                    firstSteps.get(i)
+                        .getRecipe()
+                        .getId(),
+                    second.getSteps()
+                        .get(i)
+                        .getRecipe()
+                        .getId());
+                assertEquals(
+                    firstSteps.get(i)
+                        .getTimes(),
+                    second.getSteps()
+                        .get(i)
+                        .getTimes());
             }
             TestInventory inventory = new TestInventory(18);
             int slot = 0;
@@ -271,8 +290,10 @@ class RuleRandomTest {
                 expected.put(entry.getKey(), Long.valueOf(left));
                 while (left > 0L) {
                     int chunk = (int) Math.min(64L, left);
-                    inventory.put(slot++, entry.getKey()
-                        .toStack(chunk));
+                    inventory.put(
+                        slot++,
+                        entry.getKey()
+                            .toStack(chunk));
                     left -= chunk;
                 }
             }

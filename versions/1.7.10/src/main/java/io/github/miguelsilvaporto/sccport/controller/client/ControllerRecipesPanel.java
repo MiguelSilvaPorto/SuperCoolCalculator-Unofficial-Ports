@@ -183,8 +183,7 @@ public final class ControllerRecipesPanel {
     // Drawing
     // ---------------------------------------------------------------------------------------
 
-    public void draw(FontRenderer font, int x, int y, int w, int h, int mouseX, int mouseY,
-        ControllerSyncData data) {
+    public void draw(FontRenderer font, int x, int y, int w, int h, int mouseX, int mouseY, ControllerSyncData data) {
         tooltip = Collections.emptyList();
         hits.clear();
         drawSubTabs(font, x, y, w, mouseX, mouseY);
@@ -295,7 +294,8 @@ public final class ControllerRecipesPanel {
                 SccGui.glyph("gear", x + 10, ry + 11, 8, 8, SccGui.ACCENT);
             }
             String title = ControllerUi.ruleTitle(rule);
-            String who = (rule.by().isEmpty() ? "" : rule.by() + " \u00b7 ") + ago(rule.at());
+            String who = (rule.by()
+                .isEmpty() ? "" : rule.by() + " \u00b7 ") + ago(rule.at());
             SccGui.clipped(font, title, x + 22, ry + 2, listW - 22 - (who.isEmpty() ? 18 : 60), SccGui.TEXT);
             if (!who.isEmpty()) {
                 int whoW = font.getStringWidth(who);
@@ -316,9 +316,8 @@ public final class ControllerRecipesPanel {
                 tooltip = wrap(
                     font,
                     "\u00a7f" + ControllerUi.tr("scc.gui.reciperules.delete", "Delete rule"),
-                    "\u00a77" + ControllerUi.tr(
-                        "scc.gui.reciperules.delete.tip",
-                        "The network plans this item as usual again."));
+                    "\u00a77" + ControllerUi
+                        .tr("scc.gui.reciperules.delete.tip", "The network plans this item as usual again."));
             } else if (hover) {
                 List<String> lines = new ArrayList<String>();
                 lines.add("\u00a7f" + title);
@@ -330,7 +329,8 @@ public final class ControllerRecipesPanel {
                 if (!summary.isEmpty()) {
                     lines.add("\u00a77" + summary);
                 }
-                if (!rule.by().isEmpty()) {
+                if (!rule.by()
+                    .isEmpty()) {
                     lines.add("\u00a78" + rule.by());
                 }
                 lines.add("\u00a78" + ControllerUi.tr("scc.gui.reciperules.edit.tip", "Click to edit"));
@@ -342,27 +342,24 @@ public final class ControllerRecipesPanel {
         }
     }
 
-    private void drawEditor(FontRenderer font, int x, int y, int w, int h, int mouseX, int mouseY,
-        RecipeRules current, ControllerSyncData data) {
+    private void drawEditor(FontRenderer font, int x, int y, int w, int h, int mouseX, int mouseY, RecipeRules current,
+        ControllerSyncData data) {
         RecipeRules.Rule rule = current.get(openKey);
         boolean machine = openKey.startsWith(RecipeRules.CAT);
         int hy = y;
         drawSmallButton(x, hy, in(mouseX, mouseY, x, hy, 16, 16), "arrow_left", SccGui.TEXT);
         hits.add(new Hit("editor-back", x, hy, 16, 16, openKey, null, 0));
         if (in(mouseX, mouseY, x, hy, 16, 16)) {
-            tooltip = Collections.singletonList(
-                "\u00a7f" + ControllerUi.tr("scc.gui.reciperules.back", "Back to the list"));
+            tooltip = Collections
+                .singletonList("\u00a7f" + ControllerUi.tr("scc.gui.reciperules.back", "Back to the list"));
         }
-        ItemStack icon = machine ? ControllerUi.machineStack(openKey.substring(1))
-            : ControllerUi.stackForKey(openKey);
+        ItemStack icon = machine ? ControllerUi.machineStack(openKey.substring(1)) : ControllerUi.stackForKey(openKey);
         if (icon != null) {
             ControllerUi.drawItem(font, icon, x + 20, hy);
         }
         String title = machine
-            ? ControllerUi.tr(
-                "scc.gui.reciperules.machines",
-                "Machines for %s",
-                ControllerUi.machineName(openKey.substring(1)))
+            ? ControllerUi
+                .tr("scc.gui.reciperules.machines", "Machines for %s", ControllerUi.machineName(openKey.substring(1)))
             : (rule != null ? ControllerUi.ruleTitle(rule) : itemTitle(font, icon));
         SccGui.clipped(font, title, x + 40, hy + 4, w - 60, SccGui.ACCENT);
         if (rule != null) {
@@ -370,13 +367,12 @@ public final class ControllerRecipesPanel {
             drawSmallButton(x + w - 16, hy, delHover, "trash", SccGui.MUTED);
             hits.add(new Hit("editor-delete", x + w - 16, hy, 14, 14, openKey, null, 0));
             if (delHover) {
-                tooltip = Collections.singletonList(
-                    "\u00a7f" + ControllerUi.tr("scc.gui.reciperules.delete", "Delete rule"));
+                tooltip = Collections
+                    .singletonList("\u00a7f" + ControllerUi.tr("scc.gui.reciperules.delete", "Delete rule"));
             }
         }
         int py = hy + 20;
-        String pickLabel = machine
-            ? ControllerUi.tr("scc.gui.reciperules.pick.machine", "Chosen machine:")
+        String pickLabel = machine ? ControllerUi.tr("scc.gui.reciperules.pick.machine", "Chosen machine:")
             : ControllerUi.tr("scc.gui.reciperules.pick.recipe", "Preferred recipe:");
         String pick = rule == null ? "" : rule.pick();
         SccGui.clipped(font, pickLabel, x, py, w - 20, SccGui.MUTED);
@@ -390,8 +386,7 @@ public final class ControllerRecipesPanel {
                 font,
                 "\u00a7f" + pickLabel,
                 "\u00a77" + ControllerUi.tr(
-                    machine ? "scc.gui.reciperules.pick.machine.tip"
-                        : "scc.gui.reciperules.pick.recipe.tip",
+                    machine ? "scc.gui.reciperules.pick.machine.tip" : "scc.gui.reciperules.pick.recipe.tip",
                     machine
                         ? "Set in the order window by clicking the machine on a recipe card. Only this machine gets the steps while it is on the network."
                         : "Set in the order window by clicking a recipe card. Used whenever it can run; otherwise the order below applies."));
@@ -401,8 +396,8 @@ public final class ControllerRecipesPanel {
             drawSmallButton(x + w - 16, py, clearHover, "cross", SccGui.MUTED);
             hits.add(new Hit("editor-clear-pick", x + w - 16, py, 14, 14, openKey, null, 0));
             if (clearHover) {
-                tooltip = Collections.singletonList(
-                    "\u00a7f" + ControllerUi.tr("scc.gui.reciperules.clearpick", "Clear choice"));
+                tooltip = Collections
+                    .singletonList("\u00a7f" + ControllerUi.tr("scc.gui.reciperules.clearpick", "Clear choice"));
             }
         }
         int listY = py + 24;
@@ -430,8 +425,9 @@ public final class ControllerRecipesPanel {
             SccGui.rect(x, ry, x + listW, ry + ENTRY_ROW - 1, hover ? SccGui.ROW_HOVER : SccGui.ROW_ALT);
             boolean never = rule != null && rule.never()
                 .contains(entry);
-            int rank = rule == null ? -1 : rule.order()
-                .indexOf(entry);
+            int rank = rule == null ? -1
+                : rule.order()
+                    .indexOf(entry);
             if (never) {
                 SccGui.clipped(
                     font,
@@ -496,8 +492,7 @@ public final class ControllerRecipesPanel {
                     font,
                     "\u00a7f" + ControllerUi.tr("scc.gui.reciperules.never.toggle", "Never"),
                     "\u00a77" + ControllerUi.tr(
-                        machine ? "scc.gui.reciperules.never.machine.tip"
-                            : "scc.gui.reciperules.never.toggle.tip",
+                        machine ? "scc.gui.reciperules.never.machine.tip" : "scc.gui.reciperules.never.toggle.tip",
                         machine
                             ? "This machine never gets this recipe type - another one does it, or the plan takes another way."
                             : "Never build this item with this recipe type - for every order on this network."));
@@ -507,8 +502,8 @@ public final class ControllerRecipesPanel {
                 lines.add("\u00a78" + entry);
                 if (never) {
                     lines.add(
-                        "\u00a7c" + ControllerUi.tr("scc.gui.reciperules.state.never.tip",
-                            "Never used - plans and orders skip it."));
+                        "\u00a7c" + ControllerUi
+                            .tr("scc.gui.reciperules.state.never.tip", "Never used - plans and orders skip it."));
                 } else if (rank >= 0) {
                     lines.add(
                         "\u00a76" + ControllerUi.tr(
@@ -661,8 +656,7 @@ public final class ControllerRecipesPanel {
             lines.add("\u00a7f" + title);
             lines.add(
                 "\u00a77" + ControllerUi.tr(
-                    all ? "scc.gui.material.all.tip"
-                        : "scc.gui.material.tag.tip",
+                    all ? "scc.gui.material.all.tip" : "scc.gui.material.tag.tip",
                     all ? "Used for every ingredient that accepts several kinds - after the single-name lists below."
                         : "Used first, but only for ingredients that have this Ore Dictionary name."));
             if (card.rule != null && !card.rule.by()
@@ -678,7 +672,8 @@ public final class ControllerRecipesPanel {
             tooltip = wrap(
                 font,
                 "\u00a7f" + ControllerUi.tr("scc.gui.material.add", "Add a kind"),
-                "\u00a77" + ControllerUi.tr("scc.gui.material.add.tip", "Pick an item - it is added at the end of this list."));
+                "\u00a77" + ControllerUi
+                    .tr("scc.gui.material.add.tip", "Pick an item - it is added at the end of this list."));
         }
         if (card.rule != null) {
             boolean delHover = in(mouseX, mouseY, x + w - 18, y + 2, 14, 13);
@@ -726,10 +721,7 @@ public final class ControllerRecipesPanel {
                 List<String> lines = new ArrayList<String>();
                 lines.add("\u00a7f" + (icon == null ? entry : icon.getDisplayName()));
                 lines.add(
-                    "\u00a76" + ControllerUi.tr(
-                        "scc.gui.material.rank",
-                        "Preference #%s",
-                        Integer.valueOf(i + 1)));
+                    "\u00a76" + ControllerUi.tr("scc.gui.material.rank", "Preference #%s", Integer.valueOf(i + 1)));
                 lines.add(
                     "\u00a78" + ControllerUi.tr(
                         "scc.gui.material.controls",
@@ -743,8 +735,8 @@ public final class ControllerRecipesPanel {
         drawSmallButton(x, y, in(mouseX, mouseY, x, y, 16, 16), "arrow_left", SccGui.TEXT);
         hits.add(new Hit("tag-back", x, y, 16, 16, null, null, 0));
         if (in(mouseX, mouseY, x, y, 16, 16)) {
-            tooltip = Collections.singletonList(
-                "\u00a7f" + ControllerUi.tr("scc.gui.reciperules.back", "Back to the list"));
+            tooltip = Collections
+                .singletonList("\u00a7f" + ControllerUi.tr("scc.gui.reciperules.back", "Back to the list"));
         }
         ControllerUi.drawItem(font, tagItem, x + 20, y);
         String itemName;
@@ -753,17 +745,14 @@ public final class ControllerRecipesPanel {
         } catch (RuntimeException e) {
             itemName = "";
         }
-        String title = ControllerUi.tr(
-            "scc.gui.material.choosetag",
-            "Ore Dictionary names of %s - which one?",
-            itemName);
+        String title = ControllerUi
+            .tr("scc.gui.material.choosetag", "Ore Dictionary names of %s - which one?", itemName);
         SccGui.clipped(font, title, x + 40, y + 4, w - 44, SccGui.ACCENT);
         List<String> current = tagsFor(tagItem);
         int ty = y + 20;
         if (current.isEmpty()) {
-            String none = ControllerUi.tr(
-                "scc.gui.material.notags",
-                "This item has no Ore Dictionary name - pick another one.");
+            String none = ControllerUi
+                .tr("scc.gui.material.notags", "This item has no Ore Dictionary name - pick another one.");
             int ny = ty + 2;
             for (Object line : font.listFormattedStringToWidth(none, w - 4)) {
                 font.drawString((String) line, x, ny, SccGui.MUTED);
@@ -781,11 +770,7 @@ public final class ControllerRecipesPanel {
             font.drawString("#" + tag, x + 4, ry + 2, SccGui.TEXT);
             int size = oreSize(tag);
             String sizeText = ControllerUi.tr("scc.gui.material.tagsize", "%s items", Integer.valueOf(size));
-            font.drawString(
-                sizeText,
-                x + w - 8 - font.getStringWidth(sizeText),
-                ry + 2,
-                SccGui.MUTED);
+            font.drawString(sizeText, x + w - 8 - font.getStringWidth(sizeText), ry + 2, SccGui.MUTED);
             hits.add(new Hit("tag-row", x, ry, w - 4, 12, tag, null, i));
             if (hover) {
                 tooltip = Collections.singletonList(
@@ -901,7 +886,8 @@ public final class ControllerRecipesPanel {
             }
             return;
         }
-        if ("recipe-delete".equals(hit.kind) || "editor-delete".equals(hit.kind) || "material-delete".equals(hit.kind)) {
+        if ("recipe-delete".equals(hit.kind) || "editor-delete".equals(hit.kind)
+            || "material-delete".equals(hit.kind)) {
             if (button == 0 && sink != null) {
                 sink.sendRecipeOp("del\t" + hit.ruleKey);
                 if ("editor-delete".equals(hit.kind)) {
@@ -937,7 +923,8 @@ public final class ControllerRecipesPanel {
             if (button == 0 && sink != null) {
                 RecipeRules.Rule rule = current.get(hit.ruleKey);
                 boolean last = rule != null && rule.order()
-                    .indexOf(hit.entry) == rule.order()
+                    .indexOf(hit.entry)
+                    == rule.order()
                         .size() - 1;
                 sink.sendRecipeOp(
                     (last ? "unrank\t" : "move\t") + hit.ruleKey + "\t" + hit.entry + (last ? "" : "\t1"));
