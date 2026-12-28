@@ -429,10 +429,16 @@ public class ContainerTerminal extends Container {
         NetworkView network = NetworkCache.view(world, x, y, z);
         StockLog log = StockLog.of(network);
         long now = world.getTotalWorldTime();
-        listCheckWanted = !log.look(network, now);
-        if (!listCheckWanted) {
-            nextPoll = now + WorkLoad.pause(network, POLL_INTERVAL_TICKS);
+        boolean looked = log.look(network, now);
+        listCheckWanted = false;
+        if (!looked) {
+            nextPoll = Math.min(log.resumeTick(), now + LONGEST_POLL_TICKS);
+            if (nextPoll <= now) {
+                nextPoll = now + 1L;
+            }
+            return;
         }
+        nextPoll = now + WorkLoad.pause(network, POLL_INTERVAL_TICKS);
         syncFluidList(new NetworkFluids(network));
         OrderServer.terminalPolled((EntityPlayerMP) player, world, x, y, z, network, log.version(), log.stock());
         feed.follow(log);
