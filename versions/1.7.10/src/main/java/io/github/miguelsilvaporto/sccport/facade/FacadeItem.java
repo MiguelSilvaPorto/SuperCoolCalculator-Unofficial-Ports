@@ -116,12 +116,7 @@ public class FacadeItem extends Item {
         }
     }
 
-    @Override
-    public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
-        float hitX, float hitY, float hitZ) {
-        return useFacade(stack, player, world, x, y, z);
-    }
-
+    // Not in onItemUseFirst: what that answers with true on the client is never sent to the server.
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
