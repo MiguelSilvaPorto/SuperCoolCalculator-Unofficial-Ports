@@ -542,7 +542,7 @@ class CraftingBatchTest {
         CraftingGridLogic.clickResult(state, finder, null, true, player, network, homeless);
 
         assertEquals(64, player.getStackInSlot(0).stackSize);
-        assertEquals(32L, network.items.get(key(stack(planks, 1))));
+        assertEquals(968L, network.items.get(key(stack(planks, 1))));
         assertEquals(1, finder.matchCalls(), "the recipe is looked up once");
         assertEquals(0, finder.matchesCalls(), "same kinds every craft: no matches asked again");
         assertEquals(1, finder.resultCalls(), "the constant result is asked once");
@@ -805,7 +805,7 @@ class CraftingBatchTest {
             2,
             1,
             new ItemStack[] { stack0(planks), stack0(stick) },
-            stack0(result));
+            stack(result, 4));
         net.minecraft.item.crafting.ShapedRecipes vertical = new net.minecraft.item.crafting.ShapedRecipes(
             1,
             2,
@@ -813,6 +813,7 @@ class CraftingBatchTest {
             new ItemStack(toolResult, 1, 0));
         final List<net.minecraft.item.crafting.IRecipe> recipes = new ArrayList<net.minecraft.item.crafting.IRecipe>();
         recipes.add(horizontal);
+        recipes.add(vertical);
         final int[] scans = { 0 };
         CraftingRecipeCache cache = new CraftingRecipeCache(new CraftingRecipeCache.RecipeTable() {
 

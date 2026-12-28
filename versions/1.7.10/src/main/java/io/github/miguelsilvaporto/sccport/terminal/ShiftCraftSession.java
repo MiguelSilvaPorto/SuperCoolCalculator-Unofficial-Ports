@@ -398,8 +398,11 @@ public final class ShiftCraftSession {
         CraftingGridLogic.consumeOnce(matrix, state, playerMain, network, homeless, listener);
         CraftingGridLogic.refillMatrix(matrix, state, network);
         ItemStack leftover = StorageLogic.insert(Collections.singletonList(playerMain), result.copy(), false);
-        if (leftover != null && leftover.stackSize > 0 && homeless != null) {
-            homeless.add(leftover.copy());
+        if (leftover != null && leftover.stackSize > 0) {
+            ItemStack rest = network == null ? leftover : normalize(network.insert(leftover.copy(), false));
+            if (rest != null) {
+                storeInEmptyGrid(matrix, rest, homeless);
+            }
         }
         crafts++;
         validated = false;
