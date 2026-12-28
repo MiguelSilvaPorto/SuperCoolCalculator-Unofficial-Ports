@@ -555,6 +555,12 @@ public final class MultiblockStructure {
         if (!valid) {
             return false;
         }
+        for (Part part : parts) {
+            if (partHasAnotherLiveController(part, controllerMeta)) {
+                valid = false;
+                return false;
+            }
+        }
         boolean nowMachine = readBool(machineField);
         int nowUpdate = readInt(updateField, 0);
         boolean nowChanged = readBool(changedField);

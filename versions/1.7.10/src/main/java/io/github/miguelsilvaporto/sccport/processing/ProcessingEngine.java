@@ -726,7 +726,7 @@ public final class ProcessingEngine {
             status = phase == Phase.STOPPING ? stoppingStatus() : classifyStall(message);
             return;
         }
-        if (bound != null && safeAvailable(machine) && !structuredLedger.isEmpty() && !bound.hasController()) {
+        if (bound != null && safeAvailable(machine) && !bound.hasController()) {
             // The controller is gone; every remaining ledger entry is looked up by its
             // coordinates so items in the old buses and hatches still come back.
             stopBoundGone();
