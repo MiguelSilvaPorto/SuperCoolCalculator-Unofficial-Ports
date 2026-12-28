@@ -68,7 +68,8 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
     private int odRetry;
     private transient double odAcc;
 
-    private static final long WORK_NANOS_BUDGET = 10_000_000L;
+    /** How long one tick may work; a test makes it shorter. */
+    transient long workNanosBudget = 10_000_000L;
     private int cooldown;
     private int next;
     private long broken;
@@ -743,12 +744,9 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
                     cooldown = delay;
                     run = true;
                 }
-                if (!run && carryBlocks > 0) {
-                    run = true;
-                    cooldown = 0;
-                }
-                if (run) {
-                    int budget = blocksPerOperation() + carryBlocks;
+                // What a full tick left over goes on between two operations; it is no operation of its own.
+                if (run || carryBlocks > 0) {
+                    int budget = (run ? blocksPerOperation() : 0) + carryBlocks;
                     carryBlocks = 0;
                     NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
                     if (!CrafterPower.powered(worldObj, view)) {
@@ -888,11 +886,12 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
         int done = 0;
         boolean any = false;
         long now = worldObj.getTotalWorldTime();
-        long deadline = System.nanoTime() + WORK_NANOS_BUDGET;
+        long deadline = System.nanoTime() + workNanosBudget;
 
         while (remaining > 0) {
             if (done >= 16 && System.nanoTime() >= deadline) {
-                carryBlocks = Math.min(1_000_000, carryBlocks + remaining);
+                // Never more than one operation, or a machine too fast for the server would pile up work for ever.
+                carryBlocks = Math.min(remaining, Math.max(blocksPerOperation(), (int) Math.ceil(currentRate())));
                 remaining = 0;
                 break;
             }
