@@ -59,6 +59,7 @@ import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
 import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingRecipeCache;
 import io.github.miguelsilvaporto.sccport.terminal.StockLog;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickHandler;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalClickMessage;
@@ -287,6 +288,8 @@ public class SccPort {
         StockLog.clear();
         ProcessingOrders.serverStarted();
         RecipePreparer.serverStarted(recipeCacheFile());
+        CraftingRecipeCache.vanilla()
+            .prepare();
     }
 
     @Mod.EventHandler

@@ -746,11 +746,13 @@ class CraftingBatchTest {
         // The other player takes the planks out of the grid between two ticks.
         ItemStack taken = CraftingGridLogic.clickGridSlot(world.state, null, 1, 0, false, null, world.store);
         assertEquals(4, taken.stackSize);
+        assertEquals(4, CraftingGridLogic.clickGridSlot(world.state, null, 0, 0, false, null, world.store).stackSize);
+        CraftingGridLogic.clickGridSlot(world.state, one(board, 9), 0, 0, false, null, world.store);
         session.step(world.store, Long.MAX_VALUE);
         assertTrue(session.isDone());
-        assertEquals(1, session.craftsDone());
+        assertEquals(1, session.craftsDone(), "the first player did not ask for the other one's recipe");
         assertNull(world.state.stack(1), "the planks are in the other player's hand");
-        assertEquals(4, world.state.stack(0).stackSize);
+        assertEquals(9, world.state.stack(0).stackSize);
     }
 
     @Test

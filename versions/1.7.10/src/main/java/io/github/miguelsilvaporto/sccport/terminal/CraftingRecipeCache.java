@@ -108,6 +108,11 @@ public final class CraftingRecipeCache {
         RECIPE_EPOCH.incrementAndGet();
     }
 
+    /** Reads the recipes ahead, so that the first craft on a new server does not have to. */
+    public synchronized void prepare() {
+        refresh();
+    }
+
     /** Visible for tests: grids remembered with their recipe. */
     synchronized int size() {
         return Math.max(exact.size(), candidates.size());
