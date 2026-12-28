@@ -210,6 +210,77 @@ class FluidContainerToolTest {
         assertFalse(plan.getMissingItems().containsKey(ItemKey.of(template)));
     }
 
+    /** A filled container whose empty container is a different item named by the container callback. */
+    private static final class SeparateEmptyContainerItem extends Item implements IFluidContainerItem {
+
+        private final Fluid fluid;
+        private final Item emptyItem;
+
+        SeparateEmptyContainerItem(Fluid fluid, Item emptyItem) {
+            this.fluid = fluid;
+            this.emptyItem = emptyItem;
+            setMaxStackSize(1);
+        }
+
+        @Override
+        public FluidStack getFluid(ItemStack container) {
+            NBTTagCompound tag = container == null ? null : container.stackTagCompound;
+            return tag != null && tag.hasKey("FluidAmount")
+                ? TestFluids.stack(fluid, tag.getInteger("FluidAmount"), null)
+                : null;
+        }
+
+        @Override
+        public int getCapacity(ItemStack container) {
+            return 1000;
+        }
+
+        @Override
+        public int fill(ItemStack container, FluidStack resource, boolean doFill) {
+            return 0;
+        }
+
+        @Override
+        public FluidStack drain(ItemStack container, int maxDrain, boolean doDrain) {
+            FluidStack current = getFluid(container);
+            if (current == null || maxDrain <= 0) {
+                return null;
+            }
+            int amount = Math.min(maxDrain, current.amount);
+            if (doDrain) {
+                // Draining clears the fluid but cannot change the filled item into the separate empty item.
+                container.stackTagCompound.removeTag("FluidAmount");
+            }
+            return TestFluids.stack(fluid, amount, null);
+        }
+
+        @Override
+        public boolean hasContainerItem(ItemStack stack) {
+            return true;
+        }
+
+        @Override
+        public ItemStack getContainerItem(ItemStack stack) {
+            return new ItemStack(emptyItem, 1, 0);
+        }
+    }
+
+    @Test
+    void emptiedContainerReportsTheContainerCallbackEmptyItem() {
+        Fluid fluid = new Fluid("fluid_container_tool_test_3");
+        Item emptyItem = TestItems.item();
+        SeparateEmptyContainerItem container = new SeparateEmptyContainerItem(fluid, emptyItem);
+        ItemStack filled = new ItemStack(container, 1, 1);
+        filled.stackTagCompound = new NBTTagCompound();
+        filled.stackTagCompound.setInteger("FluidAmount", 1000);
+        FluidContainerInfo info = FluidContainerInfo.of(filled);
+        assertNotNull(info);
+        assertEquals(1000L, info.getAmount());
+        assertNotNull(info.getEmptyContainer());
+        assertEquals(ItemKey.of(new ItemStack(emptyItem, 1, 0)), ItemKey.of(info.getEmptyContainer()));
+        assertTrue(info.recipeReturnsEmpty());
+    }
+
     @Test
     void realFluidContainerIsNotATool() {
         Fluid fluid = new Fluid("fluid_container_tool_test");
