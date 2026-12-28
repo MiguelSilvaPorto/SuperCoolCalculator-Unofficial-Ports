@@ -23,7 +23,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import cofh.api.energy.IEnergyContainerItem;
-import io.github.miguelsilvaporto.sccport.gear.BladeAbilities;
 import io.github.miguelsilvaporto.sccport.gear.GearActionMessage;
 import io.github.miguelsilvaporto.sccport.gear.GearDesign;
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
@@ -259,9 +258,7 @@ class UsePlacesSyncTest {
 
     private List<Scenario> scenarios() {
         List<Scenario> list = new ArrayList<Scenario>();
-        list.add(new Scenario("StarLassoItem", () -> {
-            caughtBubble();
-        }));
+        list.add(new Scenario("StarLassoItem", () -> { caughtBubble(); }));
         list.add(new Scenario("StarBubbleItem.release", () -> {
             ItemStack filled = caughtBubble();
             reset();
@@ -291,18 +288,19 @@ class UsePlacesSyncTest {
             stack.getItem()
                 .onItemRightClick(stack, world, player);
             assertTrue(stack.stackSize == 1);
-            assertFalse(world.all(GravityGrenadeEntity.class)
-                .isEmpty());
+            assertFalse(
+                world.all(GravityGrenadeEntity.class)
+                    .isEmpty());
         }));
         list.add(new Scenario("LittleStarItem", () -> {
             reset();
             ItemStack stack = new ItemStack(GravityTestWorld.STAR, 2);
             player.inventory.mainInventory[0] = stack;
-            assertTrue(
-                GravityTestWorld.STAR.onItemUse(stack, player, world, 0, 63, 0, 1, 0.5F, 0.5F, 0.5F));
+            assertTrue(GravityTestWorld.STAR.onItemUse(stack, player, world, 0, 63, 0, 1, 0.5F, 0.5F, 0.5F));
             assertTrue(stack.stackSize == 1);
-            assertFalse(world.all(LittleStarEntity.class)
-                .isEmpty());
+            assertFalse(
+                world.all(LittleStarEntity.class)
+                    .isEmpty());
         }));
         list.add(new Scenario("GearActionMessage", () -> {
             reset();
@@ -501,7 +499,9 @@ class UsePlacesSyncTest {
             reset();
             BlockNetworkAntenna block = new BlockNetworkAntenna();
             world.put(2, 64, 2, block, new TileEntityNetworkAntenna());
-            ItemStack terminal = new ItemStack(new io.github.miguelsilvaporto.sccport.wireless.WirelessTerminalItem(false), 1);
+            ItemStack terminal = new ItemStack(
+                new io.github.miguelsilvaporto.sccport.wireless.WirelessTerminalItem(false),
+                1);
             player.inventory.mainInventory[0] = terminal;
             assertTrue(block.onBlockActivated(world, 2, 64, 2, player, 1, 0.5F, 0.5F, 0.5F));
             assertNotNull(WirelessLink.read(terminal));
