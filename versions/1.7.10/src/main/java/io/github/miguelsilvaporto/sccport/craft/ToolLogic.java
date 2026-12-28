@@ -63,6 +63,25 @@ final class ToolLogic {
     }
 
     /**
+     * A real fluid container either holds fluid or has room to hold some. GregTech tools extend
+     * MetaBaseItem, which implements IFluidContainerItem with capacity 0 and no fluid: they are
+     * tools, not containers.
+     */
+    static boolean isFluidContainer(ItemStack stack) {
+        if (!isValid(stack) || !(stack.getItem() instanceof IFluidContainerItem)) {
+            return false;
+        }
+        if (isFilledFluidContainer(stack)) {
+            return true;
+        }
+        try {
+            return ((IFluidContainerItem) stack.getItem()).getCapacity(copySingle(stack)) > 0;
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    /**
      * An item its owner would miss: enchanted, renamed or with other items inside. A recipe that does not name such
      * data itself never gets one out of the storage.
      */
@@ -177,7 +196,7 @@ final class ToolLogic {
     }
 
     static boolean isToolStack(ItemStack stack) {
-        if (!isValid(stack) || isFilledFluidContainer(stack) || stack.getItem() instanceof IFluidContainerItem) {
+        if (!isValid(stack) || isFluidContainer(stack)) {
             return false;
         }
         // The callback works on a copy, so the caller's stack stays untouched.
@@ -211,9 +230,7 @@ final class ToolLogic {
     }
 
     private static ToolKind describe(ItemStack template, boolean trusted) {
-        if (!isValid(template) || template.getItemDamage() == OreDictionary.WILDCARD_VALUE
-            || isFilledFluidContainer(template)
-            || template.getItem() instanceof IFluidContainerItem) {
+        if (!isValid(template) || template.getItemDamage() == OreDictionary.WILDCARD_VALUE || isFluidContainer(template)) {
             return null;
         }
         // The callback works on a copy, so the recipe template stays untouched.
