@@ -14,8 +14,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -27,10 +29,13 @@ import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.processing.OrderSafetyWorld.FakeCalculator;
 import io.github.miguelsilvaporto.sccport.processing.OrderSafetyWorld.FakeHost;
 import io.github.miguelsilvaporto.sccport.processing.OrderSafetyWorld.FakeMachine;
@@ -979,5 +984,295 @@ class OrderSafetyTest {
             assertEquals(1L, network.rawStorage.count(key(lens)));
             assertEquals(65L, world.totalItems());
         }
+    }
+
+    // --- finished pieces reach the network as they are made
+
+    @Test
+    void finishedTargetsReachTheNetworkAsEachRunFinishes() {
+        Item ingot = item("deliver_run_ingot");
+        Item glass = item("deliver_run_glass");
+        TaughtRecipe recipe = recipe("deliver_run", "test:deliver_run", glass, ingot);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 4L);
+        CraftPlan plan = plan(stack(glass, 1), 4, stock, recipe);
+        OrderSafetyWorld world = new OrderSafetyWorld();
+        FakeNetwork network = world.network("deliver_run_net", 0, 64, 0);
+        network.rawStorage.put(ingot, 4);
+        FakeMachine machine = machine(world, network, "test:deliver_run", 2, 64, 1, recipe);
+        machine.tile.state.cookTicks = 2;
+        calculator(world, network, 2, 64, 0, machine);
+        FakeHost host = network.host();
+        ProcessingOrderJob job = ProcessingOrderJob.create(60L, 0, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        long before = world.totalItemsWithJobs(Collections.singletonList(job));
+        for (int expected = 1; expected <= 4; expected++) {
+            int left = 200;
+            while (network.rawStorage.count(key(glass)) < expected && left-- > 0) {
+                tick(world, host, job);
+                assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+            }
+            assertEquals(expected, network.rawStorage.count(key(glass)), "storage grows to " + expected);
+            assertEquals(expected, job.delivered(), "delivered progress at " + expected);
+            assertEquals(0L, job.stock().count(key(glass)), "delivered glass waits in the network, not the job");
+            if (expected < 4) {
+                assertFalse(job.isFinished(), "the order is still running after " + expected + " of 4");
+            }
+        }
+        runUntilFinished(world, host, job, 50);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(4L, job.delivered());
+        assertEquals(4L, network.rawStorage.count(key(glass)));
+        assertTrue(job.stock().isEmpty());
+        assertEquals(before, world.totalItems());
+    }
+
+    @Test
+    void finishedTargetsWaitInTheOrderWhenStorageIsFullAndAreTriedAgain() {
+        Item ingot = item("deliver_full_ingot");
+        Item glass = item("deliver_full_glass");
+        TaughtRecipe recipe = recipe("deliver_full", "test:deliver_full", glass, ingot);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 4L);
+        CraftPlan plan = plan(stack(glass, 1), 4, stock, recipe);
+        OrderSafetyWorld world = new OrderSafetyWorld();
+        FakeNetwork network = world.network("deliver_full_net", 0, 64, 0);
+        network.rawStorage.put(ingot, 4);
+        network.storageFull = true;
+        FakeMachine machine = machine(world, network, "test:deliver_full", 2, 64, 1, recipe);
+        machine.tile.state.cookTicks = 1;
+        calculator(world, network, 2, 64, 0, machine);
+        FakeHost host = network.host();
+        ProcessingOrderJob job = ProcessingOrderJob.create(61L, 0, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        long before = world.totalItemsWithJobs(Collections.singletonList(job));
+        int left = 200;
+        while (network.rawStorage.count(key(glass)) == 0L && job.state() == ProcessingOrderJob.State.RUNNING
+            && left-- > 0) {
+            tick(world, host, job);
+            assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+        }
+        assertEquals(0L, network.rawStorage.count(key(glass)), "nothing fits into the full storage");
+        assertEquals(4L, job.stock().count(key(glass)), "all four finished pieces wait in the order");
+        assertEquals(ProcessingOrderJob.State.RETURNING, job.state(), "the order waits for room");
+        assertEquals(4L, job.delivered());
+        network.storageFull = false;
+        runUntilFinished(world, host, job, 20);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(4L, network.rawStorage.count(key(glass)));
+        assertEquals(4L, job.delivered());
+        assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+    }
+
+    @Test
+    void piecesDeliveredBeforeACancelStayWithThePlayer() {
+        Item ingot = item("deliver_cancel_ingot");
+        Item glass = item("deliver_cancel_glass");
+        TaughtRecipe recipe = recipe("deliver_cancel", "test:deliver_cancel", glass, ingot);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 4L);
+        CraftPlan plan = plan(stack(glass, 1), 4, stock, recipe);
+        OrderSafetyWorld world = new OrderSafetyWorld();
+        FakeNetwork network = world.network("deliver_cancel_net", 0, 64, 0);
+        network.rawStorage.put(ingot, 4);
+        FakeMachine machine = machine(world, network, "test:deliver_cancel", 2, 64, 1, recipe);
+        machine.tile.state.cookTicks = 1;
+        calculator(world, network, 2, 64, 0, machine);
+        FakeHost host = network.host();
+        ProcessingOrderJob job = ProcessingOrderJob.create(62L, 0, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        long before = world.totalItemsWithJobs(Collections.singletonList(job));
+        int left = 200;
+        while (network.rawStorage.count(key(glass)) < 2L && left-- > 0) {
+            tick(world, host, job);
+            assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+        }
+        assertEquals(2L, network.rawStorage.count(key(glass)));
+        assertEquals(2L, job.delivered());
+        assertTrue(job.cancel(host));
+        runUntilFinished(world, host, job, 50);
+        assertEquals(ProcessingOrderJob.State.CANCELLED, job.state(), job.message());
+        assertEquals(2L, network.rawStorage.count(key(glass)), "the two delivered pieces stay with the player");
+        assertEquals(2L, network.rawStorage.count(key(ingot)), "the unused ingots come back");
+        assertEquals(2L, job.delivered(), "progress keeps what was really delivered");
+        assertTrue(job.stock().isEmpty());
+        assertEquals(before, world.totalItems());
+    }
+
+    @Test
+    void savedAndLoadedOrderDoesNotDeliverTwoPiecesTwice() {
+        Item ingot = item("deliver_load_ingot");
+        Item glass = item("deliver_load_glass");
+        TaughtRecipe recipe = recipe("deliver_load", "test:deliver_load", glass, ingot);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(ingot), 4L);
+        CraftPlan plan = plan(stack(glass, 1), 4, stock, recipe);
+        OrderSafetyWorld world = new OrderSafetyWorld();
+        FakeNetwork network = world.network("deliver_load_net", 0, 64, 0);
+        network.rawStorage.put(ingot, 4);
+        FakeMachine machine = machine(world, network, "test:deliver_load", 2, 64, 1, recipe);
+        machine.tile.state.cookTicks = 1;
+        calculator(world, network, 2, 64, 0, machine);
+        FakeHost host = network.host();
+        ProcessingOrderJob job = ProcessingOrderJob.create(63L, 0, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        long before = world.totalItemsWithJobs(Collections.singletonList(job));
+        int left = 200;
+        while (network.rawStorage.count(key(glass)) < 2L && left-- > 0) {
+            tick(world, host, job);
+        }
+        assertEquals(2L, network.rawStorage.count(key(glass)));
+        NBTTagCompound saved = job.writeToNBT();
+        world.restart();
+        OrderShare.clear();
+        job = ProcessingOrderJob.readFromNBT(saved);
+        assertNotNull(job);
+        assertEquals(2L, job.delivered());
+        assertEquals(2L, network.rawStorage.count(key(glass)));
+        runUntilFinished(world, host, job, 100);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(4L, network.rawStorage.count(key(glass)), "each of the four pieces reached storage once");
+        assertEquals(4L, job.delivered());
+        assertTrue(job.stock().isEmpty());
+        assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+    }
+
+    @Test
+    void finishedTableStepsReachTheNetworkInTheSameTick() {
+        Item cobble = item("deliver_table_cobble");
+        Item sand = item("deliver_table_sand");
+        Item glass = item("deliver_table_glass");
+        TaughtRecipe sandRecipe = recipe("deliver_table_sand", "test:deliver_table_machine", sand, cobble);
+        RecipeSource table = new RecipeSource() {
+
+            @Override
+            public List<CraftRecipe> recipesFor(ItemKey output) {
+                if (key(glass).equals(output)) {
+                    return Collections
+                        .singletonList(CraftRecipe.of(stack(glass, 1), Ingredient.of(stack(sand, 1))));
+                }
+                return Collections.emptyList();
+            }
+        };
+        MachineRecipeSource source = new MachineRecipeSource(table, Collections.singletonList(sandRecipe));
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        stock.put(key(cobble), 4L);
+        CraftPlan plan = CraftPlanner.plan(stack(glass, 1), 4, stock, source, FluidStore.empty(), FluidOption.AUTO);
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        assertEquals(2, plan.getSteps().size());
+        OrderSafetyWorld world = new OrderSafetyWorld();
+        FakeNetwork network = world.network("deliver_table_net", 0, 64, 0);
+        network.rawStorage.put(cobble, 4);
+        FakeMachine machine = machine(world, network, "test:deliver_table_machine", 2, 64, 1, sandRecipe);
+        machine.tile.state.cookTicks = 2;
+        calculator(world, network, 2, 64, 0, machine);
+        FakeHost host = network.host();
+        ProcessingOrderJob job = ProcessingOrderJob.create(64L, 0, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        long before = world.totalItemsWithJobs(Collections.singletonList(job));
+        for (int expected = 1; expected <= 4; expected++) {
+            int left = 200;
+            while (network.rawStorage.count(key(glass)) < expected && left-- > 0) {
+                tick(world, host, job);
+                assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+            }
+            assertEquals(expected, network.rawStorage.count(key(glass)), "table step delivers glass " + expected);
+            assertEquals(0L, job.stock().count(key(glass)), "no glass waits in the job stock");
+            if (expected < 4) {
+                assertFalse(job.isFinished());
+            }
+        }
+        runUntilFinished(world, host, job, 50);
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(4L, job.delivered());
+        assertEquals(4L, network.rawStorage.count(key(glass)));
+        assertTrue(job.stock().isEmpty());
+        assertEquals(before, world.totalItems());
+    }
+
+    @Test
+    void targetUsedAsIngredientIsKeptBackOnlyAsLongAsTheOrderNeedsIt() {
+        Item ingot = item("deliver_seed_ingot");
+        Item mid = item("deliver_seed_mid");
+        Item target = item("deliver_seed_target");
+        TaughtRecipe self = new TaughtRecipe(
+            "deliver_seed_self",
+            "test:deliver_seed",
+            key(target),
+            2,
+            Arrays.asList(
+                RecipeIngredient.of(stack(target, 1), 1),
+                RecipeIngredient.of(stack(mid, 1), 1)));
+        RecipeSource table = new RecipeSource() {
+
+            @Override
+            public List<CraftRecipe> recipesFor(ItemKey output) {
+                if (key(mid).equals(output)) {
+                    return Collections
+                        .singletonList(CraftRecipe.of(stack(mid, 1), Ingredient.of(stack(ingot, 1))));
+                }
+                return Collections.emptyList();
+            }
+        };
+        MachineRecipeSource source = new MachineRecipeSource(table, Collections.singletonList(self));
+        Map<ItemKey, Long> live = new LinkedHashMap<ItemKey, Long>();
+        live.put(key(ingot), 4L);
+        live.put(key(target), 1L);
+        Map<ItemKey, Long> seeds = new LinkedHashMap<ItemKey, Long>();
+        seeds.put(key(target), 1L);
+        CraftPlan plan = OrderPlanning.planCraft(
+            stack(target, 1),
+            4,
+            live,
+            source,
+            FluidStore.empty(),
+            FluidOption.AUTO,
+            seeds,
+            Collections.<ItemKey>emptySet());
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        assertEquals(2, plan.getSteps().size(), "table step for the mid item and self-consuming target step");
+
+        OrderSafetyWorld world = new OrderSafetyWorld();
+        FakeNetwork network = world.network("deliver_seed_net", 0, 64, 0);
+        network.rawStorage.put(ingot, 4);
+        network.rawStorage.put(target, 1);
+        FakeMachine machine = machine(world, network, "test:deliver_seed", 2, 64, 1, self);
+        machine.tile.state.cookTicks = 2;
+        calculator(world, network, 2, 64, 0, machine);
+        FakeHost host = network.host();
+        ProcessingOrderJob job = ProcessingOrderJob.create(65L, 0, 64, 0, "player", plan);
+        assertNotNull(job);
+        assertTrue(job.begin(host));
+        long before = world.totalItemsWithJobs(Collections.singletonList(job));
+        boolean lastStepStarted = false;
+        Set<Long> storageCounts = new LinkedHashSet<Long>();
+        int ticks = 0;
+        while (!job.isFinished() && ticks++ < 500) {
+            tick(world, host, job);
+            assertEquals(before, world.totalItemsWithJobs(Collections.singletonList(job)));
+            if (job.stepIndex() >= 1) {
+                lastStepStarted = true;
+            }
+            if (lastStepStarted && job.state() == ProcessingOrderJob.State.RUNNING) {
+                assertTrue(
+                    job.stock().count(key(target)) <= 1L,
+                    "only the seed waits in the order, not finished pieces");
+                storageCounts.add(Long.valueOf(network.rawStorage.count(key(target))));
+            }
+        }
+        assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+        assertEquals(4L, job.delivered());
+        assertEquals(5L, network.rawStorage.count(key(target)), "one seed came back and four were made");
+        assertTrue(job.stock().isEmpty());
+        assertEquals(before, world.totalItems());
+        assertTrue(lastStepStarted);
+        assertTrue(storageCounts.contains(Long.valueOf(1L)), "the first net piece reached storage while running: " + storageCounts);
+        assertTrue(storageCounts.contains(Long.valueOf(2L)), "the second net piece reached storage while running: " + storageCounts);
+        assertTrue(storageCounts.contains(Long.valueOf(3L)), "the third net piece reached storage while running: " + storageCounts);
     }
 }

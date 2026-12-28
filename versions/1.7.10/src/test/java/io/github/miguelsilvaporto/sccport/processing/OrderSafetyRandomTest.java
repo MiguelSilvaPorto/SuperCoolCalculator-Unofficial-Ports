@@ -95,6 +95,7 @@ class OrderSafetyRandomTest {
         int done = 0;
         int cancelled = 0;
         int failed = 0;
+        int deliveredWhileRunning = 0;
         List<String> broken = new ArrayList<String>();
         for (int seed = FIRST_SEED; seed < FIRST_SEED + SEEDS; seed++) {
             Run run = new Run(seed);
@@ -117,6 +118,7 @@ class OrderSafetyRandomTest {
                 done += order.job.state() == ProcessingOrderJob.State.DONE ? 1 : 0;
                 cancelled += order.job.state() == ProcessingOrderJob.State.CANCELLED ? 1 : 0;
                 failed += order.job.state() == ProcessingOrderJob.State.FAILED ? 1 : 0;
+                deliveredWhileRunning += order.sawDeliveryWhileRunning ? 1 : 0;
             }
         }
         System.out.println(
@@ -128,11 +130,16 @@ class OrderSafetyRandomTest {
                 + " cancelled="
                 + cancelled
                 + " failed="
-                + failed);
+                + failed
+                + " early="
+                + deliveredWhileRunning);
         assertTrue(
             broken.isEmpty(),
             broken.size() + " of " + SEEDS + " seeds: " + broken.subList(0, Math.min(6, broken.size())));
         assertTrue(done > SEEDS / 2 && cancelled > SEEDS / 20, "the test must not be about nothing");
+        assertTrue(
+            deliveredWhileRunning > SEEDS / 4,
+            "finished pieces reached the storage while their order was still running: " + deliveredWhileRunning);
     }
 
     private static final class Order {
@@ -142,6 +149,8 @@ class OrderSafetyRandomTest {
         final int amount;
         ProcessingOrderJob job;
         boolean cancelled;
+        long lastDelivered;
+        boolean sawDeliveryWhileRunning;
 
         Order(FakeNetwork network, Item target, int amount) {
             this.network = network;
@@ -412,6 +421,27 @@ class OrderSafetyRandomTest {
             for (Order order : orders) {
                 if (!order.job.isFinished()) {
                     order.job.tick(order.network.host());
+                    assertTrue(
+                        order.job.delivered() >= order.lastDelivered,
+                        "delivered progress never goes back for " + describe(order));
+                    assertTrue(
+                        order.job.delivered() <= order.job.amount(),
+                        "delivered progress never passes the amount for " + describe(order));
+                    order.lastDelivered = order.job.delivered();
+                    if (!order.job.isFinished() && order.job.state() == ProcessingOrderJob.State.RUNNING
+                        && order.job.delivered() > 0L && order.job.stock().count(order.job.target()) == 0L) {
+                        order.sawDeliveryWhileRunning = true;
+                    }
+                    if (!order.cancelled && !machineBroken
+                        && order.job.state() == ProcessingOrderJob.State.RUNNING
+                        && order.job.target() != null
+                        && world.chunkLoaded(order.network.anchorX, order.network.anchorZ)
+                        && !order.network.storageFull) {
+                        assertEquals(
+                            0L,
+                            order.job.stock().count(order.job.target()),
+                            "finished pieces reach storage in the tick they are made for " + describe(order));
+                    }
                 }
             }
             world.tickMachines();

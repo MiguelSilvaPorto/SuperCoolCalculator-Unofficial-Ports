@@ -514,6 +514,8 @@ public final class ProcessingOrderJob {
     private int ledgerMissingTicks;
     private long lastDelivered;
     private long lastTarget;
+    /** Target items already handed to storage by this order, across all runs and machines. */
+    private long targetDelivered;
     private transient String shareKey = "";
     private transient long etaTicks = -1L;
     private transient List<ProcessingOrderHost.MachineSlot> lastSlots = Collections.emptyList();
@@ -1189,6 +1191,7 @@ public final class ProcessingOrderJob {
             reportProgress(host, slots, now);
             return;
         }
+        deliverTarget(host);
         updateDelivered();
         if (allStepsComplete()) {
             message = "";
@@ -2309,18 +2312,15 @@ public final class ProcessingOrderJob {
         if (target == null) {
             return 0L;
         }
-        long have = stock.count(target);
+        long handed = saturatedAdd(targetDelivered, stock.count(target));
+        // Keep what the order still needs out of the progress count: seeds held in the stock while a
+        // self-consuming recipe waits for its next run, and target reserved for a later run or step.
+        long held = Math.min(Math.max(0L, targetKeep()), stock.count(target));
         if (selfConsumingTarget()) {
-            // Net gain only: seeds returned to stock are not delivered progress.
-            long seed = 0L;
-            for (Step step : steps) {
-                if (step.machine && step.selfConsuming() && target.equals(step.recipe.output())) {
-                    seed = Math.max(seed, step.seedPerRun());
-                }
-            }
-            have = Math.max(0L, have - seed);
+            held = Math.max(held, Math.min(stock.count(target), selfConsumingSeed()));
         }
-        return Math.min(amount, Math.max(0L, have));
+        long have = Math.max(0L, handed - held);
+        return Math.min(amount, have);
     }
 
     private boolean selfConsumingTarget() {
@@ -2330,6 +2330,130 @@ public final class ProcessingOrderJob {
             }
         }
         return false;
+    }
+
+    private long selfConsumingSeed() {
+        long seed = 0L;
+        for (int i = 0; i < steps.size(); i++) {
+            Step step = steps.get(i);
+            if (step.machine && step.selfConsuming() && stepRunsDone[i] < step.times && target != null
+                && target.equals(step.recipe.output())) {
+                seed = Math.max(seed, step.seedPerRun());
+            }
+        }
+        return seed;
+    }
+
+    /**
+     * Target items that must stay in the order stock: the seed of an unfinished self-consuming recipe whose product
+     * is the target, and the target that still-needed runs of any step will consume as an ingredient.
+     */
+    private long targetKeep() {
+        if (target == null) {
+            return 0L;
+        }
+        long keep = 0L;
+        for (int i = 0; i < steps.size(); i++) {
+            Step step = steps.get(i);
+            if (stepRunsDone[i] >= step.times) {
+                continue;
+            }
+            if (step.machine) {
+                if (step.recipe == null) {
+                    continue;
+                }
+                if (step.selfConsuming() && target.equals(step.recipe.output())) {
+                    if (!hasRunInFlight(i)) {
+                        keep = saturatedAdd(keep, step.seedPerRun());
+                    }
+                    continue;
+                }
+                long perRun = step.consumedPerRun(target);
+                if (perRun <= 0L) {
+                    continue;
+                }
+                long remaining = step.times - stepRunsDone[i];
+                long loadedNotDone = 0L;
+                for (MachineUse use : uses) {
+                    if (use.stepIndex != i || use.engine == null) {
+                        continue;
+                    }
+                    loadedNotDone += Math.max(0L, use.engine.runsSent() - use.engine.runsDone());
+                }
+                long needRuns = Math.max(0L, remaining - loadedNotDone);
+                keep = saturatedAdd(keep, saturatedMultiply(perRun, needRuns));
+                continue;
+            }
+            if (step.tableAtomic()) {
+                Long need = step.tableInputs.get(target);
+                if (need != null && need.longValue() > 0L) {
+                    keep = saturatedAdd(keep, need.longValue());
+                }
+            } else {
+                Map<ItemKey, Long> perRun = step.tablePerRunInputs();
+                Long need = perRun == null ? null : perRun.get(target);
+                if (need != null && need.longValue() > 0L) {
+                    long remaining = step.times - stepRunsDone[i];
+                    keep = saturatedAdd(keep, saturatedMultiply(need.longValue(), remaining));
+                }
+            }
+        }
+        return keep;
+    }
+
+    private boolean hasRunInFlight(int stepIndex) {
+        for (MachineUse use : uses) {
+            if (use.stepIndex == stepIndex && use.engine != null && use.engine.runsSent() > use.engine.runsDone()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static long saturatedAdd(long first, long second) {
+        if (second <= 0L) {
+            return first;
+        }
+        if (first > Long.MAX_VALUE - second) {
+            return Long.MAX_VALUE;
+        }
+        return first + second;
+    }
+
+    /**
+     * Hands finished target pieces from the order stock to the network storage as soon as a run of the final step
+     * delivers them. What the order still needs stays, and what does not fit stays and is tried again.
+     */
+    private void deliverTarget(ProcessingOrderHost host) {
+        if (target == null || stock.count(target) <= 0L) {
+            return;
+        }
+        long spare = stock.count(target) - targetKeep();
+        if (spare <= 0L) {
+            return;
+        }
+        ItemStore storage = host.storage();
+        if (storage == null) {
+            return;
+        }
+        long remaining = spare;
+        while (remaining > 0L) {
+            int chunk = (int) Math.min(Integer.MAX_VALUE, remaining);
+            ItemStack stack = target.toStack(chunk);
+            ItemStack left;
+            try {
+                left = storage.insert(stack, false);
+            } catch (Throwable ignored) {
+                left = stack;
+            }
+            long moved = chunk - (left == null ? 0L : Math.max(0L, left.stackSize));
+            if (moved <= 0L) {
+                break;
+            }
+            stock.take(target, moved);
+            targetDelivered = saturatedAdd(targetDelivered, moved);
+            remaining -= moved;
+        }
     }
 
     private void updateDelivered() {
@@ -2817,6 +2941,9 @@ public final class ProcessingOrderJob {
                         break;
                     }
                     stock.take(entry.getKey(), moved);
+                    if (target != null && target.equals(entry.getKey())) {
+                        targetDelivered = saturatedAdd(targetDelivered, moved);
+                    }
                     remaining -= moved;
                 }
             }
@@ -2968,6 +3095,7 @@ public final class ProcessingOrderJob {
         tag.setInteger("activeZ", firstZ);
         tag.setLong("lastDelivered", lastDelivered);
         tag.setLong("lastTarget", lastTarget);
+        tag.setLong("targetDelivered", targetDelivered);
         tag.setString("networkKey", effectiveNetworkKey());
         return tag;
     }
@@ -3001,6 +3129,7 @@ public final class ProcessingOrderJob {
             null);
         job.lastDelivered = tag.getLong("lastDelivered");
         job.lastTarget = tag.getLong("lastTarget");
+        job.targetDelivered = Math.max(0L, tag.getLong("targetDelivered"));
         job.touched.clear();
         NBTTagList touchedTag = tag.getTagList("touched", 8);
         for (int i = 0; i < touchedTag.tagCount(); i++) {
