@@ -385,6 +385,33 @@ class MultiblockEngineTest {
     }
 
     @Test
+    void compressedInputBusIsNotAUsableInputBus() {
+        Fixture f = new Fixture();
+        FakeMultiTile.FakeHatchInputBusCompressed compressed = new FakeMultiTile.FakeHatchInputBusCompressed(2);
+        f.input(compressed)
+            .output(new FakeBus(2));
+        Item ingot = item("compressed_ingot");
+        Item plate = item("compressed_plate");
+        TaughtRecipe recipe = itemRecipe("compressed", plate, 1, ingot, 1);
+        TestMultiTarget target = f.wrap("compressed-bus");
+        String refusal = target.refusal(recipe);
+        assertNotNull(refusal);
+        assertTrue(refusal.contains("no_input_bus_only_me"), refusal);
+        assertTrue(
+            target.structure()
+                .usableInputBusses()
+                .isEmpty());
+        ProcessingTestSupport.TestStore store = new ProcessingTestSupport.TestStore();
+        store.put(ingot, 1);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        engine.tick(Collections.singletonList(target));
+        assertEquals(ProcessingEngine.Status.FAILED_IMPOSSIBLE, engine.status(), engine.message());
+        assertEquals(1L, store.count(key(ingot)));
+        assertEquals(0, countNonZero(compressed));
+    }
+
+    @Test
     void toolInAnotherBusIsBorrowedWithoutADuplicateOrStall() {
         for (boolean copyInStorage : new boolean[] { false, true }) {
             Fixture f = new Fixture();

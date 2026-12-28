@@ -233,6 +233,14 @@ public class FakeMultiTile extends TileEntity {
         }
     }
 
+    /** MTEHatchInputBusCompressed: no usable normal slots while idle. */
+    public static final class FakeHatchInputBusCompressed extends FakeBus {
+
+        public FakeHatchInputBusCompressed(int normalSlots) {
+            super(normalSlots);
+        }
+    }
+
     public static final class FakeHatch extends InventoryBasic implements IFluidHandler {
 
         public final ArrayList<Object> watchers = new ArrayList<Object>();

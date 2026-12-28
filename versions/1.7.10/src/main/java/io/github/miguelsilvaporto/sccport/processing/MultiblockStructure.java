@@ -566,6 +566,7 @@ public final class MultiblockStructure {
         String name = className(meta);
         String compact = name.replace("_", "");
         if (compact.contains("inputbusme") || compact.contains("hatchinputbusme")
+            || compact.contains("inputbuscompressed")
             || compact.contains("inputhatchme")
             || compact.contains("hatchinputme")
             || compact.contains("outputbusme")
