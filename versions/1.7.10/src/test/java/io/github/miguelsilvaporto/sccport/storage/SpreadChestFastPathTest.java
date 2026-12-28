@@ -18,6 +18,8 @@ import io.github.miguelsilvaporto.sccport.storage.FakeBulkStorages.FakeSharedTil
 import io.github.miguelsilvaporto.sccport.storage.FakeSpecialInventories.MergeElsewhereInventory;
 import io.github.miguelsilvaporto.sccport.storage.FakeSpecialInventories.NoOpSlotInventory;
 import io.github.miguelsilvaporto.sccport.storage.FakeSpecialInventories.ThrowAfterWriteInventory;
+import io.github.miguelsilvaporto.sccport.tier.StorageTier;
+import io.github.miguelsilvaporto.sccport.vault.TileEntityItemVault;
 
 /** Edge cases of the indexed fast path: stale slots, foreign setters, shared chests and filters. */
 class SpreadChestFastPathTest {
@@ -133,6 +135,32 @@ class SpreadChestFastPathTest {
         assertEquals(4, inventory.getStackInSlot(0).stackSize);
         assertEquals(refreshesBefore, view.refreshCalls(), "the written slot is read back, not the network");
         assertEquals(Long.valueOf(4L), Long.valueOf(view.count(key)));
+    }
+
+    @Test
+    void insertIntoAStorageThatChangedToKeyedReconcilesTheSnapshot() {
+        Item item = TestItems.item(64);
+        ItemKey key = ItemKey.of(TestItems.stack(item, 1));
+        TileEntityChest oldChest = new TileEntityChest();
+        FakeStorageWorld world = new FakeStorageWorld();
+        world.cable(0, 0, 0);
+        world.putConnector(1, 0, 0, 5);
+        world.chest(2, 0, 0, 0, oldChest);
+        NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
+        assertTrue(view.list()
+            .isEmpty());
+
+        TileEntityItemVault vault = new TileEntityItemVault(StorageTier.SINGULARITY);
+        world.tile(2, 0, 0, vault);
+        long before = view.version();
+        ItemStack left = view.insert(TestItems.stack(item, 3), false);
+
+        assertNull(left);
+        assertEquals(3L, vault.countKey(key));
+        assertTrue(view.version() != before, "the snapshot was corrected after the insert");
+        assertEquals(Long.valueOf(3L), Long.valueOf(view.count(key)));
+        assertEquals(Long.valueOf(3L), view.list()
+            .get(key));
     }
 
     @Test

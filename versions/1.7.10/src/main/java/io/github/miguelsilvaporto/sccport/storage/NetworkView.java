@@ -566,51 +566,50 @@ public final class NetworkView implements ItemStore {
      */
     private void updateAfterInsert(Source source, ConnectorRef connector, List<StorageLogic.SlotChange> changes,
         ItemKey key) {
-        if (changes.isEmpty()) {
-            return;
-        }
         StorageAccess.Storage live = connector.storage();
         BulkStorage bulk = live == null ? null : live.bulk();
         boolean ok = bulk != null && identity(bulk) == source.targetIdentity && !keyed(bulk);
+        if (!ok) {
+            refreshBudgeted();
+            return;
+        }
+        if (changes.isEmpty()) {
+            source.reconcileWith(bulk);
+            return;
+        }
+        for (int i = 0; i < changes.size(); i++) {
+            StorageLogic.SlotChange change = changes.get(i);
+            int slot = change.slot;
+            if (!change.insert || slot < 0 || slot >= source.slotStates.length) {
+                ok = false;
+                break;
+            }
+            SlotState old = source.slotStates[slot];
+            SlotState expected;
+            if (old == null) {
+                expected = new SlotState(key, change.amount);
+            } else if (old.key.equals(key)) {
+                expected = new SlotState(key, old.count + change.amount);
+            } else {
+                ok = false;
+                break;
+            }
+            SlotState now = source.readSlot(bulk, slot);
+            if (!source.sameState(expected, now)) {
+                ok = false;
+                break;
+            }
+        }
         if (ok) {
             for (int i = 0; i < changes.size(); i++) {
                 StorageLogic.SlotChange change = changes.get(i);
                 int slot = change.slot;
-                if (!change.insert || slot < 0 || slot >= source.slotStates.length) {
-                    ok = false;
-                    break;
-                }
-                SlotState old = source.slotStates[slot];
-                SlotState expected;
-                if (old == null) {
-                    expected = new SlotState(key, change.amount);
-                } else if (old.key.equals(key)) {
-                    expected = new SlotState(key, old.count + change.amount);
-                } else {
-                    ok = false;
-                    break;
-                }
                 SlotState now = source.readSlot(bulk, slot);
-                if (!source.sameState(expected, now)) {
-                    ok = false;
-                    break;
-                }
+                source.updateSlot(slot, now);
             }
-            if (ok) {
-                for (int i = 0; i < changes.size(); i++) {
-                    StorageLogic.SlotChange change = changes.get(i);
-                    int slot = change.slot;
-                    SlotState now = source.readSlot(bulk, slot);
-                    source.updateSlot(slot, now);
-                }
-                return;
-            }
+            return;
         }
-        if (bulk != null && identity(bulk) == source.targetIdentity && !keyed(bulk)) {
-            source.reconcileWith(bulk);
-        } else {
-            refreshBudgeted();
-        }
+        source.reconcileWith(bulk);
     }
 
     /**
