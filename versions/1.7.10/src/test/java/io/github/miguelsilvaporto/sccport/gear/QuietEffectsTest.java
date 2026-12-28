@@ -74,7 +74,7 @@ class QuietEffectsTest {
             String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
             assertFalse(
                 text.replaceAll("\\s+", " ")
-                    .matches(".*new PotionEffect\\([^;]*, true\\)\\).*"),
+                    .matches(".*PotionEffect\\([^;]*, true\\).*"),
                 file.getName());
         }
     }
