@@ -56,6 +56,7 @@ public final class RecipeGraph {
     private final Set<ItemKey> wearsInDamage = new HashSet<ItemKey>();
     private int nodeCount;
     private final int[] wildcardOf;
+    private final boolean[] primaryFluid;
     private final int recipeCount;
     private final int[] recipeMachine;
     private final long[] recipeEu;
@@ -64,6 +65,8 @@ public final class RecipeGraph {
     private final int[] slotsPerRecipe;
     private final int[] outputStart;
     private final int[] outputNodes;
+    /** Amount of the output node per run: item pieces or fluid mB. */
+    private final int[] outputAmounts;
     private final int[] slotRecipe;
     private final int[] edgeStart;
     private final int[] edgeSlots;
@@ -97,6 +100,8 @@ public final class RecipeGraph {
         Ints slotCounts = new Ints();
         Ints outStart = new Ints();
         Ints outNodes = new Ints();
+        Ints outAmounts = new Ints();
+        Ints primaryFluidNodes = new Ints();
         Ints slots = new Ints();
         Ints edgeNode = new Ints();
         Ints edgeSlot = new Ints();
@@ -115,19 +120,43 @@ public final class RecipeGraph {
                 continue;
             }
             ItemKey output = recipe.getOutputKey();
-            if (output == null || recipe.getOutputCount() <= 0) {
+            boolean fluidOnly = output == null;
+            if (!fluidOnly && recipe.getOutputCount() <= 0) {
                 continue;
             }
+            FluidKey primaryFluid = null;
+            long primaryFluidNet = 0L;
+            if (fluidOnly) {
+                for (Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
+                    .entrySet()) {
+                    if (entry.getKey() == null || entry.getValue() == null) {
+                        continue;
+                    }
+                    long out = entry.getValue()
+                        .longValue();
+                    Long in = recipe.getFluidInputs()
+                        .get(entry.getKey());
+                    long net = out - Math.min(out, in == null ? 0L : in.longValue());
+                    if (net > 0L) {
+                        primaryFluid = entry.getKey();
+                        primaryFluidNet = net;
+                        break;
+                    }
+                }
+                if (primaryFluid == null) {
+                    continue;
+                }
+            }
             boolean isMachine = recipe.isMachineRecipe();
-            long self = isMachine ? recipe.selfConsumedPerRun() : 0L;
-            if (self > 0L && recipe.getOutputCount() <= self) {
+            long self = isMachine && !fluidOnly ? recipe.selfConsumedPerRun() : 0L;
+            if (!fluidOnly && self > 0L && recipe.getOutputCount() <= self) {
                 continue;
             }
             int index = machine.size;
             int firstSlot = slots.size;
             int seedSlotIndex = -1;
             for (Ingredient ingredient : recipe.getIngredients()) {
-                if (self > 0L && accepts(ingredient, output)) {
+                if (!fluidOnly && self > 0L && accepts(ingredient, output)) {
                     if (seedSlotIndex < 0) {
                         seedSlotIndex = addSlot(slots, index);
                         edge(edgeNode, edgeSlot, edgeAmount, node(output), seedSlotIndex, 1);
@@ -169,7 +198,8 @@ public final class RecipeGraph {
                             .longValue()));
             }
             outputs.add(recipe.getOutput());
-            outCounts.add((int) (recipe.getOutputCount() - self));
+            long gain = fluidOnly ? primaryFluidNet : (long) recipe.getOutputCount() - self;
+            outCounts.add((int) Math.min(Integer.MAX_VALUE, Math.max(0L, gain)));
             machine.add(isMachine ? machineId(recipe.getMachineType()) : -1);
             eu.add(Long.valueOf(recipe.getEuPerTick()));
             slotCounts.add(slots.size - firstSlot);
@@ -178,27 +208,62 @@ public final class RecipeGraph {
             seedKeys.add(seedSlotIndex < 0 ? null : output);
             seedCounts.add(Long.valueOf(self));
             outStart.add(outNodes.size);
-            outNodes.add(node(output));
+            if (fluidOnly) {
+                int primaryNode = node(primaryFluid);
+                outNodes.add(primaryNode);
+                primaryFluidNodes.add(primaryNode);
+                outAmounts.add((int) Math.min(Integer.MAX_VALUE, primaryFluidNet));
+            } else {
+                outNodes.add(node(output));
+                outAmounts.add((int) Math.min(Integer.MAX_VALUE, Math.max(1L, gain)));
+            }
             for (CraftRecipe.ItemOutput extra : recipe.getChanceOutputs()) {
                 if (extra.getChance() >= 10000 && extra.getItem() != null) {
                     outNodes.add(node(extra.getItem()));
+                    outAmounts.add(1);
                 }
             }
             for (ItemStack leftover : recipe.getLeftovers()) {
                 outNodes.add(node(ItemKey.of(leftover)));
+                outAmounts.add(1);
             }
-            for (FluidKey fluid : recipe.getFluidOutputs()
-                .keySet()) {
-                outNodes.add(node(fluid));
+            for (Map.Entry<FluidKey, Long> fluid : recipe.getFluidOutputs()
+                .entrySet()) {
+                if (fluid.getKey() == null || fluid.getValue() == null) {
+                    continue;
+                }
+                if (fluidOnly && fluid.getKey()
+                    .equals(primaryFluid)) {
+                    continue;
+                }
+                long out = fluid.getValue()
+                    .longValue();
+                Long in = recipe.getFluidInputs()
+                    .get(fluid.getKey());
+                long net = out - Math.min(out, in == null ? 0L : in.longValue());
+                if (net > 0L) {
+                    int fluidNode = node(fluid.getKey());
+                    outNodes.add(fluidNode);
+                    if (recipe.getFluidInputs()
+                        .isEmpty()) {
+                        primaryFluidNodes.add(fluidNode);
+                    }
+                    outAmounts.add((int) Math.min(Integer.MAX_VALUE, net));
+                }
             }
         }
         outStart.add(outNodes.size);
+        this.primaryFluid = new boolean[nodeCount];
+        for (int i = 0; i < primaryFluidNodes.size; i++) {
+            this.primaryFluid[primaryFluidNodes.values[i]] = true;
+        }
         this.recipeCount = machine.size;
         this.recipeMachine = machine.toArray();
         this.gain = outCounts.toArray();
         this.slotsPerRecipe = slotCounts.toArray();
         this.outputStart = outStart.toArray();
         this.outputNodes = outNodes.toArray();
+        this.outputAmounts = outAmounts.toArray();
         this.slotRecipe = slots.toArray();
         this.circuitSlot = circuits.toArray();
         this.seedSlot = seeds.toArray();
@@ -210,6 +275,10 @@ public final class RecipeGraph {
         ToolWear wear = new ToolWear();
         for (int r = 0; r < recipeCount; r++) {
             ItemStack output = outputs.get(r);
+            if (output == null) {
+                useOutput[r] = -1;
+                continue;
+            }
             Map<Integer, Integer> uses = useNodes.get(output.getItem());
             Integer node = uses == null ? null : uses.get(Integer.valueOf(output.getItemDamage()));
             Integer any = uses == null ? null : uses.get(Integer.valueOf(OreDictionary.WILDCARD_VALUE));
@@ -279,6 +348,11 @@ public final class RecipeGraph {
 
     public int recipeCount() {
         return recipeCount;
+    }
+
+    /** True when any recipe in this graph mentions or produces a fluid. */
+    public boolean hasFluidNodes() {
+        return !fluidNodes.isEmpty();
     }
 
     /** Results of the planner that depend on nothing but these recipes. */
@@ -663,7 +737,8 @@ public final class RecipeGraph {
 
     private void offerOutputs(Heap heap, float[] cost, int recipe, double weight, boolean extras) {
         int first = outputStart[recipe];
-        float piece = (float) (Math.max(0.0D, weight) / gain[recipe]);
+        double primary = Math.max(1.0D, (double) gain[recipe]);
+        float piece = (float) (Math.max(0.0D, weight) / primary);
         offer(heap, cost, outputNodes[first], piece);
         if (useOutput[recipe] >= 0) {
             // A tool that is missing is missing as a whole.
@@ -672,7 +747,8 @@ public final class RecipeGraph {
         if (extras) {
             // Nobody runs a recipe for what comes out beside its result, but later steps can use it.
             for (int i = first + 1; i < outputStart[recipe + 1]; i++) {
-                offer(heap, cost, outputNodes[i], (float) Math.max(0.0D, weight));
+                double amount = i < outputAmounts.length ? Math.max(1.0D, (double) outputAmounts[i]) : 1.0D;
+                offer(heap, cost, outputNodes[i], (float) (Math.max(0.0D, weight) / amount));
             }
         }
     }
@@ -752,7 +828,12 @@ public final class RecipeGraph {
         @Override
         public boolean containsFluid(FluidKey fluid) {
             Integer node = fluid == null ? null : fluidNodes.get(fluid);
-            return node != null && costs[node.intValue()] < Float.POSITIVE_INFINITY;
+            if (node == null) {
+                return false;
+            }
+            int id = node.intValue();
+            boolean source = primaryFluid[id] || question.start != null && question.start[id] > 0.0F;
+            return source && costs[id] < Float.POSITIVE_INFINITY;
         }
 
         private boolean has(int node) {

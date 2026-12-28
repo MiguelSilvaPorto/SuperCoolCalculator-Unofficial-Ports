@@ -116,11 +116,8 @@ public final class TaughtRecipe {
             .isEmpty()) {
             id = "recipe";
         }
-        if (output == null || output.getItem() == null) {
+        if (output != null && output.getItem() == null) {
             throw new IllegalArgumentException("recipe output");
-        }
-        if (outputCount <= 0) {
-            throw new IllegalArgumentException("recipe output count");
         }
         List<RecipeIngredient> copy = new ArrayList<RecipeIngredient>();
         if (ingredients != null) {
@@ -151,6 +148,23 @@ public final class TaughtRecipe {
                 }
                 fluidOutputCopy.add(fluid);
             }
+        }
+        if (output == null) {
+            if (outputCount != 0) {
+                throw new IllegalArgumentException("recipe output count");
+            }
+            boolean anyGuaranteed = false;
+            for (RecipeFluid fluid : fluidOutputCopy) {
+                if (fluid.chance() >= RecipeFluid.FULL_CHANCE) {
+                    anyGuaranteed = true;
+                    break;
+                }
+            }
+            if (!anyGuaranteed) {
+                throw new IllegalArgumentException("recipe output");
+            }
+        } else if (outputCount <= 0) {
+            throw new IllegalArgumentException("recipe output count");
         }
         List<RecipeByproduct> byproductCopy = new ArrayList<RecipeByproduct>();
         if (byproducts != null) {
@@ -312,7 +326,7 @@ public final class TaughtRecipe {
 
     /** True when the output item is also one of the consumed ingredients. */
     public boolean selfConsuming() {
-        return consumedPerRun(output) > 0L;
+        return output != null && consumedPerRun(output) > 0L;
     }
 
     /**
@@ -321,12 +335,51 @@ public final class TaughtRecipe {
      * gain 0 or less is never usable.
      */
     public long netGainPerRun() {
+        if (output == null) {
+            return 0L;
+        }
         long self = consumedPerRun(output);
         return (long) outputCount - self;
     }
 
     public boolean usable() {
+        if (output == null) {
+            return mainFluidAmount() > 0L;
+        }
         return !selfConsuming() || netGainPerRun() > 0L;
+    }
+
+    /** True for a recipe whose result is fluid only, with no main item output. */
+    public boolean fluidOnly() {
+        return output == null;
+    }
+
+    /** First guaranteed fluid output, used as the main result of a fluid-only recipe. */
+    public io.github.miguelsilvaporto.sccport.craft.FluidKey mainFluid() {
+        if (output != null) {
+            return null;
+        }
+        for (RecipeFluid fluid : fluidOutputs) {
+            if (fluid.chance() >= RecipeFluid.FULL_CHANCE) {
+                return fluid.fluid();
+            }
+        }
+        return null;
+    }
+
+    /** Amount of the main fluid result per run in mB. */
+    public long mainFluidAmount() {
+        io.github.miguelsilvaporto.sccport.craft.FluidKey main = mainFluid();
+        if (main == null) {
+            return 0L;
+        }
+        long amount = 0L;
+        for (RecipeFluid fluid : fluidOutputs) {
+            if (fluid.chance() >= RecipeFluid.FULL_CHANCE && main.equals(fluid.fluid())) {
+                amount += fluid.amount();
+            }
+        }
+        return amount;
     }
 
     /** Runs needed for {@code needed} new items: ceil(needed / net gain), never 1 per output count. */
@@ -337,7 +390,11 @@ public final class TaughtRecipe {
         if (!usable()) {
             return -1L;
         }
-        long gain = selfConsuming() ? netGainPerRun() : outputCount;
+        long gain = output == null ? mainFluidAmount()
+            : selfConsuming() ? netGainPerRun() : outputCount;
+        if (gain <= 0L) {
+            return -1L;
+        }
         return (needed + gain - 1L) / gain;
     }
 
@@ -356,9 +413,7 @@ public final class TaughtRecipe {
             + (circuit == null ? "" : ", circuit=" + circuit)
             + (specialItem == null ? "" : ", special=" + specialItem)
             + " -> "
-            + outputCount
-            + "x "
-            + output
+            + (output == null ? mainFluidAmount() + "mB " + mainFluid() : outputCount + "x " + output)
             + "}";
     }
 }

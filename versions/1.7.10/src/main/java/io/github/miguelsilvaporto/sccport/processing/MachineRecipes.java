@@ -78,8 +78,12 @@ public final class MachineRecipes {
         }
         String machineType = recipe.machineType() == null || recipe.machineType()
             .isEmpty() ? TaughtRecipe.ANY_MACHINE : recipe.machineType();
-        ItemStack output = recipe.output()
-            .toStack(Math.max(1, recipe.outputCount()));
+        ItemStack output = recipe.output() == null ? null
+            : recipe.output()
+                .toStack(Math.max(1, recipe.outputCount()));
+        if (output == null && fluidOutputs.isEmpty()) {
+            return null;
+        }
         return CraftRecipe.machine(
             output,
             machineType,
@@ -163,27 +167,36 @@ public final class MachineRecipes {
             return null;
         }
         List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
+        FluidKey primaryFluid = recipe.getOutput() == null ? recipe.getFluidOutputKey() : null;
         if (!recipe.getChanceFluidOutputs()
             .isEmpty()) {
+            if (primaryFluid != null) {
+                addFluidChunks(fluidOutputs, primaryFluid,
+                    recipe.getFluidOutputAmount(primaryFluid), RecipeFluid.FULL_CHANCE);
+            }
             for (CraftRecipe.FluidOutput fluidOutput : recipe.getChanceFluidOutputs()) {
-                long amount = fluidOutput.getAmount();
-                while (amount > 0L) {
-                    int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
-                    fluidOutputs.add(new RecipeFluid(fluidOutput.getFluid(), chunk, fluidOutput.getChance()));
-                    amount -= chunk;
+                if (primaryFluid != null && primaryFluid.equals(fluidOutput.getFluid())) {
+                    continue;
                 }
+                addFluidChunks(fluidOutputs, fluidOutput.getFluid(), fluidOutput.getAmount(), fluidOutput.getChance());
             }
         } else {
+            if (primaryFluid != null) {
+                addFluidChunks(
+                    fluidOutputs,
+                    primaryFluid,
+                    recipe.getFluidOutputAmount(primaryFluid),
+                    RecipeFluid.FULL_CHANCE);
+            }
             for (java.util.Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
                 .entrySet()) {
+                if (primaryFluid != null && primaryFluid.equals(entry.getKey())) {
+                    continue;
+                }
                 long amount = entry.getValue() == null ? 0L
                     : entry.getValue()
                         .longValue();
-                while (amount > 0L) {
-                    int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
-                    fluidOutputs.add(new RecipeFluid(entry.getKey(), chunk));
-                    amount -= chunk;
-                }
+                addFluidChunks(fluidOutputs, entry.getKey(), amount, RecipeFluid.FULL_CHANCE);
             }
         }
         Map<ItemKey, Long> byproductCounts = new LinkedHashMap<ItemKey, Long>();
@@ -215,15 +228,16 @@ public final class MachineRecipes {
         }
         ItemStack output = recipe.getOutput();
         ItemKey outputKey = ItemKey.of(output);
-        if (outputKey == null) {
+        if (outputKey == null && primaryFluid == null) {
             return null;
         }
-        String id = "machine:" + recipe.getMachineType() + ":" + outputKey;
+        String id = outputKey != null ? "machine:" + recipe.getMachineType() + ":" + outputKey
+            : "machine:" + recipe.getMachineType() + ":fluid:" + primaryFluid.getName();
         return new TaughtRecipe(
             id,
             recipe.getMachineType(),
             outputKey,
-            output.stackSize,
+            outputKey == null ? 0 : output.stackSize,
             list,
             fluids,
             byproducts.isEmpty() ? null : byproducts,
@@ -233,6 +247,17 @@ public final class MachineRecipes {
             special,
             recipe.getGtEut(),
             recipe.getGtDuration());
+    }
+
+    private static void addFluidChunks(List<RecipeFluid> target, FluidKey key, long amount, int chance) {
+        if (key == null) {
+            return;
+        }
+        while (amount > 0L) {
+            int chunk = (int) Math.min(RecipeFluid.MAX_AMOUNT, amount);
+            target.add(new RecipeFluid(key, chunk, chance));
+            amount -= chunk;
+        }
     }
 
     /** Converts an optional ItemStack into an ItemKey. */

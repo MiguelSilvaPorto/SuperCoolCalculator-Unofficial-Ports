@@ -564,22 +564,17 @@ public final class RealReferenceSolver {
         if (Double.isFinite(stockBest)) {
             return stockBest < limit ? stockBest : INF;
         }
-        double perUseLimit = limit / (double) Math.max(1L, uses);
-        double perUse = perUseLimit;
+        double best = limit;
         for (ItemStack accepted : tool.accepted()) {
             if (accepted == null || accepted.getItem() == null || !templateReachable(accepted)) {
                 continue;
             }
-            double cost = toolPerUseCost(accepted, depth + 1, perUse);
-            if (cost < perUse) {
-                perUse = cost;
+            double cost = madeToolCost(accepted, uses, depth + 1, best);
+            if (cost < best) {
+                best = cost;
             }
         }
-        if (!Double.isFinite(perUse) || perUse >= perUseLimit) {
-            return INF;
-        }
-        double total = perUse * (double) uses;
-        return total < limit ? total : INF;
+        return best < limit ? best : INF;
     }
 
     private boolean toolAvailable(Ingredient tool) {
@@ -608,7 +603,7 @@ public final class RealReferenceSolver {
         return false;
     }
 
-    private double toolPerUseCost(ItemStack template, int depth, double limit) {
+    private double madeToolCost(ItemStack template, long uses, int depth, double limit) {
         if (depth > MAX_DEPTH) {
             aborts++;
             return INF;
@@ -616,7 +611,7 @@ public final class RealReferenceSolver {
         if (limit <= 0.0D) {
             return INF;
         }
-        String cacheKey = toolTemplateKey(template);
+        String cacheKey = toolTemplateKey(template) + "#" + uses;
         Double cached = toolPerUseCache.get(cacheKey);
         if (cached != null) {
             double value = cached.doubleValue();
@@ -634,7 +629,7 @@ public final class RealReferenceSolver {
             double best = limit;
             List<CraftRecipe> candidates = new ArrayList<CraftRecipe>();
             for (CraftRecipe recipe : real.recipesMatchingOutput(template)) {
-                if (recipe == null || recipe.getOutputCount() <= 0) {
+                if (recipe == null || recipe.getOutputCount() <= 0 || recipe.getOutput() == null) {
                     continue;
                 }
                 if (recipe.isMachineRecipe() && !environment.canRunMachine(recipe.getMachineType())) {
@@ -665,25 +660,27 @@ public final class RealReferenceSolver {
                 if (kind == null) {
                     continue;
                 }
+                long toolsNeeded;
                 if (kind.getMode() == ToolKind.WearMode.REUSABLE) {
-                    return 0.0D;
+                    toolsNeeded = 1L;
+                } else {
+                    long remaining = remainingUses(output, kind);
+                    if (remaining == ToolWear.UNLIMITED) {
+                        return 0.0D;
+                    }
+                    if (remaining <= 0L || remaining == ToolWear.UNKNOWN) {
+                        aborts++;
+                        toolsNeeded = Math.max(1L, uses);
+                    } else {
+                        toolsNeeded = (uses + remaining - 1L) / remaining;
+                    }
                 }
-                long remaining = remainingUses(output, kind);
-                if (remaining == ToolWear.UNLIMITED) {
-                    return 0.0D;
-                }
-                if (remaining == ToolWear.UNKNOWN) {
-                    aborts++;
-                }
-                double factor = remaining > 0L && remaining != ToolWear.UNKNOWN ? (double) remaining : 1.0D;
-                double craftLimit = Double.isInfinite(best) ? INF : best * factor;
-                double craftCost = recipeOutputCost(recipe, 1L, depth + 1, craftLimit);
-                if (!Double.isFinite(craftCost)) {
+                double total = recipeOutputCost(recipe, toolsNeeded, depth + 1, best);
+                if (!Double.isFinite(total)) {
                     continue;
                 }
-                double perUse = craftCost / factor;
-                if (perUse < best) {
-                    best = perUse;
+                if (total < best) {
+                    best = total;
                 }
             }
             if (best < limit) {

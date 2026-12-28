@@ -265,8 +265,8 @@ public final class CraftRecipe {
         String machineType, List<Ingredient> tools, Map<FluidKey, Long> fluidInputs, Map<FluidKey, Long> fluidOutputs,
         String explicitId, ItemStack circuit, ItemStack specialItem, boolean circuitFree, int gtEut, int gtDuration,
         List<ItemOutput> extraOutputs, List<FluidOutput> fluidOutputChances) {
-        if (!ToolLogic.isValid(output)) {
-            throw new IllegalArgumentException("recipe output must be a non-empty item stack");
+        if (!ToolLogic.isValid(output) && !hasPositiveFluidOutput(fluidOutputs)) {
+            throw new IllegalArgumentException("recipe output must be a non-empty item stack or fluid");
         }
         Map<FluidKey, Long> fluidCopy = new LinkedHashMap<FluidKey, Long>();
         if (fluidInputs != null) {
@@ -304,7 +304,7 @@ public final class CraftRecipe {
                 toolCopies.add(tool);
             }
         }
-        this.output = output.copy();
+        this.output = output == null ? null : output.copy();
         this.ingredients = Collections.unmodifiableList(ingredientCopies);
         this.tools = Collections.unmodifiableList(toolCopies);
         this.fluidInputs = Collections.unmodifiableMap(fluidCopy);
@@ -655,17 +655,60 @@ public final class CraftRecipe {
         return result;
     }
 
-    /** Returns a fresh copy of the output stack, including its count. */
+    private static boolean hasPositiveFluidOutput(Map<FluidKey, Long> fluidOutputs) {
+        if (fluidOutputs == null || fluidOutputs.isEmpty()) {
+            return false;
+        }
+        for (Map.Entry<FluidKey, Long> entry : fluidOutputs.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True when the recipe gives an item; false for a recipe that only gives fluid. */
+    public boolean hasItemOutput() {
+        return output != null;
+    }
+
+    /** True when the recipe has no item output and is planned for its fluid output. */
+    public boolean isFluidRecipe() {
+        return output == null;
+    }
+
+    /** Returns a fresh copy of the output stack, including its count, or null for a fluid recipe. */
     public ItemStack getOutput() {
-        return output.copy();
+        return output == null ? null : output.copy();
     }
 
     public ItemKey getOutputKey() {
-        return ItemKey.of(output);
+        return output == null ? null : ItemKey.of(output);
     }
 
     public int getOutputCount() {
-        return output.stackSize;
+        return output == null ? 0 : output.stackSize;
+    }
+
+    /** First guaranteed fluid output, the main result of a fluid recipe, or null. */
+    public FluidKey getFluidOutputKey() {
+        return fluidOutputs.isEmpty() ? null : fluidOutputs.keySet()
+            .iterator()
+            .next();
+    }
+
+    /** Guaranteed amount of one fluid output per run (0 when the recipe gives none). */
+    public long getFluidOutputAmount(FluidKey fluid) {
+        Long amount = fluid == null ? null : fluidOutputs.get(fluid);
+        return amount == null ? 0L : amount.longValue();
+    }
+
+    /** Guaranteed amount of the main fluid output per run (0 for an item recipe). */
+    public long getFluidOutputCount() {
+        FluidKey fluid = getFluidOutputKey();
+        return fluid == null ? 0L : getFluidOutputAmount(fluid);
     }
 
     public List<Ingredient> getIngredients() {
@@ -766,7 +809,7 @@ public final class CraftRecipe {
 
     /** New items per run after feeding own output back in; normal recipes gain the full output. */
     public long netGainPerRun() {
-        return (long) output.stackSize - selfConsumedPerRun();
+        return output == null ? 0L : (long) output.stackSize - selfConsumedPerRun();
     }
 
     /** Returns copies of the static non-tool leftovers, such as empty buckets, one per craft. */

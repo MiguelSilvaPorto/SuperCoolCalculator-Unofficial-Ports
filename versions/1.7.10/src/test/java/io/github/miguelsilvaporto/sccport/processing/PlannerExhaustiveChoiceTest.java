@@ -494,37 +494,6 @@ class PlannerExhaustiveChoiceTest {
             }
         }
         Map<ItemKey, Long> taken = new LinkedHashMap<ItemKey, Long>(plan.getItemsTaken());
-        // Tool acquisition steps are charged by wear, not by their whole craft.
-        for (CraftStep step : plan.getSteps()) {
-            ItemKey out = step.getRecipe()
-                .getOutputKey();
-            boolean toolCraft = out != null && toolKeys.contains(out);
-            if (!toolCraft) {
-                ItemStack outStack = step.getRecipe()
-                    .getOutput();
-                Item outItem = outStack.getItem();
-                if (outItem != null && outItem.hasContainerItem(outStack)) {
-                    ItemStack result = outItem.getContainerItem(outStack.copy());
-                    toolCraft = result == null || result.getItem() == outItem;
-                }
-            }
-            if (toolCraft) {
-                for (Map.Entry<ItemKey, Long> used : step.getItemsUsed()
-                    .entrySet()) {
-                    long left = taken.containsKey(used.getKey()) ? taken.get(used.getKey())
-                        .longValue() : 0L;
-                    long delta = Math.min(
-                        left,
-                        used.getValue()
-                            .longValue());
-                    if (left - delta > 0L) {
-                        taken.put(used.getKey(), Long.valueOf(left - delta));
-                    } else {
-                        taken.remove(used.getKey());
-                    }
-                }
-            }
-        }
         double material = 0.0D;
         for (Map.Entry<ItemKey, Long> entry : taken.entrySet()) {
             if (toolKeys.contains(entry.getKey()) || isWearTool(entry.getKey())) {
@@ -538,7 +507,8 @@ class PlannerExhaustiveChoiceTest {
         double toolWear = 0.0D;
         for (ToolSummary summary : plan.getTools()) {
             if (summary.getUsesNeeded() <= 0L || summary.getKind()
-                .getMode() == ToolKind.WearMode.REUSABLE) {
+                .getMode() == ToolKind.WearMode.REUSABLE
+                || summary.getToolsCrafted() > 0L && summary.getToolsTaken() <= 0L) {
                 continue;
             }
             long maxUses = maxUses(summary);

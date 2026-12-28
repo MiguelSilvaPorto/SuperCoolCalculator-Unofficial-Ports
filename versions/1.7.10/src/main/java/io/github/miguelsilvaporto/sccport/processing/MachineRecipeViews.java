@@ -36,7 +36,24 @@ public final class MachineRecipeViews {
         if (outputCount <= 0) {
             return new ArrayList<CraftRecipe>();
         }
-        return buildCraftRecipes(model, targetOutput, outputCount);
+        return buildCraftRecipes(model, targetOutput, outputCount, null, 0L);
+    }
+
+    /** Planner views whose main output is one guaranteed fluid of the model. */
+    public static List<CraftRecipe> craftFluidRecipes(MachineRecipe model, FluidKey targetFluid) {
+        if (model == null || targetFluid == null) {
+            return new ArrayList<CraftRecipe>();
+        }
+        long outputAmount = 0L;
+        for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
+            if (output.guaranteed() && targetFluid.equals(output.fluid())) {
+                outputAmount += output.amount();
+            }
+        }
+        if (outputAmount <= 0L) {
+            return new ArrayList<CraftRecipe>();
+        }
+        return buildCraftRecipes(model, null, 0, targetFluid, outputAmount);
     }
 
     /** All guaranteed output targets of one model, as TaughtRecipe views for the legacy helper. */
@@ -53,7 +70,7 @@ public final class MachineRecipeViews {
                 targetOrdinal++;
                 continue;
             }
-            List<CraftRecipe> concrete = buildCraftRecipes(model, target, outputCount);
+            List<CraftRecipe> concrete = buildCraftRecipes(model, target, outputCount, null, 0L);
             int variant = 0;
             for (CraftRecipe recipe : concrete) {
                 result.add(toTaught(model, recipe, target, outputCount, targetOrdinal, variant++));
@@ -151,13 +168,14 @@ public final class MachineRecipeViews {
             recipe.getGtDuration());
     }
 
-    private static List<CraftRecipe> buildCraftRecipes(MachineRecipe model, ItemKey targetOutput, int outputCount) {
+    private static List<CraftRecipe> buildCraftRecipes(MachineRecipe model, ItemKey targetOutput, int outputCount,
+        FluidKey targetFluid, long targetFluidAmount) {
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
         boolean gregTech = model.machineType()
             .startsWith("gregtech:");
         List<CraftRecipe.ItemOutput> extraOutputs = new ArrayList<CraftRecipe.ItemOutput>();
         for (MachineRecipe.ItemOutput output : model.itemOutputs()) {
-            if (output.guaranteed() && output.item()
+            if (targetOutput != null && output.guaranteed() && output.item()
                 .equals(targetOutput)) {
                 continue;
             }
@@ -211,8 +229,11 @@ public final class MachineRecipeViews {
                 addAmount(fluidInputs, key, cursor.amount());
             }
             Map<FluidKey, Long> fluidOutputs = new LinkedHashMap<FluidKey, Long>();
+            if (targetFluid != null) {
+                addAmount(fluidOutputs, targetFluid, targetFluidAmount);
+            }
             for (MachineRecipe.FluidOutput output : model.fluidOutputs()) {
-                if (output.guaranteed()) {
+                if (output.guaranteed() && (targetFluid == null || !targetFluid.equals(output.fluid()))) {
                     addAmount(fluidOutputs, output.fluid(), output.amount());
                 }
             }
@@ -223,7 +244,7 @@ public final class MachineRecipeViews {
                 tools.add(Ingredient.of(special));
             }
             if (!ingredients.isEmpty() || !fluidInputs.isEmpty()) {
-                ItemStack output = targetOutput.toStack(outputCount);
+                ItemStack output = targetOutput == null ? null : targetOutput.toStack(outputCount);
                 result.add(
                     CraftRecipe.machine(
                         output,

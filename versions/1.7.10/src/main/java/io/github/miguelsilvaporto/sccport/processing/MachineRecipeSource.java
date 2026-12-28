@@ -298,6 +298,56 @@ public final class MachineRecipeSource implements ReachabilitySource {
         return result;
     }
 
+    @Override
+    public java.util.List<CraftRecipe> recipesForFluid(io.github.miguelsilvaporto.sccport.craft.FluidKey fluid) {
+        List<CraftRecipe> result = new ArrayList<CraftRecipe>();
+        if (base != null && base.isReady()) {
+            addAll(result, base.recipesForFluid(fluid));
+        }
+        addAll(result, directIndex.recipesForFluid(fluid));
+        MachineRecipeIndex taught = taughtIndex;
+        if (taught == null && !machineRecipes.isEmpty()) {
+            synchronized (this) {
+                if (taughtIndex == null) {
+                    taughtIndex = MachineRecipeIndex.of(machineRecipes);
+                }
+                taught = taughtIndex;
+            }
+        }
+        if (taught != null) {
+            addAll(result, taught.recipesForFluid(fluid));
+        }
+        for (String type : lazyMachineTypes) {
+            addAll(result, MachineRecipeCatalog.indexFor(type).recipesForFluid(fluid));
+        }
+        return result;
+    }
+
+    @Override
+    public java.util.Set<io.github.miguelsilvaporto.sccport.craft.FluidKey> fluidOutputKeys() {
+        java.util.Set<io.github.miguelsilvaporto.sccport.craft.FluidKey> keys = new java.util.LinkedHashSet<io.github.miguelsilvaporto.sccport.craft.FluidKey>();
+        if (base != null && base.isReady()) {
+            keys.addAll(base.fluidOutputKeys());
+        }
+        keys.addAll(directIndex.fluidOutputKeys());
+        MachineRecipeIndex taught = taughtIndex;
+        if (taught == null && !machineRecipes.isEmpty()) {
+            synchronized (this) {
+                if (taughtIndex == null) {
+                    taughtIndex = MachineRecipeIndex.of(machineRecipes);
+                }
+                taught = taughtIndex;
+            }
+        }
+        if (taught != null) {
+            keys.addAll(taught.fluidOutputKeys());
+        }
+        for (String type : lazyMachineTypes) {
+            keys.addAll(MachineRecipeCatalog.indexFor(type).fluidOutputKeys());
+        }
+        return keys;
+    }
+
     /** An item is only unknown when no table recipe and no machine of the whole pack makes it. */
     @Override
     public MissingKind missingKind(ItemKey key) {
