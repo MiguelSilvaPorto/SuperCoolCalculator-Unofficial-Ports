@@ -1,0 +1,849 @@
+package io.github.miguelsilvaporto.sccport.craft;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraftforge.oredict.OreDictionary;
+
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
+/**
+ * All recipes of a source as plain number arrays, to find out quickly what a stock can lead to at
+ * all and what it costs at least. Amounts in stock are not looked at, so the answer may say yes to
+ * something that is impossible, but never no to something that is possible.
+ *
+ * <p>
+ * A graph never changes after it was built and can be shared by any number of threads.
+ */
+public final class RecipeGraph {
+
+    private static final int REMEMBERED_ANSWERS = 8;
+    /** Fluid that weighs as much as one piece of raw material: one ingot of molten metal. */
+    static final double MB_PER_PIECE = 144.0D;
+    /** Part of its weight that an item still has when some of it is in stock. */
+    private static final float IN_STOCK = 1.0e-4F;
+    /** Keeps the shorter of two ways that lack the same. */
+    private static final float RUN_WEIGHT = 1.0e-5F;
+    private static final float LOOP_WEIGHT = 1.0e12F;
+    /** Amount that marks a tool a machine keeps. */
+    private static final int KEPT = 0;
+    /** A node can get cheaper again when a recipe gives many pieces; a gain without end is cut off. */
+    private static final int MAX_VISITS = 8;
+
+    /** Nodes by item and damage, with or without NBT; damage 32767 is the item of any damage. */
+    private final Map<Item, Map<Integer, Integer>> nodes = new IdentityHashMap<Item, Map<Integer, Integer>>();
+    /** Nodes of items with exactly this NBT; each also counts as its item and damage. */
+    private final Map<ItemKey, Integer> taggedNodes = new HashMap<ItemKey, Integer>();
+    /** One use of a tool by item and damage: a recipe wears the tool instead of using it up. */
+    private final Map<Item, Map<Integer, Integer>> useNodes = new IdentityHashMap<Item, Map<Integer, Integer>>();
+    private final Map<FluidKey, Integer> fluidNodes = new HashMap<FluidKey, Integer>();
+    private final Map<String, Integer> machineIds = new LinkedHashMap<String, Integer>();
+    /** Tools with their wear in the damage value: the same item of any other damage serves too. */
+    private final Set<ItemKey> wearsInDamage = new HashSet<ItemKey>();
+    private int nodeCount;
+    private final int[] wildcardOf;
+    private final int recipeCount;
+    private final int[] recipeMachine;
+    private final long[] recipeEu;
+    /** New pieces of the output from one run. */
+    private final int[] gain;
+    private final int[] slotsPerRecipe;
+    private final int[] outputStart;
+    private final int[] outputNodes;
+    private final int[] slotRecipe;
+    private final int[] edgeStart;
+    private final int[] edgeSlots;
+    /** Pieces or mB of the node that one run needs in the slot. */
+    private final int[] edgeAmounts;
+    /** Node for one use of the tool that a recipe makes, or -1, and how often the tool can be used. */
+    private final int[] useOutput;
+    private final float[] toolLife;
+    /** Slot of a real circuit item that a machine with a circuit setting does not need. */
+    private final int[] circuitSlot;
+    /** Slot of the own output that a recipe needs to begin with, or -1. */
+    private final int[] seedSlot;
+    private final ItemKey[] seedKey;
+    private final long[] seedCount;
+    /** Work of the planner that depends only on the recipes and is kept between plans. */
+    private final Map<Object, Object> shared = new ConcurrentHashMap<Object, Object>();
+    /** Weight of one missing piece of every node, worked out when a plan first lacks something. */
+    private float[] missingWeights;
+    private final LinkedHashMap<Question, Answer> answers = new LinkedHashMap<Question, Answer>(16, 0.75F, true) {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Question, Answer> eldest) {
+            return size() > REMEMBERED_ANSWERS;
+        }
+    };
+
+    private RecipeGraph(Collection<CraftRecipe> given) {
+        Ints machine = new Ints();
+        Ints slotCounts = new Ints();
+        Ints outStart = new Ints();
+        Ints outNodes = new Ints();
+        Ints slots = new Ints();
+        Ints edgeNode = new Ints();
+        Ints edgeSlot = new Ints();
+        Ints edgeAmount = new Ints();
+        Ints outCounts = new Ints();
+        Ints circuits = new Ints();
+        Ints seeds = new Ints();
+        List<Long> eu = new ArrayList<Long>();
+        List<ItemKey> seedKeys = new ArrayList<ItemKey>();
+        List<Long> seedCounts = new ArrayList<Long>();
+        Map<ItemKey, int[]> templates = new HashMap<ItemKey, int[]>();
+        List<ItemStack> outputs = new ArrayList<ItemStack>();
+        Map<CraftRecipe, Boolean> seen = new IdentityHashMap<CraftRecipe, Boolean>();
+        for (CraftRecipe recipe : given) {
+            if (recipe == null || seen.put(recipe, Boolean.TRUE) != null) {
+                continue;
+            }
+            ItemKey output = recipe.getOutputKey();
+            if (output == null || recipe.getOutputCount() <= 0) {
+                continue;
+            }
+            boolean isMachine = recipe.isMachineRecipe();
+            long self = isMachine ? recipe.selfConsumedPerRun() : 0L;
+            if (self > 0L && recipe.getOutputCount() <= self) {
+                continue;
+            }
+            int index = machine.size;
+            int firstSlot = slots.size;
+            int seedSlotIndex = -1;
+            for (Ingredient ingredient : recipe.getIngredients()) {
+                if (self > 0L && accepts(ingredient, output)) {
+                    if (seedSlotIndex < 0) {
+                        seedSlotIndex = addSlot(slots, index);
+                        edge(edgeNode, edgeSlot, edgeAmount, node(output), seedSlotIndex, 1);
+                    }
+                    continue;
+                }
+                addIngredient(ingredient, false, index, slots, edgeNode, edgeSlot, edgeAmount, templates);
+            }
+            for (Ingredient tool : recipe.getTools()) {
+                addIngredient(tool, true, index, slots, edgeNode, edgeSlot, edgeAmount, templates);
+            }
+            int circuitIndex = -1;
+            ItemStack circuit = isMachine ? recipe.getCircuit() : null;
+            if (circuit != null) {
+                circuitIndex = addIngredient(
+                    Ingredient.of(circuit),
+                    true,
+                    index,
+                    slots,
+                    edgeNode,
+                    edgeSlot,
+                    edgeAmount,
+                    templates);
+                if (!recipe.isCircuitFree()) {
+                    circuitIndex = -1;
+                }
+            }
+            for (Map.Entry<FluidKey, Long> fluid : recipe.getFluidInputs()
+                .entrySet()) {
+                edge(
+                    edgeNode,
+                    edgeSlot,
+                    edgeAmount,
+                    node(fluid.getKey()),
+                    addSlot(slots, index),
+                    (int) Math.min(
+                        Integer.MAX_VALUE,
+                        fluid.getValue()
+                            .longValue()));
+            }
+            outputs.add(recipe.getOutput());
+            outCounts.add((int) (recipe.getOutputCount() - self));
+            machine.add(isMachine ? machineId(recipe.getMachineType()) : -1);
+            eu.add(Long.valueOf(recipe.getEuPerTick()));
+            slotCounts.add(slots.size - firstSlot);
+            circuits.add(circuitIndex);
+            seeds.add(seedSlotIndex);
+            seedKeys.add(seedSlotIndex < 0 ? null : output);
+            seedCounts.add(Long.valueOf(self));
+            outStart.add(outNodes.size);
+            outNodes.add(node(output));
+            for (CraftRecipe.ItemOutput extra : recipe.getChanceOutputs()) {
+                if (extra.getChance() >= 10000 && extra.getItem() != null) {
+                    outNodes.add(node(extra.getItem()));
+                }
+            }
+            for (ItemStack leftover : recipe.getLeftovers()) {
+                outNodes.add(node(ItemKey.of(leftover)));
+            }
+            for (FluidKey fluid : recipe.getFluidOutputs()
+                .keySet()) {
+                outNodes.add(node(fluid));
+            }
+        }
+        outStart.add(outNodes.size);
+        this.recipeCount = machine.size;
+        this.recipeMachine = machine.toArray();
+        this.gain = outCounts.toArray();
+        this.slotsPerRecipe = slotCounts.toArray();
+        this.outputStart = outStart.toArray();
+        this.outputNodes = outNodes.toArray();
+        this.slotRecipe = slots.toArray();
+        this.circuitSlot = circuits.toArray();
+        this.seedSlot = seeds.toArray();
+        this.seedKey = seedKeys.toArray(new ItemKey[0]);
+        this.recipeEu = longs(eu);
+        this.seedCount = longs(seedCounts);
+        this.useOutput = new int[recipeCount];
+        this.toolLife = new float[recipeCount];
+        ToolWear wear = new ToolWear();
+        for (int r = 0; r < recipeCount; r++) {
+            ItemStack output = outputs.get(r);
+            Map<Integer, Integer> uses = useNodes.get(output.getItem());
+            Integer node = uses == null ? null : uses.get(Integer.valueOf(output.getItemDamage()));
+            Integer any = uses == null ? null : uses.get(Integer.valueOf(OreDictionary.WILDCARD_VALUE));
+            ToolKind kind = node == null && any == null ? null : ToolLogic.describeKnown(output);
+            useOutput[r] = kind == null ? -1 : (node == null ? any : node).intValue();
+            if (kind != null) {
+                long life = wear.remainingUses(ToolLogic.copySingle(output), kind);
+                toolLife[r] = life == ToolWear.UNKNOWN ? 1.0F : Math.max(1.0F, (float) life);
+            }
+        }
+        // Every item gets its "any damage" node before the edges are laid out.
+        for (Map<Integer, Integer> byDamage : nodes.values()) {
+            Integer any = Integer.valueOf(OreDictionary.WILDCARD_VALUE);
+            if (!byDamage.containsKey(any)) {
+                byDamage.put(any, Integer.valueOf(nodeCount++));
+            }
+        }
+        this.wildcardOf = new int[nodeCount];
+        Arrays.fill(wildcardOf, -1);
+        for (Map<Integer, Integer> byDamage : nodes.values()) {
+            int any = byDamage.get(Integer.valueOf(OreDictionary.WILDCARD_VALUE))
+                .intValue();
+            for (Integer value : byDamage.values()) {
+                wildcardOf[value.intValue()] = any;
+            }
+        }
+        for (Map.Entry<ItemKey, Integer> tagged : taggedNodes.entrySet()) {
+            wildcardOf[tagged.getValue()
+                .intValue()] = find(
+                    tagged.getKey()
+                        .getItem(),
+                    tagged.getKey()
+                        .getDamage());
+        }
+        for (Map<Integer, Integer> byDamage : useNodes.values()) {
+            Integer any = byDamage.get(Integer.valueOf(OreDictionary.WILDCARD_VALUE));
+            for (Integer value : byDamage.values()) {
+                wildcardOf[value.intValue()] = any == null ? -1 : any.intValue();
+            }
+        }
+        this.edgeStart = new int[nodeCount + 1];
+        for (int i = 0; i < edgeNode.size; i++) {
+            edgeStart[edgeNode.values[i] + 1]++;
+        }
+        for (int i = 0; i < nodeCount; i++) {
+            edgeStart[i + 1] += edgeStart[i];
+        }
+        int[] fill = Arrays.copyOf(edgeStart, nodeCount);
+        this.edgeSlots = new int[edgeNode.size];
+        this.edgeAmounts = new int[edgeNode.size];
+        for (int i = 0; i < edgeNode.size; i++) {
+            int at = fill[edgeNode.values[i]]++;
+            edgeSlots[at] = edgeSlot.values[i];
+            edgeAmounts[at] = edgeAmount.values[i];
+        }
+    }
+
+    /** Graph of the given recipes. */
+    public static RecipeGraph of(Collection<CraftRecipe> recipes) {
+        return new RecipeGraph(recipes == null ? Collections.<CraftRecipe>emptyList() : recipes);
+    }
+
+    /** Forgets how long tools last; for the start of another game. */
+    public static void forgetTools() {
+        ToolWear.forget();
+    }
+
+    public int recipeCount() {
+        return recipeCount;
+    }
+
+    /** Results of the planner that depend on nothing but these recipes. */
+    Map<Object, Object> shared() {
+        return shared;
+    }
+
+    private static long[] longs(List<Long> values) {
+        long[] result = new long[values.size()];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = values.get(i)
+                .longValue();
+        }
+        return result;
+    }
+
+    private static boolean accepts(Ingredient ingredient, ItemKey output) {
+        for (ItemStack accepted : ingredient.accepted()) {
+            if (output.equals(ItemKey.of(accepted))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int addSlot(Ints slots, int recipe) {
+        slots.add(recipe);
+        return slots.size - 1;
+    }
+
+    private static void edge(Ints edgeNode, Ints edgeSlot, Ints edgeAmount, int node, int slot, int amount) {
+        edgeNode.add(node);
+        edgeSlot.add(slot);
+        edgeAmount.add(amount);
+    }
+
+    private int addIngredient(Ingredient ingredient, boolean kept, int recipe, Ints slots, Ints edgeNode, Ints edgeSlot,
+        Ints edgeAmount, Map<ItemKey, int[]> templates) {
+        int slot = addSlot(slots, recipe);
+        for (ItemStack accepted : ingredient.accepted()) {
+            if (accepted == null || accepted.getItem() == null) {
+                continue;
+            }
+            ItemKey key = ItemKey.of(accepted);
+            int[] from = key == null ? null : templates.get(key);
+            if (from == null) {
+                from = nodesOfTemplate(accepted);
+                if (key != null) {
+                    templates.put(key, from);
+                }
+            }
+            for (int i = 0; i < from.length; i += 3) {
+                // A tool that stays in the machine costs nothing, but it has to be there.
+                edge(edgeNode, edgeSlot, edgeAmount, kept ? from[i + 2] : from[i], slot, kept ? KEPT : from[i + 1]);
+            }
+        }
+        return slot;
+    }
+
+    /**
+     * What can pay a template, in groups of three: a node, its amount, and the node for the same thing
+     * when a machine only keeps it. A filled container can also be paid with its fluid.
+     */
+    private int[] nodesOfTemplate(ItemStack template) {
+        Ints result = new Ints();
+        int whole = node(ItemKey.of(template));
+        FluidContainerInfo fluid = FluidContainerInfo.of(template);
+        if (fluid == null && ToolLogic.isToolStack(template)) {
+            result.add(node(useNodes, template.getItem(), template.getItemDamage()));
+            result.add(1);
+            result.add(whole);
+            ToolKind kind = ToolLogic.describe(template);
+            if (kind != null && kind.getMode() == ToolKind.WearMode.DAMAGE_WEAR) {
+                wearsInDamage.add(ItemKey.of(template));
+                result.add(node(useNodes, template.getItem(), OreDictionary.WILDCARD_VALUE));
+                result.add(1);
+                result.add(node(nodes, template.getItem(), OreDictionary.WILDCARD_VALUE));
+            }
+            return result.toArray();
+        }
+        result.add(whole);
+        result.add(1);
+        result.add(whole);
+        if (fluid != null) {
+            result.add(node(fluid.getFluid()));
+            result.add((int) Math.min(Integer.MAX_VALUE, fluid.getAmount()));
+            result.add(node(fluid.getFluid()));
+        }
+        return result.toArray();
+    }
+
+    /** Node of exactly this item; its item and damage get a node too. */
+    private int node(ItemKey key) {
+        int plain = node(nodes, key.getItem(), key.getDamage());
+        if (key.getTag() == null) {
+            return plain;
+        }
+        Integer found = taggedNodes.get(key);
+        if (found == null) {
+            found = Integer.valueOf(nodeCount++);
+            taggedNodes.put(key, found);
+        }
+        return found.intValue();
+    }
+
+    private int node(Map<Item, Map<Integer, Integer>> kind, Item item, int damage) {
+        Map<Integer, Integer> byDamage = kind.get(item);
+        if (byDamage == null) {
+            byDamage = new HashMap<Integer, Integer>(4);
+            kind.put(item, byDamage);
+        }
+        Integer found = byDamage.get(Integer.valueOf(damage));
+        if (found == null) {
+            found = Integer.valueOf(nodeCount++);
+            byDamage.put(Integer.valueOf(damage), found);
+        }
+        return found.intValue();
+    }
+
+    private int node(FluidKey fluid) {
+        Integer found = fluidNodes.get(fluid);
+        if (found == null) {
+            found = Integer.valueOf(nodeCount++);
+            fluidNodes.put(fluid, found);
+        }
+        return found.intValue();
+    }
+
+    private int machineId(String type) {
+        Integer id = machineIds.get(type);
+        if (id == null) {
+            id = Integer.valueOf(machineIds.size());
+            machineIds.put(type, id);
+        }
+        return id.intValue();
+    }
+
+    private int find(Item item, int damage) {
+        return find(nodes, item, damage);
+    }
+
+    /** Node of exactly this item, or -1 when no recipe has to do with it. */
+    private int find(ItemKey key) {
+        if (key.getTag() == null) {
+            return find(nodes, key.getItem(), key.getDamage());
+        }
+        Integer tagged = taggedNodes.get(key);
+        return tagged == null ? -1 : tagged.intValue();
+    }
+
+    private static int find(Map<Item, Map<Integer, Integer>> kind, Item item, int damage) {
+        Map<Integer, Integer> byDamage = kind.get(item);
+        Integer found = byDamage == null ? null : byDamage.get(Integer.valueOf(damage));
+        return found == null ? -1 : found.intValue();
+    }
+
+    /** What the stock, the fluids, the held tools and the machines of the environment can lead to. */
+    Answer reachable(Map<ItemKey, Long> stock, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, FluidStore fluids, PlanEnvironment environment, Set<String> freeCircuitTypes,
+        BooleanSupplier cancelled) {
+        Question question = new Question();
+        PlanEnvironment env = environment == null ? PlanEnvironment.DEFAULT : environment;
+        question.voltage = new long[machineIds.size()];
+        question.freeCircuit = new boolean[machineIds.size()];
+        for (Map.Entry<String, Integer> entry : machineIds.entrySet()) {
+            int id = entry.getValue()
+                .intValue();
+            question.voltage[id] = env.highestVoltage(entry.getKey());
+            question.freeCircuit[id] = freeCircuitTypes != null && freeCircuitTypes.contains(entry.getKey());
+        }
+        float[] start = new float[nodeCount];
+        if (stock != null) {
+            for (Map.Entry<ItemKey, Long> entry : stock.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null
+                    && entry.getValue()
+                        .longValue() > 0L) {
+                    addStart(
+                        start,
+                        entry.getKey(),
+                        1.0F / entry.getValue()
+                            .floatValue());
+                }
+            }
+        }
+        if (machineTools != null) {
+            for (ItemKey key : machineTools) {
+                if (key != null) {
+                    addStart(start, key, Float.MIN_NORMAL);
+                }
+            }
+        }
+        for (Map.Entry<FluidKey, Integer> entry : fluidNodes.entrySet()) {
+            long amount = fluids == null ? 0L : fluids.getAmount(entry.getKey());
+            if (amount > 0L) {
+                start[entry.getValue()
+                    .intValue()] = 1.0F / amount;
+            }
+        }
+        question.start = start;
+        Ints seeded = new Ints();
+        if (seedStock != null && !seedStock.isEmpty()) {
+            for (int r = 0; r < recipeCount; r++) {
+                if (seedKey[r] != null) {
+                    Long held = seedStock.get(seedKey[r]);
+                    if (held != null && held.longValue() >= seedCount[r]) {
+                        seeded.add(r);
+                    }
+                }
+            }
+        }
+        question.seeded = seeded.toArray();
+        Answer answer;
+        synchronized (answers) {
+            answer = answers.get(question);
+        }
+        if (answer == null) {
+            answer = new Answer(question, cheapest(question, null, cancelled));
+            synchronized (answers) {
+                answers.put(question, answer);
+            }
+        }
+        return answer;
+    }
+
+    private void addStart(float[] start, ItemKey key, float weight) {
+        int node = find(key);
+        if (key.getTag() == null || !ToolLogic.precious(null, key.getTag())) {
+            // What no recipe names exactly can still pay a slot that asks for less.
+            if (node < 0) {
+                node = find(key.getItem(), key.getDamage());
+            }
+            if (node < 0) {
+                node = find(key.getItem(), OreDictionary.WILDCARD_VALUE);
+            }
+        } else if (node < 0) {
+            return;
+        }
+        if (node >= 0 && (start[node] == 0.0F || weight < start[node])) {
+            start[node] = weight;
+        }
+        int use = find(useNodes, key.getItem(), key.getDamage());
+        if (use < 0) {
+            use = find(useNodes, key.getItem(), OreDictionary.WILDCARD_VALUE);
+        }
+        if (use >= 0 && ToolLogic.isToolStack(key.toStack(1))) {
+            // A stored tool is always used first; what its wear is worth does not matter here.
+            start[use] = Float.MIN_NORMAL;
+        }
+    }
+
+    private synchronized float[] missingWeights(RecipeSource source) {
+        if (missingWeights == null) {
+            float[] weights = new float[nodeCount];
+            for (Map.Entry<Item, Map<Integer, Integer>> item : nodes.entrySet()) {
+                for (Map.Entry<Integer, Integer> entry : item.getValue()
+                    .entrySet()) {
+                    int damage = entry.getKey()
+                        .intValue();
+                    // An item of any damage is reported as the one with damage 0.
+                    ItemKey key = ItemKey.of(
+                        new ItemStack(item.getKey(), 1, damage == OreDictionary.WILDCARD_VALUE ? 0 : damage));
+                    weights[entry.getValue()
+                        .intValue()] = (float) (key == null ? MissingKind.UNKNOWN : source.missingKind(key)).weight;
+                }
+            }
+            for (Map.Entry<ItemKey, Integer> tagged : taggedNodes.entrySet()) {
+                weights[tagged.getValue()
+                    .intValue()] = weights[find(
+                        tagged.getKey()
+                            .getItem(),
+                        tagged.getKey()
+                            .getDamage())];
+            }
+            for (Map.Entry<Item, Map<Integer, Integer>> item : useNodes.entrySet()) {
+                for (Map.Entry<Integer, Integer> entry : item.getValue()
+                    .entrySet()) {
+                    weights[entry.getValue()
+                        .intValue()] = weights[nodes.get(item.getKey())
+                            .get(entry.getKey())
+                            .intValue()];
+                }
+            }
+            for (Integer node : fluidNodes.values()) {
+                weights[node.intValue()] = (float) (MissingKind.RAW.weight / MB_PER_PIECE);
+            }
+            missingWeights = weights;
+        }
+        return missingWeights;
+    }
+
+    /**
+     * The least cost of one piece of every node, by the best recipes these machines can run; without
+     * an entry in {@code missing} it is what the piece takes out of the stock, measured as part of the
+     * stored amount, and infinite when it cannot be made at all. No real plan is cheaper, because this
+     * does not count what is left over from a run, and a stored tool as free.
+     *
+     * <p>
+     * With {@code missing} everything can be had: it costs its own weight there unless a recipe is
+     * cheaper, and what is in stock costs next to nothing.
+     */
+    private float[] cheapest(Question question, float[] missing, BooleanSupplier cancelled) {
+        float[] cost = new float[nodeCount];
+        Arrays.fill(cost, Float.POSITIVE_INFINITY);
+        int[] left = slotsPerRecipe.clone();
+        double[] sum = new double[recipeCount];
+        double[] paid = new double[slotRecipe.length];
+        Arrays.fill(paid, Double.POSITIVE_INFINITY);
+        byte[] visits = new byte[nodeCount];
+        boolean[] made = new boolean[nodeCount];
+        double run = missing == null ? 0.0D : RUN_WEIGHT;
+        Heap heap = new Heap();
+        for (int r : question.seeded) {
+            paid[seedSlot[r]] = 0.0D;
+            left[r]--;
+        }
+        for (int r = 0; r < recipeCount; r++) {
+            int machine = recipeMachine[r];
+            if (machine >= 0) {
+                if (question.voltage[machine] <= 0L || question.voltage[machine] < recipeEu[r]) {
+                    left[r] = Integer.MAX_VALUE;
+                    continue;
+                }
+                if (circuitSlot[r] >= 0 && question.freeCircuit[machine]) {
+                    paid[circuitSlot[r]] = 0.0D;
+                    left[r]--;
+                }
+            }
+            made[outputNodes[outputStart[r]]] = true;
+            if (useOutput[r] >= 0) {
+                made[useOutput[r]] = true;
+            }
+            if (left[r] == 0) {
+                offerOutputs(heap, cost, r, run, missing == null);
+            }
+        }
+        for (int node = 0; node < nodeCount; node++) {
+            if (question.start[node] > 0.0F) {
+                offer(heap, cost, node, missing == null ? question.start[node] : missing[node] * IN_STOCK);
+            }
+            if (missing != null) {
+                // What can be made here is lacking itself only when its recipes lead back to it.
+                boolean raw = missing[node] <= (float) MissingKind.RAW.weight;
+                offer(heap, cost, node, made[node] && !raw ? LOOP_WEIGHT : missing[node]);
+            }
+        }
+        for (int steps = 0; heap.size > 0; steps++) {
+            if (cancelled != null && (steps & 2047) == 0 && cancelled.getAsBoolean()) {
+                throw new CancellationException("order plan cancelled");
+            }
+            float weight = heap.weight();
+            int node = heap.poll();
+            if (weight > cost[node] || visits[node] >= MAX_VISITS) {
+                continue;
+            }
+            visits[node]++;
+            if (wildcardOf[node] >= 0) {
+                offer(heap, cost, wildcardOf[node], weight);
+            }
+            for (int e = edgeStart[node]; e < edgeStart[node + 1]; e++) {
+                int slot = edgeSlots[e];
+                int recipe = slotRecipe[slot];
+                if (left[recipe] == Integer.MAX_VALUE) {
+                    continue;
+                }
+                double price = edgeAmounts[e] != KEPT ? (double) weight * edgeAmounts[e] : missing == null ? 0.0D : weight;
+                if (paid[slot] == Double.POSITIVE_INFINITY) {
+                    left[recipe]--;
+                    sum[recipe] += price;
+                } else if (price < paid[slot]) {
+                    sum[recipe] += price - paid[slot];
+                } else {
+                    continue;
+                }
+                paid[slot] = price;
+                if (left[recipe] == 0) {
+                    offerOutputs(heap, cost, recipe, sum[recipe] + run, missing == null);
+                }
+            }
+        }
+        return cost;
+    }
+
+    private void offerOutputs(Heap heap, float[] cost, int recipe, double weight, boolean extras) {
+        int first = outputStart[recipe];
+        float piece = (float) (Math.max(0.0D, weight) / gain[recipe]);
+        offer(heap, cost, outputNodes[first], piece);
+        if (useOutput[recipe] >= 0) {
+            // A tool that is missing is missing as a whole.
+            offer(heap, cost, useOutput[recipe], extras ? piece / toolLife[recipe] : piece);
+        }
+        if (extras) {
+            // Nobody runs a recipe for what comes out beside its result, but later steps can use it.
+            for (int i = first + 1; i < outputStart[recipe + 1]; i++) {
+                offer(heap, cost, outputNodes[i], (float) Math.max(0.0D, weight));
+            }
+        }
+    }
+
+    private static void offer(Heap heap, float[] cost, int node, float weight) {
+        if (cost[node] == Float.POSITIVE_INFINITY || weight < cost[node] * 0.9999F) {
+            cost[node] = weight;
+            heap.add(weight, node);
+        }
+    }
+
+    /** What the asked network can reach and what it lacks for the rest. */
+    final class Answer implements ReachabilitySource.Reachable {
+
+        private final Question question;
+        private final float[] costs;
+        private float[] gaps;
+
+        Answer(Question question, float[] costs) {
+            this.question = question;
+            this.costs = costs;
+        }
+
+        /** Least part of the stock that one piece takes, or infinite; see {@link #cheapest}. */
+        double cost(ItemStack template) {
+            int node = find(ItemKey.of(template));
+            if (wearsInDamage.contains(ItemKey.of(template))) {
+                node = find(template.getItem(), OreDictionary.WILDCARD_VALUE);
+            }
+            return node < 0 ? Double.POSITIVE_INFINITY : costs[node];
+        }
+
+        /** Least part of the stock that one use of the tool takes, or infinite. */
+        double useCost(ItemStack tool) {
+            int use = find(useNodes, tool.getItem(), tool.getItemDamage());
+            double cost = use < 0 ? Double.POSITIVE_INFINITY : costs[use];
+            if (wearsInDamage.contains(ItemKey.of(tool))) {
+                cost = Math.min(cost, costs[find(useNodes, tool.getItem(), OreDictionary.WILDCARD_VALUE)]);
+            }
+            return cost;
+        }
+
+        /** Weight of what is missing for one piece; see {@link MissingKind}. */
+        double gap(ItemStack template, RecipeSource source, BooleanSupplier cancelled) {
+            int node = find(ItemKey.of(template));
+            return node < 0 ? source.missingKind(ItemKey.of(template)).weight : gaps(source, cancelled)[node];
+        }
+
+        /** Weight of what is missing for one mB. */
+        double gap(FluidKey fluid, RecipeSource source, BooleanSupplier cancelled) {
+            Integer node = fluidNodes.get(fluid);
+            return node == null ? MissingKind.RAW.weight / MB_PER_PIECE
+                : gaps(source, cancelled)[node.intValue()];
+        }
+
+        private synchronized float[] gaps(RecipeSource source, BooleanSupplier cancelled) {
+            if (gaps == null) {
+                gaps = cheapest(question, missingWeights(source), cancelled);
+            }
+            return gaps;
+        }
+
+        @Override
+        public boolean contains(ItemKey key) {
+            return key != null && key.getItem() != null && has(find(key));
+        }
+
+        @Override
+        public boolean containsTemplate(ItemStack template) {
+            if (template == null || template.getItem() == null) {
+                return false;
+            }
+            return has(find(ItemKey.of(template))) || wearsInDamage.contains(ItemKey.of(template))
+                && has(find(template.getItem(), OreDictionary.WILDCARD_VALUE));
+        }
+
+        @Override
+        public boolean containsFluid(FluidKey fluid) {
+            Integer node = fluid == null ? null : fluidNodes.get(fluid);
+            return node != null && costs[node.intValue()] < Float.POSITIVE_INFINITY;
+        }
+
+        private boolean has(int node) {
+            return node >= 0 && costs[node] < Float.POSITIVE_INFINITY;
+        }
+    }
+
+    /** Smallest weight first; an entry is the bits of the weight above the number of the node. */
+    private static final class Heap {
+
+        private long[] values = new long[1024];
+        int size;
+
+        void add(float weight, int node) {
+            if (size == values.length) {
+                values = Arrays.copyOf(values, size * 2);
+            }
+            long value = (long) Float.floatToIntBits(weight) << 32 | node;
+            int at = size++;
+            while (at > 0 && values[at - 1 >> 1] > value) {
+                values[at] = values[at - 1 >> 1];
+                at = at - 1 >> 1;
+            }
+            values[at] = value;
+        }
+
+        float weight() {
+            return Float.intBitsToFloat((int) (values[0] >> 32));
+        }
+
+        int poll() {
+            int node = (int) values[0];
+            long last = values[--size];
+            int at = 0;
+            while (at * 2 + 1 < size) {
+                int child = at * 2 + 1;
+                if (child + 1 < size && values[child + 1] < values[child]) {
+                    child++;
+                }
+                if (values[child] >= last) {
+                    break;
+                }
+                values[at] = values[child];
+                at = child;
+            }
+            values[at] = last;
+            return node;
+        }
+    }
+
+    /** One question to the graph, to recognise it when it is asked again. */
+    private static final class Question {
+
+        long[] voltage;
+        boolean[] freeCircuit;
+        /** Cost of one piece from the stock for every node, 0 when it has none. */
+        float[] start;
+        int[] seeded;
+
+        @Override
+        public int hashCode() {
+            return 31 * (31 * (31 * Arrays.hashCode(voltage) + Arrays.hashCode(freeCircuit)) + Arrays.hashCode(start))
+                + Arrays.hashCode(seeded);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof Question)) {
+                return false;
+            }
+            Question that = (Question) other;
+            return Arrays.equals(voltage, that.voltage) && Arrays.equals(freeCircuit, that.freeCircuit)
+                && Arrays.equals(start, that.start)
+                && Arrays.equals(seeded, that.seeded);
+        }
+    }
+
+    private static final class Ints {
+
+        int[] values = new int[64];
+        int size;
+
+        void add(int value) {
+            if (size == values.length) {
+                values = Arrays.copyOf(values, size * 2);
+            }
+            values[size++] = value;
+        }
+
+        int[] toArray() {
+            return Arrays.copyOf(values, size);
+        }
+    }
+}

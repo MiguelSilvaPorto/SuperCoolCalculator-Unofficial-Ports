@@ -10,6 +10,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -39,6 +40,24 @@ public final class OrderTreePlanner {
     public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
         RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         Set<String> freeCircuitTypes, RecipeChoices choices) {
+        return planAndBuild(
+            nonce,
+            target,
+            amount,
+            liveStock,
+            source,
+            fluids,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            choices,
+            PlanEnvironment.DEFAULT);
+    }
+
+    /** Builds the tree of the plan that an order would get with the machines of this network. */
+    public static OrderTreeData planAndBuild(int nonce, ItemStack target, int amount, Map<ItemKey, Long> liveStock,
+        RecipeSource source, FluidStore fluids, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment) {
         ItemKey targetKey = ItemKey.of(target);
         if (targetKey == null || source == null) {
             return OrderTreeData.failed(nonce, targetKey, amount, OrderKeys.REASON_FAILED);
@@ -55,7 +74,9 @@ public final class OrderTreePlanner {
             seedStock == null ? Collections.<ItemKey, Long>emptyMap() : seedStock,
             machineTools == null ? Collections.<ItemKey>emptySet() : machineTools,
             freeCircuitTypes == null ? Collections.<String>emptySet() : freeCircuitTypes,
-            choices);
+            choices,
+            environment,
+            null);
         return OrderTreeBuilder.build(nonce, target, amount, plan, planning, source, choices);
     }
 }

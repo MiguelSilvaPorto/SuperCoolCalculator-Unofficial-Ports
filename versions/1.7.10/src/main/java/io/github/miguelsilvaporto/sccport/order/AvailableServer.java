@@ -27,6 +27,7 @@ import io.github.miguelsilvaporto.sccport.craft.AvailabilityRecipes;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
@@ -320,6 +321,7 @@ public final class AvailableServer {
             machines = new NetworkMachines.Info();
         }
         final NetworkMachines.Info machineInfo = machines;
+        final PlanEnvironment environment = OrderServer.planEnvironment(state.world, state.view, machineInfo);
         final Set<ItemKey> machineTools = new LinkedHashSet<ItemKey>(machineInfo.heldTools());
         final ComputeToken token = new ComputeToken();
         state.lastCache = cache;
@@ -342,7 +344,16 @@ public final class AvailableServer {
                 try {
                     RecipeSource machineSource = machineInfo.source(cache);
                     if (machineSource instanceof MachineRecipeSource) {
-                        List<CraftRecipe> extraRecipes = ((MachineRecipeSource) machineSource).extraRecipes();
+                        // Like an order: a machine without power or with too little voltage makes nothing.
+                        List<CraftRecipe> extraRecipes = new ArrayList<CraftRecipe>();
+                        for (CraftRecipe recipe : ((MachineRecipeSource) machineSource).extraRecipes()) {
+                            if (environment.machineTiming(
+                                recipe.getMachineType(),
+                                recipe.getDurationTicks(),
+                                recipe.getEuPerTick()) != null) {
+                                extraRecipes.add(recipe);
+                            }
+                        }
                         if (!extraRecipes.isEmpty()) {
                             extra = AvailabilityIndex.ofRecipes(extraRecipes);
                         }

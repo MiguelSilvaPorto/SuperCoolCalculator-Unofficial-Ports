@@ -205,10 +205,8 @@ public final class MachineRecipes {
             long count = entry.getValue() == null ? 0L
                 : entry.getValue()
                     .longValue();
-            int chance = byproductChances.containsKey(entry.getKey())
-                ? byproductChances.get(entry.getKey())
-                    .intValue()
-                : RecipeByproduct.FULL_CHANCE;
+            int chance = byproductChances.containsKey(entry.getKey()) ? byproductChances.get(entry.getKey())
+                .intValue() : RecipeByproduct.FULL_CHANCE;
             while (count > 0L) {
                 int chunk = (int) Math.min(RecipeByproduct.MAX_COUNT, count);
                 byproducts.add(new RecipeByproduct(entry.getKey(), chunk, chance));

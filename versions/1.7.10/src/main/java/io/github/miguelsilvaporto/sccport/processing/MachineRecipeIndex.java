@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
@@ -32,6 +33,7 @@ public final class MachineRecipeIndex implements RecipeSource {
     private final Map<ItemKey, List<MachineRecipe>> modelsByOutput;
     private final Map<FluidKey, List<MachineRecipe>> modelsByFluid;
     private final Set<ItemKey> outputKeys;
+    private final Map<Item, List<ItemKey>> keysByItem;
     private final int itemTargetCount;
     private final ConcurrentHashMap<ItemKey, List<CraftRecipe>> materialized = new ConcurrentHashMap<ItemKey, List<CraftRecipe>>();
 
@@ -50,6 +52,7 @@ public final class MachineRecipeIndex implements RecipeSource {
         Set<ItemKey> keys = new LinkedHashSet<ItemKey>(byOutput.keySet());
         keys.addAll(this.modelsByOutput.keySet());
         this.outputKeys = Collections.unmodifiableSet(keys);
+        this.keysByItem = RecipeSource.keysByItem(keys);
     }
 
     public static MachineRecipeIndex of(List<TaughtRecipe> recipes) {
@@ -237,14 +240,12 @@ public final class MachineRecipeIndex implements RecipeSource {
             return Collections.emptyList();
         }
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
-        for (Map.Entry<ItemKey, List<CraftRecipe>> entry : byOutput.entrySet()) {
-            if (RecipeSource.patternMatches(pattern, entry.getKey())) {
-                result.addAll(entry.getValue());
-            }
-        }
-        for (ItemKey key : modelsByOutput.keySet()) {
-            if (RecipeSource.patternMatches(pattern, key)) {
-                result.addAll(modelViews(key));
+        List<ItemKey> keys = keysByItem.get(pattern.getItem());
+        if (keys != null) {
+            for (ItemKey key : keys) {
+                if (RecipeSource.patternMatches(pattern, key)) {
+                    result.addAll(recipesFor(key));
+                }
             }
         }
         return result;

@@ -1,9 +1,14 @@
 package io.github.miguelsilvaporto.sccport.craft;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.oredict.OreDictionary;
@@ -29,6 +34,20 @@ public interface RecipeSource {
         return tag == null || tag.equals(key.getTag());
     }
 
+    /** Groups output keys by item, so that a tool pattern does not look at every output. */
+    static Map<Item, List<ItemKey>> keysByItem(Collection<ItemKey> outputs) {
+        Map<Item, List<ItemKey>> result = new IdentityHashMap<Item, List<ItemKey>>();
+        for (ItemKey key : outputs) {
+            List<ItemKey> list = result.get(key.getItem());
+            if (list == null) {
+                list = new ArrayList<ItemKey>(2);
+                result.put(key.getItem(), list);
+            }
+            list.add(key);
+        }
+        return result;
+    }
+
     /**
      * Returns the recipes whose output matches the pattern: same item, matching damage
      * (wildcard accepted) and NBT (a pattern without NBT accepts any material NBT). Used to
@@ -42,6 +61,17 @@ public interface RecipeSource {
         return key == null ? Collections.<CraftRecipe>emptyList() : recipesFor(key);
     }
 
+    /** What it means for the player when a plan lacks this item. */
+    default MissingKind missingKind(ItemKey key) {
+        MissingKind named = MissingKind.byName(key);
+        if (named != null) {
+            return named;
+        }
+        ItemStack any = key.toStack(1);
+        any.stackTagCompound = null;
+        return recipesMatchingOutput(any).isEmpty() ? MissingKind.UNKNOWN : MissingKind.MADE_ELSEWHERE;
+    }
+
     /** False while recipes are still being prepared or after preparation failed. */
     default boolean isReady() {
         return true;
@@ -50,6 +80,11 @@ public interface RecipeSource {
     /** Clear one-line text to show to an order while {@link #isReady()} is false. */
     default String getNotReadyReason() {
         return null;
+    }
+
+    /** The unchanging recipes behind this source, to recognise results that were computed from them. */
+    default RecipeSource content() {
+        return this;
     }
 
     /**

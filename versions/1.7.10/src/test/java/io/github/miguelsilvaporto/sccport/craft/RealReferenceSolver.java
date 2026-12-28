@@ -44,6 +44,7 @@ public final class RealReferenceSolver {
     private final PlanEnvironment environment;
     private final FluidStore fluids;
     private final boolean[] reachableFamily;
+    private final double[] least;
     private final Map<MemoKey, Double> memo = new HashMap<MemoKey, Double>();
     private final Map<MemoKey, Double> templateMemo = new HashMap<MemoKey, Double>();
     private final Set<ItemKey> visiting = new HashSet<ItemKey>();
@@ -67,6 +68,7 @@ public final class RealReferenceSolver {
         this.environment = environment;
         this.fluids = fluids == null ? FluidStore.empty() : fluids;
         this.reachableFamily = computeClosure();
+        this.least = computeLeast();
     }
 
     public boolean debugReachable(ItemKey key) {
@@ -106,7 +108,9 @@ public final class RealReferenceSolver {
         int head = 0;
         int tail = 0;
         for (Map.Entry<ItemKey, Long> entry : stock.entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null || entry.getValue().longValue() <= 0L) {
+            if (entry.getKey() == null || entry.getValue() == null
+                || entry.getValue()
+                    .longValue() <= 0L) {
                 continue;
             }
             int[] numbers = real.numbersForKey(entry.getKey());
@@ -149,14 +153,9 @@ public final class RealReferenceSolver {
 
     private int markFamily(int family, boolean[] reached, int[] queue, int tail) {
         int result = tail;
-        if (!reached[family]) {
-            reached[family] = true;
-            queue[result++] = family;
-        }
-        int wildcard = model.familyWildcard[family];
-        if (wildcard >= 0 && !reached[wildcard]) {
-            reached[wildcard] = true;
-            queue[result++] = wildcard;
+        for (int node = family; node >= 0 && !reached[node]; node = model.familyWildcard[node]) {
+            reached[node] = true;
+            queue[result++] = node;
         }
         return result;
     }
@@ -215,8 +214,11 @@ public final class RealReferenceSolver {
                     best = cost;
                 }
             }
-            if (Double.isFinite(best)) {
-                memo.put(memoKey, Double.valueOf(best));
+            if (best < limit) {
+                // Another way to this item may allow recipes that are closed here, unless none can be cheaper.
+                if (aborts == abortsBefore || best <= leastCost(key) * (double) need * (1.0D + 1e-9D)) {
+                    memo.put(memoKey, Double.valueOf(best));
+                }
                 return best;
             }
             if (Double.isInfinite(limit) && aborts == abortsBefore) {
@@ -233,12 +235,8 @@ public final class RealReferenceSolver {
             aborts++;
             return INF;
         }
-        if (recipeClosedOnPath(recipe)) {
-            return INF;
-        }
         touch();
-        if (recipe.isMachineRecipe()
-            && !environment.canRunMachine(recipe.getMachineType())) {
+        if (recipe.isMachineRecipe() && !environment.canRunMachine(recipe.getMachineType())) {
             return INF;
         }
         for (Map.Entry<FluidKey, Long> entry : recipe.getFluidInputs()
@@ -252,6 +250,9 @@ public final class RealReferenceSolver {
             }
         }
         long times = ceilDiv(need, (long) recipe.getOutputCount());
+        if (leastCost(recipe) * (double) times >= limit) {
+            return INF;
+        }
         double cost = 0.0D;
         Map<String, Integer> plainGroups = new java.util.LinkedHashMap<String, Integer>();
         Map<String, Ingredient> plainIngredients = new HashMap<String, Ingredient>();
@@ -305,44 +306,11 @@ public final class RealReferenceSolver {
             cost += slot;
         }
         for (Ingredient tool : recipe.getTools()) {
-            if (MachineCircuit.isFreeInMachine(tool)) {
-                continue;
-            }
             if (!toolAvailable(tool)) {
                 return INF;
             }
         }
         return cost;
-    }
-
-    private boolean recipeClosedOnPath(CraftRecipe recipe) {
-        for (Ingredient ingredient : recipe.getIngredients()) {
-            if (!ingredientHasTool(ingredient) && ingredientTouchesVisiting(ingredient)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean ingredientTouchesVisiting(Ingredient ingredient) {
-        for (ItemStack accepted : ingredient.accepted()) {
-            if (accepted == null || accepted.getItem() == null) {
-                continue;
-            }
-            if (accepted.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
-                for (ItemKey key : visiting) {
-                    if (key != null && RecipeSource.patternMatches(accepted, key)) {
-                        return true;
-                    }
-                }
-            } else {
-                ItemKey key = ItemKey.of(accepted);
-                if (key != null && visiting.contains(key)) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     private int toolSlotCount(CraftRecipe recipe, String signature) {
@@ -359,29 +327,90 @@ public final class RealReferenceSolver {
         if (recipes == null || recipes.size() < 2) {
             return recipes == null ? Collections.<CraftRecipe>emptyList() : recipes;
         }
+        final Map<CraftRecipe, Double> least = new java.util.IdentityHashMap<CraftRecipe, Double>();
+        for (CraftRecipe recipe : recipes) {
+            least.put(recipe, Double.valueOf(leastCost(recipe) / (double) recipe.getOutputCount()));
+        }
         List<CraftRecipe> ordered = new ArrayList<CraftRecipe>(recipes);
-        Collections.sort(ordered, (first, second) -> Integer.compare(quickStockScore(second), quickStockScore(first)));
+        Collections.sort(ordered, (first, second) -> least.get(first).compareTo(least.get(second)));
         return ordered;
     }
 
-    private int quickStockScore(CraftRecipe recipe) {
-        int score = 0;
+    /** Material that one piece takes at the very least, from {@link #computeLeast()}. */
+    public double leastCost(ItemKey key) {
+        double best = INF;
+        for (int number : real.numbersForKey(key)) {
+            best = Math.min(best, least[model.numberFamily[number]]);
+        }
+        return best;
+    }
+
+    private double leastCost(CraftRecipe recipe) {
+        double sum = 0.0D;
         for (Ingredient ingredient : recipe.getIngredients()) {
             if (ingredientHasTool(ingredient)) {
                 continue;
             }
+            double slot = INF;
             for (ItemStack accepted : ingredient.accepted()) {
-                ItemKey key = ItemKey.of(accepted);
-                if (key != null) {
-                    Long count = stock.get(key);
-                    if (count != null && count.longValue() > 0L) {
-                        score++;
-                        break;
+                slot = Math.min(slot, leastCost(ItemKey.of(accepted)));
+            }
+            sum += slot;
+        }
+        return sum;
+    }
+
+    /**
+     * Plain repeated passes over all recipe lines until no item gets cheaper. Tools cost nothing
+     * here and nothing is rounded up to whole runs, so no real way can be below this.
+     */
+    private double[] computeLeast() {
+        double[] cost = new double[model.familyCount];
+        java.util.Arrays.fill(cost, INF);
+        for (Map.Entry<ItemKey, Long> entry : stock.entrySet()) {
+            for (int number : real.numbersForKey(entry.getKey())) {
+                lower(cost, model.numberFamily[number], 1.0D / entry.getValue().doubleValue());
+            }
+        }
+        boolean changed = true;
+        for (int pass = 0; changed && pass < 100; pass++) {
+            changed = false;
+            for (int recipe = 0; recipe < model.recipeCount; recipe++) {
+                if (model.outNumber[recipe] < 0 || model.hasFluidInput[recipe]
+                    || model.machine[recipe] != null && !environment.canRunMachine(model.machine[recipe])) {
+                    continue;
+                }
+                double sum = 0.0D;
+                for (int slot = model.recipeSlotStart[recipe]; slot < model.recipeSlotStart[recipe + 1]; slot++) {
+                    double least = INF;
+                    boolean tool = false;
+                    for (int alt = model.slotAltStart[slot]; alt < model.slotAltStart[slot + 1]; alt++) {
+                        int family = model.numberFamily[model.slotAltNumbers[alt]];
+                        least = Math.min(least, cost[family]);
+                        tool |= model.toolFamily[family];
                     }
+                    sum += least == INF ? INF : tool ? 0.0D : least * (double) model.slotAmount[slot];
+                }
+                if (sum < INF) {
+                    changed |= lower(
+                        cost,
+                        model.numberFamily[model.outNumber[recipe]],
+                        sum / (double) model.outCount[recipe]);
                 }
             }
         }
-        return score;
+        return cost;
+    }
+
+    private boolean lower(double[] cost, int family, double value) {
+        boolean changed = value < cost[family] * (1.0D - 1e-9D);
+        if (changed) {
+            cost[family] = value;
+        }
+        for (int node = model.familyWildcard[family]; node >= 0; node = model.familyWildcard[node]) {
+            cost[node] = Math.min(cost[node], cost[family]);
+        }
+        return changed;
     }
 
     private static String ingredientSignature(Ingredient ingredient) {
@@ -423,7 +452,8 @@ public final class RealReferenceSolver {
         for (Map.Entry<ItemKey, Long> entry : stock.entrySet()) {
             ItemKey key = entry.getKey();
             Long available = entry.getValue();
-            if (key == null || available == null || available.longValue() <= 0L
+            if (key == null || available == null
+                || available.longValue() <= 0L
                 || !RecipeSource.patternMatches(template, key)) {
                 continue;
             }
@@ -453,8 +483,10 @@ public final class RealReferenceSolver {
                 best = candidate;
             }
         }
-        if (best < limit && Double.isFinite(best)) {
-            templateMemo.put(templateKey, Double.valueOf(best));
+        if (best < limit) {
+            if (aborts == abortsBefore) {
+                templateMemo.put(templateKey, Double.valueOf(best));
+            }
             return best;
         }
         if (Double.isInfinite(limit) && aborts == abortsBefore) {
@@ -605,15 +637,16 @@ public final class RealReferenceSolver {
                 if (recipe == null || recipe.getOutputCount() <= 0) {
                     continue;
                 }
-                if (recipe.isMachineRecipe()
-                    && !environment.canRunMachine(recipe.getMachineType())) {
+                if (recipe.isMachineRecipe() && !environment.canRunMachine(recipe.getMachineType())) {
                     continue;
                 }
                 boolean fluidOk = true;
                 for (Map.Entry<FluidKey, Long> fluidEntry : recipe.getFluidInputs()
                     .entrySet()) {
-                    if (fluidEntry.getKey() == null || availableFluid(fluidEntry.getKey()) < (fluidEntry.getValue() == null
-                        ? 0L : fluidEntry.getValue().longValue())) {
+                    if (fluidEntry.getKey() == null
+                        || availableFluid(fluidEntry.getKey()) < (fluidEntry.getValue() == null ? 0L
+                            : fluidEntry.getValue()
+                                .longValue())) {
                         fluidOk = false;
                         break;
                     }
@@ -623,9 +656,7 @@ public final class RealReferenceSolver {
                 }
             }
             if (candidates.size() > 64) {
-                Collections.sort(
-                    candidates,
-                    (first, second) -> Integer.compare(quickStockScore(second), quickStockScore(first)));
+                candidates = orderedRecipes(candidates);
                 candidates = new ArrayList<CraftRecipe>(candidates.subList(0, 64));
             }
             for (CraftRecipe recipe : candidates) {
@@ -655,8 +686,10 @@ public final class RealReferenceSolver {
                     best = perUse;
                 }
             }
-            if (Double.isFinite(best)) {
-                toolPerUseCache.put(cacheKey, Double.valueOf(best));
+            if (best < limit) {
+                if (aborts == abortsBefore) {
+                    toolPerUseCache.put(cacheKey, Double.valueOf(best));
+                }
                 return best;
             }
             if (Double.isInfinite(limit) && aborts == abortsBefore) {
@@ -722,7 +755,8 @@ public final class RealReferenceSolver {
         if (kind.getMode() == ToolKind.WearMode.NBT_WEAR) {
             net.minecraft.nbt.NBTTagCompound beforeTag = before.stackTagCompound;
             net.minecraft.nbt.NBTTagCompound afterTag = after.stackTagCompound;
-            if (beforeTag != null && afterTag != null && beforeTag.hasKey("GT.ToolStats", 10)
+            if (beforeTag != null && afterTag != null
+                && beforeTag.hasKey("GT.ToolStats", 10)
                 && afterTag.hasKey("GT.ToolStats", 10)) {
                 net.minecraft.nbt.NBTTagCompound beforeStats = beforeTag.getCompoundTag("GT.ToolStats");
                 net.minecraft.nbt.NBTTagCompound afterStats = afterTag.getCompoundTag("GT.ToolStats");
@@ -773,7 +807,7 @@ public final class RealReferenceSolver {
             return keyReachable(ItemKey.of(template));
         }
         for (int n = 0; n < model.itemCount; n++) {
-            if (real.info(n).itemId.equals(real.info(n).itemId) && reachableFamily[model.numberFamily[n]]) {
+            if (reachableFamily[model.numberFamily[n]]) {
                 if (RecipeSource.patternMatches(template, real.key(n))) {
                     return true;
                 }
@@ -871,6 +905,9 @@ public final class RealReferenceSolver {
         final int[] numberFamily;
         final int[] familyWildcard;
         final int[] outNumber;
+        final int[] outCount;
+        final boolean[] toolFamily;
+        final int[] slotAmount;
         final boolean[] hasFluidInput;
         final String[] machine;
         final int[] recipeSlotStart;
@@ -888,13 +925,13 @@ public final class RealReferenceSolver {
             List<Integer> familyDamage = new ArrayList<Integer>();
             for (int n = 0; n < itemCount; n++) {
                 RealRecipes.StackInfo info = real.info(n);
-                String id = info.itemId + "#" + info.damage;
+                String id = info.itemId + "#" + info.damage + "#" + (info.nbt == null ? "" : info.nbt);
                 Integer family = families.get(id);
                 if (family == null) {
                     family = Integer.valueOf(families.size());
                     families.put(id, family);
                     familyItem.add(info.itemId);
-                    familyDamage.add(Integer.valueOf(info.damage));
+                    familyDamage.add(Integer.valueOf(info.nbt == null ? info.damage : -1 - info.damage));
                 }
                 numberFamily[n] = family.intValue();
             }
@@ -906,7 +943,13 @@ public final class RealReferenceSolver {
                     .intValue() == OreDictionary.WILDCARD_VALUE) {
                     continue;
                 }
-                Integer wildcard = families.get(familyItem.get(f) + "#" + OreDictionary.WILDCARD_VALUE);
+                int damage = familyDamage.get(f)
+                    .intValue();
+                // With NBT, an item also counts as the same item without a demand on the NBT.
+                Integer wildcard = damage >= 0 ? null : families.get(familyItem.get(f) + "#" + (-1 - damage) + "#");
+                if (wildcard == null) {
+                    wildcard = families.get(familyItem.get(f) + "#" + OreDictionary.WILDCARD_VALUE + "#");
+                }
                 if (wildcard != null) {
                     this.familyWildcard[f] = wildcard.intValue();
                 }
@@ -914,6 +957,8 @@ public final class RealReferenceSolver {
             String[] lines = real.rawRecipeLines();
             this.recipeCount = lines.length;
             this.outNumber = new int[recipeCount];
+            this.outCount = new int[recipeCount];
+            IntList slotAmountList = new IntList();
             this.hasFluidInput = new boolean[recipeCount];
             this.machine = new String[recipeCount];
             this.recipeSlotStart = new int[recipeCount + 1];
@@ -921,7 +966,6 @@ public final class RealReferenceSolver {
             IntList slotAltStartList = new IntList();
             IntList altNumbersList = new IntList();
             slotAltStartList.add(0);
-            byte[] toolCache = new byte[itemCount];
             for (int i = 0; i < recipeCount; i++) {
                 recipeSlotStart[i] = slotRecipeList.size();
                 outNumber[i] = -1;
@@ -948,6 +992,7 @@ public final class RealReferenceSolver {
                 if (out.length > 0 && !out[0].isEmpty()) {
                     try {
                         outNumber[i] = Integer.parseInt(out[0]);
+                        outCount[i] = out.length > 1 ? Integer.parseInt(out[1]) : 1;
                     } catch (NumberFormatException e) {
                         outNumber[i] = -1;
                     }
@@ -967,6 +1012,8 @@ public final class RealReferenceSolver {
                             continue;
                         }
                         List<Integer> numbers = new ArrayList<Integer>();
+                        int amountStar = slot.lastIndexOf('*');
+                        int amount = table || amountStar < 0 ? 1 : Integer.parseInt(slot.substring(amountStar + 1));
                         for (String alt : slot.split("\\|")) {
                             int star = alt.indexOf('*');
                             String numberText = star < 0 ? alt : alt.substring(0, star);
@@ -988,11 +1035,13 @@ public final class RealReferenceSolver {
                             }
                             slotAltStartList.add(altNumbersList.size());
                             slotRecipeList.add(i);
+                            slotAmountList.add(amount);
                         }
                     }
                 }
-                if (!table && p.length > 3 && !p[3].trim()
-                    .isEmpty()) {
+                if (!table && p.length > 3
+                    && !p[3].trim()
+                        .isEmpty()) {
                     for (String slot : p[3].split(";")) {
                         if (slot.isEmpty()) {
                             continue;
@@ -1016,6 +1065,8 @@ public final class RealReferenceSolver {
                             altNumbersList.add(number);
                             slotAltStartList.add(altNumbersList.size());
                             slotRecipeList.add(i);
+                            // A kept tool costs nothing.
+                            slotAmountList.add(0);
                         } catch (NumberFormatException ignored) {
                             // malformed kept tool
                         }
@@ -1027,6 +1078,11 @@ public final class RealReferenceSolver {
             }
             recipeSlotStart[recipeCount] = slotRecipeList.size();
             this.slotRecipe = slotRecipeList.toArray();
+            this.slotAmount = slotAmountList.toArray();
+            this.toolFamily = new boolean[familyCount];
+            for (int n = 0; n < itemCount; n++) {
+                toolFamily[numberFamily[n]] |= isToolKey(real.key(n));
+            }
             this.slotAltStart = slotAltStartList.toArray();
             this.slotAltNumbers = altNumbersList.toArray();
             int slots = slotRecipe.length;

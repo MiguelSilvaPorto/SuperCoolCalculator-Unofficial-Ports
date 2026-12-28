@@ -286,7 +286,8 @@ public final class OrderPlanning {
     /** Full plan with held tools, free ghost-circuit types, choices, environment and cancellation. */
     public static CraftPlan planCraft(ItemStack target, int amount, Map<ItemKey, Long> liveStock, RecipeSource source,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
-        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment, BooleanSupplier cancellation) {
+        Set<String> freeCircuitTypes, RecipeChoices choices, PlanEnvironment environment,
+        BooleanSupplier cancellation) {
         if (target == null) {
             throw new IllegalArgumentException("target");
         }
