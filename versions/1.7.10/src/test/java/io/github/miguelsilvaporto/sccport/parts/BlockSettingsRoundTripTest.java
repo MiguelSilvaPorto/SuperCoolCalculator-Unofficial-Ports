@@ -41,6 +41,9 @@ import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorPos;
 import io.github.miguelsilvaporto.sccport.distributor.TileEntityStellarDistributor;
+import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
+import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
+import io.github.miguelsilvaporto.sccport.facade.FacadeLook;
 import io.github.miguelsilvaporto.sccport.gravity.TileEntityGravityLift;
 import io.github.miguelsilvaporto.sccport.logic.TileEntityLogicCalculator;
 import io.github.miguelsilvaporto.sccport.processing.RecipeIngredient;
@@ -826,8 +829,14 @@ class BlockSettingsRoundTripTest {
             "fixture made no tile for " + block.getClass()
                 .getName());
         c.augment.accept(block, scenario.tile);
+        if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockCableCovered
+            && scenario.tile instanceof TileEntityCable) {
+            if (!((TileEntityCable) scenario.tile).setFacade(WrenchTestSupport.FACADE_BLOCK, WrenchTestSupport.FACADE_META)) {
+                throw new AssertionError("could not set the facade on the covered cable round-trip");
+            }
+        }
         return scenario;
-    }
+     }
 
     @Test
     void everyTileEntityBlockHasARoundTripCase() {
@@ -883,11 +892,25 @@ class BlockSettingsRoundTripTest {
         }
         if (mode == Mode.WRENCH) {
             float hitY = scenario.tile instanceof TileEntityCable ? 0.05F : 0.5F;
+            boolean hadFacade = scenario.tile instanceof TileEntityCable
+                && ((TileEntityCable) scenario.tile).hasFacade();
             boolean used = WrenchTestSupport.useWrench(scenario, true, 0, 0.5F, hitY, 0.5F);
             assertTrue(
                 used,
                 "wrench refused " + scenario.block.getClass()
                     .getName());
+            if (hadFacade) {
+                assertFalse(
+                    ((TileEntityCable) scenario.tile).hasFacade(),
+                    "first wrench click must remove only the facade");
+                assertEquals(
+                    SccPort.cable,
+                    scenario.world.getBlock(WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z),
+                    "plain cable remains after removing the facade");
+                assertTrue(
+                    WrenchTestSupport.useWrench(scenario, true, 0, 0.5F, hitY, 0.5F),
+                    "second wrench click must dismantle the cable");
+            }
             return WrenchTestSupport.received(scenario.player);
         }
         return breakByExplosion(scenario);
@@ -1086,6 +1109,10 @@ class BlockSettingsRoundTripTest {
                     .report());
             out.setTag("CalculatorMonitor", tag);
         }
+        if (cable.hasFacade()) {
+            out.setString("FacadeBlock", FacadeBlocks.nameOf(cable.facadeBlock()));
+            out.setInteger("FacadeMeta", cable.facadeMeta());
+        }
         return out;
     }
 
@@ -1107,6 +1134,8 @@ class BlockSettingsRoundTripTest {
         TileEntityCable original = (TileEntityCable) scenario.tile;
         NBTTagCompound expectedSettings = cableSettings(original);
         Contents expectedGrid = cableGridContents(original);
+        Block originalFacade = original.hasFacade() ? original.facadeBlock() : null;
+        int originalFacadeMeta = original.facadeMeta();
         List<ItemStack> drops = breakBlock(scenario, mode);
 
         Item cableItem = Item.getItemFromBlock(
@@ -1117,6 +1146,7 @@ class BlockSettingsRoundTripTest {
         List<ItemStack> storagePanel = new ArrayList<ItemStack>();
         List<ItemStack> craftingMonitorPanel = new ArrayList<ItemStack>();
         List<ItemStack> calculatorMonitorPanel = new ArrayList<ItemStack>();
+        List<ItemStack> facadeDrops = new ArrayList<ItemStack>();
         Contents gridDrops = new Contents();
         for (ItemStack stack : drops) {
             if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
@@ -1136,11 +1166,22 @@ class BlockSettingsRoundTripTest {
                 calculatorMonitorPanel.add(stack);
             } else if (stack.getItem() == Item.getItemFromBlock(TerminalMod.wallTerminal)) {
                 // not used by the fixture
+            } else if (stack.getItem() instanceof FacadeItem) {
+                facadeDrops.add(stack);
             } else {
                 gridDrops.add(stack);
             }
         }
         assertNotNull(mainCable, "cable (" + mode + ") dropped no cable item: " + drops);
+        if (originalFacade == null) {
+            assertTrue(facadeDrops.isEmpty(), "cable (" + mode + ") dropped a facade that was not there");
+        } else {
+            assertEquals(1, facadeDrops.size(), "cable (" + mode + ") must drop its facade exactly once");
+            FacadeLook look = FacadeItem.lookOf(facadeDrops.get(0));
+            assertNotNull(look, "cable (" + mode + ") dropped an unreadable facade");
+            assertEquals(originalFacade, look.block(), "cable (" + mode + ") facade block");
+            assertEquals(originalFacadeMeta, look.meta(), "cable (" + mode + ") facade metadata");
+        }
         assertFalse(connector.isEmpty(), "cable (" + mode + ") dropped no connector item");
         assertFalse(craftingPanel.isEmpty(), "cable (" + mode + ") dropped no crafting panel item");
         assertFalse(storagePanel.isEmpty(), "cable (" + mode + ") dropped no storage monitor item");
@@ -1233,6 +1274,9 @@ class BlockSettingsRoundTripTest {
         TileEntityCable restored = (TileEntityCable) world
             .getTileEntity(WrenchTestSupport.X, WrenchTestSupport.Y, WrenchTestSupport.Z);
         assertNotNull(restored, "cable (" + mode + ") was not placed");
+        if (originalFacade != null) {
+            assertTrue(restored.setFacade(originalFacade, originalFacadeMeta), "could not restore the facade");
+        }
         assertEquals(expectedSettings, cableSettings(restored), "cable (" + mode + ") settings after reattach");
         Contents restoredGrid = cableGridContents(restored);
         restoredGrid.add(gridDrops);

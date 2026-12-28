@@ -29,9 +29,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.BlockCableCovered;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
+import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport;
 import sun.misc.Unsafe;
 
 /** The network hears of chest changes at once and reads just what changed. */
@@ -252,6 +254,35 @@ class NoticeNetworkTest {
         assertTrue(totalReads <= 2L * 27L, "only the changed chest: " + totalReads);
         assertEquals(
             Long.valueOf(11L),
+            view.list()
+                .get(key));
+    }
+
+    @Test
+    void aChestThroughAFacadeCoveredCableStillNotifiesTheNetwork() {
+        CountingChest chest = new CountingChest();
+        chest.setInventorySlotContents(0, new ItemStack(item, 5));
+        NoticeWorld world = NoticeWorld.create();
+        TileEntityCable cable = new TileEntityCable(true);
+        cable.addPart(5, new ConnectorState()); // east, targets (2, 0, 0)
+        Block facade = new Block(Material.rock) {};
+        SecurityTestSupport.registerBlock(facade, "scc_notice_test:facade_block", 39471);
+        assertTrue(cable.setFacade(facade, 2));
+        world.put(1, 0, 0, new BlockCableCovered(), BlockCable.META_CABLE, cable);
+        world.put(2, 0, 0, new TestChestBlock(), 0, chest);
+        NetworkView view = NetworkCache.view(world, 1, 0, 0);
+        assertNotNull(view);
+        ItemKey key = ItemKey.of(new ItemStack(item, 1));
+        assertEquals(
+            Long.valueOf(5L),
+            view.list()
+                .get(key));
+        chest.reads = 0L;
+        chest.setInventorySlotContents(0, new ItemStack(item, 2));
+        view.advanceRefresh(1L);
+        assertTrue(chest.reads > 0L, "the covered cable did not pass the chest notice");
+        assertEquals(
+            Long.valueOf(2L),
             view.list()
                 .get(key));
     }

@@ -83,6 +83,7 @@ import io.github.miguelsilvaporto.sccport.crafter.TileEntityGreatCrafter;
 import io.github.miguelsilvaporto.sccport.deco.DecoBlocks;
 import io.github.miguelsilvaporto.sccport.deco.Starlight;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorBlocks;
+import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.fluid.FluidKey;
 import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.forge.BlockFocusPylon;
@@ -172,6 +173,8 @@ final class WrenchTestSupport {
     private static Object[] savedItemRegistry;
     static Item SAMPLE;
     static Fluid FLUID;
+    static Block FACADE_BLOCK;
+    static final int FACADE_META = 3;
     private static int nextId = 1500;
 
     private WrenchTestSupport() {}
@@ -214,6 +217,12 @@ final class WrenchTestSupport {
         SccPort.storageConnector = connector;
         SccPort.storageTerminal = storageTerminal;
         SccPort.calculatorController = controller;
+
+        SccPort.facade = new FacadeItem();
+        registerItem(SccPort.facade, "scc_wrench_test:facade", nextFreeId());
+        FACADE_BLOCK = new Block(Material.rock) {};
+        FACADE_BLOCK.setBlockName("wrench_test_facade");
+        registerBlock(FACADE_BLOCK, "scc_wrench_test:facade_block", nextFreeId());
 
         for (SccTier tier : SccTier.values()) {
             BlockTransferCalculator fullTransfer = new BlockTransferCalculator(tier);
@@ -384,6 +393,7 @@ final class WrenchTestSupport {
             "SccPort.calculatorController",
             () -> SccPort.calculatorController,
             v -> SccPort.calculatorController = (BlockCalculatorController) v);
+        saveStatic("SccPort.facade", () -> SccPort.facade, v -> SccPort.facade = (FacadeItem) v);
         saveStatic(
             "SccPort.transferCalculator",
             () -> SccPort.transferCalculator,
@@ -1444,6 +1454,11 @@ final class WrenchTestSupport {
 
         @Override
         public void markBlockForUpdate(int x, int y, int z) {}
+
+        @Override
+        public boolean func_147451_t(int x, int y, int z) {
+            return false;
+        }
 
         @Override
         public void markBlockRangeForRenderUpdate(int x1, int y1, int z1, int x2, int y2, int z2) {}
