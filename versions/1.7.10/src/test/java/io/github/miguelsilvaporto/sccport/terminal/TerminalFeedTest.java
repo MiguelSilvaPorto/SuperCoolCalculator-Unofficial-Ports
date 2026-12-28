@@ -8,11 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -271,6 +273,55 @@ class TerminalFeedTest {
             assertFalse(window.gap);
             assertEquals(expected, window.list.items());
         }
+    }
+
+    @Test
+    void midLoadChangesNeverEndTheLoadingMark() {
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        List<ItemKey> initial = new ArrayList<ItemKey>();
+        for (int i = 0; i < 2000; i++) {
+            ItemKey key = loot(1000 + i);
+            initial.add(key);
+            stock.put(key, Long.valueOf(1L));
+        }
+        StockLog log = new StockLog();
+        log.look(stock, 1L, 0L);
+        TerminalFeed feed = new TerminalFeed(names);
+        feed.follow(log);
+        TerminalFeed.Part part = feed.next(Long.MAX_VALUE, false);
+        assertNotNull(part);
+        assertTrue(part.loading());
+        Set<ItemKey> received = new HashSet<ItemKey>(part.encoded()
+            .getIncluded()
+            .keySet());
+        List<ItemKey> sent = new ArrayList<ItemKey>(part.encoded()
+            .getIncluded()
+            .keySet());
+        assertTrue(sent.size() > 0);
+        long version = 1L;
+        long tick = 0L;
+        int parts = 1;
+        while (!received.containsAll(initial)) {
+            tick++;
+            version++;
+            ItemKey changed = sent.get((int) (tick % sent.size()));
+            stock.put(changed, Long.valueOf(stock.get(changed)
+                .longValue() + 1L));
+            log.look(stock, version, tick);
+            feed.follow(log);
+            part = feed.next(Long.MAX_VALUE, false);
+            assertNotNull(part, "the loading list ended after " + parts + " parts");
+            parts++;
+            assertTrue(parts < 100, "the loading list did not end");
+            assertTrue(part.loading(), "part " + parts + " was marked as a real change");
+            received.addAll(part.encoded()
+                .getIncluded()
+                .keySet());
+            sent.addAll(part.encoded()
+                .getIncluded()
+                .keySet());
+        }
+        assertTrue(parts > 1, "the test needs a loading list of several parts, was " + parts);
     }
 
     @Test
