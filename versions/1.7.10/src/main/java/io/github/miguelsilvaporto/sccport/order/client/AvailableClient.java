@@ -17,6 +17,7 @@ import java.util.Set;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.ClientNetwork;
 import io.github.miguelsilvaporto.sccport.order.AvailableCodec;
 import io.github.miguelsilvaporto.sccport.order.CraftableAssembler;
 import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
@@ -191,6 +192,12 @@ public final class AvailableClient {
         return state.keys;
     }
 
+    /** Also true for what only a machine of the network makes; {@link CraftableClient} knows the table recipes. */
+    public static synchronized boolean contains(int x, int y, int z, ItemKey key) {
+        State state = STATES.get(new TerminalKey(x, y, z));
+        return key != null && state != null && state.received && state.items.contains(key);
+    }
+
     public static synchronized boolean hasAnswer(int x, int y, int z) {
         State state = STATES.get(new TerminalKey(x, y, z));
         return state != null && state.received;
@@ -202,7 +209,7 @@ public final class AvailableClient {
 
     /** Asks the server to send the full set of this open terminal again. */
     public static void requestFull(int x, int y, int z) {
-        OrderNetwork.sendToServer(new OrderAvailableRequestMessage(x, y, z));
+        OrderNetwork.sendToServer(new OrderAvailableRequestMessage(x, y, z), ClientNetwork.player());
     }
 
     // Kept for tests and reflection readability.

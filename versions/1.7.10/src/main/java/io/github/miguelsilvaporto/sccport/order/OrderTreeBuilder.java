@@ -24,6 +24,7 @@ import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeIdentity;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -36,6 +37,7 @@ public final class OrderTreeBuilder {
 
     private final RecipeSource source;
     private final RecipeChoices choices;
+    private final RecipeRules rules;
     private final CraftPlan plan;
     private final Map<ItemKey, Long> stock;
     private final Map<ItemKey, Long> missing;
@@ -45,8 +47,14 @@ public final class OrderTreeBuilder {
     private int nodes;
 
     private OrderTreeBuilder(RecipeSource source, RecipeChoices choices, CraftPlan plan, Map<ItemKey, Long> stock) {
+        this(source, choices, RecipeRules.EMPTY, plan, stock);
+    }
+
+    private OrderTreeBuilder(RecipeSource source, RecipeChoices choices, RecipeRules rules, CraftPlan plan,
+        Map<ItemKey, Long> stock) {
         this.source = source;
         this.choices = choices == null ? RecipeChoices.NONE : choices;
+        this.rules = rules == null ? RecipeRules.EMPTY : rules;
         this.plan = plan;
         this.stock = stock == null ? Collections.<ItemKey, Long>emptyMap() : stock;
         this.missing = plan == null ? Collections.<ItemKey, Long>emptyMap() : plan.getMissingItems();
@@ -73,11 +81,16 @@ public final class OrderTreeBuilder {
 
     public static OrderTreeData build(int nonce, ItemStack targetStack, int amount, CraftPlan plan,
         Map<ItemKey, Long> planningStock, RecipeSource source, RecipeChoices choices) {
+        return build(nonce, targetStack, amount, plan, planningStock, source, choices, RecipeRules.EMPTY);
+    }
+
+    public static OrderTreeData build(int nonce, ItemStack targetStack, int amount, CraftPlan plan,
+        Map<ItemKey, Long> planningStock, RecipeSource source, RecipeChoices choices, RecipeRules rules) {
         ItemKey target = ItemKey.of(targetStack);
         if (target == null || source == null) {
             return OrderTreeData.failed(nonce, target, amount, OrderKeys.REASON_FAILED);
         }
-        OrderTreeBuilder builder = new OrderTreeBuilder(source, choices, plan, planningStock);
+        OrderTreeBuilder builder = new OrderTreeBuilder(source, choices, rules, plan, planningStock);
         OrderTreeData.Node root = builder.buildNode(target, Math.max(1, amount), true, false, null, false, false, 0);
         if (root == null) {
             return OrderTreeData.failed(nonce, target, amount, OrderKeys.REASON_FAILED);
@@ -85,7 +98,8 @@ public final class OrderTreeBuilder {
         root = builder.withRecipeCounts(root);
         String note = null;
         if (!builder.planPossible) {
-            boolean fixed = containsFixed(root) || builder.choices.fixedRecipe(target) != null;
+            boolean fixed = containsFixed(root) || builder.choices.fixedRecipe(target) != null
+                || builder.rules.preferredRecipe(target) != null;
             note = fixed ? NOTE_PINNED : NOTE_WISH;
         }
         return OrderTreeData.tree(nonce, target, amount, root, note);
@@ -168,7 +182,7 @@ public final class OrderTreeBuilder {
                 kind = OrderTreeData.NodeKind.STORAGE;
             }
             String fixedId = choices.fixedRecipe(item);
-            boolean fixedRecipe = fixedId != null;
+            boolean fixedRecipe = fixedId != null || rules.preferredRecipe(item) != null;
             return new OrderTreeData.Node(
                 item,
                 safeAmount,
@@ -216,7 +230,9 @@ public final class OrderTreeBuilder {
         }
         boolean repeat = !expanded.add(item);
         String fixedId = choices.fixedRecipe(item);
-        boolean fixedRecipe = fixedId != null && fixedId.equals(recipe.getId());
+        String networkPick = rules.preferredRecipe(item);
+        boolean fixedRecipe = fixedId != null && fixedId.equals(recipe.getId())
+            || networkPick != null && networkPick.equals(recipe.getId());
         OrderTreeData.NodeKind kind = root ? OrderTreeData.NodeKind.TARGET : OrderTreeData.NodeKind.CRAFT;
         if (repeat || depth >= MAX_DEPTH) {
             return new OrderTreeData.Node(
@@ -255,7 +271,8 @@ public final class OrderTreeBuilder {
                     step.getTimes(),
                     step,
                     depth + 1);
-                boolean partFixed = fixedId != null && fixedId.equals(partRecipe.getId());
+                boolean partFixed = fixedId != null && fixedId.equals(partRecipe.getId())
+                    || networkPick != null && networkPick.equals(partRecipe.getId());
                 parts.add(
                     new OrderTreeData.Node(
                         item,
@@ -323,11 +340,17 @@ public final class OrderTreeBuilder {
         boolean fixedIngredient, boolean fixedAny, int depth) {
         long have = value(stock, item);
         String fixedId = choices.fixedRecipe(item);
+        List<CraftRecipe> allowed = rules.isEmpty() ? recipesFor(item) : rules.applyTo(item, recipesFor(item));
         CraftRecipe chosen = null;
         boolean fixedRecipe = false;
-        if (fixedId != null) {
-            chosen = recipeWithId(item, fixedId);
-            if (chosen == null) {
+        String networkPick = rules.preferredRecipe(item);
+        CraftRecipe preferred = networkPick == null ? null : recipeWithId(allowed, item, networkPick);
+        if (preferred != null) {
+            chosen = preferred;
+            fixedRecipe = true;
+        } else if (fixedId != null) {
+            CraftRecipe playerFixed = recipeWithId(item, fixedId);
+            if (playerFixed == null) {
                 // Fixed recipe gone: red missing line, never another recipe.
                 return new OrderTreeData.Node(
                     item,
@@ -348,7 +371,32 @@ public final class OrderTreeBuilder {
                     Collections.<OrderTreeData.Node>emptyList(),
                     0);
             }
-            fixedRecipe = true;
+            if (!rules.isEmpty() && (rules.forbidsRecipe(playerFixed) || !containsRecipe(allowed, playerFixed))) {
+                chosen = pickWishRecipe(item, allowed);
+                if (chosen == null) {
+                    return new OrderTreeData.Node(
+                        item,
+                        amount,
+                        OrderTreeData.NodeKind.MISSING,
+                        null,
+                        null,
+                        0L,
+                        tool,
+                        false,
+                        fixedIngredient,
+                        fixedAny,
+                        ingredientKey,
+                        0,
+                        false,
+                        0,
+                        0,
+                        Collections.<OrderTreeData.Node>emptyList(),
+                        0);
+                }
+            } else {
+                chosen = playerFixed;
+                fixedRecipe = true;
+            }
         } else if (have >= amount) {
             return new OrderTreeData.Node(
                 item,
@@ -369,7 +417,7 @@ public final class OrderTreeBuilder {
                 Collections.<OrderTreeData.Node>emptyList(),
                 0);
         } else {
-            chosen = pickWishRecipe(item);
+            chosen = pickWishRecipe(item, allowed);
             if (chosen == null) {
                 return new OrderTreeData.Node(
                     item,
@@ -585,7 +633,11 @@ public final class OrderTreeBuilder {
     }
 
     private CraftRecipe recipeWithId(ItemKey item, String id) {
-        for (CraftRecipe recipe : recipesFor(item)) {
+        return recipeWithId(recipesFor(item), item, id);
+    }
+
+    private CraftRecipe recipeWithId(List<CraftRecipe> recipes, ItemKey item, String id) {
+        for (CraftRecipe recipe : recipes) {
             if (recipe != null && item.equals(recipe.getOutputKey()) && id.equals(recipe.getId())) {
                 return recipe;
             }
@@ -593,10 +645,27 @@ public final class OrderTreeBuilder {
         return null;
     }
 
+    private static boolean containsRecipe(List<CraftRecipe> recipes, CraftRecipe wanted) {
+        if (recipes == null || wanted == null) {
+            return false;
+        }
+        for (CraftRecipe recipe : recipes) {
+            if (recipe == wanted || recipe != null && wanted.getId()
+                .equals(recipe.getId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private CraftRecipe pickWishRecipe(ItemKey item) {
+        return pickWishRecipe(item, recipesFor(item));
+    }
+
+    private CraftRecipe pickWishRecipe(ItemKey item, List<CraftRecipe> list) {
         CraftRecipe best = null;
         long bestScore = Long.MIN_VALUE;
-        for (CraftRecipe recipe : recipesFor(item)) {
+        for (CraftRecipe recipe : list) {
             if (recipe == null || !item.equals(recipe.getOutputKey())) {
                 continue;
             }

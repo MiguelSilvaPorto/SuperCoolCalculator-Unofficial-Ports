@@ -28,6 +28,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterPower;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.storage.BulkStorage;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -856,6 +857,10 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
             setStatus("notool");
             return;
         }
+        if (BreakingTinkersTools.isTool(tool) && BreakingTinkersTools.broken(tool)) {
+            setStatus("broken");
+            return;
+        }
         if (BreakingToolWear.spent(tool, keepTool, grade)) {
             setStatus("spent");
             return;
@@ -1311,6 +1316,9 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
         if (worldObj == null || worldObj.isRemote) {
             return;
         }
+        if (WrenchDrops.record(stack)) {
+            return;
+        }
         EntityItem item = new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack.copy());
         item.delayBeforeCanPickup = 10;
         worldObj.spawnEntityInWorld(item);
@@ -1326,6 +1334,9 @@ public class TileEntityBreakingCalculator extends TileEntity implements IInvento
         tool = null;
         touch();
         if (world == null || world.isRemote) {
+            return;
+        }
+        if (WrenchDrops.record(dropped)) {
             return;
         }
         EntityItem item = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, dropped);

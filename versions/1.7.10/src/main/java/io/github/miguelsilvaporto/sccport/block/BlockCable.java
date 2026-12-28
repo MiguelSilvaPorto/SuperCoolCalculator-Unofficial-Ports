@@ -19,6 +19,7 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.GuiHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingDrops;
@@ -142,6 +143,20 @@ public class BlockCable extends BlockContainer {
         if (!world.isRemote) {
             NetworkCache.invalidate(world);
         }
+    }
+
+    @Override
+    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
+        if (world != null && !world.isRemote
+            && (player == null || player.capabilities == null || !player.capabilities.isCreativeMode)) {
+            dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
+        }
+        return super.removedByPlayer(world, player, x, y, z, willHarvest);
+    }
+
+    @Override
+    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
+        // removedByPlayer already dropped the cable and its parts while the tile entity existed.
     }
 
     @Override
@@ -339,11 +354,19 @@ public class BlockCable extends BlockContainer {
      * Returns false when the whole block should break normally.
      */
     public boolean breakHit(World world, int x, int y, int z, int partSide, EntityPlayer player) {
+        boolean drop = player == null || player.capabilities == null || !player.capabilities.isCreativeMode;
+        return takePart(world, x, y, z, partSide, player, drop);
+    }
+
+    /**
+     * Removes one part or one panel. With drop true its item and any crafting grid go to the
+     * normal drop path; the Wrench collects those items instead while it is dismantling.
+     */
+    public boolean takePart(World world, int x, int y, int z, int partSide, EntityPlayer player, boolean drop) {
         TileEntityCable cable = cableAt(world, x, y, z);
         if (cable == null) {
             return false;
         }
-        boolean drop = player == null || !player.capabilities.isCreativeMode;
         if (partSide >= 0 && partSide < 6 && cable.getPanel(partSide) != null) {
             TerminalPanelState removed = cable.removePanel(partSide);
             if (!world.isRemote) {
@@ -410,6 +433,9 @@ public class BlockCable extends BlockContainer {
 
     private static void dropStack(World world, int x, int y, int z, ItemStack stack) {
         if (stack == null || world.isRemote) {
+            return;
+        }
+        if (WrenchDrops.record(stack)) {
             return;
         }
         EntityItem item = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack);

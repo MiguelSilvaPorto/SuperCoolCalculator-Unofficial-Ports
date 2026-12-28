@@ -27,6 +27,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Six-tier Star Quarry core: front faces the player, area lies behind it. */
@@ -199,6 +200,9 @@ public class BlockStarQuarry extends BlockContainer {
                 List<ItemStack> drops = ((TileEntityStarQuarry) tile).drain();
                 for (ItemStack stack : drops) {
                     if (stack == null || stack.stackSize <= 0) {
+                        continue;
+                    }
+                    if (WrenchDrops.record(stack)) {
                         continue;
                     }
                     EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack);

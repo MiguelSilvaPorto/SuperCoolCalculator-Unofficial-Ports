@@ -22,6 +22,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCue;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
@@ -111,6 +112,9 @@ public class BlockStarAnvil extends BlockContainer {
                     if (stack == null || stack.stackSize <= 0) {
                         continue;
                     }
+                    if (WrenchDrops.record(stack)) {
+                        continue;
+                    }
                     EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack);
                     world.spawnEntityInWorld(entity);
                 }
@@ -180,7 +184,9 @@ public class BlockStarAnvil extends BlockContainer {
             return;
         }
         playSoundAt(world, x, y, z, SoundCues.ANVIL_UPGRADE_TABLE);
-        if (kind == AnvilLogic.UpgradeKind.WINGS) {
+        if (kind == AnvilLogic.UpgradeKind.POCKET) {
+            Sparks.burst(world, SparkKind.END_ROD, x + 0.5D, y + 1.1D, z + 0.5D, 24, 0.35D, 0.2D, 0.35D, 0.05D);
+        } else if (kind == AnvilLogic.UpgradeKind.WINGS) {
             playSoundAt(world, x, y, z, SoundCues.ANVIL_WINGS_ELYTRA);
             Sparks.burst(world, SparkKind.END_ROD, x + 0.5D, y + 1.1D, z + 0.5D, 30, 0.4D, 0.2D, 0.4D, 0.05D);
         } else if (kind == AnvilLogic.UpgradeKind.OMNI || kind == AnvilLogic.UpgradeKind.MODULE) {

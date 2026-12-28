@@ -32,6 +32,21 @@ class StatusCommandTest {
         RailcraftCraftingManager.blastFurnace = null;
     }
 
+    /**
+     * The game asks this first and refuses unknown commands to ordinary players, so help and the manual never opened.
+     */
+    @Test
+    void everyPlayerMayAskForHelpAndTheManual() {
+        List<IChatComponent> messages = new ArrayList<IChatComponent>();
+        ICommandSender player = sender(false, messages);
+        assertTrue(new CommandNetwork().canCommandSenderUseCommand(player));
+        new CommandNetwork().processCommand(player, new String[] { "help" });
+        assertTrue(messages.size() > 1);
+        messages.clear();
+        new CommandNetwork().processCommand(player, new String[] { "status" });
+        assertEquals("scc.cmd.status.noperm", ((ChatComponentTranslation) messages.get(0)).getKey());
+    }
+
     @Test
     void operatorSeesEveryStatusSectionAndRefusesNothingSilently() {
         final List<IChatComponent> messages = new ArrayList<IChatComponent>();

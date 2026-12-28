@@ -12,12 +12,13 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.netty.buffer.ByteBuf;
 
 /** Server-to-client report text of the Network Tool. */
 public final class PartReportMessage implements IMessage {
 
-    private static final int MAX_TEXT = 32768;
+    private static final int MAX_TEXT = NetworkMessageGuard.MAX_BYTES - 4;
     private String text = "";
 
     public PartReportMessage() {}

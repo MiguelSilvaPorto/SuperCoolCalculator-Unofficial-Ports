@@ -21,9 +21,12 @@ import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
+import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
@@ -35,6 +38,7 @@ import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
 import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
@@ -427,11 +431,13 @@ public final class OrderServer {
         final Map<ItemKey, Long> liveStock;
         final FluidStore liveFluids;
         final NetworkMachines.Info machines;
+        final RecipeRules rules;
         try {
             NetworkView network = NetworkCache.view(world, message.getX(), message.getY(), message.getZ());
             liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
+            rules = ControllerRules.recipeRules(world, network);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Could not list storage for order plan", e);
             sendPlan(
@@ -473,6 +479,7 @@ public final class OrderServer {
                                 machineTools,
                                 machines.selectableCircuitTypes(),
                                 choices,
+                                rules,
                                 search::isCancelled);
                             answer = OrderPlanData.maxAnswer(nonce, targetKey, max.getMaxAmount(), max.getReasonKey());
                         } else {
@@ -488,6 +495,7 @@ public final class OrderServer {
                                 machineTools,
                                 machines.selectableCircuitTypes(),
                                 choices,
+                                rules,
                                 search::isCancelled);
                         }
                         byte[] data = encodeBoundedOrFallback(answer);
@@ -570,11 +578,13 @@ public final class OrderServer {
         final Map<ItemKey, Long> liveStock;
         final FluidStore liveFluids;
         final NetworkMachines.Info machines;
+        final RecipeRules rules;
         try {
             NetworkView network = NetworkCache.view(world, x, y, z);
             liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
+            rules = ControllerRules.recipeRules(world, network);
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Could not list storage for order", e);
             sendResult(player, OrderResultData.executionFailed(targetKey, amount));
@@ -602,7 +612,8 @@ public final class OrderServer {
                     seedStock,
                     machineTools,
                     machines.selectableCircuitTypes(),
-                    pruned.kept);
+                    pruned.kept,
+                    rules);
                 return new OrderTask(planned, pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
             }
         }, new OrderWorker.Done<OrderTask>() {
@@ -779,11 +790,13 @@ public final class OrderServer {
         final Map<ItemKey, Long> stock;
         final FluidStore fluids;
         final NetworkMachines.Info machines;
+        final RecipeRules rules;
 
-        NetworkSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines) {
+        NetworkSnapshot(Map<ItemKey, Long> stock, FluidStore fluids, NetworkMachines.Info machines, RecipeRules rules) {
             this.stock = stock;
             this.fluids = fluids;
             this.machines = machines;
+            this.rules = rules;
         }
     }
 
@@ -792,7 +805,8 @@ public final class OrderServer {
         Map<ItemKey, Long> stock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
         FluidStore fluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
         NetworkMachines.Info machines = NetworkMachines.scan(world, network);
-        return new NetworkSnapshot(stock, fluids, machines);
+        RecipeRules rules = ControllerRules.recipeRules(world, network);
+        return new NetworkSnapshot(stock, fluids, machines, rules);
     }
 
     /** Server thread handler for tree, recipe page, ingredient option and fixed choice requests. */
@@ -826,8 +840,50 @@ public final class OrderServer {
             case OrderTreeRequestMessage.OP_FIX_INGREDIENT:
                 handleFixIngredient(player, message, world, now);
                 break;
+            case OrderTreeRequestMessage.OP_RULE:
+                handleRuleAction(player, message, world, now);
+                break;
             default:
                 break;
+        }
+    }
+
+    /** Applies one recipe-rule op from the order-tree recipe picker and sends a fresh page. */
+    private static void handleRuleAction(EntityPlayerMP player, OrderTreeRequestMessage message, World world,
+        long now) {
+        ItemStack itemStack = OrderValidation.validTarget(message.getItemStack());
+        if (itemStack == null) {
+            return;
+        }
+        String op = message.getRuleOp();
+        if (op == null || op.isEmpty() || op.length() > OrderTreeRequestMessage.MAX_RULE_OP_CHARS) {
+            return;
+        }
+        NetworkView view = null;
+        try {
+            view = NetworkCache.view(world, message.getX(), message.getY(), message.getZ());
+        } catch (RuntimeException e) {
+            SccPort.LOG.warn("Could not find the controller for a recipe rule action", e);
+        }
+        TileEntityCalculatorController lead = view == null ? null : ControllerRules.lead(world, view);
+        if (lead == null) {
+            player.addChatMessage(new ChatComponentTranslation("scc.msg.reciperules.bad"));
+        } else {
+            String error = lead.applyRecipeRule(op, player.getCommandSenderName());
+            if (error != null) {
+                player.addChatMessage(new ChatComponentTranslation("scc.msg.reciperules." + error));
+            }
+        }
+        OrderTreeRequestMessage pageMessage = OrderTreeRequestMessage.recipes(
+            message.getX(),
+            message.getY(),
+            message.getZ(),
+            message.getNonce(),
+            itemStack,
+            message.getPage(),
+            message.getPageSize());
+        if (pageMessage.isValid()) {
+            handleRecipePage(player, pageMessage, world, now);
         }
     }
 
@@ -881,7 +937,8 @@ public final class OrderServer {
                         snap.stock,
                         snap.machines.heldTools(),
                         snap.machines.selectableCircuitTypes(),
-                        pruned.kept);
+                        pruned.kept,
+                        snap.rules);
                     return new TreeTask(treeBytes(tree), pruned.kept, pruned.dropped, !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
                     SccPort.LOG.warn("Craft tree failed", e);
@@ -961,8 +1018,16 @@ public final class OrderServer {
             @Override
             public TreeTask run() {
                 try {
-                    OrderRecipeData data = OrderRecipeBuilder
-                        .build(nonce, planItem, page, pageSize, source, choices, snap.stock);
+                    OrderRecipeData data = OrderRecipeBuilder.build(
+                        nonce,
+                        planItem,
+                        page,
+                        pageSize,
+                        source,
+                        choices,
+                        snap.stock,
+                        snap.rules,
+                        snap.machines.machineTypes());
                     return new TreeTask(
                         recipesBytes(data),
                         choices,
@@ -1153,7 +1218,8 @@ public final class OrderServer {
                         snap.fluids,
                         snap.stock,
                         snap.machines.heldTools(),
-                        updated);
+                        updated,
+                        snap.rules);
                     return new TreeTask(treeBytes(tree), updated, pruned.dropped, changed || !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
                     SccPort.LOG.warn("Fixed recipe request failed", e);
@@ -1285,7 +1351,8 @@ public final class OrderServer {
                         snap.fluids,
                         snap.stock,
                         snap.machines.heldTools(),
-                        updated);
+                        updated,
+                        snap.rules);
                     return new TreeTask(treeBytes(tree), updated, pruned.dropped, changed || !pruned.dropped.isEmpty());
                 } catch (Throwable e) {
                     SccPort.LOG.warn("Fixed ingredient request failed", e);

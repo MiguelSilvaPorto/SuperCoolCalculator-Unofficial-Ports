@@ -12,6 +12,7 @@ import java.util.List;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ClientNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentHistory;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentLine;
@@ -28,14 +29,14 @@ public final class OrderRecentClient {
     private OrderRecentClient() {}
 
     public static void request(int x, int y, int z) {
-        OrderNetwork.sendToServer(OrderRecentRequestMessage.get(x, y, z));
+        OrderNetwork.sendToServer(OrderRecentRequestMessage.get(x, y, z), ClientNetwork.player());
     }
 
     public static void forget(int x, int y, int z, ItemKey key) {
         if (key == null) {
             return;
         }
-        OrderNetwork.sendToServer(OrderRecentRequestMessage.forget(x, y, z, key.toStack(1)));
+        OrderNetwork.sendToServer(OrderRecentRequestMessage.forget(x, y, z, key.toStack(1)), ClientNetwork.player());
     }
 
     public static void receive(List<OrderRecentLine> incoming) {

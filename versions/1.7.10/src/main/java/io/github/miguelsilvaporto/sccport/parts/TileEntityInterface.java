@@ -239,6 +239,9 @@ public class TileEntityInterface extends TileEntity
         if (worldObj == null || stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
             return;
         }
+        if (WrenchDrops.record(stack)) {
+            return;
+        }
         EntityItem entity = new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack.copy());
         entity.delayBeforeCanPickup = 0;
         worldObj.spawnEntityInWorld(entity);

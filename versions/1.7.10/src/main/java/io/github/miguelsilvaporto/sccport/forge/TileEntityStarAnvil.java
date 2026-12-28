@@ -87,10 +87,10 @@ public class TileEntityStarAnvil extends TileEntity implements IInventory {
     @Override
     public boolean isItemValidForSlot(int index, ItemStack stack) {
         if (index == 0) {
-            return StellarGearAccess.isGear(stack);
+            return StellarGearAccess.isGear(stack) || StellarPocketAccess.isPocket(stack);
         }
         if (index == 1) {
-            return AnvilLogic.isAddon(stack);
+            return AnvilLogic.isAddon(stack) || AnvilLogic.isPocketAddon(getStackInSlot(0), stack);
         }
         return false;
     }
@@ -186,6 +186,15 @@ public class TileEntityStarAnvil extends TileEntity implements IInventory {
 
         static boolean isGear(ItemStack stack) {
             return io.github.miguelsilvaporto.sccport.gear.StellarGear.isGear(stack);
+        }
+    }
+
+    private static final class StellarPocketAccess {
+
+        private StellarPocketAccess() {}
+
+        static boolean isPocket(ItemStack stack) {
+            return io.github.miguelsilvaporto.sccport.tools.StellarPocket.isPocket(stack);
         }
     }
 }

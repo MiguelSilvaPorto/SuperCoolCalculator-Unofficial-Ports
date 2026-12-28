@@ -56,11 +56,10 @@ public final class GearChargeWarning {
             return;
         }
         if (player.capabilities != null && player.capabilities.isCreativeMode) {
-            RULES.clear();
+            // Original leaves WARNED untouched in creative mode and when the setting is off.
             return;
         }
         if (!settingOn()) {
-            RULES.clear();
             return;
         }
         ItemStack[] armor = player.inventory.armorInventory;

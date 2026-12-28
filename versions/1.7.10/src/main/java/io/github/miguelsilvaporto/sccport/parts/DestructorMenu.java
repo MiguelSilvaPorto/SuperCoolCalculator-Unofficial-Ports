@@ -9,13 +9,14 @@ package io.github.miguelsilvaporto.sccport.parts;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
-public class DestructorMenu extends Container {
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
+
+public class DestructorMenu extends SccContainer {
 
     public static final int STAGE_Y = 18;
     public static final int STAGE_H = 44;

@@ -21,6 +21,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityChecker;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityIndex;
 import io.github.miguelsilvaporto.sccport.craft.AvailabilityRecipes;
@@ -29,6 +30,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.RecipeCache;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeSource;
@@ -99,6 +101,7 @@ public final class AvailableServer {
         boolean dirty = true;
         long lastScheduledNanos = Long.MIN_VALUE;
         RecipeCache lastCache;
+        String lastRules = "";
         ComputeToken runningToken;
         Set<ItemKey> availableSet;
         final AvailabilityChecker.Cache passCache = new AvailabilityChecker.Cache();
@@ -256,6 +259,14 @@ public final class AvailableServer {
                     state.dirty = true;
                     cancelRunning(state);
                 }
+                if (state.world != null && state.world.getTotalWorldTime() % 20L == 0L) {
+                    String currentRules = ControllerRules.recipeRules(state.world, state.view)
+                        .encode();
+                    if (!currentRules.equals(state.lastRules)) {
+                        state.dirty = true;
+                        cancelRunning(state);
+                    }
+                }
                 if (state.dirty && state.runningToken == null && due(state.lastScheduledNanos, now)) {
                     schedule(state, cache, now);
                 }
@@ -321,6 +332,8 @@ public final class AvailableServer {
         }
         final NetworkMachines.Info machineInfo = machines;
         final Set<ItemKey> machineTools = new LinkedHashSet<ItemKey>(machineInfo.heldTools());
+        final RecipeRules rules = ControllerRules.recipeRules(state.world, state.view);
+        state.lastRules = rules.encode();
         final ComputeToken token = new ComputeToken();
         state.lastCache = cache;
         state.lastScheduledNanos = now;
@@ -339,12 +352,14 @@ public final class AvailableServer {
                     return null;
                 }
                 AvailabilityIndex extra = AvailabilityIndex.empty();
+                Set<ItemKey> orderable = craftable;
                 try {
                     RecipeSource machineSource = machineInfo.source(cache);
                     if (machineSource instanceof MachineRecipeSource) {
                         List<CraftRecipe> extraRecipes = ((MachineRecipeSource) machineSource).extraRecipes();
                         if (!extraRecipes.isEmpty()) {
                             extra = AvailabilityIndex.ofRecipes(extraRecipes);
+                            orderable = orderable(craftable, extraRecipes);
                         }
                     }
                 } catch (Throwable e) {
@@ -363,7 +378,8 @@ public final class AvailableServer {
                     stock,
                     machineTools,
                     machineInfo.selectableCircuitTypes(),
-                    craftable,
+                    orderable,
+                    rules,
                     BUDGET_NANOS,
                     token,
                     state.passCache);
@@ -375,6 +391,18 @@ public final class AvailableServer {
                 onComputeDone(jobEpoch, state, token, result, error);
             }
         });
+    }
+
+    /** What the table makes and what the machines of this network make: both can be ordered, so both are listed. */
+    static Set<ItemKey> orderable(Set<ItemKey> table, List<CraftRecipe> machine) {
+        final Set<ItemKey> result = new LinkedHashSet<ItemKey>(table);
+        for (CraftRecipe recipe : machine) {
+            ItemKey key = recipe == null ? null : ItemKey.of(recipe.getOutput());
+            if (key != null) {
+                result.add(key);
+            }
+        }
+        return result;
     }
 
     private static void onComputeDone(long jobEpoch, NetworkState state, ComputeToken token,

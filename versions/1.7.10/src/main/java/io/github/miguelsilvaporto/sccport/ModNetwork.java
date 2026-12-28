@@ -23,7 +23,7 @@ public final class ModNetwork {
     private ModNetwork() {}
 
     public static void init() {
-        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_unofficial_connector");
+        channel = NetworkRegistry.INSTANCE.newSimpleChannel("scc_connector");
         channel.registerMessage(ConnectorActionMessage.Handler.class, ConnectorActionMessage.class, 0, Side.SERVER);
         channel.registerMessage(ConnectorInfoMessage.Handler.class, ConnectorInfoMessage.class, 1, Side.CLIENT);
     }
