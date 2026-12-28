@@ -60,13 +60,15 @@ final class SpreadChestFixture {
     final CraftingGridLogic.RecipeFinder finder;
     final ShiftCraftSession session;
     final int extraCount;
+    final boolean slow;
 
     /**
      * @param planksMode false: slot 20 holds logs and one log crafts 4 planks;
      *                   true: slot 20 holds planks and 8 planks craft one chest.
      */
-    private SpreadChestFixture(int chestCount, int[] kindsPerChest, boolean planksMode, int extraCount) {
+    private SpreadChestFixture(int chestCount, int[] kindsPerChest, boolean planksMode, int extraCount, boolean slow) {
         this.extraCount = extraCount;
+        this.slow = slow;
         log = new Item().setMaxStackSize(64);
         planks = new Item().setMaxStackSize(64);
         resultChest = new Item().setMaxStackSize(64);
@@ -134,7 +136,7 @@ final class SpreadChestFixture {
 
                     @Override
                     public boolean repeatable() {
-                        return true;
+                        return !slow;
                     }
                 };
             }
@@ -170,7 +172,7 @@ final class SpreadChestFixture {
         for (int i = 0; i < chestCount; i++) {
             kinds[i] = KINDS_PER_CHEST;
         }
-        SpreadChestFixture fixture = new SpreadChestFixture(chestCount, kinds, false, 10);
+        SpreadChestFixture fixture = new SpreadChestFixture(chestCount, kinds, false, 10, false);
         fixture.openNetwork();
         return fixture;
     }
@@ -185,7 +187,32 @@ final class SpreadChestFixture {
                 throw new IllegalArgumentException("too many kinds for the extra slot");
             }
         }
-        SpreadChestFixture fixture = new SpreadChestFixture(chestCount, kinds, false, 10);
+        SpreadChestFixture fixture = new SpreadChestFixture(chestCount, kinds, false, 10, false);
+        fixture.openNetwork();
+        return fixture;
+    }
+
+    static SpreadChestFixture slowLogsToPlanks(int chestCount) {
+        int[] kinds = new int[chestCount];
+        for (int i = 0; i < chestCount; i++) {
+            kinds[i] = KINDS_PER_CHEST;
+        }
+        SpreadChestFixture fixture = new SpreadChestFixture(chestCount, kinds, false, 10, true);
+        fixture.openNetwork();
+        return fixture;
+    }
+
+    static SpreadChestFixture slowLogsAndKindsToPlanks(int chestCount, int totalKinds) {
+        int[] kinds = new int[chestCount];
+        int each = totalKinds / chestCount;
+        int extra = totalKinds % chestCount;
+        for (int i = 0; i < chestCount; i++) {
+            kinds[i] = each + (i < extra ? 1 : 0);
+            if (kinds[i] > 20) {
+                throw new IllegalArgumentException("too many kinds for the extra slot");
+            }
+        }
+        SpreadChestFixture fixture = new SpreadChestFixture(chestCount, kinds, false, 10, true);
         fixture.openNetwork();
         return fixture;
     }
@@ -195,7 +222,7 @@ final class SpreadChestFixture {
         for (int i = 0; i < chestCount; i++) {
             kinds[i] = KINDS_PER_CHEST;
         }
-        SpreadChestFixture fixture = new SpreadChestFixture(chestCount, kinds, true, planksPerChest);
+        SpreadChestFixture fixture = new SpreadChestFixture(chestCount, kinds, true, planksPerChest, false);
         fixture.openNetwork();
         return fixture;
     }
@@ -302,6 +329,9 @@ final class SpreadChestFixture {
             result.gridFingerprints.add(Long.valueOf(nowGrid));
             previousFingerprint = nowFingerprint;
             previousGrid = nowGrid;
+            if (heavy) {
+                WorkLoad.spent(WorkLoad.Kind.TERMINALS, view, 0, 0, 0, 0, 20_000_000L);
+            }
             WorkLoad.tick();
         }
         result.stepRefreshCalls = view.refreshCalls() - result.listRefreshCalls;

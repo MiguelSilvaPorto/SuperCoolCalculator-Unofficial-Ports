@@ -126,6 +126,34 @@ class SpreadChestCraftingTest {
         assertTrue(largeResult.stepRefreshCalls == 0);
     }
 
+    @Test
+    void slowClicksAt128And512ChestsChangeEveryTickEvenOnAHeavyNetwork() {
+        SpreadChestFixture small = SpreadChestFixture.slowLogsToPlanks(128);
+        SpreadChestFixture.TickResult smallResult = small.runUntilDone(1000, true, true);
+        report("HEAVY SLOW 128 chests, 2304 planks", small, smallResult, SpreadChestFixture.CountingChest.reads,
+            SpreadChestFixture.CountingChest.writes);
+        assertEquals(576, small.session.craftsDone());
+        assertEquals(2304, small.countInPlayer(small.planks));
+        assertTrue(smallResult.ticks > 2, "the slow path took " + smallResult.ticks + " ticks");
+        assertTrue(smallResult.changedEveryTick, "the slow click waited in a tick");
+        assertTrue(smallResult.maxTickMillis() <= 25.0D, "worst slow tick " + smallResult.maxTickMillis() + " ms");
+        assertTrue(smallResult.stepRefreshCalls == 0);
+
+        SpreadChestFixture.CountingChest.resetCounters();
+        WorkLoad.clear();
+        WorkLoad.load(null);
+        SpreadChestFixture large = SpreadChestFixture.slowLogsAndKindsToPlanks(512, 10000);
+        SpreadChestFixture.TickResult largeResult = large.runUntilDone(1000, true, true);
+        report("HEAVY SLOW 512 chests, 10000 kinds, 2304 planks", large, largeResult,
+            SpreadChestFixture.CountingChest.reads, SpreadChestFixture.CountingChest.writes);
+        assertEquals(576, large.session.craftsDone());
+        assertEquals(2304, large.countInPlayer(large.planks));
+        assertTrue(largeResult.ticks > 2, "the slow path took " + largeResult.ticks + " ticks");
+        assertTrue(largeResult.changedEveryTick, "the slow click waited in a tick");
+        assertTrue(largeResult.maxTickMillis() <= 25.0D, "worst slow tick " + largeResult.maxTickMillis() + " ms");
+        assertTrue(largeResult.stepRefreshCalls == 0);
+    }
+
     private static int countKinds(SpreadChestFixture fixture) {
         int total = 0;
         for (SpreadChestFixture.CountingChest chest : fixture.chests) {

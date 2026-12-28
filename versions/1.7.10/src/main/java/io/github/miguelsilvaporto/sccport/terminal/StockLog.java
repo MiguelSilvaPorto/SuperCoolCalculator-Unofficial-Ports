@@ -49,15 +49,19 @@ public final class StockLog {
      * the last look was so expensive that the next one has to wait a little.
      */
     boolean look(NetworkView network, long tick) {
-        if (lookedAt == tick) {
+        long version = network.version();
+        // A click of this window changes the version inside the same tick in which another
+        // window may already have looked at the network; that change must not wait.
+        boolean changed = tracker.isStarted() && version != seenVersion;
+        if (lookedAt == tick && !changed) {
             return true;
         }
-        if (tracker.isStarted() && tick < pauseUntil && tick > lookedAt) {
+        if (!changed && tracker.isStarted() && tick < pauseUntil && tick > lookedAt) {
             return false;
         }
         lookedAt = tick;
         Map<ItemKey, Long> stock = network.list();
-        look(stock, network.version(), tick);
+        look(stock, version, tick);
         return true;
     }
 

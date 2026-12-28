@@ -40,13 +40,27 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
 
     public ContainerCraftingTerminal(EntityPlayer player, World world, int x, int y, int z, CraftingGridAccess access,
         boolean serverSide) {
+        this(
+            player,
+            world,
+            x,
+            y,
+            z,
+            access,
+            serverSide,
+            serverSide && world != null ? new VanillaCraftingRecipes(world) : null,
+            serverSide ? new PlayerCraftListener(player, world) : null);
+    }
+
+    ContainerCraftingTerminal(EntityPlayer player, World world, int x, int y, int z, CraftingGridAccess access,
+        boolean serverSide, CraftingGridLogic.RecipeFinder finder, CraftingGridLogic.CraftListener craftListener) {
         super(player, world, x, y, z, serverSide);
         if (!isServerSide()) {
             applyLayout(getColumns(), CraftingTerminalLayout.DEFAULT_ROWS);
         }
         this.access = serverSide ? access : null;
-        this.finder = serverSide && world != null ? new VanillaCraftingRecipes(world) : null;
-        this.craftListener = serverSide ? new PlayerCraftListener(player, world) : null;
+        this.finder = serverSide ? finder : null;
+        this.craftListener = serverSide ? craftListener : null;
     }
 
     /** Factory for the standalone Crafting Terminal block. */
