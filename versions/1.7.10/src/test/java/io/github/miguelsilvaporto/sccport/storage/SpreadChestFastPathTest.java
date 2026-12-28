@@ -83,8 +83,10 @@ class SpreadChestFastPathTest {
         inventory.put(0, TestItems.stack(item, 10));
         NetworkView view = oneInventory(inventory);
         ItemKey key = ItemKey.of(TestItems.stack(item, 1));
-        assertEquals(Long.valueOf(10L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(10L),
+            view.list()
+                .get(key));
 
         int refreshesBefore = view.refreshCalls();
         ItemStack left = view.insert(TestItems.stack(item, 5), false);
@@ -92,7 +94,10 @@ class SpreadChestFastPathTest {
         assertNull(left, "the foreign setter reported the five items as inserted");
         assertEquals(15, inventory.getStackInSlot(0).stackSize, "the setter merged them into slot 0");
         assertNull(inventory.getStackInSlot(1));
-        assertEquals(refreshesBefore, view.refreshCalls(), "reconcileWith updated the one chest without a network pass");
+        assertEquals(
+            refreshesBefore,
+            view.refreshCalls(),
+            "reconcileWith updated the one chest without a network pass");
         assertEquals(Long.valueOf(15L), Long.valueOf(view.count(key)));
     }
 
@@ -103,8 +108,10 @@ class SpreadChestFastPathTest {
         inventory.put(0, TestItems.stack(item, 60));
         NetworkView view = oneInventory(inventory);
         ItemKey key = ItemKey.of(TestItems.stack(item, 1));
-        assertEquals(Long.valueOf(60L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(60L),
+            view.list()
+                .get(key));
 
         int refreshesBefore = view.refreshCalls();
         ItemStack left = view.insert(TestItems.stack(item, 10), false);
@@ -123,8 +130,9 @@ class SpreadChestFastPathTest {
         ThrowAfterWriteInventory inventory = new ThrowAfterWriteInventory(1, 4);
         NetworkView view = oneInventory(inventory);
         ItemKey key = ItemKey.of(TestItems.stack(item, 1));
-        assertTrue(view.list()
-            .isEmpty());
+        assertTrue(
+            view.list()
+                .isEmpty());
 
         int refreshesBefore = view.refreshCalls();
         ItemStack left = view.insert(TestItems.stack(item, 10), false);
@@ -147,8 +155,9 @@ class SpreadChestFastPathTest {
         world.putConnector(1, 0, 0, 5);
         world.chest(2, 0, 0, 0, oldChest);
         NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
-        assertTrue(view.list()
-            .isEmpty());
+        assertTrue(
+            view.list()
+                .isEmpty());
 
         TileEntityItemVault vault = new TileEntityItemVault(StorageTier.SINGULARITY);
         world.tile(2, 0, 0, vault);
@@ -159,8 +168,10 @@ class SpreadChestFastPathTest {
         assertEquals(3L, vault.countKey(key));
         assertTrue(view.version() != before, "the snapshot was corrected after the insert");
         assertEquals(Long.valueOf(3L), Long.valueOf(view.count(key)));
-        assertEquals(Long.valueOf(3L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(3L),
+            view.list()
+                .get(key));
     }
 
     @Test
@@ -178,12 +189,18 @@ class SpreadChestFastPathTest {
         world.tile(2, 0, 0, tileA);
         world.tile(-2, 0, 0, tileB);
         NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
-        assertEquals(2, view.storages()
-            .size());
-        assertEquals(1, view.counted()
-            .size());
-        assertEquals(Long.valueOf(10L), view.list()
-            .get(key));
+        assertEquals(
+            2,
+            view.storages()
+                .size());
+        assertEquals(
+            1,
+            view.counted()
+                .size());
+        assertEquals(
+            Long.valueOf(10L),
+            view.list()
+                .get(key));
 
         ItemStack got = view.extract(key, 4, false);
         assertNotNull(got);
@@ -214,10 +231,13 @@ class SpreadChestFastPathTest {
         NetworkView view = NetworkScanner.scan(world, -1, 0, 0);
         ItemKey keyA = ItemKey.of(TestItems.stack(itemA, 1));
         ItemKey keyB = ItemKey.of(TestItems.stack(itemB, 1));
-        assertEquals(Long.valueOf(10L), view.list()
-            .get(keyA));
-        assertNull(view.list()
-            .get(keyB));
+        assertEquals(
+            Long.valueOf(10L),
+            view.list()
+                .get(keyA));
+        assertNull(
+            view.list()
+                .get(keyB));
 
         int refreshesBefore = view.refreshCalls();
         assertNull(view.extract(keyB, 5, false));
@@ -246,8 +266,10 @@ class SpreadChestFastPathTest {
         world.putConnector(1, 0, 0, 5);
         world.chest(2, 0, 0, 0, chest);
         NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
-        assertEquals(Long.valueOf(7L), view.list()
-            .get(key));
+        assertEquals(
+            Long.valueOf(7L),
+            view.list()
+                .get(key));
 
         world.unload(2, 0, 0);
         assertNull(view.extract(key, 3, false));
@@ -256,7 +278,10 @@ class SpreadChestFastPathTest {
         world.chest(2, 0, 0, 0, chest);
         // The small network refreshes completely in one call.
         assertEquals(Long.valueOf(7L), Long.valueOf(view.count(key)));
-        assertEquals(Long.valueOf(7L), Long.valueOf(view.list()
-            .get(key)));
+        assertEquals(
+            Long.valueOf(7L),
+            Long.valueOf(
+                view.list()
+                    .get(key)));
     }
 }

@@ -33,7 +33,6 @@ import io.github.miguelsilvaporto.sccport.crafter.TileEntityCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.parts.RequesterOrders;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderHost;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrderJob;
-import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClick;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalClicks;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
@@ -91,8 +90,7 @@ class SpreadChestConsumerTest {
     }
 
     private static RecipeSource logToPlanks(final Item log, final Item planks) {
-        final CraftRecipe recipe = CraftRecipe
-            .of(new ItemStack(planks, 4), Ingredient.of(new ItemStack(log, 1)));
+        final CraftRecipe recipe = CraftRecipe.of(new ItemStack(planks, 4), Ingredient.of(new ItemStack(log, 1)));
         final ItemKey planksKey = ItemKey.of(new ItemStack(planks, 1));
         return new RecipeSource() {
 
@@ -104,20 +102,16 @@ class SpreadChestConsumerTest {
     }
 
     private static CraftPlan plan(SpreadChestFixture fixture, RecipeSource source, Map<ItemKey, Long> stock) {
-        CraftPlan plan = CraftPlanner.plan(
-            new ItemStack(fixture.planks, 1),
-            64,
-            stock,
-            source,
-            FluidStore.empty(),
-            FluidOption.AUTO);
+        CraftPlan plan = CraftPlanner
+            .plan(new ItemStack(fixture.planks, 1), 64, stock, source, FluidStore.empty(), FluidOption.AUTO);
         assertTrue(plan.isPossible(), "plan must be possible: " + plan.getProblem());
         return plan;
     }
 
     private static void report(String name, Measure measure) {
         System.out.println(
-            "CONSUMER " + name + ": ms="
+            "CONSUMER " + name
+                + ": ms="
                 + String.format(java.util.Locale.ROOT, "%.3f", Double.valueOf(measure.millis()))
                 + " readSlots="
                 + measure.reads
@@ -152,8 +146,11 @@ class SpreadChestConsumerTest {
 
             @Override
             public void run() {
-                ItemStack cursor = TerminalClicks
-                    .apply(fixture.view, fixture.player, null, TerminalClick.storage(TerminalClick.BUTTON_LEFT, false, logKey));
+                ItemStack cursor = TerminalClicks.apply(
+                    fixture.view,
+                    fixture.player,
+                    null,
+                    TerminalClick.storage(TerminalClick.BUTTON_LEFT, false, logKey));
                 assertNotNull(cursor);
                 assertEquals(64, cursor.stackSize);
             }
@@ -257,16 +254,13 @@ class SpreadChestConsumerTest {
         final Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>(fixture.view.list());
         final RecipeSource source = logToPlanks(fixture.log, fixture.planks);
         final ItemKey planksKey = ItemKey.of(new ItemStack(fixture.planks, 1));
-        final RequesterOrders.PlannedOrder order = RequesterOrders.planOrder(
-            new ItemStack(fixture.planks, 1),
-            64,
-            stock,
-            source,
-            FluidStore.empty(),
-            RecipeChoices.NONE,
-            0);
+        final RequesterOrders.PlannedOrder order = RequesterOrders
+            .planOrder(new ItemStack(fixture.planks, 1), 64, stock, source, FluidStore.empty(), RecipeChoices.NONE, 0);
         assertNotNull(order);
-        assertTrue(order.getPlan().isPossible(), "requester plan must be possible");
+        assertTrue(
+            order.getPlan()
+                .isPossible(),
+            "requester plan must be possible");
         final long[] advertised = { -1L };
         Measure measure = measure(fixture, new Action() {
 

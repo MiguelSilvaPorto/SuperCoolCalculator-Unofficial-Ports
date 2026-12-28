@@ -416,8 +416,7 @@ public final class StorageAccess {
             return taken <= 0L ? null : wanted.toStack((int) taken);
         }
 
-        ItemStack extractTracked(ItemKey wanted, int amount, boolean simulate,
-            List<StorageLogic.SlotChange> changes) {
+        ItemStack extractTracked(ItemKey wanted, int amount, boolean simulate, List<StorageLogic.SlotChange> changes) {
             if (wanted == null || amount <= 0) {
                 return null;
             }

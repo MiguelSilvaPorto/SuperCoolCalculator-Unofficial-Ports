@@ -529,7 +529,15 @@ public final class StorageLogic {
         // Second pass: use empty slots. Void upgrades are only considered after every normal
         // storage is full, and they never accept more than their real capacity.
         remaining = insertPending(pendingEmpty, prototype, key, remaining, simulate, changed, operation, changes);
-        remaining = insertPending(pendingVoidOccupied, prototype, key, remaining, simulate, changed, operation, changes);
+        remaining = insertPending(
+            pendingVoidOccupied,
+            prototype,
+            key,
+            remaining,
+            simulate,
+            changed,
+            operation,
+            changes);
         remaining = insertPending(pendingVoidEmpty, prototype, key, remaining, simulate, changed, operation, changes);
 
         if (!simulate) {

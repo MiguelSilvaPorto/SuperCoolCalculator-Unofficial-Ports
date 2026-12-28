@@ -53,9 +53,13 @@ class SpreadChestCraftingTest {
         assertTrue(result.ticks <= 2, "took " + result.ticks + " ticks");
         assertTrue(result.maxTickMillis() <= 15.0D, "worst tick " + result.maxTickMillis() + " ms");
         assertTrue(result.maxTickMillis() <= 25.0D);
-        assertTrue(reads < 3L * fixture.totalSlots(), "chest slot reads " + reads + " for " + fixture.totalSlots() + " slots");
+        assertTrue(
+            reads < 3L * fixture.totalSlots(),
+            "chest slot reads " + reads + " for " + fixture.totalSlots() + " slots");
         assertTrue(result.changedEveryTick, "the click waited in a tick");
-        assertTrue(result.stepRefreshCalls == 0, "the step itself refreshed foreign chests " + result.stepRefreshCalls + " times");
+        assertTrue(
+            result.stepRefreshCalls == 0,
+            "the step itself refreshed foreign chests " + result.stepRefreshCalls + " times");
         assertEquals(704L, fixture.view.count(ItemKey.of(new net.minecraft.item.ItemStack(fixture.log, 1))));
         assertEquals(12800, countKinds(fixture));
     }
@@ -75,9 +79,13 @@ class SpreadChestCraftingTest {
         assertTrue(result.ticks <= 2, "took " + result.ticks + " ticks");
         assertTrue(result.maxTickMillis() <= 15.0D, "worst tick " + result.maxTickMillis() + " ms");
         assertTrue(result.maxTickMillis() <= 25.0D);
-        assertTrue(reads < 3L * fixture.totalSlots(), "chest slot reads " + reads + " for " + fixture.totalSlots() + " slots");
+        assertTrue(
+            reads < 3L * fixture.totalSlots(),
+            "chest slot reads " + reads + " for " + fixture.totalSlots() + " slots");
         assertTrue(result.changedEveryTick, "the click waited in a tick");
-        assertTrue(result.stepRefreshCalls == 0, "the step itself refreshed foreign chests " + result.stepRefreshCalls + " times");
+        assertTrue(
+            result.stepRefreshCalls == 0,
+            "the step itself refreshed foreign chests " + result.stepRefreshCalls + " times");
         assertEquals(12800, countKinds(fixture));
     }
 
@@ -93,7 +101,9 @@ class SpreadChestCraftingTest {
         assertTrue(fixture.session.isDone());
         assertTrue(result.maxTickMillis() <= 25.0D, "worst tick " + result.maxTickMillis() + " ms");
         assertTrue(result.changedEveryTick, "the click waited in a tick");
-        assertTrue(result.stepRefreshCalls == 0, "the step itself refreshed foreign chests " + result.stepRefreshCalls + " times");
+        assertTrue(
+            result.stepRefreshCalls == 0,
+            "the step itself refreshed foreign chests " + result.stepRefreshCalls + " times");
         assertEquals(50_000, countKinds(fixture));
     }
 
@@ -130,7 +140,11 @@ class SpreadChestCraftingTest {
     void slowClicksAt128And512ChestsChangeEveryTickEvenOnAHeavyNetwork() {
         SpreadChestFixture small = SpreadChestFixture.slowLogsToPlanks(128);
         SpreadChestFixture.TickResult smallResult = small.runUntilDone(1000, true, true);
-        report("HEAVY SLOW 128 chests, 2304 planks", small, smallResult, SpreadChestFixture.CountingChest.reads,
+        report(
+            "HEAVY SLOW 128 chests, 2304 planks",
+            small,
+            smallResult,
+            SpreadChestFixture.CountingChest.reads,
             SpreadChestFixture.CountingChest.writes);
         assertEquals(576, small.session.craftsDone());
         assertEquals(2304, small.countInPlayer(small.planks));
@@ -144,8 +158,12 @@ class SpreadChestCraftingTest {
         WorkLoad.load(null);
         SpreadChestFixture large = SpreadChestFixture.slowLogsAndKindsToPlanks(512, 10000);
         SpreadChestFixture.TickResult largeResult = large.runUntilDone(1000, true, true);
-        report("HEAVY SLOW 512 chests, 10000 kinds, 2304 planks", large, largeResult,
-            SpreadChestFixture.CountingChest.reads, SpreadChestFixture.CountingChest.writes);
+        report(
+            "HEAVY SLOW 512 chests, 10000 kinds, 2304 planks",
+            large,
+            largeResult,
+            SpreadChestFixture.CountingChest.reads,
+            SpreadChestFixture.CountingChest.writes);
         assertEquals(576, large.session.craftsDone());
         assertEquals(2304, large.countInPlayer(large.planks));
         assertTrue(largeResult.ticks > 2, "the slow path took " + largeResult.ticks + " ticks");
@@ -167,10 +185,12 @@ class SpreadChestCraftingTest {
         return total;
     }
 
-    private static void report(String name, SpreadChestFixture fixture, SpreadChestFixture.TickResult result, long reads,
-        long writes) {
+    private static void report(String name, SpreadChestFixture fixture, SpreadChestFixture.TickResult result,
+        long reads, long writes) {
         System.out.println(
-            "SPREAD " + name + ": slots=" + fixture.totalSlots()
+            "SPREAD " + name
+                + ": slots="
+                + fixture.totalSlots()
                 + " ticks="
                 + result.ticks
                 + " total="

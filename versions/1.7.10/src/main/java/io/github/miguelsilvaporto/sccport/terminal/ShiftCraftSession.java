@@ -136,7 +136,8 @@ public final class ShiftCraftSession {
             return false;
         }
         if (match != null && match.repeatable()) {
-            Group group = Group.plan(matrix, state, network, Math.min(room, CraftingGridLogic.MAX_SHIFT_CRAFTS - crafts));
+            Group group = Group
+                .plan(matrix, state, network, Math.min(room, CraftingGridLogic.MAX_SHIFT_CRAFTS - crafts));
             if (group != null) {
                 runGroup(group, matrix, network, result);
                 return true;

@@ -94,8 +94,11 @@ class SpreadChestConservationTest {
 
     private static void addAll(Map<ItemKey, Long> target, Map<ItemKey, Long> source) {
         for (Map.Entry<ItemKey, Long> entry : source.entrySet()) {
-            add(target, entry.getKey(), entry.getValue()
-                .longValue());
+            add(
+                target,
+                entry.getKey(),
+                entry.getValue()
+                    .longValue());
         }
     }
 
@@ -136,8 +139,7 @@ class SpreadChestConservationTest {
                 for (int slot = 0; slot < SLOT_COUNT; slot++) {
                     if (random.nextInt(3) == 0) {
                         ItemKey key = KEYS[random.nextInt(KEYS.length)];
-                        site.chest
-                            .setInventorySlotContents(slot, key.toStack(1 + random.nextInt(32)));
+                        site.chest.setInventorySlotContents(slot, key.toStack(1 + random.nextInt(32)));
                     }
                 }
             }
@@ -146,8 +148,10 @@ class SpreadChestConservationTest {
                 add(pool, key, random.nextInt(200));
             }
             view = NetworkScanner.scan(storageWorld, 0, 0, 0);
-            assertEquals(CHEST_COUNT, view.storages()
-                .size());
+            assertEquals(
+                CHEST_COUNT,
+                view.storages()
+                    .size());
             initial = totalsAll();
             assertEquals(visible(), view.list(), "the initial stock");
         }
@@ -508,15 +512,16 @@ class SpreadChestConservationTest {
             for (Map.Entry<ItemKey, Long> entry : new LinkedHashMap<ItemKey, Long>(visible).entrySet()) {
                 long count = entry.getValue()
                     .longValue();
-                ItemStack got = world.view
-                    .extract(entry.getKey(), (int) Math.min(Integer.MAX_VALUE, count), false);
+                ItemStack got = world.view.extract(entry.getKey(), (int) Math.min(Integer.MAX_VALUE, count), false);
                 assertNotNull(got, "visible " + entry.getKey() + " was not extractable in seed " + seed);
                 assertEquals((int) count, got.stackSize, "partial extract in seed " + seed);
                 add(world.held, entry.getKey(), got.stackSize);
                 world.assertConserved("after final extract in seed " + seed);
             }
-            assertTrue(world.visible()
-                .isEmpty(), "chests still hold visible items in seed " + seed);
+            assertTrue(
+                world.visible()
+                    .isEmpty(),
+                "chests still hold visible items in seed " + seed);
             assertEquals(java.util.Collections.emptyMap(), world.view.list(), "final listing in seed " + seed);
             world.assertConserved("end of seed " + seed);
         }

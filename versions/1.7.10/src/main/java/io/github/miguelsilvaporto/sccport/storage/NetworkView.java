@@ -440,7 +440,9 @@ public final class NetworkView implements ItemStore {
                 key = ItemKey.of(input);
             }
             Source source = snapshotBuilt ? sourceByConnector.get(connector) : null;
-            boolean fast = !simulate && source != null && !source.keyed && !source.shared
+            boolean fast = !simulate && source != null
+                && !source.keyed
+                && !source.shared
                 && source.slotCount > 0
                 && source.bulk != null;
             int before = remaining.stackSize;
@@ -491,7 +493,9 @@ public final class NetworkView implements ItemStore {
                 continue;
             }
             Source source = snapshotBuilt ? sourceByConnector.get(connector) : null;
-            boolean indexed = source != null && !source.keyed && !source.shared && source.slotCount > 0
+            boolean indexed = source != null && !source.keyed
+                && !source.shared
+                && source.slotCount > 0
                 && source.bulk != null;
             if (!indexed) {
                 ItemStack got = connector.extract(key, remaining, simulate);
@@ -616,8 +620,8 @@ public final class NetworkView implements ItemStore {
      * Corrects the shared stock after extracting from known slots. A slot that no longer held what
      * the stock remembered makes that one chest read again; everything else is applied as a delta.
      */
-    private void reconcileAfterExtract(Source source, BulkStorage bulk, int[] slots,
-        StorageLogic.SlotExtraction result, ItemKey key) {
+    private void reconcileAfterExtract(Source source, BulkStorage bulk, int[] slots, StorageLogic.SlotExtraction result,
+        ItemKey key) {
         boolean mismatch = result.storageFailed;
         boolean[] changed = new boolean[slots.length];
         for (int i = 0; i < result.changes.size(); i++) {
@@ -635,8 +639,7 @@ public final class NetworkView implements ItemStore {
             }
             long left = old.count - change.amount;
             SlotState now = source.readSlot(bulk, change.slot);
-            boolean same = left == 0L ? now == null
-                : now != null && now.key.equals(key) && now.count == left;
+            boolean same = left == 0L ? now == null : now != null && now.key.equals(key) && now.count == left;
             if (!same) {
                 mismatch = true;
             }

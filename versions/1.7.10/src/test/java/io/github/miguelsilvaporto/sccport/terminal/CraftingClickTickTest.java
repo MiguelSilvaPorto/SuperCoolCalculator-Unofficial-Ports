@@ -38,7 +38,6 @@ import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.order.AvailableServer;
-import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -183,7 +182,12 @@ class CraftingClickTickTest {
         Fixture(boolean slow) {
             this.slow = slow;
             world.put(0, 0, 0, new BlockCraftingTerminal(), 0, tile);
-            world.put(1, 0, 0, new BlockStorageConnector(), ForgeDirection.EAST.ordinal(),
+            world.put(
+                1,
+                0,
+                0,
+                new BlockStorageConnector(),
+                ForgeDirection.EAST.ordinal(),
                 new TileEntityStorageConnector(ForgeDirection.EAST.ordinal()));
             world.put(2, 0, 0, Blocks.air, 0, chest);
             try {
@@ -250,7 +254,15 @@ class CraftingClickTickTest {
                 @Override
                 public void gridChanged() {}
             };
-            container = new ContainerCraftingTerminal(player, world, 0, 0, 0, access, true, finder,
+            container = new ContainerCraftingTerminal(
+                player,
+                world,
+                0,
+                0,
+                0,
+                access,
+                true,
+                finder,
                 CraftingGridLogic.NO_LISTENER) {
 
                 @Override
@@ -371,7 +383,10 @@ class CraftingClickTickTest {
         assertTrue(list, "the terminal list changed in the same tick");
         assertTrue(grid, "the crafting grid and result changed in the same tick");
         NetworkView view = NetworkCache.view(fixture.world, 0, 0, 0);
-        assertEquals(Long.valueOf(fixture.logsInChest()), view.list().get(ItemKey.of(new ItemStack(fixture.log, 1))));
+        assertEquals(
+            Long.valueOf(fixture.logsInChest()),
+            view.list()
+                .get(ItemKey.of(new ItemStack(fixture.log, 1))));
     }
 
     @Test
@@ -401,18 +416,26 @@ class CraftingClickTickTest {
             WorkLoad.spent(WorkLoad.Kind.TERMINALS, network, 0, 0, 0, 0, 60_000_000L);
             WorkLoad.tick();
             int now = fixture.planksInInventory();
-            assertTrue(now > previous || !fixture.container.hasPendingShiftCraft(),
+            assertTrue(
+                now > previous || !fixture.container.hasPendingShiftCraft(),
                 "the slow click waited in tick " + ticks);
             boolean gridSync = false;
             for (IMessage message : CaptureNetwork.SENT) {
                 if (message instanceof CraftingGridSyncMessage) {
                     CraftingGridSyncMessage sync = (CraftingGridSyncMessage) message;
-                    assertNotNull(sync.getResult(),
-                        "the result slot shows the work in tick " + ticks + " planks " + now + " grid "
+                    assertNotNull(
+                        sync.getResult(),
+                        "the result slot shows the work in tick " + ticks
+                            + " planks "
+                            + now
+                            + " grid "
                             + (sync.getGridStack(4) == null ? "empty" : sync.getGridStack(4).stackSize)
-                            + " pending " + fixture.container.hasPendingShiftCraft());
-                    assertEquals(fixture.planks, sync.getResult()
-                        .getItem());
+                            + " pending "
+                            + fixture.container.hasPendingShiftCraft());
+                    assertEquals(
+                        fixture.planks,
+                        sync.getResult()
+                            .getItem());
                     gridSync = true;
                 }
             }

@@ -107,9 +107,14 @@ final class SpreadChestFixture {
             }
         }
         view = NetworkScanner.scan(world, 0, 0, 2);
-        if (view.nodeCount() == 0 || view.storages().size() != chestCount) {
+        if (view.nodeCount() == 0 || view.storages()
+            .size() != chestCount) {
             throw new IllegalStateException(
-                "fixture network has " + view.nodeCount() + " nodes and " + view.storages().size() + " connectors");
+                "fixture network has " + view.nodeCount()
+                    + " nodes and "
+                    + view.storages()
+                        .size()
+                    + " connectors");
         }
         player = new FakeInventory(36);
         final Item ingredient = planksMode ? planks : log;
