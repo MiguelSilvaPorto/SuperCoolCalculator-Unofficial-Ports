@@ -71,6 +71,9 @@ public final class Gear {
         FMLCommonHandler.instance()
             .bus()
             .register(wireless);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new QuietEffects());
         GearNetwork.init();
         if (SccPort.instance != null) {
             EntityRegistry.registerModEntity(StarArrowEntity.class, "star_arrow", 0, SccPort.instance, 64, 1, true);
