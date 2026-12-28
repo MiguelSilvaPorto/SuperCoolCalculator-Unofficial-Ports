@@ -244,12 +244,6 @@ public final class ShiftCraftSession {
                     receiver.accept();
                     continue;
                 }
-                CraftingGridLogic.Consume prepared = CraftingGridLogic.prepareConsume(matrix);
-                if (prepared == null) {
-                    group.giveBack(network, playerMain, homeless);
-                    done = true;
-                    return;
-                }
                 ItemStack given = result.copy();
                 group.remember(matrix);
                 receiver.remember();
@@ -259,8 +253,10 @@ public final class ShiftCraftSession {
                     // A listener changed the grid or the inventory: finish this craft the plain
                     // way with everything back in its place, and calculate again.
                     group.giveBack(network, playerMain, homeless);
-                    if (CraftingGridLogic
-                        .executeConsume(matrix, prepared, playerMain, network, homeless, listener)) {
+                    CraftingGridLogic.Consume prepared = CraftingGridLogic.prepareConsume(matrix);
+                    if (prepared != null
+                        && CraftingGridLogic
+                            .executeConsume(matrix, prepared, playerMain, network, homeless, listener)) {
                         crafts++;
                         CraftingGridLogic.refillMatrix(matrix, state, network);
                         give(given);
