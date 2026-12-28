@@ -139,6 +139,9 @@ public final class NetworkView implements ItemStore {
     private boolean passAgain;
     private int passIndex;
     private Set<Object> passSeen;
+    private int extractCalls;
+    private int refreshCalls;
+    private int refreshPasses;
 
     NetworkView(StorageWorld world) {
         this.world = world;
@@ -436,7 +439,24 @@ public final class NetworkView implements ItemStore {
             if (!simulate && key == null) {
                 key = ItemKey.of(input);
             }
+            Source source = snapshotBuilt ? sourceByConnector.get(connector) : null;
+            boolean fast = !simulate && source != null && !source.keyed && !source.shared
+                && source.slotCount > 0
+                && source.bulk != null;
             int before = remaining.stackSize;
+            if (fast) {
+                List<StorageLogic.SlotChange> changes = new ArrayList<StorageLogic.SlotChange>(2);
+                remaining = connector.insertTracked(remaining, false, changes);
+                int after = remaining == null ? 0 : remaining.stackSize;
+                int accepted = before - after;
+                if (accepted > 0) {
+                    if (parts != null) {
+                        parts.add(new InsertPart(connector, accepted));
+                    }
+                    updateAfterInsert(source, connector, changes, key);
+                }
+                continue;
+            }
             remaining = connector.insert(remaining, simulate);
             int after = remaining == null ? 0 : remaining.stackSize;
             int accepted = before - after;
@@ -459,9 +479,10 @@ public final class NetworkView implements ItemStore {
         if (key == null || amount <= 0) {
             return null;
         }
+        extractCalls++;
         int remaining = amount;
         int taken = 0;
-        List<Mutation> mutations = simulate ? null : new ArrayList<Mutation>(2);
+        List<Mutation> slowMutations = simulate ? null : new ArrayList<Mutation>(2);
         for (ConnectorRef connector : takeOrder()) {
             if (remaining <= 0) {
                 break;
@@ -469,25 +490,182 @@ public final class NetworkView implements ItemStore {
             if (!connector.alive()) {
                 continue;
             }
-            ItemStack got = connector.extract(key, remaining, simulate);
-            if (got != null && got.stackSize > 0) {
-                taken += got.stackSize;
-                remaining -= got.stackSize;
-                if (mutations != null) {
-                    mutations.add(new Mutation(connector, got.stackSize));
+            Source source = snapshotBuilt ? sourceByConnector.get(connector) : null;
+            boolean indexed = source != null && !source.keyed && !source.shared && source.slotCount > 0
+                && source.bulk != null;
+            if (!indexed) {
+                ItemStack got = connector.extract(key, remaining, simulate);
+                if (got != null && got.stackSize > 0) {
+                    taken += got.stackSize;
+                    remaining -= got.stackSize;
+                    if (slowMutations != null) {
+                        slowMutations.add(new Mutation(connector, got.stackSize));
+                    }
                 }
+                continue;
+            }
+            if (!connector.reads() || connector.hidden(key)) {
+                continue;
+            }
+            StorageAccess.Storage live = connector.storage();
+            if (live == null || live.bulk() == null) {
+                continue;
+            }
+            BulkStorage bulk = live.bulk();
+            if (keyed(bulk)) {
+                ItemStack got = connector.extract(key, remaining, simulate);
+                if (got != null && got.stackSize > 0) {
+                    taken += got.stackSize;
+                    remaining -= got.stackSize;
+                    if (slowMutations != null) {
+                        slowMutations.add(new Mutation(connector, got.stackSize));
+                    }
+                }
+                continue;
+            }
+            Object liveIdentity = identity(bulk);
+            if (source.targetIdentity != liveIdentity) {
+                if (simulate) {
+                    ItemStack got = connector.extract(key, remaining, simulate);
+                    if (got != null && got.stackSize > 0) {
+                        taken += got.stackSize;
+                        remaining -= got.stackSize;
+                    }
+                    continue;
+                }
+                source.reconcileWith(bulk);
+            }
+            int[] slots = source.slotsFor(key);
+            if (slots == null || slots.length == 0) {
+                continue;
+            }
+            StorageLogic.SlotExtraction result = StorageLogic.extractKnownSlots(bulk, slots, key, remaining, simulate);
+            if (result.taken > 0) {
+                taken += (int) result.taken;
+                remaining -= (int) result.taken;
+            }
+            if (!simulate) {
+                reconcileAfterExtract(source, bulk, slots, result, key);
             }
         }
         if (taken <= 0) {
             return null;
         }
-        if (mutations != null) {
-            for (Mutation mutation : mutations) {
+        if (slowMutations != null) {
+            for (Mutation mutation : slowMutations) {
                 recordMutation(mutation.connector, key, -mutation.amount);
             }
         }
         ItemStack result = key.toStack(taken);
         return result;
+    }
+
+    /**
+     * Corrects the shared stock after an insert into one foreign chest. The live slot must hold
+     * what the insert promised; when it does not, that one chest is read again.
+     */
+    private void updateAfterInsert(Source source, ConnectorRef connector, List<StorageLogic.SlotChange> changes,
+        ItemKey key) {
+        if (changes.isEmpty()) {
+            return;
+        }
+        StorageAccess.Storage live = connector.storage();
+        BulkStorage bulk = live == null ? null : live.bulk();
+        boolean ok = bulk != null && identity(bulk) == source.targetIdentity && !keyed(bulk);
+        if (ok) {
+            for (int i = 0; i < changes.size(); i++) {
+                StorageLogic.SlotChange change = changes.get(i);
+                int slot = change.slot;
+                if (!change.insert || slot < 0 || slot >= source.slotStates.length) {
+                    ok = false;
+                    break;
+                }
+                SlotState old = source.slotStates[slot];
+                SlotState expected;
+                if (old == null) {
+                    expected = new SlotState(key, change.amount);
+                } else if (old.key.equals(key)) {
+                    expected = new SlotState(key, old.count + change.amount);
+                } else {
+                    ok = false;
+                    break;
+                }
+                SlotState now = source.readSlot(bulk, slot);
+                if (!source.sameState(expected, now)) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok) {
+                for (int i = 0; i < changes.size(); i++) {
+                    StorageLogic.SlotChange change = changes.get(i);
+                    int slot = change.slot;
+                    SlotState now = source.readSlot(bulk, slot);
+                    source.updateSlot(slot, now);
+                }
+                return;
+            }
+        }
+        if (bulk != null && identity(bulk) == source.targetIdentity && !keyed(bulk)) {
+            source.reconcileWith(bulk);
+        } else {
+            refreshBudgeted();
+        }
+    }
+
+    /**
+     * Corrects the shared stock after extracting from known slots. A slot that no longer held what
+     * the stock remembered makes that one chest read again; everything else is applied as a delta.
+     */
+    private void reconcileAfterExtract(Source source, BulkStorage bulk, int[] slots,
+        StorageLogic.SlotExtraction result, ItemKey key) {
+        boolean mismatch = result.storageFailed;
+        boolean[] changed = new boolean[slots.length];
+        for (int i = 0; i < result.changes.size(); i++) {
+            StorageLogic.SlotChange change = result.changes.get(i);
+            int position = indexOf(slots, change.slot);
+            if (position < 0 || change.insert) {
+                mismatch = true;
+                continue;
+            }
+            changed[position] = true;
+            SlotState old = change.slot < source.slotStates.length ? source.slotStates[change.slot] : null;
+            if (old == null || !old.key.equals(key) || change.amount < 0L || change.amount > old.count) {
+                mismatch = true;
+                continue;
+            }
+            long left = old.count - change.amount;
+            SlotState now = source.readSlot(bulk, change.slot);
+            boolean same = left == 0L ? now == null
+                : now != null && now.key.equals(key) && now.count == left;
+            if (!same) {
+                mismatch = true;
+            }
+        }
+        for (int i = 0; i < result.attempted && i < slots.length; i++) {
+            if (!changed[i]) {
+                mismatch = true;
+                break;
+            }
+        }
+        if (mismatch) {
+            source.reconcileWith(bulk);
+            return;
+        }
+        for (int i = 0; i < result.changes.size(); i++) {
+            StorageLogic.SlotChange change = result.changes.get(i);
+            SlotState now = source.readSlot(bulk, change.slot);
+            source.updateSlot(change.slot, now);
+        }
+    }
+
+    private static int indexOf(int[] slots, int slot) {
+        for (int i = 0; i < slots.length; i++) {
+            if (slots[i] == slot) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     public ItemStack extract(ItemStack prototype, int amount, boolean simulate) {
@@ -603,6 +781,25 @@ public final class NetworkView implements ItemStore {
             sources.add(foreign);
             sourceByConnector.put(connector, foreign);
         }
+        updateSharedSources();
+    }
+
+    /** A storage reached by two connectors must not be corrected through one connector alone. */
+    private void updateSharedSources() {
+        IdentityHashMap<Object, Integer> counts = new IdentityHashMap<Object, Integer>();
+        for (Source source : sources) {
+            Object id = source.targetIdentity;
+            if (id == null) {
+                continue;
+            }
+            Integer old = counts.get(id);
+            counts.put(id, Integer.valueOf(old == null ? 1 : old.intValue() + 1));
+        }
+        for (Source source : sources) {
+            Object id = source.targetIdentity;
+            Integer count = id == null ? null : counts.get(id);
+            source.shared = count != null && count.intValue() > 1;
+        }
     }
 
     /** What stands in front of a connector now; one with keys also when the network may not read it. */
@@ -700,6 +897,7 @@ public final class NetworkView implements ItemStore {
     }
 
     private void refreshBudgeted() {
+        refreshCalls++;
         if (!snapshotBuilt) {
             buildSnapshot();
             return;
@@ -808,9 +1006,26 @@ public final class NetworkView implements ItemStore {
                 source.adopt(bulks.get(i));
             }
         }
+        updateSharedSources();
         passRunning = true;
         passIndex = 0;
+        refreshPasses++;
         return true;
+    }
+
+    /** Visible for tests: calls to {@link #extract(ItemKey, int, boolean)}. */
+    int extractCalls() {
+        return extractCalls;
+    }
+
+    /** Visible for tests: calls to the budgeted refresh, including its first snapshot build. */
+    int refreshCalls() {
+        return refreshCalls;
+    }
+
+    /** Visible for tests: foreign-storage passes started by the budgeted refresh. */
+    int refreshPasses() {
+        return refreshPasses;
     }
 
     private static Object identity(BulkStorage bulk) {
@@ -902,11 +1117,15 @@ public final class NetworkView implements ItemStore {
         long storageVersion;
         final Map<ItemKey, Long> entries = new LinkedHashMap<ItemKey, Long>();
         SlotState[] slotStates;
+        private Map<ItemKey, int[]> slotsByKey;
+        private boolean slotsIndexDirty = true;
         /** It says it has keys but could not walk them; read by slots from then on. */
         boolean keysRefused;
         int cursor;
         int slotCount;
         Object targetIdentity;
+        /** Its storage is also reached through another connector. */
+        boolean shared;
 
         Source(ConnectorRef connector, BulkStorage bulk, boolean keyed) {
             this.connector = connector;
@@ -955,12 +1174,104 @@ public final class NetworkView implements ItemStore {
             slotStates = null;
             slotCount = 0;
             cursor = 0;
+            markSlotsChanged();
             if (bulk == null) {
                 slotStates = new SlotState[0];
                 return;
             }
             slotCount = countSlots(bulk);
             slotStates = new SlotState[slotCount];
+        }
+
+        private void markSlotsChanged() {
+            slotsIndexDirty = true;
+            slotsByKey = null;
+        }
+
+        /** The slots holding this kind, remembered so taking never walks empty slots again. */
+        int[] slotsFor(ItemKey key) {
+            if (key == null) {
+                return null;
+            }
+            if (slotsIndexDirty || slotsByKey == null) {
+                rebuildSlotsByKey();
+            }
+            return slotsByKey.get(key);
+        }
+
+        private void rebuildSlotsByKey() {
+            Map<ItemKey, List<Integer>> byKey = new LinkedHashMap<ItemKey, List<Integer>>();
+            if (slotStates != null) {
+                for (int slot = 0; slot < slotStates.length; slot++) {
+                    SlotState state = slotStates[slot];
+                    if (state == null || state.count <= 0L) {
+                        continue;
+                    }
+                    List<Integer> list = byKey.get(state.key);
+                    if (list == null) {
+                        list = new ArrayList<Integer>(2);
+                        byKey.put(state.key, list);
+                    }
+                    list.add(Integer.valueOf(slot));
+                }
+            }
+            Map<ItemKey, int[]> built = new HashMap<ItemKey, int[]>();
+            for (Map.Entry<ItemKey, List<Integer>> entry : byKey.entrySet()) {
+                List<Integer> list = entry.getValue();
+                int[] slots = new int[list.size()];
+                for (int i = 0; i < slots.length; i++) {
+                    slots[i] = list.get(i)
+                        .intValue();
+                }
+                built.put(entry.getKey(), slots);
+            }
+            slotsByKey = built;
+            slotsIndexDirty = false;
+        }
+
+        /** Corrects one remembered slot after an operation of our own. */
+        void updateSlot(int slot, SlotState state) {
+            if (slotStates == null || slot < 0 || slot >= slotStates.length) {
+                return;
+            }
+            SlotState old = slotStates[slot];
+            if (sameState(old, state)) {
+                return;
+            }
+            slotStates[slot] = state;
+            applySlotChange(old, state);
+        }
+
+        /** Reads one chest again after something did not match what the stock remembered. */
+        void reconcileWith(BulkStorage live) {
+            if (live == null) {
+                clearAll();
+                slotCount = 0;
+                slotStates = new SlotState[0];
+                bulk = null;
+                targetIdentity = null;
+                markSlotsChanged();
+                return;
+            }
+            int count = countSlots(live);
+            SlotState[] freshStates = new SlotState[count];
+            Map<ItemKey, Long> fresh = new LinkedHashMap<ItemKey, Long>();
+            for (int slot = 0; slot < count; slot++) {
+                SlotState state = readSlot(live, slot, count);
+                freshStates[slot] = state;
+                if (state != null) {
+                    Long old = fresh.get(state.key);
+                    fresh.put(state.key, Long.valueOf((old == null ? 0L : old.longValue()) + state.count));
+                }
+            }
+            slotStates = freshStates;
+            slotCount = count;
+            cursor = 0;
+            bulk = live;
+            targetIdentity = identity(live);
+            signature = computeSignature();
+            markSlotsChanged();
+            replaceEntries(this, fresh);
         }
 
         int countSlots(BulkStorage of) {
@@ -986,9 +1297,11 @@ public final class NetworkView implements ItemStore {
                     slotStates[slot] = null;
                 }
             }
+            markSlotsChanged();
         }
 
         void resizeSlots(int count) {
+            markSlotsChanged();
             if (slotStates == null) {
                 slotStates = new SlotState[count];
                 slotCount = count;
@@ -1051,6 +1364,7 @@ public final class NetworkView implements ItemStore {
             bulk = now;
             if (now == null) {
                 clearAll();
+                NetworkView.this.updateSharedSources();
                 return;
             }
             if (!same) {
@@ -1062,11 +1376,14 @@ public final class NetworkView implements ItemStore {
                     cursor = count;
                 }
                 targetIdentity = nowIdentity;
+                markSlotsChanged();
+                NetworkView.this.updateSharedSources();
                 return;
             }
             resizeSlots(countSlots(now));
             pruneInvisible();
             targetIdentity = nowIdentity;
+            NetworkView.this.updateSharedSources();
         }
 
         Map<ItemKey, Long> readKeyed() {
@@ -1148,18 +1465,26 @@ public final class NetworkView implements ItemStore {
         }
 
         SlotState readSlot(int slot) {
-            if (bulk == null || slot < 0 || slot >= slotCount) {
+            return readSlot(bulk, slot, slotCount);
+        }
+
+        SlotState readSlot(BulkStorage of, int slot) {
+            return readSlot(of, slot, countSlots(of));
+        }
+
+        SlotState readSlot(BulkStorage of, int slot, int count) {
+            if (of == null || slot < 0 || slot >= count) {
                 return null;
             }
             try {
-                if (bulk.isCreative(slot)) {
+                if (of.isCreative(slot)) {
                     return null;
                 }
-                long count = bulk.getCount(slot);
-                if (count <= 0L) {
+                long amount = of.getCount(slot);
+                if (amount <= 0L) {
                     return null;
                 }
-                ItemStack prototype = bulk.getPrototype(slot);
+                ItemStack prototype = of.getPrototype(slot);
                 if (prototype == null || prototype.getItem() == null) {
                     return null;
                 }
@@ -1167,12 +1492,12 @@ public final class NetworkView implements ItemStore {
                 if (key == null || !visible(key)) {
                     return null;
                 }
-                return new SlotState(key, count);
+                return new SlotState(key, amount);
             } catch (RuntimeException e) {
-                StorageFailures.logOnce(StorageFailures.typeName(bulk), e);
+                StorageFailures.logOnce(StorageFailures.typeName(of), e);
                 return null;
             } catch (LinkageError e) {
-                StorageFailures.logOnce(StorageFailures.typeName(bulk), e);
+                StorageFailures.logOnce(StorageFailures.typeName(of), e);
                 return null;
             }
         }
@@ -1190,6 +1515,7 @@ public final class NetworkView implements ItemStore {
                     entries.put(state.key, Long.valueOf((old == null ? 0L : old.longValue()) + state.count));
                 }
             }
+            markSlotsChanged();
         }
 
         int step(int budget, long deadline) {
@@ -1211,6 +1537,7 @@ public final class NetworkView implements ItemStore {
         }
 
         void applySlotChange(SlotState old, SlotState state) {
+            markSlotsChanged();
             if (old != null && state != null && old.key.equals(state.key)) {
                 long delta = state.count - old.count;
                 if (delta != 0L) {

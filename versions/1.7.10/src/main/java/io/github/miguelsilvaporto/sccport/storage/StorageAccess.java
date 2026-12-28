@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -402,12 +403,25 @@ public final class StorageAccess {
             return StorageLogic.insert(Collections.singletonList(bulk), input, simulate);
         }
 
+        ItemStack insertTracked(ItemStack input, boolean simulate, List<StorageLogic.SlotChange> changes) {
+            return StorageLogic.insert(Collections.singletonList(bulk), input, simulate, changes);
+        }
+
         /** Takes up to {@code amount}, also more than one stack. Returns null when there is nothing. */
         public ItemStack extract(ItemKey wanted, int amount, boolean simulate) {
             if (wanted == null || amount <= 0) {
                 return null;
             }
             long taken = StorageLogic.extractKey(Collections.singletonList(bulk), wanted, amount, simulate);
+            return taken <= 0L ? null : wanted.toStack((int) taken);
+        }
+
+        ItemStack extractTracked(ItemKey wanted, int amount, boolean simulate,
+            List<StorageLogic.SlotChange> changes) {
+            if (wanted == null || amount <= 0) {
+                return null;
+            }
+            long taken = StorageLogic.extractKey(Collections.singletonList(bulk), wanted, amount, simulate, changes);
             return taken <= 0L ? null : wanted.toStack((int) taken);
         }
     }

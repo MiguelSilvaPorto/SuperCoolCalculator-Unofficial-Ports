@@ -1,6 +1,7 @@
 package io.github.miguelsilvaporto.sccport.storage;
 
 import java.util.AbstractMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -262,6 +263,24 @@ public final class ConnectorRef {
         return storage.insert(input, simulate);
     }
 
+    ItemStack insertTracked(ItemStack input, boolean simulate, List<StorageLogic.SlotChange> changes) {
+        if (input == null || input.stackSize <= 0) {
+            return input;
+        }
+        if (!alive() || !writes()) {
+            return input;
+        }
+        if (!state.filter()
+            .accepts(input)) {
+            return input;
+        }
+        StorageAccess.Storage storage = storage();
+        if (storage == null) {
+            return input;
+        }
+        return storage.insertTracked(input, simulate, changes);
+    }
+
     public ItemStack extract(ItemKey key, int amount, boolean simulate) {
         if (key == null || amount <= 0 || !alive() || !reads() || hidden(key)) {
             return null;
@@ -271,6 +290,17 @@ public final class ConnectorRef {
             return null;
         }
         return storage.extract(key, amount, simulate);
+    }
+
+    ItemStack extractTracked(ItemKey key, int amount, boolean simulate, List<StorageLogic.SlotChange> changes) {
+        if (key == null || amount <= 0 || !alive() || !reads() || hidden(key)) {
+            return null;
+        }
+        StorageAccess.Storage storage = storage();
+        if (storage == null) {
+            return null;
+        }
+        return storage.extractTracked(key, amount, simulate, changes);
     }
 
     /**

@@ -33,7 +33,6 @@ import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
  */
 public final class ShiftCraftSession {
 
-    private static final int FIRST_GROUP = 64;
     private static final int SLOTS = CraftingGridState.SLOTS;
 
     private final CraftingGridState state;
@@ -103,13 +102,16 @@ public final class ShiftCraftSession {
         stepping = true;
         try {
             do {
-                if (!work(matrix, network, deadlineNanos)) {
+                if (!work(matrix, network)) {
                     done = true;
                 }
                 if (crafts >= CraftingGridLogic.MAX_SHIFT_CRAFTS) {
                     done = true;
                 }
             } while (!done && (deadlineNanos == Long.MAX_VALUE || System.nanoTime() < deadlineNanos));
+            if (!done && !workPossible(matrix)) {
+                done = true;
+            }
         } catch (RuntimeException e) {
             done = true;
             throw e;
@@ -122,7 +124,7 @@ public final class ShiftCraftSession {
     }
 
     /** One group or one craft. False when nothing more can be crafted. */
-    private boolean work(InventoryCrafting matrix, ItemStore network, long deadlineNanos) {
+    private boolean work(InventoryCrafting matrix, ItemStore network) {
         findRecipe(matrix);
         ItemStack[] grid = CraftingGridLogic.snapshotOf(matrix);
         ItemStack result = CraftingGridState.normalize(match != null ? match.result(grid) : finder.result(grid));
@@ -134,11 +136,7 @@ public final class ShiftCraftSession {
             return false;
         }
         if (match != null && match.repeatable()) {
-            Group group = Group.plan(
-                matrix,
-                state,
-                network,
-                Math.min(groupLimit(deadlineNanos), Math.min(room, CraftingGridLogic.MAX_SHIFT_CRAFTS - crafts)));
+            Group group = Group.plan(matrix, state, network, Math.min(room, CraftingGridLogic.MAX_SHIFT_CRAFTS - crafts));
             if (group != null) {
                 runGroup(group, matrix, network, result);
                 return true;
@@ -148,17 +146,12 @@ public final class ShiftCraftSession {
         return true;
     }
 
-    private long nanosPerCraft;
-
-    private int groupLimit(long deadlineNanos) {
-        if (deadlineNanos == Long.MAX_VALUE) {
-            return Integer.MAX_VALUE;
-        }
-        if (nanosPerCraft <= 0L) {
-            return FIRST_GROUP;
-        }
-        long left = Math.max(0L, deadlineNanos - System.nanoTime());
-        return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, left / nanosPerCraft));
+    /** True when a click that stopped at its deadline really has nothing left to craft. */
+    private boolean workPossible(InventoryCrafting matrix) {
+        findRecipe(matrix);
+        ItemStack[] grid = CraftingGridLogic.snapshotOf(matrix);
+        ItemStack result = CraftingGridState.normalize(match != null ? match.result(grid) : finder.result(grid));
+        return result != null && roomFor(result) > 0;
     }
 
     /** Asks for the recipe again only when something changed that the recipe can see. */
@@ -222,7 +215,6 @@ public final class ShiftCraftSession {
     }
 
     private void runGroup(Group group, InventoryCrafting matrix, ItemStore network, ItemStack result) {
-        long start = System.nanoTime();
         int before = crafts;
         groups++;
         try {
@@ -275,9 +267,7 @@ public final class ShiftCraftSession {
             }
         } finally {
             group.giveBack(network, playerMain, homeless);
-            int made = crafts - before;
-            if (made > 0) {
-                nanosPerCraft = Math.max(1L, (System.nanoTime() - start) / made);
+            if (crafts > before) {
                 playerMain.markDirty();
             }
         }
