@@ -6,10 +6,16 @@ foreach($l in Get-Content "$s\fila2.txt"){
   if(Test-Path "$s\fila2-pare.txt"){ 'parado por fila2-pare.txt'; break }
   do { Start-Sleep 45
     $v=@(Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'omp' -and $_.CommandLine -match 'task\d+\.md' } | ForEach-Object { [regex]::Match($_.CommandLine,'task\d+\.md').Value } | Sort-Object -Unique).Count
-    $m=(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB } while($v -gt 7 -or $m -lt 6)
-  Set-Location $r; $b=git -C "$r\.worktrees\recipe-bar" branch --show-current
+    $m=(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB } while($v -gt 2 -or $m -lt 4)
+  Set-Location $r; $b='main'; if(Test-Path "$r\.worktrees\recipe-bar"){ $b='agent/claude/recipe-bar' }
   python -B scripts\agents.py start omp $slug -m $titulo --base $b; if(!(Test-Path "$r\.worktrees\$slug")){ "FALHOU criar $slug"; continue }
-  "iniciando $slug $(Get-Date -Format HH:mm)"; & "$s\run-omp.ps1" -Nome "$slug$n" -Worktree "$r\.worktrees\$slug" -Tarefa "$s\task$n.md" -Max 180m
+  "iniciando $slug $(Get-Date -Format HH:mm)"; & "$s\run-omp.ps1" -Nome "$slug$n" -Worktree "$r\.worktrees\$slug" -Tarefa "$s\task$n.md" -Max 240m
+  # the usage limit ends an agent in the middle: wait for the reset and go on in the same conversation
+  $nome="$slug$n"; for($i=0;$i -lt 8;$i++){
+    $q=Select-String "$s\eventos\$nome.jsonl" -Pattern 'usage limit reached \([^,]*, resets in (?:(\d+)d ?)?(?:(\d+)h ?)?(?:(\d+)m)?' | Select-Object -Last 1
+    $fim=(Get-Content "$s\eventos\$nome.jsonl" -Tail 6) -join ' '; if(!$q -or $fim -notmatch 'usage limit reached'){ break }
+    $g=$q.Matches[0].Groups; $min=1440*[int]("0"+$g[1].Value)+60*[int]("0"+$g[2].Value)+[int]("0"+$g[3].Value)+3; "LIMITE em $slug, volta em $min min"
+    "segue com beam-contributor"; & "$s\retoma.ps1" -Nome $nome -Worktree "$r\.worktrees\$slug" -Modelo 'opencode-go/beam-contributor' -Pensa xhigh; $nome="$nome-b" }
   "FIM $slug $(Get-Date -Format HH:mm)"
 }
 'FILA TERMINOU'

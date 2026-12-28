@@ -11,9 +11,11 @@ foreach ($n in $Provas) {
     $t0 = Get-Date; $o = @(& "$s\prova-cabos.ps1" -Rev $Rev -Arq $n -Classe ([regex]::Match([IO.File]::ReadAllText("$s\$n.java"),"public class (\w+)").Groups[1].Value) 2>&1 | ForEach-Object { "$_" })
     [IO.File]::WriteAllLines("$s\revisao-$n.txt", $o)
     $fim = $o | Where-Object { $_ -match '\[PROVA\] FIM' } | Select-Object -Last 1; $certos = @($o | Where-Object { $_ -match '\[PROVA\] CERTO' }).Count
-    $bom = $fim -match 'FIM falhas=0\s*$'; if (!$bom) { $ruins += $n }
+    $bom = $fim -match 'FIM falhas=0\s*$' -and !@($o | Where-Object { $_ -match '\[PROVA\] ERRADO' }).Count; if (!$bom) { $ruins += $n }
     "$(if ($bom) { 'CERTO ' } else { 'ERRADO' }) $n : $certos certos, $([int]((Get-Date) - $t0).TotalSeconds) s, $fim"
     if (!$bom) { $o | Where-Object { $_ -match 'ERRADO|error:' } | Select-Object -First 8 | ForEach-Object { "    " + $_.Substring(0, [Math]::Min(300, $_.Length)) } }
-    $f = "$s\revisao\$n"; [void][IO.Directory]::CreateDirectory($f); if (Test-Path $d) { Get-ChildItem $d -Filter *.png | Where-Object { $_.LastWriteTime -gt $t0 } | ForEach-Object { [IO.File]::Copy($_.FullName, "$f\$($_.Name)", $true) } }
+    $f = "$s\revisao\$n"; [void][IO.Directory]::CreateDirectory($f);
+    $rq = "$v\run\client\robo.quadros"; if ((Test-Path $rq) -and (Get-Item $rq).LastWriteTime -gt $t0) { [void][IO.Directory]::CreateDirectory("$s\videos"); python "$s\video.py" $rq "$s\videos\$n.avi" 20; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$s\mp4-robo.ps1" "$s\videos" "$n.avi"; [IO.File]::Delete("$s\videos\$n.avi") }
+    if (Test-Path $d) { Get-ChildItem $d -Filter *.png | Where-Object { $_.LastWriteTime -gt $t0 } | ForEach-Object { [IO.File]::Copy($_.FullName, "$f\$($_.Name)", $true) } }
 }
 "REVISAO TERMINOU, com falha: $(if ($ruins) { $ruins -join ', ' } else { 'nenhuma' })"; exit $ruins.Count
