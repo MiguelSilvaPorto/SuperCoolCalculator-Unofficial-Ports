@@ -548,3 +548,4 @@ scc.settings.orderTimeout.30s=30 segundos
 scc.settings.orderTimeout.5m=5 minutos
 scc.settings.orderTimeout.default=Padrão
 scc.settings.orderTimeout.never=Nunca
+scc.msg.network.too_large=Esse pedido é grande demais para enviar (%s bytes; o limite é %s bytes).

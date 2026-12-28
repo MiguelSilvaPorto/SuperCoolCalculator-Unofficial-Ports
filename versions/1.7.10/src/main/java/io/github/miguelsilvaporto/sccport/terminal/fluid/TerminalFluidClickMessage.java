@@ -4,6 +4,7 @@ import net.minecraft.nbt.NBTTagCompound;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.netty.buffer.ByteBuf;
 
 /** Client request for a fluid row or container click in the terminal. The server checks all fields. */
@@ -12,7 +13,7 @@ public final class TerminalFluidClickMessage implements IMessage {
     public static final int MODE_ROW = 1;
     public static final int MODE_CARRIED = 2;
 
-    public static final int MAX_WIRE_BYTES = 32768;
+    public static final int MAX_WIRE_BYTES = NetworkMessageGuard.MAX_BYTES;
     public static final int MAX_NAME_LENGTH = 256;
 
     /** Empty limit: drain the whole container. */

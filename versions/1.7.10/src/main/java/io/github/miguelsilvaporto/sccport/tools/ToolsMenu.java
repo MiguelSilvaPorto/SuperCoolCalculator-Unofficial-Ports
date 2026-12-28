@@ -5,11 +5,12 @@
 package io.github.miguelsilvaporto.sccport.tools;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
+
 /** A container with no slots; the scanner window is read-only. */
-public final class ToolsMenu extends Container {
+public final class ToolsMenu extends SccContainer {
 
     @Override
     public boolean canInteractWith(EntityPlayer player) {

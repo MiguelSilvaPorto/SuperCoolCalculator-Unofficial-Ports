@@ -9,18 +9,18 @@ import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.forge.ForgeContainerTransfer;
 
 /**
  * The pocket slots above the player inventory. The slot that holds the pocket is locked, so the pocket stays where it
  * is while the window is open.
  */
-public final class ContainerPocket extends Container {
+public final class ContainerPocket extends SccContainer {
 
     public static final int WIDTH = 178;
     public static final int PAD = 8;

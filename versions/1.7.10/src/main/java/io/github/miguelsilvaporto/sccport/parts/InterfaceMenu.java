@@ -9,17 +9,17 @@ package io.github.miguelsilvaporto.sccport.parts;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.ICrafting;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.iface.InterfaceEngine;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Container of the Interface window: nine take-only buffer slots and the player inventory. */
-public class InterfaceMenu extends Container {
+public class InterfaceMenu extends SccContainer {
 
     public static final int TEMPLATE_Y = 31;
     public static final int BUFFER_Y = 74;
@@ -177,7 +177,7 @@ public class InterfaceMenu extends Container {
         ItemStack remaining = tile.insertIntoNetwork(stack.copy(), false);
         int accepted = stack.stackSize - (remaining == null ? 0 : remaining.stackSize);
         if (remaining != null && remaining.stackSize > 0) {
-            for (int target = 0; target < SLOTS && remaining.stackSize > 0; target++) {
+            for (int target = 0; target < SLOTS && remaining != null && remaining.stackSize > 0; target++) {
                 int added = tile.addToBuffer(target, remaining);
                 if (added > 0) {
                     accepted += added;

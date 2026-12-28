@@ -548,3 +548,4 @@ scc.settings.orderTimeout.30s=30 s
 scc.settings.orderTimeout.5m=5 min
 scc.settings.orderTimeout.default=Default
 scc.settings.orderTimeout.never=Never
+scc.msg.network.too_large=That request is too large to send (%s bytes; the limit is %s bytes).

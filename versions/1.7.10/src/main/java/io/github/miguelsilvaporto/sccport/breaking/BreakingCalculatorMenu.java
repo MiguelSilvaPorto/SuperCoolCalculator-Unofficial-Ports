@@ -8,17 +8,17 @@ package io.github.miguelsilvaporto.sccport.breaking;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.forge.ForgeContainerTransfer;
 
 /** Container of the Breaking Calculator: one tool slot, player inventory and actions. */
-public final class BreakingCalculatorMenu extends Container {
+public final class BreakingCalculatorMenu extends SccContainer {
 
     public static final int WIDTH = 176;
     public static final int HEIGHT = 222;

@@ -94,14 +94,12 @@ public final class RequesterOrders {
         if (view == null || !tile.hasTerminal(view)) {
             row.state = "noterminal";
             row.nextAt = world.getTotalWorldTime() + 100L;
-            tile.markSync();
             return false;
         }
         RecipeSource source = RecipePreparer.current();
         if (source == null || !source.isReady()) {
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;
-            tile.markSync();
             return false;
         }
         final Map<ItemKey, Long> stock;
@@ -112,7 +110,6 @@ public final class RequesterOrders {
         } catch (Throwable ignored) {
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;
-            tile.markSync();
             return false;
         }
         final int amount = (int) Math.min(wanted, MAX_ORDER);
@@ -126,7 +123,6 @@ public final class RequesterOrders {
         synchronized (RequesterOrders.class) {
             active++;
         }
-        tile.markSync();
         worker().submit(new OrderWorker.Job<CraftPlan>() {
 
             @Override

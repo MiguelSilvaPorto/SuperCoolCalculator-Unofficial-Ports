@@ -6,13 +6,13 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import net.minecraft.block.Block;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Turning and dismantling rules of the Wrench. */
@@ -145,17 +145,8 @@ public final class PartWrenchLogic {
         world.removeTileEntity(x, y, z);
         world.setBlockToAir(x, y, z);
         NetworkCache.invalidate(world);
-        boolean added = false;
-        try {
-            added = player.inventory.addItemStackToInventory(drop);
-        } catch (Throwable ignored) {
-            added = false;
-        }
-        if (!added) {
-            EntityItem entity = new EntityItem(world, player.posX, player.posY, player.posZ, drop);
-            entity.delayBeforeCanPickup = 0;
-            world.spawnEntityInWorld(entity);
-        }
+        // As in the original: into the inventory, and to the ground only when it is full.
+        PlayerItems.give(player, drop);
         world.playSoundAtEntity(player, "random.pop", 0.3F, 1.0F);
         return true;
     }

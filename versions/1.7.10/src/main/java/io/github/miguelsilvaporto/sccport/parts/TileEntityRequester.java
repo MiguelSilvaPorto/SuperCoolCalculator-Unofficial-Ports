@@ -296,14 +296,18 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
         }
         NetworkView view = orderView();
         boolean terminal = view != null && hasTerminal(view);
+        boolean changed = false;
         try {
             for (int index = 0; index < ROWS; index++) {
                 RequesterRow row = rows[index];
                 if (row.item == null) {
-                    row.have = 0L;
+                    if (row.have != 0L) {
+                        row.have = 0L;
+                        changed = true;
+                    }
                     if (!"off".equals(row.state)) {
                         row.state = "off";
-                        markDirty();
+                        changed = true;
                     }
                     continue;
                 }
@@ -317,23 +321,26 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                 }
                 if (have != row.have) {
                     row.have = have;
-                    markDirty();
+                    changed = true;
                 }
                 if (!row.enabled) {
                     if (!"off".equals(row.state)) {
                         row.state = "off";
-                        markDirty();
+                        changed = true;
                     }
                     continue;
                 }
                 if (row.inFlight) {
-                    row.state = "order";
+                    if (!"order".equals(row.state)) {
+                        row.state = "order";
+                        changed = true;
+                    }
                     continue;
                 }
                 if (!terminal || view == null) {
                     if (!"noterminal".equals(row.state)) {
                         row.state = "noterminal";
-                        markDirty();
+                        changed = true;
                     }
                     row.nextAt = now + 100L;
                     row.period = 100;
@@ -342,10 +349,13 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                 if (row.have >= row.amount) {
                     if (!"ok".equals(row.state)) {
                         row.state = "ok";
-                        markDirty();
+                        changed = true;
                     }
-                    row.clearGap();
-                    row.clearJobFails();
+                    if (!row.gap.isEmpty() || row.fails != 0 || row.jobFails != 0 || !row.lastFail.isEmpty()) {
+                        row.clearGap();
+                        row.clearJobFails();
+                        changed = true;
+                    }
                     int ticks = Math.max(1, row.intervalSeconds()) * 20;
                     row.nextAt = now + ticks;
                     row.period = ticks;
@@ -358,17 +368,28 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                 if (missing <= 0L) {
                     continue;
                 }
+                String beforeState = row.state;
                 boolean submitted = RequesterOrders.request(this, index, row, missing, quiet);
                 if (submitted) {
                     row.state = "order";
                     int ticks = Math.max(1, row.intervalSeconds()) * 20;
                     row.period = ticks;
                     row.nextAt = now + ticks;
+                    changed = true;
+                } else if (!equalsState(beforeState, row.state)) {
+                    changed = true;
                 }
             }
         } catch (Throwable ignored) {
             // A broken row or inventory never stops the server tick.
         }
+        if (changed) {
+            markSync();
+        }
+    }
+
+    private static boolean equalsState(String a, String b) {
+        return a == null ? b == null : a.equals(b);
     }
 
     // ---------------------------------------------------------------------------------------------
