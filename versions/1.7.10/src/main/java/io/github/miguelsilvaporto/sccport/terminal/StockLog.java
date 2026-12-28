@@ -82,6 +82,11 @@ public final class StockLog {
         pauseUntil = tick + (System.nanoTime() - start) / NANOS_PER_TICK_OF_PAUSE;
     }
 
+    /** Tick from which the next look is allowed again after an expensive comparison. */
+    long resumeTick() {
+        return pauseUntil;
+    }
+
     /** Rises when the stock was seen to change; stays the same while nothing happens. */
     long version() {
         return seenVersion;

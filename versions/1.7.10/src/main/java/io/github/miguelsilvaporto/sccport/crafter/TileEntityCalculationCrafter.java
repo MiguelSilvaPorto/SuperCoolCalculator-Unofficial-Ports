@@ -53,6 +53,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
     private transient int horizonUsed;
     private transient boolean active;
     private transient long lastSignature = Long.MIN_VALUE;
+    private transient long syncedCompleted;
     private final List<CrafterJobView> clientViews = new ArrayList<CrafterJobView>();
     private final List<CrafterJobView> clientViewsView = Collections.unmodifiableList(clientViews);
 
@@ -501,13 +502,16 @@ public class TileEntityCalculationCrafter extends TileEntity {
             return;
         }
         // The progress of a fast crafter changes in every tick; the players see it twice a second.
+        // A job that finished must be shown at once, even while another job goes on.
         long time = clock();
-        if (time >= 0L && !jobs.isEmpty() && time < nextSync && nextSync - time <= SYNC_TICKS) {
+        boolean finished = completed != syncedCompleted;
+        if (time >= 0L && !finished && !jobs.isEmpty() && time < nextSync && nextSync - time <= SYNC_TICKS) {
             markDirty();
             return;
         }
         nextSync = time + SYNC_TICKS;
         lastSignature = now;
+        syncedCompleted = completed;
         sync();
     }
 

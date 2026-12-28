@@ -74,6 +74,25 @@ the relation and the counted operations are what matters. Best and worst of four
 Counted in tests, independent of the computer: 50,000 kinds arrive in 76 packets with 792 KB together, the largest 10 KB, the
 first with 668 kinds. Twenty new kinds in a second cost each window 552 bytes in a second. Ten windows compare once.
 
+## After the review
+
+The numbers above stay as measured; the counted test numbers above were the same before and after these repairs.
+
+- A failing container ingredient is asked before the craft event. A craft that does not happen fires no event, gives
+  nothing and consumes nothing, for both a click and a shift click. Ingredients are still consumed after the event, as in
+  `SlotCrafting.onPickupFromSlot`.
+- The recipe cache is emptied when the server-start capture of the recipes becomes ready as well as when the list is
+  announced as changed. A recipe replaced in the middle of the list during the quiet period is seen.
+- A first list stays marked as loading for every part while the initial kinds are still being sent; kinds that changed
+  during loading do not shorten it.
+- While a stock comparison is paused, a window skips its fluid list, order poll, feed and cost record and checks again
+  when the pause ends; after the pause the window goes on.
+- A crafter tells its progress on the tick any job finishes, even when another job remains.
+- Stack sizes were not added to the recipe cache. The 1.7.10 `ShapedRecipes`, `ShapelessRecipes`, `ShapedOreRecipe` and
+  `ShapelessOreRecipe` count occupied slots and ignore stack sizes, and the recipe classes of the pack behave the same.
+  Classes whose matching rule is not known to ignore the size are not repeatable: `matches` is asked again for every
+  lookup and every count change, so their behaviour is unchanged.
+
 ## Left open
 
 - Comparing 50,000 kinds after a change still walks over all of them, once for all windows. A list of changed kinds from

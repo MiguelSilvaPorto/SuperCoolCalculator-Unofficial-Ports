@@ -63,12 +63,12 @@ public final class TerminalFeed {
     private final TerminalItemCodec.ItemNameResolver resolver;
     private final Map<ItemKey, Long> told = new HashMap<ItemKey, Long>();
     private final Set<ItemKey> open = new LinkedHashSet<ItemKey>();
+    private final Set<ItemKey> loadingKeys = new HashSet<ItemKey>();
     private final Set<ItemKey> unencodable = new HashSet<ItemKey>();
     private StockLog log;
     private long position;
     private int version;
     private boolean restart = true;
-    private int stillLoading;
 
     public TerminalFeed() {
         this(TerminalItemCodec.REGISTRY);
@@ -92,7 +92,8 @@ public final class TerminalFeed {
             open.addAll(
                 source.stock()
                     .keySet());
-            stillLoading = open.size();
+            loadingKeys.clear();
+            loadingKeys.addAll(open);
         } else if (source != log || !source.changedSince(position, open)) {
             // Another network, for example after a cable was placed: compare once.
             for (ItemKey key : told.keySet()) {
@@ -125,6 +126,7 @@ public final class TerminalFeed {
         if (log == null) {
             return null;
         }
+        boolean loading = restart || !loadingKeys.isEmpty();
         TerminalItemCodec.Writer writer = new TerminalItemCodec.Writer(resolver, !restart);
         Iterator<ItemKey> keys = open.iterator();
         int looked = 0;
@@ -134,9 +136,7 @@ public final class TerminalFeed {
             }
             ItemKey key = keys.next();
             keys.remove();
-            if (stillLoading > 0) {
-                stillLoading--;
-            }
+            loadingKeys.remove(key);
             long now = log.count(key);
             Long before = told.get(key);
             if (now == (before == null ? 0L : before.longValue()) || unencodable.contains(key)) {
@@ -164,6 +164,6 @@ public final class TerminalFeed {
         restart = false;
         int base = version;
         version++;
-        return new Part(first, first || stillLoading > 0, base, version, encoded);
+        return new Part(first, first || loading, base, version, encoded);
     }
 }
