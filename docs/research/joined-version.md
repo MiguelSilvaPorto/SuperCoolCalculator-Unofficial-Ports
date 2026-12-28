@@ -542,3 +542,114 @@ and the third version's 134 block instances.
 - `python scripts/agents.py conflicts` exited 1: `main` had no conflict; it reported overlaps with
   still-open branches `planner-search`, `storage-speed`, `real-plans` and `facades-security` (all
   other branches had no conflict).
+
+## 14. Vault preparations and hidden foreign slots (`agent/omp/storage-speed`, `1d80bf10`)
+
+Merged as `1ba78b7d` (one merge commit) on top of `a61e3410`. The only conflict was `NetworkView`.
+HEAD had the kind-to-slots index, touched-slot updates, `reconcileWith` and visibility pruning;
+the branch had raw slot read state (`SlotRead`, `slotStates`, `slotOffered`, `slotShown`),
+`applyVisibility`, raw drawer slots and the prepared vault files. The resolution keeps both
+intentions:
+
+- `SlotState` stores the raw contents also for slots a filter or flow hides; `slotOffered` and
+  `slotShown` say whether a connector currently offers them. `rebuildSlotsByKey` indexes only
+  offered slots, and `applyVisibility`, `updateSlot`, `step`, `reconcileWith`, `resizeSlots` and
+  `fullScanInitial` invalidate the index whenever offered slots can change.
+- `readSlot` returns `SlotRead` (raw state plus offered flag); `reconcileWith` rebuilds raw states,
+  offered/shown flags and entries; `updateAfterInsert` and `reconcileAfterExtract` adapt to
+  `SlotRead`; `updateSlot` updates the offered state and deltas too.
+- `extract` calls `Source.syncVisibility()` before using the slot index, so a filter or flow
+  change between planning and taking applies the retained raw states without rereading storage.
+  `takeOrder` and `insertOrder` use the current store priorities through `storeOrderNow()`, so a
+  priority change between planning and taking is obeyed.
+- `TileEntityVaultStorage` auto-merged HEAD's `BlockSettingsHost` settings capture/apply and
+  settings-only creative pick-block with the branch's prepared versioned files, shared
+  item/fluid/energy storage path, nearest old-format file choice, safe clean-up and the rule that
+  no item names a file that is not on disk. `usePrepared` waits for the prepared version and
+  names that version; a failed prepared write falls back to a synchronous write or inline parts.
+
+Tests added:
+
+- `NetworkVisibilityChangeTest` (four tests): filter hide/show, flow export/read and store/take
+  priority changes between planning and taking with 128 spread chests, and drawers with hidden
+  slots (hidden stock stays out, shown drawers are served from the retained raw state, sizes and
+  contents stay exact). On the first merge resolution these four failed (the index missed a slot
+  shown again and store priority changes were not followed); after the repair above they and the
+  focused storage, terminal, craft and vault classes passed.
+- `VaultBlockDropsTest.aVaultDismantledWhileItsPreparedFileIsBeingWrittenKeepsSettingsAndNamesThatFile`
+  and `VaultBlockDropsTest.aPreparedFileThatCannotBeWrittenMakesNoItemNameAMissingFile`: hand,
+  wrench and explosion break a large vault while its prepared version is still unflushed, check
+  settings (priority 77) on the drop and pick-block, creative pick-block has no contents and does
+  not touch the file, the drop names exactly the prepared version only after it is on disk, and a
+  blocked prepared/synchronous write leaves inline parts with settings and no `storeId`.
+
+Test method names: HEAD before the merge `2251`, branch `1858`, result `2283`. Missing from the
+result:
+
+- HEAD's `VaultContentCleanerTest.theFileOfAPlacedItemGoesAfterThirtyDaysAndComesBackWhenAskedFor`
+  was replaced by the branch's `VaultContentCleanerTest.theFileOfAPlacedItemStaysForOtherCopiesAndIsListed`
+  (the branch deliberately changed the cleaner contract for file copies).
+- The branch's older names `AvailableServerTest.oneStatePerNetworkAndCancelledOnStockChangeOrLastClose`,
+  `ProcessingResourceSafetyTest.brokenFormedMultiblockSalvagesEveryItemToolAndFluidOnce` and
+  `VaultPickBlockTest.pickBlockKeepsTheStore` were already renamed or replaced on the third version
+  before this merge (first two in earlier joins; the last by the settings-only creative pick-block).
+
+No other test method was missing; the branch's 27 other test methods and the 6 new ones above are
+present in the result.
+
+## 15. Missing stock before a click or order gives up (`agent/omp/craft-speed`, `a4afe9ab`)
+
+Merged the exact commit `a4afe9ab` as `b9f1a5bf` (one merge commit) on top of `1ba78b7d`. Git
+auto-merged every file without a conflict, and both intentions were checked by hand:
+
+- `StockLog` keeps `fda29af1`: `look(network, tick, touched)` only lets a change caused by this
+  window's click skip the pause (`clicked = touched && tracker.isStarted() && version != seenVersion`),
+  while adding the branch's `paused(tick)` helper and the version refresh after `network.list()`.
+  `ContainerTerminal` keeps `clickTouched` and passes `touched` to `look`, and now also advances
+  one bounded refresh turn per tick through `NetworkView.advanceRefresh(now)` before the check.
+- `NetworkView` keeps the merged raw slot state/visibility/index resolution and adds the branch's
+  `CLICK_REFRESH_SLOT_BUDGET`, `isRefreshing`, `completedRefreshPasses`, `advanceRefresh`,
+  `readMissing`, `refreshChangedSources` and budgeted `foreignSlots(limit)`; `step` still updates
+  offered/shown flags and the index while `readMissing` finishes a pass.
+- `CraftExecutor`, `TerminalClicks`, `OrderServer` (pending orders), `RequesterOrders` (pending
+  requests), `CraftingGridLogic` (pattern refill) and `ShiftCraftSession` (group give-back, recover
+  and refill) were joined as the branch wrote them.
+
+Test method names: HEAD before the merge `2283`, branch `2203`, result `2295` (`+12` branch
+methods, no test method from HEAD missing). Missing from the branch's stale tree:
+`VaultContentCleanerTest.theFileOfAPlacedItemGoesAfterThirtyDaysAndComesBackWhenAskedFor` and
+`VaultPickBlockTest.pickBlockKeepsTheStore`, both already replaced on the third version by the
+previous section and earlier joins. The 12 branch tests added are four in `CraftingGridLogicTest`,
+two in `SpreadChestConsumerTest`, three in `SpreadChestCraftingTest`, two in
+`SpreadChestRefreshTest` and one in `SpreadChestTerminalRefreshTest`. Focused tests
+(`CraftingGridLogicTest`, `SpreadChestRefreshTest`, `SpreadChestTerminalRefreshTest`,
+`SpreadChestConsumerTest`, `CraftingClickTickTest`, `TerminalPauseTest`, `TerminalFeedTest`,
+`NetworkVisibilityChangeTest`, `VaultBlockDropsTest`, `CraftExecutorTest` and
+`RequesterPartialOrderTest`) passed, including the 50,000-kind pause/click test that pins
+`fda29af1`.
+
+## Final verification and open items (task 116)
+
+- Mutation check: with `usePrepared` removed from `TileEntityVaultStorage.writeFile`,
+  `VaultBlockDropsTest.aVaultDismantledWhileItsPreparedFileIsBeingWrittenKeepsSettingsAndNamesThatFile`
+  failed at the expected-version assertion (1 test failed); the line was restored and the test
+  passes with the merge. The four `NetworkVisibilityChangeTest` cases also failed on the first
+  merge resolution before the repair described in section 14.
+- Three combined stress runs of `./gradlew --no-daemon cleanTest test --console=plain --tests ...`
+  in `versions/1.7.10`: `OrderSafetyRandomTest`,
+  `MultiblockEngineTest.thousandRandomMultiblockSequencesConserveEveryItemAndFluid`,
+  `MultiblockFaultTest.thousandRandomFaultSequencesKeepEveryItemAndDrop`,
+  `VaultFileRandomTest`, `VaultSecondRandomTest` (both vault classes, full length),
+  `SpreadChestConservationTest`, `GauntletTest.randomUseNeverLosesOrDoublesAnything`,
+  `LassoAndStarTest.randomCatchingNeverLosesOrDoublesACreature` and
+  `GravityLiftTest.energyIsNeverCreatedByRandomRides`. Run 1 passed: 9 tests (0 failures, 0
+  errors, 0 skipped) in 18m 39s; `VaultSecondRandomTest` 634.5 s, `VaultFileRandomTest` 250.7 s,
+  `MultiblockFaultTest` 149.8 s, `OrderSafetyRandomTest` 33.2 s, the rest under 8 s.
+  Run 2 passed: 9 tests (0 failures, 0 errors, 0 skipped) in 14m 25s.
+  Run 3 passed: 9 tests (0 failures, 0 errors, 0 skipped) in 17m 11s; the XML times were
+  `VaultSecondRandomTest` 677.9 s, `VaultFileRandomTest` 228.4 s, `MultiblockFaultTest` 70.2 s,
+  `OrderSafetyRandomTest` 22.3 s and the rest under 4 s.
+- Final full build: PENDING.
+- Source test methods: 2295. XML testcases/suites: PENDING.
+- Not checked: no real game, dedicated server, GUI, renderer, network packet or gameplay
+  interaction was run by hand; only compilation, static checks and the JVM test suite were run.
