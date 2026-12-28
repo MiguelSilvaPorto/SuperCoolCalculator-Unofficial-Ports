@@ -1,0 +1,10 @@
+# Task: finish the plans with the real recipes, then fluids
+
+Another agent worked on this in your worktree and was cut off when the computer went to sleep. Look at `git log`, `git show --stat HEAD` (its unfinished work is the last commit) and the code before you change anything; do not trust that a point is done until a test shows it.
+
+1. Read `HANDOVER.md` in your worktree first (state, numbers, next steps, and two wishes of the user about tools and yield), then the full task file `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/task82.md` with its rules. Finish it.
+2. Tools in plans, on the real recipes of the Electronic Circuit: (a) steel for exactly 10 circuits is stored and one tool is missing: make the tool of a material the order does not need, so that 10 stay possible; (b) with steel only, the plan says how much is missing INCLUDING the tool, and Max gives the true maximum; (c) a worn tool in stock is used first, only as many new ones as needed; (d) preview and recipe tree name every tool that is made, its material and cost, and show a tool that is only used as used.
+3. A machine wins not only because it needs no tool but also when it yields more: compare per finished piece the output, the material, chance and byproduct credit and the tool's own material. Hammer 2 ingots for 1 plate against bender 1 ingot for 1 plate: the bender wins also when a hammer is in stock. Show it for plates, wires, rods, bolts and dusts at LV.
+4. Commit all that, then do `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/task83.md` (fluids as steps).
+
+Commit after every step that works. Take out the wording "Unfinished" by finishing the work, never by rewriting history. At the end run `./gradlew spotlessApply build` in `versions/1.7.10`; timing tests that fail while the computer is busy must pass when run alone, name them. Remove HANDOVER.md in your last commit if there is one. Report: each point with its test, what is open, the number of tests from the XML files. No push, no merge into other branches, no game or server.

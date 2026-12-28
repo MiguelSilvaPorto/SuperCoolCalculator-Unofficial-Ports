@@ -1,0 +1,10 @@
+# Task: finish the safe orders in many machines
+
+Another agent worked on this in your worktree and was cut off when the computer went to sleep. Look at `git log`, `git show --stat HEAD` (its unfinished work is the last commit) and the code before you change anything; do not trust that a point is done until a test shows it.
+
+1. Read the full task file `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/task84.md` with its rules: they hold for you. Go through its 11 defects one by one, find the test of each, finish what is missing.
+2. Then: finished pieces must reach the network as they are made, not all at the end. In the original 1.7.3 every result goes into network storage at once and is counted there (`docs/research/machine-crafting.md`, 1.4). Ours keeps them in `ProcessingOrderJob.stock` until `startReturn`/`flush`, so an order for 4 glass shows nothing until the fourth is done.
+   Whenever a run of the LAST step delivers, hand the target item to `host.storage()` in the same tick, for table steps and for several machines as well. Keep back only what the order still needs: seeds of a recipe that uses its own product, and the target where a later run or step uses it. What does not fit stays in the order and is tried again. Delivered pieces stay with the player after a cancel and are never delivered twice, also after saving and loading between two deliveries. `delivered`, progress, cancel, fail and `RETURNING` stay right.
+   Tests: 4 runs, storage grows 1, 2, 3, 4; full storage; cancel after 2; save and load after 2; an order of several steps whose target is also an ingredient; part of the random test.
+
+Commit after every step that works. Take out the wording "Unfinished" by finishing the work, never by rewriting history. At the end run `./gradlew spotlessApply build` in `versions/1.7.10`; timing tests that fail while the computer is busy must pass when run alone, name them. Remove HANDOVER.md in your last commit if there is one. Report: each point with its test, what is open, the number of tests from the XML files. No push, no merge into other branches, no game or server.
