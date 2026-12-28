@@ -93,6 +93,47 @@ class MultiblockStructureAndInfoTest {
     }
 
     @Test
+    void unchangedFlagsAndListsDoNotProbeTilesOnEveryRefresh() {
+        FakeBus input = new FakeBus(2);
+        FakeBus output = new FakeBus(2);
+        FakeHatch inHatch = new FakeHatch(8000);
+        FakeHatch outHatch = new FakeHatch(8000);
+        FakeMultiTile tile = readyTile(input, output, inHatch, outHatch);
+        FakePartTile inputTile = new FakePartTile(input);
+        FakePartTile outputTile = new FakePartTile(output);
+        FakePartTile inHatchTile = new FakePartTile(inHatch);
+        FakePartTile outHatchTile = new FakePartTile(outHatch);
+        input.tile = inputTile;
+        output.tile = outputTile;
+        inHatch.tile = inHatchTile;
+        outHatch.tile = outHatchTile;
+        tile.meta.tile = tile;
+        TestMultiTarget target = TestMultiTarget.wrap(tile, "probe-count");
+        MultiblockStructure structure = target.structure();
+        assertNotNull(structure);
+        tile.metaProbes = 0;
+        inputTile.metaProbes = 0;
+        outputTile.metaProbes = 0;
+        inHatchTile.metaProbes = 0;
+        outHatchTile.metaProbes = 0;
+        for (int i = 0; i < 5; i++) {
+            assertTrue(structure.refresh(tile));
+        }
+        assertEquals(0, tile.metaProbes, "controller is not probed while flags and lists are unchanged");
+        assertEquals(0, inputTile.metaProbes + outputTile.metaProbes + inHatchTile.metaProbes + outHatchTile.metaProbes,
+            "parts are not probed while flags and lists are unchanged");
+
+        FakeBus added = new FakeBus(1);
+        FakePartTile addedTile = new FakePartTile(added);
+        added.tile = addedTile;
+        added.watchers.add(tile.meta);
+        tile.meta.mInputBusses.add(added);
+        tile.meta.mUpdate++;
+        assertTrue(structure.refresh(tile));
+        assertEquals(2, structure.numberOf(MultiblockStructure.Role.INPUT_BUS, added));
+    }
+
+    @Test
     void controllerAndHatchResolveTheSameNumberedStructureAndRefreshLists() {
         FakeBus input = new FakeBus(2);
         FakeBus output = new FakeBus(2);
@@ -386,6 +427,7 @@ class MultiblockStructureAndInfoTest {
         }
 
         void put(int x, int y, int z, Block block, TileEntity tile) {
+            time++;
             long key = key(x, y, z);
             blocks.put(Long.valueOf(key), block);
             metadata.put(Long.valueOf(key), Integer.valueOf(0));
@@ -401,10 +443,12 @@ class MultiblockStructureAndInfoTest {
         }
 
         void unload(int x, int y, int z) {
+            time++;
             unloaded.add(Long.valueOf(key(x, y, z)));
         }
 
         void load(int x, int y, int z) {
+            time++;
             unloaded.remove(Long.valueOf(key(x, y, z)));
         }
 

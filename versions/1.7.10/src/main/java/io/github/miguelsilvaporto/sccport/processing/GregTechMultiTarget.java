@@ -18,8 +18,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import net.minecraft.inventory.IInventory;
@@ -47,6 +50,8 @@ public class GregTechMultiTarget implements StructuredTarget {
     private final Object recipeMap;
     private final MultiblockStructure structure;
     private final String problem;
+    private final boolean orderedInputs;
+    private List<Object> availableMapsCache;
     protected Object activeBus;
 
     /** Old constructor used by tests and wrappers; resolves the controller from the tile/meta. */
@@ -76,6 +81,7 @@ public class GregTechMultiTarget implements StructuredTarget {
         }
         this.recipeMap = map;
         this.machineType = type == null ? "" : type;
+        this.orderedInputs = GregTechRecipes.isAssemblyLineType(this.machineType);
     }
 
     protected GregTechMultiTarget(Object touchedTile, Object touchedMeta, String id, String machineType,
@@ -94,6 +100,7 @@ public class GregTechMultiTarget implements StructuredTarget {
         }
         this.recipeMap = map;
         this.machineType = type == null ? "" : type;
+        this.orderedInputs = GregTechRecipes.isAssemblyLineType(this.machineType);
     }
 
     /** Returns null when the tile is not a GregTech multiblock controller or hatch/bus. */
@@ -188,7 +195,7 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (chunkUnloaded()) {
             return true;
         }
-        return controllerPresent();
+        return controllerPresent(false);
     }
 
     private boolean chunkUnloaded() {
@@ -243,25 +250,27 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (structure == null || controllerMeta == null) {
             return false;
         }
-        if (!structure.refresh(controllerTile)) {
+        return controllerPresent(controllerTile != null && chunkUnloaded());
+    }
+
+    private boolean controllerPresent(boolean unloaded) {
+        if (structure == null || controllerMeta == null) {
             return false;
         }
         if (controllerTile instanceof TileEntity) {
             TileEntity entity = (TileEntity) controllerTile;
             try {
-                if (entity.isInvalid() && !chunkUnloaded()) {
+                if (entity.isInvalid() && !unloaded) {
                     return false;
                 }
             } catch (Throwable ignored) {
                 // foreign fake tile
             }
-            if (LiveTiles.worldOf(controllerTile) != null && !chunkUnloaded()
-                && LiveTiles.inWorld(controllerTile) != controllerTile) {
+            if (LiveTiles.worldOf(controllerTile) != null && !unloaded && !LiveTiles.current(controllerTile)) {
                 return false;
             }
         }
-        Object current = controllerTile == null ? controllerMeta
-            : GregTechRecipes.invoke(controllerTile, "getMetaTileEntity");
+        Object current = controllerTile == null ? controllerMeta : LiveTiles.metaOf(controllerTile);
         if (current != null && current != controllerMeta && current != meta) {
             return false;
         }
@@ -288,7 +297,11 @@ public class GregTechMultiTarget implements StructuredTarget {
 
     @Override
     public boolean running() {
-        if (!controllerPresent() || chunkUnloaded()) {
+        if (structure == null || !structure.refresh(controllerTile)) {
+            return false;
+        }
+        boolean unloaded = chunkUnloaded();
+        if (unloaded || !controllerPresent(false)) {
             return false;
         }
         return progress() > 0 || maxProgress() > 0;
@@ -337,12 +350,12 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (controllerMeta == null) {
             return true;
         }
-        Object value = GregTechRecipes.invoke(controllerMeta, "isAllowedToWork");
+        Object value = invokeCached(ALLOWED_TO_WORK, controllerMeta);
         return !(value instanceof Boolean) || ((Boolean) value).booleanValue();
     }
 
     private boolean maintenanceIncomplete() {
-        Object checks = GregTechRecipes.field(controllerMeta, "hasMaintenanceChecks");
+        Object checks = fieldCached(MAINTENANCE_FIELD, controllerMeta);
         if (!(checks instanceof Boolean) || !((Boolean) checks).booleanValue()) {
             return false;
         }
@@ -362,10 +375,10 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (chunkUnloaded()) {
             return Localized.key("scc_processing.refusal.chunk_unloaded");
         }
-        if (!controllerPresent()) {
+        if (!controllerPresent(false)) {
             return Localized.key("scc_processing.refusal.no_controller");
         }
-        if (!formed()) {
+        if (!structure.formed()) {
             return Localized.key("scc_processing.refusal.not_formed");
         }
         if (!allowedToWork()) {
@@ -402,7 +415,8 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     private boolean steamPowered() {
-        return MultiblockStructure.hasField(controllerMeta, "mSteamInputFluids");
+        return controllerMeta != null && STEAM_TYPES.get(controllerMeta.getClass())
+            .booleanValue();
     }
 
     private boolean needsEnergy(TaughtRecipe recipe) {
@@ -422,7 +436,7 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (steamPowered()) {
             return methodLong(controllerMeta, "getTotalSteamStored");
         }
-        Object stored = GregTechRecipes.field(controllerMeta, "storedEu");
+        Object stored = fieldCached(STORED_EU_FIELD, controllerMeta);
         if (stored instanceof Number) {
             return ((Number) stored).longValue();
         }
@@ -543,6 +557,16 @@ public class GregTechMultiTarget implements StructuredTarget {
      * object, and its content exists a second time in the object the world uses now.
      */
     private static List<MultiblockStructure.Part> inUse(List<MultiblockStructure.Part> parts) {
+        boolean all = true;
+        for (MultiblockStructure.Part part : parts) {
+            if (!LiveTiles.current(part.tile)) {
+                all = false;
+                break;
+            }
+        }
+        if (all) {
+            return parts;
+        }
         List<MultiblockStructure.Part> result = new ArrayList<MultiblockStructure.Part>(parts.size());
         for (MultiblockStructure.Part part : parts) {
             if (LiveTiles.current(part.tile)) {
@@ -583,16 +607,14 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (structure == null || !structure.refresh(controllerTile)) {
             return Localized.key("scc_processing.refusal.no_controller");
         }
-        if (!controllerPresent()) {
-            if (chunkUnloaded()) {
-                return null;
-            }
+        boolean unloaded = chunkUnloaded();
+        if (!unloaded && !controllerPresent(false)) {
             return Localized.key("scc_processing.refusal.no_controller");
         }
-        if (chunkUnloaded()) {
+        if (unloaded) {
             return null;
         }
-        if (!formed()) {
+        if (!structure.formed()) {
             return Localized.key("scc_processing.refusal.not_formed");
         }
         if (!allowedToWork()) {
@@ -613,9 +635,11 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (orderedInputs()) {
             return null;
         }
-        String validation = GregTechValidation
-            .validate(mapForRecipe(recipe), recipe, queryVoltage(), maxPower(), ghost, true);
-        return validation;
+        Object validationMap = mapForRecipe(recipe);
+        if (!GregTechValidation.supports(validationMap)) {
+            return null;
+        }
+        return GregTechValidation.validate(validationMap, recipe, queryVoltage(), maxPower(), ghost, true);
     }
 
     private Object mapForRecipe(TaughtRecipe recipe) {
@@ -682,29 +706,30 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     private String normalPrecheck(TaughtRecipe recipe, int runs, boolean ghostCircuit) {
-        List<RecipeIngredient> consumed = recipe.consumedIngredients();
-        boolean needsItems = !consumed.isEmpty() || !recipe.toolKeys()
-            .isEmpty() || recipe.circuit() != null || recipe.specialItem() != null;
+        boolean needsItems = !recipe.consumedPerRun()
+            .isEmpty() || !recipe.toolKeys()
+                .isEmpty() || recipe.circuit() != null || recipe.specialItem() != null;
         List<MultiblockStructure.Part> buses = usableInputBusParts();
-        String firstItem = firstRequiredItem(recipe);
         if (needsItems && buses.isEmpty()) {
+            String firstItem = firstRequiredItem(recipe);
             if (hasOnlyMeInputs()) {
                 return Localized.key("scc_processing.refusal.no_input_bus_only_me", firstItem);
             }
             return Localized.key("scc_processing.refusal.no_input_bus_for", firstItem);
         }
         if (needsItems) {
-            MultiblockStructure.Part bus = fittingBus(recipe, runs, ghostCircuit);
+            boolean separated = inputSeparationEnabled();
+            MultiblockStructure.Part bus = fittingBus(recipe, runs, ghostCircuit, separated, buses);
             if (bus == null) {
-                return Localized.key("scc_processing.refusal.input_bus_full_for", firstItem);
+                return Localized.key("scc_processing.refusal.input_bus_full_for", firstRequiredItem(recipe));
             }
-            String circuit = foreignCircuit(recipe, bus);
+            String circuit = foreignCircuit(recipe, bus, separated, buses);
             if (circuit != null) {
                 return circuit;
             }
-            String separated = separatedToolElsewhere(recipe, ghostCircuit, bus);
-            if (separated != null) {
-                return separated;
+            String separatedTool = separatedToolElsewhere(recipe, ghostCircuit, bus, separated, buses);
+            if (separatedTool != null) {
+                return separatedTool;
             }
         }
         List<RecipeFluid> fluidInputs = recipe.fluidIngredients();
@@ -731,15 +756,11 @@ public class GregTechMultiTarget implements StructuredTarget {
                     Integer.valueOf(hatches.size() + 1),
                     describeFluid(missing.fluid()));
             }
-            List<Object> assigned = new ArrayList<Object>();
-            for (RecipeFluid fluid : fluidInputs) {
+            if (fluidInputs.size() == 1) {
+                RecipeFluid fluid = fluidInputs.get(0);
                 boolean found = false;
                 for (MultiblockStructure.Part part : hatches) {
-                    if (assigned.contains(part.meta)) {
-                        continue;
-                    }
                     if (hatchCanTake(part.meta, fluid.fluid(), multiply(fluid.amount(), runs), false)) {
-                        assigned.add(part.meta);
                         found = true;
                         break;
                     }
@@ -749,6 +770,27 @@ public class GregTechMultiTarget implements StructuredTarget {
                         "scc_processing.refusal.input_hatch_full",
                         describeFluid(fluid.fluid()),
                         Integer.valueOf(multiply(fluid.amount(), runs)));
+                }
+            } else {
+                List<Object> assigned = new ArrayList<Object>();
+                for (RecipeFluid fluid : fluidInputs) {
+                    boolean found = false;
+                    for (MultiblockStructure.Part part : hatches) {
+                        if (assigned.contains(part.meta)) {
+                            continue;
+                        }
+                        if (hatchCanTake(part.meta, fluid.fluid(), multiply(fluid.amount(), runs), false)) {
+                            assigned.add(part.meta);
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        return Localized.key(
+                            "scc_processing.refusal.input_hatch_full",
+                            describeFluid(fluid.fluid()),
+                            Integer.valueOf(multiply(fluid.amount(), runs)));
+                    }
                 }
             }
         }
@@ -841,41 +883,91 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     private String outputPrecheck(TaughtRecipe recipe, int runs) {
-        Map<ItemKey, Integer> items = outputItemCounts(recipe, runs);
-        if (!items.isEmpty()) {
+        if (recipe.byproducts()
+            .isEmpty()) {
+            ItemKey key = recipe.output();
+            int count = multiply(recipe.outputCount(), runs);
             List<MultiblockStructure.Part> outputs = usableOutputBusParts();
             if (outputs.isEmpty()) {
-                ItemKey first = items.keySet()
-                    .iterator()
-                    .next();
                 if (hasOnlyMeOutputs(outputBusMetas())) {
-                    return Localized.key("scc_processing.refusal.no_output_bus_only_me", describeItem(first));
+                    return Localized.key("scc_processing.refusal.no_output_bus_only_me", describeItem(key));
                 }
-                return Localized.key("scc_processing.refusal.no_output_bus_for", describeItem(first));
+                return Localized.key("scc_processing.refusal.no_output_bus_for", describeItem(key));
             }
-            ItemKey full = outputBusRoomFailure(items);
-            if (full != null) {
-                return Localized.key("scc_processing.refusal.output_bus_full_for", describeItem(full));
+            if (outputBusFullFor(outputs, key, count)) {
+                return Localized.key("scc_processing.refusal.output_bus_full_for", describeItem(key));
+            }
+        } else {
+            Map<ItemKey, Integer> items = outputItemCounts(recipe, runs);
+            if (!items.isEmpty()) {
+                List<MultiblockStructure.Part> outputs = usableOutputBusParts();
+                if (outputs.isEmpty()) {
+                    ItemKey first = items.keySet()
+                        .iterator()
+                        .next();
+                    if (hasOnlyMeOutputs(outputBusMetas())) {
+                        return Localized.key("scc_processing.refusal.no_output_bus_only_me", describeItem(first));
+                    }
+                    return Localized.key("scc_processing.refusal.no_output_bus_for", describeItem(first));
+                }
+                ItemKey full = outputBusRoomFailure(items);
+                if (full != null) {
+                    return Localized.key("scc_processing.refusal.output_bus_full_for", describeItem(full));
+                }
             }
         }
-        Map<FluidKey, Integer> fluids = outputFluidCounts(recipe, runs);
-        if (!fluids.isEmpty()) {
-            List<MultiblockStructure.Part> outputs = usableOutputHatchParts();
-            if (outputs.isEmpty()) {
-                FluidKey first = fluids.keySet()
-                    .iterator()
-                    .next();
-                if (hasOnlyMeOutputs(outputHatchMetas())) {
-                    return Localized.key("scc_processing.refusal.no_output_hatch_only_me", describeFluid(first));
+        if (!recipe.fluidOutputs()
+            .isEmpty()) {
+            Map<FluidKey, Integer> fluids = outputFluidCounts(recipe, runs);
+            if (!fluids.isEmpty()) {
+                List<MultiblockStructure.Part> outputs = usableOutputHatchParts();
+                if (outputs.isEmpty()) {
+                    FluidKey first = fluids.keySet()
+                        .iterator()
+                        .next();
+                    if (hasOnlyMeOutputs(outputHatchMetas())) {
+                        return Localized.key("scc_processing.refusal.no_output_hatch_only_me", describeFluid(first));
+                    }
+                    return Localized.key("scc_processing.refusal.no_output_hatch_for", describeFluid(first));
                 }
-                return Localized.key("scc_processing.refusal.no_output_hatch_for", describeFluid(first));
-            }
-            FluidKey full = outputFluidRoomFailure(fluids);
-            if (full != null) {
-                return Localized.key("scc_processing.refusal.output_hatch_full_for", describeFluid(full));
+                FluidKey full = outputFluidRoomFailure(fluids);
+                if (full != null) {
+                    return Localized.key("scc_processing.refusal.output_hatch_full_for", describeFluid(full));
+                }
             }
         }
         return null;
+    }
+
+    private boolean outputBusFullFor(List<MultiblockStructure.Part> buses, ItemKey key, int remaining) {
+        if (key == null || remaining <= 0) {
+            return false;
+        }
+        for (MultiblockStructure.Part part : buses) {
+            if (remaining <= 0) {
+                return false;
+            }
+            Object bus = part.meta;
+            if (!outputBusAccepting(bus, key)) {
+                continue;
+            }
+            IInventory inventory = inventory(bus);
+            int slots = size(inventory);
+            ItemStack probe = key.toStack(1);
+            int limit = Math.min(stackLimit(inventory), maxStack(probe));
+            for (int slot = 0; slot < slots && remaining > 0; slot++) {
+                ItemStack current = stack(inventory, slot);
+                if (valid(current) && !key.matches(current)) {
+                    continue;
+                }
+                int have = valid(current) ? current.stackSize : 0;
+                int put = Math.min(remaining, Math.max(0, limit - have));
+                if (put > 0) {
+                    remaining -= put;
+                }
+            }
+        }
+        return remaining > 0;
     }
 
     private static boolean hasOnlyMeInputs(List<Object> list) {
@@ -944,9 +1036,16 @@ public class GregTechMultiTarget implements StructuredTarget {
 
     /** Tools, real circuit and special item this bus still lacks, one of each. */
     private List<ItemKey> missingTools(TaughtRecipe recipe, Object bus, boolean ghostCircuit) {
+        return missingTools(recipe, bus, ghostCircuit, inputSeparationEnabled());
+    }
+
+    private List<ItemKey> missingTools(TaughtRecipe recipe, Object bus, boolean ghostCircuit, boolean separated) {
         Set<ItemKey> wanted = wantedTools(recipe, ghostCircuit);
-        boolean pooled = !inputSeparationEnabled();
-        List<ItemKey> missing = new ArrayList<ItemKey>();
+        if (wanted.isEmpty()) {
+            return Collections.emptyList();
+        }
+        boolean pooled = !separated;
+        List<ItemKey> missing = new ArrayList<ItemKey>(wanted.size());
         for (ItemKey tool : wanted) {
             // GregTech reads a programmed circuit in the controller slot for every bus.
             boolean inController = tool.equals(recipe.circuit()) && tool.equals(controllerItem());
@@ -958,11 +1057,17 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     private Set<ItemKey> wantedTools(TaughtRecipe recipe, boolean ghostCircuit) {
+        boolean circuit = recipe.circuit() != null && !ghostCircuit;
+        boolean special = recipe.specialItem() != null && !hasSpecialSlot();
+        if (recipe.toolKeys()
+            .isEmpty() && !circuit && !special) {
+            return Collections.emptySet();
+        }
         Set<ItemKey> wanted = new LinkedHashSet<ItemKey>(recipe.toolKeys());
-        if (recipe.circuit() != null && !ghostCircuit) {
+        if (circuit) {
             wanted.add(recipe.circuit());
         }
-        if (recipe.specialItem() != null && !hasSpecialSlot()) {
+        if (special) {
             wanted.add(recipe.specialItem());
         }
         return wanted;
@@ -984,7 +1089,17 @@ public class GregTechMultiTarget implements StructuredTarget {
     /** With input separation another bus's tool is not visible; say so instead of duplicating it. */
     private String separatedToolElsewhere(TaughtRecipe recipe, boolean ghostCircuit,
         MultiblockStructure.Part chosen) {
-        if (!inputSeparationEnabled() || chosen == null) {
+        return separatedToolElsewhere(recipe, ghostCircuit, chosen, inputSeparationEnabled());
+    }
+
+    private String separatedToolElsewhere(TaughtRecipe recipe, boolean ghostCircuit,
+        MultiblockStructure.Part chosen, boolean separated) {
+        return separatedToolElsewhere(recipe, ghostCircuit, chosen, separated, usableInputBusParts());
+    }
+
+    private String separatedToolElsewhere(TaughtRecipe recipe, boolean ghostCircuit,
+        MultiblockStructure.Part chosen, boolean separated, List<MultiblockStructure.Part> buses) {
+        if (!separated || chosen == null) {
             return null;
         }
         for (ItemKey tool : wantedTools(recipe, ghostCircuit)) {
@@ -994,7 +1109,7 @@ public class GregTechMultiTarget implements StructuredTarget {
             if (countInBus(chosen.meta, tool) > 0) {
                 continue;
             }
-            for (MultiblockStructure.Part part : usableInputBusParts()) {
+            for (MultiblockStructure.Part part : buses) {
                 if (part == chosen) {
                     continue;
                 }
@@ -1009,46 +1124,116 @@ public class GregTechMultiTarget implements StructuredTarget {
 
     private static Map<ItemKey, Integer> consumedItems(TaughtRecipe recipe) {
         Map<ItemKey, Integer> consumed = new LinkedHashMap<ItemKey, Integer>();
-        for (RecipeIngredient ingredient : recipe.consumedIngredients()) {
-            addCount(consumed, ingredient.item(), ingredient.count());
+        for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
+            .entrySet()) {
+            long count = entry.getValue() == null ? 0L : entry.getValue()
+                .longValue();
+            if (entry.getKey() != null && count > 0L) {
+                addCount(
+                    consumed,
+                    entry.getKey(),
+                    (int) Math.min(Integer.MAX_VALUE, count));
+            }
         }
         return consumed;
     }
 
     /** Everything that has to fit into this one bus together: tools first, then the ingredients. */
     private Map<ItemKey, Integer> neededIn(Object bus, TaughtRecipe recipe, int runs, boolean ghostCircuit) {
+        return neededIn(bus, recipe, runs, ghostCircuit, missingTools(recipe, bus, ghostCircuit));
+    }
+
+    private Map<ItemKey, Integer> neededIn(Object bus, TaughtRecipe recipe, int runs, boolean ghostCircuit,
+        List<ItemKey> missing) {
+        Map<ItemKey, Long> consumed = recipe.consumedPerRun();
+        if (missing.isEmpty() && consumed.size() == 1) {
+            Map.Entry<ItemKey, Long> only = consumed.entrySet()
+                .iterator()
+                .next();
+            long count = only.getValue() == null ? 0L : only.getValue()
+                .longValue();
+            int need = multiply((int) Math.min(Integer.MAX_VALUE, count), runs);
+            return Collections.singletonMap(only.getKey(), Integer.valueOf(need));
+        }
         Map<ItemKey, Integer> needed = new LinkedHashMap<ItemKey, Integer>();
-        for (ItemKey tool : missingTools(recipe, bus, ghostCircuit)) {
+        for (ItemKey tool : missing) {
             addCount(needed, tool, 1);
         }
-        for (Map.Entry<ItemKey, Integer> entry : consumedItems(recipe).entrySet()) {
-            addCount(
-                needed,
-                entry.getKey(),
-                multiply(
-                    entry.getValue()
-                        .intValue(),
-                    runs));
+        for (Map.Entry<ItemKey, Long> entry : consumed.entrySet()) {
+            long count = entry.getValue() == null ? 0L : entry.getValue()
+                .longValue();
+            if (entry.getKey() != null && count > 0L) {
+                addCount(
+                    needed,
+                    entry.getKey(),
+                    multiply((int) Math.min(Integer.MAX_VALUE, count), runs));
+            }
         }
         return needed;
+    }
+
+    private MultiblockStructure.Part fittingBus(TaughtRecipe recipe, int runs, boolean ghostCircuit) {
+        return fittingBus(recipe, runs, ghostCircuit, inputSeparationEnabled(), usableInputBusParts());
     }
 
     /**
      * The bus that takes the whole round, or null. The one that already holds the tools comes
      * first: after a repair GregTech may list the buses in another order.
      */
-    private MultiblockStructure.Part fittingBus(TaughtRecipe recipe, int runs, boolean ghostCircuit) {
+    private MultiblockStructure.Part fittingBus(TaughtRecipe recipe, int runs, boolean ghostCircuit,
+        boolean separated, List<MultiblockStructure.Part> buses) {
+        Set<ItemKey> wanted = wantedTools(recipe, ghostCircuit);
+        if (wanted.isEmpty()) {
+            Map<ItemKey, Long> consumed = recipe.consumedPerRun();
+            if (consumed.size() == 1) {
+                Map.Entry<ItemKey, Long> only = consumed.entrySet()
+                    .iterator()
+                    .next();
+                long count = only.getValue() == null ? 0L : only.getValue()
+                    .longValue();
+                if (only.getKey() != null && count > 0L) {
+                    int need = multiply((int) Math.min(Integer.MAX_VALUE, count), runs);
+                    for (MultiblockStructure.Part part : buses) {
+                        if ((!ghostCircuit || part.circuitSlot >= 0)
+                            && busHasRoom(part.meta, only.getKey(), need)) {
+                            return part;
+                        }
+                    }
+                }
+                return null;
+            }
+            Map<ItemKey, Integer> needed = neededIn(null, recipe, runs, ghostCircuit, Collections.emptyList());
+            for (MultiblockStructure.Part part : buses) {
+                if ((!ghostCircuit || part.circuitSlot >= 0) && busFits(part.meta, needed)) {
+                    return part;
+                }
+            }
+            return null;
+        }
         MultiblockStructure.Part best = null;
-        int bestMissing = Integer.MAX_VALUE;
-        for (MultiblockStructure.Part part : usableInputBusParts()) {
-            int missing = missingTools(recipe, part.meta, ghostCircuit).size();
-            if (missing < bestMissing && (!ghostCircuit || busCircuitSlot(part.meta) >= 0)
-                && busFits(part.meta, neededIn(part.meta, recipe, runs, ghostCircuit))) {
+        int bestScore = Integer.MAX_VALUE;
+        for (MultiblockStructure.Part part : buses) {
+            List<ItemKey> missing = missingTools(recipe, part.meta, ghostCircuit, separated);
+            int score = toolPresenceScore(recipe, part.meta, ghostCircuit);
+            if (score < bestScore && (!ghostCircuit || part.circuitSlot >= 0)
+                && busFits(part.meta, neededIn(part.meta, recipe, runs, ghostCircuit, missing))) {
                 best = part;
-                bestMissing = missing;
+                bestScore = score;
             }
         }
         return best;
+    }
+
+    /** Prefer the bus that already physically holds the wanted tools, even when buses are pooled. */
+    private int toolPresenceScore(TaughtRecipe recipe, Object bus, boolean ghostCircuit) {
+        int score = 0;
+        for (ItemKey tool : wantedTools(recipe, ghostCircuit)) {
+            boolean inController = tool.equals(recipe.circuit()) && tool.equals(controllerItem());
+            if (!inController && countInBus(bus, tool) <= 0) {
+                score++;
+            }
+        }
+        return score;
     }
 
     /**
@@ -1056,16 +1241,25 @@ public class GregTechMultiTarget implements StructuredTarget {
      * belongs to this recipe too and could turn the items into something else.
      */
     private String foreignCircuit(TaughtRecipe recipe, MultiblockStructure.Part chosen) {
+        return foreignCircuit(recipe, chosen, inputSeparationEnabled(), usableInputBusParts());
+    }
+
+    private String foreignCircuit(TaughtRecipe recipe, MultiblockStructure.Part chosen, boolean separated) {
+        return foreignCircuit(recipe, chosen, separated, usableInputBusParts());
+    }
+
+    private String foreignCircuit(TaughtRecipe recipe, MultiblockStructure.Part chosen, boolean separated,
+        List<MultiblockStructure.Part> buses) {
         ItemKey inController = controllerItem();
         if (inController != null && GregTechRecipes.isCircuitStack(inController.toStack(1))
             && !inController.equals(recipe.circuit())) {
             return Localized.key("scc_processing.refusal.controller_circuit", describeItem(inController));
         }
-        if (inputSeparationEnabled()) {
+        if (separated) {
             return null;
         }
-        for (MultiblockStructure.Part part : usableInputBusParts()) {
-            ItemKey selected = part == chosen ? null : selectedCircuitOf(part.meta);
+        for (MultiblockStructure.Part part : buses) {
+            ItemKey selected = part == chosen || part.circuitSlot < 0 ? null : circuitInSlot(part.meta, part.circuitSlot);
             if (selected != null && !selected.equals(recipe.circuit())) {
                 return Localized
                     .key("scc_processing.refusal.other_circuit", Integer.valueOf(part.number), describeItem(selected));
@@ -1217,6 +1411,12 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     private int busCircuitSlot(Object bus) {
+        if (structure != null) {
+            MultiblockStructure.Part part = structure.partOf(bus);
+            if (part != null) {
+                return part.circuitSlot;
+            }
+        }
         IInventory inventory = inventory(bus);
         if (inventory == null) {
             return -1;
@@ -1266,22 +1466,29 @@ public class GregTechMultiTarget implements StructuredTarget {
         return keys;
     }
 
+    private static final Object NO_ALLOW_PUT_STACK = new Object();
+    private static final ClassValue<Object> ALLOW_PUT_STACKS = new ClassValue<Object>() {
+
+        @Override
+        protected Object computeValue(Class<?> type) {
+            for (java.lang.reflect.Method candidate : type.getMethods()) {
+                if (candidate.getName()
+                    .equals("allowPutStack") && candidate.getParameterTypes().length == 4) {
+                    candidate.setAccessible(true);
+                    return candidate;
+                }
+            }
+            return NO_ALLOW_PUT_STACK;
+        }
+    };
+
     private boolean canPutStack(Object bus, int slot, ItemStack probe) {
         try {
-            Class<?>[] wanted = new Class<?>[] { Object.class, Integer.TYPE, ForgeDirection.class, ItemStack.class };
-            java.lang.reflect.Method method = null;
-            for (java.lang.reflect.Method candidate : bus.getClass()
-                .getMethods()) {
-                if (!candidate.getName()
-                    .equals("allowPutStack") || candidate.getParameterTypes().length != 4) {
-                    continue;
-                }
-                method = candidate;
-                break;
-            }
-            if (method == null) {
+            Object cached = ALLOW_PUT_STACKS.get(bus.getClass());
+            if (!(cached instanceof java.lang.reflect.Method)) {
                 return true;
             }
+            java.lang.reflect.Method method = (java.lang.reflect.Method) cached;
             Object base = GregTechRecipes.invoke(bus, "getBaseMetaTileEntity");
             Object facing = base == null ? ForgeDirection.UNKNOWN : GregTechRecipes.invoke(base, "getFrontFacing");
             if (!(facing instanceof ForgeDirection)) {
@@ -1301,6 +1508,7 @@ public class GregTechMultiTarget implements StructuredTarget {
         }
         int circuit = busCircuitSlot(bus);
         int limit = Math.min(stackLimit(inventory), maxStack(key));
+        ItemStack probe = key.toStack(1);
         int room = 0;
         for (int slot = 0; slot < size(inventory); slot++) {
             if (slot == circuit) {
@@ -1310,7 +1518,7 @@ public class GregTechMultiTarget implements StructuredTarget {
             if (valid(current) && !key.matches(current)) {
                 continue;
             }
-            if (!canPutStack(bus, slot, key.toStack(1))) {
+            if (!canPutStack(bus, slot, probe)) {
                 continue;
             }
             int have = valid(current) ? current.stackSize : 0;
@@ -1319,10 +1527,62 @@ public class GregTechMultiTarget implements StructuredTarget {
         return room;
     }
 
+    private boolean busHasRoom(Object bus, ItemKey key, int need) {
+        IInventory inventory = inventory(bus);
+        if (inventory == null || key == null) {
+            return false;
+        }
+        if (need <= 0) {
+            return true;
+        }
+        int circuit = busCircuitSlot(bus);
+        ItemStack probe = key.toStack(1);
+        int limit = Math.min(stackLimit(inventory), maxStack(probe));
+        int room = 0;
+        for (int slot = 0; slot < size(inventory); slot++) {
+            if (slot == circuit) {
+                continue;
+            }
+            ItemStack current = stack(inventory, slot);
+            if (valid(current) && !key.matches(current)) {
+                continue;
+            }
+            if (!canPutStack(bus, slot, probe)) {
+                continue;
+            }
+            int have = valid(current) ? current.stackSize : 0;
+            room += Math.max(0, limit - have);
+            if (room >= need) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int maxStack(ItemStack probe) {
+        if (probe == null) {
+            return 64;
+        }
+        try {
+            int limit = probe.getMaxStackSize();
+            return limit > 0 ? limit : 64;
+        } catch (Throwable ignored) {
+            return 64;
+        }
+    }
+
     private boolean busFits(Object bus, Map<ItemKey, Integer> counts) {
         IInventory inventory = inventory(bus);
         if (inventory == null) {
             return false;
+        }
+        if (counts.size() == 1) {
+            Map.Entry<ItemKey, Integer> only = counts.entrySet()
+                .iterator()
+                .next();
+            int need = only.getValue() == null ? 0 : only.getValue()
+                .intValue();
+            return need <= 0 || busHasRoom(bus, only.getKey(), need);
         }
         int circuit = busCircuitSlot(bus);
         int slots = size(inventory);
@@ -1390,6 +1650,9 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     private int controllerSlot() {
+        if (structure != null) {
+            return structure.controllerSlot();
+        }
         if (!(controllerMeta instanceof IInventory)) {
             return -1;
         }
@@ -1660,7 +1923,10 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (recipe == null) {
             return "No recipe selected";
         }
-        if (structure == null || !controllerPresent()) {
+        if (structure == null || !structure.refresh(controllerTile)) {
+            return null;
+        }
+        if (chunkUnloaded() || !controllerPresent(false)) {
             return null;
         }
         if (orderedInputs()) {
@@ -1764,8 +2030,8 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (part == null) {
             return meta;
         }
-        if (!positioned(part.y)) {
-            return LiveTiles.current(part.tile) ? part.meta : null;
+        if (!positioned(part.y) || LiveTiles.current(part.tile)) {
+            return part.meta;
         }
         World world = LiveTiles.worldOf(part.tile);
         if (world == null) {
@@ -1777,7 +2043,7 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (!world.blockExists(part.x, part.y, part.z)) {
             return null;
         }
-        Object fresh = GregTechRecipes.invoke(world.getTileEntity(part.x, part.y, part.z), "getMetaTileEntity");
+        Object fresh = LiveTiles.metaOf(world.getTileEntity(part.x, part.y, part.z));
         if (fresh != null && MultiblockStructure.isUsableInput(part.role, fresh)) {
             return fresh;
         }
@@ -1790,7 +2056,11 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (slot < 0) {
             return null;
         }
-        ItemStack current = stack(inventory(live), slot);
+        return circuitInSlot(live, slot);
+    }
+
+    private static ItemKey circuitInSlot(Object bus, int slot) {
+        ItemStack current = stack(inventory(bus), slot);
         return current == null || current.getItem() == null ? null : ItemKey.of(current);
     }
 
@@ -1798,23 +2068,92 @@ public class GregTechMultiTarget implements StructuredTarget {
     // Outputs
     // ---------------------------------------------------------------------------------------------
 
+    private static ClassValue<Object> methodByName(final String name) {
+        return new ClassValue<Object>() {
+
+            @Override
+            protected Object computeValue(Class<?> type) {
+                try {
+                    java.lang.reflect.Method method = type.getMethod(name);
+                    method.setAccessible(true);
+                    return method;
+                } catch (Throwable ignored) {
+                    return NO_ALLOW_PUT_STACK;
+                }
+            }
+        };
+    }
+
+    private static ClassValue<Optional<Field>> fieldByName(final String name) {
+        return new ClassValue<Optional<Field>>() {
+
+            @Override
+            protected Optional<Field> computeValue(Class<?> type) {
+                Field field = GregTechRecipes.findField(type, name);
+                if (field != null) {
+                    field.setAccessible(true);
+                }
+                return Optional.ofNullable(field);
+            }
+        };
+    }
+
+    private static final ClassValue<Object> FILTER_METHOD = methodByName("getFilter");
+    private static final ClassValue<Object> LOCKED_METHOD = methodByName("getLockedItem");
+    private static final ClassValue<Object> ALLOWED_TO_WORK = methodByName("isAllowedToWork");
+    private static final ClassValue<Optional<Field>> LOCKED_FIELD = fieldByName("lockedItem");
+    private static final ClassValue<Optional<Field>> MAINTENANCE_FIELD = fieldByName("hasMaintenanceChecks");
+    private static final ClassValue<Optional<Field>> STORED_EU_FIELD = fieldByName("storedEu");
+    private static final ClassValue<Boolean> STEAM_TYPES = new ClassValue<Boolean>() {
+
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return Boolean.valueOf(GregTechRecipes.findField(type, "mSteamInputFluids") != null);
+        }
+    };
+
+    private static Object invokeCached(ClassValue<Object> cache, Object target) {
+        Object method = cache.get(target.getClass());
+        if (!(method instanceof Method)) {
+            return null;
+        }
+        try {
+            return ((Method) method).invoke(target);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Object fieldCached(ClassValue<Optional<Field>> cache, Object target) {
+        Optional<Field> field = cache.get(target.getClass());
+        if (!field.isPresent()) {
+            return null;
+        }
+        try {
+            return field.get()
+                .get(target);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private boolean outputBusAccepting(Object bus, ItemKey key) {
         if (bus == null || key == null) {
             return false;
         }
-        Object filter = GregTechRecipes.invoke(bus, "getFilter");
+        Object filter = invokeCached(FILTER_METHOD, bus);
         if (filter instanceof ItemStack && valid((ItemStack) filter)) {
             if (!key.matches((ItemStack) filter)) {
                 return false;
             }
         }
-        Object locked = GregTechRecipes.invoke(bus, "getLockedItem");
+        Object locked = invokeCached(LOCKED_METHOD, bus);
         if (locked instanceof ItemStack && valid((ItemStack) locked)) {
             if (!key.matches((ItemStack) locked)) {
                 return false;
             }
         }
-        Object field = GregTechRecipes.field(bus, "lockedItem");
+        Object field = fieldCached(LOCKED_FIELD, bus);
         if (field instanceof ItemStack && valid((ItemStack) field)) {
             if (!key.matches((ItemStack) field)) {
                 return false;
@@ -1861,10 +2200,14 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     private Map<ItemKey, Integer> outputItemCounts(TaughtRecipe recipe, int runs) {
-        Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         if (recipe == null) {
-            return result;
+            return Collections.emptyMap();
         }
+        if (recipe.byproducts()
+            .isEmpty()) {
+            return Collections.singletonMap(recipe.output(), Integer.valueOf(multiply(recipe.outputCount(), runs)));
+        }
+        Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         addCount(result, recipe.output(), multiply(recipe.outputCount(), runs));
         for (RecipeByproduct byproduct : recipe.byproducts()) {
             if (byproduct != null) {
@@ -1875,10 +2218,11 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     private Map<FluidKey, Integer> outputFluidCounts(TaughtRecipe recipe, int runs) {
-        Map<FluidKey, Integer> result = new LinkedHashMap<FluidKey, Integer>();
-        if (recipe == null) {
-            return result;
+        if (recipe == null || recipe.fluidOutputs()
+            .isEmpty()) {
+            return Collections.emptyMap();
         }
+        Map<FluidKey, Integer> result = new LinkedHashMap<FluidKey, Integer>();
         for (RecipeFluid fluid : recipe.fluidOutputs()) {
             if (fluid == null) {
                 continue;
@@ -1892,6 +2236,15 @@ public class GregTechMultiTarget implements StructuredTarget {
 
     private ItemKey outputBusRoomFailure(Map<ItemKey, Integer> counts) {
         List<MultiblockStructure.Part> buses = usableOutputBusParts();
+        if (counts.size() == 1) {
+            Map.Entry<ItemKey, Integer> only = counts.entrySet()
+                .iterator()
+                .next();
+            ItemKey key = only.getKey();
+            int remaining = only.getValue() == null ? 0 : only.getValue()
+                .intValue();
+            return outputBusFullFor(buses, key, remaining) ? key : null;
+        }
         List<ItemStack[]> simulated = new ArrayList<ItemStack[]>(buses.size());
         List<Integer> limits = new ArrayList<Integer>(buses.size());
         for (MultiblockStructure.Part part : buses) {
@@ -2365,7 +2718,7 @@ public class GregTechMultiTarget implements StructuredTarget {
     public boolean orderedInputs() {
         // Only these two read GTRecipe$RecipeAssemblyLine. The component and circuit assembly
         // lines and the precise assembler use an ordinary recipe map in any order.
-        return GregTechRecipes.isAssemblyLineType(machineType);
+        return orderedInputs;
     }
 
     @Override
@@ -2396,10 +2749,10 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (chunkUnloaded()) {
             return RoundPlan.refused(Localized.key("scc_processing.refusal.chunk_unloaded"), false);
         }
-        if (!controllerPresent()) {
+        if (!controllerPresent(false)) {
             return RoundPlan.refused(Localized.key("scc_processing.refusal.no_controller"), true);
         }
-        if (!formed()) {
+        if (!structure.formed()) {
             return RoundPlan.refused(Localized.key("scc_processing.refusal.not_formed"), true);
         }
         if (!allowedToWork()) {
@@ -2466,8 +2819,9 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (pre != null) {
             return RoundPlan.refused(pre, true);
         }
-        boolean needsBus = !consumedItems(recipe).isEmpty() || !recipe.toolKeys()
-            .isEmpty() || recipe.circuit() != null || recipe.specialItem() != null;
+        boolean needsBus = !recipe.consumedPerRun()
+            .isEmpty() || !recipe.toolKeys()
+                .isEmpty() || recipe.circuit() != null || recipe.specialItem() != null;
         MultiblockStructure.Part chosen = needsBus ? fittingBus(recipe, runs, ghostCircuit) : null;
         if (needsBus && chosen == null) {
             return RoundPlan.refused(Localized.key("scc_processing.refusal.no_input_bus_room"), true);
@@ -2478,14 +2832,18 @@ public class GregTechMultiTarget implements StructuredTarget {
             for (ItemKey tool : missingTools(recipe, chosen.meta, ghostCircuit)) {
                 itemRequests.add(request(ref, true, tool, 1));
             }
-            for (Map.Entry<ItemKey, Integer> entry : consumedItems(recipe).entrySet()) {
-                itemRequests.add(
-                    request(
-                        ref,
-                        false,
-                        entry.getKey(),
-                        entry.getValue()
-                            .intValue()));
+            for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
+                .entrySet()) {
+                long count = entry.getValue() == null ? 0L : entry.getValue()
+                    .longValue();
+                if (entry.getKey() != null && count > 0L) {
+                    itemRequests.add(
+                        request(
+                            ref,
+                            false,
+                            entry.getKey(),
+                            (int) Math.min(Integer.MAX_VALUE, count)));
+                }
             }
         }
         List<FluidRequest> fluidRequests = new ArrayList<FluidRequest>();
@@ -2648,7 +3006,14 @@ public class GregTechMultiTarget implements StructuredTarget {
                 return null;
             }
             MultiblockStructure.Part part = structure.find(entry.role, entry.number);
-            if (part == null || !LiveTiles.current(part.tile) || !LiveTiles.current(controllerTile)) {
+            if (part == null) {
+                return null;
+            }
+            if (!LiveTiles.current(controllerTile)) {
+                presence[0] = Presence.GONE;
+                return null;
+            }
+            if (!LiveTiles.current(part.tile)) {
                 return null;
             }
             presence[0] = Presence.HERE;
@@ -2657,7 +3022,7 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (!world.blockExists(entry.x, entry.y, entry.z)) {
             return null;
         }
-        Object meta = GregTechRecipes.invoke(world.getTileEntity(entry.x, entry.y, entry.z), "getMetaTileEntity");
+        Object meta = LiveTiles.metaOf(world.getTileEntity(entry.x, entry.y, entry.z));
         if (!MultiblockStructure.isUsableInput(entry.role, meta)) {
             presence[0] = Presence.GONE;
             return null;
@@ -2913,22 +3278,27 @@ public class GregTechMultiTarget implements StructuredTarget {
     }
 
     private List<Object> availableRecipeMaps() {
+        if (availableMapsCache != null) {
+            return availableMapsCache;
+        }
+        List<Object> maps = Collections.emptyList();
         Object value = GregTechRecipes.invoke(controllerMeta, "getAvailableRecipeMaps");
         if (value instanceof Collection) {
-            List<Object> maps = new ArrayList<Object>();
+            List<Object> copied = new ArrayList<Object>();
             for (Object each : (Collection<?>) value) {
                 if (each != null) {
-                    maps.add(each);
+                    copied.add(each);
                 }
             }
-            if (!maps.isEmpty()) {
-                return maps;
+            if (!copied.isEmpty()) {
+                maps = copied;
             }
         }
-        if (recipeMap != null) {
-            return Collections.singletonList(recipeMap);
+        if (maps.isEmpty() && recipeMap != null) {
+            maps = Collections.singletonList(recipeMap);
         }
-        return Collections.emptyList();
+        availableMapsCache = maps;
+        return maps;
     }
 
     private String liveMachineType() {
@@ -3090,10 +3460,10 @@ public class GregTechMultiTarget implements StructuredTarget {
         if (chunkUnloaded()) {
             return "scc_processing.refusal.chunk_unloaded";
         }
-        if (!controllerPresent()) {
+        if (!controllerPresent(false)) {
             return "scc_processing.refusal.no_controller";
         }
-        if (!formed()) {
+        if (!structure.formed()) {
             return "scc_processing.refusal.not_formed";
         }
         if (!allowedToWork()) {

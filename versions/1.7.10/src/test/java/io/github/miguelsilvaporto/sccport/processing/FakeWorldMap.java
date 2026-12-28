@@ -66,6 +66,7 @@ final class FakeWorldMap extends World {
     }
 
     void put(int x, int y, int z, Block block, TileEntity tile) {
+        time++;
         long key = key(x, y, z);
         blocks.put(Long.valueOf(key), block);
         metadata.put(Long.valueOf(key), Integer.valueOf(0));
@@ -81,6 +82,7 @@ final class FakeWorldMap extends World {
     }
 
     void remove(int x, int y, int z) {
+        time++;
         long key = key(x, y, z);
         blocks.remove(Long.valueOf(key));
         TileEntity tile = tiles.remove(Long.valueOf(key));
@@ -90,10 +92,12 @@ final class FakeWorldMap extends World {
     }
 
     void unload(int x, int y, int z) {
+        time++;
         unloaded.add(Long.valueOf(key(x, y, z)));
     }
 
     void load(int x, int y, int z) {
+        time++;
         unloaded.remove(Long.valueOf(key(x, y, z)));
     }
 

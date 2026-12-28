@@ -19,8 +19,10 @@ public class FakeMultiTile extends TileEntity {
 
     public FakeRecipeMap map = new FakeRecipeMap();
     public FakeMultiMeta meta = new FakeMultiMeta();
+    public int metaProbes;
 
     public Object getMetaTileEntity() {
+        metaProbes++;
         return meta;
     }
 
@@ -28,12 +30,14 @@ public class FakeMultiTile extends TileEntity {
     public static final class FakePartTile extends TileEntity {
 
         public Object meta;
+        public int metaProbes;
 
         public FakePartTile(Object meta) {
             this.meta = meta;
         }
 
         public Object getMetaTileEntity() {
+            metaProbes++;
             return meta;
         }
     }
@@ -344,24 +348,45 @@ public class FakeMultiTile extends TileEntity {
         }
     }
 
-    public static FluidStack testFluidStack(Fluid fluid, int amount) {
+    private static final sun.misc.Unsafe UNSAFE;
+    private static final long FLUID_OFFSET;
+    private static final long AMOUNT_OFFSET;
+    private static final long DELEGATE_OFFSET;
+    private static final java.util.Map<Fluid, cpw.mods.fml.common.registry.RegistryDelegate<Fluid>> DELEGATES = new java.util.WeakHashMap<Fluid, cpw.mods.fml.common.registry.RegistryDelegate<Fluid>>();
+
+    static {
         try {
             java.lang.reflect.Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
             unsafeField.setAccessible(true);
-            sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
-            FluidStack stack = (FluidStack) unsafe.allocateInstance(FluidStack.class);
-            java.lang.reflect.Field fluidField = FluidStack.class.getDeclaredField("fluid");
-            fluidField.setAccessible(true);
-            unsafe.putObject(stack, unsafe.objectFieldOffset(fluidField), fluid);
-            java.lang.reflect.Field amountField = FluidStack.class.getDeclaredField("amount");
-            amountField.setAccessible(true);
-            unsafe.putInt(stack, unsafe.objectFieldOffset(amountField), amount);
-            java.lang.reflect.Field delegateField = FluidStack.class.getDeclaredField("fluidDelegate");
-            delegateField.setAccessible(true);
-            unsafe.putObject(
-                stack,
-                unsafe.objectFieldOffset(delegateField),
-                new cpw.mods.fml.common.registry.RegistryDelegate<Fluid>() {
+            UNSAFE = (sun.misc.Unsafe) unsafeField.get(null);
+            FLUID_OFFSET = fieldOffset("fluid");
+            AMOUNT_OFFSET = fieldOffset("amount");
+            DELEGATE_OFFSET = fieldOffset("fluidDelegate");
+        } catch (Exception e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    private static long fieldOffset(String name) throws Exception {
+        java.lang.reflect.Field field = FluidStack.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return UNSAFE.objectFieldOffset(field);
+    }
+
+    private static volatile Fluid lastDelegateFluid;
+    private static volatile cpw.mods.fml.common.registry.RegistryDelegate<Fluid> lastDelegate;
+
+    private static cpw.mods.fml.common.registry.RegistryDelegate<Fluid> delegateFor(final Fluid fluid) {
+        if (fluid == lastDelegateFluid) {
+            cpw.mods.fml.common.registry.RegistryDelegate<Fluid> cached = lastDelegate;
+            if (cached != null) {
+                return cached;
+            }
+        }
+        synchronized (DELEGATES) {
+            cpw.mods.fml.common.registry.RegistryDelegate<Fluid> delegate = DELEGATES.get(fluid);
+            if (delegate == null) {
+                delegate = new cpw.mods.fml.common.registry.RegistryDelegate<Fluid>() {
 
                     @Override
                     public Fluid get() {
@@ -377,9 +402,23 @@ public class FakeMultiTile extends TileEntity {
                     public Class<Fluid> type() {
                         return Fluid.class;
                     }
-                });
+                };
+                DELEGATES.put(fluid, delegate);
+            }
+            lastDelegateFluid = fluid;
+            lastDelegate = delegate;
+            return delegate;
+        }
+    }
+
+    public static FluidStack testFluidStack(Fluid fluid, int amount) {
+        try {
+            FluidStack stack = (FluidStack) UNSAFE.allocateInstance(FluidStack.class);
+            UNSAFE.putObject(stack, FLUID_OFFSET, fluid);
+            UNSAFE.putInt(stack, AMOUNT_OFFSET, amount);
+            UNSAFE.putObject(stack, DELEGATE_OFFSET, delegateFor(fluid));
             return stack;
-        } catch (Exception e) {
+        } catch (InstantiationException e) {
             throw new IllegalStateException(e);
         }
     }

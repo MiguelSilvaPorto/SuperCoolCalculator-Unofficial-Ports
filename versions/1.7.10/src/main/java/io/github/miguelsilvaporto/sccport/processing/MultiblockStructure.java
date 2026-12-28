@@ -8,12 +8,15 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.WeakHashMap;
 
 import net.minecraft.inventory.IInventory;
@@ -65,6 +68,8 @@ public final class MultiblockStructure {
         public final int x;
         public final int y;
         public final int z;
+        public final int circuitSlot;
+        final Collection<?> watchers;
 
         Part(Role role, int number, Object meta, Object tile, boolean usable, boolean me, boolean voided,
             boolean crafting) {
@@ -80,6 +85,8 @@ public final class MultiblockStructure {
             this.x = position[0];
             this.y = position[1];
             this.z = position[2];
+            this.circuitSlot = role == Role.INPUT_BUS ? circuitSlot(meta) : -1;
+            this.watchers = rawWatchers(meta);
         }
 
         public String id() {
@@ -111,9 +118,20 @@ public final class MultiblockStructure {
      */
     private static final Map<Object, WeakReference<MultiblockStructure>> BY_CONTROLLER = Collections
         .synchronizedMap(new WeakHashMap<Object, WeakReference<MultiblockStructure>>());
+    /** The controllers that list a part, updated when a structure is built. */
+    private static final Map<Object, List<WeakReference<Object>>> BY_PART = Collections
+        .synchronizedMap(new WeakHashMap<Object, List<WeakReference<Object>>>());
+    /** Controllers seen without a structure (for example refused as shared); scanned rarely. */
+    private static final java.util.Set<Object> UNSTRUCTURED = Collections
+        .synchronizedSet(Collections.newSetFromMap(new WeakHashMap<Object, Boolean>()));
 
     private final Object controllerMeta;
     private final Object controllerTile;
+    private final Field machineField;
+    private final Field updateField;
+    private final Field changedField;
+    private final Field[] listFields;
+    private long listSignature;
 
     private boolean machine;
     private int update;
@@ -128,14 +146,65 @@ public final class MultiblockStructure {
     private List<Object> dualInputMetas = Collections.emptyList();
     private List<Part> parts = Collections.emptyList();
     private Map<Object, Part> partsByMeta = new IdentityHashMap<Object, Part>();
-    private Object[] controllerTiles = new Object[0];
+    private List<Part> usableInputBuses = Collections.emptyList();
+    private List<Part> usableInputHatches = Collections.emptyList();
+    private List<Part> usableOutputBuses = Collections.emptyList();
+    private List<Part> usableOutputHatches = Collections.emptyList();
     private int signatureHash;
+    private int controllerSlot = -1;
     private boolean valid = true;
 
     private MultiblockStructure(Object controllerMeta, Object controllerTile) {
         this.controllerMeta = controllerMeta;
         this.controllerTile = controllerTile;
-        rebuild();
+        this.machineField = GregTechRecipes.findField(controllerMeta, "mMachine");
+        this.updateField = GregTechRecipes.findField(controllerMeta, "mUpdate");
+        this.changedField = GregTechRecipes.findField(controllerMeta, "mStructureChanged");
+        this.listFields = listFields(controllerMeta);
+        rebuild(
+            readBool(machineField),
+            readInt(updateField, 0),
+            readBool(changedField),
+            readLists(controllerMeta));
+    }
+
+    private static Field[] listFields(Object meta) {
+        String[] names = { "mInputBusses", "mSteamInputs", "mOutputBusses", "mSteamOutputs", "mInputHatches",
+            "mOutputHatches", "mEnergyHatches", "mExoticEnergyHatches", "mSteamInputFluids", "mMaintenanceHatches",
+            "mDataAccessHatches", "mDualInputHatches" };
+        Field[] fields = new Field[names.length];
+        int count = 0;
+        for (String name : names) {
+            Field field = GregTechRecipes.findField(meta, name);
+            if (field != null) {
+                fields[count++] = field;
+            }
+        }
+        if (count == 0) {
+            return new Field[0];
+        }
+        Field[] trimmed = new Field[count];
+        System.arraycopy(fields, 0, trimmed, 0, count);
+        return trimmed;
+    }
+
+    /** Order-sensitive identity signature of the raw lists, without copying them. */
+    private long rawListSignature() {
+        long signature = 1L;
+        for (Field field : listFields) {
+            try {
+                Object value = field.get(controllerMeta);
+                if (value instanceof Collection) {
+                    for (Object each : (Collection<?>) value) {
+                        signature = 31L * signature + (each == null ? 0 : System.identityHashCode(each));
+                    }
+                }
+                signature = 31L * signature + 7L;
+            } catch (Throwable ignored) {
+                signature = 31L * signature + 11L;
+            }
+        }
+        return signature;
     }
 
     public Object controllerMeta() {
@@ -165,6 +234,7 @@ public final class MultiblockStructure {
         }
         if (isMultiBlock(touchedMeta)) {
             if (sharesPartWithAnotherController(touchedMeta)) {
+                UNSTRUCTURED.add(touchedMeta);
                 return Resolution.SHARED;
             }
             MultiblockStructure structure = forController(touchedTile, touchedMeta);
@@ -173,58 +243,187 @@ public final class MultiblockStructure {
         if (!looksLikeHatch(touchedMeta)) {
             return Resolution.NOT_STRUCTURE;
         }
-        List<Object> candidates = new ArrayList<Object>(2);
         // GregTech registers the controller as watcher of every input/output bus and hatch it
-        // lists. The other kinds (energy, maintenance, data) are only known through a map that a
-        // calculator or a look at the machine made before.
+        // lists. The other kinds (energy, maintenance, data) are only known through the map of
+        // structures we have seen, so only fall back to it when the watchers know none.
+        Object found = null;
+        MultiblockStructure foundStructure = null;
         for (Object watcher : rawWatchers(touchedMeta)) {
-            addCandidate(candidates, watcher, touchedMeta);
+            MultiblockStructure structure = structureForPart(watcher, touchedMeta);
+            if (structure != null) {
+                if (found == null) {
+                    found = watcher;
+                    foundStructure = structure;
+                } else if (found != watcher) {
+                    return Resolution.SHARED;
+                }
+            }
         }
-        for (Object known : knownControllers()) {
-            addCandidate(candidates, known, touchedMeta);
+        Object indexed = null;
+        List<WeakReference<Object>> manyIndexed = null;
+        synchronized (BY_PART) {
+            List<WeakReference<Object>> indexedList = BY_PART.get(touchedMeta);
+            if (indexedList != null && !indexedList.isEmpty()) {
+                if (indexedList.size() == 1) {
+                    WeakReference<Object> reference = indexedList.get(0);
+                    indexed = reference == null ? null : reference.get();
+                } else {
+                    manyIndexed = new ArrayList<WeakReference<Object>>(indexedList);
+                }
+            }
         }
-        if (candidates.isEmpty()) {
+        if (indexed != null && indexed != found) {
+            MultiblockStructure structure = structureForPart(indexed, touchedMeta);
+            if (structure != null) {
+                if (found == null) {
+                    found = indexed;
+                    foundStructure = structure;
+                } else {
+                    return Resolution.SHARED;
+                }
+            }
+        }
+        if (manyIndexed != null) {
+            for (WeakReference<Object> reference : manyIndexed) {
+                Object controller = reference == null ? null : reference.get();
+                if (controller == null || controller == found) {
+                    continue;
+                }
+                MultiblockStructure structure = structureForPart(controller, touchedMeta);
+                if (structure == null) {
+                    continue;
+                }
+                if (found == null) {
+                    found = controller;
+                    foundStructure = structure;
+                } else {
+                    return Resolution.SHARED;
+                }
+            }
+        }
+        synchronized (UNSTRUCTURED) {
+            if (!UNSTRUCTURED.isEmpty()) {
+                for (Object controller : new ArrayList<Object>(UNSTRUCTURED)) {
+                    if (controller == null || controller == found) {
+                        continue;
+                    }
+                    MultiblockStructure structure = structureForPart(controller, touchedMeta);
+                    if (structure == null) {
+                        continue;
+                    }
+                    if (found == null) {
+                        found = controller;
+                        foundStructure = structure;
+                    } else {
+                        return Resolution.SHARED;
+                    }
+                }
+            }
+        }
+        if (found == null || foundStructure == null) {
             return Resolution.ORPHAN;
         }
-        if (candidates.size() > 1) {
-            return Resolution.SHARED;
+        return new Resolution(foundStructure, null, null);
+    }
+
+    private static MultiblockStructure structureForPart(Object controller, Object part) {
+        if (controller == null) {
+            return null;
         }
-        Object controller = candidates.get(0);
-        MultiblockStructure structure = forController(tileOf(controller), controller);
-        return structure.containsPart(touchedMeta) ? new Resolution(structure, null, null) : Resolution.ORPHAN;
+        MultiblockStructure cached = cachedStructure(controller);
+        if (cached != null) {
+            Object tile = cached.controllerTile();
+            return cached.refresh(tile) && cached.containsPart(part) && LiveTiles.current(tile) ? cached : null;
+        }
+        if (!isMultiBlock(controller) || !listsPart(controller, part) || !LiveTiles.current(tileOf(controller))) {
+            return null;
+        }
+        MultiblockStructure built = forController(tileOf(controller), controller);
+        return built.containsPart(part) ? built : null;
     }
 
     /** True when another live controller also lists one of this controller's parts. */
     private static boolean sharesPartWithAnotherController(Object controllerMeta) {
+        MultiblockStructure cached = cachedStructure(controllerMeta);
+        if (cached != null) {
+            for (Part part : cached.parts) {
+                if (partHasAnotherLiveController(part, controllerMeta)) {
+                    return true;
+                }
+            }
+            return false;
+        }
         for (List<Object> list : readLists(controllerMeta)) {
             for (Object part : list) {
-                for (Object watcher : rawWatchers(part)) {
-                    if (watcher != controllerMeta && isMultiBlock(watcher)
-                        && LiveTiles.current(tileOf(watcher))
-                        && listsPart(watcher, part)) {
-                        return true;
-                    }
+                if (partHasAnotherLiveController(part, controllerMeta)) {
+                    return true;
                 }
             }
         }
         return false;
     }
 
-    /** Only controllers in use that list the part right now count; old maps and old objects do not. */
-    private static void addCandidate(List<Object> candidates, Object controller, Object part) {
-        if (controller == null || contains(candidates, controller)
-            || !isMultiBlock(controller)
-            || !listsPart(controller, part)
-            || !LiveTiles.current(tileOf(controller))) {
-            return;
+    private static boolean partHasAnotherLiveController(Part part, Object controllerMeta) {
+        if (watchersOnlySelfOrNone(part.watchers, controllerMeta)) {
+            return false;
         }
-        candidates.add(controller);
+        for (Object watcher : part.watchers) {
+            if (watcher == controllerMeta) {
+                continue;
+            }
+            if (isMultiBlock(watcher) && LiveTiles.current(tileOf(watcher))
+                && listsPartCached(watcher, part.meta)) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    private static List<Object> knownControllers() {
-        synchronized (BY_CONTROLLER) {
-            return new ArrayList<Object>(BY_CONTROLLER.keySet());
+    private static boolean partHasAnotherLiveController(Object part, Object controllerMeta) {
+        Collection<?> watchers = rawWatchers(part);
+        return !watchersOnlySelfOrNone(watchers, controllerMeta) && anyOtherLiveController(watchers, part, controllerMeta);
+    }
+
+    private static boolean watchersOnlySelfOrNone(Collection<?> watchers, Object controllerMeta) {
+        int size = watchers.size();
+        if (size == 0) {
+            return true;
         }
+        if (size == 1) {
+            Object only;
+            if (watchers instanceof List) {
+                only = ((List<?>) watchers).get(0);
+            } else {
+                only = watchers.iterator().next();
+            }
+            return only == controllerMeta;
+        }
+        return false;
+    }
+
+    private static boolean anyOtherLiveController(Collection<?> watchers, Object part, Object controllerMeta) {
+        for (Object watcher : watchers) {
+            if (watcher == controllerMeta) {
+                continue;
+            }
+            if (isMultiBlock(watcher) && LiveTiles.current(tileOf(watcher)) && listsPartCached(watcher, part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean listsPartCached(Object controller, Object part) {
+        MultiblockStructure cached = cachedStructure(controller);
+        if (cached != null) {
+            return cached.containsPart(part);
+        }
+        return listsPart(controller, part);
+    }
+
+    private static MultiblockStructure cachedStructure(Object controllerMeta) {
+        WeakReference<MultiblockStructure> reference = BY_CONTROLLER.get(controllerMeta);
+        return reference == null ? null : reference.get();
     }
 
     /** True when a controller that lists or listed this part is in an unloaded chunk. */
@@ -241,12 +440,20 @@ public final class MultiblockStructure {
             }
         }
         synchronized (BY_CONTROLLER) {
-            for (Object controller : BY_CONTROLLER.keySet()) {
-                if (isMultiBlock(controller) && listsPart(controller, partMeta)) {
-                    Object tile = tileOf(controller);
-                    if (tile != null && !LiveTiles.chunkLoaded(tile)) {
-                        return true;
-                    }
+            for (Map.Entry<Object, WeakReference<MultiblockStructure>> entry : BY_CONTROLLER.entrySet()) {
+                Object controller = entry.getKey();
+                if (controller == null) {
+                    continue;
+                }
+                Object tile = tileOf(controller);
+                if (tile == null || LiveTiles.chunkLoaded(tile)) {
+                    continue;
+                }
+                WeakReference<MultiblockStructure> reference = entry.getValue();
+                MultiblockStructure cached = reference == null ? null : reference.get();
+                boolean lists = cached != null ? cached.containsPart(partMeta) : listsPart(controller, partMeta);
+                if (lists) {
+                    return true;
                 }
             }
         }
@@ -254,8 +461,7 @@ public final class MultiblockStructure {
     }
 
     private static MultiblockStructure forController(Object controllerTile, Object controllerMeta) {
-        WeakReference<MultiblockStructure> reference = BY_CONTROLLER.get(controllerMeta);
-        MultiblockStructure existing = reference == null ? null : reference.get();
+        MultiblockStructure existing = cachedStructure(controllerMeta);
         if (existing != null && existing.refresh(controllerTile)) {
             return existing;
         }
@@ -268,7 +474,7 @@ public final class MultiblockStructure {
         if (meta != controllerMeta) {
             return false;
         }
-        Object current = invoke(tile, "getMetaTileEntity");
+        Object current = LiveTiles.metaOf(tile);
         if (current != null && current != controllerMeta && current != meta) {
             return false;
         }
@@ -293,10 +499,34 @@ public final class MultiblockStructure {
         return false;
     }
 
-    private static List<?> rawWatchers(Object meta) {
-        Object value = GregTechRecipes.field(meta, "watchers");
-        if (value instanceof Collection) {
-            return new ArrayList<Object>((Collection<?>) value);
+    private static final ClassValue<Optional<Field>> WATCHERS_FIELDS = new ClassValue<Optional<Field>>() {
+
+        @Override
+        protected Optional<Field> computeValue(Class<?> type) {
+            Field field = GregTechRecipes.findField(type, "watchers");
+            if (field != null) {
+                field.setAccessible(true);
+            }
+            return Optional.ofNullable(field);
+        }
+    };
+
+    private static Collection<?> rawWatchers(Object meta) {
+        if (meta == null) {
+            return Collections.emptyList();
+        }
+        Optional<Field> field = WATCHERS_FIELDS.get(meta.getClass());
+        if (!field.isPresent()) {
+            return Collections.emptyList();
+        }
+        try {
+            Object value = field.get()
+                .get(meta);
+            if (value instanceof Collection) {
+                return (Collection<?>) value;
+            }
+        } catch (Throwable ignored) {
+            // foreign object
         }
         return Collections.emptyList();
     }
@@ -316,78 +546,58 @@ public final class MultiblockStructure {
     // Refresh and rebuild
     // ---------------------------------------------------------------------------------------------
 
-    /** Rebuilds the snapshot when the formed flag, the lists or a tile changed. */
+    /**
+     * Rebuilds the snapshot when the formed flag, the update counter or the structure-changed
+     * flag moved. GregTech bumps them on every structure or list change; while they stay the
+     * same there is nothing to copy, allocate or probe.
+     */
     public boolean refresh(Object currentTile) {
         if (!valid) {
             return false;
+        }
+        boolean nowMachine = readBool(machineField);
+        int nowUpdate = readInt(updateField, 0);
+        boolean nowChanged = readBool(changedField);
+        if (nowMachine == machine && nowUpdate == update && nowChanged == structureChanged
+            && rawListSignature() == listSignature) {
+            return true;
         }
         if (currentTile != null && !containsController(currentTile, controllerMeta)) {
             valid = false;
             return false;
         }
-        boolean nowMachine = boolField(controllerMeta, "mMachine");
-        int nowUpdate = GregTechRecipes.intField(controllerMeta, "mUpdate", 0);
-        boolean nowChanged = boolField(controllerMeta, "mStructureChanged");
-        List<List<Object>> lists = readLists(controllerMeta);
-        boolean same = nowMachine == machine && nowUpdate == update
-            && nowChanged == structureChanged
-            && sameLists(lists)
-            && samePartTiles();
-        if (!same) {
-            rebuild();
-        }
+        rebuild(nowMachine, nowUpdate, nowChanged, readLists(controllerMeta));
         return true;
     }
 
-    private boolean samePartTiles() {
-        if (controllerTiles.length != parts.size()) {
+    private boolean readBool(Field field) {
+        if (field == null) {
             return false;
         }
-        for (int i = 0; i < parts.size(); i++) {
-            Part part = parts.get(i);
-            Object meta = part.meta;
-            Object tile = tileOf(meta);
-            if (tile != controllerTiles[i]) {
-                return false;
-            }
-            if (tile instanceof TileEntity && ((TileEntity) tile).isInvalid() && LiveTiles.chunkLoaded(tile)) {
-                return false;
-            }
-            Object currentMeta = tile == null ? null : invoke(tile, "getMetaTileEntity");
-            if (currentMeta != null && currentMeta != meta) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private boolean sameLists(List<List<Object>> lists) {
-        return listEquals(lists.get(0), inputBusMetas) && listEquals(lists.get(1), outputBusMetas)
-            && listEquals(lists.get(2), inputHatchMetas)
-            && listEquals(lists.get(3), outputHatchMetas)
-            && listEquals(lists.get(4), energyHatchMetas)
-            && listEquals(lists.get(5), maintenanceHatchMetas)
-            && listEquals(lists.get(6), dataHatchMetas)
-            && listEquals(lists.get(7), dualInputMetas);
-    }
-
-    private static boolean listEquals(List<Object> first, List<Object> second) {
-        if (first.size() != second.size()) {
+        try {
+            Object value = field.get(controllerMeta);
+            return value instanceof Boolean && ((Boolean) value).booleanValue();
+        } catch (Throwable ignored) {
             return false;
         }
-        for (int i = 0; i < first.size(); i++) {
-            if (first.get(i) != second.get(i)) {
-                return false;
-            }
-        }
-        return true;
     }
 
-    private void rebuild() {
-        machine = boolField(controllerMeta, "mMachine");
-        update = GregTechRecipes.intField(controllerMeta, "mUpdate", 0);
-        structureChanged = boolField(controllerMeta, "mStructureChanged");
-        List<List<Object>> lists = readLists(controllerMeta);
+    private int readInt(Field field, int fallback) {
+        if (field == null) {
+            return fallback;
+        }
+        try {
+            Object value = field.get(controllerMeta);
+            return value instanceof Number ? ((Number) value).intValue() : fallback;
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    private void rebuild(boolean machineValue, int updateValue, boolean changedValue, List<List<Object>> lists) {
+        machine = machineValue;
+        update = updateValue;
+        structureChanged = changedValue;
         inputBusMetas = lists.get(0);
         outputBusMetas = lists.get(1);
         inputHatchMetas = lists.get(2);
@@ -408,17 +618,73 @@ public final class MultiblockStructure {
         addParts(builtParts, byMeta, Role.DUAL_INPUT, dualInputMetas);
         parts = Collections.unmodifiableList(builtParts);
         partsByMeta = byMeta;
-        Object[] tiles = new Object[parts.size()];
+        registerParts();
+        List<Part> busesIn = new ArrayList<Part>();
+        List<Part> hatchesIn = new ArrayList<Part>();
+        List<Part> busesOut = new ArrayList<Part>();
+        List<Part> hatchesOut = new ArrayList<Part>();
+        for (Part part : parts) {
+            if (!part.usable) {
+                continue;
+            }
+            if (part.role == Role.INPUT_BUS) {
+                busesIn.add(part);
+            } else if (part.role == Role.INPUT_HATCH) {
+                hatchesIn.add(part);
+            } else if (part.role == Role.OUTPUT_BUS) {
+                busesOut.add(part);
+            } else if (part.role == Role.OUTPUT_HATCH) {
+                hatchesOut.add(part);
+            }
+        }
+        usableInputBuses = Collections.unmodifiableList(busesIn);
+        usableInputHatches = Collections.unmodifiableList(hatchesIn);
+        usableOutputBuses = Collections.unmodifiableList(busesOut);
+        usableOutputHatches = Collections.unmodifiableList(hatchesOut);
+        controllerSlot = -1;
+        if (controllerMeta instanceof IInventory) {
+            Object value = GregTechRecipes.invoke(controllerMeta, "getControllerSlotIndex");
+            int index = value instanceof Number ? ((Number) value).intValue() : 1;
+            int slots = size((IInventory) controllerMeta);
+            if (index >= 0 && index < slots) {
+                controllerSlot = index;
+            }
+        }
         int hash = 1;
         for (int i = 0; i < parts.size(); i++) {
             Part part = parts.get(i);
-            tiles[i] = tileOf(part.meta);
             hash = 31 * hash + System.identityHashCode(part.meta);
-            hash = 31 * hash + System.identityHashCode(tiles[i]);
+            hash = 31 * hash + System.identityHashCode(part.tile);
         }
-        controllerTiles = tiles;
         signatureHash = hash;
+        listSignature = rawListSignature();
         valid = true;
+    }
+
+    private void registerParts() {
+        synchronized (BY_PART) {
+            for (Part part : parts) {
+                List<WeakReference<Object>> list = BY_PART.get(part.meta);
+                if (list == null) {
+                    list = new ArrayList<WeakReference<Object>>(2);
+                    BY_PART.put(part.meta, list);
+                }
+                boolean present = false;
+                for (int i = list.size() - 1; i >= 0; i--) {
+                    WeakReference<Object> reference = list.get(i);
+                    Object controller = reference == null ? null : reference.get();
+                    if (controller == null) {
+                        list.remove(i);
+                    } else if (controller == controllerMeta) {
+                        present = true;
+                    }
+                }
+                if (!present) {
+                    list.add(new WeakReference<Object>(controllerMeta));
+                }
+            }
+        }
+        UNSTRUCTURED.remove(controllerMeta);
     }
 
     private void addParts(List<Part> target, IdentityHashMap<Object, Part> byMeta, Role role, List<Object> metas) {
@@ -518,29 +784,53 @@ public final class MultiblockStructure {
     // Classification and helpers
     // ---------------------------------------------------------------------------------------------
 
-    static boolean isMultiBlock(Object meta) {
-        if (meta == null) {
-            return false;
+    private static final ClassValue<Boolean> MULTIBLOCKS = new ClassValue<Boolean>() {
+
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return Boolean.valueOf(
+                GregTechRecipes.findField(type, "mMachine") != null
+                    && GregTechRecipes.findField(type, "mInputBusses") != null
+                    && GregTechRecipes.findField(type, "mOutputBusses") != null
+                    && GregTechRecipes.findField(type, "mInputHatches") != null
+                    && GregTechRecipes.findField(type, "mOutputHatches") != null);
         }
-        return hasField(meta, "mMachine") && hasField(meta, "mInputBusses")
-            && hasField(meta, "mOutputBusses")
-            && hasField(meta, "mInputHatches")
-            && hasField(meta, "mOutputHatches");
+    };
+
+    static boolean isMultiBlock(Object meta) {
+        return meta != null && MULTIBLOCKS.get(meta.getClass())
+            .booleanValue();
     }
 
     static boolean hasField(Object target, String name) {
         return GregTechRecipes.findField(target, name) != null;
     }
 
+    private static final ClassValue<Boolean> HATCHES = new ClassValue<Boolean>() {
+
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            String name = type.getName()
+                .toLowerCase(Locale.ROOT);
+            Class<?> current = type;
+            while (current != null && current != Object.class) {
+                String simple = current.getSimpleName()
+                    .toLowerCase(Locale.ROOT);
+                if (simple.contains("hatch") || simple.contains("bus")) {
+                    return Boolean.TRUE;
+                }
+                current = current.getSuperclass();
+            }
+            if (name.contains("hatch") || name.contains("bus") || name.contains("craftinginput")) {
+                return Boolean.TRUE;
+            }
+            return Boolean.valueOf(GregTechRecipes.findField(type, "watchers") != null);
+        }
+    };
+
     private static boolean looksLikeHatch(Object meta) {
-        if (meta == null) {
-            return false;
-        }
-        String name = className(meta);
-        if (name.contains("hatch") || name.contains("bus") || name.contains("craftinginput")) {
-            return true;
-        }
-        return hasField(meta, "watchers");
+        return meta != null && HATCHES.get(meta.getClass())
+            .booleanValue();
     }
 
     private static String className(Object meta) {
@@ -741,29 +1031,19 @@ public final class MultiblockStructure {
 
     /** Usable input buses in GregTech order (never ME/crafting). */
     public List<Part> usableInputBusses() {
-        return usable(Role.INPUT_BUS);
+        return usableInputBuses;
     }
 
     public List<Part> usableInputHatches() {
-        return usable(Role.INPUT_HATCH);
+        return usableInputHatches;
     }
 
     public List<Part> usableOutputBusses() {
-        return usable(Role.OUTPUT_BUS);
+        return usableOutputBuses;
     }
 
     public List<Part> usableOutputHatches() {
-        return usable(Role.OUTPUT_HATCH);
-    }
-
-    private List<Part> usable(Role role) {
-        List<Part> result = new ArrayList<Part>();
-        for (Part part : parts) {
-            if (part.role == role && part.usable) {
-                result.add(part);
-            }
-        }
-        return result;
+        return usableOutputHatches;
     }
 
     /** One-based part number in its GT list, 0 when absent. */
@@ -796,9 +1076,16 @@ public final class MultiblockStructure {
         return signatureHash;
     }
 
+    public int controllerSlot() {
+        return controllerSlot;
+    }
+
     /** Remembered structure for tests and diagnostics: drops every cached structure map. */
     public static void clearCache() {
         BY_CONTROLLER.clear();
+        BY_PART.clear();
+        UNSTRUCTURED.clear();
+        LiveTiles.clearMetaCache();
     }
 
     private static boolean listsPart(Object controllerMeta, Object partMeta) {

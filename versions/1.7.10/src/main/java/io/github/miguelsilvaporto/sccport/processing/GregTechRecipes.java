@@ -222,8 +222,12 @@ public final class GregTechRecipes {
      * circuit assembly lines have names alike, but ordinary recipe maps of their own.
      */
     public static boolean isAssemblyLineType(String machineType) {
-        return machineType != null && machineType.toLowerCase(Locale.ROOT)
-            .endsWith("gt.recipe.fakeassemblylineprocess");
+        String suffix = "gt.recipe.fakeassemblylineprocess";
+        if (machineType == null) {
+            return false;
+        }
+        int offset = machineType.length() - suffix.length();
+        return offset >= 0 && machineType.regionMatches(true, offset, suffix, 0, suffix.length());
     }
 
     /** All real assembly line recipes from GT's static list, with order and alternatives. */
@@ -792,12 +796,23 @@ public final class GregTechRecipes {
     };
 
     static Field findField(Object target, String name) {
-        if (target == null) {
+        return target == null ? null : findField(target.getClass(), name);
+    }
+
+    static Field findField(Class<?> type, String name) {
+        if (type == null) {
             return null;
         }
-        return FIELDS.get(target.getClass())
-            .computeIfAbsent(name, key -> Optional.ofNullable(searchField(target.getClass(), key)))
-            .orElse(null);
+        ConcurrentHashMap<String, Optional<Field>> map = FIELDS.get(type);
+        Optional<Field> optional = map.get(name);
+        if (optional == null) {
+            optional = Optional.ofNullable(searchField(type, name));
+            Optional<Field> raced = map.putIfAbsent(name, optional);
+            if (raced != null) {
+                optional = raced;
+            }
+        }
+        return optional.orElse(null);
     }
 
     private static Field searchField(Class<?> start, String name) {
@@ -866,9 +881,17 @@ public final class GregTechRecipes {
         if (target == null) {
             return null;
         }
-        Method method = METHODS.get(target.getClass())
-            .computeIfAbsent(name, key -> Optional.ofNullable(searchMethod(target.getClass(), key)))
-            .orElse(null);
+        Class<?> type = target.getClass();
+        ConcurrentHashMap<String, Optional<Method>> map = METHODS.get(type);
+        Optional<Method> optional = map.get(name);
+        if (optional == null) {
+            optional = Optional.ofNullable(searchMethod(type, name));
+            Optional<Method> raced = map.putIfAbsent(name, optional);
+            if (raced != null) {
+                optional = raced;
+            }
+        }
+        Method method = optional.orElse(null);
         try {
             return method == null ? null : method.invoke(target);
         } catch (Throwable ignored) {
