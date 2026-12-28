@@ -1960,6 +1960,7 @@ public final class NetworkView implements ItemStore {
 
     private void buildSnapshot() {
         ensureSources();
+        acknowledgeAllNotices();
         snapshot.clear();
         readAll();
         for (Source source : sources) {
@@ -1978,7 +1979,6 @@ public final class NetworkView implements ItemStore {
             discoveryTotalSlots += source.keyed ? 1L : Math.max(0, source.slotCount);
         }
         discoveryDoneSlots = discoveryTotalSlots;
-        acknowledgeAllNotices();
         initSchedulesAfterDiscovery();
     }
 
@@ -1986,6 +1986,7 @@ public final class NetworkView implements ItemStore {
         passRunning = false;
         passAgain = false;
         passSeen = null;
+        passIndex = 0;
         for (int i = 0; i < sources.size(); i++) {
             Source source = sources.get(i);
             source.signature = source.computeSignature();
@@ -2007,6 +2008,12 @@ public final class NetworkView implements ItemStore {
     private void restructure() {
         sources.clear();
         sourceByConnector.clear();
+        targetIndex.clear();
+        identityIndex.clear();
+        dirtySources.clear();
+        pendingNoticePositions.clear();
+        scheduledPass = false;
+        scheduledPassDemand = false;
         sourcesBuilt = false;
         ensureSources();
         readAll();
@@ -2023,7 +2030,7 @@ public final class NetworkView implements ItemStore {
         }
         moveSnapshot(new LinkedHashMap<ItemKey, Long>(snapshot), fresh);
         rebuildIndexes();
-        acknowledgeAllNotices();
+        // A notice that arrived while the new view was read stays pending for the next turn.
     }
 
     private void refreshChangedSources() {

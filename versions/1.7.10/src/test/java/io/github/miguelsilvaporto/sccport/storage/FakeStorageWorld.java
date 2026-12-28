@@ -16,7 +16,7 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
  * In-memory {@link StorageWorld} for network tests. Reading anything other than the loaded flag
  * at an unloaded position throws an error so tests catch accesses to unloaded positions.
  */
-final class FakeStorageWorld implements StorageWorld {
+class FakeStorageWorld implements StorageWorld {
 
     private final Map<Position, Cell> cells = new HashMap<Position, Cell>();
     private final Set<Position> loaded = new HashSet<Position>();
