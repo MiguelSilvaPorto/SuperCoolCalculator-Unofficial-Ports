@@ -191,6 +191,12 @@ public final class AvailableClient {
         return state.keys;
     }
 
+    /** Also true for what only a machine of the network makes; {@link CraftableClient} knows the table recipes. */
+    public static synchronized boolean contains(int x, int y, int z, ItemKey key) {
+        State state = STATES.get(new TerminalKey(x, y, z));
+        return key != null && state != null && state.received && state.items.contains(key);
+    }
+
     public static synchronized boolean hasAnswer(int x, int y, int z) {
         State state = STATES.get(new TerminalKey(x, y, z));
         return state != null && state.received;
