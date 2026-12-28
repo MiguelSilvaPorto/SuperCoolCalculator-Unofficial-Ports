@@ -1,8 +1,9 @@
 # Joined third version
 
-This note records the joining of six finished branches into `agent/omp/third-version` in this
-worktree (`C:/Users/Miguel Silva Porto/Documents/Projetos/SuperCoolCalculator-Unofficial-Ports/.worktrees/third-version`).
-The baseline commit was `7e44ba97`. Each branch was merged with one `git merge --no-ff --no-commit`,
+This note records the joining of six finished branches into `agent/omp/third-version`, and then
+the newer states of three of them, in this worktree
+(`C:/Users/Miguel Silva Porto/Documents/Projetos/SuperCoolCalculator-Unofficial-Ports/.worktrees/third-version`).
+The baseline commit was `7e44ba97`. Each branch state was merged with one `git merge --no-ff --no-commit`,
 every conflict was read on both sides and resolved keeping both intentions, and after each merge
 `./gradlew spotlessApply build --console=plain` was run in `versions/1.7.10`. No branch was pushed,
 `main` was not touched, and no server or game was started.
@@ -23,6 +24,9 @@ are slightly higher than source methods (10 at baseline).
 | 4 | `agent/omp/gravity-tools` | `fd621476` | 1941 | +47 | 1951 | 380 | 0 / 0 |
 | 5 | `agent/omp/gregtech-circuits` | `9f7109dd` | 2001 | +61 / −1 rename | 2011 | 386 | 0 / 0 |
 | 6 | `agent/omp/logic-calculator` | `e057b29a` | 2060 | +59 | 2070 | 397 | 0 / 0 |
+| 7 | `agent/claude/machine-items` | `f3df725c` | 2149 | +89 | 2159 | 424 | 0 / 0 |
+| 8 | `agent/omp/storage-speed` (newer state) | `c77d6ab9` | 2164 | +15 | 2174 | 424 | 0 / 0 |
+| 9 | `agent/omp/craft-speed` (newer state) | `f386efdb` | 2169 | +5 | 2179 | 425 | 0 / 0 |
 
 No existing test method was deleted silently. The two removed source names were renamed on
 purpose by the branch that rewrote the covered behavior:
@@ -31,6 +35,11 @@ purpose by the branch that rewrote the covered behavior:
   `oneStatePerNetworkThatFinishesWhileTheStockChangesAndEndsWithTheLastWindow` in merge 2.
 - `ProcessingResourceSafetyTest.brokenFormedMultiblockSalvagesEveryItemToolAndFluidOnce` became
   `brokenFormedMultiblockPausesAndResumesWithConservation` in merge 5.
+
+The three newer branch states were also compared method by method before and after each merge: no
+source test method was missing, and the table above records their +89, +15 and +5 additions. The
+`agent/claude/machine-items` branch ref moved to `5ae49d44` for unrelated wrench work while this
+merge was in progress; the merge used its target snapshot `425cd6dc`.
 
 ## 1. Storage speed (`agent/omp/storage-speed`, `18660bf7`)
 
@@ -204,22 +213,129 @@ test passed alone with `./gradlew test --tests ...` (the recipe-preparer guard n
 retry after a 746 ms JVM pause), and the next full build passed with 2070 XML testcases in 397
 suites and no failure or skip.
 
+## 7. Machine items, safe orders and requester repairs (`agent/claude/machine-items`, `425cd6dc`)
+
+Conflicts and resolutions (merge commit `f3df725c`):
+
+- `TileEntityCalculatorController`: kept the union of imports (`IdentityHashMap`, `Iterator`, `Set`,
+  `UUID`, `WeakHashMap`).
+- `RequesterOrders`: combined partial-batch `PlannedOrder`/`planOrder` planning with
+  `ControllerRules.recipeRules(world, view)`; added the batch/rules overload and kept the older
+  delegating signatures; requests submit with the batch and rules, and removed the per-row
+  `markSync` calls in favour of requester changed tracking.
+- `TileEntityRequester`: combined the budgeted row scan, terminal cache and stock map with
+  `beforeState`/`equalsState` change tracking and one `markSync()` per changed tick.
+- `ProcessingEngine`: kept the structured multiblock ledger, stopping-pending wait and idle
+  Pull/Drain together with the machine-items `windDown`/`machineLost`, place tracking,
+  `followMachine`/`rememberPlace`, `waitingTools`, non-static `offerFor`, and the many-machine
+  repairs winning over the older worktree code. `replaceLostTools` is now gated by `stall == null`:
+  the first full build showed `MultiblockFaultTest` failures (`brokenStructureKeeps...` and
+  `thousandRandomFaultSequences...`) where a broken structure reported `missing_tool` instead of
+  `not_formed`; the guard fixed both and the focused test passed.
+- `ProcessingOrders`: unioned the imports (`SccPort`, `ControllerConfig`, `ControllerRules`,
+  `WorkLoad`, `LogicJobLog`, `ServerSounds`, `SoundRules`, `NetworkCache`).
+- `scc_processing/lang/en_US.lang` and `pt_BR.lang`: kept the multiblock refusal/role/structure
+  keys and the machine-items keys.
+- Restored the order-timeout feature that had been removed on this side: `ControllerConfig` again
+  has `DEFAULT_ORDER_TIMEOUT`/`DEFAULT_ORDER_TIMEOUT_MAX`, the min/max constants, fields, copy,
+  getters/setters, `apply`, `show`, `save` and `load`; `ControllerCommandLogic` again lists
+  `orderTimeout`/`orderTimeoutMax` with their range. Added
+  `scc.help.setting.orderTimeout` and `scc.help.setting.orderTimeoutMax` to both `scc_unofficial`
+  languages after `SccHelpTest.everyWordHasHelpInBothLanguages` failed on those missing keys.
+- Replaced characters without a glyph in the 1.7.10 bitmap font in `scc_logic/lang` (`→` with
+  `->`; the uppercase `Ã` in Portuguese `NÃO` with `Não`) after `FontGlyphTest` failed; a direct
+  scan then found no character outside the game font table.
+- `PlayerItems.give` now returns whether the stack was given and has a `give(..., boolean dropRest)`
+  overload; its drop helper uses the Forge player drop on a `WorldServer` and a checked direct
+  `EntityItem` spawn otherwise. Converted the remaining direct handoffs: `ContainerStarAnvil`,
+  `GearInventory`, `CraftingDrops`, `MonitorActions`, `OrderDelivery`/`OrderExecution` (new
+  `executeToPlayer`) and `OrderServer`, the gravity `LittleStarEntity`, `StarBubbleItem` and
+  `StarLassoItem` (rolling back their decrements when giving fails). `GearModuleActionsTest`'s fake
+  world now counts spawned drops, and `PlayerItemsTest` gained
+  `craftingLeftoversAreSentThroughPlayerItems`, `orderDeliveryIsSentThroughPlayerItems` and
+  `gearModuleGiveIsSentThroughPlayerItems`; all three were observed failing before the repair and
+  passing after it.
+- `ContainerSlotConservationTest` now also asserts that every mod container is an `SccContainer`
+  (the multiblock structure tab lives in `ProcessingCalculatorMenu`; logic and gravity add no
+  container subclass).
+- Audited `NetworkMessageGuard`: every existing client-to-server item/list message is guarded
+  (`OrderNetwork`, `ProcessingNetwork`, `GuiTerminal`, `TerminalFluidClient`,
+  `CraftingTerminalNetwork`, `TransferCalculatorNetwork`), no new item/list message was added from
+  the six parts, and `LogicEditPayload` keeps its bounded 8,000-character chunks.
+
+Focused tests for the touched areas and the full build were run. The first full build had 4
+failures: `SccHelpTest.everyWordHasHelpInBothLanguages`, `FontGlyphTest`, and the two
+`MultiblockFaultTest` cases above. After the fixes, the full build passed with 2159 XML testcases in
+424 suites and no failure or skip; source test methods rose from 2060 to 2149 (+89) with none lost.
+
+## 8. Storage file repairs (`agent/omp/storage-speed`, `2587f708`)
+
+Merged the newer state of `agent/omp/storage-speed` as `c77d6ab9`; no conflicts. The earlier
+`TileEntityItemVault` hotfix (`setInventorySlotContents` pile difference and
+`isItemValidForSlot` empty-tail slot rule) stayed. The branch brings the five vault-file repairs:
+writes the new version before a broken vault can drop an item naming it; shares the versioned vault
+file code across item, fluid and energy vaults; picks the nearest older old-format file before the
+nearest newer; finishes a foreign-storage pass before a connector change starts the next; and
+cleans up old-format files safely while allowing a vault that fits inline again to return to the
+chunk. `VaultFileRandomTest` now runs 1,000 random games over item, fluid and energy vaults with
+failed writes, clean-up, old-format files and connector passes; `NetworkPassTest`,
+`VaultContentCleanerTest`, `VaultFileSafetyTest` and `VaultFileStorageTest` gained coverage.
+
+Full build passed with 2174 XML testcases in 424 suites and no failure or skip; source test methods
+rose from 2149 to 2164 (+15) with none lost.
+
+## 9. Crafting review repairs (`agent/omp/craft-speed`, `0594f456`)
+
+Merged the newer state of `agent/omp/craft-speed` as `f386efdb`; no conflicts. Git auto-merged both
+intentions: the branch validates container items in `CraftingGridLogic.prepareConsume` before the
+crafting event and executes them afterwards (with a fresh check in the listener-changed path), while
+the earlier leftover-path repair stayed (`preserveMatrix` returning whether anything went into the
+grid, `ShiftCraftSession`'s grid-fallback receiver and `group.giveBack` early returns). The branch
+also empties `CraftingRecipeCache` when captured recipes become ready, keeps `TerminalFeed`'s
+loading mark for the initial list while new kinds arrive, skips terminal fluid/order/feed work
+while `StockLog` is paused and resumes at `resumeTick`, and syncs a finished crafter job even while
+another job remains. `CraftingBatchTest`, `RecipePreparerRobustnessTest`, `CrafterProgressTest`,
+`TerminalFeedTest` and the new `TerminalPauseTest` carry the new tests.
+
+Focused tests (`RecipePreparerRobustnessTest`, `CrafterProgressTest`, `CraftingBatchTest`,
+`TerminalFeedTest`, `TerminalPauseTest`, `PlayerItemsTest`, `ContainerSlotConservationTest` and
+`NetworkMessageLimitTest`) passed, and the full build passed with 2179 XML testcases in 425 suites
+and no failure or skip; source test methods rose from 2164 to 2169 (+5) with none lost.
+`NetworkMessageGuard` was checked again after this merge: the terminal changes only skip poll work
+while paused and add no new item/list client message, and the existing guards and container checks
+still pass.
+
 ## Verification and open items
 
 Commands run after each merge (in `versions/1.7.10`):
 
 - `./gradlew spotlessApply build --console=plain` (full build after every merge; the final one
-  after writing this note passed with 2070 XML testcases in 397 suites);
-- focused `./gradlew test --tests ...` runs for the touched areas named above, especially
-  `ProcessingOrderJobTest`, `IdlePullWorldTest`, `MachineRandomTest`, `ProcessingEngineTest`,
-  `Multiblock*`, `ManyMachines*`, `MachineRecipe*`, `Logic*`, `SccTabTest`, `TranslationTest`,
-  `NeiRecipePagesTest` and `BreakingContentAndConfigTest`.
+  after writing this note passed with 2179 XML testcases in 425 suites);
+- focused `./gradlew test --tests ...` runs for the touched areas named above and the newer
+  merges, especially `ProcessingOrderJobTest`, `IdlePullWorldTest`, `MachineRandomTest`,
+  `ProcessingEngineTest`, `MultiblockFaultTest`, `ManyMachines*`, `MachineRecipe*`, `Logic*`,
+  `SccTabTest`, `SccHelpTest`, `FontGlyphTest`, `TranslationTest`, `NeiRecipePagesTest`,
+  `PlayerItemsTest`, `GearModuleActionsTest`, `ContainerSlotConservationTest`,
+  `NetworkMessageLimitTest`, `RecipePreparerRobustnessTest`, `CrafterProgressTest`,
+  `CraftingBatchTest`, `TerminalFeedTest` and `TerminalPauseTest`.
+
+After all three merges, the stress tests were run together with
+`./gradlew cleanTest test --console=plain --tests ...`: `OrderSafetyRandomTest`, both multiblock
+random tests (`MultiblockEngineTest.thousandRandomMultiblockSequencesConserveEveryItemAndFluid`
+and `MultiblockFaultTest.thousandRandomFaultSequencesKeepEveryItemAndDrop`), `VaultFileRandomTest`
+and `ManyMachinesCostTest`. Run 1 failed only `ManyMachinesCostTest.newSlotObjectsInEveryTick...`
+at 2.0238 ms/tick over its 2.0 ms guard (the other five tests passed); run 2 passed (2m35s) and run
+3 passed (3m10s). On run 3 `ManyMachinesCostTest` reported 0.298 ms/tick job CPU on its first test
+and 1.131 ms/tick with 26 recipe asks per tick on the second; `OrderSafetyRandomTest` completed 600
+seeds with 1,815 done, 461 cancelled and 49 failed orders; `VaultFileRandomTest` took 166s.
 
 Timing-sensitive tests that failed under concurrent machine load during a run and passed alone
 are named in the merge sections (`RecipePreparerIncrementalTest...`, `MachineRecipeScaleTest...`,
 `MachineRecipeSpeedTest...`, `ManyMachinesCostTest...`, and
 `NetworkCacheChunkTest.invalidatingAnUnrelatedChunkOnALargeNetworkStaysLinear`); the full build
-was retried until it passed with those tests unchanged.
+was retried until it passed with those tests unchanged. The newer stress run added the same
+observation for `ManyMachinesCostTest.newSlotObjectsInEveryTickDoNotStartTheSearchForMachinesAgain`
+(2.0238 ms/tick on the first combined run under load, then 1.131 ms/tick on two passing runs).
 
 What is open (not checked or documented limits carried by the joined branches):
 
@@ -237,10 +353,6 @@ What is open (not checked or documented limits carried by the joined branches):
   dedicated block sounds, no client-side node evaluation copy, and its item picker has no optional
   craftable-only filter (`logic-calculator.md`).
 - `python scripts/agents.py check` passed with `only own or free files changed`.
-- `python scripts/agents.py conflicts` exited 1: it reports expected join conflicts with `main`
-  in `controller/TileEntityCalculatorController.java`, `parts/RequesterOrders.java`,
-  `parts/TileEntityRequester.java`, `processing/ProcessingEngine.java`,
-  `processing/ProcessingOrders.java`, `scc_processing/lang/en_US.lang` and
-  `scc_processing/lang/pt_BR.lang`, plus overlaps with several still-open tasks
-  (`planner-search`, `real-plans`, `order-safety`, `controller-rules`, `installed-repairs`,
-  `hunt-multiblocks`, `hunt-gravity`, `wrench-all`); those are left for the reviewer/finish step.
+- `python scripts/agents.py conflicts` exited 1: `main` had no conflict, and it reported overlaps
+  with still-open branches `planner-search`, `gregtech-circuits`, `real-plans`, `gravity-tools`
+  and `wrench-all` (the command lists the files); those are left for the reviewer/finish step.
