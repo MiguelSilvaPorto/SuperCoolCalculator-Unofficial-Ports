@@ -93,10 +93,130 @@ The numbers above stay as measured; the counted test numbers above were the same
   Classes whose matching rule is not known to ignore the size are not repeatable: `matches` is asked again for every
   lookup and every count change, so their behaviour is unchanged.
 
+## Spread chests (task 108)
+
+The measurements use the same kind of network as the mod: a cable spine with branches, one
+standalone Storage Connector and one 27-slot ordinary chest behind every even cable; the 128- and
+512-chest layouts hold 2,560 and 10,000 kinds respectively. The fixtures are `SpreadChestFixture`,
+with a `CountingChest` that counts every `getStackInSlot` and `setInventorySlotContents`.
+
+### What changed
+
+- `NetworkView` keeps, for every foreign source, the kind and count remembered in each slot and a
+  lazy kind-to-slots index (`Source.slotsByKey`). Taking a kind asks only those candidate slots
+  instead of walking every slot of every connector. Inserting uses `StorageLogic.insert` while
+  recording the slots that really changed. The touched slots are read back; if one no longer
+  matches what the stock remembered, only that one chest is read again (`reconcileWith`). A
+  changed target, keyed storage, refused key access, shared storage or a foreign setter that does
+  something unexpected falls back to the budgeted refresh path. Nothing is taken from a remembered
+  count: every take/put still calls the storage's own slot methods, and the after-state is checked.
+- `ShiftCraftSession` plans a repeatable group from all room and stock up to the remaining click
+  crafts instead of limiting it by a timer estimate. One click is one group. Extraction time is not
+  charged per craft inside the group, and a step that reaches its deadline after finishing what it
+  can marks the session done when no result/room remains. Non-repeatable recipes keep the
+  one-by-one path and still progress on every tick when the network is heavy.
+- `StockLog.look` compares `network.version()` and does not skip a look or wait for a previous pause
+  when the version changed, so a click's terminal list appears in the same tick even if another
+  window already looked in that tick. The background pause and cost accounting for expensive
+  comparisons stay unchanged.
+- `ContainerCraftingTerminal` has a package-private test constructor for a seeded grid and listener;
+  its public constructor and network protocol are unchanged.
+
+### Shift crafting: before and after
+
+Before is the old `NetworkView.recordMutation` path: every mutation asked for a budgeted refresh,
+which can read many unrelated chests in turns. After is the touched-slot/indexed path. Times are
+from the noisy machine used for the earlier table; the relation and the counted reads/writes and
+refresh calls are the proof. The times were taken after the `@BeforeAll` warm-up where present.
+
+| Case | Before | After |
+| --- | --- | --- |
+| 128 chests, 2,560 kinds, 576 crafts (2,304 planks) | 34 ticks, 117.5 ms total, 24.5 ms worst tick; 171,957 reads (49.76x 3,456 slots), 121 writes, 130 extracts, 121 step refresh calls / 7 passes | 1 tick, 5.2 - 12.7 ms total (noisy), 2,307 reads (0.67x), 58 writes, 2 extracts, 0 step refresh calls |
+| 128 chests, 14 planks each (1,792 stored = 224 from storage; the 8 grid planks make one more = 225) | 10 ticks, 31.8 ms, 9.1 ms worst tick; 113,884 reads (32.95x), 137 step refresh calls | 1 tick, 4.6 - 9.7 ms, 4,545 reads (1.32x), 128 writes, 0 step refresh calls |
+| Heavy 128 chests, 2,304 planks | 8 ticks, 18.2 ms, 68,936 reads (19.95x) | 1 tick, 3.8 ms, 2,307 reads (0.67x) |
+| 512 chests, 10,000 kinds, 576 crafts (2,304 planks) | 9 ticks, 22.9 ms, 4.0 ms worst tick; 61,768 reads (4.47x), waited in a tick | 1 tick, 6.9 ms, 2,307 reads (0.17x), changed every tick |
+| Heavy 512 chests, 10,000 kinds, 2,304 planks | not separately recorded; same old refresh path | 1 tick, 7.1 - 24.0 ms under load, 2,307 reads (0.17x), no paused tick |
+| Heavy slow path, 128 chests, 576 crafts | not separately recorded; non-repeatable recipes were already one-by-one | 67 ticks, 181.5 ms total, 13.5 ms worst tick; 49,260 reads (14.25x), 576 writes, changed every tick, 0 step refresh calls |
+| Heavy slow path, 512 chests, 10,000 kinds, 576 crafts | not separately recorded | 66 ticks, 214.4 ms total, 14.3 ms worst tick; 48,177 reads (3.49x), 576 writes, changed every tick, 0 step refresh calls |
+
+The 224/225 case is deliberate: 1,792 stored planks are 224 chests from the network, and the
+eight planks already in the crafting grid make one more, matching the physical result of the real
+client's shift click (ProvaBaus reported 225). The test name keeps the historical "224" label for
+the stored amount, while the assertion checks 225 output chests.
+
+The terminal/list side is covered separately by `CraftingClickTickTest`: a shift click changes the
+terminal list, grid and player inventory in the same `detectAndSendChanges()` tick, and a heavy
+click that cannot finish sends the result slot and inventory progress on every tick.
+
+### Consumers with 128 chests
+
+Each row is one measured operation on a fresh 128-chest fixture (3,456 slots): terminal click 64
+logs, an order's table conversion of 16 logs to 64 planks, a crafter job of the same 16 crafts, a
+requester order's execution, a standing-order conversion (`view.list()` + `CraftExecutor` +
+`view.list()`), and one transfer-calculator `work` call importing logs into the network. Counted
+slot reads and refresh calls are deterministic; millisecond timings are from the same loaded
+machine and vary with JIT/load.
+
+| Consumer (128 chests) | Before | After |
+| --- | --- | --- |
+| Terminal click, 64 logs | 3,561 reads, 7 refresh calls / 1 pass, 19.3 ms | 219 reads, 0 refresh calls, 9.2 ms |
+| Order table conversion, 16 crafts (64 planks) | 2,000 reads, 4 refresh calls, 11.1 ms | 597 reads, 1 refresh call, 8.6 - 15.2 ms |
+| Crafter, 16 crafts (64 planks) | 2,000 reads, 4 refresh calls, 13.9 ms | 597 reads, 1 refresh call, 18.6 - 28.8 ms |
+| Requester, plan executed and counted | 2,455 reads, 5 refresh calls, 15.8 ms; `view.count(planks)` returned 0 after the 64 planks arrived | 1,054 reads, 2 refresh calls, 21.0 ms; count is 64 |
+| Standing-order path, 16 crafts (64 planks) | 2,910 reads, 6 refresh calls, 2.8 ms | 1,508 reads, 3 refresh calls, 2.9 - 3.1 ms |
+| Transfer calculator, one `work` call (moves 32 logs) | 287 reads, 0 refresh calls, 35.5 ms | 287 reads, 0 refresh calls, 31.8 - 41.9 ms (unchanged; it uses its own 256-slot read budget) |
+
+`SpreadChestConsumerTest` asserts the counted bounds for these rows, not just prints them. On the
+old path it fails the terminal click's zero-refresh assertion, the requester's stale `count(planks)`
+assertion, and the other consumers' read/refresh bounds. The transfer calculator was already
+bounded by its own read budget and is recorded as unchanged by this repair.
+
+### Conservation and edge cases
+
+- `SpreadChestConservationTest.twoThousandSeedsOfExternalChestChangesConserveEveryItem` runs 2,000
+  random seeds with 4 ordinary chests and 12 steps each (24,000 steps). Between network operations
+  another actor changes slots, fills or empties slots/chests, breaks and places chests, and unloads
+  and loads chunks. Each step checks that no extract returns more than was asked or was visible,
+  that an insert's accepted amount equals the real chest increase, that the sum of all chests,
+  the external pool and the caller's held items is unchanged, and that a simulated operation
+  changes nothing. The final fresh snapshot drains exactly what is visible; unloaded chests are
+  never read (the fake world throws on an unloaded read). All 2,000 seeds pass.
+- `SpreadChestFastPathTest` covers the indexed fast path's failure boundaries: a slot changed
+  between plan and take re-reads only that chest (under 300 reads and no full refresh), foreign
+  setters that merge elsewhere, do nothing or throw after writing are reconciled without losing or
+  duplicating items, a target replaced by a keyed vault during an insert reconciles, two connectors
+  sharing one backing storage still count and change once, filters keep hidden slots out, and an
+  unloaded chest is not read and returns when loaded again. All 8 tests pass.
+- `SpreadChestFastPathTest`'s first three fast-path tests also fail the old path on their counted
+  refresh/read bounds; the others pin shared/filter/unload/keyed behavior while allowing the old
+  path's retry semantics.
+
+### Named timing tests
+
+The timing assertions live in `SpreadChestCraftingTest` (warmed by its `@BeforeAll`):
+
+- `shiftClickFor2304PlanksFrom128SpreadChestsFinishesInTwoTicksWithFewReads`
+- `shiftClickFor224ChestsFrom1792PlanksSpread14PerChestFinishesInTwoTicks`
+- `heavyNetworkDoesNotPauseShiftClicksAt128Or512Chests`
+- `slowClicksAt128And512ChestsChangeEveryTickEvenOnAHeavyNetwork`
+
+`CraftingClickTickTest.slowClickProgressesEveryTickWithTheResultSlotShowingWork` checks progress and
+sync every tick but makes no wall-clock assertion. These tests are intentionally sensitive to a
+busy machine: run them without concurrent Gradle builds; if they fail under load, rerun that class
+alone. `SpreadChestConsumerTest` and `SpreadChestConservationTest` assert deterministic
+read/refresh/count behavior and do not depend on wall-clock thresholds.
+
+Not checked here: the game client/server and real modded containers were not launched; the test
+JVM uses the in-memory `FakeStorageWorld` and fake adapters for drawers, digital chests, AE/subnet
+storages and GregTech-style storages. Existing adapter and network tests are run in the usual
+build to cover their slot rules.
+
 ## Left open
 
 - Comparing 50,000 kinds after a change still walks over all of them, once for all windows. A list of changed kinds from
-  `NetworkView` itself would remove that; the `storage` package was not touched here.
-- `NetworkView.recordMutation` reads foreign chests again after every single extract. One-by-one crafting with
-  ingredients from ordinary chests pays for that with each kind.
+  `NetworkView` itself would remove that.
+- Ordinary one-connector chests update touched slots in place, but keyed/shared storages, refused key access and
+  foreign setters that behave unexpectedly still fall back to the budgeted refresh pass. The slow one-by-one path
+  also still asks `InventoryBulkStorage` to verify its per-storage total after a slot extraction, which scans that
+  chest's slots (measured in the slow rows above).
 - Classes of other mods that extend a Forge recipe without a matching rule of their own are taken as what they extend.
