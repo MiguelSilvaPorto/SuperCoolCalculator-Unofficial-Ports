@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.vault;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -12,9 +13,10 @@ import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.zip.Deflater;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -48,6 +50,10 @@ final class VaultContentFiles {
     static final int CHUNK_LIMIT = 256 * 1024;
     /** When no file can be written the contents go into the chunk after all, up to this size together. */
     static final int CHUNK_EMERGENCY_LIMIT = 640 * 1024;
+    /** The largest a chunk may become when it has to carry the contents because no file could be written. */
+    static final int CHUNK_FALLBACK_LIMIT = 960 * 1024;
+    /** Small vaults compress in well under a millisecond; preparing them ahead only costs threads and files. */
+    static final int PREPARE_MIN_KINDS = 64;
     private static final int TRIES = 3;
 
     private VaultContentFiles() {}
@@ -184,17 +190,46 @@ final class VaultContentFiles {
         return new File(directory, id + "." + version + ".tmp");
     }
 
+    /** Packs the compressed body of a version off the server thread. */
+    static byte[] pack(VaultStoreSnapshot contents) {
+        try {
+            NBTTagCompound root = new NBTTagCompound();
+            root.setTag("store", contents.toTag());
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            GZIPOutputStream packed = new FastGzip(bytes);
+            DataOutputStream body = new DataOutputStream(new BufferedOutputStream(packed, 1 << 16));
+            CompressedStreamTools.write(root, body);
+            body.flush();
+            packed.finish();
+            return bytes.toByteArray();
+        } catch (IOException e) {
+            return null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /**
      * Writes one version, trying a few times: on Windows a virus scanner or a backup may hold the file for a moment.
      */
     static boolean write(File directory, String id, long version, String owner, VaultStoreSnapshot contents) {
+        return writeAttempts(directory, id, version, owner, contents, null);
+    }
+
+    /** Writes a version whose compressed body was prepared off the server thread. */
+    static boolean writePrepared(File directory, String id, long version, String owner, byte[] produced) {
+        return writeAttempts(directory, id, version, owner, null, produced);
+    }
+
+    private static boolean writeAttempts(File directory, String id, long version, String owner,
+        VaultStoreSnapshot contents, byte[] produced) {
         IOException last = null;
         for (int attempt = 0; attempt < TRIES; attempt++) {
             if (attempt > 0) {
                 pause(attempt);
             }
             try {
-                writeOnce(directory, id, version, owner, contents);
+                writeOnce(directory, id, version, owner, contents, produced);
                 return true;
             } catch (IOException e) {
                 last = e;
@@ -213,8 +248,8 @@ final class VaultContentFiles {
         }
     }
 
-    private static void writeOnce(File directory, String id, long version, String owner, VaultStoreSnapshot contents)
-        throws IOException {
+    private static void writeOnce(File directory, String id, long version, String owner, VaultStoreSnapshot contents,
+        byte[] produced) throws IOException {
         if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
             throw new IOException("no folder " + directory);
         }
@@ -223,8 +258,6 @@ final class VaultContentFiles {
             throw new IOException("exists already: " + target);
         }
         File temp = temp(directory, id, version);
-        NBTTagCompound root = new NBTTagCompound();
-        root.setTag("store", contents.toTag());
         try (FileOutputStream file = new FileOutputStream(temp)) {
             DataOutputStream out = new DataOutputStream(new BufferedOutputStream(file, 1 << 16));
             out.writeInt(MAGIC);
@@ -232,11 +265,17 @@ final class VaultContentFiles {
             out.writeUTF(owner);
             out.writeUTF(id);
             out.writeLong(version);
-            GZIPOutputStream packed = new FastGzip(out);
-            DataOutputStream body = new DataOutputStream(new BufferedOutputStream(packed, 1 << 16));
-            CompressedStreamTools.write(root, body);
-            body.flush();
-            packed.finish();
+            if (produced != null) {
+                out.write(produced);
+            } else {
+                NBTTagCompound root = new NBTTagCompound();
+                root.setTag("store", contents.toTag());
+                GZIPOutputStream packed = new FastGzip(out);
+                DataOutputStream body = new DataOutputStream(new BufferedOutputStream(packed, 1 << 16));
+                CompressedStreamTools.write(root, body);
+                body.flush();
+                packed.finish();
+            }
             out.flush();
             file.getFD()
                 .sync();
@@ -260,56 +299,70 @@ final class VaultContentFiles {
         }
     }
 
-    /** The item that carried this version was placed; the clean-up may look at the file a long time after. */
-    static void used(File directory, String id, long version) {
-        File mark = keepFile(directory, id, version);
-        try {
-            Files.write(mark.toPath(), new byte[] { 1 });
-        } catch (IOException e) {
-            // Then the file simply stays.
-        }
-    }
-
     /**
-     * Reads exactly the version asked for. Only when that file is gone or broken the nearest older one is taken, then
-     * the nearest newer one, and {@link Loaded#recovered} says so: this may never happen silently.
+     * Reads exactly the version asked for from either format. Only when that file is gone or broken the nearest older
+     * one is taken from either format, then the nearest newer one, and {@link Loaded#recovered} says so: this may
+     * never happen silently.
      */
     static Loaded load(File directory, String id, long version) {
         if (directory == null || id == null || id.isEmpty()) {
             return new Loaded(null, false, false, -1L, null);
         }
         try {
-            Loaded exact = version < 0L ? null : read(find(directory, id, version), version, false);
-            if (exact != null) {
-                return exact;
+            if (version >= 0L) {
+                Loaded exact = read(find(directory, id, version), version, false);
+                if (exact != null) {
+                    return exact;
+                }
             }
-            List<Long> others = new ArrayList<Long>();
-            collect(directory, id, others);
-            collect(new File(directory, OLD), id, others);
-            Collections.sort(others);
-            for (int i = others.size() - 1; i >= 0; i--) {
-                if (version < 0L || others.get(i) < version) {
-                    Loaded older = read(find(directory, id, others.get(i)), others.get(i), true);
-                    if (older != null) {
-                        return older;
+            Map<Long, Loaded> old = oldFormatFiles(directory, id);
+            if (version >= 0L) {
+                Loaded exactOld = old.get(Long.valueOf(version));
+                if (exactOld != null) {
+                    return new Loaded(exactOld.store, false, false, exactOld.version, null);
+                }
+            }
+            Set<Long> fresh = new TreeSet<Long>();
+            collect(directory, id, fresh);
+            collect(new File(directory, OLD), id, fresh);
+            TreeSet<Long> all = new TreeSet<Long>(fresh);
+            all.addAll(old.keySet());
+            for (Long other : all.descendingSet()) {
+                if (version < 0L || other.longValue() < version) {
+                    Loaded found = readCandidate(directory, id, old, fresh, other.longValue());
+                    if (found != null) {
+                        return found;
                     }
                 }
             }
-            for (Long other : others) {
-                if (version >= 0L && other > version) {
-                    Loaded newer = read(find(directory, id, other), other, true);
-                    if (newer != null) {
-                        return newer;
+            for (Long other : all) {
+                if (version >= 0L && other.longValue() > version) {
+                    Loaded found = readCandidate(directory, id, old, fresh, other.longValue());
+                    if (found != null) {
+                        return found;
                     }
                 }
             }
-            return first(directory, id, version);
+            return new Loaded(null, false, false, -1L, null);
         } catch (BusyException e) {
             return new Loaded(null, false, true, -1L, null);
         }
     }
 
-    private static void collect(File directory, String id, List<Long> found) {
+    private static Loaded readCandidate(File directory, String id, Map<Long, Loaded> old, Set<Long> fresh, long version)
+        throws BusyException {
+        Long key = Long.valueOf(version);
+        if (fresh.contains(key)) {
+            Loaded newer = read(find(directory, id, version), version, true);
+            if (newer != null) {
+                return newer;
+            }
+        }
+        Loaded older = old.get(key);
+        return older == null ? null : new Loaded(older.store, true, false, older.version, null);
+    }
+
+    private static void collect(File directory, String id, Set<Long> found) {
         String[] names = directory.list();
         if (names == null) {
             return;
@@ -317,7 +370,7 @@ final class VaultContentFiles {
         for (String name : names) {
             long version = versionOf(name, id);
             if (version >= 0L) {
-                found.add(version);
+                found.add(Long.valueOf(version));
             }
         }
     }
@@ -418,9 +471,8 @@ final class VaultContentFiles {
     }
 
     /** Files of the first format, {@code <id>.dat} with the version before it as {@code .bak}. */
-    private static Loaded first(File directory, String id, long version) throws BusyException {
-        Loaded older = null;
-        Loaded newer = null;
+    private static Map<Long, Loaded> oldFormatFiles(File directory, String id) throws BusyException {
+        Map<Long, Loaded> found = new TreeMap<Long, Loaded>();
         for (String ending : new String[] { ".dat", ".dat.bak" }) {
             File file = oldFormatFile(directory, id, ending);
             if (!file.isFile()) {
@@ -428,19 +480,15 @@ final class VaultContentFiles {
             }
             try (DataInputStream in = open(file)) {
                 NBTTagCompound root = CompressedStreamTools.readCompressed(in);
-                long found = root.getLong("version");
-                if (root.getInteger("format") != 1 || !root.hasKey("store", 10)) {
+                if (root == null || root.getInteger("format") != 1
+                    || !root.hasKey("store", 10)
+                    || !root.hasKey("version")) {
                     continue;
                 }
-                if (version < 0L || found == version) {
-                    return new Loaded(root.getCompoundTag("store"), false, false, found, null);
-                }
-                if (found < version) {
-                    if (older == null || found > older.version) {
-                        older = new Loaded(root.getCompoundTag("store"), true, false, found, null);
-                    }
-                } else if (newer == null || found < newer.version) {
-                    newer = new Loaded(root.getCompoundTag("store"), true, false, found, null);
+                long version = root.getLong("version");
+                Long key = Long.valueOf(version);
+                if (!found.containsKey(key)) {
+                    found.put(key, new Loaded(root.getCompoundTag("store"), false, false, version, null));
                 }
             } catch (BusyException e) {
                 throw e;
@@ -450,9 +498,6 @@ final class VaultContentFiles {
                 continue;
             }
         }
-        if (older != null) {
-            return older;
-        }
-        return newer == null ? new Loaded(null, false, false, -1L, null) : newer;
+        return found;
     }
 }

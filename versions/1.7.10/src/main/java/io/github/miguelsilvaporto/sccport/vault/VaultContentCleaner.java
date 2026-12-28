@@ -73,7 +73,7 @@ final class VaultContentCleaner {
         if (parts.length == 3) {
             if ("dat".equals(parts[2])) {
                 long version = parseVersion(parts[1]);
-                return version >= 0L && cleanVersioned(directory, name, file, parts[0], version, now);
+                return version >= 0L && cleanVersioned(directory, name, file, parts[0], version);
             }
             if ("tmp".equals(parts[2])) {
                 if ("dat".equals(parts[1])) {
@@ -86,12 +86,12 @@ final class VaultContentCleaner {
                 return move(directory, name);
             }
             if ("bak".equals(parts[2]) && "dat".equals(parts[1])) {
-                return cleanOldFormat(directory, name, file, parts[0], now);
+                return cleanOldFormat(directory, name, file, parts[0]);
             }
             return false;
         }
         if (parts.length == 2 && "dat".equals(parts[1])) {
-            return cleanOldFormat(directory, name, file, parts[0], now);
+            return cleanOldFormat(directory, name, file, parts[0]);
         }
         return false;
     }
@@ -105,7 +105,7 @@ final class VaultContentCleaner {
         }
     }
 
-    private static boolean cleanVersioned(File directory, String name, File file, String id, long version, long now) {
+    private static boolean cleanVersioned(File directory, String name, File file, String id, long version) {
         if (VaultContentWriter.contents(directory, id, version) != null) {
             return false;
         }
@@ -113,7 +113,7 @@ final class VaultContentCleaner {
             return false;
         }
         File mark = VaultContentFiles.keepFile(directory, id, version);
-        if (mark.exists() && (mark.length() == 0L || !oldEnough(mark, now))) {
+        if (mark.exists()) {
             return false;
         }
         VaultContentFiles.Header header = VaultContentFiles.header(file);
@@ -136,7 +136,7 @@ final class VaultContentCleaner {
      * The first format had no owner place; its version is inside the file. It goes only when no loaded vault, no
      * item mark, and no saved chunk or file of the world can name its id; when any of that cannot be read it stays.
      */
-    private static boolean cleanOldFormat(File directory, String name, File file, String id, long now) {
+    private static boolean cleanOldFormat(File directory, String name, File file, String id) {
         if (VaultContentClaims.known(directory, id)) {
             return false;
         }
@@ -154,7 +154,7 @@ final class VaultContentCleaner {
             return false;
         }
         File mark = VaultContentFiles.keepFile(directory, id, version);
-        if (mark.exists() && (mark.length() == 0L || !oldEnough(mark, now))) {
+        if (mark.exists()) {
             return false;
         }
         Boolean referenced = VaultSavedChunks.referencedBySavedData(directory, id);
@@ -214,6 +214,71 @@ final class VaultContentCleaner {
             SccPort.LOG.warn("Could not move the unused vault file {}: {}", name, e.toString());
             return false;
         }
+    }
+
+    /** A vault file that was ever named by a dropped or copied item; the clean-up never moves it. */
+    static final class Kept {
+
+        final String name;
+        final long ageDays;
+        final long sizeKb;
+
+        Kept(String name, long ageDays, long sizeKb) {
+            this.name = name;
+            this.ageDays = ageDays;
+            this.sizeKb = sizeKb;
+        }
+    }
+
+    /** Files that stay because a dropped or copied item may still name them, in name order. */
+    static List<Kept> kept(File directory) {
+        List<Kept> result = new ArrayList<Kept>();
+        if (directory == null) {
+            return result;
+        }
+        String[] names = directory.list();
+        if (names == null) {
+            return result;
+        }
+        long now = System.currentTimeMillis();
+        for (String name : names) {
+            if (!name.endsWith(".keep")) {
+                continue;
+            }
+            String core = name.substring(0, name.length() - 5);
+            int dot = core.lastIndexOf('.');
+            if (dot <= 0) {
+                continue;
+            }
+            long version = parseVersion(core.substring(dot + 1));
+            if (version < 0L) {
+                continue;
+            }
+            String id = core.substring(0, dot);
+            File file = VaultContentFiles.file(directory, id, version);
+            if (!file.isFile()) {
+                file = oldFormatFile(directory, id, version);
+            }
+            if (file == null || !file.isFile()) {
+                continue;
+            }
+            long changed = file.lastModified();
+            long ageDays = changed > 0L ? Math.max(0L, now - changed) / (24L * 3600L * 1000L) : 0L;
+            long sizeKb = (file.length() + 1023L) / 1024L;
+            result.add(new Kept(file.getName(), ageDays, sizeKb));
+        }
+        result.sort((first, second) -> first.name.compareTo(second.name));
+        return result;
+    }
+
+    private static File oldFormatFile(File directory, String id, long version) {
+        for (String ending : new String[] { ".dat", ".dat.bak" }) {
+            File file = new File(directory, id + ending);
+            if (file.isFile() && oldVersion(file) == version) {
+                return file;
+            }
+        }
+        return null;
     }
 
     /** Files in use, their size in KB, files put away and their size in KB. */

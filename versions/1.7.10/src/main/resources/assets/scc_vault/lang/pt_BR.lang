@@ -42,3 +42,5 @@ scc.vault.damaged=O arquivo deste cofre está danificado. O cofre recusa trabalh
 scc.vault.notwritten=[SCC] Não foi possível gravar o conteúdo de um cofre grande na pasta scc_vault do mundo. O disco está cheio ou a pasta está bloqueada? O conteúdo fica guardado no chunk ou na memória e será gravado assim que possível; não pare o servidor antes disso.
 scc.vault.recovered=[SCC] O arquivo do cofre em %s, %s, %s estava ausente ou danificado. Foi carregada uma versão mais antiga ou mais nova, então o conteúdo pode ser diferente. O log mostra qual versão.
 scc.vault.status=Arquivos de cofres: %s (%s KB), %s aguardando gravação, %s gravações com falha desde o início. Guardados em scc_vault/old: %s (%s KB).
+scc.vault.kept.header=Arquivos nomeados por itens de cofre derrubados ou copiados (nunca limpos): %s
+scc.vault.kept.file=%s: %s dias de idade, %s KB

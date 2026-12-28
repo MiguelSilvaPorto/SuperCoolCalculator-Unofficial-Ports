@@ -2,9 +2,12 @@ package io.github.miguelsilvaporto.sccport.vault;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
@@ -188,6 +191,48 @@ final class VaultContentWriter {
                 }
             }
         }
+        // A failed or parked job has no worker left: the saving thread takes every remaining job over itself.
+        Set<Job> tried = Collections.newSetFromMap(new IdentityHashMap<Job, Boolean>());
+        while (true) {
+            Job next = null;
+            synchronized (JOBS) {
+                if (JOBS.isEmpty()) {
+                    waiting = false;
+                    return;
+                }
+                for (Job job : JOBS.values()) {
+                    if (!tried.contains(job)) {
+                        next = job;
+                        break;
+                    }
+                }
+                if (next == null) {
+                    waiting = true;
+                    nextTry = System.currentTimeMillis() + pause;
+                    JOBS.notifyAll();
+                    return;
+                }
+            }
+            boolean done = false;
+            try {
+                done = VaultContentFiles.write(next.directory, next.id, next.version, next.owner, next.contents);
+            } catch (Throwable error) {
+                failed(next.id, error);
+            }
+            tried.add(next);
+            synchronized (JOBS) {
+                if (done) {
+                    JOBS.remove(name(next.directory, next.id, next.version), next);
+                    waiting = !JOBS.isEmpty();
+                    pause = AGAIN_MILLIS;
+                } else {
+                    next.failed = true;
+                    pause = Math.min(AGAIN_MOST_MILLIS, pause * 2L);
+                    nextTry = System.currentTimeMillis() + pause;
+                }
+                JOBS.notifyAll();
+            }
+        }
     }
 
     /** Called on the server tick. */
@@ -232,6 +277,7 @@ final class VaultContentWriter {
             JOBS.clear();
             waiting = false;
         }
+        VaultContentPreparer.forget();
         for (Job job : lost) {
             SccPort.LOG.error(
                 "The contents of vault {} ({} items at {}) could not be written before the server stopped",
@@ -248,6 +294,7 @@ final class VaultContentWriter {
             waiting = false;
         }
         await0();
+        VaultContentPreparer.forget();
     }
 
     private static void await0() {

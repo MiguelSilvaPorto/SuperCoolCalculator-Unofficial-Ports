@@ -49,6 +49,8 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
     protected long nextLook;
     /** What this vault holds inside its chunk, see {@link VaultContentClaims#chunkBytes}. */
     protected long countedContents = Long.MIN_VALUE;
+    private final Object preparationLock = new Object();
+    private VaultContentPreparer.Prepared preparation;
 
     protected TileEntityVaultStorage() {}
 
@@ -165,7 +167,8 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
         }
         leaveMovedId(directory);
         long version = storeContentVersion();
-        if (contentId != null && savedContents == version) {
+        if (contentId != null && savedContents == version
+            && (directory == null || VaultContentFiles.exists(directory, contentId, savedVersion))) {
             countInChunk(0);
             writeReference(tag, directory);
             return;
@@ -190,14 +193,33 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
             return;
         }
         int size = VaultContentFiles.compressedSize(storeTag);
-        if (countInChunk(size) <= VaultContentFiles.CHUNK_EMERGENCY_LIMIT) {
+        long together = countInChunk(size);
+        if (together <= VaultContentFiles.CHUNK_FALLBACK_LIMIT) {
             tag.setTag("store", storeTag);
+            SccPort.LOG.warn(
+                "The vault file at {} could not be written; its contents stay in the chunk ({} bytes)",
+                place(),
+                size);
+            deferWrite(directory);
             return;
         }
-        // Too much for the chunk, which would then not be saved at all: the contents wait in memory for their file.
-        countInChunk(0);
-        submit(directory, true);
-        writeReference(tag, directory);
+        if (contentId != null && savedVersion >= 0L && VaultContentFiles.exists(directory, contentId, savedVersion)) {
+            countInChunk(0);
+            writeReference(tag, directory);
+            SccPort.LOG.warn(
+                "The vault file at {} could not be written; the last good version {} stays named instead",
+                place(),
+                savedVersion);
+            deferWrite(directory);
+            return;
+        }
+        tag.setTag("store", storeTag);
+        SccPort.LOG.error(
+            "The vault file at {} could not be written and the contents are too large for the chunk ({} bytes); "
+                + "nothing is deleted and the write is tried again",
+            place(),
+            size);
+        deferWrite(directory);
     }
 
     /** Reads the store part of the chunk tag; a file reference is loaded through the versioned files. */
@@ -258,6 +280,7 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
         contentPlace = null;
         savedVersion = -1L;
         savedContents = Long.MIN_VALUE;
+        clearPreparation();
     }
 
     private static long versionIn(NBTTagCompound reference) {
@@ -296,6 +319,9 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
     /** Writes the contents as they are now into a new version; false when that is not possible. */
     private boolean writeFile(File directory) {
         long version = storeContentVersion();
+        if (usePrepared(version, directory)) {
+            return true;
+        }
         VaultStoreSnapshot contents = snapshot();
         String id = contentId == null ? UUID.randomUUID()
             .toString() : contentId;
@@ -311,19 +337,117 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
         return true;
     }
 
-    /** Gives the contents as they are now a new version that is written by the other thread. */
-    private void submit(File directory, boolean failed) {
+    /** Uses the version already written on a background thread, waiting only when it is still running. */
+    private boolean usePrepared(long version, File directory) {
+        String place = place();
+        VaultContentPreparer.Prepared prep;
+        boolean discard = false;
+        synchronized (preparationLock) {
+            prep = preparation;
+            if (prep == null) {
+                return false;
+            }
+            if (!VaultContentPreparer.isCurrent(prep.generation) || prep.storeVersion != version
+                || contentId == null
+                || !prep.id.equals(contentId)
+                || !prep.place.equals(place)) {
+                preparation = null;
+                discard = true;
+            }
+        }
+        if (discard) {
+            VaultContentPreparer.cancel(prep);
+            return false;
+        }
+        if (!VaultContentPreparer.finish(prep)) {
+            synchronized (preparationLock) {
+                if (preparation == prep) {
+                    preparation = null;
+                }
+            }
+            return false;
+        }
+        synchronized (preparationLock) {
+            if (preparation != prep) {
+                return false;
+            }
+            if (!VaultContentFiles.exists(directory, prep.id, prep.fileVersion)) {
+                preparation = null;
+                return false;
+            }
+            preparation = null;
+        }
+        contentId = prep.id;
+        contentPlace = prep.place;
+        savedVersion = prep.fileVersion;
+        savedContents = version;
+        return true;
+    }
+
+    /** Starts preparing the first change after a save on a background thread while the vault stands. */
+    private void prepareInBackground() {
+        if (worldObj == null || worldObj.isRemote || waiting != null || damagedReference || storeIsDamaged()) {
+            return;
+        }
+        if (contentId == null || storeKinds() < VaultContentFiles.PREPARE_MIN_KINDS) {
+            return;
+        }
+        long version = storeContentVersion();
+        if (savedContents != Long.MIN_VALUE && version != savedContents + 1L) {
+            return;
+        }
+        File directory = VaultContentFiles.directory(worldObj);
+        if (directory == null) {
+            return;
+        }
+        String id = contentId;
+        String place = place();
+        VaultStoreSnapshot contents = snapshot();
+        long fileVersion = VaultContentClaims.next(directory, id, place, this);
+        final VaultContentPreparer.Prepared prep = new VaultContentPreparer.Prepared(
+            directory,
+            id,
+            fileVersion,
+            place,
+            version,
+            contents);
+        VaultContentPreparer.Prepared old;
+        synchronized (preparationLock) {
+            if (!id.equals(contentId) || storeContentVersion() != version) {
+                return;
+            }
+            old = preparation;
+            preparation = prep;
+        }
+        if (old != null && old != prep) {
+            VaultContentPreparer.cancel(old);
+        }
+        VaultContentPreparer.schedule(prep);
+    }
+
+    private void clearPreparation() {
+        VaultContentPreparer.Prepared old;
+        synchronized (preparationLock) {
+            old = preparation;
+            preparation = null;
+        }
+        if (old != null) {
+            VaultContentPreparer.cancel(old);
+        }
+    }
+
+    /**
+     * Queues another try for a failed write without changing which version the vault names. Until that file is on
+     * disk the chunk carries the contents or keeps the last good version; only a version that exists may be named.
+     */
+    private void deferWrite(File directory) {
         long version = storeContentVersion();
         VaultStoreSnapshot contents = snapshot();
-        if (contentId == null) {
-            contentId = UUID.randomUUID()
-                .toString();
-        }
+        String id = contentId == null ? UUID.randomUUID()
+            .toString() : contentId;
         String place = place();
-        savedVersion = VaultContentClaims.next(directory, contentId, place, this);
-        contentPlace = place;
-        savedContents = version;
-        VaultContentWriter.submit(directory, contentId, savedVersion, place, contents, failed);
+        long fileVersion = VaultContentClaims.next(directory, id, place, this);
+        VaultContentWriter.submit(directory, id, fileVersion, place, contents, true);
     }
 
     private void forgetFile() {
@@ -334,6 +458,7 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
         waiting = null;
         damagedReference = false;
         nextLook = 0L;
+        clearPreparation();
     }
 
     /**
@@ -390,9 +515,10 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
             return;
         }
         // Until the chunk of this vault is saved with an id of its own, the disk still refers to the other one.
-        VaultContentFiles.keep(directory, id, loaded.version);
-        if (item) {
-            VaultContentFiles.used(directory, id, loaded.version);
+        // A file of the first format has no owner and only the saved chunk can protect it; it must not get a mark
+        // that would keep it in the live folder after the chunk has moved to the new format.
+        if (item || loaded.owner != null) {
+            VaultContentFiles.keep(directory, id, loaded.version);
         }
         worldObj.markTileEntityChunkModified(xCoord, yCoord, zCoord, this);
     }
@@ -516,6 +642,7 @@ public abstract class TileEntityVaultStorage extends TileEntity implements Block
         recomputeFill();
         markDirty();
         updateFillMetadata();
+        prepareInBackground();
     }
 
     /** Called after a dropped item's store was loaded into a freshly placed block. */

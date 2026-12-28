@@ -17,6 +17,16 @@ public interface BulkStorage {
     /** Exact amount shown for a slot. */
     long getCount(int slot);
 
+    /** Exact amount in a slot even when a read wrapper hides it from the network right now. */
+    default long getRawCount(int slot) {
+        return getCount(slot);
+    }
+
+    /** The item in a slot even when a read wrapper hides it from the network right now. */
+    default ItemStack getRawPrototype(int slot) {
+        return getPrototype(slot);
+    }
+
     /** Whether the slot already has an item type (even when it is temporarily empty). */
     default boolean isOccupied(int slot) {
         return getPrototype(slot) != null;

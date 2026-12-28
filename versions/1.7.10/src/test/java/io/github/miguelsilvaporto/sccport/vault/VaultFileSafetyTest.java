@@ -359,6 +359,22 @@ class VaultFileSafetyTest {
     }
 
     @Test
+    void awaitWritesAParkedFailedJobWhenTheFolderIsBack() {
+        VaultItemStore store = new VaultItemStore(-1L, null);
+        store.insertKey(key(1), 5L, false);
+        VaultContentWriter.submit(game.folder(), "parked", 4L, "0,0,0,0,", store.snapshot(), true);
+        assertFalse(
+            VaultContentFiles.file(game.folder(), "parked", 4L)
+                .isFile());
+        VaultContentWriter.await();
+        assertTrue(
+            VaultContentFiles.file(game.folder(), "parked", 4L)
+                .isFile(),
+            "await returned while a failed job was still not on disk");
+        assertEquals(0, VaultContentWriter.size());
+    }
+
+    @Test
     void savingWaitsForASlowDiskHoweverLongItTakes() {
         VaultItemStore store = new VaultItemStore(-1L, null);
         store.insertKey(key(1), 5L, false);

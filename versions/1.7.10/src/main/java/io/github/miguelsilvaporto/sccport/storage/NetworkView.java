@@ -235,7 +235,7 @@ public final class NetworkView implements ItemStore {
             }
         }
         if (!own) {
-            return storages();
+            return storeOrderNow();
         }
         List<ConnectorRef> order = new ArrayList<ConnectorRef>(storages.size());
         for (ConnectorRef connector : storages) {
@@ -249,6 +249,46 @@ public final class NetworkView implements ItemStore {
                     .extractPriority(),
                 a.state()
                     .extractPriority()));
+        return order;
+    }
+
+    /**
+     * Connectors in the store order of their current priority. The scan sorted them once, but a
+     * connector's priority may change between planning and taking or inserting without a new scan.
+     */
+    private List<ConnectorRef> storeOrderNow() {
+        boolean ordered = true;
+        boolean anyDead = false;
+        int previous = Integer.MAX_VALUE;
+        for (int i = 0; i < storages.size(); i++) {
+            ConnectorRef connector = storages.get(i);
+            if (!connector.alive()) {
+                anyDead = true;
+                continue;
+            }
+            int priority = connector.state()
+                .priority();
+            if (priority > previous) {
+                ordered = false;
+                break;
+            }
+            previous = priority;
+        }
+        if (ordered && !anyDead) {
+            return storages;
+        }
+        List<ConnectorRef> order = new ArrayList<ConnectorRef>(storages.size());
+        for (ConnectorRef connector : storages) {
+            if (connector.alive()) {
+                order.add(connector);
+            }
+        }
+        order.sort(
+            (a, b) -> Integer.compare(
+                b.state()
+                    .priority(),
+                a.state()
+                    .priority()));
         return order;
     }
 
@@ -328,49 +368,47 @@ public final class NetworkView implements ItemStore {
     }
 
     private List<ConnectorRef> insertOrder(ItemStack stack) {
+        List<ConnectorRef> base = storeOrderNow();
         if (stack == null) {
-            return storages();
+            return base;
         }
         boolean anyPreferred = false;
-        boolean[] preferred = null;
-        for (int i = 0; i < storages.size(); i++) {
-            ConnectorRef connector = storages.get(i);
+        boolean[] preferred = new boolean[base.size()];
+        for (int i = 0; i < base.size(); i++) {
+            ConnectorRef connector = base.get(i);
             if (connector.alive() && connector.state()
                 .filter()
                 .mayPrefer() && connector.prefers(stack)) {
-                if (!anyPreferred) {
-                    anyPreferred = true;
-                    preferred = new boolean[storages.size()];
-                }
+                anyPreferred = true;
                 preferred[i] = true;
             }
         }
         if (!anyPreferred) {
-            return storages();
+            return base;
         }
-        List<ConnectorRef> order = new ArrayList<ConnectorRef>(storages.size());
+        List<ConnectorRef> order = new ArrayList<ConnectorRef>(base.size());
         int i = 0;
-        while (i < storages.size()) {
-            int priority = storages.get(i)
+        while (i < base.size()) {
+            int priority = base.get(i)
                 .state()
                 .priority();
             int end = i + 1;
-            while (end < storages.size() && storages.get(end)
+            while (end < base.size() && base.get(end)
                 .state()
                 .priority() == priority) {
                 end++;
             }
             for (int j = i; j < end; j++) {
-                if (preferred[j] && storages.get(j)
+                if (preferred[j] && base.get(j)
                     .alive()) {
-                    order.add(storages.get(j));
+                    order.add(base.get(j));
                 }
             }
             for (int j = i; j < end; j++) {
-                if ((!preferred[j] || !storages.get(j)
-                    .alive()) && storages.get(j)
+                if ((!preferred[j] || !base.get(j)
+                    .alive()) && base.get(j)
                         .alive()) {
-                    order.add(storages.get(j));
+                    order.add(base.get(j));
                 }
             }
             i = end;
@@ -539,6 +577,7 @@ public final class NetworkView implements ItemStore {
                 }
                 source.reconcileWith(bulk);
             }
+            source.syncVisibility();
             int[] slots = source.slotsFor(key);
             if (slots == null || slots.length == 0) {
                 continue;
@@ -598,8 +637,8 @@ public final class NetworkView implements ItemStore {
                 ok = false;
                 break;
             }
-            SlotState now = source.readSlot(bulk, slot);
-            if (!source.sameState(expected, now)) {
+            SlotRead now = source.readSlot(bulk, slot);
+            if (!source.sameState(expected, now == null ? null : now.state)) {
                 ok = false;
                 break;
             }
@@ -608,7 +647,7 @@ public final class NetworkView implements ItemStore {
             for (int i = 0; i < changes.size(); i++) {
                 StorageLogic.SlotChange change = changes.get(i);
                 int slot = change.slot;
-                SlotState now = source.readSlot(bulk, slot);
+                SlotRead now = source.readSlot(bulk, slot);
                 source.updateSlot(slot, now);
             }
             return;
@@ -638,7 +677,8 @@ public final class NetworkView implements ItemStore {
                 continue;
             }
             long left = old.count - change.amount;
-            SlotState now = source.readSlot(bulk, change.slot);
+            SlotRead read = source.readSlot(bulk, change.slot);
+            SlotState now = read == null ? null : read.state;
             boolean same = left == 0L ? now == null : now != null && now.key.equals(key) && now.count == left;
             if (!same) {
                 mismatch = true;
@@ -656,7 +696,7 @@ public final class NetworkView implements ItemStore {
         }
         for (int i = 0; i < result.changes.size(); i++) {
             StorageLogic.SlotChange change = result.changes.get(i);
-            SlotState now = source.readSlot(bulk, change.slot);
+            SlotRead now = source.readSlot(bulk, change.slot);
             source.updateSlot(change.slot, now);
         }
     }
@@ -686,6 +726,17 @@ public final class NetworkView implements ItemStore {
         SlotState(ItemKey key, long count) {
             this.key = key;
             this.count = count;
+        }
+    }
+
+    private static final class SlotRead {
+
+        final SlotState state;
+        final boolean offered;
+
+        SlotRead(SlotState state, boolean offered) {
+            this.state = state;
+            this.offered = offered;
         }
     }
 
@@ -1116,9 +1167,13 @@ public final class NetworkView implements ItemStore {
         BulkStorage bulk;
         boolean keyed;
         long signature;
+        long visibilitySignature;
         long storageVersion;
         final Map<ItemKey, Long> entries = new LinkedHashMap<ItemKey, Long>();
         SlotState[] slotStates;
+        /** Raw read state is kept apart from whether the connectors currently offer it. */
+        boolean[] slotOffered;
+        boolean[] slotShown;
         private Map<ItemKey, int[]> slotsByKey;
         private boolean slotsIndexDirty = true;
         /** It says it has keys but could not walk them; read by slots from then on. */
@@ -1141,6 +1196,7 @@ public final class NetworkView implements ItemStore {
                 initForeignSlots();
             }
             this.signature = computeSignature();
+            this.visibilitySignature = this.signature;
         }
 
         long computeSignature() {
@@ -1174,15 +1230,21 @@ public final class NetworkView implements ItemStore {
 
         void initForeignSlots() {
             slotStates = null;
+            slotOffered = null;
+            slotShown = null;
             slotCount = 0;
             cursor = 0;
             markSlotsChanged();
             if (bulk == null) {
                 slotStates = new SlotState[0];
+                slotOffered = new boolean[0];
+                slotShown = new boolean[0];
                 return;
             }
             slotCount = countSlots(bulk);
             slotStates = new SlotState[slotCount];
+            slotOffered = new boolean[slotCount];
+            slotShown = new boolean[slotCount];
         }
 
         private void markSlotsChanged() {
@@ -1206,7 +1268,7 @@ public final class NetworkView implements ItemStore {
             if (slotStates != null) {
                 for (int slot = 0; slot < slotStates.length; slot++) {
                     SlotState state = slotStates[slot];
-                    if (state == null || state.count <= 0L) {
+                    if (state == null || state.count <= 0L || slotOffered == null || !slotOffered[slot]) {
                         continue;
                     }
                     List<Integer> list = byKey.get(state.key);
@@ -1232,16 +1294,27 @@ public final class NetworkView implements ItemStore {
         }
 
         /** Corrects one remembered slot after an operation of our own. */
-        void updateSlot(int slot, SlotState state) {
+        void updateSlot(int slot, SlotRead read) {
             if (slotStates == null || slot < 0 || slot >= slotStates.length) {
                 return;
             }
             SlotState old = slotStates[slot];
-            if (sameState(old, state)) {
+            boolean oldOffered = slotOffered != null && slot < slotOffered.length && slotOffered[slot];
+            boolean oldShown = slotShown != null && slot < slotShown.length && slotShown[slot];
+            SlotState state = read == null ? null : read.state;
+            boolean offered = read != null && read.offered;
+            boolean shown = state != null && visible(state.key);
+            if (sameState(old, state) && oldOffered == offered && oldShown == shown) {
                 return;
             }
+            SlotState before = oldOffered ? old : null;
+            SlotState after = offered ? state : null;
             slotStates[slot] = state;
-            applySlotChange(old, state);
+            slotOffered[slot] = offered;
+            slotShown[slot] = shown;
+            if (!sameState(before, after)) {
+                applySlotChange(before, after);
+            }
         }
 
         /** Reads one chest again after something did not match what the stock remembered. */
@@ -1250,6 +1323,8 @@ public final class NetworkView implements ItemStore {
                 clearAll();
                 slotCount = 0;
                 slotStates = new SlotState[0];
+                slotOffered = new boolean[0];
+                slotShown = new boolean[0];
                 bulk = null;
                 targetIdentity = null;
                 markSlotsChanged();
@@ -1257,21 +1332,30 @@ public final class NetworkView implements ItemStore {
             }
             int count = countSlots(live);
             SlotState[] freshStates = new SlotState[count];
+            boolean[] freshOffered = new boolean[count];
+            boolean[] freshShown = new boolean[count];
             Map<ItemKey, Long> fresh = new LinkedHashMap<ItemKey, Long>();
             for (int slot = 0; slot < count; slot++) {
-                SlotState state = readSlot(live, slot, count);
+                SlotRead read = readSlot(live, slot, count);
+                SlotState state = read == null ? null : read.state;
+                boolean offered = read != null && read.offered;
                 freshStates[slot] = state;
-                if (state != null) {
+                freshOffered[slot] = offered;
+                freshShown[slot] = state != null && visible(state.key);
+                if (offered) {
                     Long old = fresh.get(state.key);
                     fresh.put(state.key, Long.valueOf((old == null ? 0L : old.longValue()) + state.count));
                 }
             }
             slotStates = freshStates;
+            slotOffered = freshOffered;
+            slotShown = freshShown;
             slotCount = count;
             cursor = 0;
             bulk = live;
             targetIdentity = identity(live);
             signature = computeSignature();
+            visibilitySignature = signature;
             markSlotsChanged();
             replaceEntries(this, fresh);
         }
@@ -1298,6 +1382,8 @@ public final class NetworkView implements ItemStore {
                 for (int slot = 0; slot < slotStates.length; slot++) {
                     slotStates[slot] = null;
                 }
+                java.util.Arrays.fill(slotOffered, false);
+                java.util.Arrays.fill(slotShown, false);
             }
             markSlotsChanged();
         }
@@ -1306,42 +1392,78 @@ public final class NetworkView implements ItemStore {
             markSlotsChanged();
             if (slotStates == null) {
                 slotStates = new SlotState[count];
+                slotOffered = new boolean[count];
+                slotShown = new boolean[count];
                 slotCount = count;
                 cursor = 0;
                 return;
             }
             if (count < slotStates.length) {
-                for (int slot = count; slot < slotStates.length; slot++) {
-                    if (slotStates[slot] != null) {
-                        SlotState gone = slotStates[slot];
-                        slotStates[slot] = null;
-                        applySlotChange(gone, null);
-                    }
-                }
                 SlotState[] shrunk = new SlotState[count];
+                boolean[] offered = new boolean[count];
+                boolean[] shown = new boolean[count];
                 System.arraycopy(slotStates, 0, shrunk, 0, count);
+                System.arraycopy(slotOffered, 0, offered, 0, count);
+                System.arraycopy(slotShown, 0, shown, 0, count);
                 slotStates = shrunk;
+                slotOffered = offered;
+                slotShown = shown;
             } else if (count > slotStates.length) {
                 SlotState[] grown = new SlotState[count];
+                boolean[] offered = new boolean[count];
+                boolean[] shown = new boolean[count];
                 System.arraycopy(slotStates, 0, grown, 0, slotStates.length);
+                System.arraycopy(slotOffered, 0, offered, 0, slotOffered.length);
+                System.arraycopy(slotShown, 0, shown, 0, slotShown.length);
                 slotStates = grown;
+                slotOffered = offered;
+                slotShown = shown;
             }
             slotCount = count;
             if (cursor > count) {
                 cursor = count;
             }
+            applyVisibility();
         }
 
-        void pruneInvisible() {
-            if (slotStates == null) {
-                return;
-            }
-            for (int slot = 0; slot < slotStates.length; slot++) {
-                SlotState state = slotStates[slot];
-                if (state != null && !visible(state.key)) {
-                    slotStates[slot] = null;
-                    applySlotChange(state, null);
+        /** The slots keep what they hold; only what the connectors may show changes. */
+        void applyVisibility() {
+            markSlotsChanged();
+            Map<ItemKey, Long> fresh = new LinkedHashMap<ItemKey, Long>();
+            if (slotStates != null) {
+                for (int slot = 0; slot < slotStates.length; slot++) {
+                    SlotState state = slotStates[slot];
+                    if (state == null) {
+                        slotOffered[slot] = false;
+                        slotShown[slot] = false;
+                        continue;
+                    }
+                    boolean shownNow = visible(state.key);
+                    boolean offered = slotOffered[slot];
+                    if (offered) {
+                        if (!shownNow) {
+                            offered = false;
+                        }
+                    } else if (shownNow && !slotShown[slot]) {
+                        offered = true;
+                    }
+                    slotOffered[slot] = offered;
+                    slotShown[slot] = shownNow;
+                    if (offered) {
+                        Long old = fresh.get(state.key);
+                        fresh.put(state.key, Long.valueOf((old == null ? 0L : old.longValue()) + state.count));
+                    }
                 }
+            }
+            replaceEntries(this, fresh);
+            visibilitySignature = computeSignature();
+        }
+
+        /** Applies visibility changes made between operations without rereading any slot contents. */
+        void syncVisibility() {
+            long now = computeSignature();
+            if (now != visibilitySignature) {
+                applyVisibility();
             }
         }
 
@@ -1350,6 +1472,10 @@ public final class NetworkView implements ItemStore {
          * re-resolve what stands in front of the connector so nothing gone or filtered out is offered meanwhile.
          */
         void connectorChangedDuringPass() {
+            if (connector != null && connector.alive() && !connector.reads()) {
+                applyVisibility();
+                return;
+            }
             BulkStorage now = null;
             if (connector != null && connector.alive() && connector.reads()) {
                 Set<Object> seen = passSeen == null ? StorageAccess.newSeen() : passSeen;
@@ -1373,6 +1499,8 @@ public final class NetworkView implements ItemStore {
                 clearAll();
                 int count = countSlots(now);
                 slotStates = new SlotState[count];
+                slotOffered = new boolean[count];
+                slotShown = new boolean[count];
                 slotCount = count;
                 if (cursor > count) {
                     cursor = count;
@@ -1382,9 +1510,8 @@ public final class NetworkView implements ItemStore {
                 NetworkView.this.updateSharedSources();
                 return;
             }
-            resizeSlots(countSlots(now));
-            pruneInvisible();
             targetIdentity = nowIdentity;
+            resizeSlots(countSlots(now));
             NetworkView.this.updateSharedSources();
         }
 
@@ -1446,6 +1573,11 @@ public final class NetworkView implements ItemStore {
          * Another storage behind the same connector starts over without carrying stale slots.
          */
         void adopt(BulkStorage now) {
+            if (now == null && connector != null && connector.alive() && !connector.reads() && bulk != null) {
+                applyVisibility();
+                cursor = 0;
+                return;
+            }
             Object nowIdentity = identity(now);
             boolean same = now != null && targetIdentity != null && targetIdentity == nowIdentity;
             if (!same) {
@@ -1458,7 +1590,6 @@ public final class NetworkView implements ItemStore {
             bulk = now;
             targetIdentity = nowIdentity;
             resizeSlots(countSlots(now));
-            pruneInvisible();
             cursor = 0;
         }
 
@@ -1466,15 +1597,15 @@ public final class NetworkView implements ItemStore {
             applySourceDelta(this, key, delta);
         }
 
-        SlotState readSlot(int slot) {
+        SlotRead readSlot(int slot) {
             return readSlot(bulk, slot, slotCount);
         }
 
-        SlotState readSlot(BulkStorage of, int slot) {
+        SlotRead readSlot(BulkStorage of, int slot) {
             return readSlot(of, slot, countSlots(of));
         }
 
-        SlotState readSlot(BulkStorage of, int slot, int count) {
+        SlotRead readSlot(BulkStorage of, int slot, int count) {
             if (of == null || slot < 0 || slot >= count) {
                 return null;
             }
@@ -1482,19 +1613,32 @@ public final class NetworkView implements ItemStore {
                 if (of.isCreative(slot)) {
                     return null;
                 }
-                long amount = of.getCount(slot);
-                if (amount <= 0L) {
+                long countInSlot = of.getCount(slot);
+                if (countInSlot > 0L) {
+                    ItemStack prototype = of.getPrototype(slot);
+                    if (prototype == null || prototype.getItem() == null) {
+                        return null;
+                    }
+                    ItemKey key = ItemKey.of(prototype);
+                    if (key == null) {
+                        return null;
+                    }
+                    SlotState state = new SlotState(key, countInSlot);
+                    return new SlotRead(state, visible(key));
+                }
+                long rawCount = of.getRawCount(slot);
+                if (rawCount <= 0L) {
                     return null;
                 }
-                ItemStack prototype = of.getPrototype(slot);
-                if (prototype == null || prototype.getItem() == null) {
+                ItemStack rawPrototype = of.getRawPrototype(slot);
+                if (rawPrototype == null || rawPrototype.getItem() == null) {
                     return null;
                 }
-                ItemKey key = ItemKey.of(prototype);
-                if (key == null || !visible(key)) {
+                ItemKey rawKey = ItemKey.of(rawPrototype);
+                if (rawKey == null) {
                     return null;
                 }
-                return new SlotState(key, amount);
+                return new SlotRead(new SlotState(rawKey, rawCount), false);
             } catch (RuntimeException e) {
                 StorageFailures.logOnce(StorageFailures.typeName(of), e);
                 return null;
@@ -1510,13 +1654,18 @@ public final class NetworkView implements ItemStore {
             }
             entries.clear();
             for (int slot = 0; slot < slotStates.length; slot++) {
-                SlotState state = readSlot(slot);
+                SlotRead read = readSlot(slot);
+                SlotState state = read == null ? null : read.state;
+                boolean offered = read != null && read.offered;
                 slotStates[slot] = state;
-                if (state != null) {
+                slotOffered[slot] = offered;
+                slotShown[slot] = state != null && visible(state.key);
+                if (offered) {
                     Long old = entries.get(state.key);
                     entries.put(state.key, Long.valueOf((old == null ? 0L : old.longValue()) + state.count));
                 }
             }
+            visibilitySignature = computeSignature();
             markSlotsChanged();
         }
 
@@ -1526,11 +1675,21 @@ public final class NetworkView implements ItemStore {
                 if (used > 0 && (used & 7) == 0 && System.nanoTime() >= deadline) {
                     break;
                 }
-                SlotState state = readSlot(cursor);
+                SlotRead read = readSlot(cursor);
+                SlotState state = read == null ? null : read.state;
+                boolean offered = read != null && read.offered;
                 SlotState old = slotStates[cursor];
-                if (!sameState(old, state)) {
+                boolean oldOffered = slotOffered[cursor];
+                boolean shown = state != null && visible(state.key);
+                if (!sameState(old, state) || oldOffered != offered || slotShown[cursor] != shown) {
+                    SlotState before = oldOffered ? old : null;
+                    SlotState after = offered ? state : null;
                     slotStates[cursor] = state;
-                    applySlotChange(old, state);
+                    slotOffered[cursor] = offered;
+                    slotShown[cursor] = shown;
+                    if (!sameState(before, after)) {
+                        applySlotChange(before, after);
+                    }
                 }
                 used++;
                 cursor++;

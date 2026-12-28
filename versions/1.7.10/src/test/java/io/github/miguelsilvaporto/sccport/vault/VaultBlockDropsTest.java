@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.miguelsilvaporto.sccport.parts.PartWrenchLogic;
+import io.github.miguelsilvaporto.sccport.settings.BlockSettings;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.tier.StorageTier;
 import sun.misc.Unsafe;
@@ -270,6 +271,138 @@ class VaultBlockDropsTest {
             assertTrue(directory.mkdirs());
             assertTrue(new File(directory, VaultContentFiles.DIRECTORY).createNewFile());
             checkLargeVault(directory, mode, false);
+        }
+    }
+
+    private static VaultContentPreparer.Prepared preparationOf(TileEntityVaultStorage vault) throws Exception {
+        Field field = TileEntityVaultStorage.class.getDeclaredField("preparation");
+        field.setAccessible(true);
+        return (VaultContentPreparer.Prepared) field.get(vault);
+    }
+
+    private static void assertSettings(ItemStack stack, int priority, String message) {
+        NBTTagCompound settings = BlockSettings.settingsOfItem(stack);
+        assertNotNull(settings, message + ": missing BlockSettings on the item");
+        assertEquals(priority, settings.getInteger("priority"), message + ": priority changed");
+    }
+
+    @Test
+    void aVaultDismantledWhileItsPreparedFileIsBeingWrittenKeepsSettingsAndNamesThatFile(@TempDir Path temp)
+        throws Exception {
+        for (String mode : new String[] { "hand", "wrench", "explosion" }) {
+            File directory = temp.resolve(mode + "-prepared-file")
+                .toFile();
+            assertTrue(directory.mkdirs());
+            BlockVaultStorage block = VaultStorage.block(VaultKind.ITEM, StorageTier.SINGULARITY);
+            VaultBlockWorld world = VaultBlockWorld.create(directory);
+            TileEntityItemVault vault = (TileEntityItemVault) block.createNewTileEntity(world, 0);
+            Item item = VaultTestSupport.item(64);
+            for (int i = 0; i < KINDS; i++) {
+                assertEquals(
+                    2L,
+                    vault.insertKey(ItemKey.of(VaultTestSupport.stack(item, 1, 0, "k", i)), 2L, false));
+            }
+            vault.state()
+                .setPriority(77);
+            world.put(0, 10, 0, block, vault);
+            vault.writeToNBT(new NBTTagCompound());
+            assertNotNull(vault.contentId(), "the first large vault file was not written");
+            long writtenBefore = vault.savedVersion();
+            ItemKey extra = ItemKey.of(VaultTestSupport.stack(item, 1, 0, "extra", 0));
+            assertEquals(1L, vault.insertKey(extra, 1L, false));
+
+            VaultContentPreparer.Prepared prepared = preparationOf(vault);
+            assertNotNull(prepared, mode + ": changing the large vault did not prepare a file");
+            String id = prepared.id;
+            long version = prepared.fileVersion;
+            File folder = new File(directory, VaultContentFiles.DIRECTORY);
+            assertFalse(
+                VaultContentFiles.exists(folder, id, version),
+                mode + ": the prepared file must still be unflushed before it is needed");
+
+            long storedBeforePick = vault.stored();
+            ItemStack picked = block.getPickBlock(null, world, 0, 10, 0, null);
+            assertNotNull(picked);
+            assertEquals(0L, VaultStorage.storedInItem(picked), "creative pick-block must not copy contents");
+            assertSettings(picked, 77, mode + " pick-block");
+            assertEquals(storedBeforePick, vault.stored(), "pick-block must not empty the vault");
+            assertFalse(
+                VaultContentFiles.exists(folder, id, version),
+                mode + ": pick-block must not write or name the prepared file");
+            assertEquals(writtenBefore, vault.savedVersion(), mode + ": pick-block changed the vault version");
+
+            List<ItemStack> drops = breakVault(block, world, mode);
+            assertEquals(1, drops.size(), mode + ": a prepared vault must drop one reference item");
+            ItemStack drop = drops.get(0);
+            assertSettings(drop, 77, mode + " dismantle");
+            NBTTagCompound blockTag = drop.stackTagCompound.getCompoundTag("BlockEntityTag");
+            assertEquals(id, blockTag.getString("storeId"), mode + ": the drop must name the vault file id");
+            assertEquals(
+                version,
+                blockTag.getLong("storeVersion"),
+                mode + ": the drop must name the version that was actually written");
+            assertTrue(
+                VaultContentFiles.exists(folder, id, version),
+                mode + ": an item names a file that is not on disk");
+            assertEquals(2L * KINDS + 1L, VaultStorage.storedInItem(drop), mode + ": the drop lost contents");
+
+            TileEntityItemVault restored = (TileEntityItemVault) block.createNewTileEntity(world, 0);
+            world.put(0, 12, 0, block, restored);
+            block.onBlockPlacedBy(world, 0, 12, 0, null, drop);
+            assertEquals(77, restored.state().priority(), mode + ": the restored vault lost its settings");
+            assertEquals(2L * KINDS + 1L, restored.stored(), mode + ": the restored vault lost contents");
+            assertEquals(1L, restored.countOf(extra), mode + ": the change prepared before dismantling is there");
+        }
+    }
+
+    @Test
+    void aPreparedFileThatCannotBeWrittenMakesNoItemNameAMissingFile(@TempDir Path temp) throws Exception {
+        for (String mode : new String[] { "hand", "wrench" }) {
+            File directory = temp.resolve(mode + "-prepared-blocked")
+                .toFile();
+            assertTrue(directory.mkdirs());
+            BlockVaultStorage block = VaultStorage.block(VaultKind.ITEM, StorageTier.SINGULARITY);
+            VaultBlockWorld world = VaultBlockWorld.create(directory);
+            TileEntityItemVault vault = (TileEntityItemVault) block.createNewTileEntity(world, 0);
+            Item item = VaultTestSupport.item(64);
+            for (int i = 0; i < KINDS; i++) {
+                assertEquals(
+                    2L,
+                    vault.insertKey(ItemKey.of(VaultTestSupport.stack(item, 1, 0, "k", i)), 2L, false));
+            }
+            vault.state()
+                .setPriority(77);
+            world.put(0, 10, 0, block, vault);
+            vault.writeToNBT(new NBTTagCompound());
+            assertNotNull(vault.contentId());
+            ItemKey extra = ItemKey.of(VaultTestSupport.stack(item, 1, 0, "extra", 0));
+            assertEquals(1L, vault.insertKey(extra, 1L, false));
+            VaultContentPreparer.Prepared prepared = preparationOf(vault);
+            assertNotNull(prepared, mode + ": changing the large vault did not prepare a file");
+
+            File folder = new File(directory, VaultContentFiles.DIRECTORY);
+            File moved = new File(directory, VaultContentFiles.DIRECTORY + "_moved");
+            assertTrue(folder.renameTo(moved), mode + ": could not move the vault folder away");
+            assertTrue(folder.createNewFile(), mode + ": could not block the vault folder");
+
+            List<ItemStack> drops = breakVault(block, world, mode);
+            assertFalse(drops.isEmpty(), mode + ": breaking dropped nothing");
+            long restored = 0L;
+            for (int i = 0; i < drops.size(); i++) {
+                ItemStack drop = drops.get(i);
+                assertSettings(drop, 77, mode + " inline part " + i);
+                NBTTagCompound blockTag = drop.stackTagCompound == null ? null
+                    : drop.stackTagCompound.getCompoundTag("BlockEntityTag");
+                assertFalse(
+                    blockTag != null && blockTag.hasKey("storeId", 8),
+                    mode + ": no item may name a file that could not be written");
+                TileEntityItemVault next = (TileEntityItemVault) block.createNewTileEntity(world, 0);
+                world.put(0, 12 + i, 0, block, next);
+                block.onBlockPlacedBy(world, 0, 12 + i, 0, null, drop);
+                assertEquals(77, next.state().priority(), mode + ": an inline part lost its settings");
+                restored += next.stored();
+            }
+            assertEquals(2L * KINDS + 1L, restored, mode + ": the inline parts lost or doubled contents");
         }
     }
 

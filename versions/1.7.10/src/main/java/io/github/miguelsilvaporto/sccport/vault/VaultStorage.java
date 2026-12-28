@@ -1,5 +1,6 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -15,6 +16,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
@@ -112,8 +114,9 @@ public final class VaultStorage {
 
     /** The line for operators in {@code /scc status}. */
     public static IChatComponent status(World world) {
-        long[] files = VaultContentCleaner.count(VaultContentFiles.directory(world));
-        return new ChatComponentTranslation(
+        File directory = VaultContentFiles.directory(world);
+        long[] files = VaultContentCleaner.count(directory);
+        IChatComponent status = new ChatComponentTranslation(
             "scc.vault.status",
             Long.valueOf(files[0]),
             Long.valueOf(files[1]),
@@ -121,6 +124,21 @@ public final class VaultStorage {
             Long.valueOf(VaultContentWriter.failures()),
             Long.valueOf(files[2]),
             Long.valueOf(files[3]));
+        List<VaultContentCleaner.Kept> kept = VaultContentCleaner.kept(directory);
+        if (!kept.isEmpty()) {
+            status.appendSibling(new ChatComponentText("\n"));
+            status.appendSibling(new ChatComponentTranslation("scc.vault.kept.header", Integer.valueOf(kept.size())));
+            for (VaultContentCleaner.Kept file : kept) {
+                status.appendSibling(new ChatComponentText("\n"));
+                status.appendSibling(
+                    new ChatComponentTranslation(
+                        "scc.vault.kept.file",
+                        file.name,
+                        Long.valueOf(file.ageDays),
+                        Long.valueOf(file.sizeKb)));
+            }
+        }
+        return status;
     }
 
     /** The worlds are saved: writes what is left and forgets everything about their folder. */

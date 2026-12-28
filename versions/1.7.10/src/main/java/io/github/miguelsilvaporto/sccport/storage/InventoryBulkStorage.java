@@ -375,6 +375,29 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
     }
 
     @Override
+    public long getRawCount(int slot) {
+        int real = realSlot(slot);
+        if (real < 0) {
+            return 0L;
+        }
+        ItemStack stack = readRaw(real);
+        return isNonEmpty(stack) ? stack.stackSize : 0L;
+    }
+
+    @Override
+    public ItemStack getRawPrototype(int slot) {
+        int real = realSlot(slot);
+        if (real < 0) {
+            return null;
+        }
+        ItemStack stack = readRaw(real);
+        if (!isNonEmpty(stack)) {
+            return null;
+        }
+        return stack.copy();
+    }
+
+    @Override
     public boolean isOccupied(int slot) {
         int real = realSlot(slot);
         if (real < 0) {
