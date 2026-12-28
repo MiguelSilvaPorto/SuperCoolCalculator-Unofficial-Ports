@@ -836,7 +836,6 @@ class VaultSecondHuntTest {
 
     // ---- crash between file operations --------------------------------------------------------------------
 
-    @Disabled("HOLE hunt-vaults-2 crash: a failed async write still enters the chunk tag; await() does not wait for it and a crash locks the vault")
     @Test
     void aFailedWriteOverTheEmergencyLimitDoesNotLeaveTheChunkNamingAMissingFileAfterCrash() throws Exception {
         VaultSavedGame game = new VaultSavedGame(

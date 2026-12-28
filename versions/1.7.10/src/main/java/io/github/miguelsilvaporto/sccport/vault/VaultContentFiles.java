@@ -48,6 +48,8 @@ final class VaultContentFiles {
     static final int CHUNK_LIMIT = 256 * 1024;
     /** When no file can be written the contents go into the chunk after all, up to this size together. */
     static final int CHUNK_EMERGENCY_LIMIT = 640 * 1024;
+    /** The largest a chunk may become when it has to carry the contents because no file could be written. */
+    static final int CHUNK_FALLBACK_LIMIT = 960 * 1024;
     private static final int TRIES = 3;
 
     private VaultContentFiles() {}

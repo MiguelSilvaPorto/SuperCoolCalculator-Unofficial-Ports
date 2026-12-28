@@ -137,9 +137,15 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         if (waiting != null || damagedReference) {
             countInChunk(0);
             if (waiting != null && waiting.hasKey("storeId", 8)) {
-                tag.setString("storeId", waiting.getString("storeId"));
-                tag.setLong("storeVersion", versionIn(waiting));
-                keepForOthers(directory, waiting.getString("storeId"), versionIn(waiting));
+                String id = waiting.getString("storeId");
+                long version = versionIn(waiting);
+                if (directory == null || VaultContentFiles.exists(directory, id, version)) {
+                    tag.setString("storeId", id);
+                    tag.setLong("storeVersion", version);
+                    keepForOthers(directory, id, version);
+                } else {
+                    tag.setBoolean("storeDamaged", true);
+                }
             }
             if (damagedReference) {
                 tag.setBoolean("storeDamaged", true);
@@ -148,7 +154,8 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         }
         leaveMovedId(directory);
         long version = storeContentVersion();
-        if (contentId != null && savedContents == version) {
+        if (contentId != null && savedContents == version
+            && (directory == null || VaultContentFiles.exists(directory, contentId, savedVersion))) {
             countInChunk(0);
             writeReference(tag, directory);
             return;
@@ -173,14 +180,33 @@ public abstract class TileEntityVaultStorage extends TileEntity {
             return;
         }
         int size = VaultContentFiles.compressedSize(storeTag);
-        if (countInChunk(size) <= VaultContentFiles.CHUNK_EMERGENCY_LIMIT) {
+        long together = countInChunk(size);
+        if (together <= VaultContentFiles.CHUNK_FALLBACK_LIMIT) {
             tag.setTag("store", storeTag);
+            SccPort.LOG.warn(
+                "The vault file at {} could not be written; its contents stay in the chunk ({} bytes)",
+                place(),
+                size);
+            deferWrite(directory);
             return;
         }
-        // Too much for the chunk, which would then not be saved at all: the contents wait in memory for their file.
-        countInChunk(0);
-        submit(directory, true);
-        writeReference(tag, directory);
+        if (contentId != null && savedVersion >= 0L && VaultContentFiles.exists(directory, contentId, savedVersion)) {
+            countInChunk(0);
+            writeReference(tag, directory);
+            SccPort.LOG.warn(
+                "The vault file at {} could not be written; the last good version {} stays named instead",
+                place(),
+                savedVersion);
+            deferWrite(directory);
+            return;
+        }
+        tag.setTag("store", storeTag);
+        SccPort.LOG.error(
+            "The vault file at {} could not be written and the contents are too large for the chunk ({} bytes); "
+                + "nothing is deleted and the write is tried again",
+            place(),
+            size);
+        deferWrite(directory);
     }
 
     /** Reads the store part of the chunk tag; a file reference is loaded through the versioned files. */
@@ -294,19 +320,18 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         return true;
     }
 
-    /** Gives the contents as they are now a new version that is written by the other thread. */
-    private void submit(File directory, boolean failed) {
+    /**
+     * Queues another try for a failed write without changing which version the vault names. Until that file is on
+     * disk the chunk carries the contents or keeps the last good version; only a version that exists may be named.
+     */
+    private void deferWrite(File directory) {
         long version = storeContentVersion();
         VaultStoreSnapshot contents = snapshot();
-        if (contentId == null) {
-            contentId = UUID.randomUUID()
-                .toString();
-        }
+        String id = contentId == null ? UUID.randomUUID()
+            .toString() : contentId;
         String place = place();
-        savedVersion = VaultContentClaims.next(directory, contentId, place, this);
-        contentPlace = place;
-        savedContents = version;
-        VaultContentWriter.submit(directory, contentId, savedVersion, place, contents, failed);
+        long fileVersion = VaultContentClaims.next(directory, id, place, this);
+        VaultContentWriter.submit(directory, id, fileVersion, place, contents, true);
     }
 
     private void forgetFile() {
@@ -397,11 +422,17 @@ public abstract class TileEntityVaultStorage extends TileEntity {
         NBTTagCompound reference = new NBTTagCompound();
         if (waiting != null || damagedReference) {
             if (waiting != null && waiting.hasKey("storeId", 8)) {
-                reference.setString("storeId", waiting.getString("storeId"));
-                reference.setLong("storeVersion", versionIn(waiting));
-                reference.setLong("storeUsed", waiting.getLong("fillUsed"));
-                if (directory != null) {
-                    VaultContentFiles.keep(directory, waiting.getString("storeId"), versionIn(waiting));
+                String id = waiting.getString("storeId");
+                long version = versionIn(waiting);
+                if (directory == null || VaultContentFiles.exists(directory, id, version)) {
+                    reference.setString("storeId", id);
+                    reference.setLong("storeVersion", version);
+                    reference.setLong("storeUsed", waiting.getLong("fillUsed"));
+                    if (directory != null) {
+                        VaultContentFiles.keep(directory, id, version);
+                    }
+                } else {
+                    reference.setBoolean("storeDamaged", true);
                 }
             }
             if (damagedReference) {
