@@ -213,8 +213,8 @@ final class VaultContentFiles {
         }
     }
 
-    private static void writeOnce(File directory, String id, long version, String owner,
-        VaultStoreSnapshot contents) throws IOException {
+    private static void writeOnce(File directory, String id, long version, String owner, VaultStoreSnapshot contents)
+        throws IOException {
         if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
             throw new IOException("no folder " + directory);
         }

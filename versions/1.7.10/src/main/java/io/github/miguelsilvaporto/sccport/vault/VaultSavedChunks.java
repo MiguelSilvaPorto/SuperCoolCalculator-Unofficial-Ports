@@ -163,20 +163,20 @@ final class VaultSavedChunks {
                 }
             } else if (file.getName()
                 .endsWith(".dat")) {
-                try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
-                    NBTTagCompound data = CompressedStreamTools.readCompressed(in);
-                    if (data == null) {
+                    try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
+                        NBTTagCompound data = CompressedStreamTools.readCompressed(in);
+                        if (data == null) {
+                            return null;
+                        }
+                        if (mentions(data, id)) {
+                            return Boolean.TRUE;
+                        }
+                    } catch (IOException unreadable) {
+                        return null;
+                    } catch (RuntimeException unreadable) {
                         return null;
                     }
-                    if (mentions(data, id)) {
-                        return Boolean.TRUE;
-                    }
-                } catch (IOException unreadable) {
-                    return null;
-                } catch (RuntimeException unreadable) {
-                    return null;
                 }
-            }
         }
         return Boolean.FALSE;
     }

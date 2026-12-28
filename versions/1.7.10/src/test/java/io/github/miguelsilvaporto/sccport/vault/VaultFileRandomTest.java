@@ -209,8 +209,9 @@ class VaultFileRandomTest {
     private void randomOldFormatCheck() throws IOException {
         Path scratch = temp.resolve("legacy-" + seed);
         delete(scratch);
-        assertTrue(scratch.toFile()
-            .mkdirs());
+        assertTrue(
+            scratch.toFile()
+                .mkdirs());
         long main = 1L + random.nextInt(30);
         long backup = 1L + random.nextInt(30);
         if (backup == main) {
@@ -243,8 +244,9 @@ class VaultFileRandomTest {
         root.setString("id", id);
         root.setLong("version", version);
         root.setTag("store", new NBTTagCompound());
-        try (FileOutputStream out = new FileOutputStream(folder.resolve(id + suffix)
-            .toFile())) {
+        try (FileOutputStream out = new FileOutputStream(
+            folder.resolve(id + suffix)
+                .toFile())) {
             CompressedStreamTools.writeCompressed(root, out);
         }
     }
@@ -358,8 +360,10 @@ class VaultFileRandomTest {
         Map<Integer, Contents> copy = new TreeMap<Integer, Contents>();
         if (from != null) {
             for (Map.Entry<Integer, Contents> entry : from.entrySet()) {
-                copy.put(entry.getKey(), entry.getValue()
-                    .copy());
+                copy.put(
+                    entry.getKey(),
+                    entry.getValue()
+                        .copy());
             }
         }
         return copy;
@@ -557,8 +561,10 @@ class VaultFileRandomTest {
             Long there = contents.values.get(kind);
             if (random.nextInt(3) == 0) {
                 long expected = Math.min(amount, there == null ? 0L : there);
-                assertEquals(expected, tile.fluidStore()
-                    .drainKey(FLUID_KEYS[kind], amount, false));
+                assertEquals(
+                    expected,
+                    tile.fluidStore()
+                        .drainKey(FLUID_KEYS[kind], amount, false));
                 if (expected > 0L) {
                     if (there == expected) {
                         contents.values.remove(kind);
@@ -567,8 +573,10 @@ class VaultFileRandomTest {
                     }
                 }
             } else {
-                assertEquals(amount, tile.fluidStore()
-                    .fillKey(FLUID_KEYS[kind], amount, false));
+                assertEquals(
+                    amount,
+                    tile.fluidStore()
+                        .fillKey(FLUID_KEYS[kind], amount, false));
                 contents.values.put(kind, (there == null ? 0L : there) + amount);
             }
         }
@@ -601,7 +609,8 @@ class VaultFileRandomTest {
         switch (tile.kind()) {
             case ITEM:
                 TileEntityItemVault item = (TileEntityItemVault) tile;
-                for (Map.Entry<Integer, Long> entry : new ArrayList<Map.Entry<Integer, Long>>(contents.values.entrySet())) {
+                for (Map.Entry<Integer, Long> entry : new ArrayList<Map.Entry<Integer, Long>>(
+                    contents.values.entrySet())) {
                     assertEquals(
                         entry.getValue()
                             .longValue(),
@@ -609,7 +618,8 @@ class VaultFileRandomTest {
                 }
                 break;
             case FLUID:
-                for (Map.Entry<Integer, Long> entry : new ArrayList<Map.Entry<Integer, Long>>(contents.values.entrySet())) {
+                for (Map.Entry<Integer, Long> entry : new ArrayList<Map.Entry<Integer, Long>>(
+                    contents.values.entrySet())) {
                     assertEquals(
                         entry.getValue()
                             .longValue(),
@@ -618,7 +628,8 @@ class VaultFileRandomTest {
                 }
                 break;
             default:
-                for (Map.Entry<Integer, Long> entry : new ArrayList<Map.Entry<Integer, Long>>(contents.values.entrySet())) {
+                for (Map.Entry<Integer, Long> entry : new ArrayList<Map.Entry<Integer, Long>>(
+                    contents.values.entrySet())) {
                     assertEquals(
                         entry.getValue()
                             .longValue(),
@@ -653,10 +664,8 @@ class VaultFileRandomTest {
                 : drops.get(0).stackTagCompound.getCompoundTag("BlockEntityTag");
             if (blockTag != null && blockTag.hasKey("storeId", 8)) {
                 assertTrue(
-                    VaultContentFiles.exists(
-                        game.folder(),
-                        blockTag.getString("storeId"),
-                        blockTag.getLong("storeVersion")),
+                    VaultContentFiles
+                        .exists(game.folder(), blockTag.getString("storeId"), blockTag.getLong("storeVersion")),
                     "a broken vault item names a file that is not on the disk");
                 referencedDrops++;
             }
@@ -669,8 +678,9 @@ class VaultFileRandomTest {
                     Long old = together.values.get(entry.getKey());
                     together.values.put(
                         entry.getKey(),
-                        Long.valueOf((old == null ? 0L : old.longValue()) + entry.getValue()
-                            .longValue()));
+                        Long.valueOf(
+                            (old == null ? 0L : old.longValue()) + entry.getValue()
+                                .longValue()));
                 }
                 hands.add(new Held(drop, null, each));
             }
@@ -688,10 +698,8 @@ class VaultFileRandomTest {
         NBTTagCompound blockTag = drop.stackTagCompound.getCompoundTag("BlockEntityTag");
         NBTTagCompound store;
         if (blockTag.hasKey("storeId", 8)) {
-            VaultContentFiles.Loaded loaded = VaultContentFiles.load(
-                game.folder(),
-                blockTag.getString("storeId"),
-                blockTag.getLong("storeVersion"));
+            VaultContentFiles.Loaded loaded = VaultContentFiles
+                .load(game.folder(), blockTag.getString("storeId"), blockTag.getLong("storeVersion"));
             store = loaded.store;
         } else {
             store = blockTag.getCompoundTag("store");
@@ -796,10 +804,8 @@ class VaultFileRandomTest {
             assertTrue(folder.isDirectory() || folder.mkdirs());
             writeLegacy(folder.toPath(), id, ".dat", 6L);
             assertTrue(
-                VaultContentCleaner.clean(
-                    folder,
-                    id + ".dat",
-                    System.currentTimeMillis() + VaultContentCleaner.AGE_MILLIS + 60_000L),
+                VaultContentCleaner
+                    .clean(folder, id + ".dat", System.currentTimeMillis() + VaultContentCleaner.AGE_MILLIS + 60_000L),
                 "an unreferenced old-format file must move away");
             cleaned++;
         }

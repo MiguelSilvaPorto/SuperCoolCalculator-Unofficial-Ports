@@ -478,7 +478,8 @@ public abstract class TileEntityVaultStorage extends TileEntity {
 
     /** The game reads a tile entity before it has a world: here a waiting file is looked for again. */
     protected final void retryWaiting() {
-        if (waiting != null && !damagedReference && VaultContentFiles.directory(worldObj) != null
+        if (waiting != null && !damagedReference
+            && VaultContentFiles.directory(worldObj) != null
             && System.currentTimeMillis() >= nextLook) {
             readReference(waiting, false);
             recomputeFill();

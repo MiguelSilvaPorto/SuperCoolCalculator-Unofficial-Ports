@@ -65,7 +65,8 @@ class VaultFileStorageTest {
         return VaultTestSupport.stack(item, 1, index % 7, "k", index);
     }
 
-    private static void writeOldFormat(File folder, String id, String suffix, long version, Item item) throws Exception {
+    private static void writeOldFormat(File folder, String id, String suffix, long version, Item item)
+        throws Exception {
         VaultItemStore store = new VaultItemStore(-1L, null);
         assertEquals(2L * version, store.insertKey(ItemKey.of(keyStack(item, (int) version)), 2L * version, false));
         NBTTagCompound storeTag = new NBTTagCompound();
@@ -193,7 +194,9 @@ class VaultFileStorageTest {
             assertEquals(
                 5L,
                 vault.fluidStore()
-                    .fillKey(VaultTestFluids.key(i % 2 == 0 ? VaultTestFluids.WATER : VaultTestFluids.LAVA, i), 5L,
+                    .fillKey(
+                        VaultTestFluids.key(i % 2 == 0 ? VaultTestFluids.WATER : VaultTestFluids.LAVA, i),
+                        5L,
                         false));
         }
         NBTTagCompound tag = new NBTTagCompound();
@@ -202,8 +205,7 @@ class VaultFileStorageTest {
         assertTrue(tag.hasKey("storeId", 8));
         File folder = new File(dir, VaultContentFiles.DIRECTORY);
         assertTrue(
-            VaultContentFiles
-                .file(folder, tag.getString("storeId"), tag.getLong("storeVersion"))
+            VaultContentFiles.file(folder, tag.getString("storeId"), tag.getLong("storeVersion"))
                 .isFile());
 
         VaultBlockWorld reloadedWorld = VaultBlockWorld.create(dir);
@@ -241,7 +243,10 @@ class VaultFileStorageTest {
         assertTrue(blockTag.hasKey("storeId", 8));
         assertTrue(
             VaultContentFiles
-                .file(new File(dir, VaultContentFiles.DIRECTORY), blockTag.getString("storeId"), blockTag.getLong("storeVersion"))
+                .file(
+                    new File(dir, VaultContentFiles.DIRECTORY),
+                    blockTag.getString("storeId"),
+                    blockTag.getLong("storeVersion"))
                 .isFile());
 
         VaultBlockWorld placedWorld = VaultBlockWorld.create(dir);
@@ -399,9 +404,7 @@ class VaultFileStorageTest {
         String id = vault.contentId();
 
         for (ItemStack stack : stacks) {
-            assertEquals(
-                2L,
-                vault.extractKey(ItemKey.of(stack), 2L, false));
+            assertEquals(2L, vault.extractKey(ItemKey.of(stack), 2L, false));
         }
         assertEquals(0L, vault.stored());
         NBTTagCompound inline = new NBTTagCompound();

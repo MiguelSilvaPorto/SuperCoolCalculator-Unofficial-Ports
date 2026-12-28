@@ -179,8 +179,7 @@ class VaultContentCleanerTest {
         String itemMayName = "legacy-item";
         writeLegacy(folder, itemMayName, ".dat", 8L);
         assertTrue(
-            VaultContentFiles
-                .keepFile(folder, itemMayName, 8L)
+            VaultContentFiles.keepFile(folder, itemMayName, 8L)
                 .createNewFile());
 
         String unreadable = "legacy-broken";
@@ -191,8 +190,9 @@ class VaultContentCleanerTest {
         assertTrue(new File(folder, inChunk + ".dat").isFile());
         assertTrue(new File(folder, itemMayName + ".dat").isFile());
         assertTrue(new File(folder, unreadable + ".dat").isFile());
-        assertTrue(!new File(folder, VaultContentFiles.OLD).exists()
-            || new File(folder, VaultContentFiles.OLD).list().length == 0);
+        assertTrue(
+            !new File(folder, VaultContentFiles.OLD).exists()
+                || new File(folder, VaultContentFiles.OLD).list().length == 0);
     }
 
     @Test

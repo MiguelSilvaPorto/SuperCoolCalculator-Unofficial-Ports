@@ -180,10 +180,8 @@ class VaultFileSafetyTest {
                 : drop.stackTagCompound.getCompoundTag("BlockEntityTag");
             if (blockTag != null && blockTag.hasKey("storeId", 8)) {
                 assertTrue(
-                    VaultContentFiles.exists(
-                        game.folder(),
-                        blockTag.getString("storeId"),
-                        blockTag.getLong("storeVersion")),
+                    VaultContentFiles
+                        .exists(game.folder(), blockTag.getString("storeId"), blockTag.getLong("storeVersion")),
                     "the item names a vault file that is not on the disk");
             }
         }

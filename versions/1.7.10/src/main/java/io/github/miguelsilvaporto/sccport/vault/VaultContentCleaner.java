@@ -146,7 +146,7 @@ final class VaultContentCleaner {
         }
         for (String sibling : new String[] { ".dat", ".dat.bak" }) {
             File other = new File(directory, id + sibling);
-            if (other.isFile() && other != file && oldVersion(other) < 0L) {
+            if (other.isFile() && !other.equals(file) && oldVersion(other) < 0L) {
                 return false;
             }
         }
@@ -173,7 +173,8 @@ final class VaultContentCleaner {
         }
         try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
             NBTTagCompound root = CompressedStreamTools.readCompressed(in);
-            if (root == null || root.getInteger("format") != 1 || !root.hasKey("store", 10)
+            if (root == null || root.getInteger("format") != 1
+                || !root.hasKey("store", 10)
                 || !root.hasKey("version")) {
                 return -1L;
             }

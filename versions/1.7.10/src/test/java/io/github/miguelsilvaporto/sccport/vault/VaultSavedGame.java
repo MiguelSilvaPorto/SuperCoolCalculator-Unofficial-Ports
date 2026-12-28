@@ -204,7 +204,8 @@ final class VaultSavedGame {
         }
         for (TileEntity tile : loaded) {
             BlockVaultStorage block = tile instanceof TileEntityVaultStorage
-                ? block(((TileEntityVaultStorage) tile).kind()) : block();
+                ? block(((TileEntityVaultStorage) tile).kind())
+                : block();
             world.appear(tile, block);
         }
     }
