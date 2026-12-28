@@ -21,6 +21,7 @@ scc.gui.order.add.tip=Adds %s to the amount
 scc.gui.order.sub.tip=Subtracts %s
 scc.gui.order.confirm.wait=Order goes out once the plan is ready
 scc.gui.order.preview.wait=checking ...
+scc.gui.order.preview.working=still working ...
 scc.gui.order.preview.line=%s, %s
 scc.gui.order.preview.step.one=%s step
 scc.gui.order.preview.step.many=%s steps

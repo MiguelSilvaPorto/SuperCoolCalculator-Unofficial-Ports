@@ -4,6 +4,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
+import java.util.function.LongSupplier;
 
 /**
  * Small daemon worker pool for order planning. Planning runs on a worker thread on immutable
@@ -85,6 +86,27 @@ public final class OrderWorker {
         int count = 0;
         Runnable task;
         while ((task = completed.poll()) != null) {
+            task.run();
+            count++;
+        }
+        return count;
+    }
+
+    /**
+     * Runs queued completions until the time since this call reaches the budget, leaving the rest
+     * for the next tick. A completion cannot be interrupted, so the budget bounds when one starts.
+     */
+    public int drain(long budgetNanos, LongSupplier clock) {
+        if (clock == null) {
+            throw new IllegalArgumentException("clock");
+        }
+        long start = clock.getAsLong();
+        int count = 0;
+        while (clock.getAsLong() - start < budgetNanos) {
+            Runnable task = completed.poll();
+            if (task == null) {
+                break;
+            }
             task.run();
             count++;
         }

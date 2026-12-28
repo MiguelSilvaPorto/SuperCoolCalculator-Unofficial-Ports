@@ -40,6 +40,7 @@ class OrderLangTest {
         "scc.gui.order.sub.tip",
         "scc.gui.order.confirm.wait",
         "scc.gui.order.preview.wait",
+        "scc.gui.order.preview.working",
         "scc.gui.order.preview.line",
         "scc.gui.order.preview.step.one",
         "scc.gui.order.preview.step.many",
