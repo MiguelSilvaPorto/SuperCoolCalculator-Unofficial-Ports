@@ -31,5 +31,12 @@ class SccTabTest {
         for (int i = 1; i < breaking.length; i++) {
             assertTrue(SccTab.place(breaking[i - 1]) < SccTab.place(breaking[i]), breaking[i]);
         }
+        String[] gravity = { "scc_unofficial:star_anvil", "scc_gravity:gravity_gauntlet", "scc_gravity:star_lasso",
+            "scc_gravity:star_bubble", "scc_gravity:gravity_grenade", "scc_unofficial:star_shield",
+            "scc_gravity:little_star", "scc_unofficial:star_shard", "scc_gravity:gravity_lift",
+            "scc_unofficial:starlight" };
+        for (int i = 1; i < gravity.length; i++) {
+            assertTrue(SccTab.place(gravity[i - 1]) < SccTab.place(gravity[i]), gravity[i]);
+        }
     }
 }

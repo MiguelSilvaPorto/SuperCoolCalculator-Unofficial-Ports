@@ -46,7 +46,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import sun.misc.Unsafe;
 
 /** A world of a few blocks and entities without the game around it; entities move and save with the real code. */
-final class GravityTestWorld extends World {
+public final class GravityTestWorld extends World {
 
     private static final Unsafe UNSAFE;
     private static final AtomicInteger IDS = new AtomicInteger(3300);
@@ -145,7 +145,7 @@ final class GravityTestWorld extends World {
         }
     }
 
-    static class Cow extends EntityCreature {
+    public static class Cow extends EntityCreature {
 
         float most = 20.0F;
         String riches = "";
@@ -167,6 +167,10 @@ final class GravityTestWorld extends World {
             riches = tag.getString("Riches");
         }
 
+        /** The mind of the creature needs the running game and is not what is tested here. */
+        @Override
+        public void onUpdate() {}
+
         Cow health(float max, float now) {
             getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(max);
             setHealth(now);
@@ -174,7 +178,7 @@ final class GravityTestWorld extends World {
         }
     }
 
-    static final class Zombie extends Cow implements IMob {
+    public static final class Zombie extends Cow implements IMob {
 
         public Zombie(World world) {
             super(world);
@@ -235,6 +239,10 @@ final class GravityTestWorld extends World {
             return new ChunkCoordinates();
         }
 
+        /** Asks the event bus, which needs the running game. */
+        @Override
+        protected void fall(float distance) {}
+
         Player hold(ItemStack stack) {
             inventory.mainInventory[inventory.currentItem] = stack;
             return this;
@@ -247,6 +255,8 @@ final class GravityTestWorld extends World {
     Set<String> unloaded;
     List<Entity> entities;
     boolean refuseSpawn;
+    /** Ground without an edge, so that nothing thrown far falls out of the world. */
+    boolean endless;
     long time;
 
     private GravityTestWorld() {
@@ -347,11 +357,10 @@ final class GravityTestWorld extends World {
     }
 
     /** One tick of the world and then of the gauntlets, as on the server. */
-    void tick() {
+    void step() {
         time++;
         for (Entity entity : new ArrayList<Entity>(entities)) {
-            if (!entity.isDead && !(entity instanceof EntityPlayer)
-                && !(entity instanceof Cow && Gauntlet.heldByAnyone(entity))) {
+            if (!entity.isDead && !(entity instanceof EntityPlayer)) {
                 entity.onUpdate();
             }
         }
@@ -419,7 +428,7 @@ final class GravityTestWorld extends World {
     @Override
     public Block getBlock(int x, int y, int z) {
         Block block = blocks.get(key(x, y, z));
-        return block == null ? AIR : block;
+        return block != null ? block : endless && y <= 63 ? STONE : AIR;
     }
 
     @Override

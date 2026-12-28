@@ -72,7 +72,7 @@ class GauntletTest {
 
     private void run(int ticks) {
         for (int i = 0; i < ticks; i++) {
-            world.tick();
+            world.step();
         }
     }
 
@@ -381,6 +381,7 @@ class GauntletTest {
     @Test
     void randomUseNeverLosesOrDoublesAnything() {
         Random random = new Random(20261227L);
+        world.endless = true;
         for (int i = 0; i < 12; i++) {
             world.set(random.nextInt(9) - 4, 64, 2 + random.nextInt(4), GravityTestWorld.DIRT);
         }
@@ -393,6 +394,9 @@ class GauntletTest {
         loot(40);
         int lifted = 0;
         for (int step = 0; step < 4000; step++) {
+            // Growing old in the grass is the game's own rule and not the gauntlet's fault.
+            world.all(EntityItem.class)
+                .forEach(each -> each.age = 0);
             int what = random.nextInt(100);
             StellarGear.setEnergy(glove, what == 0 ? 510 : 250000);
             if (what < 30) {
