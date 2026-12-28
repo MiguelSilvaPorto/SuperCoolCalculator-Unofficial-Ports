@@ -82,7 +82,7 @@ public final class OrderServer {
     private static final OrderRequestQueue REQUESTS = new OrderRequestQueue();
     static final OrderPlanTracker PLAN_TRACKER = new OrderPlanTracker();
     /** Planning work on the server thread in one tick: queued requests and finished plans. */
-    static final long TICK_BUDGET_NANOS = 5_000_000L;
+    public static final long TICK_BUDGET_NANOS = 5_000_000L;
     private static final AtomicLong EPOCH = new AtomicLong();
     private static volatile OrderWorker worker;
     private static final Map<EntityPlayerMP, Boolean> OPENED = new WeakHashMap<EntityPlayerMP, Boolean>();
@@ -149,6 +149,16 @@ public final class OrderServer {
     /** Submits availability work to the same server-side worker pool as order planning. */
     static <T> void submitAvailabilityJob(OrderWorker.Job<T> job, OrderWorker.Done<T> done) {
         worker().submit(job, done);
+    }
+
+    /** Submits controller planning/order work to the shared worker pool drained by {@link #tickServer()}. */
+    public static <T> void submitControllerJob(OrderWorker.Job<T> job, OrderWorker.Done<T> done) {
+        worker().submit(job, done);
+    }
+
+    /** Session epoch; changes when the server starts or stops and invalidates old answers. */
+    public static long sessionEpoch() {
+        return EPOCH.get();
     }
 
     private static void resetSession(boolean closeWorker) {

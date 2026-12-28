@@ -16,7 +16,7 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
  * In-memory {@link StorageWorld} for network tests. Reading anything other than the loaded flag
  * at an unloaded position throws an error so tests catch accesses to unloaded positions.
  */
-final class FakeStorageWorld implements StorageWorld {
+public final class FakeStorageWorld implements StorageWorld {
 
     private final Map<Position, Cell> cells = new HashMap<Position, Cell>();
     private final Set<Position> loaded = new HashSet<Position>();
@@ -65,7 +65,7 @@ final class FakeStorageWorld implements StorageWorld {
         return tile instanceof TileEntityStorageConnector ? (TileEntityStorageConnector) tile : null;
     }
 
-    FakeStorageWorld chest(int x, int y, int z, int chestType, TileEntityChest chest) {
+    public FakeStorageWorld chest(int x, int y, int z, int chestType, TileEntityChest chest) {
         Position position = new Position(x, y, z);
         Cell cell = new Cell();
         cell.tileEntity = chest;
@@ -76,7 +76,7 @@ final class FakeStorageWorld implements StorageWorld {
     }
 
     /** The network of one cable at 0, 0, 0 with a connector on every side that touches a loaded block. */
-    NetworkView connected() {
+    public NetworkView connected() {
         TileEntityCable cable = putCable(0, 0, 0, true);
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             if (isLoaded(side.offsetX, side.offsetY, side.offsetZ)) {
