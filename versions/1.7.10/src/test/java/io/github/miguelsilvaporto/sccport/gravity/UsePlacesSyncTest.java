@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -471,6 +472,27 @@ class UsePlacesSyncTest {
             card.getItem()
                 .onItemRightClick(card, world, player);
             assertNull(card.getTagCompound());
+        }));
+        list.add(new Scenario("ProcessingModules.takeFromPlayer", () -> {
+            reset();
+            boolean[] bits;
+            try {
+                Field field = ProcessingModules.class.getDeclaredField("REGISTERED_BITS");
+                field.setAccessible(true);
+                bits = (boolean[]) field.get(null);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            boolean previous = bits[ProcessingModules.ROUTING];
+            bits[ProcessingModules.ROUTING] = true;
+            try {
+                ItemStack modules = new ItemStack(ProcessingModules.item(ProcessingModules.ROUTING), 2);
+                player.inventory.mainInventory[0] = modules;
+                assertTrue(ProcessingModules.takeFromPlayer(player, ProcessingModules.ROUTING));
+                assertTrue(modules.stackSize == 1);
+            } finally {
+                bits[ProcessingModules.ROUTING] = previous;
+            }
         }));
         list.add(new Scenario("ProcessingModules.giveToPlayer", () -> {
             reset();
