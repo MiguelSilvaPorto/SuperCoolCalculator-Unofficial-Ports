@@ -186,13 +186,13 @@ public class ProvaCliente {
             sw().setBlock(X + 5, Y, Z, SccPort.calculatorController); sw().setBlock(X - 5, Y, Z, SccPort.securityTerminal, 2, 3); energia2();
             for (int k = 0; k < 6; k++) p.inventory.mainInventory[k] = io.github.miguelsilvaporto.sccport.facade.FacadeItem.of(CAPAS[k], 0); p.inventory.mainInventory[8] = new ItemStack(io.github.miguelsilvaporto.sccport.parts.PartsMod.itemWrench); p.inventory.currentItem = 0; p.setGameType(WorldSettings.GameType.SURVIVAL); p.capabilities.allowFlying = true; p.sendPlayerAbilities(); p.inventoryContainer.detectAndSendChanges(); });
         olha(0.5, 0.5, -2.6, 0F, 25F); c(10, () -> { diz("cabo sem nada, seis fachadas na mao"); foto("fa-1"); });
-        for (int k = 0; k < 6; k++) { final int q = k; c(8, () -> { mc().thePlayer.inventory.currentItem = q; clicaEm(X - 3 + q, Y, Z, 2); }); }
+        for (int k = 0; k < 6; k++) { final int q = k; c(20, () -> { mc().thePlayer.inventory.currentItem = q; diz("fachada " + (q + 1) + ": " + CAPAS[q].getLocalizedName()); }); c(25, () -> clicaEm(X - 3 + q, Y, Z, 2)); }
         c(30, () -> { diz("fachadas colocadas"); foto("fa-2"); });
         s(() -> { ok("fachadas gastas", 0, nossas(sp())); }); c(2, () -> ok("fachadas gastas na minha tela", 0, nossas(mc().thePlayer)));
         olha(-0.5, 1.6, -1.4, 0F, 50F); c(10, () -> foto("fa-3"));
         olha(0.5, 0.5, -2.6, 0F, 25F); c(20, () -> { mc().thePlayer.inventory.currentItem = 8; }); c(15, () -> { diz("chave na mao: da para ver o cabo dentro?"); foto("fa-4"); });
         c(15, () -> net.minecraft.client.settings.KeyBinding.setKeyBindState(mc().gameSettings.keyBindSneak.getKeyCode(), true));
-        for (int k = 0; k < 6; k++) { final int q = k; c(8, () -> clicaEm(X - 3 + q, Y, Z, 2)); }
+        for (int k = 0; k < 6; k++) { final int q = k; c(20, () -> clicaEm(X - 3 + q, Y, Z, 2)); }
         c(15, () -> net.minecraft.client.settings.KeyBinding.setKeyBindState(mc().gameSettings.keyBindSneak.getKeyCode(), false));
         c(30, () -> { diz("chave tirou as fachadas"); foto("fa-5"); });
         s(() -> { int n = nossas(sp()); for (Object o : sw().loadedEntityList) if (o instanceof net.minecraft.entity.item.EntityItem && ((net.minecraft.entity.item.EntityItem) o).getEntityItem().getItem() instanceof io.github.miguelsilvaporto.sccport.facade.FacadeItem) n += ((net.minecraft.entity.item.EntityItem) o).getEntityItem().stackSize; ok("as 6 fachadas voltaram", 6, n); int cabos = 0; for (int a = -4; a <= 4; a++) if (sw().getBlock(X + a, Y, Z) instanceof io.github.miguelsilvaporto.sccport.block.BlockCable) cabos++; ok("cabos no lugar", 9, cabos); });
