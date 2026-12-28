@@ -60,6 +60,7 @@ import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
+import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.StorageConfig;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingRecipeCache;
 import io.github.miguelsilvaporto.sccport.terminal.StockLog;
@@ -324,6 +325,7 @@ public class SccPort {
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
             WorkLoad.tick();
+            NetworkCache.tickServer();
             RecipePreparer.tickServer();
             recipeProgress.tick();
             OrderServer.tickServer();

@@ -180,6 +180,7 @@ class SpreadChestTerminalRefreshTest {
         long before = fixture.view.version();
         SpreadChestFixture.ExternalChest last = fixture.spots.get(fixture.spots.size() - 1);
         last.chest.setInventorySlotContents(20, new ItemStack(fixture.log, 5));
+        fixture.view.noticeAt(last.x, 0, last.z);
         int ticks = 0;
         boolean seen = false;
         while (ticks < 20) {
@@ -198,6 +199,7 @@ class SpreadChestTerminalRefreshTest {
         Long count = known.get(logKey);
         System.out.println("TERMINAL REFRESH 128 chests: ticks=" + ticks + " seen=" + seen + " count=" + count);
         assertTrue(seen, "the open terminal did not notice within a second: " + ticks + " ticks");
+        assertTrue(ticks <= 2, "the announced change reaches the open terminal in at most two ticks: " + ticks);
         assertEquals(Long.valueOf(1275L), count, "the terminal knows the changed count");
     }
 }

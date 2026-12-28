@@ -351,6 +351,16 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
         return ensureSlots() ? slotCount : 0;
     }
 
+    /** One read for the snapshot: returns the visible stack, or null when hidden or empty. */
+    ItemStack readForSnapshot(int slot) {
+        int real = realSlot(slot);
+        if (real < 0) {
+            return null;
+        }
+        ItemStack stack = readCounted(slot, real);
+        return isNonEmpty(stack) ? stack : null;
+    }
+
     @Override
     public ItemStack getPrototype(int slot) {
         int real = realSlot(slot);

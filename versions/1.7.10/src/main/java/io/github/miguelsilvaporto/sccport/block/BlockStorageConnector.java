@@ -113,6 +113,13 @@ public class BlockStorageConnector extends BlockContainer {
     }
 
     @Override
+    public void onNeighborChange(IBlockAccess world, int x, int y, int z, int tileX, int tileY, int tileZ) {
+        if (world instanceof World) {
+            NetworkCache.noticeChanged((World) world, x, y, z, tileX, tileY, tileZ);
+        }
+    }
+
+    @Override
     public void onNeighborBlockChange(World world, int x, int y, int z, net.minecraft.block.Block neighbour) {
         if (world.isRemote) {
             world.markBlockRangeForRenderUpdate(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
