@@ -186,7 +186,7 @@ public class ProvaCliente {
             sw().setBlock(X + 5, Y, Z, SccPort.calculatorController); sw().setBlock(X - 5, Y, Z, SccPort.securityTerminal, 2, 3); energia2();
             for (int k = 0; k < 6; k++) p.inventory.mainInventory[k] = io.github.miguelsilvaporto.sccport.facade.FacadeItem.of(CAPAS[k], 0); p.inventory.mainInventory[8] = new ItemStack(io.github.miguelsilvaporto.sccport.parts.PartsMod.itemWrench); p.inventory.currentItem = 0; p.setGameType(WorldSettings.GameType.SURVIVAL); p.capabilities.allowFlying = true; p.sendPlayerAbilities(); p.inventoryContainer.detectAndSendChanges(); });
         olha(0.5, 0.5, -2.6, 0F, 25F); c(10, () -> { diz("cabo sem nada, seis fachadas na mao"); foto("fa-1"); });
-        for (int k = 0; k < 6; k++) { final int q = k; c(20, () -> { mc().thePlayer.inventory.currentItem = q; diz("fachada " + (q + 1) + ": " + CAPAS[q].getLocalizedName()); }); c(25, () -> clicaEm(X - 3 + q, Y, Z, 2)); }
+        for (int k = 0; k < 6; k++) { final int q = k; c(20, () -> { mc().thePlayer.inventory.currentItem = q; diz("fachada " + (q + 1) + ": " + new ItemStack(CAPAS[q]).getDisplayName()); }); c(25, () -> clicaEm(X - 3 + q, Y, Z, 2)); }
         c(30, () -> { diz("fachadas colocadas"); foto("fa-2"); });
         s(() -> { ok("fachadas gastas", 0, nossas(sp())); }); c(2, () -> ok("fachadas gastas na minha tela", 0, nossas(mc().thePlayer)));
         olha(-0.5, 1.6, -1.4, 0F, 50F); c(10, () -> foto("fa-3"));
