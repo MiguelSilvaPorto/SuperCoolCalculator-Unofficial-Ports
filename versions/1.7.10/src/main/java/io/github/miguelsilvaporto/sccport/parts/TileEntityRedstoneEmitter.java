@@ -124,7 +124,7 @@ public class TileEntityRedstoneEmitter extends TileEntity implements SettingsCar
         if (item == null && !lit) {
             if (have != 0L) {
                 have = 0L;
-                markDirty();
+                markSync();
             }
             return;
         }
