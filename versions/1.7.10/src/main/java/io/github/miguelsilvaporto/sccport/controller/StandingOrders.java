@@ -576,8 +576,8 @@ public final class StandingOrders {
         final NetworkView view;
         final TileEntityCalculatorController controller;
 
-        PendingPlan(String ruleId, Rule rule, long revision, long token, long epoch, ItemKey inputKey, ItemKey outputKey,
-            long now, World world, NetworkView view, TileEntityCalculatorController controller) {
+        PendingPlan(String ruleId, Rule rule, long revision, long token, long epoch, ItemKey inputKey,
+            ItemKey outputKey, long now, World world, NetworkView view, TileEntityCalculatorController controller) {
             this.ruleId = ruleId;
             this.rule = rule;
             this.revision = revision;
@@ -645,7 +645,8 @@ public final class StandingOrders {
             .iterator(); iterator.hasNext();) {
             PendingPlan pending = iterator.next()
                 .getValue();
-            if (pending == null || pending.epoch != epoch || find(pending.ruleId) != pending.rule
+            if (pending == null || pending.epoch != epoch
+                || find(pending.ruleId) != pending.rule
                 || !pending.rule.enabled) {
                 iterator.remove();
             }
@@ -853,7 +854,8 @@ public final class StandingOrders {
             return;
         }
         Rule rule = find(pending.ruleId);
-        if (pending.epoch != OrderServer.sessionEpoch() || rule != pending.rule || !rule.enabled
+        if (pending.epoch != OrderServer.sessionEpoch() || rule != pending.rule
+            || !rule.enabled
             || pending.revision != revision) {
             pendingPlans.remove(pending.ruleId);
             return;
@@ -861,7 +863,9 @@ public final class StandingOrders {
         TileEntityCalculatorController controller = pending.controller;
         World world = pending.world;
         NetworkView view = pending.view;
-        if (world == null || view == null || controller == null || !controller.isOnline()
+        if (world == null || view == null
+            || controller == null
+            || !controller.isOnline()
             || controller.networkView() != view) {
             pendingPlans.remove(pending.ruleId);
             return;
@@ -953,7 +957,11 @@ public final class StandingOrders {
                 continue;
             }
             io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey fluidKey = io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidKey
-                .of(entry.getKey().getFluid(), entry.getKey().getTag());
+                .of(
+                    entry.getKey()
+                        .getFluid(),
+                    entry.getKey()
+                        .getTag());
             Long have = fluids.get(fluidKey);
             if (have == null || have.longValue() < entry.getValue()
                 .longValue()) {

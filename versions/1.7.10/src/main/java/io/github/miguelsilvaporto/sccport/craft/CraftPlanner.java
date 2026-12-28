@@ -2124,7 +2124,8 @@ public final class CraftPlanner {
                 if (bestQuality != null && leastCost > bestQuality.materialCost + COST_MARGIN) {
                     continue;
                 }
-                if (bestQuality != null && betterWork > MAX_BETTER_NODES && !isDirect(recipe, state, times)
+                if (bestQuality != null && betterWork > MAX_BETTER_NODES
+                    && !isDirect(recipe, state, times)
                     && leastCost >= bestQuality.materialCost * 0.9D) {
                     // Nuggets, blocks and dusts of what is there give endless ways that cost about the same.
                     continue;
@@ -5338,17 +5339,25 @@ public final class CraftPlanner {
         int size = steps.size();
         Map<ItemKey, Long> available = new LinkedHashMap<ItemKey, Long>();
         for (Map.Entry<ItemKey, Long> entry : state.taken.entrySet()) {
-            if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
-                .longValue() > 0L) {
-                addMap(available, entry.getKey(), entry.getValue()
-                    .longValue());
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                addMap(
+                    available,
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
             }
         }
         for (Map.Entry<ItemKey, Long> entry : state.missingItems.entrySet()) {
-            if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
-                .longValue() > 0L) {
-                addMap(available, entry.getKey(), entry.getValue()
-                    .longValue());
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                addMap(
+                    available,
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
             }
         }
         Set<ToolKind> heldTools = new HashSet<ToolKind>();
@@ -5407,8 +5416,10 @@ public final class CraftPlanner {
                 addMap(
                     available,
                     output,
-                    Math.multiplyExact(step.getTimes(), (long) step.getRecipe()
-                        .getOutputCount()));
+                    Math.multiplyExact(
+                        step.getTimes(),
+                        (long) step.getRecipe()
+                            .getOutputCount()));
             }
             if (outputTools[pick] != null) {
                 heldTools.add(outputTools[pick]);

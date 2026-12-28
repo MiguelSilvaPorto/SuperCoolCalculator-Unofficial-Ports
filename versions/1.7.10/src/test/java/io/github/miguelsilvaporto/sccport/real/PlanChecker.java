@@ -90,8 +90,10 @@ public final class PlanChecker {
                     continue;
                 }
                 Long added = producedFluids.get(fluid.getKey());
-                long fluidAmount = Math.multiplyExact(fluid.getValue()
-                    .longValue(), step.getTimes());
+                long fluidAmount = Math.multiplyExact(
+                    fluid.getValue()
+                        .longValue(),
+                    step.getTimes());
                 producedFluids
                     .put(fluid.getKey(), Long.valueOf((added == null ? 0L : added.longValue()) + fluidAmount));
             }

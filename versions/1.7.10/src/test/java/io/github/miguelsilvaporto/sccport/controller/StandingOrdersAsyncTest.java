@@ -23,8 +23,6 @@ import net.minecraft.world.chunk.IChunkProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import sun.misc.Unsafe;
-
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparerTestSupport;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
@@ -32,6 +30,7 @@ import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.storage.FakeStorageWorld;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import sun.misc.Unsafe;
 
 class StandingOrdersAsyncTest {
 
@@ -192,11 +191,7 @@ class StandingOrdersAsyncTest {
         chest.setInventorySlotContents(0, new ItemStack(input, 4));
         FakeStorageWorld storage = new FakeStorageWorld().chest(1, 0, 0, 0, chest);
         NetworkView view = storage.connected();
-        IRecipe recipe = new ShapedRecipes(
-            1,
-            1,
-            new ItemStack[] { new ItemStack(input, 1) },
-            new ItemStack(output, 1));
+        IRecipe recipe = new ShapedRecipes(1, 1, new ItemStack[] { new ItemStack(input, 1) }, new ItemStack(output, 1));
         World world = NoMachinesWorld.create();
         TileEntityCalculatorController controller = new TestController(world, view);
         return new Scenario(input, output, recipe, view, world, controller);

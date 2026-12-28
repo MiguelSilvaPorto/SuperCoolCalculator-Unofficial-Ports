@@ -43,13 +43,15 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
  * circuit-assembler, cutter, laser-engraver, chemical-reactor and blast-furnace recipes that
  * the recording could not carry (the old dump refused cleanroom/special recipes and unread maps).
  *
- * <p>The fixture is deliberately small and explicit: one machine of each type at the voltage
+ * <p>
+ * The fixture is deliberately small and explicit: one machine of each type at the voltage
  * needed by these recipes; raw stock is G4's raw stock plus the ingots/dusts/polymer and silicon
  * feedstocks consumed by the recorded component chains; water is the only fluid initially in
  * the tank. Synthetic item keys stand in for registry items absent from {@code itens.tsv}
  * (NAND Chip Array, CPU/Nano CPU wafers, the four laser lenses and the gallium-arsenide
  * crystal small part). Cleanroom requirements are not modelled by the calculator; the cleanroom
- * recipes are run on the same single-block machine tier.</p>
+ * recipes are run on the same single-block machine tier.
+ * </p>
  */
 class RealCircuitPlansTest {
 
@@ -185,8 +187,8 @@ class RealCircuitPlansTest {
                 plan.getMissingFluids()
                     .isEmpty(),
                 label);
-            String checker = PlanChecker.check(plan, 1L, new LinkedHashMap<ItemKey, Long>(stock), new WaterStore(),
-                environment);
+            String checker = PlanChecker
+                .check(plan, 1L, new LinkedHashMap<ItemKey, Long>(stock), new WaterStore(), environment);
             assertNull(checker, label + ": " + checker);
             System.out.println(tableRow(label, plan, milliseconds));
         }
@@ -324,8 +326,9 @@ class RealCircuitPlansTest {
     }
 
     private static String displayName(ItemKey key) {
-        return key == null ? "?" : key.toStack(1)
-            .getDisplayName();
+        return key == null ? "?"
+            : key.toStack(1)
+                .getDisplayName();
     }
 
     private static CraftPlan plan(ItemKey target) {
@@ -365,93 +368,342 @@ class RealCircuitPlansTest {
 
     private static void addFluidFixtures() {
         // Fluid-only melting/chemical fixtures: the recording has no fluid-only output column.
-        extra("fx:melt:solder", "gregtech:gt.recipe.extractor", null, 0,
-            items(ing(13817, 1)), null, fluids(rf(soldering, 144)), 32, 100);
-        extra("fx:melt:plastic", "gregtech:gt.recipe.extractor", null, 0,
-            items(ing(4899, 1)), null, fluids(rf(plastic, 144)), 32, 100);
-        extra("fx:melt:epoxid", "gregtech:gt.recipe.extractor", null, 0,
-            items(ing(18361, 1)), null, fluids(rf(epoxid, 144)), 32, 100);
-        extra("fx:melt:steel", "gregtech:gt.recipe.extractor", null, 0,
-            items(ing(1575, 1)), null, fluids(rf(real.fluidKey("molten.steel"), 144)), 32, 100);
-        extra("fx:melt:brass", "gregtech:gt.recipe.extractor", null, 0,
-            items(ing(13451, 1)), null, fluids(rf(real.fluidKey("molten.brass"), 144)), 32, 100);
-        extra("fx:melt:redstone", "gregtech:gt.recipe.extractor", null, 0,
-            items(ing(34, 1)), null, fluids(rf(real.fluidKey("molten.redstone"), 144)), 32, 100);
-        extra("fx:melt:redalloy", "gregtech:gt.recipe.extractor", null, 0,
-            items(ing(36838, 1)), null, fluids(rf(real.fluidKey("molten.redalloy"), 144)), 32, 100);
-        extra("fx:sulfuric", "gregtech:gt.recipe.chemicalreactor", null, 0,
-            items(ing(11892, 1)), fluids(rf(water, 1000)), fluids(rf(sulfuric, 1000)), 32, 200);
-        extra("fx:glue", "gregtech:gt.recipe.chemicalreactor", null, 0,
-            items(ing(4950, 1)), null, fluids(rf(glue, 144)), 32, 100);
-        extra("fx:melt:glowstone", "gregtech:gt.recipe.extractor", null, 0,
-            items(ing(401, 1)), null, fluids(rf(glowstone, 576)), 32, 100);
+        extra(
+            "fx:melt:solder",
+            "gregtech:gt.recipe.extractor",
+            null,
+            0,
+            items(ing(13817, 1)),
+            null,
+            fluids(rf(soldering, 144)),
+            32,
+            100);
+        extra(
+            "fx:melt:plastic",
+            "gregtech:gt.recipe.extractor",
+            null,
+            0,
+            items(ing(4899, 1)),
+            null,
+            fluids(rf(plastic, 144)),
+            32,
+            100);
+        extra(
+            "fx:melt:epoxid",
+            "gregtech:gt.recipe.extractor",
+            null,
+            0,
+            items(ing(18361, 1)),
+            null,
+            fluids(rf(epoxid, 144)),
+            32,
+            100);
+        extra(
+            "fx:melt:steel",
+            "gregtech:gt.recipe.extractor",
+            null,
+            0,
+            items(ing(1575, 1)),
+            null,
+            fluids(rf(real.fluidKey("molten.steel"), 144)),
+            32,
+            100);
+        extra(
+            "fx:melt:brass",
+            "gregtech:gt.recipe.extractor",
+            null,
+            0,
+            items(ing(13451, 1)),
+            null,
+            fluids(rf(real.fluidKey("molten.brass"), 144)),
+            32,
+            100);
+        extra(
+            "fx:melt:redstone",
+            "gregtech:gt.recipe.extractor",
+            null,
+            0,
+            items(ing(34, 1)),
+            null,
+            fluids(rf(real.fluidKey("molten.redstone"), 144)),
+            32,
+            100);
+        extra(
+            "fx:melt:redalloy",
+            "gregtech:gt.recipe.extractor",
+            null,
+            0,
+            items(ing(36838, 1)),
+            null,
+            fluids(rf(real.fluidKey("molten.redalloy"), 144)),
+            32,
+            100);
+        extra(
+            "fx:sulfuric",
+            "gregtech:gt.recipe.chemicalreactor",
+            null,
+            0,
+            items(ing(11892, 1)),
+            fluids(rf(water, 1000)),
+            fluids(rf(sulfuric, 1000)),
+            32,
+            200);
+        extra(
+            "fx:glue",
+            "gregtech:gt.recipe.chemicalreactor",
+            null,
+            0,
+            items(ing(4950, 1)),
+            null,
+            fluids(rf(glue, 144)),
+            32,
+            100);
+        extra(
+            "fx:melt:glowstone",
+            "gregtech:gt.recipe.extractor",
+            null,
+            0,
+            items(ing(401, 1)),
+            null,
+            fluids(rf(glowstone, 576)),
+            32,
+            100);
     }
 
     private static void addWaferRecipes() {
         // GT BlastFurnaceRecipes: 32 SiliconSG dust + gallium arsenide part + circuit 2 -> boule.
-        extra("fx:boule", "gregtech:gt.recipe.blastfurnace", real.key(93496), 1,
-            items(ing(13805, 32), ing(galliumArsenideSmallPart, 1)), null, null, real.key(5248), 128, 9000);
+        extra(
+            "fx:boule",
+            "gregtech:gt.recipe.blastfurnace",
+            real.key(93496),
+            1,
+            items(ing(13805, 32), ing(galliumArsenideSmallPart, 1)),
+            null,
+            null,
+            real.key(5248),
+            128,
+            9000);
         // GT CuttingRecipes: boule -> 16 wafers (water variant).
-        extra("fx:wafer", "gregtech:gt.recipe.cutter", real.key(4936), 16,
-            items(ing(93496, 1)), fluids(rf(water, 40)), null, 32, 800);
+        extra(
+            "fx:wafer",
+            "gregtech:gt.recipe.cutter",
+            real.key(4936),
+            16,
+            items(ing(93496, 1)),
+            fluids(rf(water, 40)),
+            null,
+            32,
+            800);
         // GT LaserEngraverRecipes: silicon wafer + coloured lens (kept tool) -> patterned wafer.
-        extraTool("fx:wafer:simple_soc", "gregtech:gt.recipe.laserengraver", real.key(93470), 1,
-            items(ing(4936, 1)), tool(lensOrange), null, 300, 64);
-        extraTool("fx:wafer:ilc", "gregtech:gt.recipe.laserengraver", real.key(93468), 1,
-            items(ing(4936, 1)), tool(lensRed), null, 1200, 128);
-        extraTool("fx:wafer:ram", "gregtech:gt.recipe.laserengraver", real.key(93469), 1,
-            items(ing(4936, 1)), tool(lensCyan), null, 1200, 128);
-        extraTool("fx:wafer:cpu", "gregtech:gt.recipe.laserengraver", cpuWafer, 1,
-            items(ing(4936, 1)), tool(lensWhite), null, 1200, 128);
+        extraTool(
+            "fx:wafer:simple_soc",
+            "gregtech:gt.recipe.laserengraver",
+            real.key(93470),
+            1,
+            items(ing(4936, 1)),
+            tool(lensOrange),
+            null,
+            300,
+            64);
+        extraTool(
+            "fx:wafer:ilc",
+            "gregtech:gt.recipe.laserengraver",
+            real.key(93468),
+            1,
+            items(ing(4936, 1)),
+            tool(lensRed),
+            null,
+            1200,
+            128);
+        extraTool(
+            "fx:wafer:ram",
+            "gregtech:gt.recipe.laserengraver",
+            real.key(93469),
+            1,
+            items(ing(4936, 1)),
+            tool(lensCyan),
+            null,
+            1200,
+            128);
+        extraTool(
+            "fx:wafer:cpu",
+            "gregtech:gt.recipe.laserengraver",
+            cpuWafer,
+            1,
+            items(ing(4936, 1)),
+            tool(lensWhite),
+            null,
+            1200,
+            128);
         // CoreMod ChemicalReactorRecipes: CPU wafer + 16 carbon fibre + 576 molten glowstone.
-        extra("fx:wafer:nano", "gregtech:gt.recipe.chemicalreactor", nanoCpuWafer, 1,
-            items(ing(cpuWafer, 1), ing(92013, 16)), fluids(rf(glowstone, 576)), null, 1920, 1200);
+        extra(
+            "fx:wafer:nano",
+            "gregtech:gt.recipe.chemicalreactor",
+            nanoCpuWafer,
+            1,
+            items(ing(cpuWafer, 1), ing(92013, 16)),
+            fluids(rf(glowstone, 576)),
+            null,
+            1920,
+            1200);
         // CoreMod CuttingMachineRecipes: patterned wafer -> chips in the Cutting Machine.
-        extra("fx:chip:simple_soc", "gregtech:gt.recipe.cutter", real.key(92794), 6,
-            items(ing(93470, 1)), null, null, 64, 900);
-        extra("fx:chip:ilc", "gregtech:gt.recipe.cutter", real.key(92779), 8,
-            items(ing(93468, 1)), null, null, 64, 900);
-        extra("fx:chip:ram", "gregtech:gt.recipe.cutter", real.key(92781), 32,
-            items(ing(93469, 1)), null, null, 96, 900);
-        extra("fx:chip:cpu", "gregtech:gt.recipe.cutter", real.key(92787), 8,
-            items(ing(cpuWafer, 1)), null, null, 128, 900);
-        extra("fx:chip:nano", "gregtech:gt.recipe.cutter", real.key(92803), 8,
-            items(ing(nanoCpuWafer, 1)), null, null, 512, 900);
+        extra(
+            "fx:chip:simple_soc",
+            "gregtech:gt.recipe.cutter",
+            real.key(92794),
+            6,
+            items(ing(93470, 1)),
+            null,
+            null,
+            64,
+            900);
+        extra(
+            "fx:chip:ilc",
+            "gregtech:gt.recipe.cutter",
+            real.key(92779),
+            8,
+            items(ing(93468, 1)),
+            null,
+            null,
+            64,
+            900);
+        extra(
+            "fx:chip:ram",
+            "gregtech:gt.recipe.cutter",
+            real.key(92781),
+            32,
+            items(ing(93469, 1)),
+            null,
+            null,
+            96,
+            900);
+        extra(
+            "fx:chip:cpu",
+            "gregtech:gt.recipe.cutter",
+            real.key(92787),
+            8,
+            items(ing(cpuWafer, 1)),
+            null,
+            null,
+            128,
+            900);
+        extra(
+            "fx:chip:nano",
+            "gregtech:gt.recipe.cutter",
+            real.key(92803),
+            8,
+            items(ing(nanoCpuWafer, 1)),
+            null,
+            null,
+            512,
+            900);
         // CoreMod CuttingMachineRecipes: NandChipArray -> 8 NAND Chips with circuit 1.
-        extra("fx:chip:nand", "gregtech:gt.recipe.cutter", real.key(4480), 8,
-            items(ing(nandChipArray, 1)), null, null, real.key(5246), 512, 100);
+        extra(
+            "fx:chip:nand",
+            "gregtech:gt.recipe.cutter",
+            real.key(4480),
+            8,
+            items(ing(nandChipArray, 1)),
+            null,
+            null,
+            real.key(5246),
+            512,
+            100);
     }
 
     private static void addCircuitAssemblerRecipes() {
         // CoreMod CircuitAssemblerRecipes. Soldering fluid is the tin/lead/soldering substitute
         // used by the pack; durations and EU/t are the CoreMod values.
-        extra("fx:circuit:nand_array", "gregtech:gt.recipe.circuitassembler", nandChipArray, 1,
-            items(ing(4959, 1), ing(92794, 1), ing(4961, 1), ing(4463, 1)), fluids(rf(soldering, 18)), null,
-            128, 150);
-        extra("fx:circuit:ic2_vacuum", "gregtech:gt.recipe.circuitassembler", real.key(4466), 1,
-            items(ing(4949, 1), ing(4951, 2), ing(4939, 2), ing(4479, 2)), fluids(rf(soldering, 72)), null,
-            16, 200);
-        extra("fx:circuit:ic2_ilc", "gregtech:gt.recipe.circuitassembler", real.key(4466), 1,
+        extra(
+            "fx:circuit:nand_array",
+            "gregtech:gt.recipe.circuitassembler",
+            nandChipArray,
+            1,
+            items(ing(4959, 1), ing(92794, 1), ing(4961, 1), ing(4463, 1)),
+            fluids(rf(soldering, 18)),
+            null,
+            128,
+            150);
+        extra(
+            "fx:circuit:ic2_vacuum",
+            "gregtech:gt.recipe.circuitassembler",
+            real.key(4466),
+            1,
+            items(ing(4949, 1), ing(4951, 2), ing(4939, 2), ing(4479, 2)),
+            fluids(rf(soldering, 72)),
+            null,
+            16,
+            200);
+        extra(
+            "fx:circuit:ic2_ilc",
+            "gregtech:gt.recipe.circuitassembler",
+            real.key(4466),
+            1,
             items(ing(4949, 1), ing(92779, 1), ing(4951, 2), ing(4465, 2), ing(4462, 2), ing(37380, 2)),
-            fluids(rf(soldering, 72)), null, 16, 200);
-        extra("fx:circuit:good_electronic", "gregtech:gt.recipe.circuitassembler", real.key(4326), 1,
-            items(ing(4959, 1), ing(4466, 2), ing(4465, 2), ing(4777, 2)), fluids(rf(soldering, 72)), null,
-            32, 300);
-        extra("fx:circuit:good_integrated", "gregtech:gt.recipe.circuitassembler", real.key(4328), 1,
+            fluids(rf(soldering, 72)),
+            null,
+            16,
+            200);
+        extra(
+            "fx:circuit:good_electronic",
+            "gregtech:gt.recipe.circuitassembler",
+            real.key(4326),
+            1,
+            items(ing(4959, 1), ing(4466, 2), ing(4465, 2), ing(4777, 2)),
+            fluids(rf(soldering, 72)),
+            null,
+            32,
+            300);
+        extra(
+            "fx:circuit:good_integrated",
+            "gregtech:gt.recipe.circuitassembler",
+            real.key(4328),
+            1,
             items(ing(4959, 1), ing(4466, 2), ing(4951, 4), ing(4465, 4), ing(40247, 4), ing(14945, 4)),
-            fluids(rf(soldering, 72)), null, 24, 400);
-        extra("fx:circuit:advanced_circuit", "gregtech:gt.recipe.circuitassembler", real.key(4838), 1,
+            fluids(rf(soldering, 72)),
+            null,
+            24,
+            400);
+        extra(
+            "fx:circuit:advanced_circuit",
+            "gregtech:gt.recipe.circuitassembler",
+            real.key(4838),
+            1,
             items(ing(4328, 1), ing(92779, 2), ing(92781, 2), ing(47772, 4), ing(6317, 8), ing(37412, 8)),
-            fluids(rf(soldering, 72)), null, 32, 800);
-        extra("fx:circuit:microprocessor", "gregtech:gt.recipe.circuitassembler", real.key(4469), 2,
+            fluids(rf(soldering, 72)),
+            null,
+            32,
+            800);
+        extra(
+            "fx:circuit:microprocessor",
+            "gregtech:gt.recipe.circuitassembler",
+            real.key(4469),
+            2,
             items(ing(86454, 1), ing(92787, 1), ing(4951, 2), ing(90996, 2), ing(47772, 2), ing(4462, 2)),
-            fluids(rf(soldering, 72)), null, 64, 200);
-        extra("fx:circuit:processor", "gregtech:gt.recipe.circuitassembler", real.key(4327), 1,
+            fluids(rf(soldering, 72)),
+            null,
+            64,
+            200);
+        extra(
+            "fx:circuit:processor",
+            "gregtech:gt.recipe.circuitassembler",
+            real.key(4327),
+            1,
             items(ing(86454, 1), ing(92787, 1), ing(4951, 4), ing(90996, 4), ing(47772, 4), ing(6313, 4)),
-            fluids(rf(soldering, 72)), null, 64, 200);
-        extra("fx:circuit:nanoprocessor", "gregtech:gt.recipe.circuitassembler", real.key(4841), 1,
+            fluids(rf(soldering, 72)),
+            null,
+            64,
+            200);
+        extra(
+            "fx:circuit:nanoprocessor",
+            "gregtech:gt.recipe.circuitassembler",
+            real.key(4841),
+            1,
             items(ing(86456, 1), ing(92803, 1), ing(90997, 8), ing(90999, 8), ing(90998, 8), ing(6317, 8)),
-            fluids(rf(soldering, 72)), null, 600, 200);
+            fluids(rf(soldering, 72)),
+            null,
+            600,
+            200);
     }
 
     private static void extra(String id, String machine, ItemKey output, int count, List<RecipeIngredient> ingredients,
