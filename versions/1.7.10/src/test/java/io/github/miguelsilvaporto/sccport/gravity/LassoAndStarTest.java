@@ -123,6 +123,19 @@ class LassoAndStarTest {
     }
 
     @Test
+    void aBubbleReleasedInAnotherDimensionGivesTheNewOne() {
+        bubbles(5, 1);
+        GravityTestWorld.Cow cow = cow();
+        assertTrue(StarLassoItem.tryCatch(player, lasso, cow));
+        ItemStack bubble = player.inventory.mainInventory[5];
+        world.provider.dimensionId = -1;
+        assertTrue(StarBubbleItem.release(bubble, player, world, 4, 63, 4, 1));
+        GravityTestWorld.Cow back = world.all(GravityTestWorld.Cow.class)
+            .get(0);
+        assertEquals(-1, back.dimension);
+    }
+
+    @Test
     void hostileCreaturesMustBeSmallAndWeakAndCostMore() {
         bubbles(5, 2);
         assertEquals("scc.lasso.no.big", StarLassoItem.refusal(player, zombie(41.0F, 1.0F)));
