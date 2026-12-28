@@ -32,6 +32,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
+import io.github.miguelsilvaporto.sccport.order.OrderMaxPlanner;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** The planner chooses hand or machine by material, time, energy and tool wear. */
@@ -187,6 +188,157 @@ class PlannerChoiceCostTest {
                 plan.getItemsLeft()
                     .containsKey(ItemKey.of(stack(hammer, 1, 8))));
         }
+    }
+
+    @Test
+    void toolMaterialAlreadyNeededByTheOrderIsLeftForTheOrder() {
+        Item steel = item("reserve_steel");
+        Item iron = item("reserve_iron");
+        Item part = item("reserve_part");
+        Item steelHammer = wearTool("reserve_steel_hammer", 100);
+        Item ironHammer = wearTool("reserve_iron_hammer", 10);
+        CraftRecipe steelCraft = table(stack(steelHammer, 1), stack(steel, 1));
+        CraftRecipe ironCraft = table(stack(ironHammer, 1), stack(iron, 1));
+        CraftRecipe partRecipe = CraftRecipe.of(
+            stack(part, 1),
+            Ingredient.of(stack(steel, 1)),
+            Ingredient.of(stack(steelHammer, 1), stack(ironHammer, 1)));
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        put(stock, stack(steel, 1), 10L);
+        put(stock, stack(iron, 1), 10L);
+        PlanEnvironment env = PlanEnvironment.builder()
+            .noMachines()
+            .build();
+        CraftPlan plan = plan(
+            stack(part, 1),
+            10L,
+            stock,
+            source(Arrays.asList(steelCraft, ironCraft, partRecipe)),
+            env);
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        assertEquals(Long.valueOf(10L), plan.getItemsTaken().get(key(steel)));
+        assertEquals(Long.valueOf(1L), plan.getItemsTaken().get(key(iron)));
+        long steelToolSteps = 0L;
+        long ironToolSteps = 0L;
+        for (CraftStep step : plan.getSteps()) {
+            if (step.getRecipe() == steelCraft) {
+                steelToolSteps += step.getTimes();
+            }
+            if (step.getRecipe() == ironCraft) {
+                ironToolSteps += step.getTimes();
+            }
+        }
+        assertEquals(0L, steelToolSteps, "steel belongs to the order");
+        assertEquals(1L, ironToolSteps, "make the tool of the material the order does not need");
+        assertEquals(Long.valueOf(10L), plan.getItemsLeft().get(key(part)));
+    }
+
+    @Test
+    void onlySteelMissingCountsTheToolAndMaxIncludesIt() {
+        Item steel = item("only_steel");
+        Item part = item("only_steel_part");
+        Item hammer = wearTool("only_steel_hammer", 100);
+        CraftRecipe hammerCraft = table(stack(hammer, 1), stack(steel, 1));
+        CraftRecipe partRecipe = tableWithTool(
+            stack(part, 1),
+            Collections.singletonList(stack(steel, 1)),
+            stack(hammer, 1));
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        put(stock, stack(steel, 1), 10L);
+        PlanEnvironment env = PlanEnvironment.builder()
+            .noMachines()
+            .build();
+        RecipeSource source = source(Arrays.asList(hammerCraft, partRecipe));
+        CraftPlan plan = plan(stack(part, 1), 10L, stock, source, env);
+        assertFalse(plan.isPossible());
+        assertEquals(
+            Long.valueOf(1L),
+            plan.getMissingItems().get(key(steel)),
+            "missing steel includes the hammer: " + plan.getMissingItems());
+        assertEquals(Long.valueOf(10L), plan.getItemsTaken().get(key(steel)));
+        OrderMaxPlanner.Result max = OrderMaxPlanner.evaluate(
+            stack(part, 1),
+            stock,
+            source,
+            FluidStore.empty(),
+            FluidOption.AUTO,
+            env);
+        assertEquals(9, max.getMaxAmount(), "the hammer costs one of the ten steel");
+    }
+
+    @Test
+    void machineThatNeedsNoToolWinsOverMakingATool() {
+        Item steel = item("machine_steel");
+        Item iron = item("machine_iron");
+        Item part = item("machine_part");
+        Item hammer = wearTool("machine_hammer", 100);
+        CraftRecipe hammerCraft = table(stack(hammer, 1), repeat(stack(iron, 1), 6));
+        CraftRecipe handPart = tableWithTool(
+            stack(part, 1),
+            Collections.singletonList(stack(steel, 1)),
+            stack(hammer, 1));
+        CraftRecipe machinePart = machine(
+            "gregtech:bender",
+            100,
+            24,
+            stack(part, 1),
+            Collections.singletonList(stack(steel, 1)),
+            Collections.<ItemStack>emptyList(),
+            null,
+            null,
+            null);
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        put(stock, stack(steel, 1), 100L);
+        put(stock, stack(iron, 1), 100L);
+        PlanEnvironment env = PlanEnvironment.builder()
+            .machine("gregtech:bender", 1, LV, true)
+            .build();
+        CraftPlan plan = plan(
+            stack(part, 1),
+            8L,
+            stock,
+            source(Arrays.asList(hammerCraft, handPart, machinePart)),
+            env);
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        assertEquals(machinePart, singleTargetStep(plan, key(part)).getRecipe());
+        assertFalse(plan.getItemsTaken().containsKey(key(iron)));
+        assertEquals(Long.valueOf(8L), plan.getItemsTaken().get(key(steel)));
+    }
+
+    @Test
+    void wornStockToolIsUsedFirstAndOnlyAsManyNewOnesAreMadeAsNeeded() {
+        Item steel = item("worn_steel");
+        Item iron = item("worn_iron");
+        Item part = item("worn_part");
+        Item hammer = wearTool("worn_hammer", 10);
+        CraftRecipe hammerCraft = table(stack(hammer, 1), stack(iron, 1));
+        CraftRecipe partRecipe = tableWithTool(
+            stack(part, 1),
+            Collections.singletonList(stack(steel, 1)),
+            stack(hammer, 1));
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        put(stock, stack(steel, 1), 10L);
+        put(stock, stack(iron, 1), 10L);
+        put(stock, stack(hammer, 1, 5), 1L);
+        PlanEnvironment env = PlanEnvironment.builder()
+            .noMachines()
+            .build();
+        CraftPlan plan = plan(
+            stack(part, 1),
+            10L,
+            stock,
+            source(Arrays.asList(hammerCraft, partRecipe)),
+            env);
+        assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
+        assertEquals(Long.valueOf(1L), plan.getItemsTaken().get(key(iron)), "one new hammer");
+        assertEquals(Long.valueOf(10L), plan.getItemsLeft().get(key(part)));
+        assertNotNull(plan.getTools());
+        assertEquals(1, plan.getTools().size());
+        io.github.miguelsilvaporto.sccport.craft.ToolSummary summary = plan.getTools().get(0);
+        assertEquals(1L, summary.getToolsTaken(), "the worn stock hammer is used first");
+        assertEquals(1L, summary.getToolsCrafted(), "only one new hammer for the rest");
+        assertEquals(1L, summary.getToolsBroken(), "the worn hammer broke");
+        assertEquals(1L, summary.getToolsReturned(), "the new hammer is returned");
     }
 
     @Test

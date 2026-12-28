@@ -10,6 +10,8 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.IFluidContainerItem;
 import net.minecraftforge.oredict.OreDictionary;
 
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
 /** Tool and ingredient matching helpers. Tool wear is always obtained from the item itself. */
 final class ToolLogic {
 
@@ -108,6 +110,70 @@ final class ToolLogic {
             return null;
         }
         return copySingle(result);
+    }
+
+    /**
+     * Key of a tool without its wear, keeping material NBT and the tool type. Used to name a
+     * tool once in a plan even when its wear changed between steps.
+     */
+    static ItemKey normalizedToolKey(ItemStack stack, ToolKind kind) {
+        if (!isValid(stack)) {
+            return null;
+        }
+        if (kind == null) {
+            kind = describeKnown(stack);
+        }
+        ItemStack copy = copySingle(stack);
+        if (kind != null) {
+            if (kind.getMode() == ToolKind.WearMode.DAMAGE_WEAR) {
+                copy.setItemDamage(0);
+            } else if (kind.getMode() == ToolKind.WearMode.NBT_WEAR) {
+                copy.stackTagCompound = withoutToolWear(copy.stackTagCompound);
+            }
+        }
+        return ItemKey.of(copy);
+    }
+
+    private static NBTTagCompound withoutToolWear(NBTTagCompound tag) {
+        if (tag == null) {
+            return null;
+        }
+        NBTTagCompound copy = (NBTTagCompound) tag.copy();
+        if (copy.hasKey("GT.ToolStats", 10)) {
+            NBTTagCompound stats = (NBTTagCompound) copy.getCompoundTag("GT.ToolStats")
+                .copy();
+            stats.removeTag("Damage");
+            copy.setTag("GT.ToolStats", stats);
+        }
+        copy.removeTag("wear");
+        copy.removeTag("Damage");
+        return copy;
+    }
+
+    /** Material named by a tool's own NBT, or null when it does not name one. */
+    static String materialName(ItemStack stack) {
+        if (!isValid(stack) || stack.stackTagCompound == null) {
+            return null;
+        }
+        NBTTagCompound tag = stack.stackTagCompound;
+        if (tag.hasKey("GT.ToolStats", 10)) {
+            NBTTagCompound stats = tag.getCompoundTag("GT.ToolStats");
+            if (stats.hasKey("PrimaryMaterial", 8)) {
+                String name = stats.getString("PrimaryMaterial");
+                if (name != null && !name.trim()
+                    .isEmpty()) {
+                    return name.trim();
+                }
+            }
+        }
+        if (tag.hasKey("PrimaryMaterial", 8)) {
+            String name = tag.getString("PrimaryMaterial");
+            if (name != null && !name.trim()
+                .isEmpty()) {
+                return name.trim();
+            }
+        }
+        return null;
     }
 
     static boolean isToolStack(ItemStack stack) {

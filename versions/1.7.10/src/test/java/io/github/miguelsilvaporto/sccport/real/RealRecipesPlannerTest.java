@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -188,52 +189,69 @@ class RealRecipesPlannerTest {
             assertEquals(0L, tool.getToolsTaken(), "G1 has no stock tools: " + tool);
             assertTrue(tool.getToolsCrafted() > 0L, "tool must be made from stock material: " + tool);
         }
-        // Every tool craft uses a table recipe paid with materials that are in the G1 stock.
+        // The Garage 1 stock pays every tool and raw material for one Vacuum Tube.
         assertCount(plan.getItemsTaken(), real.key(536), 6L);
-        assertCount(plan.getItemsTaken(), real.key(570), 8L);
-        assertCount(plan.getItemsTaken(), real.key(4904), 9L);
+        assertCount(plan.getItemsTaken(), real.key(1575), 21L);
+        assertCount(plan.getItemsTaken(), real.key(4619), 8L);
+        assertCount(plan.getItemsTaken(), real.key(527), 2L);
+        assertCount(plan.getItemsTaken(), real.key(36838), 1L);
     }
 
     @Test
-    void electronicCircuitInG1ReportsRawMissingWithoutTools() {
+    void electronicCircuitInG1ReportsTheNormalRecipeAndRawMissing() {
         RealRecipes real = RealRecipes.loadConfigured();
         CraftPlan plan = plan(real, "G1", 4466, 1);
         assertFalse(plan.isPossible(), describe(real, plan));
         assertEquals(PlanProblem.NONE, plan.getProblem());
         assertFalse(plan.isLimitReached(), describe(real, plan));
         assertEquals(
-            2,
+            27,
             plan.getSteps()
                 .size(),
             describe(real, plan));
-        assertEquals(
-            1,
-            plan.getMissingItems()
-                .size(),
-            describe(real, plan));
-        Map.Entry<ItemKey, Long> missing = plan.getMissingItems()
-            .entrySet()
-            .iterator()
-            .next();
-        assertEquals(
-            "Integrated Logic Circuit",
-            missing.getKey()
-                .toStack(1)
-                .getDisplayName());
-        assertEquals(Long.valueOf(1L), missing.getValue());
+        Map<String, Long> missing = new LinkedHashMap<String, Long>();
+        for (Map.Entry<ItemKey, Long> entry : plan.getMissingItems()
+            .entrySet()) {
+            missing.put(
+                displayName(entry.getKey()),
+                entry.getValue());
+        }
+        assertEquals(Long.valueOf(2L), missing.get("Glass Tube"), describe(real, plan));
+        assertEquals(Long.valueOf(1L), missing.get("Wood Plank"), describe(real, plan));
+        assertEquals(Long.valueOf(3L), missing.get("Rubber Sheet"), describe(real, plan));
+        assertEquals(3, plan.getMissingItems()
+            .size(), describe(real, plan));
         assertTrue(
             plan.getMissingFluids()
                 .isEmpty(),
             describe(real, plan));
-        assertTrue(
-            real.recipesFor(missing.getKey())
-                .isEmpty(),
-            "raw missing item must have no recipe");
         assertNoPlaceholderMissing(plan);
-        assertTrue(
-            plan.getTools()
-                .isEmpty(),
-            describe(real, plan));
+        assertFalse(
+            missing.containsKey("Integrated Logic Circuit"),
+            "the exotic circuit shortcut must not be chosen");
+        assertFalse(
+            missing.containsKey("Counter Sensor Location Card"),
+            "the exotic sensor card shortcut must not be chosen");
+        assertTrue(plan.getTools()
+            .size() > 0, describe(real, plan));
+        for (ToolSummary tool : plan.getTools()) {
+            assertEquals(0L, tool.getToolsTaken(), describe(real, plan));
+            assertTrue(tool.getToolsCrafted() > 0L, describe(real, plan));
+        }
+        boolean vacuumTube = false;
+        boolean resistor = false;
+        boolean circuitBoard = false;
+        for (CraftStep step : plan.getSteps()) {
+            String output = displayName(
+                step.getRecipe()
+                    .getOutputKey());
+            vacuumTube |= "Vacuum Tube".equals(output);
+            resistor |= "Resistor".equals(output);
+            circuitBoard |= "Circuit Board".equals(output);
+        }
+        assertTrue(vacuumTube, "normal way needs vacuum tubes: " + describe(real, plan));
+        assertTrue(resistor, "normal way needs resistors: " + describe(real, plan));
+        assertTrue(circuitBoard, "normal way needs a circuit board: " + describe(real, plan));
     }
 
     @Test
@@ -294,45 +312,86 @@ class RealRecipesPlannerTest {
             assertFalse(plan.isPossible(), net + " " + describe(real, plan));
             assertEquals(PlanProblem.NONE, plan.getProblem(), net + " " + describe(real, plan));
             assertFalse(plan.isLimitReached(), net + " " + describe(real, plan));
+            boolean g3 = "G3".equals(net);
             assertEquals(
-                1,
+                g3 ? 30 : "G2".equals(net) ? 26 : 20,
                 plan.getSteps()
                     .size(),
                 net + " " + describe(real, plan));
-            assertEquals(
-                "gregtech:gt.recipe.assembler",
-                plan.getSteps()
-                    .get(0)
-                    .getRecipe()
-                    .getMachineType());
-            assertEquals(
-                1,
-                plan.getMissingItems()
-                    .size(),
+            assertTrue(
+                displayName(
+                    plan.getSteps()
+                        .get(plan.getSteps()
+                            .size() - 1)
+                        .getRecipe()
+                        .getOutputKey()).equals("Electronic Circuit"),
                 net + " " + describe(real, plan));
-            Map.Entry<ItemKey, Long> missing = plan.getMissingItems()
-                .entrySet()
-                .iterator()
-                .next();
-            assertEquals(
-                "Counter Sensor Location Card",
-                missing.getKey()
-                    .toStack(1)
-                    .getDisplayName());
-            assertEquals(Long.valueOf(1L), missing.getValue());
-            assertTrue(
-                plan.getMissingFluids()
-                    .isEmpty(),
-                describe(real, plan));
-            assertTrue(
-                real.recipesFor(missing.getKey())
-                    .isEmpty(),
-                "missing card has no recipe in the pack");
+            for (CraftStep step : plan.getSteps()) {
+                assertFalse(
+                    step.getRecipe()
+                        .isMachineRecipe()
+                        && "gregtech:gt.recipe.assembler".equals(
+                            step.getRecipe()
+                                .getMachineType())
+                        && displayName(
+                            step.getRecipe()
+                                .getOutputKey()).equals("Electronic Circuit"),
+                    net + " must use the normal table recipe, not the card shortcut: " + describe(real, plan));
+            }
             assertNoPlaceholderMissing(plan);
+            if (g3) {
+                assertEquals(
+                    1,
+                    plan.getMissingItems()
+                        .size(),
+                    net + " " + describe(real, plan));
+                Map.Entry<ItemKey, Long> missing = plan.getMissingItems()
+                    .entrySet()
+                    .iterator()
+                    .next();
+                assertEquals(
+                    "Mold (Ball)",
+                    missing.getKey()
+                        .toStack(1)
+                        .getDisplayName());
+                assertEquals(Long.valueOf(1L), missing.getValue());
+                assertEquals(
+                    1,
+                    plan.getMissingFluids()
+                        .size(),
+                    net + " " + describe(real, plan));
+                assertEquals(
+                    Long.valueOf(18L),
+                    plan.getMissingFluids()
+                        .values()
+                        .iterator()
+                        .next());
+            } else {
+                assertTrue(
+                    plan.getMissingItems()
+                        .isEmpty(),
+                    net + " " + describe(real, plan));
+                assertCountFluid(plan, "molten.brass", 144L);
+                assertCountFluid(plan, "molten.steel", 576L);
+                assertEquals(
+                    2,
+                    plan.getMissingFluids()
+                        .size(),
+                    net + " " + describe(real, plan));
+            }
             assertTrue(
                 plan.getTools()
-                    .isEmpty(),
-                net + " " + describe(real, plan));
+                    .size() > 0,
+                net + " uses tools: " + describe(real, plan));
+            for (ToolSummary tool : plan.getTools()) {
+                if ("G4".equals(net)) {
+                    assertTrue(tool.getToolsTaken() > 0L, "G4 uses its stock tools: " + tool);
+                    assertEquals(0L, tool.getToolsCrafted(), "G4 does not craft tools: " + tool);
+                } else {
+                    assertEquals(0L, tool.getToolsTaken(), net + " has no stock tools: " + tool);
+                    assertTrue(tool.getToolsCrafted() > 0L, net + " must craft tools: " + tool);
+                }
+            }
         }
     }
 
