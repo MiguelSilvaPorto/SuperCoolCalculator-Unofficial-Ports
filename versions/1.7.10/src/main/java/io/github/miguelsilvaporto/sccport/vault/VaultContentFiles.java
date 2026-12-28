@@ -187,7 +187,7 @@ final class VaultContentFiles {
     /**
      * Writes one version, trying a few times: on Windows a virus scanner or a backup may hold the file for a moment.
      */
-    static boolean write(File directory, String id, long version, String owner, VaultItemStore.Snapshot contents) {
+    static boolean write(File directory, String id, long version, String owner, VaultStoreSnapshot contents) {
         IOException last = null;
         for (int attempt = 0; attempt < TRIES; attempt++) {
             if (attempt > 0) {
@@ -213,8 +213,8 @@ final class VaultContentFiles {
         }
     }
 
-    private static void writeOnce(File directory, String id, long version, String owner,
-        VaultItemStore.Snapshot contents) throws IOException {
+    private static void writeOnce(File directory, String id, long version, String owner, VaultStoreSnapshot contents)
+        throws IOException {
         if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
             throw new IOException("no folder " + directory);
         }
@@ -399,11 +399,30 @@ final class VaultContentFiles {
         }
     }
 
+    /** The file of an old-format name, brought back when the clean-up had moved it away. */
+    private static File oldFormatFile(File directory, String id, String ending) {
+        File file = new File(directory, id + ending);
+        if (file.isFile()) {
+            return file;
+        }
+        File old = new File(new File(directory, OLD), id + ending);
+        if (old.isFile()) {
+            try {
+                Files.move(old.toPath(), file.toPath());
+                return file;
+            } catch (IOException e) {
+                return old;
+            }
+        }
+        return file;
+    }
+
     /** Files of the first format, {@code <id>.dat} with the version before it as {@code .bak}. */
     private static Loaded first(File directory, String id, long version) throws BusyException {
-        Loaded best = null;
+        Loaded older = null;
+        Loaded newer = null;
         for (String ending : new String[] { ".dat", ".dat.bak" }) {
-            File file = new File(directory, id + ending);
+            File file = oldFormatFile(directory, id, ending);
             if (!file.isFile()) {
                 continue;
             }
@@ -416,8 +435,12 @@ final class VaultContentFiles {
                 if (version < 0L || found == version) {
                     return new Loaded(root.getCompoundTag("store"), false, false, found, null);
                 }
-                if (best == null || found < version && (best.version > version || found > best.version)) {
-                    best = new Loaded(root.getCompoundTag("store"), true, false, found, null);
+                if (found < version) {
+                    if (older == null || found > older.version) {
+                        older = new Loaded(root.getCompoundTag("store"), true, false, found, null);
+                    }
+                } else if (newer == null || found < newer.version) {
+                    newer = new Loaded(root.getCompoundTag("store"), true, false, found, null);
                 }
             } catch (BusyException e) {
                 throw e;
@@ -427,6 +450,9 @@ final class VaultContentFiles {
                 continue;
             }
         }
-        return best == null ? new Loaded(null, false, false, -1L, null) : best;
+        if (older != null) {
+            return older;
+        }
+        return newer == null ? new Loaded(null, false, false, -1L, null) : newer;
     }
 }

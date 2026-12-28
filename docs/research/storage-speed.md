@@ -31,11 +31,13 @@ Three places were considered:
 | `WorldSavedData` | Lives in the world directory, has a save hook, easy to look up | All vaults share one file and one rewrite: a damaged file loses every vault, and saving one vault rewrites all of them. There is no per-vault last-good copy. |
 | Per-world file per vault | One file per vault under `<world>/scc_vault/<id>.dat`; only the changed vault is written; a damaged file affects only that vault; one last-good backup per vault | Needs a safe write order, a claim table so copies cannot share a file, and a decision for a crash between the file save and the chunk save. Those are handled below. |
 
-The per-vault file was chosen for large item vaults. Small vaults stay in the chunk, so ordinary storage has no
-extra file. A store moves to its own file when it has more than 512 kinds, when its compressed tag is larger than
-8 KiB, or when all vaults of the chunk together would hold more than 256 KiB in it. The chunk then keeps only a
-reference, `storeId` and `storeVersion`. (The first limit was 60 KiB per vault: 18 such vaults in one chunk pass
-1 MB, and the game then does not save the chunk at all and says nothing.)
+The per-vault file was chosen for large item, fluid and energy vaults, through the same shared code in
+`TileEntityVaultStorage`. Small vaults stay in the chunk, so ordinary storage has no extra file. A store of any kind
+moves to its own file when it has more than 512 kinds, when its compressed tag is larger than 8 KiB, or when all
+vaults of the chunk together would hold more than 256 KiB in it. The chunk then keeps only a reference, `storeId`
+and `storeVersion`. (The first limit was 60 KiB per vault: 18 such vaults in one chunk pass 1 MB, and the game then
+does not save the chunk at all and says nothing.) A vault that fits inline again after its contents shrink returns
+to the chunk; its old file is not deleted and is left for the clean-up.
 
 ### Files that never change
 
@@ -69,31 +71,37 @@ Rules:
 - **A write that fails** is tried three times. Then the contents go into the chunk after all, up to 640 KiB for all
   vaults of the chunk. Beyond that they wait in memory and are tried again, at first after 5 seconds and at most
   after 5 minutes, and once more when the server stops. The operators get a message at most every 10 minutes.
-- **Breaking** makes sure that a file can be made and hands a snapshot of the contents to another thread; the item
-  carries the reference. If no file can be made, the contents are split over several items as before. Until the file
-  is complete its contents are read from memory. Saving a chunk and picking up a vault item wait for the thread.
+- **Breaking** writes the new version synchronously before the item can name it; the item carries the reference.
+  If no file can be written, the contents are split over several items as before, so nothing is lost and no item
+  names a file that is not on the disk. Chunk saves that cannot write the file of a store too large for the chunk
+  keep its contents in memory and retry in the background; saving a chunk or picking up such an item waits for
+  that thread.
 - **Clean-up** (`VaultContentCleaner`): after a start one file per second is looked at. It goes to `scc_vault/old`
   when it is at least 30 days old, no vault loaded since the start has its id, the saved chunk of its place does not
-  refer to it, and no item can: an item counts as gone 30 days after it was placed. When any of this cannot be told,
-  the file stays, so the file of an item that burned stays for ever. `/scc status` shows the numbers.
+  refer to it, and no item can: an item counts as gone 30 days after it was placed. Files of the first format have
+  no owner place; their version is read from their NBT and they go only when no saved chunk, item or data file of
+  the world mentions their id, and stay when that cannot be read. When any of this cannot be told, the file stays,
+  so the file of an item that burned stays for ever. A file in `scc_vault/old` is still found if something asks
+  for it after all. `/scc status` shows the numbers.
 
 ### What a player loses at worst in a crash
 
 The same as with a chest: what was changed since the chunk and the player were last saved (the game saves every 45
 seconds). If only one of the two was saved, items that moved between them are missing or there twice, as with a
-chest. Nothing older is lost, and no vault is locked. `VaultFileRandomTest` checks this with 500 random games.
+chest. Nothing older is lost, and no vault is locked. `VaultFileRandomTest` checks this with 1,000 random games
+over item, fluid and energy vaults, including failed writes, clean-up, old-format files and connector passes.
 
 It can be worse in these cases:
 
 | Case | What happens |
 | --- | --- |
 | The folder cannot be written, the vaults of one chunk hold more than 640 KiB, and the server crashes before it works again | The vault goes back to its last written version; the operators were told before. |
-| The server crashes in the fraction of a second in which the file of a vault just broken is written, and the item reached a saved player without being picked up from the ground | The item gets the nearest older version, or stays locked if there is none. |
 | A version on the disk is damaged from outside | The nearest version, with a message. |
 | The disk ignores the flush and the power fails | The last seconds, as with the region files of the game. |
 
-A chunk save writes the file of a changed vault on the server thread, because the chunk may not reach the disk first.
-For 50,000 kinds with large NBT this still takes some hundred milliseconds per save in which the vault changed.
+A chunk save and breaking write the file of a changed vault on the server thread, because the chunk or the item may
+not reach the disk first. For 50,000 kinds with large NBT this still takes some hundred milliseconds in which the
+vault changed.
 
 ## Keyed storage and operation counts
 
@@ -120,8 +128,9 @@ availability, order trigger, transfer with crafting, requester) receives that sa
 - Foreign storages are read in passes, in the order of the connectors, with 256 slots and 2 ms per `list()` call. At
   the start of every pass each connector is asked again what stands in front of it, so a chest placed later, a chest
   whose chunk was loaded again and the decision of the filter per slot are never older than one pass. A running pass
-  is always finished; changes meanwhile are seen by the next one. All connectors of a pass share one set of counted
-  slots, so two connectors on one storage never count it twice.
+  is always finished before a connector change starts another one; changes meanwhile are seen by the one after, and
+  a slot of a connector that is gone or filtered out is not offered from the running pass. All connectors of a pass
+  share one set of counted slots, so two connectors on one storage never count it twice.
 - `NetworkCache` only drops a view when a network node or connector-relevant block changes. A
   redstone block beside a cable has no tile entity and is not a network site, so a redstone pulse
   keeps the view and its hits/misses counters unchanged (covered by a counted test).

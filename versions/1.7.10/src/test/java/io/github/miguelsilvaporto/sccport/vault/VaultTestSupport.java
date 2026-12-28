@@ -39,6 +39,7 @@ final class VaultTestSupport {
         mappings = true;
         mapTile(TileEntityItemVault.class, "scc_vault_test_item");
         mapTile(TileEntityFluidVault.class, "scc_vault_test_fluid");
+        mapTile(VaultTestFluidVault.class, "scc_vault_test_fluid_factory");
         mapTile(TileEntityEnergyVault.class, "scc_vault_test_energy_base");
         mapTile(RfEnergyBridge.tileClass(), "scc_vault_test_energy");
     }

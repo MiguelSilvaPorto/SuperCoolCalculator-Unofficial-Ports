@@ -128,6 +128,87 @@ class NetworkPassTest {
             "a hidden item took the slot of a shown one");
     }
 
+    @Test
+    void connectorChangesDuringALongPassDoNotMakeTheLastSlotUnreachable() {
+        Big big = new Big(4000);
+        ItemFilter filter = new ItemFilter(27, TestItems.lookup(), TestItems.oreLookup());
+        filter.set(0, "i:" + TestItems.id(other));
+        ConnectorState state = new ConnectorState(filter);
+        state.setFilterReads(true);
+        NetworkView view = view(new FakeStorageWorld().tile(1, 0, 0, big), state);
+        assertTrue(
+            view.list()
+                .isEmpty());
+        big.slots[3999] = TestItems.stack(other, 5);
+        for (int turn = 0; turn < 200; turn++) {
+            filter.set(1, turn % 2 == 0 ? "i:" + TestItems.id(item) : null);
+            if (view.list()
+                .containsKey(key(other))) {
+                return;
+            }
+        }
+        throw new AssertionError("the last slot was never reached while the connector changed");
+    }
+
+    @Test
+    void aFilteredOutSlotIsNotOfferedDuringTheRunningPass() {
+        Big big = new Big(4000);
+        big.slots[1000] = TestItems.stack(other, 5);
+        ItemFilter filter = new ItemFilter(27, TestItems.lookup(), TestItems.oreLookup());
+        filter.set(0, "i:" + TestItems.id(other));
+        filter.set(1, "i:" + TestItems.id(item));
+        ConnectorState state = new ConnectorState(filter);
+        state.setFilterReads(true);
+        NetworkView view = view(new FakeStorageWorld().tile(1, 0, 0, big), state);
+        assertTrue(
+            view.list()
+                .containsKey(key(other)));
+        view.list();
+        filter.set(0, "i:" + TestItems.id(item));
+        assertTrue(
+            !view.list()
+                .containsKey(key(other)),
+            "a slot now hidden by the filter was still offered from the running pass");
+    }
+
+    @Test
+    void aFilteredOutSlotIsNotOfferedWhenTheNextPassStarts() {
+        Big big = new Big(4000);
+        big.slots[1000] = TestItems.stack(other, 5);
+        ItemFilter filter = new ItemFilter(27, TestItems.lookup(), TestItems.oreLookup());
+        filter.set(0, "i:" + TestItems.id(other));
+        filter.set(1, "i:" + TestItems.id(item));
+        ConnectorState state = new ConnectorState(filter);
+        state.setFilterReads(true);
+        NetworkView view = view(new FakeStorageWorld().tile(1, 0, 0, big), state);
+        assertTrue(
+            view.list()
+                .containsKey(key(other)));
+        filter.set(0, "i:" + TestItems.id(item));
+        assertTrue(
+            !view.list()
+                .containsKey(key(other)),
+            "a slot now hidden by the filter was still offered when the pass began");
+    }
+
+    @Test
+    void aSlotOfAGoneConnectorIsNotOfferedDuringTheRunningPass() {
+        Big big = new Big(4000);
+        big.slots[1000] = TestItems.stack(other, 5);
+        FakeStorageWorld world = new FakeStorageWorld().tile(1, 0, 0, big);
+        NetworkView view = view(world, new ConnectorState());
+        assertTrue(
+            view.list()
+                .containsKey(key(other)));
+        view.list();
+        world.getCable(0, 0, 0)
+            .invalidate();
+        assertTrue(
+            !view.list()
+                .containsKey(key(other)),
+            "a slot of a gone connector was still offered from the running pass");
+    }
+
     private static final class Big extends TileEntity implements IInventory {
 
         private final net.minecraft.item.ItemStack[] slots;
