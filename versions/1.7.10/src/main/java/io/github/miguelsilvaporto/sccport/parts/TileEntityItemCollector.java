@@ -7,7 +7,9 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
@@ -18,6 +20,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -32,6 +35,8 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
     public static final int DEFAULT_EVERY = 10;
 
     private static final int SWEEP_ENTITY_BUDGET = 64;
+    /** So many kinds may be refused before the network counts as full for this sweep. */
+    private static final int SWEEP_REFUSED_BUDGET = 16;
     private static final long SWEEP_NANOS_BUDGET = 1_500_000L;
 
     private int range = DEFAULT_RANGE;
@@ -154,6 +159,7 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
         long deadline = System.nanoTime() + SWEEP_NANOS_BUDGET;
         NetworkView view = null;
         boolean changed = false;
+        Set<ItemKey> refused = null;
         try {
             for (; checked < total && checked < SWEEP_ENTITY_BUDGET; checked++) {
                 if (checked > 0 && (checked & 7) == 0 && System.nanoTime() >= deadline) {
@@ -183,6 +189,10 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
                     full = true;
                     break;
                 }
+                ItemKey key = ItemKey.of(stack);
+                if (refused != null && refused.contains(key)) {
+                    continue;
+                }
                 ItemStack before = stack.copy();
                 ItemStack remainder = PartMachineLogic.collectIntoStore(view, stack);
                 int moved = before.stackSize - (remainder == null ? 0 : remainder.stackSize);
@@ -195,10 +205,17 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
                         entity.setEntityItemStack(remainder);
                     }
                 } else {
-                    // The network accepts nothing more right now; do not ask it once per item
-                    // lying on the floor.
-                    full = true;
-                    break;
+                    // No storage takes this kind now, but one may take the next; a full network is still
+                    // not asked for everything that lies on the floor.
+                    if (refused == null) {
+                        refused = new HashSet<ItemKey>();
+                    }
+                    refused.add(key);
+                    if (refused.size() >= SWEEP_REFUSED_BUDGET) {
+                        full = true;
+                        checked++;
+                        break;
+                    }
                 }
             }
         } catch (Throwable ignored) {
