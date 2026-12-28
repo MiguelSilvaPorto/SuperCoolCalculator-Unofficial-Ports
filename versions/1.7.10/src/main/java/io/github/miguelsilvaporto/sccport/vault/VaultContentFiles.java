@@ -401,7 +401,8 @@ final class VaultContentFiles {
 
     /** Files of the first format, {@code <id>.dat} with the version before it as {@code .bak}. */
     private static Loaded first(File directory, String id, long version) throws BusyException {
-        Loaded best = null;
+        Loaded older = null;
+        Loaded newer = null;
         for (String ending : new String[] { ".dat", ".dat.bak" }) {
             File file = new File(directory, id + ending);
             if (!file.isFile()) {
@@ -416,8 +417,12 @@ final class VaultContentFiles {
                 if (version < 0L || found == version) {
                     return new Loaded(root.getCompoundTag("store"), false, false, found, null);
                 }
-                if (best == null || found < version && (best.version > version || found > best.version)) {
-                    best = new Loaded(root.getCompoundTag("store"), true, false, found, null);
+                if (found < version) {
+                    if (older == null || found > older.version) {
+                        older = new Loaded(root.getCompoundTag("store"), true, false, found, null);
+                    }
+                } else if (newer == null || found < newer.version) {
+                    newer = new Loaded(root.getCompoundTag("store"), true, false, found, null);
                 }
             } catch (BusyException e) {
                 throw e;
@@ -427,6 +432,9 @@ final class VaultContentFiles {
                 continue;
             }
         }
-        return best == null ? new Loaded(null, false, false, -1L, null) : best;
+        if (older != null) {
+            return older;
+        }
+        return newer == null ? new Loaded(null, false, false, -1L, null) : newer;
     }
 }

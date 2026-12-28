@@ -65,6 +65,21 @@ class VaultFileStorageTest {
         return VaultTestSupport.stack(item, 1, index % 7, "k", index);
     }
 
+    private static void writeOldFormat(File folder, String id, String suffix, long version, Item item) throws Exception {
+        VaultItemStore store = new VaultItemStore(-1L, null);
+        assertEquals(2L * version, store.insertKey(ItemKey.of(keyStack(item, (int) version)), 2L * version, false));
+        NBTTagCompound storeTag = new NBTTagCompound();
+        store.save(storeTag);
+        NBTTagCompound root = new NBTTagCompound();
+        root.setInteger("format", 1);
+        root.setString("id", id);
+        root.setLong("version", version);
+        root.setTag("store", storeTag);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(folder, id + suffix))) {
+            net.minecraft.nbt.CompressedStreamTools.writeCompressed(root, out);
+        }
+    }
+
     private static List<ItemStack> fillLarge(TileEntityItemVault vault) {
         Item[] items = new Item[6];
         for (int i = 0; i < items.length; i++) {
@@ -335,6 +350,39 @@ class VaultFileStorageTest {
         energy.writeToNBT(energyTag);
         assertTrue(energyTag.hasKey("storeId", 8), "energy vault over the chunk limit must move to a file");
         assertFalse(energyTag.hasKey("store"));
+    }
+
+    @Test
+    void anOldFormatFilePicksTheNearestOlderVersionThenTheNearestNewer() throws Exception {
+        File dir = worldDirectory();
+        File folder = new File(dir, VaultContentFiles.DIRECTORY);
+        assertTrue(folder.mkdirs());
+        String id = "legacy-vault";
+        Item item = VaultTestSupport.item(64);
+        writeOldFormat(folder, id, ".dat", 7L, item);
+        writeOldFormat(folder, id, ".dat.bak", 6L, item);
+
+        VaultContentFiles.Loaded nearestNewer = VaultContentFiles.load(folder, id, 5L);
+        assertNotNull(nearestNewer.store);
+        assertTrue(nearestNewer.recovered);
+        assertEquals(6L, nearestNewer.version, "the nearest newer old file must win over the newest");
+
+        VaultContentFiles.Loaded nearestOlder = VaultContentFiles.load(folder, id, 8L);
+        assertNotNull(nearestOlder.store);
+        assertTrue(nearestOlder.recovered);
+        assertEquals(7L, nearestOlder.version, "the nearest older old file must be preferred");
+
+        VaultContentFiles.Loaded exact = VaultContentFiles.load(folder, id, 6L);
+        assertNotNull(exact.store);
+        assertFalse(exact.recovered);
+        assertEquals(6L, exact.version);
+
+        writeOldFormat(folder, id, ".dat.bak", 4L, item);
+        VaultContentFiles.Loaded olderOverNewer = VaultContentFiles.load(folder, id, 5L);
+        assertNotNull(olderOverNewer.store);
+        assertEquals(4L, olderOverNewer.version, "an older version is preferred to any newer one");
+        assertTrue(new File(folder, id + ".dat").isFile());
+        assertTrue(new File(folder, id + ".dat.bak").isFile());
     }
 
     @Test
