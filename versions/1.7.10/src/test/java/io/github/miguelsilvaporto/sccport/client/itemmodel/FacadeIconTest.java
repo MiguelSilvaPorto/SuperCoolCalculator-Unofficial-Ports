@@ -12,53 +12,57 @@ import org.junit.jupiter.api.Test;
 /** A block without a complete, safe set of face icons must leave the facade frame alone. */
 class FacadeIconTest {
 
-    private static final IIcon ICON = new IIcon() {
+    private static IIcon icon(final int side) {
+        return new IIcon() {
 
-        @Override
-        public int getIconWidth() {
-            return 16;
-        }
+            @Override
+            public int getIconWidth() {
+                return 16;
+            }
 
-        @Override
-        public int getIconHeight() {
-            return 16;
-        }
+            @Override
+            public int getIconHeight() {
+                return 16;
+            }
 
-        @Override
-        public float getMinU() {
-            return 0.0F;
-        }
+            @Override
+            public float getMinU() {
+                return 0.0F;
+            }
 
-        @Override
-        public float getMaxU() {
-            return 1.0F;
-        }
+            @Override
+            public float getMaxU() {
+                return 1.0F;
+            }
 
-        @Override
-        public float getInterpolatedU(double value) {
-            return (float) value / 16.0F;
-        }
+            @Override
+            public float getInterpolatedU(double value) {
+                return (float) value / 16.0F;
+            }
 
-        @Override
-        public float getMinV() {
-            return 0.0F;
-        }
+            @Override
+            public float getMinV() {
+                return 0.0F;
+            }
 
-        @Override
-        public float getMaxV() {
-            return 1.0F;
-        }
+            @Override
+            public float getMaxV() {
+                return 1.0F;
+            }
 
-        @Override
-        public float getInterpolatedV(double value) {
-            return (float) value / 16.0F;
-        }
+            @Override
+            public float getInterpolatedV(double value) {
+                return (float) value / 16.0F;
+            }
 
-        @Override
-        public String getIconName() {
-            return "test";
-        }
-    };
+            @Override
+            public String getIconName() {
+                return "side-" + side;
+            }
+        };
+    }
+
+    private static final IIcon[] SIDE_ICONS = { icon(0), icon(1), icon(2), icon(3), icon(4), icon(5) };
 
     private static final class IconBlock extends Block {
 
@@ -79,7 +83,7 @@ class FacadeIconTest {
             if (side == missingSide) {
                 return null;
             }
-            return ICON;
+            return SIDE_ICONS[side];
         }
     }
 
@@ -88,7 +92,7 @@ class FacadeIconTest {
         IIcon[] out = new IIcon[6];
         assertTrue(ItemModelRenderer.resolveFacadeIcons(new IconBlock(-1, -1), 0, out));
         for (int side = 0; side < 6; side++) {
-            assertTrue(out[side] == ICON);
+            assertTrue(out[side] == SIDE_ICONS[side], "side " + side + " must keep its own face icon");
         }
     }
 
