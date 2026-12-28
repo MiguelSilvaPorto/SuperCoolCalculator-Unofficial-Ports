@@ -42,7 +42,8 @@ public final class PartProtection {
                 fake = FakePlayerFactory.get((WorldServer) world, FAKE_PROFILE);
                 actor = fake;
             }
-            if (tool != null && actor != null) {
+            // Only the stand-in gets the tool into its hand; a real player holds it and slot 0 is his own.
+            if (tool != null && fake != null) {
                 actor.inventory.setInventorySlotContents(0, tool.copy());
                 actor.inventory.currentItem = 0;
             }
@@ -76,7 +77,7 @@ public final class PartProtection {
                 fake = FakePlayerFactory.get((WorldServer) world, FAKE_PROFILE);
                 actor = fake;
             }
-            if (itemInHand != null && actor != null) {
+            if (itemInHand != null && fake != null) {
                 actor.inventory.setInventorySlotContents(0, itemInHand.copy());
                 actor.inventory.currentItem = 0;
             }
