@@ -2,7 +2,9 @@ package io.github.miguelsilvaporto.sccport.storage;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,12 +114,31 @@ public final class NetworkView implements ItemStore {
         }
     }
 
+    /** Foreign slots looked at in one refresh call; the walk continues in turns on the next call. */
+    public static final int REFRESH_SLOT_BUDGET = 256;
+    /** Wall-clock cap for one refresh call, so a slow foreign container cannot stall a tick. */
+    private static final long REFRESH_NANOS_BUDGET = 2_000_000L;
+
     private final StorageWorld world;
     private final List<Site> sites = new ArrayList<Site>();
+    private final Set<Site> siteSet = new HashSet<Site>();
     private final List<ConnectorRef> storages = new ArrayList<ConnectorRef>();
     private final List<Asleep> asleep = new ArrayList<Asleep>();
     private final Set<Long> asleepChunks = new HashSet<Long>();
     private boolean truncated;
+
+    private final Map<ItemKey, Long> snapshot = new LinkedHashMap<ItemKey, Long>();
+    private final Map<ItemKey, Long> readOnlySnapshot = Collections.unmodifiableMap(snapshot);
+    private long version;
+    private boolean snapshotBuilt;
+    private boolean sourcesBuilt;
+    private final List<Source> sources = new ArrayList<Source>();
+    private final IdentityHashMap<ConnectorRef, Source> sourceByConnector = new IdentityHashMap<ConnectorRef, Source>();
+    /** A pass looks at every foreign storage once, in the order of the connectors. */
+    private boolean passRunning;
+    private boolean passAgain;
+    private int passIndex;
+    private Set<Object> passSeen;
 
     NetworkView(StorageWorld world) {
         this.world = world;
@@ -129,6 +150,12 @@ public final class NetworkView implements ItemStore {
 
     void addSite(Site site) {
         sites.add(site);
+        siteSet.add(site);
+    }
+
+    /** True when this view already contains a network node at the position. */
+    public boolean hasSite(Object worldKey, int x, int y, int z) {
+        return siteSet.contains(new Site(worldKey, x, y, z));
     }
 
     void setTruncated() {
@@ -244,24 +271,45 @@ public final class NetworkView implements ItemStore {
         return result;
     }
 
+    /** Current stock snapshot; the same unmodifiable map for every reader until the next change. */
     @Override
     public Map<ItemKey, Long> list() {
-        Map<ItemKey, Long> totals = new LinkedHashMap<ItemKey, Long>();
-        Set<Object> seen = StorageAccess.newSeen();
-        for (ConnectorRef connector : storages) {
-            connector.collect(totals, seen);
+        if (!snapshotBuilt) {
+            buildSnapshot();
+        } else {
+            refreshBudgeted();
         }
-        return totals;
+        return readOnlySnapshot;
+    }
+
+    /** Rises with every change applied to the shared stock snapshot. */
+    public long version() {
+        return version;
+    }
+
+    /** Alias for {@link #version()} used by callers that name the stock a snapshot. */
+    public long stockVersion() {
+        return version;
     }
 
     @Override
     public long count(ItemKey key) {
-        long total = 0L;
-        Set<Object> seen = StorageAccess.newSeen();
-        for (ConnectorRef connector : storages) {
-            total += connector.count(key, seen);
+        if (key == null) {
+            return 0L;
         }
-        return total;
+        if (!snapshotBuilt) {
+            // Before the first listing, answer directly: keyed storages answer from their index
+            // without building a snapshot or scanning a single slot.
+            long total = 0L;
+            Set<Object> seen = StorageAccess.newSeen();
+            for (ConnectorRef connector : storages) {
+                total += connector.count(key, seen);
+            }
+            return total;
+        }
+        refreshBudgeted();
+        Long value = snapshot.get(key);
+        return value == null ? 0L : value.longValue();
     }
 
     public long[] slotUsage() {
@@ -374,6 +422,7 @@ public final class NetworkView implements ItemStore {
             return null;
         }
         ItemStack remaining = input.copy();
+        ItemKey key = null;
         for (ConnectorRef connector : insertOrder(input)) {
             if (remaining == null || remaining.stackSize <= 0) {
                 break;
@@ -384,11 +433,18 @@ public final class NetworkView implements ItemStore {
             if (readableOnly && !connector.reads()) {
                 continue;
             }
+            if (!simulate && key == null) {
+                key = ItemKey.of(input);
+            }
             int before = remaining.stackSize;
             remaining = connector.insert(remaining, simulate);
             int after = remaining == null ? 0 : remaining.stackSize;
-            if (!simulate && parts != null && before > after) {
-                parts.add(new InsertPart(connector, before - after));
+            int accepted = before - after;
+            if (!simulate && accepted > 0) {
+                if (parts != null) {
+                    parts.add(new InsertPart(connector, accepted));
+                }
+                recordMutation(connector, key, accepted);
             }
         }
         if (remaining != null && remaining.stackSize <= 0) {
@@ -405,6 +461,7 @@ public final class NetworkView implements ItemStore {
         }
         int remaining = amount;
         int taken = 0;
+        List<Mutation> mutations = simulate ? null : new ArrayList<Mutation>(2);
         for (ConnectorRef connector : takeOrder()) {
             if (remaining <= 0) {
                 break;
@@ -416,10 +473,18 @@ public final class NetworkView implements ItemStore {
             if (got != null && got.stackSize > 0) {
                 taken += got.stackSize;
                 remaining -= got.stackSize;
+                if (mutations != null) {
+                    mutations.add(new Mutation(connector, got.stackSize));
+                }
             }
         }
         if (taken <= 0) {
             return null;
+        }
+        if (mutations != null) {
+            for (Mutation mutation : mutations) {
+                recordMutation(mutation.connector, key, -mutation.amount);
+            }
         }
         ItemStack result = key.toStack(taken);
         return result;
@@ -427,5 +492,748 @@ public final class NetworkView implements ItemStore {
 
     public ItemStack extract(ItemStack prototype, int amount, boolean simulate) {
         return extract(ItemKey.of(prototype), amount, simulate);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Shared stock snapshot
+    // ---------------------------------------------------------------------------------------
+
+    private static final class SlotState {
+
+        final ItemKey key;
+        final long count;
+
+        SlotState(ItemKey key, long count) {
+            this.key = key;
+            this.count = count;
+        }
+    }
+
+    private static final class Mutation {
+
+        final ConnectorRef connector;
+        final int amount;
+
+        Mutation(ConnectorRef connector, int amount) {
+            this.connector = connector;
+            this.amount = amount;
+        }
+    }
+
+    private void recordMutation(ConnectorRef connector, ItemKey key, long delta) {
+        if (delta == 0L) {
+            return;
+        }
+        if (!snapshotBuilt) {
+            version++;
+            return;
+        }
+        ensureSources();
+        Source source = sourceByConnector.get(connector);
+        if (source == null) {
+            version++;
+            return;
+        }
+        if (source.keyed) {
+            long now = contentVersion(source.bulk);
+            if (now == source.storageVersion) {
+                return; // read again already, together with a change before this one
+            }
+            if (now == source.storageVersion + 1L) {
+                if (key != null && source.visible(key)) {
+                    source.applyDelta(key, delta);
+                }
+                source.storageVersion = now;
+            } else {
+                // Something else changed it as well since we last looked: the difference alone would hide that.
+                source.recomputeKeyed();
+            }
+            return;
+        }
+        // A foreign storage changed through us: small networks are read again at once, large ones in turns.
+        refreshBudgeted();
+    }
+
+    private static boolean keyed(BulkStorage bulk) {
+        if (bulk == null) {
+            return false;
+        }
+        try {
+            return bulk.isKeyed();
+        } catch (RuntimeException e) {
+            StorageFailures.logOnce(StorageFailures.typeName(bulk), e);
+            return false;
+        } catch (LinkageError e) {
+            StorageFailures.logOnce(StorageFailures.typeName(bulk), e);
+            return false;
+        }
+    }
+
+    private static long contentVersion(BulkStorage bulk) {
+        if (bulk == null) {
+            return 0L;
+        }
+        try {
+            return bulk.contentVersion();
+        } catch (RuntimeException e) {
+            return 0L;
+        } catch (LinkageError e) {
+            return 0L;
+        }
+    }
+
+    private void ensureSources() {
+        if (sourcesBuilt) {
+            return;
+        }
+        sourcesBuilt = true;
+        Set<Object> seen = StorageAccess.newSeen();
+        Map<Object, Source> keyedByStorage = new HashMap<Object, Source>();
+        for (ConnectorRef connector : storages) {
+            if (connector == null || !connector.alive()) {
+                continue;
+            }
+            StorageAccess.Storage storage = resolve(connector, seen);
+            BulkStorage bulk = storage == null ? null : storage.bulk();
+            if (bulk != null && keyed(bulk)) {
+                addKeyedSource(keyedByStorage, connector, storage, bulk);
+                continue;
+            }
+            Source foreign = new Source(connector, bulk, false);
+            sources.add(foreign);
+            sourceByConnector.put(connector, foreign);
+        }
+    }
+
+    /** What stands in front of a connector now; one with keys also when the network may not read it. */
+    private static StorageAccess.Storage resolve(ConnectorRef connector, Set<Object> seen) {
+        if (!connector.alive()) {
+            return null;
+        }
+        try {
+            StorageAccess.Storage readable = connector.readStorage(seen);
+            if (readable != null) {
+                return readable;
+            }
+            StorageAccess.Storage plain = connector.storage();
+            return plain != null && plain.bulk() != null && keyed(plain.bulk()) ? plain : null;
+        } catch (RuntimeException e) {
+            StorageFailures.logOnce("connector", e);
+        } catch (LinkageError e) {
+            StorageFailures.logOnce("connector", e);
+        }
+        return null;
+    }
+
+    private void addKeyedSource(Map<Object, Source> keyedByStorage, ConnectorRef connector,
+        StorageAccess.Storage storage, BulkStorage bulk) {
+        Object key = storage.key();
+        if (key == null) {
+            key = connector;
+        }
+        Source existing = keyedByStorage.get(key);
+        if (existing == null) {
+            existing = new Source(connector, bulk, true);
+            keyedByStorage.put(key, existing);
+            sources.add(existing);
+        } else {
+            existing.connectors.add(connector);
+        }
+        sourceByConnector.put(connector, existing);
+    }
+
+    private void buildSnapshot() {
+        ensureSources();
+        snapshot.clear();
+        readAll();
+        for (Source source : sources) {
+            for (Map.Entry<ItemKey, Long> entry : source.entries.entrySet()) {
+                addSnapshotRaw(
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
+            }
+        }
+        snapshotBuilt = true;
+    }
+
+    private void readAll() {
+        passRunning = false;
+        passAgain = false;
+        passSeen = null;
+        for (int i = 0; i < sources.size(); i++) {
+            Source source = sources.get(i);
+            source.signature = source.computeSignature();
+            if (source.keyed) {
+                long now = contentVersion(source.bulk);
+                Map<ItemKey, Long> fresh = source.readKeyed();
+                if (fresh != null) {
+                    source.entries.putAll(fresh);
+                    source.storageVersion = now;
+                    continue;
+                }
+                source.refuseKeys();
+            }
+            source.fullScanInitial();
+        }
+    }
+
+    /** Another storage with keys than before stands somewhere: everything is read anew, the map stays the same. */
+    private void restructure() {
+        sources.clear();
+        sourceByConnector.clear();
+        sourcesBuilt = false;
+        ensureSources();
+        readAll();
+        Map<ItemKey, Long> fresh = new HashMap<ItemKey, Long>();
+        for (Source source : sources) {
+            for (Map.Entry<ItemKey, Long> entry : source.entries.entrySet()) {
+                Long old = fresh.get(entry.getKey());
+                fresh.put(
+                    entry.getKey(),
+                    Long.valueOf(
+                        (old == null ? 0L : old.longValue()) + entry.getValue()
+                            .longValue()));
+            }
+        }
+        moveSnapshot(new LinkedHashMap<ItemKey, Long>(snapshot), fresh);
+    }
+
+    private void refreshBudgeted() {
+        if (!snapshotBuilt) {
+            buildSnapshot();
+            return;
+        }
+        for (int i = 0; i < sources.size(); i++) {
+            Source source = sources.get(i);
+            long signature = source.computeSignature();
+            if (signature != source.signature) {
+                source.signature = signature;
+                if (source.keyed) {
+                    source.recomputeKeyed();
+                } else if (passRunning) {
+                    // Let the running pass finish, then do one more; meanwhile nothing gone or filtered out may be
+                    // offered from the pass that is still running.
+                    passAgain = true;
+                    source.connectorChangedDuringPass();
+                } else {
+                    passAgain = true;
+                }
+            } else if (source.keyed && contentVersion(source.bulk) != source.storageVersion) {
+                source.recomputeKeyed();
+            }
+        }
+        // A running pass is always finished; whatever changed meanwhile is seen by the one after it. A network that
+        // fits into one turn is read completely, without looking at the clock: ordinary chests are never behind.
+        int slotsLeft = REFRESH_SLOT_BUDGET;
+        long deadline = 0L;
+        boolean begun = false;
+        while (true) {
+            if (!passRunning) {
+                if (begun && !passAgain) {
+                    return;
+                }
+                if (!startPass()) {
+                    return;
+                }
+                begun = true;
+                passAgain = false;
+                deadline = 0L;
+            }
+            if (deadline == 0L) {
+                deadline = foreignSlots() <= REFRESH_SLOT_BUDGET ? Long.MAX_VALUE
+                    : System.nanoTime() + REFRESH_NANOS_BUDGET;
+            }
+            while (passIndex < sources.size()) {
+                Source source = sources.get(passIndex);
+                if (!source.keyed) {
+                    slotsLeft -= source.step(slotsLeft, deadline);
+                    if (source.cursor < source.slotCount) {
+                        return;
+                    }
+                }
+                passIndex++;
+            }
+            passRunning = false;
+            passSeen = null;
+        }
+    }
+
+    private int foreignSlots() {
+        int total = 0;
+        for (int i = 0; i < sources.size() && total <= REFRESH_SLOT_BUDGET; i++) {
+            Source source = sources.get(i);
+            total += source.keyed ? 0 : source.slotCount;
+        }
+        return total;
+    }
+
+    /**
+     * Asks every connector again what stands in front of it: a block may have been placed or its chunk loaded again,
+     * and what the filter hides is decided per slot while reading. All of them share one set of what was counted, so
+     * they have to start together. Returns false when everything was read anew already.
+     */
+    private boolean startPass() {
+        Set<Object> seen = StorageAccess.newSeen();
+        passSeen = seen;
+        List<Source> found = new ArrayList<Source>();
+        List<BulkStorage> bulks = new ArrayList<BulkStorage>();
+        for (ConnectorRef connector : storages) {
+            if (connector == null) {
+                continue;
+            }
+            StorageAccess.Storage storage = resolve(connector, seen);
+            BulkStorage bulk = storage == null ? null : storage.bulk();
+            Source source = sourceByConnector.get(connector);
+            if (source == null) {
+                if (connector.alive()) {
+                    restructure();
+                    return false;
+                }
+                continue;
+            }
+            boolean keyedNow = bulk != null && keyed(bulk) && !source.keysRefused;
+            if (keyedNow != source.keyed || keyedNow && identity(bulk) != identity(source.bulk)) {
+                restructure();
+                return false;
+            }
+            found.add(source);
+            bulks.add(bulk);
+        }
+        for (int i = 0; i < found.size(); i++) {
+            Source source = found.get(i);
+            if (source.keyed) {
+                source.bulk = bulks.get(i);
+            } else {
+                source.adopt(bulks.get(i));
+            }
+        }
+        passRunning = true;
+        passIndex = 0;
+        return true;
+    }
+
+    private static Object identity(BulkStorage bulk) {
+        try {
+            return bulk.getStorageIdentity();
+        } catch (RuntimeException e) {
+            return bulk;
+        } catch (LinkageError e) {
+            return bulk;
+        }
+    }
+
+    private void addSnapshotRaw(ItemKey key, long count) {
+        if (key == null || count <= 0L) {
+            return;
+        }
+        Long old = snapshot.get(key);
+        long next = (old == null ? 0L : old.longValue()) + count;
+        if (next > 0L) {
+            snapshot.put(key, Long.valueOf(next));
+        }
+    }
+
+    private void changeSnapshot(ItemKey key, long delta) {
+        if (key == null || delta == 0L) {
+            return;
+        }
+        Long old = snapshot.get(key);
+        long next = (old == null ? 0L : old.longValue()) + delta;
+        if (next <= 0L) {
+            if (old != null) {
+                snapshot.remove(key);
+                version++;
+            }
+        } else if (old == null || old.longValue() != next) {
+            snapshot.put(key, Long.valueOf(next));
+            version++;
+        }
+    }
+
+    private void applySourceDelta(Source source, ItemKey key, long delta) {
+        if (source == null || key == null || delta == 0L) {
+            return;
+        }
+        Long old = source.entries.get(key);
+        long next = (old == null ? 0L : old.longValue()) + delta;
+        if (next <= 0L) {
+            source.entries.remove(key);
+        } else {
+            source.entries.put(key, Long.valueOf(next));
+        }
+        changeSnapshot(key, delta);
+    }
+
+    private void replaceEntries(Source source, Map<ItemKey, Long> fresh) {
+        moveSnapshot(new LinkedHashMap<ItemKey, Long>(source.entries), fresh);
+        source.entries.clear();
+        source.entries.putAll(fresh);
+    }
+
+    private void moveSnapshot(Map<ItemKey, Long> before, Map<ItemKey, Long> fresh) {
+        for (Map.Entry<ItemKey, Long> entry : before.entrySet()) {
+            ItemKey key = entry.getKey();
+            Long now = fresh.get(key);
+            long target = now == null ? 0L : now.longValue();
+            long old = entry.getValue()
+                .longValue();
+            if (target != old) {
+                changeSnapshot(key, target - old);
+            }
+        }
+        for (Map.Entry<ItemKey, Long> entry : fresh.entrySet()) {
+            if (!before.containsKey(entry.getKey())) {
+                changeSnapshot(
+                    entry.getKey(),
+                    entry.getValue()
+                        .longValue());
+            }
+        }
+    }
+
+    private final class Source {
+
+        final List<ConnectorRef> connectors = new ArrayList<ConnectorRef>();
+        final ConnectorRef connector;
+        BulkStorage bulk;
+        boolean keyed;
+        long signature;
+        long storageVersion;
+        final Map<ItemKey, Long> entries = new LinkedHashMap<ItemKey, Long>();
+        SlotState[] slotStates;
+        /** It says it has keys but could not walk them; read by slots from then on. */
+        boolean keysRefused;
+        int cursor;
+        int slotCount;
+        Object targetIdentity;
+
+        Source(ConnectorRef connector, BulkStorage bulk, boolean keyed) {
+            this.connector = connector;
+            this.connectors.add(connector);
+            this.bulk = bulk;
+            this.keyed = keyed;
+            this.targetIdentity = identity(bulk);
+            if (keyed) {
+                this.storageVersion = contentVersion(bulk);
+            } else {
+                initForeignSlots();
+            }
+            this.signature = computeSignature();
+        }
+
+        long computeSignature() {
+            long hash = 1469598103934665603L;
+            for (int i = 0; i < connectors.size(); i++) {
+                ConnectorRef each = connectors.get(i);
+                hash = (hash ^ (each.alive() ? 1L : 0L)) * 1099511628211L;
+                hash = (hash ^ (each.reads() ? 1L : 0L)) * 1099511628211L;
+                hash = (hash ^ each.facing()) * 1099511628211L;
+                hash = (hash ^ (each.state()
+                    .hidesFiltered() ? 1L : 0L)) * 1099511628211L;
+                hash = (hash ^ each.state()
+                    .filter()
+                    .stamp()) * 1099511628211L;
+            }
+            return hash;
+        }
+
+        boolean visible(ItemKey key) {
+            if (key == null) {
+                return false;
+            }
+            for (int i = 0; i < connectors.size(); i++) {
+                ConnectorRef each = connectors.get(i);
+                if (each.alive() && each.reads() && !each.hidden(key)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void initForeignSlots() {
+            slotStates = null;
+            slotCount = 0;
+            cursor = 0;
+            if (bulk == null) {
+                slotStates = new SlotState[0];
+                return;
+            }
+            slotCount = countSlots(bulk);
+            slotStates = new SlotState[slotCount];
+        }
+
+        int countSlots(BulkStorage of) {
+            if (of == null) {
+                return 0;
+            }
+            try {
+                return Math.max(0, of.getSlotCount());
+            } catch (RuntimeException e) {
+                StorageFailures.logOnce(StorageFailures.typeName(of), e);
+                return 0;
+            } catch (LinkageError e) {
+                StorageFailures.logOnce(StorageFailures.typeName(of), e);
+                return 0;
+            }
+        }
+
+        /** Drops every entry and remembered slot of this source. */
+        void clearAll() {
+            replaceEntries(this, new LinkedHashMap<ItemKey, Long>());
+            if (slotStates != null) {
+                for (int slot = 0; slot < slotStates.length; slot++) {
+                    slotStates[slot] = null;
+                }
+            }
+        }
+
+        void resizeSlots(int count) {
+            if (slotStates == null) {
+                slotStates = new SlotState[count];
+                slotCount = count;
+                cursor = 0;
+                return;
+            }
+            if (count < slotStates.length) {
+                for (int slot = count; slot < slotStates.length; slot++) {
+                    if (slotStates[slot] != null) {
+                        SlotState gone = slotStates[slot];
+                        slotStates[slot] = null;
+                        applySlotChange(gone, null);
+                    }
+                }
+                SlotState[] shrunk = new SlotState[count];
+                System.arraycopy(slotStates, 0, shrunk, 0, count);
+                slotStates = shrunk;
+            } else if (count > slotStates.length) {
+                SlotState[] grown = new SlotState[count];
+                System.arraycopy(slotStates, 0, grown, 0, slotStates.length);
+                slotStates = grown;
+            }
+            slotCount = count;
+            if (cursor > count) {
+                cursor = count;
+            }
+        }
+
+        void pruneInvisible() {
+            if (slotStates == null) {
+                return;
+            }
+            for (int slot = 0; slot < slotStates.length; slot++) {
+                SlotState state = slotStates[slot];
+                if (state != null && !visible(state.key)) {
+                    slotStates[slot] = null;
+                    applySlotChange(state, null);
+                }
+            }
+        }
+
+        /**
+         * A connector changed while this source's pass is running. Keep the cursor so the pass finishes, but
+         * re-resolve what stands in front of the connector so nothing gone or filtered out is offered meanwhile.
+         */
+        void connectorChangedDuringPass() {
+            BulkStorage now = null;
+            if (connector != null && connector.alive() && connector.reads()) {
+                Set<Object> seen = passSeen == null ? StorageAccess.newSeen() : passSeen;
+                StorageAccess.Storage storage = resolve(connector, seen);
+                if (storage != null) {
+                    BulkStorage found = storage.bulk();
+                    if (found != null && !keyed(found)) {
+                        now = found;
+                    }
+                }
+            }
+            Object nowIdentity = identity(now);
+            boolean same = now != null && targetIdentity != null && targetIdentity == nowIdentity;
+            bulk = now;
+            if (now == null) {
+                clearAll();
+                return;
+            }
+            if (!same) {
+                clearAll();
+                int count = countSlots(now);
+                slotStates = new SlotState[count];
+                slotCount = count;
+                if (cursor > count) {
+                    cursor = count;
+                }
+                targetIdentity = nowIdentity;
+                return;
+            }
+            resizeSlots(countSlots(now));
+            pruneInvisible();
+            targetIdentity = nowIdentity;
+        }
+
+        Map<ItemKey, Long> readKeyed() {
+            if (bulk == null) {
+                return null;
+            }
+            final Map<ItemKey, Long> fresh = new LinkedHashMap<ItemKey, Long>();
+            boolean ok;
+            try {
+                ok = bulk.visitKeys(new BulkStorage.KeyVisitor() {
+
+                    @Override
+                    public boolean accept(ItemKey key, long count) {
+                        if (key == null || count <= 0L || !visible(key)) {
+                            return true;
+                        }
+                        Long old = fresh.get(key);
+                        fresh.put(key, Long.valueOf((old == null ? 0L : old.longValue()) + count));
+                        return true;
+                    }
+                });
+            } catch (RuntimeException e) {
+                StorageFailures.logOnce(StorageFailures.typeName(bulk), e);
+                return null;
+            } catch (LinkageError e) {
+                StorageFailures.logOnce(StorageFailures.typeName(bulk), e);
+                return null;
+            }
+            return ok ? fresh : null;
+        }
+
+        void recomputeKeyed() {
+            if (!keyed) {
+                return;
+            }
+            long now = contentVersion(bulk);
+            Map<ItemKey, Long> fresh = readKeyed();
+            if (fresh == null) {
+                refuseKeys();
+                passRunning = false;
+                return;
+            }
+            replaceEntries(this, fresh);
+            storageVersion = now;
+        }
+
+        void refuseKeys() {
+            keyed = false;
+            keysRefused = true;
+            if (!entries.isEmpty()) {
+                replaceEntries(this, new LinkedHashMap<ItemKey, Long>());
+            }
+            initForeignSlots();
+        }
+
+        /**
+         * The storage as it is at the start of a pass; slots that are gone, or hidden now, lose what they held.
+         * Another storage behind the same connector starts over without carrying stale slots.
+         */
+        void adopt(BulkStorage now) {
+            Object nowIdentity = identity(now);
+            boolean same = now != null && targetIdentity != null && targetIdentity == nowIdentity;
+            if (!same) {
+                clearAll();
+                bulk = now;
+                targetIdentity = nowIdentity;
+                initForeignSlots();
+                return;
+            }
+            bulk = now;
+            targetIdentity = nowIdentity;
+            resizeSlots(countSlots(now));
+            pruneInvisible();
+            cursor = 0;
+        }
+
+        void applyDelta(ItemKey key, long delta) {
+            applySourceDelta(this, key, delta);
+        }
+
+        SlotState readSlot(int slot) {
+            if (bulk == null || slot < 0 || slot >= slotCount) {
+                return null;
+            }
+            try {
+                if (bulk.isCreative(slot)) {
+                    return null;
+                }
+                long count = bulk.getCount(slot);
+                if (count <= 0L) {
+                    return null;
+                }
+                ItemStack prototype = bulk.getPrototype(slot);
+                if (prototype == null || prototype.getItem() == null) {
+                    return null;
+                }
+                ItemKey key = ItemKey.of(prototype);
+                if (key == null || !visible(key)) {
+                    return null;
+                }
+                return new SlotState(key, count);
+            } catch (RuntimeException e) {
+                StorageFailures.logOnce(StorageFailures.typeName(bulk), e);
+                return null;
+            } catch (LinkageError e) {
+                StorageFailures.logOnce(StorageFailures.typeName(bulk), e);
+                return null;
+            }
+        }
+
+        void fullScanInitial() {
+            if (slotStates == null) {
+                initForeignSlots();
+            }
+            entries.clear();
+            for (int slot = 0; slot < slotStates.length; slot++) {
+                SlotState state = readSlot(slot);
+                slotStates[slot] = state;
+                if (state != null) {
+                    Long old = entries.get(state.key);
+                    entries.put(state.key, Long.valueOf((old == null ? 0L : old.longValue()) + state.count));
+                }
+            }
+        }
+
+        int step(int budget, long deadline) {
+            int used = 0;
+            while (used < budget && cursor < slotCount) {
+                if (used > 0 && (used & 7) == 0 && System.nanoTime() >= deadline) {
+                    break;
+                }
+                SlotState state = readSlot(cursor);
+                SlotState old = slotStates[cursor];
+                if (!sameState(old, state)) {
+                    slotStates[cursor] = state;
+                    applySlotChange(old, state);
+                }
+                used++;
+                cursor++;
+            }
+            return used;
+        }
+
+        void applySlotChange(SlotState old, SlotState state) {
+            if (old != null && state != null && old.key.equals(state.key)) {
+                long delta = state.count - old.count;
+                if (delta != 0L) {
+                    applySourceDelta(this, state.key, delta);
+                }
+                return;
+            }
+            if (old != null) {
+                applySourceDelta(this, old.key, -old.count);
+            }
+            if (state != null) {
+                applySourceDelta(this, state.key, state.count);
+            }
+        }
+
+        boolean sameState(SlotState first, SlotState second) {
+            if (first == second) {
+                return true;
+            }
+            if (first == null || second == null) {
+                return false;
+            }
+            return first.count == second.count && first.key.equals(second.key);
+        }
     }
 }

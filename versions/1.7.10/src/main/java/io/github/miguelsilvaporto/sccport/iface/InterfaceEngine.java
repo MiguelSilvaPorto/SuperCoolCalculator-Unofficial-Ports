@@ -26,6 +26,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 import net.minecraftforge.oredict.OreDictionary;
 
+import io.github.miguelsilvaporto.sccport.storage.BulkStorage;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
 import io.github.miguelsilvaporto.sccport.transfer.KeyedNetworkInventory;
@@ -400,6 +401,14 @@ public final class InterfaceEngine {
         if (isEmpty(input)) {
             return null;
         }
+        if (allKeyed(resolved)) {
+            try {
+                ItemStack remainder = StorageLogic.insert(resolved, input.copy(), simulate);
+                return remainder == null ? null : remainder.copy();
+            } catch (Throwable thrown) {
+                return input.copy();
+            }
+        }
         Call call = new Call(resolved);
         if (call.totalSlots <= 0) {
             return input.copy();
@@ -449,6 +458,7 @@ public final class InterfaceEngine {
             this.network = Collections.emptyList();
         }
         List<IInventory> resolved = resolveNetwork(this.network, networkId);
+        boolean keyedNetwork = allKeyed(resolved);
         Call call = new Call(resolved);
         ItemStack[] oldPrototypes = new ItemStack[SLOTS];
         for (int i = 0; i < SLOTS; i++) {
@@ -464,7 +474,7 @@ public final class InterfaceEngine {
                 InterfaceTemplate template = templates[slot];
                 int held = bufferCounts[slot];
                 if (held > 0 && (template == null || !template.matches(bufferPrototypes[slot], oreLookup))) {
-                    returned += giveBack(call, slot, held, localGiveBack);
+                    returned += giveBack(call, resolved, keyedNetwork, slot, held, localGiveBack);
                     continue;
                 }
                 if (template == null || template.kind() == TemplateKind.FLUID) {
@@ -472,13 +482,13 @@ public final class InterfaceEngine {
                 }
                 int target = targetAmount(slot);
                 if (held > target) {
-                    returned += giveBack(call, slot, held - target, localGiveBack);
+                    returned += giveBack(call, resolved, keyedNetwork, slot, held - target, localGiveBack);
                     if (bufferCounts[slot] > target) {
                         continue;
                     }
                 }
                 if (bufferCounts[slot] < target) {
-                    refilled += refill(call, slot, target - bufferCounts[slot], localScan);
+                    refilled += refill(call, resolved, keyedNetwork, slot, target - bufferCounts[slot], localScan);
                 }
             }
             commit(call);
@@ -491,11 +501,26 @@ public final class InterfaceEngine {
         return new InterfaceStepResult(refilled, returned, call.realReads, false);
     }
 
-    private int giveBack(Call call, int slot, int amount, int[] cursorHolder) {
+    private int giveBack(Call call, List<IInventory> resolved, boolean keyedNetwork, int slot, int amount,
+        int[] cursorHolder) {
         if (amount <= 0 || call.totalSlots <= 0 || bufferCounts[slot] <= 0 || bufferPrototypes[slot] == null) {
             return 0;
         }
         int requested = Math.min(amount, bufferCounts[slot]);
+        if (keyedNetwork) {
+            try {
+                ItemStack chunk = bufferPrototypes[slot].copy();
+                chunk.stackSize = requested;
+                ItemStack remainder = StorageLogic.insert(resolved, chunk, false);
+                int accepted = requested - (remainder == null ? 0 : remainder.stackSize);
+                if (accepted > 0) {
+                    subtractBuffer(slot, accepted);
+                }
+                return Math.max(0, accepted);
+            } catch (Throwable thrown) {
+                return 0;
+            }
+        }
         int start = floorMod(cursorHolder[0], call.totalSlots);
         Window window = snapshotWindow(call, start, Math.min(SLOT_WINDOW, call.totalSlots));
         if (window.scanned <= 0) {
@@ -516,9 +541,34 @@ public final class InterfaceEngine {
         return accepted;
     }
 
-    private int refill(Call call, int slot, int need, int[] localScan) {
+    private int refill(Call call, List<IInventory> resolved, boolean keyedNetwork, int slot, int need,
+        int[] localScan) {
         if (need <= 0 || call.totalSlots <= 0 || templates[slot] == null) {
             return 0;
+        }
+        if (keyedNetwork) {
+            ItemKey key = bufferCounts[slot] > 0 && bufferPrototypes[slot] != null ? ItemKey.of(bufferPrototypes[slot])
+                : null;
+            if (key == null) {
+                key = templates[slot].exactKey();
+            }
+            if (key == null) {
+                key = chooseKeyKeyed(resolved, templates[slot]);
+            }
+            if (key == null) {
+                return 0;
+            }
+            long taken;
+            try {
+                taken = StorageLogic.extractKey(resolved, key, need, false);
+            } catch (Throwable thrown) {
+                return 0;
+            }
+            int total = (int) Math.min(need, Math.max(0L, taken));
+            if (total > 0) {
+                addToBuffer(slot, key, total);
+            }
+            return total;
         }
         int start = floorMod(localScan[slot], call.totalSlots);
         Window window = snapshotWindow(call, start, Math.min(SLOT_WINDOW, call.totalSlots));
@@ -567,6 +617,63 @@ public final class InterfaceEngine {
             addToBuffer(slot, key, total);
         }
         return total;
+    }
+
+    private static boolean allKeyed(List<IInventory> resolved) {
+        if (resolved == null || resolved.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < resolved.size(); i++) {
+            IInventory inventory = resolved.get(i);
+            if (!(inventory instanceof BulkStorage)) {
+                return false;
+            }
+            try {
+                if (!((BulkStorage) inventory).isKeyed()) {
+                    return false;
+                }
+            } catch (Throwable thrown) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private ItemKey chooseKeyKeyed(List<IInventory> resolved, final InterfaceTemplate template) {
+        final LinkedHashMap<ItemKey, Long> counts = new LinkedHashMap<ItemKey, Long>();
+        for (int i = 0; i < resolved.size(); i++) {
+            IInventory inventory = resolved.get(i);
+            if (!(inventory instanceof BulkStorage)) {
+                continue;
+            }
+            try {
+                ((BulkStorage) inventory).visitKeys(new BulkStorage.KeyVisitor() {
+
+                    @Override
+                    public boolean accept(ItemKey key, long count) {
+                        if (key == null || count <= 0L || !template.matchesKey(key, oreLookup)) {
+                            return true;
+                        }
+                        Long current = counts.get(key);
+                        counts.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + count));
+                        return true;
+                    }
+                });
+            } catch (Throwable ignored) {
+                // An unreadable keyed storage adds no keys.
+            }
+        }
+        ItemKey best = null;
+        long bestCount = -1L;
+        for (Map.Entry<ItemKey, Long> entry : counts.entrySet()) {
+            long count = entry.getValue()
+                .longValue();
+            if (count > bestCount) {
+                best = entry.getKey();
+                bestCount = count;
+            }
+        }
+        return best;
     }
 
     private ItemKey chooseKey(Window window, InterfaceTemplate template) {

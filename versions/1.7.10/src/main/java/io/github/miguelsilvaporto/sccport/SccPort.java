@@ -7,6 +7,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.config.Configuration;
 
@@ -75,6 +76,7 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 import io.github.miguelsilvaporto.sccport.transfer.TransferCalculatorNetwork;
 import io.github.miguelsilvaporto.sccport.transfer.TransferOrders;
+import io.github.miguelsilvaporto.sccport.vault.VaultContentEvents;
 import io.github.miguelsilvaporto.sccport.vault.VaultKind;
 import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 
@@ -225,6 +227,7 @@ public class SccPort {
         TransferCalculatorNetwork.init();
         ProcessingNetwork.init();
         MinecraftForge.EVENT_BUS.register(new NetworkEvents());
+        MinecraftForge.EVENT_BUS.register(new VaultContentEvents());
         proxy.preInit();
         FMLCommonHandler.instance()
             .bus()
@@ -274,6 +277,7 @@ public class SccPort {
 
     @Mod.EventHandler
     public void serverStarted(FMLServerStartedEvent event) {
+        VaultStorage.serverStarted(DimensionManager.getWorld(0));
         OrderServer.serverStarted();
         ProcessingOrders.serverStarted();
         RecipePreparer.serverStarted(recipeCacheFile());
@@ -289,6 +293,7 @@ public class SccPort {
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
+        VaultStorage.serverStopped();
         OrderServer.serverStopping();
         TransferOrders.shutdownShared();
         ProcessingOrders.serverStopping();
@@ -302,6 +307,7 @@ public class SccPort {
             recipeProgress.tick();
             OrderServer.tickServer();
             ProcessingOrders.tickServer();
+            VaultStorage.tickServer();
         }
     }
 }

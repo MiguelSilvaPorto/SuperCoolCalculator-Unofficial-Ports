@@ -1,5 +1,7 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.util.List;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
@@ -30,6 +32,13 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
     }
 
     public VaultItemStore itemStore() {
+        openStore();
+        retryWaiting();
+        return store;
+    }
+
+    /** The store itself, without looking for its file. */
+    private VaultItemStore openStore() {
         if (store == null) {
             store = new VaultItemStore(tier().items(), new Runnable() {
 
@@ -52,10 +61,11 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
         }
     }
 
+    /** The game reads a tile entity before it has a world: only here the file of the vault can be found. */
     @Override
     public void validate() {
-        super.validate();
         itemStore();
+        super.validate();
     }
 
     @Override
@@ -69,13 +79,18 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
         long total = tier().total(StorageTier.Kind.ITEM);
         fillTotal = total < 0L ? 0L : total;
         // the store is only made when it is first used; until then the size of the tier is known already
-        if (store != null) {
+        if (waiting != null) {
+            fillUsed = waitingFillUsed();
+        } else if (store != null) {
             fillUsed = store.stored();
         }
     }
 
     @Override
     public boolean emptyStore() {
+        if (pendingReference() || store != null && store.isDamaged()) {
+            return false;
+        }
         return store == null || store.stored() == 0L && !store.hasUnreadable();
     }
 
@@ -85,12 +100,87 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
     }
 
     @Override
-    protected void loadStoreFrom(NBTTagCompound source) {
-        itemStore().load(source);
+    protected void applyStoreTag(NBTTagCompound source) {
+        openStore().load(source);
         syncTier();
     }
 
+    @Override
+    protected VaultStoreSnapshot snapshot() {
+        return itemStore().snapshot();
+    }
+
+    @Override
+    protected long storeContentVersion() {
+        return itemStore().contentVersion();
+    }
+
+    @Override
+    protected int storeKinds() {
+        return itemStore().types();
+    }
+
+    @Override
+    protected long storedAmount() {
+        return itemStore().stored();
+    }
+
+    @Override
+    protected List<NBTTagCompound> splitStore(int maxCompressedBytes) {
+        return itemStore().splitStore(maxCompressedBytes);
+    }
+
+    @Override
+    protected void markStoreDamaged() {
+        itemStore().markDamaged();
+    }
+
+    @Override
+    protected boolean storeIsDamaged() {
+        return itemStore().isDamaged();
+    }
+
     // BulkStorage (long network view) --------------------------------------------------------
+
+    @Override
+    public boolean isKeyed() {
+        return true;
+    }
+
+    @Override
+    public long countKey(ItemKey key) {
+        return itemStore().countKey(key);
+    }
+
+    @Override
+    public boolean containsKey(ItemKey key) {
+        return itemStore().containsKey(key);
+    }
+
+    @Override
+    public long insertKey(ItemKey key, long amount, boolean simulate) {
+        return itemStore().insertKey(key, amount, simulate);
+    }
+
+    @Override
+    public long extractKey(ItemKey key, long amount, boolean simulate) {
+        return itemStore().extractKey(key, amount, simulate);
+    }
+
+    @Override
+    public boolean visitKeys(KeyVisitor visitor) {
+        return itemStore().visitKeys(visitor);
+    }
+
+    @Override
+    public long contentVersion() {
+        return itemStore().contentVersion();
+    }
+
+    @Override
+    public long roomKey(ItemKey key) {
+        return itemStore().roomKey(key);
+    }
 
     @Override
     public int getSlotCount() {
@@ -250,13 +340,5 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
 
     public long countOf(ItemKey key) {
         return itemStore().countOf(key);
-    }
-
-    public long insertKey(ItemKey key, long amount, boolean simulate) {
-        return itemStore().insertKey(key, amount, simulate);
-    }
-
-    public long extractKey(ItemKey key, long amount, boolean simulate) {
-        return itemStore().extractKey(key, amount, simulate);
     }
 }

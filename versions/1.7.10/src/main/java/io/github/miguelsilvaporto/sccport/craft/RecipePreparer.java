@@ -19,6 +19,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingRecipeCache;
 
 /**
  * Incremental recipe preparation. Reading the CraftingManager list, ore entries and confirming
@@ -170,6 +171,7 @@ public final class RecipePreparer implements RecipeSource {
 
     /** Starts or restarts preparation for a running server (new world or dedicated server). */
     public static void serverStarted(File cacheFile) {
+        CraftingRecipeCache.recipesChanged();
         synchronized (LOCK) {
             RecipePreparer existing = CURRENT.get();
             if (existing != null) {
@@ -189,6 +191,7 @@ public final class RecipePreparer implements RecipeSource {
 
     /** Stops preparation when the server or single-player world is closing. */
     public static void serverStopping() {
+        CraftingRecipeCache.recipesChanged();
         synchronized (LOCK) {
             RecipePreparer existing = CURRENT.getAndSet(null);
             if (existing != null) {
@@ -273,6 +276,7 @@ public final class RecipePreparer implements RecipeSource {
         if (stopped) {
             return;
         }
+        CraftingRecipeCache.recipesChanged();
         beginPreparation();
     }
 

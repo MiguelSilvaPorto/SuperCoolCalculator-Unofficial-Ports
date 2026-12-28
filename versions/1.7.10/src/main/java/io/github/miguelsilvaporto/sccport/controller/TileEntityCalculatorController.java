@@ -1,11 +1,14 @@
 package io.github.miguelsilvaporto.sccport.controller;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
@@ -37,6 +40,13 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
 
     public static final int BILL_EVERY = 20;
     public static final long RESULT_TICKS = 12000L;
+
+    private static final Map<NetworkView, List<TileEntityCalculatorController>> CONTROLLERS = Collections
+        .synchronizedMap(new WeakHashMap<NetworkView, List<TileEntityCalculatorController>>());
+    private static final Map<NetworkView, Map<Integer, CountHolder>> RECOUNTS = Collections
+        .synchronizedMap(new WeakHashMap<NetworkView, Map<Integer, CountHolder>>());
+    private static final Map<NetworkView, String> SURVEYS = Collections
+        .synchronizedMap(new WeakHashMap<NetworkView, String>());
 
     private final ControllerEnergy energy = new ControllerEnergy();
     private UpgradeRun run;
@@ -183,15 +193,11 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         List<ControllerRef> controllers = new ArrayList<ControllerRef>();
         Map<String, TileEntityCalculatorController> byLabel = new LinkedHashMap<String, TileEntityCalculatorController>();
         addController(controllers, byLabel, this);
-        for (NetworkView.Site site : view.sites()) {
-            TileEntity tile;
-            try {
-                tile = worldObj.getTileEntity(site.x(), site.y(), site.z());
-            } catch (Throwable ignored) {
-                tile = null;
-            }
-            if (tile instanceof TileEntityCalculatorController && tile != this) {
-                addController(controllers, byLabel, (TileEntityCalculatorController) tile);
+        List<TileEntityCalculatorController> otherControllers = controllersIn(view);
+        for (int i = 0; i < otherControllers.size(); i++) {
+            TileEntityCalculatorController other = otherControllers.get(i);
+            if (other != this) {
+                addController(controllers, byLabel, other);
             }
         }
         List<ControllerElection.Node> nodes = new ArrayList<ControllerElection.Node>(controllers.size());
@@ -212,11 +218,11 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
 
         // Costs, breakdown, groups and the survey of every tier.
-        CountHolder costs = recount(view, config);
+        CountHolder costs = recountCached(view, config);
         this.nodeCount = costs.nodes;
         this.breakdown = costs.breakdown;
         this.groupBreakdown = costs.groupBreakdown;
-        this.survey = buildSurvey(view, config);
+        this.survey = surveyCached(view, config);
 
         List<BatteryPool.Entry> entries = ControllerHooks.batteries(worldObj, view);
         long batteryStoredNow = 0L;
@@ -335,6 +341,83 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
 
     public long fedLastSecond() {
         return fedReport;
+    }
+
+    private List<TileEntityCalculatorController> controllersIn(NetworkView view) {
+        synchronized (CONTROLLERS) {
+            List<TileEntityCalculatorController> cached = CONTROLLERS.get(view);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        List<TileEntityCalculatorController> found = new ArrayList<TileEntityCalculatorController>();
+        IdentityHashMap<TileEntityCalculatorController, Boolean> seen = new IdentityHashMap<TileEntityCalculatorController, Boolean>();
+        for (NetworkView.Site site : view.sites()) {
+            TileEntity tile;
+            try {
+                tile = worldObj.getTileEntity(site.x(), site.y(), site.z());
+            } catch (Throwable ignored) {
+                tile = null;
+            }
+            if (tile instanceof TileEntityCalculatorController
+                && seen.put((TileEntityCalculatorController) tile, Boolean.TRUE) == null) {
+                found.add((TileEntityCalculatorController) tile);
+            }
+        }
+        List<TileEntityCalculatorController> result = Collections.unmodifiableList(found);
+        synchronized (CONTROLLERS) {
+            List<TileEntityCalculatorController> existing = CONTROLLERS.get(view);
+            if (existing != null) {
+                return existing;
+            }
+            CONTROLLERS.put(view, result);
+        }
+        return result;
+    }
+
+    private CountHolder recountCached(NetworkView view, ControllerConfig config) {
+        Integer key = Integer.valueOf(config.powerFactor());
+        synchronized (RECOUNTS) {
+            Map<Integer, CountHolder> forView = RECOUNTS.get(view);
+            if (forView != null) {
+                CountHolder cached = forView.get(key);
+                if (cached != null) {
+                    return cached;
+                }
+            }
+        }
+        CountHolder computed = recount(view, config);
+        synchronized (RECOUNTS) {
+            Map<Integer, CountHolder> forView = RECOUNTS.get(view);
+            if (forView == null) {
+                forView = new LinkedHashMap<Integer, CountHolder>();
+                RECOUNTS.put(view, forView);
+            }
+            CountHolder existing = forView.get(key);
+            if (existing != null) {
+                return existing;
+            }
+            forView.put(key, computed);
+        }
+        return computed;
+    }
+
+    private String surveyCached(NetworkView view, ControllerConfig config) {
+        synchronized (SURVEYS) {
+            String cached = SURVEYS.get(view);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        String computed = buildSurvey(view, config);
+        synchronized (SURVEYS) {
+            String existing = SURVEYS.get(view);
+            if (existing != null) {
+                return existing;
+            }
+            SURVEYS.put(view, computed);
+        }
+        return computed;
     }
 
     private void addController(List<ControllerRef> refs, Map<String, TileEntityCalculatorController> byLabel,

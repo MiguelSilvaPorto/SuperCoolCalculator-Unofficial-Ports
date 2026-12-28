@@ -71,4 +71,67 @@ public interface BulkStorage {
     default Object getStorageIdentity() {
         return this;
     }
+
+    // ---------------------------------------------------------------------------------------
+    // Optional keyed access. A storage that keeps an index by ItemKey (a vault) answers these
+    // without building an ItemStack for every kind and without copying NBT. The defaults say
+    // "not supported"; callers fall back to the slot scan, which keeps every other storage and
+    // every connector rule exactly as it was.
+    // ---------------------------------------------------------------------------------------
+
+    /** Receives every visible kind and its count from {@link #visitKeys(KeyVisitor)}. */
+    interface KeyVisitor {
+
+        /** Returns false to stop the walk. */
+        boolean accept(ItemKey key, long count);
+    }
+
+    /** Whether the keyed methods below are implemented and agree with the slot view. */
+    default boolean isKeyed() {
+        return false;
+    }
+
+    /** Total visible, non-creative amount of one key. Only valid when {@link #isKeyed()}. */
+    default long countKey(ItemKey key) {
+        return 0L;
+    }
+
+    /** Whether some slot already holds this key. Only valid when {@link #isKeyed()}. */
+    default boolean containsKey(ItemKey key) {
+        return countKey(key) > 0L;
+    }
+
+    /** Inserts up to {@code amount} of a key; returns the accepted amount. */
+    default long insertKey(ItemKey key, long amount, boolean simulate) {
+        return 0L;
+    }
+
+    /** Extracts up to {@code amount} of a key; returns the removed amount. */
+    default long extractKey(ItemKey key, long amount, boolean simulate) {
+        return 0L;
+    }
+
+    /**
+     * Visits every visible kind and count without building stacks. Returns false when the
+     * storage has no keyed walk and the caller should use the slot scan.
+     */
+    default boolean visitKeys(KeyVisitor visitor) {
+        return false;
+    }
+
+    /**
+     * Changes whenever the stored contents change; keyed storages bump it on every real insert,
+     * extract, load or clear so a cached snapshot can tell a change happened without rescanning.
+     */
+    default long contentVersion() {
+        return 0L;
+    }
+
+    /**
+     * Remaining total room for items of this key, or -1 when the keyed storage cannot answer.
+     * Used to plan several inserts in one transfer call without rescanning the storage.
+     */
+    default long roomKey(ItemKey key) {
+        return -1L;
+    }
 }
