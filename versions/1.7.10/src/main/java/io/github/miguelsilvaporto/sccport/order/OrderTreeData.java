@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Immutable craft tree answer for one order request. */
@@ -32,6 +33,7 @@ public final class OrderTreeData {
     public static final class Node {
 
         private final ItemKey item;
+        private final FluidKey fluid;
         private final long amount;
         private final NodeKind kind;
         private final String recipeId;
@@ -78,7 +80,34 @@ public final class OrderTreeData {
             int recipeCount, boolean tool, boolean fixedRecipe, boolean fixedIngredient, boolean fixedAny,
             String ingredientKey, int acceptedCount, boolean repeat, int part, int parts, List<Node> children,
             int omittedChildren) {
+            this(
+                item,
+                null,
+                amount,
+                kind,
+                recipeId,
+                machineType,
+                runs,
+                recipeCount,
+                tool,
+                fixedRecipe,
+                fixedIngredient,
+                fixedAny,
+                ingredientKey,
+                acceptedCount,
+                repeat,
+                part,
+                parts,
+                children,
+                omittedChildren);
+        }
+
+        public Node(ItemKey item, FluidKey fluid, long amount, NodeKind kind, String recipeId, String machineType,
+            long runs, int recipeCount, boolean tool, boolean fixedRecipe, boolean fixedIngredient,
+            boolean fixedAny, String ingredientKey, int acceptedCount, boolean repeat, int part, int parts,
+            List<Node> children, int omittedChildren) {
             this.item = item;
+            this.fluid = fluid;
             this.amount = Math.max(0L, amount);
             this.kind = kind == null ? NodeKind.MISSING : kind;
             this.recipeId = recipeId;
@@ -101,6 +130,14 @@ public final class OrderTreeData {
 
         public ItemKey getItem() {
             return item;
+        }
+
+        public FluidKey getFluid() {
+            return fluid;
+        }
+
+        public boolean isFluid() {
+            return fluid != null;
         }
 
         public long getAmount() {

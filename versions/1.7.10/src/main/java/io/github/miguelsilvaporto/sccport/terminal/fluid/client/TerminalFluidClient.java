@@ -13,6 +13,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSearch;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.FluidContainerAccess;
+import io.github.miguelsilvaporto.sccport.terminal.fluid.FluidOrderRequestMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.ForgeFluidContainerAccess;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidClickMessage;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidEntry;
@@ -48,7 +49,7 @@ public final class TerminalFluidClient {
             StatCollector.translateToLocal(TerminalFluidFormat.TIP_KEY),
             StatCollector.translateToLocal(TerminalFluidFormat.TANK_KEY),
             StatCollector.translateToLocal(TerminalFluidFormat.ORDER_KEY),
-            canOrder && hasContainer(key));
+            canOrder);
     }
 
     public static boolean hasContainer(TerminalFluidKey key) {
@@ -77,6 +78,11 @@ public final class TerminalFluidClient {
     public static void sendRowClick(int x, int y, int z, TerminalFluidKey fluid, int button, boolean shift,
         boolean ctrl) {
         SccPort.network.sendToServer(TerminalFluidClickMessage.row(x, y, z, fluid, button, shift, ctrl));
+    }
+
+    public static void sendOrderFluid(int x, int y, int z, TerminalFluidKey fluid) {
+        SccPort.network.sendToServer(
+            new FluidOrderRequestMessage(x, y, z, fluid, FluidOrderRequestMessage.DEFAULT_AMOUNT));
     }
 
     public static void sendCarriedClick(int x, int y, int z, ItemStack cursor, int button, boolean shift,

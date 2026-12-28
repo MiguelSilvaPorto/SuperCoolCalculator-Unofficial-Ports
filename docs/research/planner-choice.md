@@ -70,24 +70,26 @@ The comparison tuple, in order:
      costs `0.002`; taking 1 copper from 2 costs `0.5`. Different raw materials are therefore
      compared by how much of their stock is used, not by adding unlike item counts. Fluids are
      measured the same way: `mB used / max(1, stock mB)`. A missing fluid is a missing piece.
-   - tool material is carried by the tool, not spent whole by one craft: the material value of a
-     tool is the raw-material cost of crafting one copy (from the cheapest available recipe, or
-     its stock fraction when it has no recipe), and each use adds `materialValue / usesOfTool`
-     (a tool with 100 uses costs 1% of its material per use). Items used to craft a tool are
-     added to `itemsTaken`/`itemsLeft` (so the tool is visible in storage/machine output) but
-     are excluded from raw material and replaced by that wear fraction. A reusable kept tool
+   - a made tool is charged its whole material: items used to craft it stay in the plan cost
+     and the tool is kept in `itemsLeft` (reusable tools use it again). A stock tool is only
+     worn: each use costs `materialValue / usesOfTool` and the tool is not counted as consumed
+     or returned. In a plan where the order itself needs the same material, the order's need
+     is reserved first: a missing tool may only use what is left, or another stored material
+     (iron, bronze, flint, ...); with only steel stored, the missing steel includes the tool
+     and the Max button returns the true maximum for that stock. A reusable kept tool
      (electric tool or catalyst) wears nothing; a kept machine tool such as a mould, extruder
-     shape, lens or programmed circuit costs no wear but is still crafted once and kept.
+     shape, lens or programmed circuit is crafted once and kept.
    - what a recipe returns lowers its cost. Guaranteed extra item outputs are added to the plan
      (usable by later steps and present in `itemsLeft` when left over) and credited at their
      material value while unconsumed. Chance outputs are credited with their expectation
      (`count * chance / 10000 * materialValue`) and chance fluid outputs with
      `mB * chance / 10000 / max(1, stock mB)`; a chance result is **never** added to produced
-     items, `itemsLeft` or a promised amount. Guaranteed fluid outputs are credited at their
-     fluid-stock fraction. Container remainders (an empty bucket from a filled bucket) are
-     returned to produced items but are not counted as a recipe return credit (this keeps a
-     filled container from looking free); a declared recipe return (for example a chemical
-     reactor giving back an empty fluid cell or a fluid) is credited.
+     items, `itemsLeft` or a promised amount. Guaranteed fluid outputs are added to produced
+     fluid for later steps and credited at their fluid-stock fraction while unused. Container
+     remainders (an empty bucket from a filled bucket) are returned to produced items but are not
+     counted as a recipe return credit (this keeps a filled container from looking free); a
+     declared recipe return (for example a chemical reactor giving back an empty fluid cell or a
+     fluid) is credited.
    - when the stock-fraction material costs tie, the lower total number of stock items taken
      (`materialTaken`) wins.
 
@@ -127,9 +129,14 @@ The comparison tuple, in order:
 
 7. **A recipe that needs an item nobody can make loses.** The missing quality in rule 1 and the
    kept-tool search in rule 6 cover the pack's hidden placeholder symbols (`dreamcraft:CircuitLV`,
-   `CircuitULV`, and similar `Any ... Circuit` names) and any intermediate whose recipes exist
-   but cannot run (unpowered/absent machine or a loop). The missing plan always lists the raw
-   materials that are really missing, never a placeholder.
+   `CircuitULV`, and similar `Any ... Circuit` names), unknown items with no recipe and none in
+   stock, and any intermediate whose recipes exist but cannot run (unpowered/absent machine or a
+   loop). Gatherable raw materials (ingots, dusts, logs, ores, fluids) are preferred to unknown
+   symbols, and `turnsBack` rejects a way that turns the asked circuit back into itself
+   (`Electronic Circuit -> Programmed Circuit -> Electronic Circuit`). The missing plan always
+   lists the raw materials that are really missing, never a placeholder; tests:
+   `CraftPlannerTest.missingPlanPrefersGatherableRawMaterialOverUnknownAndSymbol` and
+   `CraftPlannerTest.missingPlanNeverTurnsACircuitIntoItselfAgain`.
 
 8. **Loops and budget.** A recipe whose dependency reaches the same key again (directly or
    through a chain) is rejected; the unpack-detour rule remains as in the original. The

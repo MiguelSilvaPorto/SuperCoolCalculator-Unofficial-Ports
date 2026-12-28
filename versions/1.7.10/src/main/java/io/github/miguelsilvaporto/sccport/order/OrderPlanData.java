@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.StatCollector;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
@@ -152,11 +153,23 @@ public final class OrderPlanData {
 
         private final ItemKey output;
         private final int outputCount;
+        private final FluidKey outputFluid;
+        private final long fluidAmount;
         private final long times;
 
         public Step(ItemKey output, int outputCount, long times) {
             this.output = output;
             this.outputCount = outputCount;
+            this.outputFluid = null;
+            this.fluidAmount = 0L;
+            this.times = times;
+        }
+
+        public Step(FluidKey outputFluid, long fluidAmount, long times) {
+            this.output = null;
+            this.outputCount = 0;
+            this.outputFluid = outputFluid;
+            this.fluidAmount = fluidAmount;
             this.times = times;
         }
 
@@ -166,6 +179,18 @@ public final class OrderPlanData {
 
         public int getOutputCount() {
             return outputCount;
+        }
+
+        public FluidKey getOutputFluid() {
+            return outputFluid;
+        }
+
+        public long getFluidAmount() {
+            return fluidAmount;
+        }
+
+        public boolean isFluid() {
+            return outputFluid != null;
         }
 
         public long getTimes() {
@@ -551,6 +576,20 @@ public final class OrderPlanData {
                         step.getRecipe()
                             .getOutputCount(),
                         step.getTimes()));
+            } else {
+                FluidKey fluid = step.getRecipe()
+                    .getFluidOutputKey();
+                if (fluid != null) {
+                    long perRun = step.getRecipe()
+                        .getFluidOutputAmount(fluid);
+                    if (perRun > 0L) {
+                        steps.add(
+                            new Step(
+                                fluid,
+                                Math.multiplyExact(perRun, Math.max(1L, step.getTimes())),
+                                step.getTimes()));
+                    }
+                }
             }
         }
         List<Tool> tools = new ArrayList<Tool>();
@@ -655,6 +694,26 @@ public final class OrderPlanData {
             return OrderKeys.REASON_NO_RECIPE;
         }
         return OrderKeys.reasonKey(problem);
+    }
+
+    /** Localized fluid name for the order preview, tree and missing lists. */
+    public static String fluidName(FluidKey fluid) {
+        if (fluid == null || fluid.getFluid() == null) {
+            return "?";
+        }
+        try {
+            String unlocalized = fluid.getFluid()
+                .getUnlocalizedName();
+            if (unlocalized != null && !unlocalized.isEmpty()) {
+                String translated = StatCollector.translateToLocal(unlocalized);
+                if (translated != null && !translated.isEmpty() && !translated.equals(unlocalized)) {
+                    return translated;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // fall through to the registry name
+        }
+        return fluid.getName();
     }
 
     private static long valueOf(Map<ItemKey, Long> map, ItemKey key) {

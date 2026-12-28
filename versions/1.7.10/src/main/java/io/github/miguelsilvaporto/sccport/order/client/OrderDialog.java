@@ -410,6 +410,17 @@ public final class OrderDialog {
                         width - 16,
                         SccGui.MUTED);
                 }
+            String fluidSteps = describeFluidSteps(plan);
+            if (!fluidSteps.isEmpty()) {
+                fitted.wrapped(
+                    I18n.format("scc.gui.order.preview.fluidSteps", fluidSteps),
+                    x + 8,
+                    top + 29,
+                    width - 16,
+                    1,
+                    SccGui.MUTED,
+                    9);
+            }
             return;
         }
         String reason = model.getReasonKey();
@@ -445,9 +456,7 @@ public final class OrderDialog {
                 }
                 names.append(ClientLanguage.grouped(missing.getAmount()))
                     .append(" mB ")
-                    .append(
-                        missing.getFluid()
-                            .getName());
+                    .append(OrderPlanData.fluidName(missing.getFluid()));
             }
         }
         total += plan.getOmitted(OrderPlanData.LIST_MISSING_FLUIDS);
@@ -465,6 +474,22 @@ public final class OrderDialog {
         } else if (reason == null) {
             fitted.text(I18n.format("scc.gui.order.preview.none"), x + 8, top, width - 16, SccGui.MUTED);
         }
+    }
+
+    private static String describeFluidSteps(OrderPlanData plan) {
+        StringBuilder all = new StringBuilder();
+        for (OrderPlanData.Step step : plan.getSteps()) {
+            if (step == null || !step.isFluid()) {
+                continue;
+            }
+            if (all.length() > 0) {
+                all.append(", ");
+            }
+            all.append(ClientLanguage.grouped(step.getFluidAmount()))
+                .append(" mB ")
+                .append(OrderPlanData.fluidName(step.getOutputFluid()));
+        }
+        return all.toString();
     }
 
     private static String describeTools(OrderPlanData plan) {
