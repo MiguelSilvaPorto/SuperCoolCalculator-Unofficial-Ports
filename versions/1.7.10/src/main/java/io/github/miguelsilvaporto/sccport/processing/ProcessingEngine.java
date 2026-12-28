@@ -3053,7 +3053,9 @@ public final class ProcessingEngine {
                         entry.item,
                         entry.amount,
                         entry.tool ? Localized.key("scc_processing.msg.cannot_take_tool", describe(entry.item))
-                            : "Cannot clear our leftover " + describe(entry.item));
+                            : Localized.key(
+                                "scc_processing.msg.cannot_clear",
+                                entry.isFluid() ? describeFluid(entry.fluid) : describe(entry.item)));
                 }
             }
             for (ItemKey key : new ArrayList<ItemKey>(ownedTools.keySet())) {

@@ -484,21 +484,7 @@ public final class MultiblockStructure {
     }
 
     static boolean hasField(Object target, String name) {
-        if (target == null) {
-            return false;
-        }
-        Class<?> type = target.getClass();
-        while (type != null && type != Object.class) {
-            try {
-                type.getDeclaredField(name);
-                return true;
-            } catch (NoSuchFieldException ignored) {
-                type = type.getSuperclass();
-            } catch (Throwable ignored) {
-                return false;
-            }
-        }
-        return false;
+        return GregTechRecipes.findField(target, name) != null;
     }
 
     private static boolean looksLikeHatch(Object meta) {
@@ -629,14 +615,7 @@ public final class MultiblockStructure {
         if (meta instanceof TileEntity) {
             return meta;
         }
-        Object base = null;
-        try {
-            base = meta.getClass()
-                .getMethod("getBaseMetaTileEntity")
-                .invoke(meta);
-        } catch (Throwable ignored) {
-            base = null;
-        }
+        Object base = GregTechRecipes.invoke(meta, "getBaseMetaTileEntity");
         if (base != null) {
             return base;
         }

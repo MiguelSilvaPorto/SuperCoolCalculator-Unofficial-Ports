@@ -17,6 +17,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
@@ -770,18 +772,42 @@ public final class GregTechRecipes {
         return false;
     }
 
-    static Object field(Object target, String name) {
+    /**
+     * Fields and methods found by name, also those that do not exist: a failed lookup throws an
+     * exception for each class of the hierarchy, and the machines are asked many times per tick.
+     */
+    private static final ClassValue<ConcurrentHashMap<String, Optional<Field>>> FIELDS = new ClassValue<ConcurrentHashMap<String, Optional<Field>>>() {
+
+        @Override
+        protected ConcurrentHashMap<String, Optional<Field>> computeValue(Class<?> type) {
+            return new ConcurrentHashMap<String, Optional<Field>>();
+        }
+    };
+    private static final ClassValue<ConcurrentHashMap<String, Optional<Method>>> METHODS = new ClassValue<ConcurrentHashMap<String, Optional<Method>>>() {
+
+        @Override
+        protected ConcurrentHashMap<String, Optional<Method>> computeValue(Class<?> type) {
+            return new ConcurrentHashMap<String, Optional<Method>>();
+        }
+    };
+
+    static Field findField(Object target, String name) {
         if (target == null) {
             return null;
         }
-        Class<?> type = target.getClass();
-        while (type != null && type != Object.class) {
+        return FIELDS.get(target.getClass())
+            .computeIfAbsent(name, key -> Optional.ofNullable(searchField(target.getClass(), key)))
+            .orElse(null);
+    }
+
+    private static Field searchField(Class<?> start, String name) {
+        for (Class<?> type = start; type != null && type != Object.class; type = type.getSuperclass()) {
             try {
                 Field field = type.getDeclaredField(name);
                 field.setAccessible(true);
-                return field.get(target);
+                return field;
             } catch (NoSuchFieldException ignored) {
-                type = type.getSuperclass();
+                // look in the class above
             } catch (Throwable ignored) {
                 return null;
             }
@@ -789,18 +815,34 @@ public final class GregTechRecipes {
         return null;
     }
 
+    private static Method searchMethod(Class<?> type, String name) {
+        try {
+            Method method = type.getMethod(name);
+            method.setAccessible(true);
+            return method;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    static Object field(Object target, String name) {
+        Field field = findField(target, name);
+        try {
+            return field == null ? null : field.get(target);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     static boolean setField(Object target, String name, Object value) {
-        for (Class<?> type = target.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
-            try {
-                Field field = type.getDeclaredField(name);
-                field.setAccessible(true);
+        Field field = findField(target, name);
+        try {
+            if (field != null) {
                 field.set(target, value);
                 return true;
-            } catch (NoSuchFieldException ignored) {
-                // look in the class above
-            } catch (Throwable ignored) {
-                return false;
             }
+        } catch (Throwable ignored) {
+            // final or of another type
         }
         return false;
     }
@@ -824,14 +866,11 @@ public final class GregTechRecipes {
         if (target == null) {
             return null;
         }
+        Method method = METHODS.get(target.getClass())
+            .computeIfAbsent(name, key -> Optional.ofNullable(searchMethod(target.getClass(), key)))
+            .orElse(null);
         try {
-            Method method = target.getClass()
-                .getMethod(name);
-            if (method.getParameterTypes().length != 0) {
-                return null;
-            }
-            method.setAccessible(true);
-            return method.invoke(target);
+            return method == null ? null : method.invoke(target);
         } catch (Throwable ignored) {
             return null;
         }
