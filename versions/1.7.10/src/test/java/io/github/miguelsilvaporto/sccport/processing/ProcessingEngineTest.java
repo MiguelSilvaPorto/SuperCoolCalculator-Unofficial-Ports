@@ -1187,11 +1187,7 @@ class ProcessingEngineTest {
         engine.reset();
         ProcessingEngine loaded = new ProcessingEngine(store);
         loaded.readFromNBT(engine.writeToNBT());
-        TaughtRecipe recipe = recipe(
-            "kept",
-            "test:machine",
-            stack(plate, 1),
-            RecipeIngredient.of(stack(iron, 1), 1));
+        TaughtRecipe recipe = recipe("kept", "test:machine", stack(plate, 1), RecipeIngredient.of(stack(iron, 1), 1));
         machine.attach(recipe, 1);
         assertTrue(loaded.start(recipe, 1));
         broken[0] = false;

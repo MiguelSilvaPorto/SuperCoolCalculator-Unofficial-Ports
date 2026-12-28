@@ -69,7 +69,10 @@ class NeiCustomRecipeAdapterTest {
         assertEquals(ItemKey.of(new ItemStack(dust, 1)), draft.mainItem());
         assertEquals(3, draft.mainCount());
         assertEquals(ItemKey.of(new ItemStack(ash, 1)), draft.byproductItem(0));
-        assertEquals(1, draft.fluidOutputs().size());
+        assertEquals(
+            1,
+            draft.fluidOutputs()
+                .size());
         assertEquals(
             250,
             draft.toRecipe("r", "m")

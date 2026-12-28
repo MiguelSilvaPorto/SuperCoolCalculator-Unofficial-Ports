@@ -742,7 +742,9 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             for (RecipeFluid fluid : draft.fluidOutputs()) {
                 lines.add(
                     "\u00a7b+ " + fluid.fluid()
-                        .getName() + " " + tr("scc_processing.gui.custom.tooltip_fluid", Integer.valueOf(fluid.amount())));
+                        .getName()
+                        + " "
+                        + tr("scc_processing.gui.custom.tooltip_fluid", Integer.valueOf(fluid.amount())));
             }
             lines.add("\u00a77" + tr("scc_processing.gui.custom.main.tip"));
             lines.add("\u00a78" + tr("scc_processing.gui.custom.clearfield"));

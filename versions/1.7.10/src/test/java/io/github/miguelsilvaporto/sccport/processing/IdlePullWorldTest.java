@@ -277,7 +277,11 @@ class IdlePullWorldTest {
         for (int i = 0; i < 10 && ProcessingOrders.tickWorld(world) > 0; i++) {
             ticks(1, first, second);
         }
-        assertEquals(0, ProcessingOrders.jobs(world).size(), "the order is done, not waiting for ever");
+        assertEquals(
+            0,
+            ProcessingOrders.jobs(world)
+                .size(),
+            "the order is done, not waiting for ever");
         assertEquals(1L, stored(ingot));
         same.setInventorySlotContents(2, stack(ingot, 4));
         ticks(60, first, second);
@@ -308,7 +312,12 @@ class IdlePullWorldTest {
             .set(SccTier.BASIC, 0, smelt);
         assertTrue(first.startRecipe(0, 1L));
         ticks(3, first);
-        assertTrue(furnace.getStackInSlot(0) != null, first.engine().status() + " " + first.engine().message());
+        assertTrue(
+            furnace.getStackInSlot(0) != null,
+            first.engine()
+                .status() + " "
+                + first.engine()
+                    .message());
         NBTTagCompound saved = new NBTTagCompound();
         first.writeToNBT(saved);
 
@@ -321,7 +330,10 @@ class IdlePullWorldTest {
         ticks(60, second);
         assertEquals(1, same.getStackInSlot(2).stackSize, "it waits for the calculator that ordered it");
         ticks(60, first, second);
-        assertEquals(ProcessingEngine.Status.DONE, first.engine().status());
+        assertEquals(
+            ProcessingEngine.Status.DONE,
+            first.engine()
+                .status());
         assertEquals(1L, stored(ingot));
     }
 

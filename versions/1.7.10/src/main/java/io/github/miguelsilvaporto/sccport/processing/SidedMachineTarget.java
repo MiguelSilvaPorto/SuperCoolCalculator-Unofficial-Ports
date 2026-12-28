@@ -86,8 +86,7 @@ final class SidedMachineTarget extends InventoryMachineTarget {
     /** An upgrade that no pipe may move is shown, but it neither stops an order nor is it ever taken. */
     @Override
     protected boolean isContent(int slot, ItemStack stack) {
-        return isInput(slot, stack)
-            || ask(slot, stack, true) == Answer.NO && ask(slot, stack, false) == Answer.NO;
+        return isInput(slot, stack) || ask(slot, stack, true) == Answer.NO && ask(slot, stack, false) == Answer.NO;
     }
 
     @Override

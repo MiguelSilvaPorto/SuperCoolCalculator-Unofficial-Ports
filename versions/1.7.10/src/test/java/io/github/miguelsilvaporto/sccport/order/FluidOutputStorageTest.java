@@ -103,7 +103,10 @@ class FluidOutputStorageTest {
             Collections.<String>emptySet(),
             RecipeChoices.NONE);
         assertTrue(plan.isPossible(), String.valueOf(plan.getMissingFluids()));
-        assertEquals(2, plan.getSteps().size());
+        assertEquals(
+            2,
+            plan.getSteps()
+                .size());
         assertTrue(FluidOutputStorage.hasEnoughFluidStorage(plan, full), "the first step empties the tank it needs");
 
         // The other way round the fluid is made before any is used.

@@ -388,21 +388,15 @@ class TransferOrdersTest {
             assertEquals(
                 0,
                 new TransferEngine(settings)
-                    .work(
-                        Collections.<net.minecraft.inventory.IInventory>singletonList(source),
-                        container,
-                        0,
-                        false)
+                    .work(Collections.<net.minecraft.inventory.IInventory>singletonList(source), container, 0, false)
                     .getMoved(),
                 "nothing can be exported here");
             assertFalse(
-                TransferOrderTrigger
-                    .requestMissing(new TransferOrders(worker), backend, settings, 32, container, 0));
+                TransferOrderTrigger.requestMissing(new TransferOrders(worker), backend, settings, 32, container, 0));
             settings.sides()
                 .reset(SideModes.ITEMS);
             assertTrue(
-                TransferOrderTrigger
-                    .requestMissing(new TransferOrders(worker), backend, settings, 32, container, 0));
+                TransferOrderTrigger.requestMissing(new TransferOrders(worker), backend, settings, 32, container, 0));
         } finally {
             worker.close();
         }

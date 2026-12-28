@@ -131,8 +131,13 @@ class SelfConsumingTableRecipeTest {
             TestItems.stack(wanted, 1),
             Collections.singletonList(Ingredient.of(TestItems.stack(wanted, 1), TestItems.stack(other, 1))));
         source.add(any);
-        CraftPlan plan = CraftPlanner
-            .plan(TestItems.stack(wanted, 1), 3, stock(TestItems.stack(other, 5)), source, FluidStore.empty(), FluidOption.AUTO);
+        CraftPlan plan = CraftPlanner.plan(
+            TestItems.stack(wanted, 1),
+            3,
+            stock(TestItems.stack(other, 5)),
+            source,
+            FluidStore.empty(),
+            FluidOption.AUTO);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
         assertEquals(
             Long.valueOf(3L),

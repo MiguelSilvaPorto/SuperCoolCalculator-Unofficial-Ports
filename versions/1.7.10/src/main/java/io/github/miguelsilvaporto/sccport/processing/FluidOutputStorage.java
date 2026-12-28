@@ -56,8 +56,8 @@ public final class FluidOutputStorage {
 
     private static long change(Map<FluidKey, Long> stored, FluidKey fluid, long amount) {
         Long before = stored.get(fluid);
-        long now = before == null ? amount : amount > 0L && before > Long.MAX_VALUE - amount ? Long.MAX_VALUE
-            : before + amount;
+        long now = before == null ? amount
+            : amount > 0L && before > Long.MAX_VALUE - amount ? Long.MAX_VALUE : before + amount;
         stored.put(fluid, now);
         return now;
     }

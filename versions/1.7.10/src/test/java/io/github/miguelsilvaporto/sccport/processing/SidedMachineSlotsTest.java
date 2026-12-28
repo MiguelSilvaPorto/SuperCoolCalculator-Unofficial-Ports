@@ -130,11 +130,20 @@ class SidedMachineSlotsTest {
             target.outputContents()
                 .get(key(dust)),
             "the slot was empty when the machine was first seen");
-        assertEquals(1, target.outputContents().size());
-        assertEquals(1, target.inputContents().size());
+        assertEquals(
+            1,
+            target.outputContents()
+                .size());
+        assertEquals(
+            1,
+            target.inputContents()
+                .size());
 
         machine.throwsAlways = true;
-        assertTrue(target.outputContents().isEmpty(), "unknown is no output");
+        assertTrue(
+            target.outputContents()
+                .isEmpty(),
+            "unknown is no output");
         assertEquals(0L, pull(machine, "test:throwing", ForgeDirection.NORTH).total());
         machine.slots[1] = null;
         assertEquals(0, target.countIngredient(key(dust)), "and no input");

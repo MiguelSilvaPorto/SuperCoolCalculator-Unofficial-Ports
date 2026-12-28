@@ -146,8 +146,7 @@ class MachineRandomTest {
 
         @Override
         public FluidTankInfo[] getTankInfo(ForgeDirection from) {
-            return new FluidTankInfo[] {
-                new FluidTankInfo(amount <= 0 ? null : fluidStack(FLUID, amount), capacity) };
+            return new FluidTankInfo[] { new FluidTankInfo(amount <= 0 ? null : fluidStack(FLUID, amount), capacity) };
         }
     }
 
@@ -225,8 +224,7 @@ class MachineRandomTest {
             }
             int input = slotOf(Slot.INPUT, ORE);
             int output = slotOf(Slot.OUTPUT, null);
-            boolean room = slots[output] == null
-                || slots[output].getItem() == PLATE && slots[output].stackSize < 64;
+            boolean room = slots[output] == null || slots[output].getItem() == PLATE && slots[output].stackSize < 64;
             if (!room || tank.amount + FLUID_PER_RUN > tank.capacity) {
                 return 0;
             }
@@ -299,8 +297,7 @@ class MachineRandomTest {
         void work() {
             ItemStack in = getStackInSlot(0);
             ItemStack out = getStackInSlot(2);
-            if (in == null || in.getItem() != ORE
-                || out != null && (out.getItem() != PLATE || out.stackSize >= 64)) {
+            if (in == null || in.getItem() != ORE || out != null && (out.getItem() != PLATE || out.stackSize >= 64)) {
                 return;
             }
             decrStackSize(0, 1);
@@ -813,9 +810,7 @@ class MachineRandomTest {
                 faults.add(fault.getMessage());
             }
         }
-        assertTrue(
-            faults.isEmpty(),
-            faults.size() + " seeds failed: " + faults.subList(0, Math.min(8, faults.size())));
+        assertTrue(faults.isEmpty(), faults.size() + " seeds failed: " + faults.subList(0, Math.min(8, faults.size())));
         String seen = "pressed " + totals.pressed
             + ", finished "
             + totals.finished

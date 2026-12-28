@@ -72,13 +72,28 @@ class CustomRecipeFluidsTest {
             .sanitize(draft.toTag("x", "m"), io.github.miguelsilvaporto.sccport.tier.SccTier.BASIC, 0, "m");
         assertNotNull(saved);
         assertEquals(ProcessingTestSupport.key(out), saved.output(), "an icon is no result");
-        assertEquals(1, saved.fluidOutputs().size());
-        assertEquals(144, saved.fluidOutputs().get(0).amount());
+        assertEquals(
+            1,
+            saved.fluidOutputs()
+                .size());
+        assertEquals(
+            144,
+            saved.fluidOutputs()
+                .get(0)
+                .amount());
         TaughtRecipe loaded = RecipeNbt.readRecipe(RecipeNbt.writeRecipe(saved));
-        assertEquals(144, loaded.fluidOutputs().get(0).amount());
+        assertEquals(
+            144,
+            loaded.fluidOutputs()
+                .get(0)
+                .amount());
         CustomRecipeDraft again = new CustomRecipeDraft();
         again.load(loaded);
-        assertEquals(1, again.fluidOutputs().size(), "opening and saving it again keeps them");
+        assertEquals(
+            1,
+            again.fluidOutputs()
+                .size(),
+            "opening and saving it again keeps them");
     }
 
     private static final class TankItem extends Item implements IFluidContainerItem {
