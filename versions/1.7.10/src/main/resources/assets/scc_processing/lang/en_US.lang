@@ -201,6 +201,7 @@ scc_processing.msg.recipe_cannot_start=Recipe cannot start
 scc_processing.msg.waiting_machine=Waiting for a machine
 scc_processing.msg.machine_step_failed=Machine step failed: %s
 scc_processing.msg.cancelled=Cancelled
+scc_processing.msg.timeout=The order gave up after waiting too long
 scc_processing.refusal.no_recipe=No recipe selected
 scc_processing.refusal.no_controller=GregTech multiblock controller is missing
 scc_processing.refusal.not_formed=GregTech multiblock is not formed

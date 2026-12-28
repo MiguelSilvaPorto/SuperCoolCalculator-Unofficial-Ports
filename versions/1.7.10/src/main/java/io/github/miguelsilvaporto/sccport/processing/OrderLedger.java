@@ -7,8 +7,8 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.item.ItemStack;
@@ -25,6 +25,28 @@ final class OrderLedger {
 
         final Map<ItemKey, Long> tools = new LinkedHashMap<ItemKey, Long>();
         ItemKey special;
+        /** Id and calculator from the time the machine was used, and where the machine stands. */
+        String machineId = "";
+        int calcX = Integer.MIN_VALUE;
+        int calcY = Integer.MIN_VALUE;
+        int calcZ = Integer.MIN_VALUE;
+        int machineX = Integer.MIN_VALUE;
+        int machineY = Integer.MIN_VALUE;
+        int machineZ = Integer.MIN_VALUE;
+
+        boolean holds(ItemKey key) {
+            return key != null && (tools.containsKey(key) || key.equals(special));
+        }
+
+        boolean at(ProcessingOrderHost.MachineSlot slot) {
+            return machineX != Integer.MIN_VALUE && machineX == slot.machineX
+                && machineY == slot.machineY
+                && machineZ == slot.machineZ;
+        }
+
+        String key() {
+            return keyOf(machineId, machineX, machineY, machineZ);
+        }
 
         boolean empty() {
             return tools.isEmpty() && special == null;
@@ -32,6 +54,32 @@ final class OrderLedger {
     }
 
     private final Map<String, Parked> machines = new LinkedHashMap<String, Parked>();
+
+    /** The place counts, not the id: the id names the calculator, and that may be turned or be one of two. */
+    private static String keyOf(String id, int x, int y, int z) {
+        return x == Integer.MIN_VALUE ? id : x + "," + y + "," + z;
+    }
+
+    /** What is parked in the machine of this slot, or null. */
+    Parked find(ProcessingOrderHost.MachineSlot slot) {
+        if (slot == null || slot.target == null || machines.isEmpty()) {
+            return null;
+        }
+        String id = safeId(slot.target);
+        Parked parked = machines.get(keyOf(id, slot.machineX, slot.machineY, slot.machineZ));
+        if (parked == null && slot.machineX != Integer.MIN_VALUE) {
+            parked = machines.get(id); // saved by a version that did not know the place
+        }
+        return parked;
+    }
+
+    List<Parked> parked() {
+        return new ArrayList<Parked>(machines.values());
+    }
+
+    void forget(Parked parked) {
+        machines.remove(parked.key());
+    }
 
     boolean isEmpty() {
         return machines.isEmpty();
@@ -42,7 +90,7 @@ final class OrderLedger {
     }
 
     /** Takes over the lingering state a finished engine remembers for its machine. */
-    void capture(ProcessingEngine engine) {
+    void capture(ProcessingEngine engine, int calcX, int calcY, int calcZ, int machineX, int machineY, int machineZ) {
         if (engine == null) {
             return;
         }
@@ -50,11 +98,19 @@ final class OrderLedger {
         Map<ItemKey, Long> tools = engine.lingeringTools();
         ItemKey special = engine.lingeringSpecial();
         if (id != null && !id.isEmpty() && (!tools.isEmpty() || special != null)) {
-            Parked parked = machines.get(id);
+            String key = keyOf(id, machineX, machineY, machineZ);
+            Parked parked = machines.get(key);
             if (parked == null) {
                 parked = new Parked();
-                machines.put(id, parked);
+                machines.put(key, parked);
             }
+            parked.machineId = id;
+            parked.calcX = calcX;
+            parked.calcY = calcY;
+            parked.calcZ = calcZ;
+            parked.machineX = machineX;
+            parked.machineY = machineY;
+            parked.machineZ = machineZ;
             for (Map.Entry<ItemKey, Long> entry : tools.entrySet()) {
                 if (entry.getKey() != null && entry.getValue() != null
                     && entry.getValue()
@@ -78,15 +134,12 @@ final class OrderLedger {
      * Hands the parked tools of this machine to a freshly started engine so it owns them.
      * Tools no longer present are dropped from the ledger instead of claimed twice.
      */
-    void adopt(MachineTarget target, ProcessingEngine engine) {
-        if (target == null || engine == null) {
+    void adopt(ProcessingOrderHost.MachineSlot slot, ProcessingEngine engine) {
+        Parked parked = find(slot);
+        if (parked == null || engine == null) {
             return;
         }
-        String id = safeId(target);
-        Parked parked = machines.get(id);
-        if (parked == null) {
-            return;
-        }
+        MachineTarget target = slot.target;
         for (Map.Entry<ItemKey, Long> entry : new ArrayList<Map.Entry<ItemKey, Long>>(parked.tools.entrySet())) {
             ItemKey key = entry.getKey();
             long wanted = entry.getValue() == null ? 0L
@@ -117,7 +170,7 @@ final class OrderLedger {
             parked.special = null;
         }
         if (parked.empty()) {
-            machines.remove(id);
+            forget(parked);
         }
     }
 
@@ -125,15 +178,12 @@ final class OrderLedger {
      * Tries to take the parked tools of this machine back into {@code stock}. Returns true
      * when nothing is parked for this machine any more.
      */
-    boolean recover(MachineTarget target, ItemStore stock) {
+    boolean recover(Parked parked, MachineTarget target, ItemStore stock) {
         if (target == null || stock == null) {
             return false;
         }
-        String id = safeId(target);
-        Parked parked = machines.get(id);
-        if (parked == null) {
-            return true;
-        }
+        // A multiblock that is not formed shows no buses, so an empty answer means nothing then.
+        boolean present = safeAvailable(target);
         for (ItemKey key : new ArrayList<ItemKey>(parked.tools.keySet())) {
             long want = parked.tools.get(key) == null ? 0L
                 : parked.tools.get(key)
@@ -156,6 +206,12 @@ final class OrderLedger {
                     parked.tools.remove(key);
                 }
             }
+            if (parked.tools.containsKey(key) && present
+                && safeCountTool(target, key) <= 0
+                && safeCountIngredient(target, key) <= 0) {
+                // the player took it out by hand; it is his now
+                parked.tools.remove(key);
+            }
         }
         if (parked.special != null) {
             ItemKey current = safeSpecialSlotItem(target);
@@ -169,24 +225,20 @@ final class OrderLedger {
                         parked.special = null;
                     }
                 }
-            } else {
+            } else if (present) {
                 parked.special = null;
             }
         }
         if (parked.empty()) {
-            machines.remove(id);
+            forget(parked);
             return true;
         }
         return false;
     }
 
     /** Same as {@link #recover} after the machine itself is gone: forget what cannot exist. */
-    void forgetMissing(MachineTarget target) {
+    void forgetMissing(Parked parked, MachineTarget target) {
         if (target == null) {
-            return;
-        }
-        Parked parked = machines.get(safeId(target));
-        if (parked == null) {
             return;
         }
         for (ItemKey key : new ArrayList<ItemKey>(parked.tools.keySet())) {
@@ -198,24 +250,25 @@ final class OrderLedger {
             parked.special = null;
         }
         if (parked.empty()) {
-            machines.remove(safeId(target));
+            forget(parked);
         }
-    }
-
-    Iterable<String> machineIds() {
-        return Collections.unmodifiableList(new ArrayList<String>(machines.keySet()));
     }
 
     NBTTagCompound writeToNBT() {
         NBTTagCompound root = new NBTTagCompound();
         NBTTagList list = new NBTTagList();
-        for (Map.Entry<String, Parked> entry : machines.entrySet()) {
-            Parked parked = entry.getValue();
-            if (entry.getKey() == null || parked == null || parked.empty()) {
+        for (Parked parked : machines.values()) {
+            if (parked.empty()) {
                 continue;
             }
             NBTTagCompound tag = new NBTTagCompound();
-            tag.setString("machine", entry.getKey());
+            tag.setString("machine", parked.machineId);
+            if (parked.machineX != Integer.MIN_VALUE) {
+                tag.setIntArray(
+                    "place",
+                    new int[] { parked.calcX, parked.calcY, parked.calcZ, parked.machineX, parked.machineY,
+                        parked.machineZ });
+            }
             tag.setTag("tools", RecipeNbt.writeMap(parked.tools));
             if (parked.special != null) {
                 tag.setTag("special", RecipeNbt.writeKey(parked.special));
@@ -239,6 +292,16 @@ final class OrderLedger {
                 continue;
             }
             Parked parked = new Parked();
+            parked.machineId = id;
+            int[] place = tag.getIntArray("place");
+            if (place.length == 6) {
+                parked.calcX = place[0];
+                parked.calcY = place[1];
+                parked.calcZ = place[2];
+                parked.machineX = place[3];
+                parked.machineY = place[4];
+                parked.machineZ = place[5];
+            }
             Map<ItemKey, Long> tools = RecipeNbt.readMap(tag.getCompoundTag("tools"));
             for (Map.Entry<ItemKey, Long> entry : tools.entrySet()) {
                 if (entry.getKey() != null && entry.getValue() != null
@@ -251,7 +314,7 @@ final class OrderLedger {
                 parked.special = RecipeNbt.readKey(tag.getCompoundTag("special"));
             }
             if (!parked.empty()) {
-                machines.put(id, parked);
+                machines.put(parked.key(), parked);
             }
         }
     }
@@ -284,6 +347,22 @@ final class OrderLedger {
             return id == null ? "" : id;
         } catch (Throwable ignored) {
             return "";
+        }
+    }
+
+    private static boolean safeAvailable(MachineTarget target) {
+        try {
+            return target.available();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static int safeCountIngredient(MachineTarget target, ItemKey key) {
+        try {
+            return Math.max(0, target.countIngredient(key));
+        } catch (Throwable ignored) {
+            return 0;
         }
     }
 

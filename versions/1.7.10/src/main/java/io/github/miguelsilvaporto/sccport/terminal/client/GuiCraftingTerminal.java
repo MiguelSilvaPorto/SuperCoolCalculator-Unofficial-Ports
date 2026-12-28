@@ -292,7 +292,7 @@ public class GuiCraftingTerminal extends GuiTerminal {
         for (int i = 0; i < copy.length; i++) {
             copy[i] = i < targets.length && targets[i] != null ? targets[i].copy() : null;
         }
-        CraftingTerminalNetwork.sendTransfer(terminalX, terminalY, terminalZ, copy);
+        CraftingTerminalNetwork.sendTransfer(terminalX, terminalY, terminalZ, copy, mc.thePlayer);
     }
 
     public ItemStack[] currentGrid() {

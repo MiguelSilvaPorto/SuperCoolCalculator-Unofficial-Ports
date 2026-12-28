@@ -6,7 +6,6 @@
  */
 package io.github.miguelsilvaporto.sccport.terminal;
 
-import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.entity.item.EntityItem;
@@ -14,7 +13,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
-import io.github.miguelsilvaporto.sccport.storage.StorageLogic;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 
 /** Drops crafting grid stacks into the world once, never in two places. */
 public final class CraftingDrops {
@@ -30,12 +29,7 @@ public final class CraftingDrops {
         if (player == null || clean == null) {
             return;
         }
-        ItemStack rest = CraftingGridState.normalize(
-            StorageLogic
-                .insert(Collections.singletonList(new PlayerMainInventory(player.inventory)), clean.copy(), false));
-        if (rest != null) {
-            player.dropPlayerItemWithRandomChoice(rest, false);
-        }
+        PlayerItems.give(player, clean.copy());
     }
 
     public static void drop(World world, int x, int y, int z, List<ItemStack> stacks) {

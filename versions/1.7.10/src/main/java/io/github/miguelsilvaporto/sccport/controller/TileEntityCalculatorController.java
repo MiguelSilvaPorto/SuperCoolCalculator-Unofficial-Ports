@@ -5,13 +5,20 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
@@ -24,8 +31,12 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import cofh.api.energy.IEnergyReceiver;
 import cpw.mods.fml.common.Optional;
+import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
+import io.github.miguelsilvaporto.sccport.craft.AutoCompress;
+import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -49,6 +60,13 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         .synchronizedMap(new WeakHashMap<NetworkView, String>());
 
     private final ControllerEnergy energy = new ControllerEnergy();
+    private final RecipeRules recipeRules = new RecipeRules();
+    private final StandingOrders standingOrders = new StandingOrders();
+    private final Set<UUID> viewers = new LinkedHashSet<UUID>();
+    private ControllerSyncData.NetworkViewBase cachedNetworkBase;
+    private long cachedNetworkBaseAt = Long.MIN_VALUE;
+    private int compressMode;
+    private int orderTimeout;
     private UpgradeRun run;
     private String upgradePriority = "";
     private String runBy = "";
@@ -96,6 +114,72 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
 
     public ControllerEnergy energy() {
         return energy;
+    }
+
+    /** Network recipe and material rules owned by this controller. */
+    public RecipeRules recipeRules() {
+        return recipeRules;
+    }
+
+    /** Standing orders (automatic network rules) owned by this controller. */
+    public StandingOrders standingOrders() {
+        return standingOrders;
+    }
+
+    /** Applies one recipe-rule op line; returns null or a message key ("bad", "full"). */
+    public String applyRecipeRule(String op, String by) {
+        String result = recipeRules.apply(op, by, System.currentTimeMillis());
+        if (result == null) {
+            markDirty();
+            syncViewersNow();
+        }
+        return result;
+    }
+
+    /** Imports a player's own choices once; returns count, 0, or -1 when already imported. */
+    public int importRecipeRules(UUID player, String text, String by) {
+        int count = recipeRules.importFrom(player, text, by, System.currentTimeMillis());
+        if (count >= 0) {
+            markDirty();
+            syncViewersNow();
+        }
+        return count;
+    }
+
+    /** Applies one standing-order op line; returns null or a message suffix. */
+    public String applyStandingRule(String op) {
+        String result = standingOrders.apply(op);
+        if (result == null) {
+            markDirty();
+            syncViewersNow();
+        }
+        return result;
+    }
+
+    public int compressMode() {
+        return compressMode;
+    }
+
+    public void setCompressMode(int mode) {
+        int safe = Math.max(0, Math.min(3, mode));
+        if (safe != compressMode) {
+            compressMode = safe;
+            markDirty();
+            syncViewersNow();
+        }
+    }
+
+    public int orderTimeoutSeconds() {
+        return orderTimeout;
+    }
+
+    public void setOrderTimeoutSeconds(int seconds) {
+        int safe = Math.max(-1, Math.min(604800, seconds));
+        if (safe != orderTimeout) {
+            orderTimeout = safe;
+            markDirty();
+            syncViewersNow();
+        }
     }
 
     public UpgradeRun upgradeRun() {
@@ -316,8 +400,50 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         this.stored = energy.stored();
         this.capacity = energy.capacity();
         this.transfer = energy.transfer();
+        if (leader == this) {
+            try {
+                standingOrders.tick(worldObj, view, this, worldObj.getTotalWorldTime(), recipeRules);
+                RecipePreparer preparer = RecipePreparer.current();
+                if (compressMode > 0 && preparer != null && preparer.isReady()) {
+                    AutoCompress.Table table = AutoCompress.table(preparer);
+                    if (!table.isEmpty() && AutoCompress
+                        .pack(view, table, compressMode, AutoCompress.OPS_PER_SECOND, new AutoCompress.HomelessSink() {
+
+                            @Override
+                            public void drop(ItemKey item, long amount) {
+                                dropAtController(item, amount);
+                            }
+                        }) > 0) {
+                        markDirty();
+                    }
+                }
+            } catch (Throwable error) {
+                SccPort.LOG.warn("Controller {} standing order tick failed: {}", labelOf(), error.toString());
+            }
+        }
         updateActiveMetadata();
         syncIfChanged();
+        if (!viewers.isEmpty()) {
+            syncViewersNow();
+        }
+    }
+
+    private String labelOf() {
+        return xCoord + "/" + yCoord + "/" + zCoord;
+    }
+
+    private void dropAtController(ItemKey item, long amount) {
+        if (item == null || amount <= 0L || worldObj == null || worldObj.isRemote) {
+            return;
+        }
+        long remaining = amount;
+        while (remaining > 0L) {
+            int chunk = (int) Math.min(64L, remaining);
+            ItemStack stack = item.toStack(chunk);
+            EntityItem entity = new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack);
+            worldObj.spawnEntityInWorld(entity);
+            remaining -= chunk;
+        }
     }
 
     /** Mirrors online() into the block metadata ACTIVE bit (the original ACTIVE block state). */
@@ -615,6 +741,24 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
         ControllerConfig config = ControllerConfig.get();
         energy.applyConfig(config);
+        if ("watch".equals(action)) {
+            viewers.add(player.getUniqueID());
+            syncViewersNow();
+            return true;
+        }
+        if ("unwatch".equals(action)) {
+            viewers.remove(player.getUniqueID());
+            return true;
+        }
+        if (isSharedAction(action)) {
+            TileEntityCalculatorController lead = ControllerRules.lead(worldObj, view);
+            if (lead != null && lead != this) {
+                boolean result = lead.handleSharedAction(player, action);
+                syncViewersNow();
+                return result;
+            }
+            return handleSharedAction(player, action);
+        }
         if ("stop".equals(action)) {
             if (run != null && run.stop()) {
                 onRunFinished();
@@ -694,6 +838,91 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             return true;
         }
         return false;
+    }
+
+    private static boolean isSharedAction(String action) {
+        return action.startsWith("rule:") || action.startsWith("recipe:")
+            || action.startsWith("compress:")
+            || action.startsWith("timeout:");
+    }
+
+    private boolean handleSharedAction(EntityPlayer player, String action) {
+        if (action.startsWith("rule:")) {
+            String error = standingOrders.apply(action.substring("rule:".length()));
+            if (error == null) {
+                markDirty();
+                syncViewersNow();
+            } else {
+                notify(player, new ChatComponentTranslation("scc.msg.rules." + error));
+            }
+            return true;
+        }
+        if (action.startsWith("recipe:")) {
+            String op = action.substring("recipe:".length());
+            String error = applyRecipeRule(op, player == null ? "" : player.getCommandSenderName());
+            if (error != null) {
+                notify(player, new ChatComponentTranslation("scc.msg.reciperules." + error));
+            }
+            return true;
+        }
+        if (action.startsWith("compress:")) {
+            try {
+                setCompressMode(
+                    Integer.parseInt(
+                        action.substring("compress:".length())
+                            .trim()));
+            } catch (NumberFormatException ignored) {
+                return true;
+            }
+            return true;
+        }
+        if (action.startsWith("timeout:")) {
+            try {
+                setOrderTimeoutSeconds(
+                    Integer.parseInt(
+                        action.substring("timeout:".length())
+                            .trim()));
+            } catch (NumberFormatException ignored) {
+                return true;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Sends the current network snapshot only to players who have this controller window open. */
+    public void syncViewersNow() {
+        if (worldObj == null || worldObj.isRemote || viewers.isEmpty()) {
+            return;
+        }
+        NetworkView view = networkView();
+        if (view == null) {
+            return;
+        }
+        TileEntityCalculatorController lead = ControllerRules.lead(worldObj, view);
+        TileEntityCalculatorController source = lead == null ? this : lead;
+        long now = worldObj.getTotalWorldTime();
+        if (cachedNetworkBase == null || now < cachedNetworkBaseAt || now - cachedNetworkBaseAt >= 100L) {
+            cachedNetworkBase = ControllerSyncData.captureNetwork(worldObj, view);
+            cachedNetworkBaseAt = now;
+        }
+        ControllerSyncData data = ControllerSyncData.capture(worldObj, view, source, this, cachedNetworkBase);
+        for (Iterator<UUID> iterator = viewers.iterator(); iterator.hasNext();) {
+            UUID id = iterator.next();
+            EntityPlayer target = null;
+            try {
+                target = worldObj.func_152378_a(id);
+            } catch (Throwable ignored) {
+                // player list not available
+            }
+            if (target == null) {
+                iterator.remove();
+                continue;
+            }
+            if (target instanceof EntityPlayerMP) {
+                ControllerNetwork.sendSync((EntityPlayerMP) target, xCoord, yCoord, zCoord, data);
+            }
+        }
     }
 
     private void setPreview(UpgradePlan plan, UpgradeSelection selection, List<UpgradeSite> candidates) {
@@ -1052,6 +1281,22 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         tag.setString("UpgradePriority", upgradePriority);
         tag.setString("RunBy", runBy);
         tag.setLong("RunFinishedAt", runFinishedAt);
+        if (compressMode != 0) {
+            tag.setInteger("cmpmode", compressMode);
+        }
+        if (orderTimeout != 0) {
+            tag.setInteger("ordertimeout", orderTimeout);
+        }
+        if (!standingOrders.isEmpty()) {
+            tag.setString("rules", standingOrders.encode());
+        }
+        if (!recipeRules.isEmpty()) {
+            tag.setString("reciperules", recipeRules.encode());
+        }
+        String imported = recipeRules.importedText();
+        if (!imported.isEmpty()) {
+            tag.setString("rrimported", imported);
+        }
         if (run != null) {
             NBTTagCompound runTag = new NBTTagCompound();
             run.save(runTag, RegistryItemCodec.INSTANCE);
@@ -1067,6 +1312,13 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         upgradePriority = tag.getString("UpgradePriority");
         runBy = tag.getString("RunBy");
         runFinishedAt = tag.getLong("RunFinishedAt");
+        compressMode = Math.max(0, Math.min(3, tag.getInteger("cmpmode")));
+        orderTimeout = Math.max(-1, Math.min(604800, tag.getInteger("ordertimeout")));
+        standingOrders.loadEncoded(tag.getString("rules"));
+        recipeRules.loadFrom(RecipeRules.decode(tag.getString("reciperules")));
+        if (tag.hasKey("rrimported")) {
+            recipeRules.readImported(tag.getString("rrimported"));
+        }
         if (tag.hasKey("UpgradeRun")) {
             run = UpgradeRun.load(
                 tag.getCompoundTag("UpgradeRun"),
@@ -1081,6 +1333,7 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     @Override
     public void invalidate() {
         super.invalidate();
+        viewers.clear();
     }
 
     // ---------------------------------------------------------------------------------------

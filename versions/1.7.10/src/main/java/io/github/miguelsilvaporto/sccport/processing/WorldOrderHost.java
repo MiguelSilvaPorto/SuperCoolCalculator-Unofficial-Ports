@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -87,16 +88,41 @@ public final class WorldOrderHost implements ProcessingOrderHost {
         return world == null ? -1L : world.getTotalWorldTime();
     }
 
-    public static String networkKeyOf(World world) {
-        if (world == null) {
+    private static final Map<NetworkView, String> KEYS = new WeakHashMap<NetworkView, String>();
+
+    /**
+     * Name of a cable network: its dimension and its lowest block, the same from wherever the network was scanned and
+     * after a restart. Empty when there is no network.
+     */
+    public static String networkKeyOf(NetworkView view) {
+        if (view == null) {
             return "";
         }
-        return world.provider.dimensionId + ":" + System.identityHashCode(world);
+        String key = KEYS.get(view);
+        if (key == null) {
+            NetworkView.Site first = null;
+            for (NetworkView.Site site : view.sites()) {
+                if (first == null || site.x() < first.x()
+                    || site.x() == first.x()
+                        && (site.y() < first.y() || site.y() == first.y() && site.z() < first.z())) {
+                    first = site;
+                }
+            }
+            if (first == null) {
+                key = "";
+            } else {
+                Object world = first.worldKey();
+                String dimension = world instanceof World ? String.valueOf(((World) world).provider.dimensionId) : "";
+                key = dimension + ":" + first.x() + "," + first.y() + "," + first.z();
+            }
+            KEYS.put(view, key);
+        }
+        return key;
     }
 
     @Override
     public String networkKey() {
-        return networkKeyOf(world);
+        return networkKeyOf(view());
     }
 
     @Override
@@ -161,6 +187,35 @@ public final class WorldOrderHost implements ProcessingOrderHost {
             return cached;
         }
         return NetworkMachines.machineSlots(world, current);
+    }
+
+    @Override
+    public MachineLook lookForMachine(String machineId, int calculatorX, int calculatorY, int calculatorZ, int machineX,
+        int machineY, int machineZ) {
+        if (world == null || calculatorX == Integer.MIN_VALUE) {
+            return MachineLook.UNKNOWN;
+        }
+        if (view() == null || !world.blockExists(calculatorX, calculatorY, calculatorZ)) {
+            return MachineLook.UNLOADED;
+        }
+        if (machineX == Integer.MIN_VALUE) {
+            // An order from before the place was saved. The calculator may still stand there without a cable.
+            TileEntity tile = world.getTileEntity(calculatorX, calculatorY, calculatorZ);
+            MachineTarget front = tile instanceof TileEntityProcessingCalculator
+                ? ((TileEntityProcessingCalculator) tile).machineInFront()
+                : null;
+            return front != null && front.id()
+                .equals(machineId) ? MachineLook.standing(front) : MachineLook.UNKNOWN;
+        }
+        if (!world.blockExists(machineX, machineY, machineZ)) {
+            return MachineLook.UNLOADED;
+        }
+        MachineTarget target = NetworkMachines
+            .machineAt(world, machineId, calculatorX, calculatorY, calculatorZ, machineX, machineY, machineZ);
+        if (target == null && NetworkMachines.sameBlockAt(world, machineId, machineX, machineY, machineZ)) {
+            return MachineLook.UNLOADED; // it is there but not ready; to forget it would lose what is inside
+        }
+        return MachineLook.standing(target);
     }
 
     @Override

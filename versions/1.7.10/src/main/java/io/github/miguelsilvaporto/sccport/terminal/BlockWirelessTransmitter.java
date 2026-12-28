@@ -29,6 +29,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
@@ -140,9 +141,7 @@ public class BlockWirelessTransmitter extends BlockContainer {
                 bound.stackSize = 1;
             }
             WirelessLink.writeReceiver(bound, x, y, z, world.provider.dimensionId);
-            if (!player.inventory.addItemStackToInventory(bound)) {
-                player.dropPlayerItemWithRandomChoice(bound, false);
-            }
+            PlayerItems.give(player, bound);
             player.addChatMessage(new ChatComponentTranslation("scc.msg.transmitter.bound", x, y, z));
             player.inventory.markDirty();
             if (player instanceof net.minecraft.entity.player.EntityPlayerMP

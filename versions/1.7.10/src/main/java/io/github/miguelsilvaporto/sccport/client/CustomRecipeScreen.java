@@ -327,7 +327,7 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
     private void save() {
         if (draft.isEmpty()) {
             if (recipeAt(selectedSlot) != null) {
-                ProcessingNetwork.sendCustomRecipe(menu.x(), menu.y(), menu.z(), selectedSlot, null);
+                ProcessingNetwork.sendCustomRecipe(menu.x(), menu.y(), menu.z(), selectedSlot, null, mc.thePlayer);
                 feedback = tr("scc_processing.gui.custom.cleared", Integer.valueOf(selectedSlot + 1));
             } else {
                 feedback = "";
@@ -340,7 +340,7 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
             return;
         }
         NBTTagCompound tag = draft.toTag("custom:" + selectedSlot, machineType());
-        ProcessingNetwork.sendCustomRecipe(menu.x(), menu.y(), menu.z(), selectedSlot, tag);
+        ProcessingNetwork.sendCustomRecipe(menu.x(), menu.y(), menu.z(), selectedSlot, tag, mc.thePlayer);
         dirty = false;
         feedback = tr("scc_processing.gui.custom.sent");
     }

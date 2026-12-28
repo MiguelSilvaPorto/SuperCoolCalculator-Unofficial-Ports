@@ -26,6 +26,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
+import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
@@ -35,6 +36,7 @@ import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.order.OrderChoices;
@@ -159,6 +161,7 @@ public final class LogicOrders {
         final FluidStore liveFluids;
         final NetworkMachines.Info machines;
         final RecipeChoices choices;
+        final RecipeRules rules;
         final RecipeSource base;
         final RecipeSource source;
         final List<LogicPlan.RouteEntry> routes;
@@ -172,6 +175,7 @@ public final class LogicOrders {
             source = routes.isEmpty() ? base : LogicRoute.source(base, machines.machineTypes(), routes);
             RecipeChoices raw = owner == null ? RecipeChoices.NONE : OrderChoices.choicesFor(world, owner);
             choices = stripRouteOutputs(raw, routes);
+            rules = ControllerRules.recipeRules(world, view);
         } catch (RuntimeException exception) {
             LOG.warn("Could not snapshot network for logic order", exception);
             return false;
@@ -208,7 +212,7 @@ public final class LogicOrders {
                         tools,
                         circuits,
                         choices,
-                        null);
+                        rules);
                     if (plan != null && plan.isPossible()) {
                         return PlanOutcome.success(plan);
                     }

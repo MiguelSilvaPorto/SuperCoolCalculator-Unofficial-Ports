@@ -1,0 +1,76 @@
+package io.github.miguelsilvaporto.sccport.container;
+
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
+import net.minecraft.world.WorldServer;
+
+/** Hands items to a player so that he also sees them. */
+public final class PlayerItems {
+
+    private PlayerItems() {}
+
+    /**
+     * Puts the stack into the inventory and drops what does not fit. While a player uses an item on a block, 1.7.10
+     * compares his inventory afterwards without telling his game about other slots than the held one, so a new item
+     * would stay invisible; it is sent here, before that comparison.
+     */
+    public static boolean give(EntityPlayer player, ItemStack stack) {
+        return give(player, stack, true);
+    }
+
+    /**
+     * Puts the stack into the inventory. What does not fit is dropped unless {@code dropRest} is
+     * false; then the rest stays in the stack for the caller to put back in the world or hold.
+     * Returns false when something remains instead of being placed or dropped.
+     */
+    public static boolean give(EntityPlayer player, ItemStack stack, boolean dropRest) {
+        if (player == null || player.inventory == null
+            || stack == null
+            || stack.getItem() == null
+            || stack.stackSize <= 0) {
+            return false;
+        }
+        player.inventory.addItemStackToInventory(stack);
+        boolean done = stack.stackSize <= 0;
+        if (!done && dropRest) {
+            done = drop(player, stack);
+            if (done) {
+                stack.stackSize = 0;
+            }
+        }
+        player.inventory.markDirty();
+        if (player instanceof EntityPlayerMP && player.inventoryContainer != null) {
+            player.inventoryContainer.detectAndSendChanges();
+        }
+        return done;
+    }
+
+    private static boolean drop(EntityPlayer player, ItemStack stack) {
+        if (player.worldObj == null || player.worldObj.isRemote) {
+            return false;
+        }
+        if (player.worldObj instanceof WorldServer) {
+            try {
+                EntityItem dropped = player.dropPlayerItemWithRandomChoice(stack.copy(), false);
+                if (dropped != null) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // A fake or half-built world has no event hooks; drop it directly below.
+            }
+        }
+        try {
+            EntityItem entity = new EntityItem(
+                player.worldObj,
+                player.posX,
+                player.posY + 0.5D,
+                player.posZ,
+                stack.copy());
+            return player.worldObj.spawnEntityInWorld(entity);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+}

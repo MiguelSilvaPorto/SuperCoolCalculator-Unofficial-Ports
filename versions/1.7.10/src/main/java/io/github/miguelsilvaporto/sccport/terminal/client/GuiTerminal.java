@@ -31,6 +31,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderRecentLine;
@@ -715,7 +716,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     private void sendStorageClick(int mouseButton, ItemStack target) {
-        SccPort.network.sendToServer(
+        NetworkMessageGuard.sendToServer(
+            SccPort.network,
             new TerminalClickMessage(
                 terminalX,
                 terminalY,
@@ -724,7 +726,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 mouseButton,
                 GuiScreen.isShiftKeyDown(),
                 -1,
-                target));
+                target),
+            mc.thePlayer);
     }
 
     private void buildTabs() {
@@ -1216,7 +1219,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     private void sendPlayerShiftClick(Slot slot, int mouseButton) {
-        SccPort.network.sendToServer(
+        NetworkMessageGuard.sendToServer(
+            SccPort.network,
             new TerminalClickMessage(
                 terminalX,
                 terminalY,
@@ -1225,7 +1229,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 mouseButton,
                 true,
                 slot.getSlotIndex(),
-                null));
+                null),
+            mc.thePlayer);
     }
 
     private void sweepTo(int mouseX, int mouseY, int mouseButton) {

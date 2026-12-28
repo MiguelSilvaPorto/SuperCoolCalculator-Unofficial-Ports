@@ -183,6 +183,24 @@ public final class AvailabilityChecker {
     public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
         FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes,
         Set<ItemKey> craftableKeys, long budgetNanos, CancelCheck cancel) {
+        return compute(
+            graph,
+            stock,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            craftableKeys,
+            RecipeRules.EMPTY,
+            budgetNanos,
+            cancel);
+    }
+
+    /** Same pass obeying the network's recipe rules. */
+    public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
+        FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes,
+        Set<ItemKey> craftableKeys, RecipeRules rules, long budgetNanos, CancelCheck cancel) {
         AvailabilityRecipes resolved = graph == null ? AvailabilityRecipes.of(AvailabilityIndex.empty()) : graph;
         return compute(
             resolved,
@@ -193,6 +211,7 @@ public final class AvailabilityChecker {
             machineTools,
             freeCircuitTypes,
             craftableKeys,
+            rules,
             budgetNanos,
             cancel,
             resolved.passCache());
@@ -224,6 +243,25 @@ public final class AvailabilityChecker {
     public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
         FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes,
         Set<ItemKey> craftableKeys, long budgetNanos, CancelCheck cancel, Cache cache) {
+        return compute(
+            graph,
+            stock,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            craftableKeys,
+            RecipeRules.EMPTY,
+            budgetNanos,
+            cancel,
+            cache);
+    }
+
+    /** Same cached pass obeying the network's recipe rules. */
+    public static Result compute(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids,
+        FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes,
+        Set<ItemKey> craftableKeys, RecipeRules rules, long budgetNanos, CancelCheck cancel, Cache cache) {
         long started = System.nanoTime();
         long deadline = deadline(started, budgetNanos);
         AvailabilityRecipes recipes = graph == null ? AvailabilityRecipes.of(AvailabilityIndex.empty()) : graph;
@@ -234,7 +272,8 @@ public final class AvailabilityChecker {
             option == null ? FluidOption.AUTO : option,
             seedStock,
             machineTools,
-            freeCircuitTypes);
+            freeCircuitTypes,
+            rules);
         Set<ItemKey> allowed = craftableKeys == null ? Collections.<ItemKey>emptySet() : craftableKeys;
         Cheap cheap = cheapClosure(ctx, deadline, cancel);
         long cheapDone = System.nanoTime();
@@ -268,6 +307,7 @@ public final class AvailabilityChecker {
                     ctx.seedStock,
                     ctx.machineTools,
                     ctx.freeCircuitTypes,
+                    ctx.rulesSignature,
                     ctx.fluids);
             }
             for (ItemKey key : cheap.reachable) {
@@ -411,6 +451,24 @@ public final class AvailabilityChecker {
             seedStock,
             machineTools,
             freeCircuitTypes,
+            RecipeRules.EMPTY);
+    }
+
+    /** Direct check obeying the network's recipe rules. */
+    public static Verdict canMake(AvailabilityRecipes graph, ItemStack target, long amount, Map<ItemKey, Long> stock,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeRules rules) {
+        return canMake(
+            graph,
+            target,
+            amount,
+            stock,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            rules,
             CraftPlanner.MAX_VISITED_NODES,
             0L,
             null);
@@ -438,6 +496,26 @@ public final class AvailabilityChecker {
     public static Verdict canMake(AvailabilityRecipes graph, ItemStack target, long amount, Map<ItemKey, Long> stock,
         FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
         Set<String> freeCircuitTypes, long visitLimit, long deadlineNanos, CancelCheck cancel) {
+        return canMake(
+            graph,
+            target,
+            amount,
+            stock,
+            fluids,
+            option,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            RecipeRules.EMPTY,
+            visitLimit,
+            deadlineNanos,
+            cancel);
+    }
+
+    /** Direct check with network rules and search limits. */
+    public static Verdict canMake(AvailabilityRecipes graph, ItemStack target, long amount, Map<ItemKey, Long> stock,
+        FluidStore fluids, FluidOption option, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        Set<String> freeCircuitTypes, RecipeRules rules, long visitLimit, long deadlineNanos, CancelCheck cancel) {
         if (!ToolLogic.isValid(target)) {
             throw new IllegalArgumentException("target must be a non-empty item stack");
         }
@@ -455,7 +533,8 @@ public final class AvailabilityChecker {
             option == null ? FluidOption.AUTO : option,
             seedStock,
             machineTools,
-            freeCircuitTypes);
+            freeCircuitTypes,
+            rules);
         Search search = new Search(
             ctx,
             deadlineNanos,
@@ -505,6 +584,9 @@ public final class AvailabilityChecker {
                 for (AvailabilityIndex.RecipeNode node : ctx.graph.parts()
                     .get(p)
                     .recipesFor(key)) {
+                    if (!ctx.recipeAllowed(node)) {
+                        continue;
+                    }
                     count++;
                     only = node;
                     if (count > 1) {
@@ -558,6 +640,8 @@ public final class AvailabilityChecker {
                 seedFor(ctx, relevant),
                 toolsFor(ctx, relevant),
                 ctx.freeCircuitTypes,
+                RecipeChoices.NONE,
+                ctx.rules,
                 cancellation);
             if (plan.isLimitReached()) {
                 return PlannerAnswer.LIMIT;
@@ -588,6 +672,9 @@ public final class AvailabilityChecker {
                 AvailabilityIndex part = ctx.graph.parts()
                     .get(p);
                 for (AvailabilityIndex.RecipeNode node : part.recipesFor(key)) {
+                    if (!ctx.recipeAllowed(node)) {
+                        continue;
+                    }
                     visitRelevantNode(ctx, node, queue, seenKeys, seenRecipes, items);
                 }
             }
@@ -755,6 +842,8 @@ public final class AvailabilityChecker {
         private long[] fluidAmounts = new long[0];
         private Map<ItemKey, Boolean> verdicts = new ConcurrentHashMap<ItemKey, Boolean>();
 
+        private String rulesSignature = "";
+
         synchronized Map<ItemKey, Boolean> prepare(AvailabilityRecipes recipes, FluidOption passOption,
             Map<ItemKey, Long> passStock, Map<ItemKey, Long> passSeedStock, Set<ItemKey> passMachineTools,
             FluidStore fluids) {
@@ -765,18 +854,34 @@ public final class AvailabilityChecker {
                 passSeedStock,
                 passMachineTools,
                 Collections.<String>emptySet(),
+                "",
                 fluids);
         }
 
         synchronized Map<ItemKey, Boolean> prepare(AvailabilityRecipes recipes, FluidOption passOption,
             Map<ItemKey, Long> passStock, Map<ItemKey, Long> passSeedStock, Set<ItemKey> passMachineTools,
             Set<String> passFreeCircuitTypes, FluidStore fluids) {
+            return prepare(
+                recipes,
+                passOption,
+                passStock,
+                passSeedStock,
+                passMachineTools,
+                passFreeCircuitTypes,
+                "",
+                fluids);
+        }
+
+        synchronized Map<ItemKey, Boolean> prepare(AvailabilityRecipes recipes, FluidOption passOption,
+            Map<ItemKey, Long> passStock, Map<ItemKey, Long> passSeedStock, Set<ItemKey> passMachineTools,
+            Set<String> passFreeCircuitTypes, String passRulesSignature, FluidStore fluids) {
             List<FluidKey> keys = recipes.fluidKeys();
             boolean same = parts.equals(recipes.parts()) && option == passOption
                 && stock.equals(passStock)
                 && seedStock.equals(passSeedStock)
                 && machineTools.equals(passMachineTools)
                 && freeCircuitTypes.equals(passFreeCircuitTypes)
+                && rulesSignature.equals(passRulesSignature == null ? "" : passRulesSignature)
                 && fluidKeys.equals(keys)
                 && fluidAmounts.length == keys.size();
             if (same) {
@@ -796,6 +901,7 @@ public final class AvailabilityChecker {
             seedStock = new LinkedHashMap<ItemKey, Long>(passSeedStock);
             machineTools = new LinkedHashSet<ItemKey>(passMachineTools);
             freeCircuitTypes = new LinkedHashSet<String>(passFreeCircuitTypes);
+            rulesSignature = passRulesSignature == null ? "" : passRulesSignature;
             fluidKeys = new ArrayList<FluidKey>(keys);
             fluidAmounts = new long[keys.size()];
             for (int i = 0; i < keys.size(); i++) {
@@ -976,6 +1082,9 @@ public final class AvailabilityChecker {
                     if (!guard.tick()) {
                         break;
                     }
+                    if (!ctx.recipeAllowed(node)) {
+                        continue;
+                    }
                     if (node.selfPerRun > 0L && node.netGain <= 0L) {
                         continue;
                     }
@@ -1033,6 +1142,9 @@ public final class AvailabilityChecker {
                         return false;
                     }
                     RecipeNode node = ref.slot.recipe;
+                    if (!ctx.recipeAllowed(node)) {
+                        return true;
+                    }
                     if (node.selfPerRun > 0L && node.netGain <= 0L) {
                         return true;
                     }
@@ -1101,6 +1213,9 @@ public final class AvailabilityChecker {
         final Map<ItemKey, Long> seedStock;
         final Set<ItemKey> machineTools;
         final Set<String> freeCircuitTypes;
+        final RecipeRules rules;
+        final String rulesSignature;
+        final Map<ItemKey, Boolean> preferredAvailableCache = new HashMap<ItemKey, Boolean>();
         final Map<ItemKey, Optional<ItemKey>> containerCache = new HashMap<ItemKey, Optional<ItemKey>>();
         final Map<ItemKey, Boolean> toolStackCache = new HashMap<ItemKey, Boolean>();
         final Map<ItemKey, Map<ToolKind, Long>> remainingUsesCache = new HashMap<ItemKey, Map<ToolKind, Long>>();
@@ -1112,6 +1227,11 @@ public final class AvailabilityChecker {
 
         RunContext(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids, FluidOption option,
             Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes) {
+            this(graph, stock, fluids, option, seedStock, machineTools, freeCircuitTypes, RecipeRules.EMPTY);
+        }
+
+        RunContext(AvailabilityRecipes graph, Map<ItemKey, Long> stock, FluidStore fluids, FluidOption option,
+            Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeRules rules) {
             this.graph = graph;
             Map<ItemKey, Long> stockCopy = new LinkedHashMap<ItemKey, Long>();
             if (stock != null) {
@@ -1181,6 +1301,59 @@ public final class AvailabilityChecker {
                 }
             }
             this.freeCircuitTypes = Collections.unmodifiableSet(freeCircuits);
+            this.rules = rules == null ? RecipeRules.EMPTY : rules;
+            this.rulesSignature = this.rules.isEmpty() ? "" : this.rules.encode();
+        }
+
+        boolean recipeAllowed(RecipeNode node) {
+            if (node == null || node.recipe == null || rules.isEmpty()) {
+                return true;
+            }
+            ItemKey output = node.output;
+            String type = node.recipe.getMachineType();
+            String typeName = type == null || type.isEmpty() ? RecipeRules.CRAFTING_TYPE : type;
+            if (rules.forbidsRecipe(output, typeName) || rules.forbidsRecipeId(output, node.recipe.getId())) {
+                return false;
+            }
+            if (type != null && rules.forbidsMachine(type, type)) {
+                return false;
+            }
+            String pick = rules.preferredRecipe(output);
+            if (pick != null && !pick.equals(node.recipe.getId()) && hasAllowedPick(output, pick)) {
+                return false;
+            }
+            return true;
+        }
+
+        private boolean hasAllowedPick(ItemKey output, String pick) {
+            Boolean cached = preferredAvailableCache.get(output);
+            if (cached != null) {
+                return cached.booleanValue();
+            }
+            boolean found = false;
+            for (AvailabilityIndex part : graph.parts()) {
+                for (RecipeNode candidate : part.recipesFor(output)) {
+                    if (candidate == null || candidate.recipe == null || !pick.equals(candidate.recipe.getId())) {
+                        continue;
+                    }
+                    String type = candidate.recipe.getMachineType();
+                    String typeName = type == null || type.isEmpty() ? RecipeRules.CRAFTING_TYPE : type;
+                    if (rules.forbidsRecipe(output, typeName)
+                        || rules.forbidsRecipeId(output, candidate.recipe.getId())) {
+                        continue;
+                    }
+                    if (type != null && rules.forbidsMachine(type, type)) {
+                        continue;
+                    }
+                    found = true;
+                    break;
+                }
+                if (found) {
+                    break;
+                }
+            }
+            preferredAvailableCache.put(output, Boolean.valueOf(found));
+            return found;
         }
 
         boolean isFreeCircuit(RecipeNode node) {
@@ -1455,6 +1628,9 @@ public final class AvailabilityChecker {
                 }
                 for (int n = 0; n < nodes.size(); n++) {
                     AvailabilityIndex.RecipeNode node = nodes.get(n);
+                    if (!ctx.recipeAllowed(node)) {
+                        continue;
+                    }
                     if (!key.equals(node.output) || node.outputCount <= 0) {
                         continue;
                     }
@@ -1985,7 +2161,7 @@ public final class AvailabilityChecker {
                 }
                 for (AvailabilityIndex part : ctx.graph.parts()) {
                     for (AvailabilityIndex.RecipeNode node : part.nodes()) {
-                        if (node == null || node.recipe == null) {
+                        if (node == null || node.recipe == null || !ctx.recipeAllowed(node)) {
                             continue;
                         }
                         ItemStack output = node.recipe.getOutput();

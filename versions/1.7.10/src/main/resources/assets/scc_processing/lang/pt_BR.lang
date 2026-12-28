@@ -201,6 +201,7 @@ scc_processing.msg.recipe_cannot_start=A receita não pode iniciar
 scc_processing.msg.waiting_machine=Aguardando uma máquina
 scc_processing.msg.machine_step_failed=Etapa da máquina falhou: %s
 scc_processing.msg.cancelled=Cancelado
+scc_processing.msg.timeout=O pedido desistiu após esperar demais
 scc_processing.refusal.no_recipe=Nenhuma receita selecionada
 scc_processing.refusal.no_controller=Falta o controlador do multibloco GregTech
 scc_processing.refusal.not_formed=O multibloco GregTech não está formado

@@ -28,6 +28,7 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
 import io.github.miguelsilvaporto.sccport.order.OrderRecipeData;
@@ -208,6 +209,21 @@ public final class OrderTreePanel {
         requestPage(0);
     }
 
+    private void sendRuleAction(OrderRecipePickerModel.Pick pick) {
+        ItemKey item = picker.getItem();
+        if (item == null || pick == null) {
+            return;
+        }
+        String encoded = RecipeRules.REGISTRY.encode(item);
+        String op = OrderRecipePickerModel.actionOp(pick, encoded);
+        if (op == null) {
+            return;
+        }
+        int nonce = OrderTreeClientState
+            .rule(terminalX, terminalY, terminalZ, item.toStack(1), picker.getPage(), picker.getPageSize(), op);
+        picker.beginRequest(picker.getPage(), nonce);
+    }
+
     private void pickRecipe(ItemKey item, String recipeId) {
         if (item == null || model.getTarget() == null) {
             return;
@@ -287,9 +303,14 @@ public final class OrderTreePanel {
                 }
                 return true;
             }
-            OrderRecipePickerModel.Pick pick = picker.click(mouseX, mouseY, button);
+            OrderRecipePickerModel.Pick pick = picker
+                .click(mouseX, mouseY, button, GuiScreen.isShiftKeyDown(), GuiScreen.isCtrlKeyDown());
             if (pick != null) {
-                pickRecipe(picker.getItem(), pick.automatic ? null : pick.recipeId);
+                if (pick.isRuleAction()) {
+                    sendRuleAction(pick);
+                } else {
+                    pickRecipe(picker.getItem(), pick.automatic ? null : pick.recipeId);
+                }
             }
             return true;
         }
@@ -820,7 +841,20 @@ public final class OrderTreePanel {
         if (item != null) {
             headerIcons.add(new Icon(item.toStack(1), left + 5, top + 1));
         }
-        int titleRight = picker.prevButton()[0] - 4;
+        int badgeX = -1;
+        int badgeW = 0;
+        if (picker.hasRule()) {
+            String badge = I18n.format("scc.gui.reciperules.badge");
+            badgeW = font.getStringWidth(badge) + 6;
+            badgeX = picker.prevButton()[0] - badgeW - 3;
+            SccGui.rect(badgeX, top + 3, badgeX + badgeW, top + 14, SccGui.BADGE_BG);
+            SccGui.outline(badgeX, top + 3, badgeW, 11, SccGui.WARN);
+            font.drawString(badge, badgeX + 3, top + 5, SccGui.WARN);
+            if (inRect(mouseX, mouseY, badgeX, top + 3, badgeW, 11)) {
+                tooltipLines = ruleBadgeTooltip();
+            }
+        }
+        int titleRight = (badgeX > 0 ? badgeX : picker.prevButton()[0]) - 4;
         if (item != null) {
             SccGui.clippedText(
                 font,
@@ -950,13 +984,22 @@ public final class OrderTreePanel {
         int cardX = ax + 1;
         int cardW = aw - 2;
         int height = layout.height();
-        boolean fixed = card.isFixed() || picker.getFixedRecipeId() != null && picker.getFixedRecipeId()
-            .equals(card.getRecipeId());
-        boolean planned = picker.getPlannedRecipeId() != null && picker.getPlannedRecipeId()
-            .equals(card.getRecipeId());
+        boolean forbidden = card.isForbidden() || picker.forbidsType(OrderRecipePickerModel.recipeType(card))
+            || picker.forbidsRecipeId(card.getRecipeId());
+        String effectiveFixed = picker.effectiveFixedRecipe();
+        boolean fixed = !forbidden
+            && (card.isFixed() || effectiveFixed != null && effectiveFixed.equals(card.getRecipeId()));
+        boolean planned = !fixed && !forbidden
+            && picker.getPlannedRecipeId() != null
+            && picker.getPlannedRecipeId()
+                .equals(card.getRecipeId());
         boolean hoverCard = picker.cardAt(mouseX, mouseY) == layout;
         SccGui.rect(cardX, cardY, cardX + cardW, cardY + height, hoverCard ? SccGui.ROW_HOVER : SccGui.ROW_ALT);
-        int outline = fixed ? SccGui.WARN : (planned ? SccGui.ACCENT : (hoverCard ? SccGui.BORDER : 0));
+        if (forbidden) {
+            SccGui.rect(cardX, cardY, cardX + cardW, cardY + height, 0x66000000);
+        }
+        int outline = forbidden ? SccGui.BAD
+            : (fixed ? SccGui.WARN : (planned ? SccGui.ACCENT : (hoverCard ? SccGui.BORDER : 0)));
         if (outline != 0) {
             SccGui.outline(cardX, cardY, cardW, height, outline);
         }
@@ -964,6 +1007,14 @@ public final class OrderTreePanel {
             SccGui.glyph("pin", cardX + 2, cardY + (height - 8) / 2, 8, 8, SccGui.WARN);
         } else if (planned) {
             SccGui.rect(cardX + 5, cardY + height / 2 - 1, cardX + 8, cardY + height / 2 + 2, SccGui.ACCENT);
+        }
+        if (card.getRank() > 0) {
+            String rankText = "#" + card.getRank();
+            font.drawStringWithShadow(
+                rankText,
+                cardX + cardW - 4 - font.getStringWidth(rankText),
+                cardY + 2,
+                SccGui.WARN);
         }
         long runs = (picker.getAmount() + card.getOutputCount() - 1L) / Math.max(1, card.getOutputCount());
         List<OrderRecipeData.Slot> slots = card.getSlots();
@@ -1018,7 +1069,7 @@ public final class OrderTreePanel {
                 tooltipLines = lines;
             }
         }
-        SccGui.arrow(cardX + layout.arrowX(), cardY + height / 2, 16, SccGui.MUTED);
+        SccGui.arrow(cardX + layout.arrowX(), cardY + height / 2, 16, forbidden ? SccGui.BAD : SccGui.MUTED);
         int outX = cardX + layout.outputX();
         int outY = cardY + (height - 18) / 2;
         SccGui.slot(outX, outY);
@@ -1043,12 +1094,19 @@ public final class OrderTreePanel {
         if (machineHover) {
             SccGui.rect(machineX + 1, machineY + 1, machineX + 17, machineY + 17, SccGui.GRID_HOVER);
         }
+        boolean machinePinned = card.getMachinePick() != null && card.isMachineChoosable();
+        if (machinePinned) {
+            SccGui.outline(machineX, machineY, 18, 18, SccGui.WARN);
+        }
+        if (!card.isMachineRunnable()) {
+            SccGui.outline(machineX, machineY, 18, 18, SccGui.BAD);
+        }
         ItemStack machineStack = machineStack(card.getMachineType());
         String machineLabel = machineName(card.getMachineType());
         if (machineStack != null) {
             icons.add(new Icon(machineStack, machineX + 1, machineY + 1));
         } else {
-            SccGui.glyph("gear", machineX, machineY, 18, 18, SccGui.GLYPH);
+            SccGui.glyph("gear", machineX, machineY, 18, 18, card.isMachineRunnable() ? SccGui.GLYPH : SccGui.BAD);
         }
         int textX = machineX + 22;
         int textWidth = Math.max(10, cardX + cardW - 4 - textX);
@@ -1058,7 +1116,10 @@ public final class OrderTreePanel {
         if (lineCount > 1) {
             String sub = null;
             int subColor = SccGui.MUTED;
-            if (fixed) {
+            if (forbidden) {
+                sub = I18n.format("scc.gui.reciperules.card.never");
+                subColor = SccGui.BAD;
+            } else if (fixed) {
                 sub = I18n.format("scc.gui.tree.pick.fixed");
                 subColor = SccGui.WARN;
             } else if (planned) {
@@ -1071,14 +1132,37 @@ public final class OrderTreePanel {
                 SccGui.fittedText(font, sub, textX, textY + 10, textWidth, subColor);
             }
         }
+        String typeName = machineLabel;
         if (machineHover) {
             List<String> lines = new ArrayList<String>();
             lines.add(EnumChatFormatting.WHITE + machineLabel);
             lines.add(EnumChatFormatting.GRAY + card.getRecipeId());
+            if (!card.isMachineRunnable()) {
+                lines.add(EnumChatFormatting.RED + I18n.format("scc.gui.tree.pick.nomachine"));
+            }
+            if (card.isMachineChoosable()) {
+                if (machinePinned) {
+                    lines.add(EnumChatFormatting.GOLD + I18n.format("scc.gui.tree.pick.machine.fixed", typeName));
+                } else {
+                    lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.tree.pick.machine.auto", typeName));
+                }
+                int count = card.getMachineChoices()
+                    .size();
+                lines.add(
+                    EnumChatFormatting.GRAY
+                        + I18n.format("scc.gui.tree.pick.machine.cycle", typeName, Integer.valueOf(count)));
+            }
             tooltipLines = lines;
         } else if (hoverCard && !overSlot && tooltipLines.isEmpty()) {
             List<String> lines = new ArrayList<String>();
-            if (fixed) {
+            if (forbidden) {
+                if (card.isForbiddenType()) {
+                    lines.add(EnumChatFormatting.RED + I18n.format("scc.gui.reciperules.card.never.tip", typeName));
+                } else {
+                    lines.add(EnumChatFormatting.RED + I18n.format("scc.gui.reciperules.card.never.one.tip"));
+                }
+                lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.tree.pick.card.tip"));
+            } else if (fixed) {
                 lines.add(EnumChatFormatting.GOLD + I18n.format("scc.gui.tree.pick.fixed"));
                 lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.tree.pick.card.chosen"));
             } else if (planned) {
@@ -1087,8 +1171,80 @@ public final class OrderTreePanel {
             } else {
                 lines.add(EnumChatFormatting.GRAY + I18n.format("scc.gui.tree.pick.card.tip"));
             }
+            if (card.getRank() > 0) {
+                lines.add(
+                    EnumChatFormatting.GOLD
+                        + I18n.format("scc.gui.reciperules.card.rank", Integer.valueOf(card.getRank()), typeName));
+            }
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.reciperules.card.keys", typeName));
+            lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.reciperules.card.keys2", typeName));
             tooltipLines = lines;
         }
+    }
+
+    private List<String> ruleBadgeTooltip() {
+        List<String> lines = new ArrayList<String>();
+        lines.add(EnumChatFormatting.GOLD + I18n.format("scc.gui.reciperules.badge.title"));
+        if (picker.getPreferredRecipe() != null) {
+            lines.add(
+                EnumChatFormatting.GRAY
+                    + I18n.format("scc.gui.reciperules.prefers", shortRuleName(picker.getPreferredRecipe())));
+        }
+        String summary = ruleSummary();
+        if (!summary.isEmpty()) {
+            lines.add(EnumChatFormatting.GRAY + summary);
+        }
+        lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("scc.gui.reciperules.badge.tip"));
+        return lines;
+    }
+
+    private String ruleSummary() {
+        StringBuilder order = new StringBuilder();
+        List<String> ordered = picker.getRuleOrder();
+        for (int i = 0; i < ordered.size(); i++) {
+            if (order.length() > 0) {
+                order.append(", ");
+            }
+            order.append(i + 1)
+                .append(' ')
+                .append(shortRuleName(ordered.get(i)));
+        }
+        StringBuilder never = new StringBuilder();
+        for (String entry : picker.getRuleNever()) {
+            if (never.length() > 0) {
+                never.append(", ");
+            }
+            never.append(shortRuleName(entry));
+        }
+        StringBuilder result = new StringBuilder();
+        if (order.length() > 0) {
+            result.append(I18n.format("scc.gui.reciperules.order", order.toString()));
+        }
+        if (never.length() > 0) {
+            if (result.length() > 0) {
+                result.append("  ·  ");
+            }
+            result.append(I18n.format("scc.gui.reciperules.never", never.toString()));
+        }
+        if (result.length() == 0 && picker.getPreferredRecipe() != null) {
+            result.append(I18n.format("scc.gui.reciperules.pickonly"));
+        }
+        return result.toString();
+    }
+
+    private static String shortRuleName(String entry) {
+        if (entry == null) {
+            return "";
+        }
+        if (RecipeRules.isRecipeEntry(entry)) {
+            return RecipeRules.recipeEntryName(entry);
+        }
+        int colon = entry.indexOf(':');
+        return colon >= 0 && colon + 1 < entry.length() ? entry.substring(colon + 1) : entry;
+    }
+
+    private static boolean inRect(double mouseX, double mouseY, int x, int y, int w, int h) {
+        return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
     }
 
     private void drawPickerFooter(FontRenderer font, int left, int top, int width, int height) {

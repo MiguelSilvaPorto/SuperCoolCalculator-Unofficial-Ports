@@ -24,6 +24,10 @@ public interface ProcessingOrderHost {
         public final ProcessingSettings settings;
         public final boolean redstonePowered;
         public final SccTier tier;
+        /** Where the machine itself stands; {@link Integer#MIN_VALUE} when the host does not know. */
+        public final int machineX;
+        public final int machineY;
+        public final int machineZ;
 
         public MachineSlot(int x, int y, int z, MachineTarget target) {
             this(x, y, z, target, new ProcessingSettings(), false, SccTier.BASIC);
@@ -36,6 +40,21 @@ public interface ProcessingOrderHost {
 
         public MachineSlot(int x, int y, int z, MachineTarget target, ProcessingSettings settings,
             boolean redstonePowered, SccTier tier) {
+            this(
+                x,
+                y,
+                z,
+                target,
+                settings,
+                redstonePowered,
+                tier,
+                Integer.MIN_VALUE,
+                Integer.MIN_VALUE,
+                Integer.MIN_VALUE);
+        }
+
+        public MachineSlot(int x, int y, int z, MachineTarget target, ProcessingSettings settings,
+            boolean redstonePowered, SccTier tier, int machineX, int machineY, int machineZ) {
             this.x = x;
             this.y = y;
             this.z = z;
@@ -43,6 +62,40 @@ public interface ProcessingOrderHost {
             this.settings = settings == null ? new ProcessingSettings() : settings;
             this.redstonePowered = redstonePowered;
             this.tier = tier == null ? SccTier.BASIC : tier;
+            this.machineX = machineX;
+            this.machineY = machineY;
+            this.machineZ = machineZ;
+        }
+    }
+
+    /** What stands now at the place of a machine that {@link #machines()} does not offer any more. */
+    final class MachineLook {
+
+        public enum Place {
+            /** The host cannot tell; the order waits. */
+            UNKNOWN,
+            /** The chunk of the calculator or of the machine is not loaded; the order waits. */
+            UNLOADED,
+            /** The chunks are loaded and the machine is not there; its block dropped what was in it. */
+            GONE,
+            /** The machine stands, but no calculator of this network drives it. */
+            STANDING
+        }
+
+        public static final MachineLook UNKNOWN = new MachineLook(Place.UNKNOWN, null);
+        public static final MachineLook UNLOADED = new MachineLook(Place.UNLOADED, null);
+        public static final MachineLook GONE = new MachineLook(Place.GONE, null);
+
+        public final Place place;
+        public final MachineTarget target;
+
+        private MachineLook(Place place, MachineTarget target) {
+            this.place = place;
+            this.target = target;
+        }
+
+        public static MachineLook standing(MachineTarget target) {
+            return target == null ? GONE : new MachineLook(Place.STANDING, target);
         }
     }
 
@@ -77,6 +130,15 @@ public interface ProcessingOrderHost {
      */
     default long worldTicks() {
         return -1L;
+    }
+
+    /**
+     * Looks for a machine an order has something in, after its calculator stopped offering it. Never loads a chunk.
+     * The places are those of the time it was offered, {@link Integer#MIN_VALUE} when they are not known.
+     */
+    default MachineLook lookForMachine(String machineId, int calculatorX, int calculatorY, int calculatorZ,
+        int machineX, int machineY, int machineZ) {
+        return MachineLook.UNKNOWN;
     }
 
     /** Progress shown in the calculator window. */

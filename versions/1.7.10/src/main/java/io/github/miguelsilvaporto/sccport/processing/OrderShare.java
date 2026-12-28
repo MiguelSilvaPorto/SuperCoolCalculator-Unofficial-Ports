@@ -16,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+
 /** Per-machine-kind fair quota between running orders, grouped by player. */
 final class OrderShare {
 
@@ -99,6 +101,20 @@ final class OrderShare {
         if (key != null && job != null) {
             job.setShareKey(key);
         }
+    }
+
+    /** True when another running order of this network has work for this kind of machine or waits for this tool. */
+    static boolean wantedByOthers(ProcessingOrderJob job, String network, String machineType, ItemKey tool, long now) {
+        for (ProcessingOrderJob other : LIVE.values()) {
+            if (other == null || other == job || other.isFinished()) {
+                continue;
+            }
+            if (machineType != null && other.wantsMachineType(network, machineType)
+                || tool != null && other.wantsTool(network, tool, now)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Kept for the original call shape; idle jobs are filtered by their ready kinds. */

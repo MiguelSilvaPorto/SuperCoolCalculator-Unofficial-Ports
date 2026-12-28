@@ -105,6 +105,7 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.guide.cell.fe_t", "unit FE/t");
         ALLOWED_EQUAL.put("scc.guide.cell.base", "table header Base");
         ALLOWED_EQUAL.put("scc.guide.cell.ticks", "Minecraft technical term Ticks");
+        ALLOWED_EQUAL.put("scc.constellation.kind.terminal", "technical term Terminal");
         ALLOWED_EQUAL.put("scc.guide.storage.interface", "proper name Interface");
         ALLOWED_EQUAL.put("key.categories.scc", "abbreviation of the mod name");
         ALLOWED_EQUAL.put("scc.gui.pick", "short picker field label Item...");

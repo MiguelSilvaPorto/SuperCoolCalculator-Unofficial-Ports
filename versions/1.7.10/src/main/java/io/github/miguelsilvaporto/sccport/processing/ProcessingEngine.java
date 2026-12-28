@@ -152,6 +152,22 @@ public final class ProcessingEngine {
             this.settings = settings;
             this.redstonePowered = redstonePowered;
         }
+
+        private int x = Integer.MIN_VALUE;
+        private int y = Integer.MIN_VALUE;
+        private int z = Integer.MIN_VALUE;
+
+        /** Where the machine stands. The id only names the calculator, which may be turned to another machine. */
+        public Offer at(int machineX, int machineY, int machineZ) {
+            x = machineX;
+            y = machineY;
+            z = machineZ;
+            return this;
+        }
+
+        Offer at(ProcessingOrderHost.MachineSlot slot) {
+            return at(slot.machineX, slot.machineY, slot.machineZ);
+        }
     }
 
     private final ItemStore storage;
@@ -187,7 +203,13 @@ public final class ProcessingEngine {
     private ItemKey problemItem;
     private MachineTarget machine;
     private String restoredMachineId = "";
+    /** Where the bound machine stands, {@link Integer#MIN_VALUE} when nobody told. */
+    private int machineX = Integer.MIN_VALUE;
+    private int machineY = Integer.MIN_VALUE;
+    private int machineZ = Integer.MIN_VALUE;
     private boolean cancelRequested;
+    /** No new run starts; what is in the machine is finished or taken back. */
+    private boolean windingDown;
     private long runOutputTaken;
     private long outputTakenUnits;
     private long outputFlushedUnits;
@@ -232,6 +254,10 @@ public final class ProcessingEngine {
     private int lastProgress = -1;
     private int progressSameTicks;
     private String lastStallReason = "";
+    /** The machine was found again after a restart and its contents were not looked at yet. */
+    private boolean foundAgain;
+    /** Tools and special items the current machine lacks and the storage did not have. */
+    private final Set<ItemKey> waitingTools = new LinkedHashSet<ItemKey>();
 
     public ProcessingEngine(ItemStore storage) {
         if (storage == null) {
@@ -340,6 +366,11 @@ public final class ProcessingEngine {
     /** Net target items delivered so far (after seed accounting for self-consuming recipes). */
     public long delivered() {
         return delivered;
+    }
+
+    /** Tools this task waits for while it keeps its machine; whoever can should put them into the storage. */
+    public Set<ItemKey> waitingTools() {
+        return waitingTools;
     }
 
     /** Last report of items/fluids found in the machine that the engine did not put there. */
@@ -519,6 +550,7 @@ public final class ProcessingEngine {
         foreignReport = "";
         problemItem = null;
         cancelRequested = false;
+        windingDown = false;
         stopStatus = Status.IDLE;
         lastProgress = -1;
         progressSameTicks = 0;
@@ -574,12 +606,67 @@ public final class ProcessingEngine {
         present = machines == null ? Collections.<MachineTarget>emptyList() : machines;
     }
 
+    /**
+     * The calculator of this machine is gone. The run that works is finished and counted, one that did not start is
+     * taken back, then the task ends with fewer runs than planned and nothing left in the machine.
+     */
+    public void windDown() {
+        if (phase != Phase.IDLE && phase != Phase.STOPPING) {
+            windingDown = true;
+        }
+    }
+
+    /** The machine was removed while this task could not see it; its block dropped what was inside. */
+    public void machineLost() {
+        if (phase == Phase.IDLE) {
+            return;
+        }
+        if (machine == null && restoredMachineId.isEmpty()) {
+            windDown();
+            return;
+        }
+        if (machine != null && !safeAvailable(machine)) {
+            return; // the next tick sees that itself
+        }
+        releaseMachine();
+        restoredMachineId = "";
+        forgetPlace();
+        ownedInputs.clear();
+        ownedFluids.clear();
+        ownedTools.clear();
+        insertedTools.clear();
+        insertedCircuits.clear();
+        insertedSpecial = null;
+        if (phase != Phase.STOPPING) {
+            beginStop(
+                Status.FAILED_MACHINE_GONE,
+                Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
+                null);
+        }
+    }
+
+    /** Id of the machine this task works in or waits for, or an empty string. */
+    String boundMachineId() {
+        return machine == null ? restoredMachineId : safeId(machine);
+    }
+
+    /** True when the task has a machine and this is not its place. */
+    boolean worksElsewhere(int x, int y, int z) {
+        return machineX != Integer.MIN_VALUE && !boundMachineId().isEmpty()
+            && (machineX != x || machineY != y || machineZ != z);
+    }
+
+    int[] machinePlace() {
+        return new int[] { machineX, machineY, machineZ };
+    }
+
     /** Drops the finished state so the window shows Idle again. What still has to go back to storage is kept. */
     public void reset() {
         if (phase != Phase.IDLE) {
             return;
         }
         restoredMachineId = "";
+        forgetPlace();
         if (machine != null) {
             releaseMachine();
         }
@@ -618,6 +705,7 @@ public final class ProcessingEngine {
         foreignReport = "";
         problemItem = null;
         cancelRequested = false;
+        windingDown = false;
         status = Status.IDLE;
         lastProgress = -1;
         progressSameTicks = 0;
@@ -694,15 +782,12 @@ public final class ProcessingEngine {
         if (machine != null) {
             Offer matching = offerFor(offers, machine);
             if (matching != null) {
-                if (safeAvailable(machine) && matching.target.machineObject() != machine.machineObject()) {
-                    // The chunk was loaded again: the old object still shows items that are in the new one.
-                    if (!safeClaim(matching.target)) {
-                        status = Status.WAITING_MACHINE;
-                        message = "";
-                        return;
-                    }
-                    machine = matching.target;
+                if (matching.target != machine && !followMachine(matching.target)) {
+                    status = Status.WAITING_MACHINE;
+                    message = "Waiting for the machine to load";
+                    return;
                 }
+                rememberPlace(matching);
                 activeSettings = matching.settings == null ? settings : matching.settings;
                 activePowered = matching.redstonePowered;
             } else if (safeAvailable(machine)) {
@@ -716,7 +801,58 @@ public final class ProcessingEngine {
         tickBound(offers);
     }
 
+    /**
+     * A chunk that was unloaded and loaded again has new tile entities. The old one still answers like a living
+     * machine,
+     * but what is taken from it stays in the real one. So go on with the machine that is offered now. False when it has
+     * to wait: the new one is not ready yet or another order was faster.
+     */
+    private boolean followMachine(MachineTarget next) {
+        Object owner = safeOwner(next);
+        if (Objects.equals(owner, ownerKey) && Objects.equals(safeIdentity(machine), safeIdentity(next))) {
+            return true;
+        }
+        if (!safeAvailable(machine) && !safeSalvageAfterGone(machine)) {
+            return true; // broken, not unloaded: tickBound ends the task
+        }
+        if (!safeAvailable(next) || !safeClaim(next)) {
+            return false;
+        }
+        try {
+            machine.release(ownerKey);
+        } catch (Throwable ignored) {
+            // foreign machine
+        }
+        machine = next;
+        lastProgress = -1;
+        progressSameTicks = 0;
+        return true;
+    }
+
+    private void rememberPlace(Offer offer) {
+        if (offer.x != Integer.MIN_VALUE) {
+            machineX = offer.x;
+            machineY = offer.y;
+            machineZ = offer.z;
+        }
+    }
+
+    private void forgetPlace() {
+        machineX = Integer.MIN_VALUE;
+        machineY = Integer.MIN_VALUE;
+        machineZ = Integer.MIN_VALUE;
+    }
+
+    /** False when the calculator with this id was turned to another machine. */
+    private boolean samePlace(Offer offer) {
+        return machineX == Integer.MIN_VALUE || offer.x == Integer.MIN_VALUE
+            || machineX == offer.x && machineY == offer.y && machineZ == offer.z;
+    }
+
     private void tickBound(List<Offer> offers) {
+        if (!waitingTools.isEmpty()) {
+            waitingTools.clear();
+        }
         StructuredTarget bound = structuredOf(machine);
         if (bound != null && bound.replaced()) {
             unbindReplaced();
@@ -748,7 +884,7 @@ public final class ProcessingEngine {
                 if (offer == null || offer.target == null || !safeAvailable(offer.target)) {
                     continue;
                 }
-                if (restoredMachineId.equals(safeId(offer.target)) && safeMatches(offer.target)) {
+                if (restoredMachineId.equals(safeId(offer.target)) && samePlace(offer) && safeMatches(offer.target)) {
                     Object currentOwner = safeOwner(offer.target);
                     if (currentOwner == null || Objects.equals(currentOwner, ownerKey)) {
                         if (safeClaim(offer.target)) {
@@ -760,6 +896,8 @@ public final class ProcessingEngine {
             }
             if (rebound != null) {
                 machine = rebound.target;
+                rememberPlace(rebound);
+                foundAgain = true;
                 activeSettings = rebound.settings == null ? settings : rebound.settings;
                 activePowered = rebound.redstonePowered;
                 restoredMachineId = "";
@@ -770,14 +908,14 @@ public final class ProcessingEngine {
                 status = stoppingStatus();
                 message = Localized.key("scc_processing.refusal.chunk_unloaded");
                 return;
-            } else if (phase != Phase.STOPPING) {
+            } else {
                 // Unloaded chunk, or the machine is temporarily held by its own previous
-                // engine; keep the order and wait instead of losing it.
-                status = Status.WAITING_MACHINE;
+                // engine; keep the order and wait instead of losing it. A cancel waits too:
+                // what was put into the machine is still in there.
+                status = phase == Phase.STOPPING && stopStatus == Status.CANCELLED ? Status.CANCELLING
+                    : Status.WAITING_MACHINE;
                 message = "Waiting for the machine to load";
                 return;
-            } else {
-                restoredMachineId = "";
             }
         }
         if (machine != null && lingeringMachineId != null && !lingeringMachineId.isEmpty()) {
@@ -990,13 +1128,13 @@ public final class ProcessingEngine {
         return stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
     }
 
-    private static Offer offerFor(List<Offer> offers, MachineTarget target) {
+    private Offer offerFor(List<Offer> offers, MachineTarget target) {
         if (target == null || offers == null) {
             return null;
         }
         if (offers.size() == 1) {
             Offer only = offers.get(0);
-            if (only == null) {
+            if (only == null || !samePlace(only)) {
                 return null;
             }
             if (only.target == target) {
@@ -1024,7 +1162,7 @@ public final class ProcessingEngine {
             return null;
         }
         for (Offer offer : offers) {
-            if (offer != null && offer.target != null && id.equals(safeId(offer.target))) {
+            if (offer != null && offer.target != null && samePlace(offer) && id.equals(safeId(offer.target))) {
                 return offer;
             }
         }
@@ -1085,6 +1223,17 @@ public final class ProcessingEngine {
                 return;
             }
         }
+        if (windingDown) {
+            runsPlanned = runsSent;
+            if (outputTakenUnits >= runsSent * (long) recipe.outputCount()) {
+                phase = Phase.CLEANUP;
+                tickCleanup();
+            } else {
+                phase = Phase.WAITING_OUTPUT;
+                status = Status.WAITING_OUTPUT;
+            }
+            return;
+        }
         if (machine != null && redstoneBlocks()) {
             status = Status.WAITING_REDSTONE;
             message = "Redstone signal blocks the calculator";
@@ -1134,6 +1283,8 @@ public final class ProcessingEngine {
                     return;
                 }
                 machine = picked.target;
+                forgetPlace();
+                rememberPlace(picked);
                 activeSettings = picked.settings == null ? settings : picked.settings;
                 activePowered = picked.redstonePowered;
                 restoredMachineId = "";
@@ -1216,16 +1367,19 @@ public final class ProcessingEngine {
                 continue;
             }
             if (prep.result == PrepResult.MISSING_TOOL) {
-                if (runsSent > 0 && hasLoadedWork()) {
+                if (runsSent > 0 && (hasLoadedWork() || outputTakenUnits < runsSent * (long) recipe.outputCount())) {
                     // A tool for a later batch went missing while this task already owns a
                     // machine; keep the order and report instead of losing what is loaded.
                     status = Status.WAITING_STALLED;
                     message = prep.message == null ? "" : prep.message;
+                    layDownTools(machine);
                     return;
                 }
                 missingTool = prep.item;
                 missingToolMessage = prep.message;
                 MachineTarget failed = machine;
+                // what is ours in there goes back before the machine is given up
+                recoverOwnedAndCheckEmpty(machine);
                 releaseMachine();
                 if (tried == null) {
                     tried = new HashSet<MachineTarget>();
@@ -1382,6 +1536,16 @@ public final class ProcessingEngine {
         String ghostFailure = prepareGhostCircuit(target, useGhost);
         if (ghostFailure != null) {
             return Prep.missing(PrepResult.IMPOSSIBLE, null, 0L, ghostFailure);
+        }
+
+        ItemKey lacking = lackingTool(target, requiredTools, desiredSpecial);
+        if (lacking != null) {
+            return Prep.missing(
+                PrepResult.MISSING_TOOL,
+                lacking,
+                1L,
+                lacking.equals(desiredSpecial) ? "Missing special item: " + describe(lacking)
+                    : missingToolMessage(lacking, useGhost));
         }
 
         List<ItemKey> addedTools = null;
@@ -1566,6 +1730,7 @@ public final class ProcessingEngine {
                     if (drained > 0L) {
                         addPendingFluid(fluidKey, drained);
                     }
+                    rollbackRun(target, runItems, runFluids);
                     runFailure = Prep.missing(
                         PrepResult.MISSING_FLUID,
                         null,
@@ -2136,7 +2301,39 @@ public final class ProcessingEngine {
             && !recipe.selfConsuming();
     }
 
+    /**
+     * After a restart another machine of the same kind may stand there, because the old one was broken while the order
+     * slept. Then nothing of the run is left, and waiting for its result would never end.
+     */
+    private boolean runVanished() {
+        if (!foundAgain) {
+            return false;
+        }
+        foundAgain = false;
+        if (safeProgress(machine) < 0 || safeBusy(machine)
+            || safeRunning(machine)
+            || !ownedInputs.isEmpty()
+            || !ownedFluids.isEmpty()
+            || insertedSpecial != null
+            || outputTakenUnits >= runsSent * (long) recipe.outputCount()
+            || safeHasStoredItemContents(machine)
+            || safeHasOutputItemContents(machine)
+            || safeHasInputFluidContents(machine)
+            || safeHasOutputFluidContents(machine)) {
+            return false;
+        }
+        machineLost();
+        tickStopping();
+        return true;
+    }
+
     private void tickWaitingSimple() {
+        if (runVanished()) {
+            return;
+        }
+        if (windingDown) {
+            runsPlanned = runsSent;
+        }
         long expectedMain = runsSent * (long) recipe.outputCount();
         long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
         if (remainingMain > 0L && safeHasOutputItemContents(machine)) {
@@ -2294,6 +2491,9 @@ public final class ProcessingEngine {
         }
         refreshOwnership(machine);
         collectOutputs(machine, true);
+        if (runVanished()) {
+            return;
+        }
 
         boolean busy = safeBusy(machine);
         boolean running = safeRunning(machine);
@@ -2321,6 +2521,12 @@ public final class ProcessingEngine {
         }
         lastStallReason = stall == null ? "" : stall;
 
+        if (windingDown) {
+            if (!working) {
+                takeBackUnstarted(machine);
+            }
+            runsPlanned = runsSent;
+        }
         boolean useGhost = usesGhostCircuit(machine);
         Set<ItemKey> requiredTools = requiredToolKeys(machine, useGhost);
         boolean hasSpecialSlot = safeHasSpecialSlot(machine);
@@ -2360,6 +2566,16 @@ public final class ProcessingEngine {
             return;
         }
 
+        if (!outputsComplete && !working
+            && stall == null
+            && (foreign == null ? ownedInputsCount() > 0L || ownedFluidsCount() > 0L : hasInputsOfARun(machine))) {
+            String missing = replaceLostTools(machine, requiredTools, desiredSpecial, useGhost);
+            if (missing != null) {
+                status = Status.WAITING_STALLED;
+                message = missing;
+                return;
+            }
+        }
         if (foreign != null) {
             status = Status.WAITING_FOREIGN;
             message = foreign;
@@ -2377,6 +2593,96 @@ public final class ProcessingEngine {
         }
         status = Status.WAITING_OUTPUT;
         message = "";
+    }
+
+    /**
+     * The ingredients are in the machine but it cannot start, because somebody took the tool out. Puts one from the
+     * storage in again. Returns what is missing, or null.
+     */
+    private String replaceLostTools(MachineTarget target, Set<ItemKey> requiredTools, ItemKey desiredSpecial,
+        boolean useGhost) {
+        ItemKey lacking = lackingTool(target, requiredTools, desiredSpecial);
+        if (lacking != null) {
+            layDownTools(target);
+            return lacking.equals(desiredSpecial) ? "Missing special item: " + describe(lacking)
+                : missingToolMessage(lacking, useGhost);
+        }
+        for (ItemKey key : requiredTools) {
+            if (safeCountTool(target, key) > 0) {
+                continue;
+            }
+            ItemStack got = extractQuietly(key, 1);
+            if (got == null || got.stackSize < 1) {
+                continue;
+            }
+            if (safeInsertTool(target, key, 1) > 0) {
+                addOwnerTool(key, 1L);
+                if (key.equals(recipe.circuit()) && !useGhost) {
+                    insertedCircuits.add(key);
+                }
+            } else {
+                addPending(key, 1L);
+            }
+        }
+        if (desiredSpecial != null && safeSpecialSlotItem(target) == null) {
+            ItemStack got = extractQuietly(desiredSpecial, 1);
+            if (got != null && got.stackSize > 0) {
+                if (safeInsertSpecialItem(target, desiredSpecial, 1) > 0) {
+                    insertedSpecial = desiredSpecial;
+                } else {
+                    addPending(desiredSpecial, 1L);
+                }
+            }
+        }
+        flushPending();
+        return null;
+    }
+
+    /**
+     * True when the ingredients of a whole run are in the machine, whoever put them there. The player may have taken
+     * them out and put them back; they count as his then, but the run only needs its tool to go on.
+     */
+    private boolean hasInputsOfARun(MachineTarget target) {
+        for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
+            .entrySet()) {
+            if (safeCountIngredient(target, entry.getKey()) < entry.getValue()
+                .longValue()) {
+                return false;
+            }
+        }
+        for (RecipeFluid fluid : recipe.fluidIngredients()) {
+            if (safeCountFluid(target, fluid.fluid()) < fluid.amount()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Notes every tool that is neither in the machine nor in the storage. Returns the first one, or null. */
+    private ItemKey lackingTool(MachineTarget target, Set<ItemKey> requiredTools, ItemKey desiredSpecial) {
+        if (desiredSpecial != null && !desiredSpecial.equals(safeSpecialSlotItem(target))
+            && safeStorageCount(desiredSpecial) < 1L) {
+            waitingTools.add(desiredSpecial);
+        }
+        for (ItemKey key : requiredTools) {
+            if (safeCountTool(target, key) <= 0 && safeStorageCount(key) < 1L) {
+                waitingTools.add(key);
+            }
+        }
+        return waitingTools.isEmpty() ? null
+            : waitingTools.iterator()
+                .next();
+    }
+
+    /**
+     * One of several tools is missing, so the others are of no use here. Two tasks that each kept a part of the same
+     * set would wait for each other for ever.
+     */
+    private void layDownTools(MachineTarget target) {
+        if (!safeBusy(target) && !safeRunning(target)) {
+            returnOwnedToolsAndSpecial(target);
+            flushPending();
+        }
     }
 
     private void collectOutputs(MachineTarget target, boolean creditMain) {
@@ -2538,7 +2844,7 @@ public final class ProcessingEngine {
             status = Status.RETURNING;
             return;
         }
-        if (machine != null && lockMode() == ProcessingSettings.LockMode.EMPTY) {
+        if (machine != null && (windingDown || lockMode() == ProcessingSettings.LockMode.EMPTY)) {
             if (!returnOwnedToolsAndSpecial(machine)) {
                 status = Status.RETURNING;
                 return;
@@ -2576,6 +2882,33 @@ public final class ProcessingEngine {
         phase = Phase.PREPARE;
         status = Status.PREPARING;
         message = "";
+    }
+
+    /** Takes loaded runs the machine did not start out again and does not count them as sent any more. */
+    private void takeBackUnstarted(MachineTarget target) {
+        if (ownedInputs.isEmpty() && ownedFluids.isEmpty()) {
+            return;
+        }
+        long runs = runsSent - outputTakenUnits / Math.max(1, recipe.outputCount());
+        for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
+            .entrySet()) {
+            Long owned = ownedInputs.get(entry.getKey());
+            runs = Math.min(
+                runs,
+                (owned == null ? 0L : owned.longValue()) / Math.max(
+                    1L,
+                    entry.getValue()
+                        .longValue()));
+        }
+        for (RecipeFluid fluid : recipe.fluidIngredients()) {
+            Long owned = ownedFluids.get(fluid.fluid());
+            runs = Math.min(runs, (owned == null ? 0L : owned.longValue()) / Math.max(1, fluid.amount()));
+        }
+        if (runs <= 0L) {
+            return;
+        }
+        takeBackOwnedLeftovers(target); // what does not come out now is tried again in the cleanup
+        runsSent -= runs;
     }
 
     private boolean takeBackOwnedLeftovers(MachineTarget target) {
@@ -3744,7 +4077,9 @@ public final class ProcessingEngine {
                     status = stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
                     return;
                 }
-                collectOutputs(machine, false);
+                // Only a cancel throws the count away. After every other stop the order may go on elsewhere, and a run
+                // that is not counted would be made twice, with ingredients the order does not have.
+                collectOutputs(machine, stopStatus != Status.CANCELLED);
                 if (!recoverOwnedAndCheckEmpty(machine)) {
                     status = stopStatus == Status.CANCELLED ? Status.CANCELLING : stopStatus;
                     return;
@@ -4073,6 +4408,7 @@ public final class ProcessingEngine {
         tag.setString("message", message == null ? "" : message);
         tag.setTag("problemItem", problemItem == null ? new NBTTagCompound() : RecipeNbt.writeKey(problemItem));
         tag.setBoolean("cancelRequested", cancelRequested);
+        tag.setBoolean("windingDown", windingDown);
         tag.setLong("runOutputTaken", runOutputTaken);
         tag.setLong("outputTakenUnits", outputTakenUnits);
         tag.setLong("outputFlushedUnits", outputFlushedUnits);
@@ -4140,6 +4476,9 @@ public final class ProcessingEngine {
         }
         String id = machine == null ? restoredMachineId : safeId(machine);
         tag.setString("machineId", id == null ? "" : id);
+        if (machineX != Integer.MIN_VALUE) {
+            tag.setIntArray("machinePlace", new int[] { machineX, machineY, machineZ });
+        }
         return tag;
     }
 
@@ -4187,6 +4526,7 @@ public final class ProcessingEngine {
         message = tag.getString("message");
         problemItem = RecipeNbt.readKey(tag.getCompoundTag("problemItem"));
         cancelRequested = tag.getBoolean("cancelRequested");
+        windingDown = tag.getBoolean("windingDown");
         pendingReturns.clear();
         pendingReturns.putAll(RecipeNbt.readMap(tag.getCompoundTag("pendingReturns")));
         placedThisRun.clear();
@@ -4286,6 +4626,12 @@ public final class ProcessingEngine {
         ghostMachineId = ghostSaved ? tag.getString("ghostMachineId") : "";
         savedGhostCircuit = ghostSaved ? RecipeNbt.readKey(tag.getCompoundTag("savedGhost")) : null;
         restoredMachineId = tag.getString("machineId");
+        int[] place = tag.getIntArray("machinePlace");
+        if (place.length == 3) {
+            machineX = place[0];
+            machineY = place[1];
+            machineZ = place[2];
+        }
         machine = null;
         activeSettings = null;
         activePowered = false;
@@ -4322,6 +4668,7 @@ public final class ProcessingEngine {
         }
         machine = null;
         restoredMachineId = "";
+        forgetPlace();
         activeSettings = null;
         activePowered = false;
     }
@@ -4408,6 +4755,14 @@ public final class ProcessingEngine {
             return target.id() == null ? "" : target.id();
         } catch (Throwable ignored) {
             return "";
+        }
+    }
+
+    private static Object safeIdentity(MachineTarget target) {
+        try {
+            return target.machineIdentity();
+        } catch (Throwable ignored) {
+            return target;
         }
     }
 

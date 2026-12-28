@@ -4,13 +4,14 @@ import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gear.StellarModule;
 
@@ -19,7 +20,7 @@ import io.github.miguelsilvaporto.sccport.gear.StellarModule;
  * {@code gear/StarAnvilMenu.java}. Slots 0/1 are gear and addon stored on the block entity;
  * slots 2..46 are the 27 main inventory and 9 hotbar slots at the original coordinates.
  */
-public class ContainerStarAnvil extends Container {
+public class ContainerStarAnvil extends SccContainer {
 
     public static final int WIDTH = 236;
     public static final int HEIGHT = 240;
@@ -201,9 +202,7 @@ public class ContainerStarAnvil extends Container {
                 if (removed != null) {
                     ItemStack leftover = AnvilLogic.giveToMain(player.inventory.mainInventory, removed);
                     if (leftover != null && !player.worldObj.isRemote) {
-                        if (!player.inventory.addItemStackToInventory(leftover) && leftover.stackSize > 0) {
-                            player.entityDropItem(leftover, 0.5F);
-                        }
+                        PlayerItems.give(player, leftover);
                     }
                     tile.markDirty();
                     if (world != null) {

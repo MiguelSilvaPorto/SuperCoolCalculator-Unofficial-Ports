@@ -22,6 +22,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -308,7 +309,7 @@ public class LittleStarEntity extends EntityLiving implements IEntityOwnable {
         if (owner.capabilities.isCreativeMode && owner.inventory.getFirstEmptyStack() < 0) {
             return 0;
         }
-        owner.inventory.addItemStackToInventory(rest);
+        PlayerItems.give(owner, rest, false);
         int given = before - Math.max(0, rest.stackSize);
         if (given <= 0) {
             return 0;

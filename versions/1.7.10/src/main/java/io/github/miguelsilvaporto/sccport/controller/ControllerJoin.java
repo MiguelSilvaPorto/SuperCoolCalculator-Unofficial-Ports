@@ -31,7 +31,9 @@ import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.PlanProblem;
+import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterProxy;
@@ -139,12 +141,19 @@ public final class ControllerJoin {
      */
     public static Autocrafting autocrafting(ItemStore items, RecipeSource source, FluidStore fluids,
         HomelessSink homeless) {
+        return autocrafting(items, source, fluids, homeless, RecipeRules.EMPTY);
+    }
+
+    /** Same autocrafting seam obeying the network's recipe rules. */
+    public static Autocrafting autocrafting(ItemStore items, RecipeSource source, FluidStore fluids,
+        HomelessSink homeless, RecipeRules rules) {
         return new JoinAutocrafting(
             items,
             source,
             fluids == null ? FluidStore.empty() : fluids,
             homeless,
-            new OrderStates());
+            new OrderStates(),
+            rules);
     }
 
     private static final class LiveTierAccess implements ControllerHooks.TierAccess {
@@ -275,7 +284,8 @@ public final class ControllerJoin {
                 RecipePreparer.current(),
                 new NetworkFluidStore(view),
                 new ControllerDropSink(world, controller),
-                states);
+                states,
+                ControllerRules.recipeRules(world, view));
         }
     }
 
@@ -383,14 +393,16 @@ public final class ControllerJoin {
         private final FluidStore fluids;
         private final HomelessSink homeless;
         private final OrderStates states;
+        private final RecipeRules rules;
 
         JoinAutocrafting(ItemStore items, RecipeSource source, FluidStore fluids, HomelessSink homeless,
-            OrderStates states) {
+            OrderStates states, RecipeRules rules) {
             this.items = items;
             this.source = source;
             this.fluids = fluids == null ? FluidStore.empty() : fluids;
             this.homeless = homeless;
             this.states = states == null ? new OrderStates() : states;
+            this.rules = rules == null ? RecipeRules.EMPTY : rules;
         }
 
         @Override
@@ -421,7 +433,19 @@ public final class ControllerJoin {
                 // craftable part that never adds anything.
                 free.remove(item);
                 ItemStack target = item.toStack(1);
-                CraftPlan full = CraftPlanner.plan(target, amount, free, source, fluids, FluidOption.AUTO);
+                CraftPlan full = CraftPlanner.plan(
+                    target,
+                    amount,
+                    free,
+                    source,
+                    fluids,
+                    FluidOption.AUTO,
+                    Collections.<ItemKey>emptyList(),
+                    Collections.<ItemKey, Long>emptyMap(),
+                    Collections.<ItemKey>emptySet(),
+                    Collections.<String>emptySet(),
+                    RecipeChoices.NONE,
+                    rules);
                 if (full != null && full.isPossible()) {
                     return CraftProbe.of(amount, nonNull(full.getItemsTaken()), NO_ITEMS);
                 }
@@ -433,14 +457,38 @@ public final class ControllerJoin {
                         full == null ? NO_ITEMS : nonNull(full.getMissingItems()),
                         reasonOf(full, "cannot craft " + itemName(item)));
                 }
-                CraftPlan part = CraftPlanner.plan(target, best, free, source, fluids, FluidOption.AUTO);
+                CraftPlan part = CraftPlanner.plan(
+                    target,
+                    best,
+                    free,
+                    source,
+                    fluids,
+                    FluidOption.AUTO,
+                    Collections.<ItemKey>emptyList(),
+                    Collections.<ItemKey, Long>emptyMap(),
+                    Collections.<ItemKey>emptySet(),
+                    Collections.<String>emptySet(),
+                    RecipeChoices.NONE,
+                    rules);
                 Map<ItemKey, Long> consumed = part != null && part.isPossible() ? nonNull(part.getItemsTaken())
                     : NO_ITEMS;
                 Map<ItemKey, Long> left = subtract(free, consumed);
                 Map<ItemKey, Long> missing = NO_ITEMS;
                 long rest = amount - best;
                 if (rest > 0L) {
-                    CraftPlan remaining = CraftPlanner.plan(target, rest, left, source, fluids, FluidOption.AUTO);
+                    CraftPlan remaining = CraftPlanner.plan(
+                        target,
+                        rest,
+                        left,
+                        source,
+                        fluids,
+                        FluidOption.AUTO,
+                        Collections.<ItemKey>emptyList(),
+                        Collections.<ItemKey, Long>emptyMap(),
+                        Collections.<ItemKey>emptySet(),
+                        Collections.<String>emptySet(),
+                        RecipeChoices.NONE,
+                        rules);
                     missing = remaining == null ? NO_ITEMS : nonNull(remaining.getMissingItems());
                 }
                 return CraftProbe.partial(best, consumed, missing, "only " + best + " of " + amount + " craftable");
@@ -459,7 +507,19 @@ public final class ControllerJoin {
                 Map<ItemKey, Long> live = items.list();
                 Map<ItemKey, Long> free = copyStock(live);
                 free.remove(item);
-                CraftPlan plan = CraftPlanner.plan(item.toStack(1), amount, free, source, fluids, FluidOption.AUTO);
+                CraftPlan plan = CraftPlanner.plan(
+                    item.toStack(1),
+                    amount,
+                    free,
+                    source,
+                    fluids,
+                    FluidOption.AUTO,
+                    Collections.<ItemKey>emptyList(),
+                    Collections.<ItemKey, Long>emptyMap(),
+                    Collections.<ItemKey>emptySet(),
+                    Collections.<String>emptySet(),
+                    RecipeChoices.NONE,
+                    rules);
                 if (plan == null || !plan.isPossible()) {
                     states.set(item, OrderState.NONE);
                     return false;
@@ -505,7 +565,19 @@ public final class ControllerJoin {
         }
 
         private boolean possible(ItemStack target, long amount, Map<ItemKey, Long> stock) {
-            CraftPlan plan = CraftPlanner.plan(target, amount, stock, source, fluids, FluidOption.AUTO);
+            CraftPlan plan = CraftPlanner.plan(
+                target,
+                amount,
+                stock,
+                source,
+                fluids,
+                FluidOption.AUTO,
+                Collections.<ItemKey>emptyList(),
+                Collections.<ItemKey, Long>emptyMap(),
+                Collections.<ItemKey>emptySet(),
+                Collections.<String>emptySet(),
+                RecipeChoices.NONE,
+                rules);
             return plan != null && plan.isPossible();
         }
 

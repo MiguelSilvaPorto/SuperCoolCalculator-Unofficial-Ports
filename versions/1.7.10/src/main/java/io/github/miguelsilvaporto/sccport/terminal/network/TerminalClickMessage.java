@@ -6,10 +6,13 @@ import net.minecraft.nbt.NBTTagCompound;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.netty.buffer.ByteBuf;
 
 /** Client request for one click in the terminal screen. The server validates all fields. */
 public final class TerminalClickMessage implements IMessage {
+
+    public static final int MAX_BYTES = NetworkMessageGuard.MAX_BYTES;
 
     private int x;
     private int y;
@@ -49,6 +52,10 @@ public final class TerminalClickMessage implements IMessage {
     @Override
     public void fromBytes(ByteBuf buf) {
         try {
+            if (buf == null || buf.readableBytes() > MAX_BYTES) {
+                valid = false;
+                return;
+            }
             x = buf.readInt();
             y = buf.readInt();
             z = buf.readInt();

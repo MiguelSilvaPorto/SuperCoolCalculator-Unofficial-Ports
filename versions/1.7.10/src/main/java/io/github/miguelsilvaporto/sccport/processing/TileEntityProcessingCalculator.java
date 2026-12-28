@@ -491,14 +491,41 @@ public class TileEntityProcessingCalculator extends TileEntity {
         return chest;
     }
 
-    private List<MachineTarget> machinesForFront() {
-        MachineTarget target = machineInFront();
+    private List<ProcessingEngine.Offer> machinesForFront() {
+        int x = targetX();
+        int y = targetY();
+        int z = targetZ();
+        MachineTarget target = null;
+        if (engine.worksElsewhere(x, y, z)) {
+            // The block was turned while its task runs: the task ends where it began.
+            int[] place = engine.machinePlace();
+            x = place[0];
+            y = place[1];
+            z = place[2];
+            if (worldObj != null && worldObj.blockExists(x, y, z)) {
+                target = NetworkMachines.machineAt(worldObj, engine.boundMachineId(), xCoord, yCoord, zCoord, x, y, z);
+            }
+        } else {
+            target = machineInFront();
+        }
         if (target == null) {
             return Collections.emptyList();
         }
-        List<MachineTarget> list = new ArrayList<MachineTarget>(1);
-        list.add(target);
-        return list;
+        return Collections.singletonList(new ProcessingEngine.Offer(target, settings, redstonePowered()).at(x, y, z));
+    }
+
+    private List<MachineTarget> presentMachines() {
+        List<ProcessingEngine.Offer> offers = machinesForFront();
+        if (offers.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<MachineTarget> present = new ArrayList<MachineTarget>(offers.size());
+        for (ProcessingEngine.Offer offer : offers) {
+            if (offer != null && offer.target != null) {
+                present.add(offer.target);
+            }
+        }
+        return present;
     }
 
     public String targetMachineType() {
@@ -533,7 +560,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
         if (amount <= 0L) {
             amount = Math.max(1, settings.batchMultiplier());
         }
-        engine.setPresentMachines(machinesForFront());
+        engine.setPresentMachines(presentMachines());
         engine.reset();
         engine.applySettings(settings);
         engine.setRedstonePowered(redstonePowered());
@@ -737,7 +764,7 @@ public class TileEntityProcessingCalculator extends TileEntity {
             if (!worldObj.blockExists(targetX(), targetY(), targetZ())) {
                 return;
             }
-            engine.tick(machinesForFront());
+            engine.tickOffers(machinesForFront());
         } catch (Throwable ignored) {
             // a foreign machine must never stop the server tick
         }
@@ -781,14 +808,12 @@ public class TileEntityProcessingCalculator extends TileEntity {
                 || heldByAnother(targetX(), targetY(), targetZ())) {
                 return;
             }
-            MachineTarget front = machineInFront();
-            if (front == null) {
+            engine.applySettings(settings);
+            List<ProcessingEngine.Offer> machines = machinesForFront();
+            if (machines.isEmpty()) {
                 return;
             }
-            engine.applySettings(settings);
-            List<MachineTarget> machines = new ArrayList<MachineTarget>(1);
-            machines.add(front);
-            engine.tick(machines);
+            engine.tickOffers(machines);
         } catch (Throwable ignored) {
             // a foreign machine must never break the idle tick
         }
@@ -841,10 +866,10 @@ public class TileEntityProcessingCalculator extends TileEntity {
             return;
         }
         engine.cancel();
-        List<MachineTarget> machines = machinesForFront();
+        List<ProcessingEngine.Offer> machines = machinesForFront();
         for (int i = 0; i < 64 && engine.isActive(); i++) {
             try {
-                engine.tick(machines);
+                engine.tickOffers(machines);
             } catch (Throwable ignored) {
                 break;
             }

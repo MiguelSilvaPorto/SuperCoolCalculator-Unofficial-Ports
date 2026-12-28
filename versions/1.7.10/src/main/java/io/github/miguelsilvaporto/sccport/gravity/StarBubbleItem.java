@@ -11,7 +11,6 @@ import java.util.List;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumRarity;
@@ -28,6 +27,7 @@ import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -155,9 +155,8 @@ public class StarBubbleItem extends Item {
             return;
         }
         stack.stackSize--;
-        if (!player.inventory.addItemStackToInventory(empty)) {
-            player.worldObj.spawnEntityInWorld(
-                new EntityItem(player.worldObj, player.posX, player.boundingBox.minY + 0.5D, player.posZ, empty));
+        if (!PlayerItems.give(player, empty)) {
+            stack.stackSize++;
         }
     }
 

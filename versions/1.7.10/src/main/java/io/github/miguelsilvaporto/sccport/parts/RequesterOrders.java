@@ -14,6 +14,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
@@ -21,6 +22,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
@@ -81,6 +83,11 @@ public final class RequesterOrders {
      */
     public static PlannedOrder planOrder(ItemStack target, int amount, Map<ItemKey, Long> stock, RecipeSource source,
         FluidStore fluids, RecipeChoices choices, int batchSize) {
+        return planOrder(target, amount, stock, source, fluids, choices, batchSize, RecipeRules.EMPTY);
+    }
+
+    public static PlannedOrder planOrder(ItemStack target, int amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluids, RecipeChoices choices, int batchSize, RecipeRules rules) {
         CraftPlan plan = OrderPlanning.planCraft(
             target,
             amount,
@@ -90,11 +97,21 @@ public final class RequesterOrders {
             FluidOption.AUTO,
             Collections.<ItemKey, Long>emptyMap(),
             Collections.<ItemKey>emptySet(),
-            choices);
+            choices,
+            rules);
         int ordered = amount;
         if (plan != null && !plan.isPossible() && plan.hasMissing() && amount > 1) {
-            OrderMaxPlanner.Result max = OrderMaxPlanner
-                .evaluate(target, stock, source, fluids, FluidOption.AUTO, choices);
+            OrderMaxPlanner.Result max = OrderMaxPlanner.evaluate(
+                target,
+                stock,
+                source,
+                fluids,
+                FluidOption.AUTO,
+                Collections.<ItemKey, Long>emptyMap(),
+                Collections.<ItemKey>emptySet(),
+                Collections.<String>emptySet(),
+                choices,
+                rules);
             int partial = Math.min(partialAmount(max.getMaxAmount(), batchSize), amount);
             if (partial > 0 && partial < amount) {
                 CraftPlan retry = OrderPlanning.planCraft(
@@ -106,7 +123,8 @@ public final class RequesterOrders {
                     FluidOption.AUTO,
                     Collections.<ItemKey, Long>emptyMap(),
                     Collections.<ItemKey>emptySet(),
-                    choices);
+                    choices,
+                    rules);
                 if (retry != null && retry.isPossible()) {
                     plan = retry;
                     ordered = partial;
@@ -167,14 +185,12 @@ public final class RequesterOrders {
         if (view == null || !tile.hasTerminal(view)) {
             row.state = "noterminal";
             row.nextAt = world.getTotalWorldTime() + 100L;
-            tile.markSync();
             return false;
         }
         RecipeSource source = RecipePreparer.current();
         if (source == null || !source.isReady()) {
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;
-            tile.markSync();
             return false;
         }
         final Map<ItemKey, Long> stock;
@@ -185,13 +201,13 @@ public final class RequesterOrders {
         } catch (Throwable ignored) {
             row.state = "norecipe";
             row.nextAt = world.getTotalWorldTime() + 200L;
-            tile.markSync();
             return false;
         }
         final int amount = (int) Math.min(wanted, MAX_ORDER);
         final ItemKey key = row.item;
         final RecipeChoices choices = OrderChoices.choicesFor(world, tile.owner());
         final int batch = row.batchSize();
+        final RecipeRules rules = ControllerRules.recipeRules(world, view);
         final int token = ++row.requestId;
         row.inFlight = true;
         row.waiting = 600;
@@ -199,12 +215,11 @@ public final class RequesterOrders {
         synchronized (RequesterOrders.class) {
             active++;
         }
-        tile.markSync();
         worker().submit(new OrderWorker.Job<PlannedOrder>() {
 
             @Override
             public PlannedOrder run() {
-                return planOrder(key.toStack(1), amount, stock, source, fluids, choices, batch);
+                return planOrder(key.toStack(1), amount, stock, source, fluids, choices, batch, rules);
             }
         }, new OrderWorker.Done<PlannedOrder>() {
 

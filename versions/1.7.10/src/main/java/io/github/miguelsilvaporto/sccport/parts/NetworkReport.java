@@ -73,7 +73,7 @@ public final class NetworkReport {
         } catch (Throwable ignored) {
             return line(new StringBuilder(), 'b', tr("scc.gui.tool.failed")).toString();
         }
-        return report(view, x, y, z, ProcessingOrders.jobs(world), WorldOrderHost.networkKeyOf(world));
+        return report(view, x, y, z, ProcessingOrders.jobs(world), WorldOrderHost.networkKeyOf(view));
     }
 
     /** Pure view report; used by the item and by tests with a fake view. */

@@ -10,7 +10,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.passive.EntityAmbientCreature;
 import net.minecraft.entity.passive.EntityWaterMob;
@@ -20,6 +19,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -161,22 +161,11 @@ public class StarLassoItem extends GadgetItem {
         if (slots[slot].stackSize == 1) {
             slots[slot] = bubble;
         } else {
-            int free = player.inventory.getFirstEmptyStack();
-            if (free >= 0) {
-                slots[free] = bubble;
-            } else {
-                EntityItem item = new EntityItem(
-                    player.worldObj,
-                    player.posX,
-                    player.boundingBox.minY + 0.5D,
-                    player.posZ,
-                    bubble);
-                item.delayBeforeCanPickup = 10;
-                if (!player.worldObj.spawnEntityInWorld(item)) {
-                    return false;
-                }
-            }
             slots[slot].stackSize--;
+            if (!PlayerItems.give(player, bubble)) {
+                slots[slot].stackSize++;
+                return false;
+            }
         }
         player.inventory.markDirty();
         return true;
