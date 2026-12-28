@@ -17,6 +17,7 @@ import java.util.Set;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.client.ClientNetwork;
 import io.github.miguelsilvaporto.sccport.order.AvailableCodec;
 import io.github.miguelsilvaporto.sccport.order.CraftableAssembler;
 import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
@@ -208,7 +209,7 @@ public final class AvailableClient {
 
     /** Asks the server to send the full set of this open terminal again. */
     public static void requestFull(int x, int y, int z) {
-        OrderNetwork.sendToServer(new OrderAvailableRequestMessage(x, y, z));
+        OrderNetwork.sendToServer(new OrderAvailableRequestMessage(x, y, z), ClientNetwork.player());
     }
 
     // Kept for tests and reflection readability.

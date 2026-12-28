@@ -1,11 +1,13 @@
 package io.github.miguelsilvaporto.sccport.order;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 
 /**
  * Order messages on their own channel ({@code scc_unofficial_order}), separate from the terminal
@@ -36,10 +38,11 @@ public final class OrderNetwork {
         channel = created;
     }
 
-    public static void sendToServer(IMessage message) {
-        if (channel != null && message != null) {
-            channel.sendToServer(message);
+    public static void sendToServer(IMessage message, EntityPlayer player) {
+        if (channel == null || message == null) {
+            return;
         }
+        NetworkMessageGuard.sendToServer(channel, message, player);
     }
 
     public static void sendTo(IMessage message, EntityPlayerMP player) {

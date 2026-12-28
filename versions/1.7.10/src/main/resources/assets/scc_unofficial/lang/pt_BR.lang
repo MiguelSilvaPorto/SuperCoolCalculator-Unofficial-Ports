@@ -344,3 +344,4 @@ scc.jei.matter=Matéria estelar. Uma Colheitadeira Celeste a extrai do céu - co
 scc.nei.harvester=Colheitadeira Celeste
 scc.nei.harvester.rate=%s ticks por item
 scc.nei.open_all=Clique: mostrar todas as receitas deste tipo
+scc.msg.network.too_large=Esse pedido é grande demais para enviar (%s bytes; o limite é %s bytes).

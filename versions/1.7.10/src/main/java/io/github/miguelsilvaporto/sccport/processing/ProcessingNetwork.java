@@ -4,6 +4,7 @@
  */
 package io.github.miguelsilvaporto.sccport.processing;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
@@ -11,6 +12,7 @@ import net.minecraft.world.World;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 
 /** Network channel of the Processing Calculator window actions and snapshots. */
 public final class ProcessingNetwork {
@@ -29,13 +31,11 @@ public final class ProcessingNetwork {
         channel.registerMessage(CustomRecipeMessage.Handler.class, CustomRecipeMessage.class, 2, Side.SERVER);
     }
 
-    public static void sendCustomRecipe(int x, int y, int z, int slot, NBTTagCompound recipe) {
+    public static void sendCustomRecipe(int x, int y, int z, int slot, NBTTagCompound recipe, EntityPlayer player) {
         if (channel == null) {
             init();
         }
-        if (channel != null) {
-            channel.sendToServer(new CustomRecipeMessage(x, y, z, slot, recipe));
-        }
+        NetworkMessageGuard.sendToServer(channel, new CustomRecipeMessage(x, y, z, slot, recipe), player);
     }
 
     public static void sendAction(int x, int y, int z, int action, int a, int b, int c) {

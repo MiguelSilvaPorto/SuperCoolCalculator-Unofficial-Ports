@@ -8,6 +8,7 @@ import net.minecraft.util.StatCollector;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.client.ClientNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanRequestMessage;
@@ -47,7 +48,7 @@ public final class OrderClientState {
             return;
         }
         ItemStack stack = target.toStack(1);
-        OrderNetwork.sendToServer(new OrderPlanRequestMessage(x, y, z, nonce, stack, amount));
+        OrderNetwork.sendToServer(new OrderPlanRequestMessage(x, y, z, nonce, stack, amount), ClientNetwork.player());
     }
 
     public static void requestMax(int x, int y, int z, ItemKey target, int nonce) {
@@ -55,7 +56,8 @@ public final class OrderClientState {
             return;
         }
         ItemStack stack = target.toStack(1);
-        OrderNetwork.sendToServer(new OrderPlanRequestMessage(x, y, z, nonce, stack, 1, true));
+        OrderNetwork
+            .sendToServer(new OrderPlanRequestMessage(x, y, z, nonce, stack, 1, true), ClientNetwork.player());
     }
 
     public static void requestOrder(int x, int y, int z, ItemKey target, int amount) {
@@ -63,7 +65,7 @@ public final class OrderClientState {
             return;
         }
         ItemStack stack = target.toStack(1);
-        OrderNetwork.sendToServer(new OrderRequestMessage(x, y, z, stack, amount));
+        OrderNetwork.sendToServer(new OrderRequestMessage(x, y, z, stack, amount), ClientNetwork.player());
     }
 
     public static void onPlan(OrderPlanData plan) {

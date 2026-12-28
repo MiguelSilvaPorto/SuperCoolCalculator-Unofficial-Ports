@@ -287,7 +287,8 @@ public class ClientProxy extends CommonProxy {
                         new io.github.miguelsilvaporto.sccport.order.OrderAvailableRequestMessage(
                             accepted.getX(),
                             accepted.getY(),
-                            accepted.getZ()));
+                            accepted.getZ()),
+                        Minecraft.getMinecraft().thePlayer);
                 }
             }
         });
