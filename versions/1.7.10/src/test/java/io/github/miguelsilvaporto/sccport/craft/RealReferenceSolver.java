@@ -332,7 +332,10 @@ public final class RealReferenceSolver {
             least.put(recipe, Double.valueOf(leastCost(recipe) / (double) recipe.getOutputCount()));
         }
         List<CraftRecipe> ordered = new ArrayList<CraftRecipe>(recipes);
-        Collections.sort(ordered, (first, second) -> least.get(first).compareTo(least.get(second)));
+        Collections.sort(
+            ordered,
+            (first, second) -> least.get(first)
+                .compareTo(least.get(second)));
         return ordered;
     }
 
@@ -369,7 +372,11 @@ public final class RealReferenceSolver {
         java.util.Arrays.fill(cost, INF);
         for (Map.Entry<ItemKey, Long> entry : stock.entrySet()) {
             for (int number : real.numbersForKey(entry.getKey())) {
-                lower(cost, model.numberFamily[number], 1.0D / entry.getValue().doubleValue());
+                lower(
+                    cost,
+                    model.numberFamily[number],
+                    1.0D / entry.getValue()
+                        .doubleValue());
             }
         }
         boolean changed = true;

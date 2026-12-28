@@ -510,9 +510,8 @@ public final class RecipeGraph {
     }
 
     /** What the stock, the fluids, the held tools and the machines of the environment can lead to. */
-    Answer reachable(Map<ItemKey, Long> stock, Map<ItemKey, Long> seedStock,
-        Set<ItemKey> machineTools, FluidStore fluids, PlanEnvironment environment, Set<String> freeCircuitTypes,
-        BooleanSupplier cancelled) {
+    Answer reachable(Map<ItemKey, Long> stock, Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools,
+        FluidStore fluids, PlanEnvironment environment, Set<String> freeCircuitTypes, BooleanSupplier cancelled) {
         Question question = new Question();
         PlanEnvironment env = environment == null ? PlanEnvironment.DEFAULT : environment;
         question.voltage = new long[machineIds.size()];
@@ -612,8 +611,8 @@ public final class RecipeGraph {
                     int damage = entry.getKey()
                         .intValue();
                     // An item of any damage is reported as the one with damage 0.
-                    ItemKey key = ItemKey.of(
-                        new ItemStack(item.getKey(), 1, damage == OreDictionary.WILDCARD_VALUE ? 0 : damage));
+                    ItemKey key = ItemKey
+                        .of(new ItemStack(item.getKey(), 1, damage == OreDictionary.WILDCARD_VALUE ? 0 : damage));
                     weights[entry.getValue()
                         .intValue()] = (float) (key == null ? MissingKind.UNKNOWN : source.missingKind(key)).weight;
                 }
@@ -717,7 +716,8 @@ public final class RecipeGraph {
                 if (left[recipe] == Integer.MAX_VALUE) {
                     continue;
                 }
-                double price = edgeAmounts[e] != KEPT ? (double) weight * edgeAmounts[e] : missing == null ? 0.0D : weight;
+                double price = edgeAmounts[e] != KEPT ? (double) weight * edgeAmounts[e]
+                    : missing == null ? 0.0D : weight;
                 if (paid[slot] == Double.POSITIVE_INFINITY) {
                     left[recipe]--;
                     sum[recipe] += price;
@@ -800,8 +800,7 @@ public final class RecipeGraph {
         /** Weight of what is missing for one mB. */
         double gap(FluidKey fluid, RecipeSource source, BooleanSupplier cancelled) {
             Integer node = fluidNodes.get(fluid);
-            return node == null ? MissingKind.RAW.weight / MB_PER_PIECE
-                : gaps(source, cancelled)[node.intValue()];
+            return node == null ? MissingKind.RAW.weight / MB_PER_PIECE : gaps(source, cancelled)[node.intValue()];
         }
 
         private synchronized float[] gaps(RecipeSource source, BooleanSupplier cancelled) {

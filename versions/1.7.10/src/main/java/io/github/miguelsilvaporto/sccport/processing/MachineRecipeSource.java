@@ -318,7 +318,10 @@ public final class MachineRecipeSource implements ReachabilitySource {
             addAll(result, taught.recipesForFluid(fluid));
         }
         for (String type : lazyMachineTypes) {
-            addAll(result, MachineRecipeCatalog.indexFor(type).recipesForFluid(fluid));
+            addAll(
+                result,
+                MachineRecipeCatalog.indexFor(type)
+                    .recipesForFluid(fluid));
         }
         return result;
     }
@@ -343,7 +346,9 @@ public final class MachineRecipeSource implements ReachabilitySource {
             keys.addAll(taught.fluidOutputKeys());
         }
         for (String type : lazyMachineTypes) {
-            keys.addAll(MachineRecipeCatalog.indexFor(type).fluidOutputKeys());
+            keys.addAll(
+                MachineRecipeCatalog.indexFor(type)
+                    .fluidOutputKeys());
         }
         return keys;
     }
@@ -352,8 +357,9 @@ public final class MachineRecipeSource implements ReachabilitySource {
     @Override
     public MissingKind missingKind(ItemKey key) {
         MissingKind kind = base == null ? ReachabilitySource.super.missingKind(key) : base.missingKind(key);
-        if (kind == MissingKind.UNKNOWN && (!recipesMatchingOutput(new ItemStack(key.getItem(), 1, key.getDamage()))
-            .isEmpty() || lazy && MachineRecipeCatalog.madeSomewhere(key))) {
+        if (kind == MissingKind.UNKNOWN
+            && (!recipesMatchingOutput(new ItemStack(key.getItem(), 1, key.getDamage())).isEmpty()
+                || lazy && MachineRecipeCatalog.madeSomewhere(key))) {
             return MissingKind.MADE_ELSEWHERE;
         }
         return kind;

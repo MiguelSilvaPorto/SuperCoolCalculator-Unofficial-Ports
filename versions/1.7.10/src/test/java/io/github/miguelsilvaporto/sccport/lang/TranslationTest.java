@@ -76,6 +76,9 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.gui.amount.math.invalid", "symbolic expression");
         ALLOWED_EQUAL.put("scc.gui.amount.math.result", "symbolic expression");
         ALLOWED_EQUAL.put("scc.gui.order.preview.line", "symbolic format");
+        ALLOWED_EQUAL.put("scc.gui.order.preview.tool.made", "symbolic format");
+        ALLOWED_EQUAL.put("scc.gui.order.preview.tool.cost", "symbolic format");
+        ALLOWED_EQUAL.put("scc.gui.tree.tool.material", "Material is the same word in Portuguese");
         ALLOWED_EQUAL.put("scc.gear.msg.toggled", "symbolic format");
         ALLOWED_EQUAL.put("scc.gear.tip.locked", "symbolic format");
         ALLOWED_EQUAL.put("scc.gui.chart.bar", "unit format");

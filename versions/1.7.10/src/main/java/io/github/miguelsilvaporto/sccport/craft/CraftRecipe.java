@@ -694,9 +694,10 @@ public final class CraftRecipe {
 
     /** First guaranteed fluid output, the main result of a fluid recipe, or null. */
     public FluidKey getFluidOutputKey() {
-        return fluidOutputs.isEmpty() ? null : fluidOutputs.keySet()
-            .iterator()
-            .next();
+        return fluidOutputs.isEmpty() ? null
+            : fluidOutputs.keySet()
+                .iterator()
+                .next();
     }
 
     /** Guaranteed amount of one fluid output per run (0 when the recipe gives none). */

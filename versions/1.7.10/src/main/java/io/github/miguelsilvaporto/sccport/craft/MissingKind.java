@@ -54,8 +54,8 @@ public enum MissingKind {
             return false;
         }
         for (String prefix : RAW_NAMES) {
-            if (oreName.startsWith(prefix) && (oreName.length() == prefix.length()
-                || !Character.isLowerCase(oreName.charAt(prefix.length())))) {
+            if (oreName.startsWith(prefix)
+                && (oreName.length() == prefix.length() || !Character.isLowerCase(oreName.charAt(prefix.length())))) {
                 return true;
             }
         }

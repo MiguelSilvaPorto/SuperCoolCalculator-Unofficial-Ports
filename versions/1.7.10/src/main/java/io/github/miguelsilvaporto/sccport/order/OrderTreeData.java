@@ -103,9 +103,9 @@ public final class OrderTreeData {
         }
 
         public Node(ItemKey item, FluidKey fluid, long amount, NodeKind kind, String recipeId, String machineType,
-            long runs, int recipeCount, boolean tool, boolean fixedRecipe, boolean fixedIngredient,
-            boolean fixedAny, String ingredientKey, int acceptedCount, boolean repeat, int part, int parts,
-            List<Node> children, int omittedChildren) {
+            long runs, int recipeCount, boolean tool, boolean fixedRecipe, boolean fixedIngredient, boolean fixedAny,
+            String ingredientKey, int acceptedCount, boolean repeat, int part, int parts, List<Node> children,
+            int omittedChildren) {
             this.item = item;
             this.fluid = fluid;
             this.amount = Math.max(0L, amount);

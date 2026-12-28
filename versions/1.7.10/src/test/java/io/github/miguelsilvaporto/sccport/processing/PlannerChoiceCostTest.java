@@ -216,8 +216,14 @@ class PlannerChoiceCostTest {
             source(Arrays.asList(steelCraft, ironCraft, partRecipe)),
             env);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
-        assertEquals(Long.valueOf(10L), plan.getItemsTaken().get(key(steel)));
-        assertEquals(Long.valueOf(1L), plan.getItemsTaken().get(key(iron)));
+        assertEquals(
+            Long.valueOf(10L),
+            plan.getItemsTaken()
+                .get(key(steel)));
+        assertEquals(
+            Long.valueOf(1L),
+            plan.getItemsTaken()
+                .get(key(iron)));
         long steelToolSteps = 0L;
         long ironToolSteps = 0L;
         for (CraftStep step : plan.getSteps()) {
@@ -230,7 +236,10 @@ class PlannerChoiceCostTest {
         }
         assertEquals(0L, steelToolSteps, "steel belongs to the order");
         assertEquals(1L, ironToolSteps, "make the tool of the material the order does not need");
-        assertEquals(Long.valueOf(10L), plan.getItemsLeft().get(key(part)));
+        assertEquals(
+            Long.valueOf(10L),
+            plan.getItemsLeft()
+                .get(key(part)));
     }
 
     @Test
@@ -253,16 +262,15 @@ class PlannerChoiceCostTest {
         assertFalse(plan.isPossible());
         assertEquals(
             Long.valueOf(1L),
-            plan.getMissingItems().get(key(steel)),
+            plan.getMissingItems()
+                .get(key(steel)),
             "missing steel includes the hammer: " + plan.getMissingItems());
-        assertEquals(Long.valueOf(10L), plan.getItemsTaken().get(key(steel)));
-        OrderMaxPlanner.Result max = OrderMaxPlanner.evaluate(
-            stack(part, 1),
-            stock,
-            source,
-            FluidStore.empty(),
-            FluidOption.AUTO,
-            env);
+        assertEquals(
+            Long.valueOf(10L),
+            plan.getItemsTaken()
+                .get(key(steel)));
+        OrderMaxPlanner.Result max = OrderMaxPlanner
+            .evaluate(stack(part, 1), stock, source, FluidStore.empty(), FluidOption.AUTO, env);
         assertEquals(9, max.getMaxAmount(), "the hammer costs one of the ten steel");
     }
 
@@ -301,8 +309,13 @@ class PlannerChoiceCostTest {
             env);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
         assertEquals(machinePart, singleTargetStep(plan, key(part)).getRecipe());
-        assertFalse(plan.getItemsTaken().containsKey(key(iron)));
-        assertEquals(Long.valueOf(8L), plan.getItemsTaken().get(key(steel)));
+        assertFalse(
+            plan.getItemsTaken()
+                .containsKey(key(iron)));
+        assertEquals(
+            Long.valueOf(8L),
+            plan.getItemsTaken()
+                .get(key(steel)));
     }
 
     @Test
@@ -323,18 +336,24 @@ class PlannerChoiceCostTest {
         PlanEnvironment env = PlanEnvironment.builder()
             .noMachines()
             .build();
-        CraftPlan plan = plan(
-            stack(part, 1),
-            10L,
-            stock,
-            source(Arrays.asList(hammerCraft, partRecipe)),
-            env);
+        CraftPlan plan = plan(stack(part, 1), 10L, stock, source(Arrays.asList(hammerCraft, partRecipe)), env);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems());
-        assertEquals(Long.valueOf(1L), plan.getItemsTaken().get(key(iron)), "one new hammer");
-        assertEquals(Long.valueOf(10L), plan.getItemsLeft().get(key(part)));
+        assertEquals(
+            Long.valueOf(1L),
+            plan.getItemsTaken()
+                .get(key(iron)),
+            "one new hammer");
+        assertEquals(
+            Long.valueOf(10L),
+            plan.getItemsLeft()
+                .get(key(part)));
         assertNotNull(plan.getTools());
-        assertEquals(1, plan.getTools().size());
-        io.github.miguelsilvaporto.sccport.craft.ToolSummary summary = plan.getTools().get(0);
+        assertEquals(
+            1,
+            plan.getTools()
+                .size());
+        io.github.miguelsilvaporto.sccport.craft.ToolSummary summary = plan.getTools()
+            .get(0);
         assertEquals(1L, summary.getToolsTaken(), "the worn stock hammer is used first");
         assertEquals(1L, summary.getToolsCrafted(), "only one new hammer for the rest");
         assertEquals(1L, summary.getToolsBroken(), "the worn hammer broke");

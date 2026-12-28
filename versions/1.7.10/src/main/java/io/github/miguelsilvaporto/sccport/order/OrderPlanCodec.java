@@ -337,16 +337,7 @@ public final class OrderPlanCodec {
             long broken = readNonNegative(in);
             long returned = readNonNegative(in);
             List<OrderPlanData.ItemAmount> cost = readItemAmounts(in, resolver);
-            list.add(
-                new OrderPlanData.Tool(
-                    template,
-                    material,
-                    uses,
-                    taken,
-                    crafted,
-                    broken,
-                    returned,
-                    cost));
+            list.add(new OrderPlanData.Tool(template, material, uses, taken, crafted, broken, returned, cost));
         }
         return list;
     }

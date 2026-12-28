@@ -1,7 +1,6 @@
 package io.github.miguelsilvaporto.sccport.real;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -25,7 +24,6 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
-import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -34,9 +32,8 @@ class RealRubberFluidTest {
 
     @BeforeAll
     static void requireRealRecipes() {
-        org.junit.jupiter.api.Assumptions.assumeTrue(
-            RealRecipes.configuredFolder() != null,
-            "scc.real.recipes not set");
+        org.junit.jupiter.api.Assumptions
+            .assumeTrue(RealRecipes.configuredFolder() != null, "scc.real.recipes not set");
     }
 
     private static final int RUBBER_BAR = 19044;
@@ -124,10 +121,13 @@ class RealRubberFluidTest {
         assertTrue(handPlan.isPossible(), describe(handPlan));
         assertTrue(alloyPlan.isPossible(), describe(alloyPlan));
         assertTrue(fluidPlan.isPossible(), describe(fluidPlan));
-        assertEquals(2, fluidPlan.getSteps()
-            .size());
-        assertTrue(fluidPlan.getFluidUsed()
-            .isEmpty());
+        assertEquals(
+            2,
+            fluidPlan.getSteps()
+                .size());
+        assertTrue(
+            fluidPlan.getFluidUsed()
+                .isEmpty());
 
         long handRaw = amount(handPlan, raw);
         long alloyRaw = amount(alloyPlan, raw);
@@ -139,16 +139,37 @@ class RealRubberFluidTest {
         double alloyTime = ticks(alloyPlan, alloyEnv);
         double fluidTime = ticks(fluidPlan, fluidEnv);
         System.out.println(
-            "RUBBER hand raw=" + handRaw + " sulfur=" + amount(handPlan, sulfur) + " time=" + handTime
-                + " material=" + handPlan.getMaterialCost() + " steps=" + handPlan.getSteps()
+            "RUBBER hand raw=" + handRaw
+                + " sulfur="
+                + amount(handPlan, sulfur)
+                + " time="
+                + handTime
+                + " material="
+                + handPlan.getMaterialCost()
+                + " steps="
+                + handPlan.getSteps()
                     .size());
         System.out.println(
-            "RUBBER alloy raw=" + alloyRaw + " sulfur=" + amount(alloyPlan, sulfur) + " time=" + alloyTime
-                + " material=" + alloyPlan.getMaterialCost() + " steps=" + alloyPlan.getSteps()
+            "RUBBER alloy raw=" + alloyRaw
+                + " sulfur="
+                + amount(alloyPlan, sulfur)
+                + " time="
+                + alloyTime
+                + " material="
+                + alloyPlan.getMaterialCost()
+                + " steps="
+                + alloyPlan.getSteps()
                     .size());
         System.out.println(
-            "RUBBER fluid raw=" + fluidRaw + " sulfur=" + amount(fluidPlan, sulfur) + " time=" + fluidTime
-                + " material=" + fluidPlan.getMaterialCost() + " steps=" + fluidPlan.getSteps()
+            "RUBBER fluid raw=" + fluidRaw
+                + " sulfur="
+                + amount(fluidPlan, sulfur)
+                + " time="
+                + fluidTime
+                + " material="
+                + fluidPlan.getMaterialCost()
+                + " steps="
+                + fluidPlan.getSteps()
                     .size());
         assertTrue(fluidTime > handTime, "two machine steps take longer than the hand recipe");
         assertTrue(fluidRaw < alloyRaw, "chemical route costs less raw rubber dust");
@@ -194,8 +215,14 @@ class RealRubberFluidTest {
     }
 
     private static String describe(CraftPlan plan) {
-        return "possible=" + plan.isPossible() + " problem=" + plan.getProblem() + " missing="
-            + plan.getMissingItems() + " missingFluids=" + plan.getMissingFluids() + " steps="
+        return "possible=" + plan.isPossible()
+            + " problem="
+            + plan.getProblem()
+            + " missing="
+            + plan.getMissingItems()
+            + " missingFluids="
+            + plan.getMissingFluids()
+            + " steps="
             + plan.getSteps()
                 .size();
     }

@@ -390,8 +390,7 @@ public final class TaughtRecipe {
         if (!usable()) {
             return -1L;
         }
-        long gain = output == null ? mainFluidAmount()
-            : selfConsuming() ? netGainPerRun() : outputCount;
+        long gain = output == null ? mainFluidAmount() : selfConsuming() ? netGainPerRun() : outputCount;
         if (gain <= 0L) {
             return -1L;
         }

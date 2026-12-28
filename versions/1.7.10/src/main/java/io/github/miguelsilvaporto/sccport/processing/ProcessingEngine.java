@@ -2532,7 +2532,9 @@ public final class ProcessingEngine {
                 long filled = fluidStore.fill(key, remaining, false);
                 long moved = Math.max(0L, Math.min(remaining, filled));
                 remaining -= moved;
-                if (moved > 0L && recipe != null && recipe.fluidOnly() && key.equals(recipe.mainFluid())
+                if (moved > 0L && recipe != null
+                    && recipe.fluidOnly()
+                    && key.equals(recipe.mainFluid())
                     && pendingMainFluidUnits > 0L) {
                     long credited = Math.min(moved, pendingMainFluidUnits);
                     pendingMainFluidUnits -= credited;

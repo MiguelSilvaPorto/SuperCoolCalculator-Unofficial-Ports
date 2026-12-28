@@ -115,8 +115,7 @@ public final class CraftPlan {
     CraftPlan(ItemKey targetKey, FluidKey targetFluid, long targetAmount, boolean possible, PlanProblem problem,
         String problemMessage, List<CraftStep> steps, Map<ItemKey, Long> itemsTaken, Map<ItemKey, Long> itemsLeft,
         Map<FluidKey, Long> fluidUsed, Map<FluidKey, Long> fluidsLeft, Map<ItemKey, Long> missingItems,
-        Map<FluidKey, Long> missingFluids, List<ToolSummary> tools, List<ToolDetail> toolDetails,
-        double materialCost) {
+        Map<FluidKey, Long> missingFluids, List<ToolSummary> tools, List<ToolDetail> toolDetails, double materialCost) {
         this.targetKey = targetKey;
         this.targetFluid = targetFluid;
         this.targetAmount = targetAmount;
@@ -145,8 +144,8 @@ public final class CraftPlan {
         this.missingItems = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(missingItems));
         this.missingFluids = Collections.unmodifiableMap(new LinkedHashMap<FluidKey, Long>(missingFluids));
         this.tools = Collections.unmodifiableList(new ArrayList<ToolSummary>(tools));
-        this.toolDetails = Collections
-            .unmodifiableList(new ArrayList<ToolDetail>(toolDetails == null ? Collections.<ToolDetail>emptyList() : toolDetails));
+        this.toolDetails = Collections.unmodifiableList(
+            new ArrayList<ToolDetail>(toolDetails == null ? Collections.<ToolDetail>emptyList() : toolDetails));
     }
 
     /**

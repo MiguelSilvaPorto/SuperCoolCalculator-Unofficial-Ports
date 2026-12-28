@@ -175,8 +175,9 @@ public final class MachineRecipeViews {
             .startsWith("gregtech:");
         List<CraftRecipe.ItemOutput> extraOutputs = new ArrayList<CraftRecipe.ItemOutput>();
         for (MachineRecipe.ItemOutput output : model.itemOutputs()) {
-            if (targetOutput != null && output.guaranteed() && output.item()
-                .equals(targetOutput)) {
+            if (targetOutput != null && output.guaranteed()
+                && output.item()
+                    .equals(targetOutput)) {
                 continue;
             }
             extraOutputs.add(new CraftRecipe.ItemOutput(output.item(), output.count(), output.chance()));

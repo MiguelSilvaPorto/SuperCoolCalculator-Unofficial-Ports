@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlanner;
-import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
 import io.github.miguelsilvaporto.sccport.craft.CraftStep;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
@@ -38,9 +37,8 @@ class RealRecipesToolTest {
 
     @BeforeAll
     static void requireRealRecipes() {
-        org.junit.jupiter.api.Assumptions.assumeTrue(
-            RealRecipes.configuredFolder() != null,
-            "scc.real.recipes not set");
+        org.junit.jupiter.api.Assumptions
+            .assumeTrue(RealRecipes.configuredFolder() != null, "scc.real.recipes not set");
     }
 
     private static final int ELECTRONIC_CIRCUIT = 4466;
@@ -52,7 +50,10 @@ class RealRecipesToolTest {
         RealRecipes real = RealRecipes.loadConfigured();
         RealRecipes.Network g1 = real.network("G1");
         ItemKey target = real.key(ELECTRONIC_CIRCUIT);
-        assertEquals("Electronic Circuit", target.toStack(1).getDisplayName());
+        assertEquals(
+            "Electronic Circuit",
+            target.toStack(1)
+                .getDisplayName());
         Map<ItemKey, Long> stock = workingStock(real, g1, target, 10);
 
         CraftPlan baseline = plan(real, g1, target, 10, stock, FluidStore.empty());
@@ -75,7 +76,9 @@ class RealRecipesToolTest {
         ItemKey steel = null;
         for (ItemKey key : noTools.getItemsTaken()
             .keySet()) {
-            if ("Steel Ingot".equals(key.toStack(1).getDisplayName())) {
+            if ("Steel Ingot".equals(
+                key.toStack(1)
+                    .getDisplayName())) {
                 steel = key;
                 break;
             }
@@ -109,13 +112,17 @@ class RealRecipesToolTest {
         }
         CraftPlan savedSteel = plan(real, g1, target, 10, tight, FluidStore.empty());
         assertTrue(savedSteel.isPossible(), describe(savedSteel));
-        assertEquals(Long.valueOf(orderSteel), savedSteel.getItemsTaken().get(steel));
+        assertEquals(
+            Long.valueOf(orderSteel),
+            savedSteel.getItemsTaken()
+                .get(steel));
         ToolDetail madeFile = toolDetailByDisplay(savedSteel, "File");
         assertNotNull(madeFile, describe(savedSteel));
         assertTrue(madeFile.getToolsCrafted() > 0L);
         assertEquals(0L, madeFile.getToolsTaken());
         assertNotNull(madeFile.getMaterial());
-        assertFalse("Steel".equals(madeFile.getMaterial()),
+        assertFalse(
+            "Steel".equals(madeFile.getMaterial()),
             "the File must use another stored material, worked=" + madeFile.getMaterial());
 
         // (b) Only steel as tool material: the missing File counts in missing steel and Max.
@@ -143,8 +150,9 @@ class RealRecipesToolTest {
             .get(steel);
         assertNotNull(missingSteel, describe(missing));
         assertTrue(missingSteel.longValue() > 0L);
-        assertFalse(missing.getMissingItems()
-            .containsKey(real.key(GLASS_TUBE)));
+        assertFalse(
+            missing.getMissingItems()
+                .containsKey(real.key(GLASS_TUBE)));
         OrderMaxPlanner.Result max = OrderMaxPlanner.evaluate(
             target.toStack(1),
             onlySteel,
@@ -212,32 +220,24 @@ class RealRecipesToolTest {
         }
         assertNotNull(previewFile);
         assertNotNull(previewFile.getMaterial());
-        assertFalse(previewFile.getMaterial().isEmpty());
-        assertFalse(previewFile.getCost()
-            .isEmpty(), "made tool preview carries its cost");
+        assertFalse(
+            previewFile.getMaterial()
+                .isEmpty());
+        assertFalse(
+            previewFile.getCost()
+                .isEmpty(),
+            "made tool preview carries its cost");
         assertTrue(previewFile.getToolsCrafted() > 0L);
-        OrderTreeData tree = OrderTreeBuilder.build(
-            1,
-            target.toStack(1),
-            10,
-            savedSteel,
-            tight,
-            real.source(g1),
-            RecipeChoices.NONE);
+        OrderTreeData tree = OrderTreeBuilder
+            .build(1, target.toStack(1), 10, savedSteel, tight, real.source(g1), RecipeChoices.NONE);
         OrderTreeData.Node madeNode = findToolNode(tree.getRoot(), previewFile.getTemplate());
         assertNotNull(madeNode, "tree has the made File");
         assertTrue(madeNode.isTool());
         assertEquals(OrderTreeData.NodeKind.CRAFT, madeNode.getKind());
         assertNotNull(madeNode.getRecipeId());
 
-        OrderTreeData usedTree = OrderTreeBuilder.build(
-            1,
-            target.toStack(1),
-            10,
-            noTools,
-            withTools,
-            real.source(g1),
-            RecipeChoices.NONE);
+        OrderTreeData usedTree = OrderTreeBuilder
+            .build(1, target.toStack(1), 10, noTools, withTools, real.source(g1), RecipeChoices.NONE);
         OrderTreeData.Node usedNode = findToolNode(usedTree.getRoot(), fileTool.getTool());
         assertNotNull(usedNode, "tree has the stock File");
         assertTrue(usedNode.isTool());
@@ -261,11 +261,13 @@ class RealRecipesToolTest {
         CraftPlan machineWire = OrderPlanningPlan.plan(real, g2, copperWire, 8, handStock);
         assertTrue(handWire.isPossible(), describe(handWire));
         assertTrue(machineWire.isPossible(), describe(machineWire));
-        assertTrue(machineMaterial(machineWire, 4619) < machineMaterial(handWire, 4619)
-            || machineMaterial(machineWire, 4619) <= machineMaterial(handWire, 4619)
-                && machineWire.getMaterialCost() <= handWire.getMaterialCost());
-        assertTrue(stepTimesForOutput(machineWire, copperWire) < stepTimesForOutput(handWire, copperWire)
-            || recipeOutputCount(machineWire, copperWire) >= 2,
+        assertTrue(
+            machineMaterial(machineWire, 4619) < machineMaterial(handWire, 4619)
+                || machineMaterial(machineWire, 4619) <= machineMaterial(handWire, 4619)
+                    && machineWire.getMaterialCost() <= handWire.getMaterialCost());
+        assertTrue(
+            stepTimesForOutput(machineWire, copperWire) < stepTimesForOutput(handWire, copperWire)
+                || recipeOutputCount(machineWire, copperWire) >= 2,
             "machine wire recipe keeps its better yield");
 
         // Steel Rod: lathe takes one ingot; hand rod needs more material and a tool.
@@ -293,7 +295,8 @@ class RealRecipesToolTest {
         assertTrue(machineBolt.isPossible(), describe(machineBolt));
         assertTrue(
             machineBolt.getSteps()
-                .size() <= handBolt.getSteps()
+                .size()
+                <= handBolt.getSteps()
                     .size(),
             "machine bolt plan is not longer");
 
@@ -325,7 +328,13 @@ class RealRecipesToolTest {
                 .entrySet()) {
                 Long current = stock.get(missing.getKey());
                 long value = current == null ? 0L : current.longValue();
-                stock.put(missing.getKey(), Long.valueOf(value + Math.max(1L, missing.getValue().longValue())));
+                stock.put(
+                    missing.getKey(),
+                    Long.valueOf(
+                        value + Math.max(
+                            1L,
+                            missing.getValue()
+                                .longValue())));
             }
         }
         throw new AssertionError("stock still lacks items for G1 order");
@@ -355,9 +364,11 @@ class RealRecipesToolTest {
     }
 
     private static boolean sameTool(ItemKey first, ItemKey second) {
-        return first != null && second != null && first.toStack(1)
-            .getItem() == second.toStack(1)
+        return first != null && second != null
+            && first.toStack(1)
                 .getItem()
+                == second.toStack(1)
+                    .getItem()
             && first.getDamage() == second.getDamage();
     }
 
@@ -440,8 +451,9 @@ class RealRecipesToolTest {
 
     private static ItemKey keyByDisplay(Map<ItemKey, Long> stock, String name) {
         for (ItemKey key : stock.keySet()) {
-            if (name.equals(key.toStack(1)
-                .getDisplayName())) {
+            if (name.equals(
+                key.toStack(1)
+                    .getDisplayName())) {
                 return key;
             }
         }
@@ -462,8 +474,9 @@ class RealRecipesToolTest {
     private static long stepTimesForOutput(CraftPlan plan, ItemKey key) {
         long total = 0L;
         for (CraftStep step : plan.getSteps()) {
-            if (key.equals(step.getRecipe()
-                .getOutputKey())) {
+            if (key.equals(
+                step.getRecipe()
+                    .getOutputKey())) {
                 total += step.getTimes();
             }
         }
@@ -473,25 +486,41 @@ class RealRecipesToolTest {
     private static int recipeOutputCount(CraftPlan plan, ItemKey key) {
         int count = 0;
         for (CraftStep step : plan.getSteps()) {
-            if (key.equals(step.getRecipe()
-                .getOutputKey())) {
-                count = Math.max(count, step.getRecipe()
-                    .getOutputCount());
+            if (key.equals(
+                step.getRecipe()
+                    .getOutputKey())) {
+                count = Math.max(
+                    count,
+                    step.getRecipe()
+                        .getOutputCount());
             }
         }
         return count;
     }
 
     private static String describe(CraftPlan plan) {
-        return "possible=" + plan.isPossible() + " problem=" + plan.getProblem() + " steps=" + plan.getSteps().size()
-            + " missing=" + display(plan.getMissingItems()) + " missingFluids=" + plan.getMissingFluids()
-            + " taken=" + display(plan.getItemsTaken());
+        return "possible=" + plan.isPossible()
+            + " problem="
+            + plan.getProblem()
+            + " steps="
+            + plan.getSteps()
+                .size()
+            + " missing="
+            + display(plan.getMissingItems())
+            + " missingFluids="
+            + plan.getMissingFluids()
+            + " taken="
+            + display(plan.getItemsTaken());
     }
 
     private static Map<String, Long> display(Map<ItemKey, Long> map) {
         Map<String, Long> result = new LinkedHashMap<String, Long>();
         for (Map.Entry<ItemKey, Long> entry : map.entrySet()) {
-            result.put(entry.getKey().toStack(1).getDisplayName(), entry.getValue());
+            result.put(
+                entry.getKey()
+                    .toStack(1)
+                    .getDisplayName(),
+                entry.getValue());
         }
         return result;
     }

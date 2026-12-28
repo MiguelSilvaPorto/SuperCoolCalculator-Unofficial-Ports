@@ -79,8 +79,8 @@ public final class MachineRecipeIndex implements RecipeSource {
                     list.add(converted);
                 } else if (converted.getFluidOutputs()
                     .isEmpty()) {
-                    continue;
-                }
+                        continue;
+                    }
                 for (FluidKey fluid : converted.getFluidOutputs()
                     .keySet()) {
                     List<CraftRecipe> fluidList = fluids.get(fluid);
@@ -99,7 +99,14 @@ public final class MachineRecipeIndex implements RecipeSource {
         for (Map.Entry<FluidKey, List<CraftRecipe>> entry : fluids.entrySet()) {
             entry.setValue(Collections.unmodifiableList(entry.getValue()));
         }
-        return new MachineRecipeIndex(Collections.unmodifiableMap(map), Collections.unmodifiableMap(fluids), count, null, null, null, 0);
+        return new MachineRecipeIndex(
+            Collections.unmodifiableMap(map),
+            Collections.unmodifiableMap(fluids),
+            count,
+            null,
+            null,
+            null,
+            0);
     }
 
     /**

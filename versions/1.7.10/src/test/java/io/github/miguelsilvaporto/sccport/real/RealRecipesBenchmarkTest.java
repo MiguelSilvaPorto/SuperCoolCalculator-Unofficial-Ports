@@ -14,7 +14,6 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
-
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -90,8 +89,7 @@ class RealRecipesBenchmarkTest {
                 possible++;
                 double cost = plan.getMaterialCost();
                 double bound = solver.leastCost(target.key);
-                problem = PlanChecker
-                    .check(plan, 1L, stock, FluidStore.empty(), RealRecipes.environment(network));
+                problem = PlanChecker.check(plan, 1L, stock, FluidStore.empty(), RealRecipes.environment(network));
                 if (problem == null && cost < bound * (1.0D - 1e-6D)) {
                     problem = "cheaper than any way can be: " + cost + " < " + bound;
                 }
@@ -119,15 +117,28 @@ class RealRecipesBenchmarkTest {
         double median = sorted[sorted.length / 2] / 1e6D;
         double worst = sorted[sorted.length - 1] / 1e6D;
         String summary = "REAL BENCH seed=" + seed
-            + " targets=" + targets.size()
-            + " possible=" + possible
-            + " impossible=" + (targets.size() - possible - limits)
-            + " wrong=" + wrong
-            + " limits=" + limits
-            + " provenLeastMaterial=" + least
-            + " cheaperThanReference=" + cheaper
-            + " referenceGaveUp=" + undecided
-            + String.format(Locale.ROOT, " medianMs=%.2f p95Ms=%.2f worstMs=%.2f", median, sorted[sorted.length * 95 / 100] / 1e6D, worst);
+            + " targets="
+            + targets.size()
+            + " possible="
+            + possible
+            + " impossible="
+            + (targets.size() - possible - limits)
+            + " wrong="
+            + wrong
+            + " limits="
+            + limits
+            + " provenLeastMaterial="
+            + least
+            + " cheaperThanReference="
+            + cheaper
+            + " referenceGaveUp="
+            + undecided
+            + String.format(
+                Locale.ROOT,
+                " medianMs=%.2f p95Ms=%.2f worstMs=%.2f",
+                median,
+                sorted[sorted.length * 95 / 100] / 1e6D,
+                worst);
         System.out.println(summary);
         for (String sample : samples) {
             System.out.println("  MISMATCH " + sample);

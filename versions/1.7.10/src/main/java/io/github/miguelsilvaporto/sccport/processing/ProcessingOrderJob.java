@@ -286,8 +286,7 @@ public final class ProcessingOrderJob {
             long outputFluidAmount = tag.getLong("outputFluidAmount");
             if (!fluidName.isEmpty()) {
                 net.minecraftforge.fluids.Fluid found = net.minecraftforge.fluids.FluidRegistry.getFluid(fluidName);
-                outputFluid = found == null ? null
-                    : io.github.miguelsilvaporto.sccport.craft.FluidKey.of(found, null);
+                outputFluid = found == null ? null : io.github.miguelsilvaporto.sccport.craft.FluidKey.of(found, null);
                 if (outputFluid == null) {
                     return null;
                 }
