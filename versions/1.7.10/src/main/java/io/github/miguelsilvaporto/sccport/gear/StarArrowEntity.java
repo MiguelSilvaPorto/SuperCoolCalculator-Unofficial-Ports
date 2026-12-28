@@ -16,6 +16,7 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.sparks.SparkClient;
@@ -23,6 +24,7 @@ import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
 import io.github.miguelsilvaporto.sccport.sparks.Sparks;
+import io.netty.buffer.ByteBuf;
 
 /**
  * Star Arrow adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -30,7 +32,7 @@ import io.github.miguelsilvaporto.sccport.sparks.Sparks;
  * 4 seek) in its data watcher, never lands for pickup, and chooses the texture
  * by tier.
  */
-public class StarArrowEntity extends EntityArrow {
+public class StarArrowEntity extends EntityArrow implements IEntityAdditionalSpawnData {
 
     public static final int BOLT = 1;
     public static final int GRAVITY = 2;
@@ -38,6 +40,9 @@ public class StarArrowEntity extends EntityArrow {
     private static final int DATA_TIER = 17;
     private static final int DATA_MODE = 18;
     private static final int DATA_EMBER = 19;
+    private static final int DATA_STRAIGHT = 20;
+    /** The velocity packet of the game cuts every axis off here. */
+    private static final double PACKET_LIMIT = 3.89D;
     private static final double SEEK_RANGE = 48.0D;
     private static final double SEEK_COS = Math.cos(Math.toRadians(75.0D));
     private static final int BOLT_LIFE = 30;
@@ -77,6 +82,7 @@ public class StarArrowEntity extends EntityArrow {
         this.dataWatcher.addObject(DATA_TIER, Byte.valueOf((byte) 0));
         this.dataWatcher.addObject(DATA_MODE, Byte.valueOf((byte) 0));
         this.dataWatcher.addObject(DATA_EMBER, Byte.valueOf((byte) 0));
+        this.dataWatcher.addObject(DATA_STRAIGHT, Byte.valueOf((byte) 0));
     }
 
     private void setTierAndMode(int tier, int mode) {
@@ -114,10 +120,11 @@ public class StarArrowEntity extends EntityArrow {
 
     public void setStraight(boolean straight) {
         this.starStraight = straight;
+        this.dataWatcher.updateObject(DATA_STRAIGHT, Byte.valueOf((byte) (straight ? 1 : 0)));
     }
 
     public boolean isStraight() {
-        return starStraight;
+        return starStraight || dataWatcher.getWatchableObjectByte(DATA_STRAIGHT) != 0;
     }
 
     public void setTargets(int targets) {
@@ -158,6 +165,7 @@ public class StarArrowEntity extends EntityArrow {
         super.onEntityUpdate();
         if (worldObj.isRemote) {
             trail();
+            flyOnClient();
             return;
         }
         if (++starLife > (has(BOLT) ? BOLT_LIFE : LIFE)) {
@@ -217,6 +225,53 @@ public class StarArrowEntity extends EntityArrow {
             vanish();
             return;
         }
+        advance();
+    }
+
+    /**
+     * The player's own game moves the arrow as well; waiting for the server's packets let it hang in front of the bow.
+     */
+    private void flyOnClient() {
+        Vec3 from = Vec3.createVectorHelper(posX, posY, posZ);
+        Vec3 to = Vec3.createVectorHelper(posX + motionX, posY + motionY, posZ + motionZ);
+        MovingObjectPosition hit = worldObj.func_147447_a(from, to, false, true, false);
+        if (hit != null) {
+            // The server takes it away; until then it rests where it struck.
+            setPosition(hit.hitVec.xCoord, hit.hitVec.yCoord, hit.hitVec.zCoord);
+            motionX = 0.0D;
+            motionY = 0.0D;
+            motionZ = 0.0D;
+            return;
+        }
+        if (motionX != 0.0D || motionY != 0.0D || motionZ != 0.0D) {
+            advance();
+        }
+    }
+
+    @Override
+    public void writeSpawnData(ByteBuf data) {
+        data.writeDouble(motionX);
+        data.writeDouble(motionY);
+        data.writeDouble(motionZ);
+    }
+
+    @Override
+    public void readSpawnData(ByteBuf data) {
+        motionX = data.readDouble();
+        motionY = data.readDouble();
+        motionZ = data.readDouble();
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void setVelocity(double x, double y, double z) {
+        if (Math.abs(x) < PACKET_LIMIT && Math.abs(y) < PACKET_LIMIT && Math.abs(z) < PACKET_LIMIT) {
+            super.setVelocity(x, y, z);
+        }
+    }
+
+    /** One tick of flight, the same on both sides. */
+    private void advance() {
         posX += motionX;
         posY += motionY;
         posZ += motionZ;
@@ -255,7 +310,7 @@ public class StarArrowEntity extends EntityArrow {
         motionX *= drag;
         motionY *= drag;
         motionZ *= drag;
-        if (!starStraight && !has(SEEK) && !has(BOLT)) {
+        if (!isStraight() && !has(SEEK) && !has(BOLT)) {
             motionY -= 0.05D;
         }
         setPosition(posX, posY, posZ);
@@ -408,8 +463,9 @@ public class StarArrowEntity extends EntityArrow {
         motionX = blended.xCoord * goalSpeed;
         motionY = blended.yCoord * goalSpeed;
         motionZ = blended.zCoord * goalSpeed;
-        starStraight = true;
+        setStraight(true);
         velocityChanged = true;
+        isAirBorne = true; // the tracker tells the players at once, not only every second
     }
 
     private EntityLivingBase acquire(EntityPlayer player, Vec3 position, Vec3 dir) {

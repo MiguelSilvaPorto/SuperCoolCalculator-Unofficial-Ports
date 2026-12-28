@@ -76,7 +76,7 @@ public final class Gear {
             .register(new QuietEffects());
         GearNetwork.init();
         if (SccPort.instance != null) {
-            EntityRegistry.registerModEntity(StarArrowEntity.class, "star_arrow", 0, SccPort.instance, 64, 1, true);
+            EntityRegistry.registerModEntity(StarArrowEntity.class, "star_arrow", 0, SccPort.instance, 64, 20, true);
             EntityRegistry
                 .registerModEntity(PlasmaSickleEntity.class, "plasma_sickle", 1, SccPort.instance, 64, 1, true);
         }
