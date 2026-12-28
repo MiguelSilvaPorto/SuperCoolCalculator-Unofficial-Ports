@@ -164,6 +164,9 @@ public final class MultiblockStructure {
             return Resolution.NOT_STRUCTURE;
         }
         if (isMultiBlock(touchedMeta)) {
+            if (sharesPartWithAnotherController(touchedMeta)) {
+                return Resolution.SHARED;
+            }
             MultiblockStructure structure = forController(touchedTile, touchedMeta);
             return structure == null ? Resolution.NOT_STRUCTURE : new Resolution(structure, null, null);
         }
@@ -189,6 +192,22 @@ public final class MultiblockStructure {
         Object controller = candidates.get(0);
         MultiblockStructure structure = forController(tileOf(controller), controller);
         return structure.containsPart(touchedMeta) ? new Resolution(structure, null, null) : Resolution.ORPHAN;
+    }
+
+    /** True when another live controller also lists one of this controller's parts. */
+    private static boolean sharesPartWithAnotherController(Object controllerMeta) {
+        for (List<Object> list : readLists(controllerMeta)) {
+            for (Object part : list) {
+                for (Object watcher : rawWatchers(part)) {
+                    if (watcher != controllerMeta && isMultiBlock(watcher)
+                        && LiveTiles.current(tileOf(watcher))
+                        && listsPart(watcher, part)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /** Only controllers in use that list the part right now count; old maps and old objects do not. */

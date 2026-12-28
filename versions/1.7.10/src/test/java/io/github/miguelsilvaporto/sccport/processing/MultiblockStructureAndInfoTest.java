@@ -185,6 +185,30 @@ class MultiblockStructureAndInfoTest {
     }
 
     @Test
+    void sharedBusIsRefusedWhenWrappingTheControllerToo() {
+        FakeBus sharedBus = new FakeBus(2);
+        FakeMultiTile first = new FakeMultiTile();
+        first.meta.mInputBusses.add(sharedBus);
+        first.meta.mOutputBusses.add(new FakeBus(2));
+        first.meta.mEnergyHatches.add(new Object());
+        sharedBus.watchers.add(first.meta);
+        FakeMultiTile second = new FakeMultiTile();
+        second.meta.mInputBusses.add(sharedBus);
+        second.meta.mOutputBusses.add(new FakeBus(2));
+        second.meta.mEnergyHatches.add(new Object());
+        sharedBus.watchers.add(second.meta);
+
+        TestMultiTarget target = TestMultiTarget.wrap(first, "first-shared");
+        assertNotNull(target);
+        String refusal = target.refusal(itemRecipe(item("shared_ctrl_out"), item("shared_ctrl_in")));
+        assertNotNull(refusal);
+        assertTrue(refusal.contains("shared_hatch"), refusal);
+        assertNotNull(
+            TestMultiTarget.wrapPart(new FakePartTile(sharedBus), "shared-bus", TYPE, first.map).refusal(
+                itemRecipe(item("shared_ctrl_out2"), item("shared_ctrl_in2"))));
+    }
+
+    @Test
     void syncSnapshotRepeatSettingProbeMessageAndProbeResolverWork() {
         MapWorld world = MapWorld.create();
         FakeBus input = new FakeBus(2);
