@@ -2124,7 +2124,8 @@ public final class CraftPlanner {
                 if (bestQuality != null && leastCost > bestQuality.materialCost + COST_MARGIN) {
                     continue;
                 }
-                if (bestQuality != null && betterWork > MAX_BETTER_NODES && !isDirect(recipe, state, times)) {
+                if (bestQuality != null && betterWork > MAX_BETTER_NODES && !isDirect(recipe, state, times)
+                    && leastCost >= bestQuality.materialCost * 0.9D) {
                     // Nuggets, blocks and dusts of what is there give endless ways that cost about the same.
                     continue;
                 }
@@ -5328,10 +5329,12 @@ public final class CraftPlanner {
     private static List<CraftStep> orderSteps(List<CraftStep> steps) {
         int size = steps.size();
         Map<ItemKey, List<Integer>> producers = new LinkedHashMap<ItemKey, List<Integer>>();
+        ToolKind[] producedTools = new ToolKind[size];
+        ItemStack[] producedStacks = new ItemStack[size];
         for (int i = 0; i < size; i++) {
-            ItemKey output = steps.get(i)
-                .getRecipe()
-                .getOutputKey();
+            CraftRecipe recipe = steps.get(i)
+                .getRecipe();
+            ItemKey output = recipe.getOutputKey();
             if (output != null) {
                 List<Integer> list = producers.get(output);
                 if (list == null) {
@@ -5339,6 +5342,9 @@ public final class CraftPlanner {
                     producers.put(output, list);
                 }
                 list.add(Integer.valueOf(i));
+                ItemStack stack = output.toStack(1);
+                producedStacks[i] = stack;
+                producedTools[i] = ToolLogic.describeKnown(stack);
             }
         }
         int[] waiting = new int[size];
@@ -5358,6 +5364,36 @@ public final class CraftPlanner {
                 for (Integer producer : list) {
                     int p = producer.intValue();
                     if (p != i && seen.add(producer)) {
+                        dependents.get(p)
+                            .add(Integer.valueOf(i));
+                    }
+                }
+            }
+            CraftStep step = steps.get(i);
+            if (!step.getToolUses()
+                .isEmpty() || !step.getRecipe()
+                    .getTools()
+                    .isEmpty()) {
+                for (int p = 0; p < size; p++) {
+                    if (p == i || producedStacks[p] == null) {
+                        continue;
+                    }
+                    boolean needed = false;
+                    ToolKind produced = producedTools[p];
+                    if (produced != null && step.getToolUses()
+                        .containsKey(produced)) {
+                        needed = true;
+                    }
+                    if (!needed) {
+                        for (Ingredient tool : step.getRecipe()
+                            .getTools()) {
+                            if (tool.matches(producedStacks[p])) {
+                                needed = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (needed && seen.add(Integer.valueOf(p))) {
                         dependents.get(p)
                             .add(Integer.valueOf(i));
                     }
