@@ -4,6 +4,8 @@ import java.util.List;
 
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.gravity.PoweredGadget;
+
 /**
  * Wireless charging of Stellar Gear from a linked network, adapted from Super Cool Calculator
  * 1.7.3 (MIT, XxRonaldxX), RestockTicker.charge/ItemCharging. Each non-full gear item receives at
@@ -35,7 +37,7 @@ public final class GearWirelessCharging {
             if (checked >= ITEMS_PER_PASS) {
                 break;
             }
-            if (stack == null || stack.stackSize != 1 || !StellarGear.isGear(stack)) {
+            if (stack == null || stack.stackSize != 1 || !(StellarGear.isGear(stack) || PoweredGadget.is(stack))) {
                 continue;
             }
             int room = StellarGear.capacity(stack) - StellarGear.energy(stack);

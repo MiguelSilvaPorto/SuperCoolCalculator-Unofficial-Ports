@@ -1293,3 +1293,23 @@ Recipes adapted from x/data/scc/recipe/{stellar_pocket,portable_scanner,design_b
 stellar_pocket_upgrade_18,stellar_pocket_upgrade_27}.json into ToolsRecipes.java and NeiRecipePages.java;
 stellar_pocket tags have no 1.7.10 item-tag equivalent and are documented in docs/research/pocket-scanner.md.
 The energizing_socket recipe is a documented GTNH substitute because Powah is absent.
+
+Gravity Lift, Gravity Gauntlet, Gravity Grenade, Star Lasso, Star Bubble and Little Star:
+- de/scc/calculator/cosmos/GravityLift.java, GravityLiftBlock.java, GravityLiftBlockEntity.java, Cosmos.java,
+  client/cosmos/GravityLiftRenderer.java, client/cosmos/LiftClient.java, gear/Gauntlet.java,
+  gear/GravityGauntletItem.java, gear/GravityGrenadeEntity.java, gear/GravityGrenadeItem.java,
+  gear/StarLassoItem.java, gear/StarBubbleItem.java, gear/LittleStarEntity.java, gear/LittleStarItem.java,
+  gear/StarGadgets.java, gear/GadgetEvents.java, network/SccProtection.java, client/gear/GadgetClient.java,
+  client/gear/LittleStarRenderer.java, client/gear/LittleStarLight.java, client/gear/StarVoxels.java,
+  client/gear/VoxelMesh.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gravity/
+- x/data/scc/recipe/gravity_lift.json, gravity_gauntlet.json, gravity_grenade.json, star_lasso.json,
+  star_bubble.json, little_star.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gravity/GravityRecipes.java
+- x/assets/scc/textures/block/gravity_lift_top.png (and .mcmeta), gravity_lift_side.png, gravity_lift_bottom.png,
+  textures/item/gravity_gauntlet.png, gravity_grenade.png, star_lasso.png, star_bubble.png, star_bubble_passive.png,
+  star_bubble_small.png, star_bubble_hostile.png, little_star.png, textures/entity/voxel.png
+  -> versions/1.7.10/src/main/resources/assets/scc_gravity/textures/
+- x/assets/scc/sounds/gravity_lift.ogg -> versions/1.7.10/src/main/resources/assets/scc_unofficial/sounds/gravity_lift.ogg
+- Their texts from x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/resources/assets/scc_gravity/lang/

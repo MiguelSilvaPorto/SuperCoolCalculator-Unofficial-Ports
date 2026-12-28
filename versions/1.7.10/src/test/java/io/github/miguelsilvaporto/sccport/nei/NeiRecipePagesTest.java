@@ -556,7 +556,7 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(221, order.length);
+        assertEquals(227, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
         assertEquals(3, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {
@@ -599,6 +599,10 @@ class NeiRecipePagesTest {
             if (id.endsWith("_dyeing")) {
                 covered.add(id.substring(0, id.length() - "_dyeing".length()));
             }
+        }
+        for (ForgeCrafting.Definition definition : io.github.miguelsilvaporto.sccport.gravity.GravityRecipes
+            .definitions(io.github.miguelsilvaporto.sccport.gravity.GravityRecipes.GameItems.dummy())) {
+            covered.add(definition.id());
         }
         for (PartsRecipes.Definition definition : PartsRecipes.definitions()) {
             covered.add(definition.id());
