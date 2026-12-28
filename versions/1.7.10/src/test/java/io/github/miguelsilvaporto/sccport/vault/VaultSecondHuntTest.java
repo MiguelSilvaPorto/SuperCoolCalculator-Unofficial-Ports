@@ -595,7 +595,6 @@ class VaultSecondHuntTest {
 
     // ---- hole 3: old format nearest version ----------------------------------------------------------------
 
-    @Disabled("HOLE hunt-vaults-2 3: load() tries newer new-format files before an exact old-format file")
     @Test
     void oldFormatExactVersionBeatsANewerNewFormatFile() throws Exception {
         File dir = temp.resolve("hole3-exact")
@@ -616,7 +615,6 @@ class VaultSecondHuntTest {
         assertEquals(0L, parsed.countOf(key(999)));
     }
 
-    @Disabled("HOLE hunt-vaults-2 3: load() tries newer new-format files before nearest older old-format files")
     @Test
     void oldFormatNearestOlderBeatsANewerNewFormatFile() throws Exception {
         File dir = temp.resolve("hole3-older")
@@ -678,7 +676,6 @@ class VaultSecondHuntTest {
         }
     }
 
-    @Disabled("HOLE hunt-vaults-2 5: loading an old-format file leaves an empty keep mark, so it is never cleaned")
     @Test
     void migratedOldFormatFileIsStillCleanedAfterTheChunkMovedToTheNewFormat() throws Exception {
         VaultSavedGame game = new VaultSavedGame(

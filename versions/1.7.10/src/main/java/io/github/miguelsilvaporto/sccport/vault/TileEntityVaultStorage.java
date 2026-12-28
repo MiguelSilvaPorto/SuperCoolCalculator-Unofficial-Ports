@@ -398,7 +398,11 @@ public abstract class TileEntityVaultStorage extends TileEntity {
             return;
         }
         // Until the chunk of this vault is saved with an id of its own, the disk still refers to the other one.
-        VaultContentFiles.keep(directory, id, loaded.version);
+        // A file of the first format has no owner and only the saved chunk can protect it; it must not get a mark
+        // that would keep it in the live folder after the chunk has moved to the new format.
+        if (item || loaded.owner != null) {
+            VaultContentFiles.keep(directory, id, loaded.version);
+        }
         worldObj.markTileEntityChunkModified(xCoord, yCoord, zCoord, this);
     }
 
