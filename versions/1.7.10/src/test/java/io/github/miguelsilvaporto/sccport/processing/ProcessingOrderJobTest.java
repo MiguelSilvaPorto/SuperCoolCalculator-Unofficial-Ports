@@ -260,11 +260,7 @@ class ProcessingOrderJobTest {
     void itemsOfAnOrderThatCannotStartAreKeptUntilThereIsRoom() {
         Item ingot = item("ingot");
         Item plate = item("plate");
-        CraftPlan plan = plan(
-            stack(plate, 1),
-            1,
-            Collections.singletonMap(key(ingot), 2L),
-            pressRecipe(ingot, plate));
+        CraftPlan plan = plan(stack(plate, 1), 1, Collections.singletonMap(key(ingot), 2L), pressRecipe(ingot, plate));
         ProcessingOrderJob job = ProcessingOrderJob.create(1L, 0, 0, 0, "player", plan);
         BrokenHost host = new BrokenHost();
         Item other = item("other");
@@ -291,11 +287,7 @@ class ProcessingOrderJobTest {
     void waitingOrdersAreLookedAtInTurnsAndNoneIsForgotten() {
         Item ingot = item("ingot");
         Item plate = item("plate");
-        CraftPlan plan = plan(
-            stack(plate, 1),
-            1,
-            Collections.singletonMap(key(ingot), 2L),
-            pressRecipe(ingot, plate));
+        CraftPlan plan = plan(stack(plate, 1), 1, Collections.singletonMap(key(ingot), 2L), pressRecipe(ingot, plate));
         FakeHost host = new FakeHost();
         host.storage.put(ingot, 100);
         List<ProcessingOrderJob> jobs = new ArrayList<ProcessingOrderJob>();

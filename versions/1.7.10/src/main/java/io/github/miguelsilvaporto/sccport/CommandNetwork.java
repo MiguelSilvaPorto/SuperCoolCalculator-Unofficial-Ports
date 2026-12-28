@@ -13,9 +13,9 @@ import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 
-import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.controller.ControllerCommandLogic;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
+import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeCatalog;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeStats;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;

@@ -102,8 +102,7 @@ class TerminalViewModelTest {
                         break;
                 }
             }
-            List<TerminalEntry> expected = TerminalSearch
-                .view(stock, query, mode, TerminalCategory.ALL, "", recency);
+            List<TerminalEntry> expected = TerminalSearch.view(stock, query, mode, TerminalCategory.ALL, "", recency);
             assertEquals(text(expected), text(model.getView()), "seed " + seed + " " + mode + " '" + query + "'");
             assertFalse(model.isBusy());
             assertSame(model.view(), model.getView(), "nothing is made anew without a change");
@@ -169,6 +168,22 @@ class TerminalViewModelTest {
         List<TerminalEntry> found = model.getView();
         assertTrue(found.size() > 5000 && found.size() < 9000, "found " + found.size());
         assertEquals(asked, namesAsked, "names are remembered");
+    }
+
+    @Test
+    void anotherOrderInTheMiddleOfASearchLosesNoLine() {
+        TerminalViewModel model = new TerminalViewModel();
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        for (int i = 0; i < 20000; i++) {
+            stock.put(key(i), Long.valueOf(1L + i * 31L % 977L));
+            model.set(key(i), 1L + i * 31L % 977L);
+        }
+        model.getView();
+        model.setQuery("agua");
+        model.step(Long.MAX_VALUE);
+        assertTrue(model.isBusy(), "the search is not finished after one step");
+        model.setSortMode(TerminalSearch.SortMode.NAME);
+        assertEquals(text(TerminalSearch.view(stock, "agua", TerminalSearch.SortMode.NAME)), text(model.getView()));
     }
 
     @Test

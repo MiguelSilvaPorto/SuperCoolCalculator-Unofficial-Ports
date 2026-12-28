@@ -274,6 +274,28 @@ class TerminalFeedTest {
     }
 
     @Test
+    void aWindowWhoseNetworkIsReplacedShowsTheNewOne() {
+        Map<ItemKey, Long> old = new LinkedHashMap<ItemKey, Long>();
+        Map<ItemKey, Long> now = new LinkedHashMap<ItemKey, Long>();
+        old.put(loot(1), Long.valueOf(1L));
+        old.put(loot(2), Long.valueOf(2L));
+        now.put(loot(2), Long.valueOf(3L));
+        StockLog first = new StockLog();
+        StockLog second = new StockLog();
+        first.look(old, 0L, 0L);
+        second.look(now, 0L, 0L);
+        // The new one has a longer history, so the old position would exist in it.
+        for (int i = 3; i < 9; i++) {
+            now.put(loot(i), Long.valueOf(i));
+            second.look(now, i, i);
+        }
+        Window window = new Window(names);
+        window.tick(first, true);
+        window.tick(second, true);
+        assertEquals(now, window.list.items());
+    }
+
+    @Test
     void moreChangesThanRememberedAreStillFound() {
         Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
         ItemKey key = ItemKey.of(new ItemStack(stone, 1, 0));

@@ -199,6 +199,8 @@ public final class TerminalViewModel {
         if (sorting != null) {
             if (sorting.work(SORTED_PER_STEP, deadline)) {
                 sorting = null;
+                // A search that had not finished has to look for its open lines in the new order.
+                searchCursor = 0;
                 viewOld = true;
             }
             return true;
@@ -294,8 +296,7 @@ public final class TerminalViewModel {
 
     private void look(TerminalEntry entry) {
         entry.searched = search;
-        entry.found = category.matches(entry.getKey())
-            && (filterMod.isEmpty() || filterMod.equals(entry.getModId()))
+        entry.found = category.matches(entry.getKey()) && (filterMod.isEmpty() || filterMod.equals(entry.getModId()))
             && query.matches(entry);
     }
 

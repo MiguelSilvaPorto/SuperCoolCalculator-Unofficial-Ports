@@ -24,9 +24,9 @@ import net.minecraft.world.storage.MapStorage;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
+import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
-import io.github.miguelsilvaporto.sccport.lang.Localized;
 
 /** Server manager of processing order jobs (waiting for machines, progress, save/load). */
 public final class ProcessingOrders {
@@ -170,14 +170,8 @@ public final class ProcessingOrders {
             }
             long spent = System.nanoTime() - start;
             NetworkView network = jobHost.view();
-            WorkLoad.spent(
-                WorkLoad.Kind.ORDERS,
-                network,
-                dimension,
-                job.anchorX(),
-                job.anchorY(),
-                job.anchorZ(),
-                spent);
+            WorkLoad
+                .spent(WorkLoad.Kind.ORDERS, network, dimension, job.anchorX(), job.anchorY(), job.anchorZ(), spent);
             turns.done(job, now, WorkLoad.pause(network, 1L), spent);
             if (job.isFinished()) {
                 data.store.remove(job);

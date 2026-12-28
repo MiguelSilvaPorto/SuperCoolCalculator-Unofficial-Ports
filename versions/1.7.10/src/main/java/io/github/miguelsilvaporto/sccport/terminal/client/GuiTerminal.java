@@ -40,7 +40,6 @@ import io.github.miguelsilvaporto.sccport.order.client.OrderClientState;
 import io.github.miguelsilvaporto.sccport.order.client.OrderDialog;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentClient;
 import io.github.miguelsilvaporto.sccport.order.client.OrderRecentRow;
-import io.github.miguelsilvaporto.sccport.order.client.OrderTerminalList;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalCategory;
@@ -340,8 +339,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             return;
         }
         try {
-            Map<ItemKey, Long> changes = TerminalItemCodec
-                .decodeDelta(TerminalItemCodec.unpack(message.getData()));
+            Map<ItemKey, Long> changes = TerminalItemCodec.decodeDelta(TerminalItemCodec.unpack(message.getData()));
             TerminalListState.ApplyResult result = listState
                 .applyDelta(message.getBaseVersion(), message.getVersion(), changes);
             if (result == TerminalListState.ApplyResult.GAP) {
@@ -931,19 +929,20 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             return;
         }
         categoryMenu.close();
-        filterWindow.open(guiLeft + filterAnchorX(), guiTop + 32, viewModel.all(), filterMod, new FilterWindow.ModChange() {
+        filterWindow
+            .open(guiLeft + filterAnchorX(), guiTop + 32, viewModel.all(), filterMod, new FilterWindow.ModChange() {
 
-            @Override
-            public void picked(String modId) {
-                filterMod = modId == null ? "" : modId;
-                preferences.setFilterMod(filterMod);
-                TerminalClientConfig.save();
-                filterWindow.setSelectedMod(filterMod);
-                scrollRow = 0;
-                rebuildView();
-                updateFilterButton();
-            }
-        });
+                @Override
+                public void picked(String modId) {
+                    filterMod = modId == null ? "" : modId;
+                    preferences.setFilterMod(filterMod);
+                    TerminalClientConfig.save();
+                    filterWindow.setSelectedMod(filterMod);
+                    scrollRow = 0;
+                    rebuildView();
+                    updateFilterButton();
+                }
+            });
     }
 
     @Override
