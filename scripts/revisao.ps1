@@ -15,7 +15,7 @@ foreach ($n in $Provas) {
     "$(if ($bom) { 'CERTO ' } else { 'ERRADO' }) $n : $certos certos, $([int]((Get-Date) - $t0).TotalSeconds) s, $fim"
     if (!$bom) { $o | Where-Object { $_ -match 'ERRADO|error:' } | Select-Object -First 8 | ForEach-Object { "    " + $_.Substring(0, [Math]::Min(300, $_.Length)) } }
     $f = "$s\revisao\$n"; [void][IO.Directory]::CreateDirectory($f);
-    $rq = "$v\run\client\robo.quadros"; if ((Test-Path $rq) -and (Get-Item $rq).LastWriteTime -gt $t0) { [void][IO.Directory]::CreateDirectory("$s\videos"); python "$s\video.py" $rq "$s\videos\$n.avi" 20; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$s\mp4-robo.ps1" "$s\videos" "$n.avi"; [IO.File]::Delete("$s\videos\$n.avi") }
+    $rq = "$v\run\client\robo.quadros"; if ((Test-Path $rq) -and (Get-Item $rq).LastWriteTime -gt $t0) { [void][IO.Directory]::CreateDirectory("$s\videos"); [IO.File]::Copy($rq, "$s\videos\$n.quadros", $true); python "$s\video.py" $rq "$s\videos\$n.avi" 20; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$s\mp4-robo.ps1" "$s\videos" "$n.avi"; [IO.File]::Delete("$s\videos\$n.avi") }
     if (Test-Path $d) { Get-ChildItem $d -Filter *.png | Where-Object { $_.LastWriteTime -gt $t0 } | ForEach-Object { [IO.File]::Copy($_.FullName, "$f\$($_.Name)", $true) } }
 }
 "REVISAO TERMINOU, com falha: $(if ($ruins) { $ruins -join ', ' } else { 'nenhuma' })"; exit $ruins.Count

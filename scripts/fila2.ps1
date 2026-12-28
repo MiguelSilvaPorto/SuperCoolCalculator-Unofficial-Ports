@@ -7,7 +7,7 @@ foreach($l in Get-Content "$s\fila2.txt"){
   do { Start-Sleep 45
     $v=@(Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'omp' -and $_.CommandLine -match 'task\d+\.md' } | ForEach-Object { [regex]::Match($_.CommandLine,'task\d+\.md').Value } | Sort-Object -Unique).Count
     $m=(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB } while($v -gt 2 -or $m -lt 4)
-  Set-Location $r; $b='main'; if(Test-Path "$r\.worktrees\recipe-bar"){ $b='agent/claude/recipe-bar' }
+  Set-Location $r; $b='main'; if(Test-Path "$r\.worktrees\next-version"){ $b='agent/claude/next-version' }
   python -B scripts\agents.py start omp $slug -m $titulo --base $b; if(!(Test-Path "$r\.worktrees\$slug")){ "FALHOU criar $slug"; continue }
   "iniciando $slug $(Get-Date -Format HH:mm)"; & "$s\run-omp.ps1" -Nome "$slug$n" -Worktree "$r\.worktrees\$slug" -Tarefa "$s\task$n.md" -Max 240m
   # the usage limit ends an agent in the middle: wait for the reset and go on in the same conversation
