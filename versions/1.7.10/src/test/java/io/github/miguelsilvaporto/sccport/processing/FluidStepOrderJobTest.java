@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.Fluid;
 
 import org.junit.jupiter.api.Test;
@@ -26,7 +25,6 @@ import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
-import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.FakeMachine;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestFluidStore;
@@ -64,7 +62,8 @@ class FluidStepOrderJobTest {
             32L,
             null,
             null);
-        TestSource source = new TestSource().add(fluidRecipe).add(itemRecipe);
+        TestSource source = new TestSource().add(fluidRecipe)
+            .add(itemRecipe);
         Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
         stock.put(ItemKey.of(stack(dust, 1)), Long.valueOf(1L));
         PlanEnvironment env = PlanEnvironment.builder()
@@ -84,7 +83,10 @@ class FluidStepOrderJobTest {
             env,
             null);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems() + " fluid=" + plan.getMissingFluids());
-        assertEquals(2, plan.getSteps().size());
+        assertEquals(
+            2,
+            plan.getSteps()
+                .size());
 
         TaughtRecipe chemTaught = MachineRecipes.fromCraftRecipe(fluidRecipe);
         TaughtRecipe solidTaught = MachineRecipes.fromCraftRecipe(itemRecipe);
@@ -175,7 +177,8 @@ class FluidStepOrderJobTest {
                 }
                 list.add(recipe);
             }
-            for (FluidKey fluid : recipe.getFluidOutputs().keySet()) {
+            for (FluidKey fluid : recipe.getFluidOutputs()
+                .keySet()) {
                 List<CraftRecipe> list = fluids.get(fluid);
                 if (list == null) {
                     list = new ArrayList<CraftRecipe>();

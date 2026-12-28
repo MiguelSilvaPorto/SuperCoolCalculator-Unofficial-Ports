@@ -62,7 +62,8 @@ class OrderFluidStepTest {
             32L,
             null,
             null);
-        Source source = new Source().add(fluidRecipe).add(productRecipe);
+        Source source = new Source().add(fluidRecipe)
+            .add(productRecipe);
         Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
         stock.put(ItemKey.of(dustStack), Long.valueOf(1L));
         PlanEnvironment env = PlanEnvironment.builder()
@@ -83,13 +84,7 @@ class OrderFluidStepTest {
             null);
         assertTrue(plan.isPossible(), "missing=" + plan.getMissingItems() + " " + plan.getMissingFluids());
 
-        OrderPlanData data = OrderPlanData.fromPlan(
-            plan,
-            stock,
-            stock,
-            ItemKey.of(productStack),
-            1,
-            7);
+        OrderPlanData data = OrderPlanData.fromPlan(plan, stock, stock, ItemKey.of(productStack), 1, 7);
         OrderPlanData.Step fluidStep = null;
         for (OrderPlanData.Step step : data.getSteps()) {
             if (step.isFluid()) {
@@ -108,22 +103,16 @@ class OrderFluidStepTest {
             }
         }
         assertTrue(decodedFluid, "fluid step survives the plan codec");
-        assertFalse(OrderPlanData.fluidName(fluidKey).isEmpty());
+        assertFalse(
+            OrderPlanData.fluidName(fluidKey)
+                .isEmpty());
 
-        OrderTreeData tree = OrderTreeBuilder.build(
-            7,
-            productStack,
-            1,
-            plan,
-            stock,
-            source,
-            RecipeChoices.NONE);
+        OrderTreeData tree = OrderTreeBuilder.build(7, productStack, 1, plan, stock, source, RecipeChoices.NONE);
         OrderTreeData.Node fluidNode = findFluid(tree.getRoot(), fluidKey);
         assertNotNull(fluidNode, "recipe tree shows the fluid branch");
         assertEquals(OrderTreeData.NodeKind.CRAFT, fluidNode.getKind());
         assertEquals(144L, fluidNode.getAmount());
-        OrderTreeData decodedTree = OrderTreeCodec
-            .decode(OrderTreeCodec.encode(tree, resolver), resolver);
+        OrderTreeData decodedTree = OrderTreeCodec.decode(OrderTreeCodec.encode(tree, resolver), resolver);
         assertNotNull(findFluid(decodedTree.getRoot(), fluidKey), "fluid tree node survives the tree codec");
     }
 
@@ -150,11 +139,13 @@ class OrderFluidStepTest {
 
         Source add(CraftRecipe recipe) {
             if (recipe.getOutputKey() != null) {
-                items.computeIfAbsent(recipe.getOutputKey(), key -> new ArrayList<CraftRecipe>()).add(recipe);
+                items.computeIfAbsent(recipe.getOutputKey(), key -> new ArrayList<CraftRecipe>())
+                    .add(recipe);
             }
             for (FluidKey fluid : recipe.getFluidOutputs()
                 .keySet()) {
-                fluids.computeIfAbsent(fluid, key -> new ArrayList<CraftRecipe>()).add(recipe);
+                fluids.computeIfAbsent(fluid, key -> new ArrayList<CraftRecipe>())
+                    .add(recipe);
             }
             return this;
         }

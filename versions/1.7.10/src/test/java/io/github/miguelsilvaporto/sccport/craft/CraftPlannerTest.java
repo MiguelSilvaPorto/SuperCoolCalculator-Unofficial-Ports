@@ -722,8 +722,7 @@ class CraftPlannerTest {
         Item raw = TestItems.item();
         Item unknown = TestItems.item();
         Item symbol = TestItems.item();
-        final RecipeSource recipes = new TestRecipeSource()
-            .add(recipe(stack(tube, 1), stack(unknown, 1)))
+        final RecipeSource recipes = new TestRecipeSource().add(recipe(stack(tube, 1), stack(unknown, 1)))
             .add(recipe(stack(tube, 1), stack(symbol, 1)))
             .add(recipe(stack(tube, 1), stack(raw, 1), stack(raw, 1)));
         RecipeSource source = new RecipeSource() {
@@ -764,8 +763,10 @@ class CraftPlannerTest {
             plan.getMissingItems()
                 .get(ItemKey.of(stack(raw, 1))),
             "raw material is better than unknown or symbol items: " + plan.getMissingItems());
-        assertEquals(1, plan.getMissingItems()
-            .size());
+        assertEquals(
+            1,
+            plan.getMissingItems()
+                .size());
     }
 
     @Test
@@ -783,10 +784,11 @@ class CraftPlannerTest {
             Long.valueOf(1L),
             plan.getMissingItems()
                 .get(ItemKey.of(stack(raw, 1))),
-            "the normal recipe must win over circuit -> programmed circuit -> circuit: "
-                + plan.getMissingItems());
-        assertEquals(1, plan.getMissingItems()
-            .size());
+            "the normal recipe must win over circuit -> programmed circuit -> circuit: " + plan.getMissingItems());
+        assertEquals(
+            1,
+            plan.getMissingItems()
+                .size());
         assertFalse(
             plan.getSteps()
                 .stream()

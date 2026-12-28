@@ -171,8 +171,11 @@ public final class MachineRecipes {
         if (!recipe.getChanceFluidOutputs()
             .isEmpty()) {
             if (primaryFluid != null) {
-                addFluidChunks(fluidOutputs, primaryFluid,
-                    recipe.getFluidOutputAmount(primaryFluid), RecipeFluid.FULL_CHANCE);
+                addFluidChunks(
+                    fluidOutputs,
+                    primaryFluid,
+                    recipe.getFluidOutputAmount(primaryFluid),
+                    RecipeFluid.FULL_CHANCE);
             }
             for (CraftRecipe.FluidOutput fluidOutput : recipe.getChanceFluidOutputs()) {
                 if (primaryFluid != null && primaryFluid.equals(fluidOutput.getFluid())) {

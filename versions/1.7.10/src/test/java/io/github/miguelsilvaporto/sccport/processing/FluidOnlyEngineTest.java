@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 import net.minecraft.item.Item;
@@ -96,9 +95,15 @@ class FluidOnlyEngineTest {
         }
 
         assertEquals(ProcessingEngine.Status.STORAGE_FULL, engine.status());
-        assertFalse(engine.message().isEmpty(), "the order says why it is waiting");
+        assertFalse(
+            engine.message()
+                .isEmpty(),
+            "the order says why it is waiting");
         assertEquals(50L, fluids.getAmount(RUBBER));
-        assertEquals(Long.valueOf(50L), engine.pendingFluidItems().get(RUBBER));
+        assertEquals(
+            Long.valueOf(50L),
+            engine.pendingFluidItems()
+                .get(RUBBER));
         assertFalse(engine.isFinished());
 
         engine.tick(Arrays.asList(machine));
@@ -109,7 +114,9 @@ class FluidOnlyEngineTest {
         engine.tick(Arrays.asList(machine));
         assertEquals(ProcessingEngine.Status.DONE, engine.status());
         assertEquals(100L, fluids.getAmount(RUBBER));
-        assertTrue(engine.pendingFluidItems().isEmpty());
+        assertTrue(
+            engine.pendingFluidItems()
+                .isEmpty());
     }
 
     @Test
@@ -142,7 +149,9 @@ class FluidOnlyEngineTest {
 
         assertEquals(ProcessingEngine.Status.DONE, restored.status());
         assertEquals(100L, fluids.getAmount(RUBBER));
-        assertTrue(restored.pendingFluidItems().isEmpty());
+        assertTrue(
+            restored.pendingFluidItems()
+                .isEmpty());
     }
 
     @Test
@@ -172,7 +181,9 @@ class FluidOnlyEngineTest {
         assertEquals(ProcessingEngine.Status.CANCELLED, engine.status());
         assertFalse(engine.isActive());
         assertEquals(100L, fluids.getAmount(RUBBER));
-        assertTrue(engine.pendingFluidItems().isEmpty());
+        assertTrue(
+            engine.pendingFluidItems()
+                .isEmpty());
     }
 
     @Test
@@ -189,10 +200,19 @@ class FluidOnlyEngineTest {
         assertTrue(engine.start(recipe, 100L));
         advance(engine, machine);
         assertEquals(ProcessingEngine.Status.WAITING_FOREIGN, engine.status());
-        assertTrue(engine.foreignReport().contains("foreign") || !engine.foreignReport().isEmpty());
-        assertEquals(1L, store.count(ItemKey.of(stack(dust, 1))),
+        assertTrue(
+            engine.foreignReport()
+                .contains("foreign")
+                || !engine.foreignReport()
+                    .isEmpty());
+        assertEquals(
+            1L,
+            store.count(ItemKey.of(stack(dust, 1))),
             "nothing is consumed into a machine holding foreign fluid");
-        assertEquals(50, machine.fluids.get(WATER).intValue());
+        assertEquals(
+            50,
+            machine.fluids.get(WATER)
+                .intValue());
 
         machine.fluids.clear();
         for (int i = 0; i < 10 && !engine.isFinished(); i++) {

@@ -212,28 +212,29 @@ class RealRecipesPlannerTest {
         Map<String, Long> missing = new LinkedHashMap<String, Long>();
         for (Map.Entry<ItemKey, Long> entry : plan.getMissingItems()
             .entrySet()) {
-            missing.put(
-                displayName(entry.getKey()),
-                entry.getValue());
+            missing.put(displayName(entry.getKey()), entry.getValue());
         }
         assertEquals(Long.valueOf(2L), missing.get("Glass Tube"), describe(real, plan));
         assertEquals(Long.valueOf(1L), missing.get("Wood Plank"), describe(real, plan));
         assertEquals(Long.valueOf(3L), missing.get("Rubber Sheet"), describe(real, plan));
-        assertEquals(3, plan.getMissingItems()
-            .size(), describe(real, plan));
+        assertEquals(
+            3,
+            plan.getMissingItems()
+                .size(),
+            describe(real, plan));
         assertTrue(
             plan.getMissingFluids()
                 .isEmpty(),
             describe(real, plan));
         assertNoPlaceholderMissing(plan);
-        assertFalse(
-            missing.containsKey("Integrated Logic Circuit"),
-            "the exotic circuit shortcut must not be chosen");
+        assertFalse(missing.containsKey("Integrated Logic Circuit"), "the exotic circuit shortcut must not be chosen");
         assertFalse(
             missing.containsKey("Counter Sensor Location Card"),
             "the exotic sensor card shortcut must not be chosen");
-        assertTrue(plan.getTools()
-            .size() > 0, describe(real, plan));
+        assertTrue(
+            plan.getTools()
+                .size() > 0,
+            describe(real, plan));
         for (ToolSummary tool : plan.getTools()) {
             assertEquals(0L, tool.getToolsTaken(), describe(real, plan));
             assertTrue(tool.getToolsCrafted() > 0L, describe(real, plan));
@@ -321,8 +322,9 @@ class RealRecipesPlannerTest {
             assertTrue(
                 displayName(
                     plan.getSteps()
-                        .get(plan.getSteps()
-                            .size() - 1)
+                        .get(
+                            plan.getSteps()
+                                .size() - 1)
                         .getRecipe()
                         .getOutputKey()).equals("Electronic Circuit"),
                 net + " " + describe(real, plan));
@@ -400,12 +402,7 @@ class RealRecipesPlannerTest {
         RealRecipes.Network network = real.network(networkName);
         if (plan.isPossible()) {
             assertNull(
-                PlanChecker.check(
-                    plan,
-                    amount,
-                    network.stock(),
-                    FluidStore.empty(),
-                    RealRecipes.environment(network)),
+                PlanChecker.check(plan, amount, network.stock(), FluidStore.empty(), RealRecipes.environment(network)),
                 describe(real, plan));
         }
         return plan;

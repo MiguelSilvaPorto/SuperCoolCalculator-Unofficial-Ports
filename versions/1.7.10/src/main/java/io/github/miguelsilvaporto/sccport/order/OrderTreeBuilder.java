@@ -505,7 +505,9 @@ public final class OrderTreeBuilder {
                 omitted++;
                 continue;
             }
-            long amount = fluidInput.getValue() == null ? 0L : fluidInput.getValue().longValue();
+            long amount = fluidInput.getValue() == null ? 0L
+                : fluidInput.getValue()
+                    .longValue();
             OrderTreeData.Node child = fluidNode(fluidInput.getKey(), saturatedMultiply(amount, runs), depth + 1);
             if (child != null) {
                 children.add(child);
@@ -517,7 +519,9 @@ public final class OrderTreeBuilder {
     private boolean isToolIngredient(Ingredient ingredient) {
         for (ToolDetail detail : toolDetails) {
             if (detail != null && detail.getTool() != null
-                && ingredient.matches(detail.getTool().toStack(1))) {
+                && ingredient.matches(
+                    detail.getTool()
+                        .toStack(1))) {
                 return true;
             }
         }
@@ -684,8 +688,9 @@ public final class OrderTreeBuilder {
             if (detail == null || detail.getTool() == null) {
                 continue;
             }
-            if (!ingredient.matches(detail.getTool()
-                .toStack(1))) {
+            if (!ingredient.matches(
+                detail.getTool()
+                    .toStack(1))) {
                 continue;
             }
             long score = detail.getToolsCrafted() * 2L + detail.getToolsTaken();

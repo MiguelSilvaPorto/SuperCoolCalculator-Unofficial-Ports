@@ -39,13 +39,13 @@ class RealFluidRecipeTest {
         RealRecipes real = RealRecipes.loadConfigured();
         for (String net : new String[] { "G2", "G4" }) {
             RealRecipes.Network network = real.network(net);
-            List<TaughtRecipe> extra = Arrays.asList(
-                melt(real, "molten.steel", 1575, 144),
-                melt(real, "molten.brass", 13451, 144));
+            List<TaughtRecipe> extra = Arrays
+                .asList(melt(real, "molten.steel", 1575, 144), melt(real, "molten.brass", 13451, 144));
             RecipeSource source = real.sourceWith(network, extra);
             Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>(network.stock());
             CraftPlan plan = CraftPlanner.plan(
-                real.key(4479).toStack(1),
+                real.key(4479)
+                    .toStack(1),
                 1L,
                 stock,
                 source,
@@ -60,10 +60,17 @@ class RealFluidRecipeTest {
                 null);
             assertTrue(
                 plan.isPossible(),
-                net + " possible=" + plan.isPossible() + " problem=" + plan.getProblem() + " steps="
+                net + " possible="
+                    + plan.isPossible()
+                    + " problem="
+                    + plan.getProblem()
+                    + " steps="
                     + plan.getSteps()
                         .size()
-                    + " missing=" + plan.getMissingItems() + " fluids=" + plan.getMissingFluids());
+                    + " missing="
+                    + plan.getMissingItems()
+                    + " fluids="
+                    + plan.getMissingFluids());
             boolean fluidStep = false;
             for (CraftStep step : plan.getSteps()) {
                 fluidStep |= step.getRecipe()

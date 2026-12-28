@@ -68,7 +68,8 @@ public final class PlanChecker {
                 }
             }
             for (int slot = 0; slot < recipe.getIngredients()
-                .size() && !step.getToolUses()
+                .size()
+                && !step.getToolUses()
                     .isEmpty(); slot++) {
                 Ingredient ingredient = recipe.getIngredients()
                     .get(slot);

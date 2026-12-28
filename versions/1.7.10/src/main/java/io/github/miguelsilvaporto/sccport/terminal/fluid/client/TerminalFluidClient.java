@@ -81,8 +81,8 @@ public final class TerminalFluidClient {
     }
 
     public static void sendOrderFluid(int x, int y, int z, TerminalFluidKey fluid) {
-        SccPort.network.sendToServer(
-            new FluidOrderRequestMessage(x, y, z, fluid, FluidOrderRequestMessage.DEFAULT_AMOUNT));
+        SccPort.network
+            .sendToServer(new FluidOrderRequestMessage(x, y, z, fluid, FluidOrderRequestMessage.DEFAULT_AMOUNT));
     }
 
     public static void sendCarriedClick(int x, int y, int z, ItemStack cursor, int button, boolean shift,

@@ -27,8 +27,10 @@ public final class FluidOrderRequestHandler implements IMessageHandler<FluidOrde
                 return null;
             }
             ContainerTerminal container = (ContainerTerminal) player.openContainer;
-            if (!container.isServerSide() || container.getX() != message.getX() || container.getY() != message.getY()
-                || container.getZ() != message.getZ() || !container.canInteractWith(player)) {
+            if (!container.isServerSide() || container.getX() != message.getX()
+                || container.getY() != message.getY()
+                || container.getZ() != message.getZ()
+                || !container.canInteractWith(player)) {
                 return null;
             }
             if (!message.isWellFormed(TerminalFluidCodec.REGISTRY)) {
@@ -53,9 +55,7 @@ public final class FluidOrderRequestHandler implements IMessageHandler<FluidOrde
                 message.getAmount());
             if (started) {
                 player.addChatMessage(
-                    new ChatComponentTranslation(
-                        "scc.msg.fluid.ordered",
-                        Integer.valueOf(message.getAmount())));
+                    new ChatComponentTranslation("scc.msg.fluid.ordered", Integer.valueOf(message.getAmount())));
             } else {
                 player.addChatMessage(new ChatComponentTranslation("scc.msg.fluid.failed"));
             }

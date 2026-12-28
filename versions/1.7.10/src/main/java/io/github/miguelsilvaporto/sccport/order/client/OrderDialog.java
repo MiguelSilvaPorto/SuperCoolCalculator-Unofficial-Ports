@@ -504,9 +504,9 @@ public final class OrderDialog {
             String material = tool.getMaterial();
             String label = name;
             if (material != null && !material.trim()
-                .isEmpty() && !name.toLowerCase(java.util.Locale.ROOT)
-                    .contains(
-                        material.toLowerCase(java.util.Locale.ROOT))) {
+                .isEmpty()
+                && !name.toLowerCase(java.util.Locale.ROOT)
+                    .contains(material.toLowerCase(java.util.Locale.ROOT))) {
                 label = material + " " + name;
             }
             String entry;
@@ -524,10 +524,8 @@ public final class OrderDialog {
                             ClientLanguage.grouped(tool.getToolsTaken()));
                 }
             } else if (tool.getToolsTaken() > 0L) {
-                entry = I18n.format(
-                    "scc.gui.order.preview.tool.used",
-                    label,
-                    ClientLanguage.grouped(tool.getToolsTaken()));
+                entry = I18n
+                    .format("scc.gui.order.preview.tool.used", label, ClientLanguage.grouped(tool.getToolsTaken()));
             } else {
                 continue;
             }

@@ -28,11 +28,11 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.craft.ToolMaterials;
 import io.github.miguelsilvaporto.sccport.order.OrderIngredientData;
 import io.github.miguelsilvaporto.sccport.order.OrderLimits;
-import io.github.miguelsilvaporto.sccport.order.OrderRecipeData;
-import io.github.miguelsilvaporto.sccport.craft.ToolMaterials;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanData;
+import io.github.miguelsilvaporto.sccport.order.OrderRecipeData;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeData;
 import io.github.miguelsilvaporto.sccport.order.OrderTreeRequestMessage;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -501,9 +501,9 @@ public final class OrderTreePanel {
             if (node.isTool() && node.getItem() != null) {
                 String material = ToolMaterials.materialName(node.getItem());
                 if (material != null && !material.trim()
-                    .isEmpty() && !itemName.toLowerCase(java.util.Locale.ROOT)
-                        .contains(
-                            material.toLowerCase(java.util.Locale.ROOT))) {
+                    .isEmpty()
+                    && !itemName.toLowerCase(java.util.Locale.ROOT)
+                        .contains(material.toLowerCase(java.util.Locale.ROOT))) {
                     itemName = material + " " + itemName;
                 }
             }
@@ -517,8 +517,7 @@ public final class OrderTreePanel {
             }
             if (node.isTool()) {
                 boolean made = node.getRecipeId() != null;
-                text = text + "  "
-                    + I18n.format(made ? "scc.gui.tree.tool.made" : "scc.gui.tree.tool.used");
+                text = text + "  " + I18n.format(made ? "scc.gui.tree.tool.made" : "scc.gui.tree.tool.used");
             }
             int rightEdge = x + OrderTreeModel.WIDTH - 14;
             if (model.hasSwap(row)) {
@@ -666,9 +665,8 @@ public final class OrderTreePanel {
             EnumChatFormatting.WHITE
                 + (node.isFluid() ? OrderPlanData.fluidName(node.getFluid()) : stack.getDisplayName()));
         lines.add(
-            EnumChatFormatting.GRAY + I18n.format(
-                node.isFluid() ? "scc.gui.tree.needFluid" : "scc.gui.tree.need",
-                SccGui.num(node.getAmount())));
+            EnumChatFormatting.GRAY + I18n
+                .format(node.isFluid() ? "scc.gui.tree.needFluid" : "scc.gui.tree.need", SccGui.num(node.getAmount())));
         if (node.getRecipeId() != null || node.getRuns() > 0) {
             long perRun = node.getRuns() > 0 ? Math.max(1L, node.getAmount() / node.getRuns()) : 1L;
             lines.add(

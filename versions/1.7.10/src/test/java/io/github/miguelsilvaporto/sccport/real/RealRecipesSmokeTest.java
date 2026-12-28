@@ -22,21 +22,27 @@ class RealRecipesSmokeTest {
         assumeTrue(RealRecipes.configuredFolder() != null, "scc.real.recipes not set; real recipe tests skipped");
         RealRecipes real = RealRecipes.loadConfigured();
         // The first plan of a network reads all its recipes; the times printed are those after it.
-        for (String net : System.getProperty("scc.nets", "C2,C3,C5,G1,G2,G3,G4").split(",")) {
+        for (String net : System.getProperty("scc.nets", "C2,C3,C5,G1,G2,G3,G4")
+            .split(",")) {
             long start = System.nanoTime();
             real.source(real.network(net));
             long read = System.nanoTime();
             real.plan(net, real.key(4041), 1, FluidStore.empty());
             System.out.println(
-                "FIRST " + net + " recipes " + (read - start) / 1_000_000 + " ms, plan "
-                    + (System.nanoTime() - read) / 1_000_000 + " ms");
+                "FIRST " + net
+                    + " recipes "
+                    + (read - start) / 1_000_000
+                    + " ms, plan "
+                    + (System.nanoTime() - read) / 1_000_000
+                    + " ms");
         }
         print(real, "C3", 15941, 4);
         print(real, "C2", 4041, 8);
         print(real, "C5", 4251, 16);
         print(real, "C2", 4777, 8);
         for (int target : new int[] { 4479, 4466 }) {
-            for (String net : System.getProperty("scc.gnets", "G1,G2,G3,G4").split(",")) {
+            for (String net : System.getProperty("scc.gnets", "G1,G2,G3,G4")
+                .split(",")) {
                 print(real, net, target, 1);
             }
         }
@@ -48,9 +54,17 @@ class RealRecipesSmokeTest {
         double ms = (System.nanoTime() - start) / 1e6D;
         assertFalse(plan.isLimitReached(), network + " " + real.info(target).name);
         System.out.println(
-            "PLAN " + network + " " + amount + "x " + real.info(target).name + ": possible=" + plan.isPossible()
-                + " steps=" + plan.getSteps()
-                    .size() + String.format(java.util.Locale.ROOT, " in %.1f ms", ms));
+            "PLAN " + network
+                + " "
+                + amount
+                + "x "
+                + real.info(target).name
+                + ": possible="
+                + plan.isPossible()
+                + " steps="
+                + plan.getSteps()
+                    .size()
+                + String.format(java.util.Locale.ROOT, " in %.1f ms", ms));
         for (CraftStep step : plan.getSteps()) {
             CraftRecipe recipe = step.getRecipe();
             StringBuilder line = new StringBuilder("  ").append(step.getTimes())
@@ -62,10 +76,12 @@ class RealRecipesSmokeTest {
                     .append(")");
             }
             line.append(" [")
-                .append(recipe.isMachineRecipe() ? recipe.getMachineType()
-                    .substring(
-                        recipe.getMachineType()
-                            .lastIndexOf('.') + 1) : "table")
+                .append(
+                    recipe.isMachineRecipe() ? recipe.getMachineType()
+                        .substring(
+                            recipe.getMachineType()
+                                .lastIndexOf('.') + 1)
+                        : "table")
                 .append("] <- ")
                 .append(describeMap(step.getItemsUsed()));
             if (!step.getFluidUsed()

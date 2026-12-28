@@ -86,7 +86,9 @@ public final class FluidOrderRequestMessage implements IMessage {
     }
 
     public boolean isWellFormed(TerminalFluidCodec.FluidNameResolver resolver) {
-        return valid && resolver != null && !fluidName.isEmpty() && fluidName.length() <= MAX_NAME_LENGTH
+        return valid && resolver != null
+            && !fluidName.isEmpty()
+            && fluidName.length() <= MAX_NAME_LENGTH
             && resolver.fluidFor(fluidName) != null
             && amount > 0
             && amount <= 1000000;
