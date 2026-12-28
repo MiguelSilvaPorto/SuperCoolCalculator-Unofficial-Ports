@@ -2,7 +2,6 @@ package io.github.miguelsilvaporto.sccport.craft;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.item.ItemStack;
@@ -10,13 +9,13 @@ import net.minecraft.item.ItemStack;
 /** Immutable list of accepted item stacks for one ingredient slot. */
 public final class Ingredient {
 
-    private final List<ItemStack> accepted;
+    private final ArrayList<ItemStack> accepted;
 
     private Ingredient(List<ItemStack> accepted) {
         if (accepted == null || accepted.isEmpty()) {
             throw new IllegalArgumentException("ingredient needs at least one accepted item");
         }
-        List<ItemStack> copies = new ArrayList<ItemStack>(accepted.size());
+        ArrayList<ItemStack> copies = new ArrayList<ItemStack>(accepted.size());
         for (ItemStack stack : accepted) {
             if (!ToolLogic.isValid(stack)) {
                 throw new IllegalArgumentException("accepted item must be a non-empty item stack");
@@ -25,7 +24,7 @@ public final class Ingredient {
             copy.stackSize = 1;
             copies.add(copy);
         }
-        this.accepted = Collections.unmodifiableList(copies);
+        this.accepted = copies;
     }
 
     public static Ingredient of(ItemStack... accepted) {
@@ -44,8 +43,9 @@ public final class Ingredient {
     /** Returns copies of every accepted item stack. */
     public List<ItemStack> getAccepted() {
         List<ItemStack> copies = new ArrayList<ItemStack>(accepted.size());
-        for (ItemStack stack : accepted) {
-            copies.add(stack.copy());
+        for (int i = 0; i < accepted.size(); i++) {
+            copies.add(accepted.get(i)
+                .copy());
         }
         return copies;
     }
@@ -54,8 +54,8 @@ public final class Ingredient {
         if (!ToolLogic.isValid(stack)) {
             return false;
         }
-        for (ItemStack template : accepted) {
-            if (ToolLogic.templateMatches(template, stack)) {
+        for (int i = 0; i < accepted.size(); i++) {
+            if (ToolLogic.templateMatches(accepted.get(i), stack)) {
                 return true;
             }
         }
@@ -64,8 +64,8 @@ public final class Ingredient {
 
     /** True when this slot is a tool that can be paid by wear instead of a consumed item. */
     public boolean isToolTemplate() {
-        for (ItemStack template : accepted) {
-            if (ToolLogic.isToolStack(template)) {
+        for (int i = 0; i < accepted.size(); i++) {
+            if (ToolLogic.isToolStack(accepted.get(i))) {
                 return true;
             }
         }

@@ -75,7 +75,7 @@ public final class RecipeIdentity {
             NbtCodec.writeString(out, machine);
             writeFluids(out, recipe.getFluidInputs());
             writeFluids(out, recipe.getFluidOutputs());
-            List<ItemStack> leftovers = recipe.getLeftovers();
+            List<ItemStack> leftovers = recipe.leftoversView();
             List<byte[]> encodedLeftovers = new ArrayList<byte[]>(leftovers.size());
             for (ItemStack leftover : leftovers) {
                 encodedLeftovers.add(

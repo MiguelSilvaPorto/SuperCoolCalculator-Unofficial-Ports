@@ -226,48 +226,61 @@ final class SmallMap<K, V> extends AbstractMap<K, V> {
         table = null;
     }
 
+    private transient Set<Map.Entry<K, V>> entrySet;
+
     @Override
     public Set<Map.Entry<K, V>> entrySet() {
-        return new AbstractSet<Map.Entry<K, V>>() {
+        if (entrySet == null) {
+            entrySet = new AbstractSet<Map.Entry<K, V>>() {
 
-            @Override
-            public int size() {
-                return size;
-            }
+                @Override
+                public int size() {
+                    return size;
+                }
 
-            @Override
-            public Iterator<Map.Entry<K, V>> iterator() {
-                return new Iterator<Map.Entry<K, V>>() {
+                @Override
+                public Iterator<Map.Entry<K, V>> iterator() {
+                    return new Iterator<Map.Entry<K, V>>() {
 
-                    private int next = 0;
-                    private int last = -1;
+                        private int next = 0;
+                        private int last = -1;
 
-                    @Override
-                    public boolean hasNext() {
-                        return next < size;
-                    }
-
-                    @Override
-                    public Map.Entry<K, V> next() {
-                        if (next >= size) {
-                            throw new NoSuchElementException();
+                        @Override
+                        public boolean hasNext() {
+                            return next < size;
                         }
-                        last = next++;
-                        return new AbstractMap.SimpleImmutableEntry<K, V>(key(last), value(last));
-                    }
 
-                    @Override
-                    public void remove() {
-                        if (last < 0) {
-                            throw new IllegalStateException();
+                        @Override
+                        public Map.Entry<K, V> next() {
+                            if (next >= size) {
+                                throw new NoSuchElementException();
+                            }
+                            last = next++;
+                            return new AbstractMap.SimpleImmutableEntry<K, V>(key(last), value(last));
                         }
-                        SmallMap.this.remove(key(last));
-                        next = last;
-                        last = -1;
-                    }
-                };
-            }
-        };
+
+                        @Override
+                        public void remove() {
+                            if (last < 0) {
+                                throw new IllegalStateException();
+                            }
+                            SmallMap.this.remove(key(last));
+                            next = last;
+                            last = -1;
+                        }
+                    };
+                }
+            };
+        }
+        return entrySet;
+    }
+
+    K keyAt(int index) {
+        return key(index);
+    }
+
+    V valueAt(int index) {
+        return value(index);
     }
 
     @SuppressWarnings("unchecked")
@@ -280,12 +293,11 @@ final class SmallMap<K, V> extends AbstractMap<K, V> {
         return (V) values[index];
     }
 
-    @SuppressWarnings("unchecked")
-    static <K, V> Map<K, V> copyOf(Map<K, V> source) {
+    static <K, V> SmallMap<K, V> copyOf(Map<K, V> source) {
         if (source instanceof SmallMap) {
             return new SmallMap<K, V>((SmallMap<K, V>) source);
         }
-        return new LinkedHashMap<K, V>(source);
+        return new SmallMap<K, V>(source);
     }
 }
 
@@ -414,6 +426,21 @@ final class SmallSet<E> extends AbstractSet<E> {
         size = 0;
     }
 
+    E itemAt(int index) {
+        if (delegate != null) {
+            int at = 0;
+            for (E item : delegate) {
+                if (at++ == index) {
+                    return item;
+                }
+            }
+            throw new IndexOutOfBoundsException("index " + index);
+        }
+        @SuppressWarnings("unchecked")
+        E item = (E) items[index];
+        return item;
+    }
+
     @Override
     public Iterator<E> iterator() {
         if (delegate != null) {
@@ -451,11 +478,14 @@ final class SmallSet<E> extends AbstractSet<E> {
         };
     }
 
-    @SuppressWarnings("unchecked")
-    static <E> Set<E> copyOf(Set<E> source) {
+    static <E> SmallSet<E> copyOf(Set<E> source) {
         if (source instanceof SmallSet) {
             return new SmallSet<E>((SmallSet<E>) source);
         }
-        return new LinkedHashSet<E>(source);
+        SmallSet<E> copy = new SmallSet<E>();
+        for (E item : source) {
+            copy.add(item);
+        }
+        return copy;
     }
 }

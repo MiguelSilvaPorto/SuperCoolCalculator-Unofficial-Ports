@@ -117,6 +117,8 @@ public final class CraftPlanner {
 
     private final ToolWear toolWear = new ToolWear();
     private final Map<MemoKey, CachedOutcome> memo = new HashMap<MemoKey, CachedOutcome>();
+    private final Map<CraftRecipe, List<Ingredient>> keptToolsCache = new IdentityHashMap<CraftRecipe, List<Ingredient>>();
+    private final Map<CraftRecipe, List<IngredientGroup>> ingredientGroupsCache = new IdentityHashMap<CraftRecipe, List<IngredientGroup>>();
     private final Map<ItemKey, Boolean> toolItemCache = new HashMap<ItemKey, Boolean>();
     private final Map<FluidKey, Double> fluidWeightCache = new HashMap<FluidKey, Double>();
     private final Map<CraftRecipe, Double> recipeLowerBoundCache = new IdentityHashMap<CraftRecipe, Double>();
@@ -1402,7 +1404,7 @@ public final class CraftPlanner {
                 .isEmpty()
                 || !normalRecipe.getChanceFluidOutputs()
                     .isEmpty()
-                || !normalRecipe.getLeftovers()
+                || !normalRecipe.leftoversView()
                     .isEmpty()) {
                 return null;
             }
@@ -1431,7 +1433,7 @@ public final class CraftPlanner {
                     || recipe.hasFluidOutputs()
                     || recipe.hasChanceOutputs()
                     || recipe.hasChanceFluidOutputs()
-                    || !recipe.getLeftovers()
+                    || !recipe.leftoversView()
                         .isEmpty()
                     || recipe.isSelfConsuming()
                     || recipe.getIngredients()
@@ -2302,7 +2304,9 @@ public final class CraftPlanner {
             }
             trial = seed.state;
         }
-        for (Ingredient tool : keptTools(recipe)) {
+        List<Ingredient> recipeTools = keptTools(recipe);
+        for (int ti = 0; ti < recipeTools.size(); ti++) {
+            Ingredient tool = recipeTools.get(ti);
             if (toolAvailableForChoice(trial, tool)) {
                 continue;
             }
@@ -2313,48 +2317,9 @@ public final class CraftPlanner {
             trial = supplied.state;
         }
         Contribution contribution = new Contribution();
-        List<IngredientGroup> groups = new ArrayList<IngredientGroup>();
-        Map<Integer, List<IngredientGroup>> buckets = null;
-        for (Ingredient ingredient : recipe.getIngredients()) {
-            if (selfPerRun > 0L && ingredientIsOutput(ingredient, recipe)) {
-                continue;
-            }
-            IngredientGroup group = null;
-            if (groups.size() <= 8) {
-                for (IngredientGroup existing : groups) {
-                    if (sameIngredient(existing.ingredient, ingredient)) {
-                        group = existing;
-                        break;
-                    }
-                }
-            } else {
-                if (buckets == null) {
-                    buckets = new HashMap<Integer, List<IngredientGroup>>();
-                    for (IngredientGroup existing : groups) {
-                        addIngredientBucket(buckets, existing);
-                    }
-                }
-                int hash = ingredientHash(ingredient);
-                List<IngredientGroup> bucket = buckets.get(Integer.valueOf(hash));
-                if (bucket != null) {
-                    for (IngredientGroup existing : bucket) {
-                        if (sameIngredient(existing.ingredient, ingredient)) {
-                            group = existing;
-                            break;
-                        }
-                    }
-                }
-            }
-            if (group == null) {
-                group = new IngredientGroup(ingredient);
-                groups.add(group);
-                if (buckets != null) {
-                    addIngredientBucket(buckets, group);
-                }
-            }
-            group.count++;
-        }
-        for (IngredientGroup group : groups) {
+        List<IngredientGroup> groups = ingredientGroups(recipe, selfPerRun);
+        for (int gi = 0; gi < groups.size(); gi++) {
+            IngredientGroup group = groups.get(gi);
             long uses = Math.multiplyExact(times, (long) group.count);
             Outcome supplied = supplyIngredient(
                 trial,
@@ -2414,10 +2379,13 @@ public final class CraftPlanner {
 
     /** True when everything the recipe uses up is already there. */
     private boolean isDirect(CraftRecipe recipe, State state, long times) {
-        for (Ingredient ingredient : recipe.getIngredients()) {
+        List<Ingredient> ingredients = recipe.rawIngredients();
+        for (int i = 0; i < ingredients.size(); i++) {
+            Ingredient ingredient = ingredients.get(i);
             boolean there = ingredientHasToolSlot(ingredient);
-            for (ItemStack accepted : ingredient.accepted()) {
-                there |= available(state, ItemKey.of(accepted)) >= times;
+            List<ItemStack> acceptedList = ingredient.accepted();
+            for (int a = 0; a < acceptedList.size(); a++) {
+                there |= available(state, ItemKey.of(acceptedList.get(a))) >= times;
             }
             if (!there) {
                 return false;
@@ -2428,21 +2396,104 @@ public final class CraftPlanner {
 
     /** The tools a machine keeps for this recipe, without the circuit it can select for free. */
     private List<Ingredient> keptTools(CraftRecipe recipe) {
-        boolean freeCircuit = isFreeCircuit(recipe);
-        ItemStack circuit = recipe.getCircuit();
-        if (!recipe.hasTools() && (circuit == null || freeCircuit)) {
-            return Collections.emptyList();
-        }
-        List<Ingredient> result = new ArrayList<Ingredient>();
-        for (Ingredient tool : recipe.getTools()) {
-            if (!freeCircuit || !tool.matches(circuit)) {
-                result.add(tool);
+        Map<Object, Object> bucket = answerBucket("keptTools");
+        if (bucket != null) {
+            Object shared = bucket.get(recipe);
+            if (shared instanceof List) {
+                return (List<Ingredient>) shared;
             }
         }
-        if (needsCircuitTool(recipe)) {
-            result.add(Ingredient.of(circuit));
+        List<Ingredient> cached = keptToolsCache.get(recipe);
+        if (cached != null) {
+            return cached;
+        }
+        boolean freeCircuit = isFreeCircuit(recipe);
+        ItemStack circuit = recipe.getCircuit();
+        List<Ingredient> result;
+        if (!recipe.hasTools() && (circuit == null || freeCircuit)) {
+            result = Collections.emptyList();
+        } else {
+            result = new ArrayList<Ingredient>(4);
+            List<Ingredient> tools = recipe.rawTools();
+            for (int ti = 0; ti < tools.size(); ti++) {
+                Ingredient tool = tools.get(ti);
+                if (!freeCircuit || !tool.matches(circuit)) {
+                    result.add(tool);
+                }
+            }
+            if (needsCircuitTool(recipe)) {
+                result.add(Ingredient.of(circuit));
+            }
+            result = Collections.unmodifiableList(result);
+        }
+        keptToolsCache.put(recipe, result);
+        if (bucket != null) {
+            Object previous = bucket.putIfAbsent(recipe, result);
+            return previous instanceof List ? (List<Ingredient>) previous : result;
         }
         return result;
+    }
+
+    /** Ingredient slots merged by equal template, cached per recipe. */
+    private List<IngredientGroup> ingredientGroups(CraftRecipe recipe, long selfPerRun) {
+        Map<Object, Object> sharedBucket = graphBucket("ingredientGroups");
+        Object shared = sharedBucket.get(recipe);
+        if (shared instanceof List) {
+            return (List<IngredientGroup>) shared;
+        }
+        List<IngredientGroup> cached = ingredientGroupsCache.get(recipe);
+        if (cached != null) {
+            return cached;
+        }
+        List<IngredientGroup> groups = new ArrayList<IngredientGroup>(4);
+        Map<Integer, List<IngredientGroup>> buckets = null;
+        List<Ingredient> ingredients = recipe.rawIngredients();
+        for (int ii = 0; ii < ingredients.size(); ii++) {
+            Ingredient ingredient = ingredients.get(ii);
+            if (selfPerRun > 0L && ingredientIsOutput(ingredient, recipe)) {
+                continue;
+            }
+            IngredientGroup group = null;
+            if (groups.size() <= 8) {
+                for (int gi = 0; gi < groups.size(); gi++) {
+                    IngredientGroup existing = groups.get(gi);
+                    if (sameIngredient(existing.ingredient, ingredient)) {
+                        group = existing;
+                        break;
+                    }
+                }
+            } else {
+                if (buckets == null) {
+                    buckets = new HashMap<Integer, List<IngredientGroup>>();
+                    for (int gi = 0; gi < groups.size(); gi++) {
+                        addIngredientBucket(buckets, groups.get(gi));
+                    }
+                }
+                int hash = ingredientHash(ingredient);
+                List<IngredientGroup> bucket = buckets.get(Integer.valueOf(hash));
+                if (bucket != null) {
+                    for (int bi = 0; bi < bucket.size(); bi++) {
+                        IngredientGroup existing = bucket.get(bi);
+                        if (sameIngredient(existing.ingredient, ingredient)) {
+                            group = existing;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (group == null) {
+                group = new IngredientGroup(ingredient);
+                groups.add(group);
+                if (buckets != null) {
+                    addIngredientBucket(buckets, group);
+                }
+            }
+            group.count++;
+        }
+        List<IngredientGroup> frozen = Collections.unmodifiableList(groups);
+        ingredientGroupsCache.put(recipe, frozen);
+        Object previous = sharedBucket.putIfAbsent(recipe, frozen);
+        return previous instanceof List ? (List<IngredientGroup>) previous : frozen;
     }
 
     private PlanEnvironment.MachineTiming machineTiming(CraftRecipe recipe) {
@@ -2461,7 +2512,9 @@ public final class CraftPlanner {
 
     private static int ingredientHash(Ingredient ingredient) {
         int hash = 1;
-        for (ItemStack stack : ingredient.accepted()) {
+        List<ItemStack> acceptedList = ingredient.accepted();
+        for (int i = 0; i < acceptedList.size(); i++) {
+            ItemStack stack = acceptedList.get(i);
             hash = 31 * hash + stack.getItem()
                 .hashCode();
             hash = 31 * hash + stack.getItemDamage();
@@ -2537,16 +2590,29 @@ public final class CraftPlanner {
 
     /** The recipes this network can run, that lacks least first. */
     private List<CraftRecipe> recipesByGap(ItemKey key, long amount) {
-        Map<Long, List<CraftRecipe>> byAmount = gapRecipeCache.get(key);
-        Long amountKey = Long.valueOf(amount);
-        if (byAmount != null) {
-            List<CraftRecipe> cached = byAmount.get(amountKey);
-            if (cached != null) {
-                return cached;
+        boolean share = shareGapCache();
+        Map<Object, Object> shared = share ? answerBucket("gapRecipes") : null;
+        Map<Long, List<CraftRecipe>> byAmount;
+        if (shared != null) {
+            Object existing = shared.get(key);
+            if (existing instanceof Map) {
+                byAmount = (Map<Long, List<CraftRecipe>>) existing;
+            } else {
+                ConcurrentHashMap<Long, List<CraftRecipe>> created = new ConcurrentHashMap<Long, List<CraftRecipe>>();
+                Object previous = shared.putIfAbsent(key, created);
+                byAmount = previous instanceof Map ? (Map<Long, List<CraftRecipe>>) previous : created;
             }
         } else {
-            byAmount = new HashMap<Long, List<CraftRecipe>>(4);
-            gapRecipeCache.put(key, byAmount);
+            byAmount = gapRecipeCache.get(key);
+            if (byAmount == null) {
+                byAmount = new HashMap<Long, List<CraftRecipe>>(4);
+                gapRecipeCache.put(key, byAmount);
+            }
+        }
+        Long amountKey = Long.valueOf(amount);
+        List<CraftRecipe> cached = byAmount.get(amountKey);
+        if (cached != null) {
+            return cached;
         }
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
         final Map<CraftRecipe, Double> gaps = new IdentityHashMap<CraftRecipe, Double>();
@@ -2571,15 +2637,28 @@ public final class CraftPlanner {
             return order != 0 ? order : recipeSignature(first).compareTo(recipeSignature(second));
         });
         result = Collections.unmodifiableList(result);
-        byAmount.put(amountKey, result);
+        if (byAmount instanceof ConcurrentHashMap) {
+            List<CraftRecipe> previous = ((ConcurrentHashMap<Long, List<CraftRecipe>>) byAmount).putIfAbsent(amountKey, result);
+            if (previous != null) {
+                return previous;
+            }
+        } else {
+            byAmount.put(amountKey, result);
+        }
         return result;
+    }
+
+    private boolean shareGapCache() {
+        return reachable != null && fluidOption == FluidOption.AUTO && rules.isEmpty()
+            && !choices.hasFixedRecipes() && !choices.hasFixedIngredients();
     }
 
     /** Weight of everything missing for one run; see {@link MissingKind}. */
     private double gap(CraftRecipe recipe) {
-        Double cached = recipeGapCache.get(recipe);
-        if (cached != null) {
-            return cached.doubleValue();
+        Map<Object, Object> shared = shareGapCache() ? answerBucket("recipeGaps") : null;
+        Object stored = shared == null ? recipeGapCache.get(recipe) : shared.get(recipe);
+        if (stored instanceof Double) {
+            return ((Double) stored).doubleValue();
         }
         double sum = 0.0D;
         for (Ingredient ingredient : recipe.getIngredients()) {
@@ -2593,20 +2672,37 @@ public final class CraftPlanner {
             sum += reachable.gap(fluid.getKey(), source, cancelled) * fluid.getValue()
                 .doubleValue();
         }
-        recipeGapCache.put(recipe, Double.valueOf(sum));
+        Double value = Double.valueOf(sum);
+        if (shared == null) {
+            recipeGapCache.put(recipe, value);
+        } else {
+            Object previous = shared.putIfAbsent(recipe, value);
+            if (previous instanceof Double) {
+                return ((Double) previous).doubleValue();
+            }
+        }
         return sum;
     }
 
     private double gap(Ingredient ingredient) {
-        Double cached = ingredientGapCache.get(ingredient);
-        if (cached != null) {
-            return cached.doubleValue();
+        Map<Object, Object> shared = shareGapCache() ? answerBucket("ingredientGaps") : null;
+        Object stored = shared == null ? ingredientGapCache.get(ingredient) : shared.get(ingredient);
+        if (stored instanceof Double) {
+            return ((Double) stored).doubleValue();
         }
         double least = Double.POSITIVE_INFINITY;
         for (ItemStack accepted : ingredient.accepted()) {
             least = Math.min(least, gap(accepted));
         }
-        ingredientGapCache.put(ingredient, Double.valueOf(least));
+        Double value = Double.valueOf(least);
+        if (shared == null) {
+            ingredientGapCache.put(ingredient, value);
+        } else {
+            Object previous = shared.putIfAbsent(ingredient, value);
+            if (previous instanceof Double) {
+                return ((Double) previous).doubleValue();
+            }
+        }
         return least;
     }
 
@@ -2616,11 +2712,10 @@ public final class CraftPlanner {
             return identityCached.doubleValue();
         }
         ItemKey lookup = ItemKey.lookup(template);
-        if (lookup != null) {
-            Double cached = templateGapCache.get(lookup);
-            if (cached != null) {
-                return cached.doubleValue();
-            }
+        Map<Object, Object> shared = shareGapCache() ? answerBucket("templateGaps") : null;
+        Object stored = lookup == null ? null : shared == null ? templateGapCache.get(lookup) : shared.get(lookup);
+        if (stored instanceof Double) {
+            return ((Double) stored).doubleValue();
         }
         double least = reachable.gap(template, source, cancelled);
         FluidContainerInfo fluid = templateInfo(template).fluidInfo;
@@ -2631,8 +2726,16 @@ public final class CraftPlanner {
             }
             least = Math.min(least, asFluid);
         }
+        Double value = Double.valueOf(least);
         if (lookup != null) {
-            templateGapCache.put(lookup, Double.valueOf(least));
+            if (shared == null) {
+                templateGapCache.put(lookup, value);
+            } else {
+                Object previous = shared.putIfAbsent(lookup, value);
+                if (previous instanceof Double) {
+                    least = ((Double) previous).doubleValue();
+                }
+            }
         }
         gapIdentityCache.put(template, Double.valueOf(least));
         return least;
@@ -2643,7 +2746,9 @@ public final class CraftPlanner {
         ItemStack best = null;
         double least = Double.POSITIVE_INFINITY;
         List<ItemKey> networkPreferred = networkPreferredMaterials(templates);
-        for (ItemStack template : orderByPreference(templates, networkPreferred)) {
+        List<ItemStack> ordered = orderByPreference(templates, networkPreferred);
+        for (int i = 0; i < ordered.size(); i++) {
+            ItemStack template = ordered.get(i);
             ItemKey lookup = ItemKey.lookup(template);
             double gap = lookup != null && state.path.contains(lookup) ? Double.MAX_VALUE : gap(template);
             if (best == null || gap < least) {
@@ -2681,7 +2786,8 @@ public final class CraftPlanner {
             acceptedTemplates = Collections.singletonList(leastGap(base, acceptedTemplates));
         }
         List<ItemKey> candidates = new ArrayList<ItemKey>(4);
-        for (ItemStack accepted : acceptedTemplates) {
+        for (int ai = 0; ai < acceptedTemplates.size(); ai++) {
+            ItemStack accepted = acceptedTemplates.get(ai);
             checkCancelled();
             ItemKey direct = ItemKey.of(accepted);
             if (direct != null && !candidates.contains(direct)) {
@@ -2799,7 +2905,8 @@ public final class CraftPlanner {
         List<FilledTemplate> filled = null;
         List<ItemStack> plainTemplates = null;
         boolean unresolvedTool = false;
-        for (ItemStack template : templates) {
+        for (int ti = 0; ti < templates.size(); ti++) {
+            ItemStack template = templates.get(ti);
             checkCancelled();
             TemplateInfo info = templateInfo(template);
             if (collecting && template != wanted && (info.isSpecial() || wantedSpecial)) {
@@ -2878,7 +2985,8 @@ public final class CraftPlanner {
                 boolean secondOne = second.kind.getMode() == ToolKind.WearMode.ONE_USE;
                 return Boolean.compare(firstOne, secondOne);
             });
-            for (ToolGroup group : orderedGroups) {
+            for (int gi = 0; gi < orderedGroups.size(); gi++) {
+                ToolGroup group = orderedGroups.get(gi);
                 checkCancelled();
                 if (group.kind.getMode() == ToolKind.WearMode.ONE_USE && choice.state != null) {
                     continue;
@@ -2892,7 +3000,8 @@ public final class CraftPlanner {
             }
         }
         if (fluidOption != FluidOption.CONTAINER_ONLY && filled != null && !filled.isEmpty()) {
-            for (FilledTemplate filledTemplate : filled) {
+            for (int fi = 0; fi < filled.size(); fi++) {
+                FilledTemplate filledTemplate = filled.get(fi);
                 checkCancelled();
                 long branchVisited = visited;
                 Outcome outcome = supplyFilledTemplate(state, filledTemplate, uses, depth);
@@ -2935,14 +3044,16 @@ public final class CraftPlanner {
         boolean workCopied = false;
         Contribution contribution = new Contribution();
         long remaining = uses;
-        for (ItemStack template : orderedTemplates) {
+        for (int ti = 0; ti < orderedTemplates.size(); ti++) {
+            ItemStack template = orderedTemplates.get(ti);
             checkCancelled();
             if (remaining <= 0L) {
                 break;
             }
             List<ItemKey> keys = matchingKeys(work, template, strictNbt);
             sortByPreference(keys, networkPreferred);
-            for (ItemKey key : keys) {
+            for (int ki = 0; ki < keys.size(); ki++) {
+                ItemKey key = keys.get(ki);
                 if (remaining <= 0L) {
                     break;
                 }
@@ -2979,7 +3090,8 @@ public final class CraftPlanner {
         if (collecting) {
             orderedTemplates = Collections.singletonList(leastGap(work, orderedTemplates));
         }
-        for (ItemStack template : orderedTemplates) {
+        for (int ti = 0; ti < orderedTemplates.size(); ti++) {
+            ItemStack template = orderedTemplates.get(ti);
             ItemStack pattern = template;
             if (pattern.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
                 pattern = new ItemStack(pattern.getItem(), 1, 0);
@@ -3000,7 +3112,8 @@ public final class CraftPlanner {
         boolean sawLimit = false;
         PlanProblem limitProblem = null;
         Failure firstFailure = null;
-        for (ItemKey candidate : candidates) {
+        for (int ci = 0; ci < candidates.size(); ci++) {
+            ItemKey candidate = candidates.get(ci);
             checkCancelled();
             if (bestQuality != null && !collecting
                 && materialCost(work) + reachable.cost(candidate) * (double) remaining
@@ -3508,7 +3621,8 @@ public final class CraftPlanner {
         ItemKey[] types = new ItemKey[capacity];
         ItemKey[] keys = new ItemKey[capacity];
         int count = 0;
-        for (ItemKey pathKey : state.path) {
+        for (int pi = 0; pi < state.path.size(); pi++) {
+            ItemKey pathKey = state.path.itemAt(pi);
             ItemKey type = toolType(pathKey);
             int at = -1;
             for (int i = 0; i < count; i++) {
@@ -3532,8 +3646,8 @@ public final class CraftPlanner {
         for (ActiveTool tool : state.activeTools) {
             state.beingMadeSize = removeBeingMade(state, toolType(ItemKey.of(tool.state)));
         }
-        for (ItemKey produced : state.produced.keySet()) {
-            state.beingMadeSize = removeBeingMade(state, toolType(produced));
+        for (int pi = 0; pi < state.produced.size(); pi++) {
+            state.beingMadeSize = removeBeingMade(state, toolType(state.produced.keyAt(pi)));
         }
         Set<ItemKey> stocked = stockTypes();
         if (!stocked.isEmpty()) {
@@ -3954,13 +4068,11 @@ public final class CraftPlanner {
 
     private Selection selectToolCandidate(State state, ToolKind kind, ToolGroup group) {
         List<Selection> candidates = new ArrayList<Selection>();
-        for (Map.Entry<ItemKey, Long> entry : state.produced.entrySet()) {
-            if (entry.getValue() != null && entry.getValue()
-                .longValue() > 0L
-                && entry.getKey() != null
-                && entry.getKey()
-                    .getItem() == kind.getItem()) {
-                addToolCandidate(candidates, entry.getKey(), true, state, kind, group);
+        for (int i = 0; i < state.produced.size(); i++) {
+            ItemKey key = state.produced.keyAt(i);
+            Long value = state.produced.valueAt(i);
+            if (value != null && value.longValue() > 0L && key != null && key.getItem() == kind.getItem()) {
+                addToolCandidate(candidates, key, true, state, kind, group);
             }
         }
         List<ItemKey> stockKeys = stockKeysByItem.get(kind.getItem());
@@ -4415,7 +4527,9 @@ public final class CraftPlanner {
             return cached.booleanValue();
         }
         boolean tool = false;
-        for (ItemStack accepted : ingredient.accepted()) {
+        List<ItemStack> acceptedList = ingredient.accepted();
+        for (int i = 0; i < acceptedList.size(); i++) {
+            ItemStack accepted = acceptedList.get(i);
             if (accepted == null || accepted.getItem() == null) {
                 continue;
             }
@@ -4438,9 +4552,13 @@ public final class CraftPlanner {
             return ((Double) cached).doubleValue();
         }
         double cost = 0.0D;
-        for (Ingredient ingredient : recipe.getIngredients()) {
+        List<Ingredient> ingredients = recipe.rawIngredients();
+        for (int ii = 0; ii < ingredients.size(); ii++) {
+            Ingredient ingredient = ingredients.get(ii);
             double cheapest = Double.POSITIVE_INFINITY;
-            for (ItemStack accepted : ingredient.accepted()) {
+            List<ItemStack> acceptedList = ingredient.accepted();
+            for (int ai = 0; ai < acceptedList.size(); ai++) {
+                ItemStack accepted = acceptedList.get(ai);
                 TemplateInfo info = templateInfo(accepted);
                 if (info.kind != null || info.toolStack) {
                     cheapest = Math.min(cheapest, reachable.useCost(accepted));
@@ -4491,14 +4609,11 @@ public final class CraftPlanner {
     }
 
     private boolean hasProducedMatching(State state, ItemStack template) {
-        for (Map.Entry<ItemKey, Long> entry : state.produced.entrySet()) {
-            Long amount = entry.getValue();
-            if (entry.getKey() != null && amount != null
-                && amount.longValue() > 0L
-                && ToolLogic.templateMatches(
-                    template,
-                    entry.getKey()
-                        .toStack(1))) {
+        for (int i = 0; i < state.produced.size(); i++) {
+            ItemKey key = state.produced.keyAt(i);
+            Long amount = state.produced.valueAt(i);
+            if (key != null && amount != null && amount.longValue() > 0L
+                && ToolLogic.templateMatches(template, key.toStack(1))) {
                 return true;
             }
         }
@@ -4519,7 +4634,9 @@ public final class CraftPlanner {
             }
         }
         boolean result = false;
-        for (ItemStack accepted : ingredient.accepted()) {
+        List<ItemStack> acceptedList = ingredient.accepted();
+        for (int ai = 0; ai < acceptedList.size(); ai++) {
+            ItemStack accepted = acceptedList.get(ai);
             if (accepted == null || accepted.getItem() == null) {
                 continue;
             }
@@ -5107,10 +5224,10 @@ public final class CraftPlanner {
         if (item == null) {
             return result;
         }
-        for (Map.Entry<ItemKey, Long> entry : state.produced.entrySet()) {
-            ItemKey key = entry.getKey();
-            if (entry.getValue() == null || entry.getValue()
-                .longValue() <= 0L || key == null || key.getItem() != item) {
+        for (int i = 0; i < state.produced.size(); i++) {
+            ItemKey key = state.produced.keyAt(i);
+            Long value = state.produced.valueAt(i);
+            if (value == null || value.longValue() <= 0L || key == null || key.getItem() != item) {
                 continue;
             }
             if (RecipeSource.patternMatches(template, key)) {
@@ -5143,16 +5260,12 @@ public final class CraftPlanner {
         }
         Item item = template.getItem();
         if (item != null) {
-            for (Map.Entry<ItemKey, Long> entry : state.produced.entrySet()) {
-                if (entry.getValue() != null && entry.getValue()
-                    .longValue() > 0L
-                    && entry.getKey() != null
-                    && entry.getKey()
-                        .getItem() == item
-                    && templateMatches(
-                        template,
-                        entry.getKey()
-                            .toStack(1))) {
+            for (int i = 0; i < state.produced.size(); i++) {
+                ItemKey producedKey = state.produced.keyAt(i);
+                Long value = state.produced.valueAt(i);
+                if (value != null && value.longValue() > 0L && producedKey != null
+                    && producedKey.getItem() == item
+                    && templateMatches(template, producedKey.toStack(1))) {
                     return true;
                 }
             }
@@ -5189,8 +5302,9 @@ public final class CraftPlanner {
     }
 
     private boolean toolAvailable(State state, Ingredient tool) {
-        for (ItemStack accepted : tool.accepted()) {
-            if (templateAvailable(state, accepted)) {
+        List<ItemStack> acceptedList = tool.accepted();
+        for (int i = 0; i < acceptedList.size(); i++) {
+            if (templateAvailable(state, acceptedList.get(i))) {
                 return true;
             }
         }
@@ -5202,8 +5316,9 @@ public final class CraftPlanner {
         if (output == null) {
             return false;
         }
-        for (ItemStack accepted : ingredient.accepted()) {
-            if (output.equals(ItemKey.of(accepted))) {
+        List<ItemStack> acceptedList = ingredient.accepted();
+        for (int i = 0; i < acceptedList.size(); i++) {
+            if (output.equals(ItemKey.of(acceptedList.get(i)))) {
                 return true;
             }
         }
@@ -5220,25 +5335,22 @@ public final class CraftPlanner {
         Item item = template.getItem();
         TemplateInfo info = templateInfo(template);
         boolean plain = !strictNbt && info.fluidInfo == null && info.kind == null && !info.toolStack;
-        for (Map.Entry<ItemKey, Long> entry : state.produced.entrySet()) {
-            if (entry.getValue() == null || entry.getValue()
-                .longValue() <= 0L
-                || entry.getKey() == null
-                || entry.getKey()
-                    .getItem() != item) {
+        for (int i = 0; i < state.produced.size(); i++) {
+            ItemKey producedKey = state.produced.keyAt(i);
+            Long value = state.produced.valueAt(i);
+            if (value == null || value.longValue() <= 0L || producedKey == null || producedKey.getItem() != item) {
                 continue;
             }
             if (plain) {
-                if (RecipeSource.patternMatches(template, entry.getKey()) && !keys.contains(entry.getKey())) {
-                    keys.add(entry.getKey());
+                if (RecipeSource.patternMatches(template, producedKey) && !keys.contains(producedKey)) {
+                    keys.add(producedKey);
                 }
                 continue;
             }
-            ItemStack candidate = entry.getKey()
-                .toStack(1);
-            if ((strictNbt ? ToolLogic.exactMatch(template, candidate) : ToolLogic.templateMatches(template, candidate))
-                && !keys.contains(entry.getKey())) {
-                keys.add(entry.getKey());
+            ItemStack candidate = producedKey.toStack(1);
+            if ((strictNbt ? ToolLogic.exactMatch(template, candidate)
+                : ToolLogic.templateMatches(template, candidate)) && !keys.contains(producedKey)) {
+                keys.add(producedKey);
             }
         }
         List<ItemKey> stockKeys = stockKeysByItem.get(item);
@@ -5273,7 +5385,8 @@ public final class CraftPlanner {
             return Collections.emptyList();
         }
         List<ItemKey> keys = new ArrayList<ItemKey>(templates.size());
-        for (ItemStack template : templates) {
+        for (int i = 0; i < templates.size(); i++) {
+            ItemStack template = templates.get(i);
             ItemKey key = template == null ? null : ItemKey.of(template);
             if (key != null && !keys.contains(key)) {
                 keys.add(key);
@@ -6149,20 +6262,18 @@ public final class CraftPlanner {
 
     private double materialCost(State state) {
         double cost = state.rawCost;
-        for (Map.Entry<ItemKey, Long> entry : state.extras.entrySet()) {
-            if (entry.getKey() != null && entry.getValue() != null
-                && entry.getValue()
-                    .longValue() > 0L) {
-                cost -= (double) entry.getValue()
-                    .longValue() * materialValue(entry.getKey());
+        for (int i = 0; i < state.extras.size(); i++) {
+            ItemKey key = state.extras.keyAt(i);
+            Long value = state.extras.valueAt(i);
+            if (key != null && value != null && value.longValue() > 0L) {
+                cost -= (double) value.longValue() * materialValue(key);
             }
         }
-        for (Map.Entry<FluidKey, Long> entry : state.fluidExtras.entrySet()) {
-            if (entry.getKey() != null && entry.getValue() != null
-                && entry.getValue()
-                    .longValue() > 0L) {
-                cost -= (double) entry.getValue()
-                    .longValue() * fluidWeight(entry.getKey());
+        for (int i = 0; i < state.fluidExtras.size(); i++) {
+            FluidKey key = state.fluidExtras.keyAt(i);
+            Long value = state.fluidExtras.valueAt(i);
+            if (key != null && value != null && value.longValue() > 0L) {
+                cost -= (double) value.longValue() * fluidWeight(key);
             }
         }
         return cost;
@@ -6337,11 +6448,13 @@ public final class CraftPlanner {
 
     private double stateMissingWeight(State state) {
         double missing = 0.0D;
-        for (Map.Entry<ItemKey, Long> entry : state.missingItems.entrySet()) {
-            missing += missingKind(entry.getKey()).weight * entry.getValue()
-                .doubleValue();
+        for (int i = 0; i < state.missingItems.size(); i++) {
+            ItemKey key = state.missingItems.keyAt(i);
+            Long amount = state.missingItems.valueAt(i);
+            missing += missingKind(key).weight * amount.doubleValue();
         }
-        for (Long amount : state.missingFluids.values()) {
+        for (int i = 0; i < state.missingFluids.size(); i++) {
+            Long amount = state.missingFluids.valueAt(i);
             missing += MissingKind.RAW.weight * amount.doubleValue() / RecipeGraph.MB_PER_PIECE;
         }
         return missing;
@@ -6585,26 +6698,26 @@ public final class CraftPlanner {
         private static final int OWN_TOOL_DETAILS = 1 << 18;
         private static final int ALL_SHARED = (1 << 19) - 1;
 
-        Map<ItemKey, Long> taken;
-        Map<ItemKey, Long> mainTaken;
-        Map<ItemKey, Long> produced;
-        Map<FluidKey, Long> fluidRemaining;
-        Set<FluidKey> fluidLoaded;
-        Map<FluidKey, Long> fluidConsumed;
-        Map<FluidKey, Long> fluidProduced;
-        Map<FluidKey, Long> fluidExtras;
-        Set<FluidKey> fluidPath;
-        Map<ItemKey, Long> missingItems;
-        Map<FluidKey, Long> missingFluids;
+        SmallMap<ItemKey, Long> taken;
+        SmallMap<ItemKey, Long> mainTaken;
+        SmallMap<ItemKey, Long> produced;
+        SmallMap<FluidKey, Long> fluidRemaining;
+        SmallSet<FluidKey> fluidLoaded;
+        SmallMap<FluidKey, Long> fluidConsumed;
+        SmallMap<FluidKey, Long> fluidProduced;
+        SmallMap<FluidKey, Long> fluidExtras;
+        SmallSet<FluidKey> fluidPath;
+        SmallMap<ItemKey, Long> missingItems;
+        SmallMap<FluidKey, Long> missingFluids;
         List<CraftStep> steps;
         final List<ActiveTool> activeTools = new ArrayList<ActiveTool>();
-        Map<ToolKind, ToolCounter> toolCounters;
-        Map<ItemKey, ToolDetailState> toolDetails;
-        Set<ItemKey> path;
-        Set<ItemKey> usedToolStates;
-        Map<ItemKey, Long> delivered;
-        Map<ItemKey, Long> extras;
-        Map<ItemKey, Double> toolValues;
+        SmallMap<ToolKind, ToolCounter> toolCounters;
+        SmallMap<ItemKey, ToolDetailState> toolDetails;
+        SmallSet<ItemKey> path;
+        SmallSet<ItemKey> usedToolStates;
+        SmallMap<ItemKey, Long> delivered;
+        SmallMap<ItemKey, Long> extras;
+        SmallMap<ItemKey, Double> toolValues;
         Set<ItemKey> pathTypesCache;
         ItemKey[] beingMadeTypes;
         ItemKey[] beingMadeKeys;
@@ -6656,12 +6769,10 @@ public final class CraftPlanner {
 
         private Map<ToolKind, ToolCounter> toolCountersForWrite() {
             if ((ownedMask & OWN_TOOL_COUNTERS) == 0) {
-                Map<ToolKind, ToolCounter> copy = new SmallMap<ToolKind, ToolCounter>();
-                for (Map.Entry<ToolKind, ToolCounter> entry : toolCounters.entrySet()) {
-                    copy.put(
-                        entry.getKey(),
-                        entry.getValue()
-                            .copy());
+                SmallMap<ToolKind, ToolCounter> copy = new SmallMap<ToolKind, ToolCounter>();
+                for (int i = 0; i < toolCounters.size(); i++) {
+                    copy.put(toolCounters.keyAt(i), toolCounters.valueAt(i)
+                        .copy());
                 }
                 toolCounters = copy;
                 ownedMask |= OWN_TOOL_COUNTERS;
@@ -6671,12 +6782,10 @@ public final class CraftPlanner {
 
         private Map<ItemKey, ToolDetailState> toolDetailsForWrite() {
             if ((ownedMask & OWN_TOOL_DETAILS) == 0) {
-                Map<ItemKey, ToolDetailState> copy = new SmallMap<ItemKey, ToolDetailState>();
-                for (Map.Entry<ItemKey, ToolDetailState> entry : toolDetails.entrySet()) {
-                    copy.put(
-                        entry.getKey(),
-                        entry.getValue()
-                            .copy());
+                SmallMap<ItemKey, ToolDetailState> copy = new SmallMap<ItemKey, ToolDetailState>();
+                for (int i = 0; i < toolDetails.size(); i++) {
+                    copy.put(toolDetails.keyAt(i), toolDetails.valueAt(i)
+                        .copy());
                 }
                 toolDetails = copy;
                 ownedMask |= OWN_TOOL_DETAILS;
