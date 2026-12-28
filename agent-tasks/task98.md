@@ -20,3 +20,6 @@ The project is a Minecraft 1.7.10 Forge mod for GT New Horizons 2.9.3, code in `
 - Tests must be able to fail: write the test first, see it fail on today's code, then repair. Never weaken an existing test.
 - Commit after every step that works. The computer runs other builds: one Gradle run at a time, focused tests while you work, at the end `./gradlew spotlessApply build` in `versions/1.7.10` until it passes. Timing tests that fail under load must pass alone; name them. Give the number of tests from the XML files.
 - End your message with a full report: each point, its test, what is open. Say plainly what you did not check.
+
+
+Addition from the reviewer: the minus button that shows a box is not only in the controller; the Destructor has it too (see the 10 ticks setting). Repair the shared sign for all windows.
