@@ -191,10 +191,15 @@ public final class ShiftCraftSession {
     }
 
     private void craftOne(InventoryCrafting matrix, ItemStore network, ItemStack result) {
+        CraftingGridLogic.Consume prepared = CraftingGridLogic.prepareConsume(matrix);
+        if (prepared == null) {
+            // Another mod's item failed before anything was consumed: no event, no result.
+            done = true;
+            return;
+        }
         ItemStack given = result.copy();
         announce(given, matrix);
-        if (!CraftingGridLogic.consumeOnce(matrix, playerMain, network, homeless, listener)) {
-            // Another mod's item failed before anything was consumed: no ingredients, no result.
+        if (!CraftingGridLogic.executeConsume(matrix, prepared, playerMain, network, homeless, listener)) {
             done = true;
             return;
         }
@@ -239,6 +244,12 @@ public final class ShiftCraftSession {
                     receiver.accept();
                     continue;
                 }
+                CraftingGridLogic.Consume prepared = CraftingGridLogic.prepareConsume(matrix);
+                if (prepared == null) {
+                    group.giveBack(network, playerMain, homeless);
+                    done = true;
+                    return;
+                }
                 ItemStack given = result.copy();
                 group.remember(matrix);
                 receiver.remember();
@@ -248,7 +259,8 @@ public final class ShiftCraftSession {
                     // A listener changed the grid or the inventory: finish this craft the plain
                     // way with everything back in its place, and calculate again.
                     group.giveBack(network, playerMain, homeless);
-                    if (CraftingGridLogic.consumeOnce(matrix, playerMain, network, homeless, listener)) {
+                    if (CraftingGridLogic
+                        .executeConsume(matrix, prepared, playerMain, network, homeless, listener)) {
                         crafts++;
                         CraftingGridLogic.refillMatrix(matrix, state, network);
                         give(given);

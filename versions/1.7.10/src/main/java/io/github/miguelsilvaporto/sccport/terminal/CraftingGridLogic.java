@@ -212,32 +212,90 @@ public final class CraftingGridLogic {
     }
 
     /**
-     * Consumes one ingredient from every non-empty matrix slot and keeps container items (buckets,
-     * tools) following {@code SlotCrafting.onPickupFromSlot}: an empty slot receives its container
-     * item; other leftovers go to the player inventory, the network or an empty grid slot. Items of
-     * other mods are asked for all containers first; if one of them fails nothing is consumed and
-     * the answer is false.
+     * Container items of a grid, asked before the crafting event so that a failing ingredient stops
+     * the craft before anything is announced, consumed or given out.
      */
-    static boolean consumeOnce(InventoryCrafting matrix, IInventory playerMain, ItemStore network,
-        List<ItemStack> homeless, CraftListener listener) {
-        ItemStack[] containers = new ItemStack[CraftingGridState.SLOTS];
-        boolean[] leaves = new boolean[CraftingGridState.SLOTS];
+    static final class Consume {
+
+        private final ItemKey[] keys = new ItemKey[CraftingGridState.SLOTS];
+        private final ItemStack[] containers = new ItemStack[CraftingGridState.SLOTS];
+        private final boolean[] leaves = new boolean[CraftingGridState.SLOTS];
+    }
+
+    /**
+     * Asks every non-empty slot for its container item. Returns null (after logging) when an
+     * ingredient of another mod fails; nothing has been changed or announced in that case.
+     */
+    static Consume prepareConsume(InventoryCrafting matrix) {
+        Consume prepared = new Consume();
         try {
             for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
                 ItemStack input = normalize(matrix.getStackInSlot(slot));
-                if (input == null || !input.getItem()
+                if (input == null) {
+                    continue;
+                }
+                prepared.keys[slot] = ItemKey.of(input);
+                if (!input.getItem()
                     .hasContainerItem(input)) {
                     continue;
                 }
+                prepared.containers[slot] = normalize(
+                    input.getItem()
+                        .getContainerItem(input.copy()));
+                prepared.leaves[slot] = input.getItem()
+                    .doesContainerItemLeaveCraftingGrid(input);
+            }
+        } catch (RuntimeException e) {
+            logContainerFailure(e);
+            return null;
+        }
+        return prepared;
+    }
+
+    private static void logContainerFailure(RuntimeException e) {
+        SccPort.LOG.warn("An ingredient failed to tell what remains of it; nothing was crafted", e);
+    }
+
+    private static boolean sameKey(ItemKey first, ItemKey second) {
+        return first == null ? second == null : first.equals(second);
+    }
+
+    /**
+     * Consumes one ingredient from every non-empty matrix slot and keeps container items (buckets,
+     * tools) following {@code SlotCrafting.onPickupFromSlot}: an empty slot receives its container
+     * item; other leftovers go to the player inventory, the network or an empty grid slot. The
+     * container items were asked by {@link #prepareConsume} before the crafting event; a slot the
+     * listener changed afterwards is asked again first, so a failure still consumes nothing.
+     */
+    static boolean executeConsume(InventoryCrafting matrix, Consume prepared, IInventory playerMain, ItemStore network,
+        List<ItemStack> homeless, CraftListener listener) {
+        ItemStack[] containers = new ItemStack[CraftingGridState.SLOTS];
+        boolean[] leaves = new boolean[CraftingGridState.SLOTS];
+        for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
+            ItemStack input = normalize(matrix.getStackInSlot(slot));
+            if (input == null) {
+                continue;
+            }
+            ItemKey key = ItemKey.of(input);
+            if (prepared != null && sameKey(prepared.keys[slot], key)) {
+                containers[slot] = prepared.containers[slot];
+                leaves[slot] = prepared.leaves[slot];
+                continue;
+            }
+            if (!input.getItem()
+                .hasContainerItem(input)) {
+                continue;
+            }
+            try {
                 containers[slot] = normalize(
                     input.getItem()
                         .getContainerItem(input.copy()));
                 leaves[slot] = input.getItem()
                     .doesContainerItemLeaveCraftingGrid(input);
+            } catch (RuntimeException e) {
+                logContainerFailure(e);
+                return false;
             }
-        } catch (RuntimeException e) {
-            SccPort.LOG.warn("An ingredient failed to tell what remains of it; nothing was crafted", e);
-            return false;
         }
         for (int slot = 0; slot < CraftingGridState.SLOTS; slot++) {
             ItemStack input = normalize(matrix.getStackInSlot(slot));
@@ -462,9 +520,13 @@ public final class CraftingGridLogic {
                 }
             }
             InventoryCrafting matrix = matrixOf(grid);
+            Consume prepared = prepareConsume(matrix);
+            if (prepared == null) {
+                return held;
+            }
             ItemStack given = result.copy();
             announce(listener, given, matrix);
-            if (!consumeOnce(matrix, playerMain, network, homeless, listener)) {
+            if (!executeConsume(matrix, prepared, playerMain, network, homeless, listener)) {
                 return held;
             }
             refillMatrix(matrix, state, network);

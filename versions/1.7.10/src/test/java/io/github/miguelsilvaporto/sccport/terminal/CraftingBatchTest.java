@@ -845,6 +845,37 @@ class CraftingBatchTest {
     }
 
     @Test
+    void aFailingContainerFiresNoEventAndGivesNoGift() {
+        Item broken = new Item() {
+
+            @Override
+            public boolean hasContainerItem(ItemStack stack) {
+                return true;
+            }
+
+            @Override
+            public ItemStack getContainerItem(ItemStack stack) {
+                throw new IllegalStateException("broken item");
+            }
+        };
+        recipes.add(shapeless(one(board, 1), one(milk, 1), one(broken, 1)));
+        for (boolean shift : new boolean[] { false, true }) {
+            World2 world = new World2();
+            world.player = new TestInventory(36);
+            world.state.setStackAndPattern(0, one(milk, 1));
+            world.state.setStackAndPattern(1, one(broken, 3));
+            world.gift = one(board, 5);
+            world.tricks.put(Integer.valueOf(0), Integer.valueOf(1));
+            String before = world.everything();
+            assertNull(
+                CraftingGridLogic
+                    .clickResult(world.state, finder(), null, shift, world.player, world.store, world.homeless, world));
+            assertEquals(before, world.everything(), "a craft that does not happen changes nothing");
+            assertTrue(world.events.isEmpty(), "a craft that does not happen fires no event: " + world.events);
+        }
+    }
+
+    @Test
     void aListenerThatFailsDoesNotStopTheCraft() {
         World2 world = new World2();
         world.player = new TestInventory(36);
