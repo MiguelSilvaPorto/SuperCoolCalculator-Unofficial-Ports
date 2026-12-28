@@ -36,6 +36,13 @@ public final class CraftPlanner {
     public static final int MAX_DEPTH = 64;
     public static final int MAX_STEPS = 4096;
     public static final int MAX_VISITED_NODES = 100000;
+    /** Bounds on trying to make a fluid inside one search, so failed fluid chains cannot stop the plan. */
+    private static final long MAX_FLUID_NODES = 512L;
+    private static final int MAX_FLUID_RECIPES = 8;
+    private static final long FLUID_ATTEMPT_VISITED = 256L;
+    private static final long TOOL_ATTEMPT_VISITED = 512L;
+    private static final long MAX_TOOL_ATTEMPTS = 512L;
+    private static final long RECIPE_ATTEMPT_VISITED = 512L;
     private static final int MAX_WORKED_NODES = 20000;
     /** Work spent on looking for better ways after a first one was found. */
     private static final int MAX_BETTER_NODES = 1500;
@@ -72,6 +79,7 @@ public final class CraftPlanner {
     /** True when a possible search touched a tool slot at all. */
     private boolean touchedTool;
     private final Map<ItemKey, List<CraftRecipe>> recipeCache = new HashMap<ItemKey, List<CraftRecipe>>();
+    private final Map<FluidKey, List<CraftRecipe>> fluidRecipeCache = new HashMap<FluidKey, List<CraftRecipe>>();
     private final Map<ItemKey, List<CraftRecipe>> choiceRecipeCache = new HashMap<ItemKey, List<CraftRecipe>>();
     private final Map<Ingredient, RecipeChoices.IngredientChoice> ingredientChoiceCache = new IdentityHashMap<Ingredient, RecipeChoices.IngredientChoice>();
     private final Map<ItemKey, List<CraftRecipe>> outputMatchCache = new HashMap<ItemKey, List<CraftRecipe>>();
@@ -113,6 +121,9 @@ public final class CraftPlanner {
     /** Only the question whether there is a way at all, not which one is best. */
     private boolean anyWay;
     private long visitLimit = MAX_VISITED_NODES;
+    private long fluidNodes;
+    private long toolAttempts;
+    private boolean fluidPlanning;
 
     private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred,
         Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitMachineTypes,
@@ -507,6 +518,274 @@ public final class CraftPlanner {
         return planner.run(targetKey, amount, stock);
     }
 
+    /** Plans a new fluid amount from items/fluids, using fluid steps when needed. */
+    public static CraftPlan planFluid(FluidKey fluid, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices,
+        PlanEnvironment environment, BooleanSupplier cancellation) {
+        if (fluid == null) {
+            throw new IllegalArgumentException("target fluid must not be null");
+        }
+        if (amount < 0L) {
+            throw new IllegalArgumentException("amount must not be negative");
+        }
+        if (source == null) {
+            throw new IllegalArgumentException("recipe source must not be null");
+        }
+        if (!source.isReady()) {
+            return impossibleFluid(fluid, amount, PlanProblem.RECIPES_NOT_READY, source.getNotReadyReason());
+        }
+        List<ItemKey> preferred = new ArrayList<ItemKey>();
+        if (preferredItems != null) {
+            for (ItemKey key : preferredItems) {
+                if (key != null) {
+                    preferred.add(key);
+                }
+            }
+        }
+        Map<ItemKey, Long> seeds = new LinkedHashMap<ItemKey, Long>();
+        if (seedStock != null) {
+            for (Map.Entry<ItemKey, Long> entry : seedStock.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null && entry.getValue()
+                    .longValue() > 0L) {
+                    seeds.put(entry.getKey(), Long.valueOf(entry.getValue()
+                        .longValue()));
+                }
+            }
+        }
+        Set<ItemKey> heldTools = new LinkedHashSet<ItemKey>();
+        if (machineTools != null) {
+            for (ItemKey key : machineTools) {
+                if (key != null) {
+                    heldTools.add(key);
+                }
+            }
+        }
+        Set<String> freeCircuits = new LinkedHashSet<String>();
+        if (freeCircuitTypes != null) {
+            for (String type : freeCircuitTypes) {
+                if (type != null && !type.isEmpty()) {
+                    freeCircuits.add(type);
+                }
+            }
+        }
+        CraftPlanner planner = new CraftPlanner(
+            source,
+            fluidStore == null ? FluidStore.empty() : fluidStore,
+            fluidOption == null ? FluidOption.AUTO : fluidOption,
+            Collections.unmodifiableList(preferred),
+            Collections.unmodifiableMap(seeds),
+            Collections.unmodifiableSet(heldTools),
+            Collections.unmodifiableSet(freeCircuits),
+            recipeChoices,
+            environment,
+            cancellation);
+        return planner.runFluid(fluid, amount, stock);
+    }
+
+    private static CraftPlan impossibleFluid(FluidKey fluid, long amount, PlanProblem problem, String message) {
+        return new CraftPlan(
+            null,
+            fluid,
+            amount,
+            false,
+            problem,
+            message,
+            Collections.<CraftStep>emptyList(),
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<FluidKey, Long>emptyMap(),
+            Collections.<FluidKey, Long>emptyMap(),
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<FluidKey, Long>emptyMap(),
+            Collections.<ToolSummary>emptyList(),
+            Collections.<ToolDetail>emptyList(),
+            0.0D);
+    }
+
+    private CraftPlan runFluid(FluidKey fluid, long amount, Map<ItemKey, Long> stockInput) {
+        loadStock(stockInput);
+        if (amount == 0L) {
+            return new CraftPlan(
+                null,
+                fluid,
+                amount,
+                true,
+                PlanProblem.NONE,
+                null,
+                Collections.<CraftStep>emptyList(),
+                Collections.<ItemKey, Long>emptyMap(),
+                Collections.<ItemKey, Long>emptyMap(),
+                Collections.<FluidKey, Long>emptyMap(),
+                Collections.<FluidKey, Long>emptyMap(),
+                Collections.<ItemKey, Long>emptyMap(),
+                Collections.<FluidKey, Long>emptyMap(),
+                Collections.<ToolSummary>emptyList(),
+                Collections.<ToolDetail>emptyList(),
+                0.0D);
+        }
+        prepareFluid(fluid);
+        CraftPlan plan = searchFluid(fluid, amount, stockInput, false);
+        if (plan != null) {
+            return plan;
+        }
+        plan = searchFluid(fluid, amount, stockInput, true);
+        return plan == null ? impossibleFluid(fluid, amount, PlanProblem.RECIPE_LOOP, null) : plan;
+    }
+
+    private void prepareFluid(FluidKey fluid) {
+        graph = source instanceof ReachabilitySource ? ((ReachabilitySource) source).recipeGraph() : null;
+        if (graph == null) {
+            graph = RecipeGraph.of(relatedRecipes(fluid));
+        }
+        fluidPlanning = true;
+        reachable = graph.reachable(
+            initialStock,
+            seedStock,
+            machineTools,
+            fluidStore,
+            environment,
+            freeCircuitMachineTypes,
+            cancelled);
+    }
+
+    private Collection<CraftRecipe> relatedRecipes(FluidKey targetFluid) {
+        Map<CraftRecipe, Boolean> found = new IdentityHashMap<CraftRecipe, Boolean>();
+        List<CraftRecipe> result = new ArrayList<CraftRecipe>();
+        Set<ItemKey> seenItems = new HashSet<ItemKey>();
+        Set<FluidKey> seenFluids = new HashSet<FluidKey>();
+        List<ItemKey> openItems = new ArrayList<ItemKey>();
+        List<FluidKey> openFluids = new ArrayList<FluidKey>();
+        openFluids.add(targetFluid);
+        while (!openItems.isEmpty() || !openFluids.isEmpty()) {
+            checkCancelled();
+            List<CraftRecipe> recipes = new ArrayList<CraftRecipe>();
+            if (!openFluids.isEmpty()) {
+                FluidKey fluid = openFluids.remove(openFluids.size() - 1);
+                if (!seenFluids.add(fluid)) {
+                    continue;
+                }
+                List<CraftRecipe> foundRecipes = source.recipesForFluid(fluid);
+                if (foundRecipes != null) {
+                    recipes.addAll(foundRecipes);
+                }
+            } else {
+                ItemKey key = openItems.remove(openItems.size() - 1);
+                if (!seenItems.add(key)) {
+                    continue;
+                }
+                ItemStack wanted = key.toStack(1);
+                recipes.addAll(recipesFor(key));
+                if (key.getDamage() == OreDictionary.WILDCARD_VALUE || ToolLogic.isToolStack(wanted)) {
+                    recipes.addAll(recipesMatching(wanted));
+                }
+            }
+            for (CraftRecipe recipe : recipes) {
+                if (recipe == null || found.put(recipe, Boolean.TRUE) != null) {
+                    continue;
+                }
+                result.add(recipe);
+                for (Ingredient ingredient : recipe.getIngredients()) {
+                    for (ItemStack accepted : ingredient.accepted()) {
+                        openItems.add(ItemKey.of(accepted));
+                    }
+                }
+                for (Ingredient tool : recipe.getTools()) {
+                    for (ItemStack accepted : tool.accepted()) {
+                        openItems.add(ItemKey.of(accepted));
+                    }
+                }
+                if (recipe.getCircuit() != null) {
+                    openItems.add(ItemKey.of(recipe.getCircuit()));
+                }
+                openFluids.addAll(recipe.getFluidInputs()
+                    .keySet());
+            }
+        }
+        return result;
+    }
+
+    private CraftPlan searchFluid(FluidKey fluid, long amount, Map<ItemKey, Long> stockInput, boolean collect) {
+        loadStock(stockInput);
+        prepareFluid(fluid);
+        memo.clear();
+        visited = 0L;
+        fluidNodes = 0L;
+        toolAttempts = 0L;
+        worked = 0L;
+        betterWork = 0L;
+        visitLimit = MAX_VISITED_NODES;
+        pathHits = 0L;
+        comparing = false;
+        ceiling = Double.POSITIVE_INFINITY;
+        anyWay = false;
+        toolCrafting = false;
+        touchedTool = false;
+        collecting = collect;
+        State state = new State();
+        try {
+            Outcome outcome = ensureFluidAvailable(state, fluid, amount, 0);
+            if (!outcome.isSuccess()) {
+                if (!collect && outcome.failure.problem == null) {
+                    return null;
+                }
+                PlanProblem problem = outcome.failure.problem == null ? PlanProblem.RECIPE_LOOP
+                    : outcome.failure.problem;
+                return impossibleFluid(fluid, amount, problem, null);
+            }
+            state = outcome.state;
+            boolean possible = !state.hasMissing();
+            for (ActiveTool tool : state.activeTools) {
+                ItemKey wornKey = ItemKey.of(tool.state);
+                if (wornKey != null) {
+                    addProduced(state, wornKey, 1L);
+                    ToolCounter counter = toolCounter(state, tool.kind);
+                    counter.toolsReturned = Math.addExact(counter.toolsReturned, 1L);
+                    ToolDetailState detail = toolDetail(state, tool.state, tool.kind);
+                    if (detail != null) {
+                        detail.returned = Math.addExact(detail.returned, 1L);
+                    }
+                }
+            }
+            Map<ItemKey, Long> itemsTaken = positiveItems(state.taken);
+            Map<ItemKey, Long> itemsLeft = positiveItems(state.produced);
+            Map<FluidKey, Long> fluidUsed = positiveFluids(state.fluidConsumed);
+            Map<FluidKey, Long> fluidsLeft = positiveFluids(state.fluidProduced);
+            List<ToolSummary> tools = new ArrayList<ToolSummary>();
+            for (Map.Entry<ToolKind, ToolCounter> entry : state.toolCounters.entrySet()) {
+                ToolCounter counter = entry.getValue();
+                tools.add(
+                    new ToolSummary(
+                        entry.getKey(),
+                        counter.usesNeeded,
+                        counter.toolsTaken,
+                        counter.toolsCrafted,
+                        counter.toolsBroken,
+                        counter.toolsReturned));
+            }
+            List<CraftStep> compacted = compactSteps(state.steps);
+            return new CraftPlan(
+                null,
+                fluid,
+                amount,
+                possible,
+                PlanProblem.NONE,
+                null,
+                compacted,
+                itemsTaken,
+                itemsLeft,
+                fluidUsed,
+                fluidsLeft,
+                positiveItems(state.missingItems),
+                positiveFluids(state.missingFluids),
+                tools,
+                toolDetails(state, compacted),
+                materialCost(state));
+        } catch (ArithmeticException e) {
+            return impossibleFluid(fluid, amount, PlanProblem.ARITHMETIC_OVERFLOW, null);
+        }
+    }
+
     private CraftPlan run(ItemKey targetKey, long amount, Map<ItemKey, Long> stockInput) {
         loadStock(stockInput);
         if (amount == 0L) {
@@ -581,6 +860,7 @@ public final class CraftPlanner {
         if (graph == null) {
             graph = RecipeGraph.of(relatedRecipes(targetKey));
         }
+        fluidPlanning = graph.hasFluidNodes();
         reachable = graph.reachable(
             initialStock,
             seedStock,
@@ -597,6 +877,8 @@ public final class CraftPlanner {
         prepare(targetKey);
         memo.clear();
         visited = 0L;
+        fluidNodes = 0L;
+        toolAttempts = 0L;
         worked = 0L;
         betterWork = 0L;
         visitLimit = MAX_VISITED_NODES;
@@ -650,21 +932,35 @@ public final class CraftPlanner {
         Map<CraftRecipe, Boolean> found = new IdentityHashMap<CraftRecipe, Boolean>();
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
         Set<ItemKey> seen = new HashSet<ItemKey>();
+        Set<FluidKey> seenFluids = new HashSet<FluidKey>();
         List<ItemKey> open = new ArrayList<ItemKey>();
+        List<FluidKey> openFluids = new ArrayList<FluidKey>();
         open.add(targetKey);
-        while (!open.isEmpty()) {
+        while (!open.isEmpty() || !openFluids.isEmpty()) {
             checkCancelled();
-            ItemKey key = open.remove(open.size() - 1);
-            if (!seen.add(key)) {
-                continue;
-            }
-            ItemStack wanted = key.toStack(1);
-            List<CraftRecipe> recipes = new ArrayList<CraftRecipe>(recipesFor(key));
-            if (key.getDamage() == OreDictionary.WILDCARD_VALUE || ToolLogic.isToolStack(wanted)) {
-                recipes.addAll(recipesMatching(wanted));
+            List<CraftRecipe> recipes = new ArrayList<CraftRecipe>();
+            if (!openFluids.isEmpty()) {
+                FluidKey fluid = openFluids.remove(openFluids.size() - 1);
+                if (!seenFluids.add(fluid)) {
+                    continue;
+                }
+                List<CraftRecipe> fluidRecipes = source.recipesForFluid(fluid);
+                if (fluidRecipes != null) {
+                    recipes.addAll(fluidRecipes);
+                }
+            } else {
+                ItemKey key = open.remove(open.size() - 1);
+                if (!seen.add(key)) {
+                    continue;
+                }
+                ItemStack wanted = key.toStack(1);
+                recipes.addAll(recipesFor(key));
+                if (key.getDamage() == OreDictionary.WILDCARD_VALUE || ToolLogic.isToolStack(wanted)) {
+                    recipes.addAll(recipesMatching(wanted));
+                }
             }
             for (CraftRecipe recipe : recipes) {
-                if (found.put(recipe, Boolean.TRUE) != null) {
+                if (recipe == null || found.put(recipe, Boolean.TRUE) != null) {
                     continue;
                 }
                 result.add(recipe);
@@ -677,6 +973,8 @@ public final class CraftPlanner {
                 if (recipe.getCircuit() != null) {
                     open.add(ItemKey.of(recipe.getCircuit()));
                 }
+                openFluids.addAll(recipe.getFluidInputs()
+                    .keySet());
             }
         }
         return result;
@@ -728,6 +1026,8 @@ public final class CraftPlanner {
     private CraftPlan search(ItemKey targetKey, long amount) {
         memo.clear();
         visited = 0L;
+        fluidNodes = 0L;
+        toolAttempts = 0L;
         worked = 0L;
         betterWork = 0L;
         visitLimit = MAX_VISITED_NODES;
@@ -800,6 +1100,7 @@ public final class CraftPlanner {
             List<CraftStep> compacted = compactSteps(state.steps);
             return new CraftPlan(
                 targetKey,
+                null,
                 amount,
                 possible,
                 PlanProblem.NONE,
@@ -808,6 +1109,7 @@ public final class CraftPlanner {
                 itemsTaken,
                 itemsLeft,
                 fluidUsed,
+                positiveFluids(state.fluidProduced),
                 positiveItems(state.missingItems),
                 positiveFluids(state.missingFluids),
                 tools,
@@ -1531,6 +1833,15 @@ public final class CraftPlanner {
         int tried = 0;
         for (CraftRecipe recipe : collecting ? recipesByGap(key, shortage) : orderedRecipesFor(key)) {
             checkCancelled();
+            if (fluidPlanning && !recipe.getFluidInputs()
+                .isEmpty()) {
+                ItemStack made = recipe.getOutput();
+                if (made != null && ToolLogic.describe(made) != null) {
+                    // Hand tools are cheaper from their own material; a fluid-made hand tool
+                    // leads into tool/mold cycles that are never needed for the order.
+                    continue;
+                }
+            }
             if (collecting) {
                 ItemKey ancestor = turnsBack(recipe, key, state);
                 if (ancestor != null) {
@@ -1582,11 +1893,30 @@ public final class CraftPlanner {
                         .isEmpty() ? Double.POSITIVE_INFINITY : bestQuality.materialCost;
                 double outerCeiling = ceiling;
                 ceiling = Math.min(ceiling, limit);
+                long attemptVisited = visited;
+                long attemptWorked = worked;
+                long attemptLimit = visitLimit;
+                long attemptCap = attemptLimit;
+                boolean capped = false;
+                if (fluidPlanning && !collecting && depth >= 3) {
+                    attemptCap = Math.min(attemptLimit, attemptVisited + RECIPE_ATTEMPT_VISITED);
+                    capped = attemptCap < attemptLimit;
+                    visitLimit = attemptCap;
+                }
                 Outcome made;
                 try {
                     made = runRecipe(state, key, recipe, times, netGain, selfPerRun, depth);
                 } finally {
                     ceiling = outerCeiling;
+                    visitLimit = attemptLimit;
+                }
+                if (capped && !made.isSuccess()) {
+                    // This recipe led into a dead fluid/tool chain; keep the rest of the search.
+                    visited = Math.min(visited, attemptVisited);
+                    worked = Math.min(worked, attemptWorked + 8L);
+                    if (made.failure.problem != null) {
+                        made = Outcome.failure(Failure.lacking());
+                    }
                 }
                 if (comparing && !wasComparing) {
                     betterWork += worked - workBefore;
@@ -1748,8 +2078,12 @@ public final class CraftPlanner {
                 fluid.getValue()
                     .longValue(),
                 times);
-            long used = consumeFluid(trial, fluid.getKey(), Math.min(need, fluidAvailable(trial, fluid.getKey())));
-            contribution.addFluid(fluid.getKey(), used);
+            Outcome suppliedFluid = ensureFluidAvailable(trial, fluid.getKey(), need, depth + 1);
+            if (!suppliedFluid.isSuccess()) {
+                return suppliedFluid;
+            }
+            trial = suppliedFluid.state;
+            long used = consumeFluidAny(trial, fluid.getKey(), need, contribution);
             if (used < need) {
                 if (!collecting) {
                     return Outcome.failure(Failure.lacking());
@@ -1758,6 +2092,7 @@ public final class CraftPlanner {
             }
         }
         addProduced(trial, key, Math.multiplyExact(times, netGain));
+        addGuaranteedFluidOutputs(trial, recipe, times, null);
         addRecipeReturns(trial, recipe, times);
         if (recipe.isMachineRecipe()) {
             PlanEnvironment.MachineTiming timing = machineTiming(recipe);
@@ -2105,8 +2440,17 @@ public final class CraftPlanner {
             plainTemplates.add(template);
         }
         Choice choice = new Choice();
-        for (ToolGroup group : toolGroups.values()) {
+        List<ToolGroup> orderedGroups = new ArrayList<ToolGroup>(toolGroups.values());
+        Collections.sort(orderedGroups, (first, second) -> {
+            boolean firstOne = first.kind.getMode() == ToolKind.WearMode.ONE_USE;
+            boolean secondOne = second.kind.getMode() == ToolKind.WearMode.ONE_USE;
+            return Boolean.compare(firstOne, secondOne);
+        });
+        for (ToolGroup group : orderedGroups) {
             checkCancelled();
+            if (group.kind.getMode() == ToolKind.WearMode.ONE_USE && choice.state != null) {
+                continue;
+            }
             long branchVisited = visited;
             Outcome outcome = supplyToolKind(state.copy(), group, uses, depth);
             if (!outcome.isSuccess() && outcome.failure.problem != null && visited > visitLimit) {
@@ -3274,9 +3618,37 @@ public final class CraftPlanner {
                 least = 0.0D;
             } else {
                 for (CraftRecipe recipe : orderedRecipesFor(key)) {
-                    least = Math.max(
-                        0.0D,
-                        recipeLowerBoundPerRun(recipe, new State()) / (double) recipe.getOutputCount());
+                    if (recipe == null || recipe.getOutputCount() <= 0) {
+                        continue;
+                    }
+                    if (recipe.getFluidInputs()
+                        .isEmpty()) {
+                        least = Math.max(
+                            0.0D,
+                            recipeLowerBoundPerRun(recipe, new State()) / (double) recipe.getOutputCount());
+                        break;
+                    }
+                    double cost = 0.0D;
+                    for (Ingredient ingredient : recipe.getIngredients()) {
+                        double cheapest = Double.POSITIVE_INFINITY;
+                        for (ItemStack accepted : ingredient.accepted()) {
+                            if (accepted != null && accepted.getItem() != null) {
+                                cheapest = Math.min(cheapest, reachable.cost(accepted));
+                            }
+                        }
+                        if (Double.isFinite(cheapest)) {
+                            cost += cheapest;
+                        }
+                    }
+                    for (Long amount : recipe.getFluidInputs()
+                        .values()) {
+                        if (amount != null) {
+                            // Fluid stock is shared with the order itself; do not make a
+                            // fluid-hungry tool look cheap just because the tank is full.
+                            cost += amount.doubleValue();
+                        }
+                    }
+                    least = Math.max(0.0D, cost / (double) recipe.getOutputCount());
                     break;
                 }
             }
@@ -3342,7 +3714,15 @@ public final class CraftPlanner {
             cost -= (double) output.getCount() * (double) output.getChance() / 10000.0D * materialValue(output.getItem());
         }
         for (CraftRecipe.FluidOutput output : recipe.getChanceFluidOutputs()) {
+            if (output.getChance() >= 10000) {
+                continue;
+            }
             cost -= (double) output.getAmount() * (double) output.getChance() / 10000.0D * fluidWeight(output.getFluid());
+        }
+        if (!recipe.getFluidInputs()
+            .isEmpty() || !recipe.getFluidOutputs()
+                .isEmpty()) {
+            cost = Math.max(0.0D, cost);
         }
         if (fresh) {
             recipeLowerBoundCache.put(recipe, Double.valueOf(cost));
@@ -4154,6 +4534,256 @@ public final class CraftPlanner {
         return actual;
     }
 
+    private long fluidTotalAvailable(State state, FluidKey fluid) {
+        if (fluid == null) {
+            return 0L;
+        }
+        return Math.addExact(countOf(state.fluidProduced, fluid), fluidAvailable(state, fluid));
+    }
+
+    private static void addProducedFluid(State state, FluidKey fluid, long amount, boolean extra) {
+        if (fluid == null || amount <= 0L) {
+            return;
+        }
+        addMapFluid(state.fluidProduced, fluid, amount);
+        if (extra) {
+            addMapFluid(state.fluidExtras, fluid, amount);
+        }
+    }
+
+    /** Consumes produced fluid first, then network storage; returns the amount really used. */
+    private long consumeFluidAny(State state, FluidKey fluid, long amount, Contribution contribution) {
+        if (fluid == null || amount <= 0L) {
+            return 0L;
+        }
+        long remaining = amount;
+        long fromProduced = Math.min(countOf(state.fluidProduced, fluid), remaining);
+        if (fromProduced > 0L) {
+            decrementFluid(state.fluidProduced, fluid, fromProduced);
+            if (state.fluidExtras.containsKey(fluid)) {
+                decrementFluid(state.fluidExtras, fluid, fromProduced);
+            }
+            remaining -= fromProduced;
+        }
+        long fromStore = consumeFluid(state, fluid, remaining);
+        remaining -= fromStore;
+        long used = amount - remaining;
+        if (contribution != null && used > 0L) {
+            contribution.addFluid(fluid, used);
+        }
+        return used;
+    }
+
+    /**
+     * Makes sure the fluid amount is available, either from earlier steps/store or by running
+     * recipes that give it. Produced fluid stays available for other steps and later use.
+     */
+    private Outcome ensureFluidAvailable(State state, FluidKey fluid, long needed, int depth) {
+        checkCancelled();
+        if (needed <= 0L) {
+            return Outcome.success(state, new Contribution());
+        }
+        if (fluid == null) {
+            return collecting ? lackingFluid(state, null, needed) : Outcome.failure(Failure.lacking());
+        }
+        if (depth > MAX_DEPTH) {
+            return Outcome.failure(Failure.limit(PlanProblem.DEPTH_LIMIT));
+        }
+        long available = fluidTotalAvailable(state, fluid);
+        if (available >= needed) {
+            return Outcome.success(state, new Contribution());
+        }
+        if (state.fluidPath.contains(fluid)) {
+            pathHits++;
+            return Outcome.failure(Failure.cycle());
+        }
+        long shortage = needed - available;
+        if (collecting) {
+            Outcome possible = tryPossible(() -> ensureFluidAvailable(state, fluid, needed, depth));
+            if (possible.isSuccess()) {
+                return possible;
+            }
+        }
+        List<CraftRecipe> recipes = recipesForFluid(fluid);
+        if (recipes.isEmpty()) {
+            return collecting ? lackingFluid(state, fluid, shortage) : Outcome.failure(Failure.lacking());
+        }
+        State bestState = null;
+        Quality bestQuality = null;
+        int tried = 0;
+        int tryLimit = collecting ? Math.min(COLLECT_RECIPES, MAX_FLUID_RECIPES) : MAX_FLUID_RECIPES;
+        for (CraftRecipe recipe : recipes) {
+            checkCancelled();
+            if (recipe == null || !recipe.isMachineRecipe()
+                && !recipe.hasItemOutput()) {
+                continue;
+            }
+            if (recipe.isMachineRecipe() && machineTiming(recipe) == null) {
+                continue;
+            }
+            if (recipe.getFluidInputs().containsKey(fluid)) {
+                // A recipe consuming the fluid it makes cannot create the first amount.
+                continue;
+            }
+            long out = recipe.getFluidOutputAmount(fluid);
+            if (out <= 0L) {
+                continue;
+            }
+            if (tried >= tryLimit) {
+                break;
+            }
+            tried++;
+            long times = ceilDiv(shortage, out);
+            long beforeVisited = visited;
+            long beforeWorked = worked;
+            long beforeBetter = betterWork;
+            long beforeLimit = visitLimit;
+            visitLimit = Math.min(beforeLimit, beforeVisited + FLUID_ATTEMPT_VISITED);
+            Outcome made;
+            try {
+                made = runFluidRecipe(state, fluid, recipe, times, depth);
+            } finally {
+                visitLimit = beforeLimit;
+            }
+            if (!made.isSuccess()) {
+                // A failed fluid chain must not use up the work of the item search around it.
+                visited = Math.min(visited, beforeVisited);
+                worked = Math.min(worked, beforeWorked + 1L);
+                betterWork = Math.min(betterWork, beforeBetter);
+                continue;
+            }
+            Quality candidate = quality(made.state);
+            if (bestQuality == null || candidate.betterThan(bestQuality)) {
+                bestState = made.state;
+                bestQuality = candidate;
+            }
+            if (!collecting && anyWay) {
+                break;
+            }
+        }
+        if (bestState != null) {
+            return Outcome.success(bestState, new Contribution());
+        }
+        return collecting ? lackingFluid(state, fluid, shortage) : Outcome.failure(Failure.lacking());
+    }
+
+    private Outcome lackingFluid(State state, FluidKey fluid, long missing) {
+        if (!collecting) {
+            return Outcome.failure(Failure.lacking());
+        }
+        State next = state.copy();
+        if (fluid != null && missing > 0L) {
+            addMissingFluid(next, fluid, missing);
+            addMapFluid(next.fluidProduced, fluid, missing);
+        }
+        return Outcome.success(next, new Contribution());
+    }
+
+    private List<CraftRecipe> recipesForFluid(FluidKey fluid) {
+        if (fluid == null) {
+            return Collections.emptyList();
+        }
+        List<CraftRecipe> cached = fluidRecipeCache.get(fluid);
+        if (cached == null) {
+            List<CraftRecipe> found = source.recipesForFluid(fluid);
+            if (found == null || found.isEmpty()) {
+                cached = Collections.emptyList();
+            } else {
+                List<CraftRecipe> ordered = new ArrayList<CraftRecipe>(found.size());
+                for (CraftRecipe recipe : found) {
+                    if (recipe != null) {
+                        ordered.add(recipe);
+                    }
+                }
+                final State empty = new State();
+                Collections.sort(ordered, (first, second) -> {
+                    double firstAmount = Math.max(1L, first.getFluidOutputAmount(fluid));
+                    double secondAmount = Math.max(1L, second.getFluidOutputAmount(fluid));
+                    int order = Double.compare(
+                        recipeLowerBoundPerRun(first, empty) / firstAmount,
+                        recipeLowerBoundPerRun(second, empty) / secondAmount);
+                    return order != 0 ? order : recipeSignature(first).compareTo(recipeSignature(second));
+                });
+                cached = Collections.unmodifiableList(ordered);
+            }
+            fluidRecipeCache.put(fluid, cached);
+        }
+        return cached;
+    }
+
+    private Outcome runFluidRecipe(State state, FluidKey fluid, CraftRecipe recipe, long times, int depth) {
+        State trial = state.copy();
+        trial.fluidPath.add(fluid);
+        ItemKey itemOutput = recipe.getOutputKey();
+        if (itemOutput != null) {
+            trial.path.add(itemOutput);
+        }
+        for (Ingredient tool : keptTools(recipe)) {
+            if (toolAvailableForChoice(trial, tool)) {
+                continue;
+            }
+            Outcome supplied = supplyMachineTool(trial, tool, depth + 1);
+            if (!supplied.isSuccess()) {
+                return supplied;
+            }
+            trial = supplied.state;
+        }
+        Contribution contribution = new Contribution();
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            if (itemOutput != null && ingredientIsOutput(ingredient, recipe) && recipe.selfConsumedPerRun() > 0L) {
+                // The item result is consumed as an ingredient; use it as an ordinary input.
+            }
+            Outcome supplied = supplyIngredient(trial, ingredient, times, depth + 1);
+            if (!supplied.isSuccess()) {
+                return supplied;
+            }
+            trial = supplied.state;
+            contribution.merge(supplied.contribution);
+            if (!collecting && materialCost(trial) > ceiling) {
+                return Outcome.failure(Failure.lacking());
+            }
+        }
+        for (Map.Entry<FluidKey, Long> input : recipe.getFluidInputs()
+            .entrySet()) {
+            long need = Math.multiplyExact(input.getValue().longValue(), times);
+            Outcome supplied = ensureFluidAvailable(trial, input.getKey(), need, depth + 1);
+            if (!supplied.isSuccess()) {
+                return supplied;
+            }
+            trial = supplied.state;
+            long used = consumeFluidAny(trial, input.getKey(), need, contribution);
+            if (used < need) {
+                if (!collecting) {
+                    return Outcome.failure(Failure.lacking());
+                }
+                addMissingFluid(trial, input.getKey(), need - used);
+            }
+        }
+        if (itemOutput != null) {
+            long count = Math.multiplyExact((long) recipe.getOutputCount(), times);
+            addProduced(trial, itemOutput, count);
+            addMap(trial.extras, itemOutput, count);
+        }
+        addGuaranteedFluidOutputs(trial, recipe, times, fluid);
+        addRecipeReturns(trial, recipe, times);
+        if (recipe.isMachineRecipe()) {
+            PlanEnvironment.MachineTiming timing = machineTiming(recipe);
+            trial.timeTicks += timing.getTicksPerRun() * (double) times;
+            trial.energyEu += timing.getEnergyPerRun() * (double) times;
+            trial.timeUnknown |= recipe.getDurationTicks() <= 0;
+        } else {
+            trial.timeTicks += environment.tableTicks(times);
+        }
+        trial.steps.add(
+            new CraftStep(recipe, times, contribution.itemsUsed, contribution.fluidUsed, contribution.toolUses));
+        trial.crafts = Math.addExact(trial.crafts, times);
+        trial.fluidPath.remove(fluid);
+        if (itemOutput != null) {
+            trial.path.remove(itemOutput);
+        }
+        return Outcome.success(trial, contribution);
+    }
+
     private boolean memoEligible(State state) {
         return state.produced.isEmpty() && state.activeTools.isEmpty()
             && state.toolCounters.isEmpty()
@@ -4284,7 +4914,36 @@ public final class CraftPlanner {
                     .longValue() * materialValue(entry.getKey());
             }
         }
+        for (Map.Entry<FluidKey, Long> entry : state.fluidExtras.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null
+                && entry.getValue()
+                    .longValue() > 0L) {
+                cost -= (double) entry.getValue()
+                    .longValue() * fluidWeight(entry.getKey());
+            }
+        }
         return cost;
+    }
+
+    /** Adds every guaranteed fluid output as a real availability, crediting unused byproducts. */
+    private void addGuaranteedFluidOutputs(State state, CraftRecipe recipe, long times, FluidKey primaryFluid) {
+        for (Map.Entry<FluidKey, Long> entry : recipe.getFluidOutputs()
+            .entrySet()) {
+            FluidKey fluid = entry.getKey();
+            if (fluid == null || entry.getValue() == null) {
+                continue;
+            }
+            long out = Math.multiplyExact(entry.getValue()
+                .longValue(), times);
+            Long consumed = recipe.getFluidInputs()
+                .get(fluid);
+            long in = consumed == null ? 0L : Math.multiplyExact(consumed.longValue(), times);
+            long net = out - Math.min(out, in);
+            if (net > 0L) {
+                boolean extra = primaryFluid == null || !primaryFluid.equals(fluid);
+                addProducedFluid(state, fluid, net, extra);
+            }
+        }
     }
 
     private void addRecipeReturns(State state, CraftRecipe recipe, long times) {
@@ -4302,7 +4961,7 @@ public final class CraftPlanner {
             }
         }
         for (CraftRecipe.FluidOutput output : recipe.getChanceFluidOutputs()) {
-            if (output == null || output.getChance() <= 0) {
+            if (output == null || output.getChance() <= 0 || output.getChance() >= 10000) {
                 continue;
             }
             double expected = (double) output.getAmount() * (double) times * (double) output.getChance() / 10000.0D;
@@ -4650,6 +5309,9 @@ public final class CraftPlanner {
         final Map<FluidKey, Long> fluidRemaining = new LinkedHashMap<FluidKey, Long>();
         final Set<FluidKey> fluidLoaded = new LinkedHashSet<FluidKey>();
         final Map<FluidKey, Long> fluidConsumed = new LinkedHashMap<FluidKey, Long>();
+        final Map<FluidKey, Long> fluidProduced = new LinkedHashMap<FluidKey, Long>();
+        final Map<FluidKey, Long> fluidExtras = new LinkedHashMap<FluidKey, Long>();
+        final Set<FluidKey> fluidPath = new LinkedHashSet<FluidKey>();
         final Map<ItemKey, Long> missingItems = new LinkedHashMap<ItemKey, Long>();
         final Map<FluidKey, Long> missingFluids = new LinkedHashMap<FluidKey, Long>();
         final List<CraftStep> steps = new ArrayList<CraftStep>();
@@ -4689,6 +5351,9 @@ public final class CraftPlanner {
             copy.fluidRemaining.putAll(fluidRemaining);
             copy.fluidLoaded.addAll(fluidLoaded);
             copy.fluidConsumed.putAll(fluidConsumed);
+            copy.fluidProduced.putAll(fluidProduced);
+            copy.fluidExtras.putAll(fluidExtras);
+            copy.fluidPath.addAll(fluidPath);
             copy.missingItems.putAll(missingItems);
             copy.missingFluids.putAll(missingFluids);
             copy.steps.addAll(steps);

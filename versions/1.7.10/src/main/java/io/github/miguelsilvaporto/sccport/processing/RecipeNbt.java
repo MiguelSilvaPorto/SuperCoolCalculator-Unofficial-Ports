@@ -217,7 +217,11 @@ public final class RecipeNbt {
         }
         ItemKey output = readKey(tag.getCompoundTag("output"));
         int outCount = tag.getInteger("outCount");
-        if (output == null || outCount <= 0 || outCount > RecipeByproduct.MAX_COUNT) {
+        if (output == null) {
+            if (outCount != 0) {
+                return null;
+            }
+        } else if (outCount <= 0 || outCount > RecipeByproduct.MAX_COUNT) {
             return null;
         }
         List<RecipeIngredient> ingredients = new ArrayList<RecipeIngredient>();

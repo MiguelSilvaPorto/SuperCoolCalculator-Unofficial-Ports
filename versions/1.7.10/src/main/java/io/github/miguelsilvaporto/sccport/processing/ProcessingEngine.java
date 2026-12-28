@@ -181,6 +181,8 @@ public final class ProcessingEngine {
     private long outputTakenUnits;
     private long outputFlushedUnits;
     private long pendingMainUnits;
+    private long pendingMainFluidUnits;
+    private long fluidOutputFlushedUnits;
     private String foreignReport = "";
 
     private final Map<ItemKey, Long> pendingReturns = new LinkedHashMap<ItemKey, Long>();
@@ -420,6 +422,8 @@ public final class ProcessingEngine {
         outputTakenUnits = 0L;
         outputFlushedUnits = 0L;
         pendingMainUnits = 0L;
+        pendingMainFluidUnits = 0L;
+        fluidOutputFlushedUnits = 0L;
         runOutputTaken = 0L;
         pendingReturns.clear();
         placedThisRun.clear();
@@ -445,7 +449,9 @@ public final class ProcessingEngine {
         progressSameTicks = 0;
         lastStallReason = "";
         if (!newRecipe.usable() || runsPlanned <= 0L) {
-            message = Localized.key("scc_processing.msg.net_gain_item", describe(newRecipe.output()));
+            message = Localized.key(
+                "scc_processing.msg.net_gain_item",
+                newRecipe.output() == null ? describeFluid(newRecipe.mainFluid()) : describe(newRecipe.output()));
             problemItem = newRecipe.output();
             status = Status.FAILED_NET_GAIN;
             phase = Phase.IDLE;
@@ -511,6 +517,8 @@ public final class ProcessingEngine {
         outputTakenUnits = 0L;
         outputFlushedUnits = 0L;
         pendingMainUnits = 0L;
+        pendingMainFluidUnits = 0L;
+        fluidOutputFlushedUnits = 0L;
         runOutputTaken = 0L;
         pendingReturns.clear();
         placedThisRun.clear();
@@ -707,12 +715,14 @@ public final class ProcessingEngine {
             if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
                 if (!flushPending()) {
                     status = Status.STORAGE_FULL;
+                    message = storageFullMessage();
                     return;
                 }
             }
         } else if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
             if (!flushPending()) {
                 status = Status.STORAGE_FULL;
+                message = storageFullMessage();
                 return;
             }
         }
@@ -779,7 +789,7 @@ public final class ProcessingEngine {
             }
             if (prep.result == PrepResult.STORAGE) {
                 status = Status.STORAGE_FULL;
-                message = "";
+                message = storageFullMessage();
                 return;
             }
             if (prep.result == PrepResult.STALLED) {
@@ -800,7 +810,7 @@ public final class ProcessingEngine {
                 machine = releaseAndTryAgain(machine, tried);
                 if (!pendingReturns.isEmpty() && !flushPending()) {
                     status = Status.STORAGE_FULL;
-                    message = "";
+                    message = storageFullMessage();
                     return;
                 }
                 continue;
@@ -831,7 +841,7 @@ public final class ProcessingEngine {
                 if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
                     if (!flushPending()) {
                         status = Status.STORAGE_FULL;
-                        message = "";
+                        message = storageFullMessage();
                         return;
                     }
                 }
@@ -855,7 +865,7 @@ public final class ProcessingEngine {
                 if (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty()) {
                     if (!flushPending()) {
                         status = Status.STORAGE_FULL;
-                        message = "";
+                        message = storageFullMessage();
                         return;
                     }
                 }
@@ -1522,6 +1532,9 @@ public final class ProcessingEngine {
                 int got = safeTakeOutputFluid(target, key, want);
                 if (got > 0) {
                     addPendingFluid(key, got);
+                    if (recipe.fluidOnly() && key.equals(recipe.mainFluid())) {
+                        pendingMainFluidUnits += got;
+                    }
                     collectedFluidOutputs.put(
                         key,
                         Long.valueOf(
@@ -1622,7 +1635,7 @@ public final class ProcessingEngine {
             }
         if (!flushPending()) {
             status = Status.STORAGE_FULL;
-            message = "";
+            message = storageFullMessage();
             return;
         }
         syncCreditedRuns();
@@ -1848,7 +1861,28 @@ public final class ProcessingEngine {
     }
 
     private void syncCreditedRuns() {
-        if (recipe == null || recipe.outputCount() <= 0) {
+        if (recipe == null) {
+            return;
+        }
+        if (recipe.fluidOnly()) {
+            long perRun = recipe.mainFluidAmount();
+            if (perRun <= 0L) {
+                return;
+            }
+            long done = fluidOutputFlushedUnits / perRun;
+            if (done > runsPlanned) {
+                done = runsPlanned;
+            }
+            if (done < 0L) {
+                done = 0L;
+            }
+            runsDone = done;
+            totalOutput = fluidOutputFlushedUnits;
+            seedsTaken = 0L;
+            delivered = fluidOutputFlushedUnits;
+            return;
+        }
+        if (recipe.outputCount() <= 0) {
             return;
         }
         long done = outputFlushedUnits / recipe.outputCount();
@@ -2315,6 +2349,7 @@ public final class ProcessingEngine {
         }
         if (!flushPending()) {
             status = Status.STORAGE_FULL;
+            message = storageFullMessage();
             return;
         }
         syncCreditedRuns();
@@ -2429,6 +2464,13 @@ public final class ProcessingEngine {
         pendingReturns.put(key, Long.valueOf(updated));
     }
 
+    private String storageFullMessage() {
+        if (!pendingFluidReturns.isEmpty()) {
+            return Localized.key("scc_processing.msg.waiting_fluid_room");
+        }
+        return "";
+    }
+
     private void addPendingFluid(FluidKey key, long amount) {
         if (key == null || amount <= 0L) {
             return;
@@ -2490,6 +2532,12 @@ public final class ProcessingEngine {
                 long filled = fluidStore.fill(key, remaining, false);
                 long moved = Math.max(0L, Math.min(remaining, filled));
                 remaining -= moved;
+                if (moved > 0L && recipe != null && recipe.fluidOnly() && key.equals(recipe.mainFluid())
+                    && pendingMainFluidUnits > 0L) {
+                    long credited = Math.min(moved, pendingMainFluidUnits);
+                    pendingMainFluidUnits -= credited;
+                    fluidOutputFlushedUnits += credited;
+                }
             } catch (Throwable ignored) {
                 // storage unavailable: keep the rest for the next tick
             }
@@ -2564,6 +2612,8 @@ public final class ProcessingEngine {
         tag.setLong("outputTakenUnits", outputTakenUnits);
         tag.setLong("outputFlushedUnits", outputFlushedUnits);
         tag.setLong("pendingMainUnits", pendingMainUnits);
+        tag.setLong("pendingMainFluidUnits", pendingMainFluidUnits);
+        tag.setLong("fluidOutputFlushedUnits", fluidOutputFlushedUnits);
         tag.setString("foreignReport", foreignReport == null ? "" : foreignReport);
         tag.setString("ownerKey", ownerKey == null ? "" : ownerKey);
         tag.setTag("pendingReturns", RecipeNbt.writeMap(pendingReturns));
@@ -2623,6 +2673,8 @@ public final class ProcessingEngine {
         outputTakenUnits = tag.getLong("outputTakenUnits");
         outputFlushedUnits = tag.getLong("outputFlushedUnits");
         pendingMainUnits = tag.getLong("pendingMainUnits");
+        pendingMainFluidUnits = tag.getLong("pendingMainFluidUnits");
+        fluidOutputFlushedUnits = tag.getLong("fluidOutputFlushedUnits");
         runOutputTaken = tag.getLong("runOutputTaken");
         foreignReport = tag.getString("foreignReport");
         String key = tag.getString("ownerKey");

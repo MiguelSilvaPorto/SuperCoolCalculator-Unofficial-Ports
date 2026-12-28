@@ -21,6 +21,16 @@ public interface RecipeSource {
     /** Returns all recipes whose output has the given key (item, damage and NBT; count ignored). */
     List<CraftRecipe> recipesFor(ItemKey output);
 
+    /** Returns all recipes whose guaranteed output includes the given fluid. */
+    default List<CraftRecipe> recipesForFluid(FluidKey fluid) {
+        return Collections.emptyList();
+    }
+
+    /** Fluid keys that at least one recipe of this source produces. */
+    default Set<FluidKey> fluidOutputKeys() {
+        return Collections.emptySet();
+    }
+
     /** True when a recipe output key matches a tool pattern: item, damage and optional NBT. */
     static boolean patternMatches(ItemStack pattern, ItemKey key) {
         if (pattern == null || pattern.getItem() == null || key == null || pattern.getItem() != key.getItem()) {

@@ -1184,6 +1184,29 @@ public final class RealRecipes implements RecipeSource {
         return source;
     }
 
+    /** The network's real recipes plus extra fixtures (for example fluid-only recipes). */
+    public synchronized RecipeSource sourceWith(Network network, List<TaughtRecipe> extra) {
+        List<String> machines = new ArrayList<String>(network.machineTypes());
+        Collections.sort(machines);
+        List<TaughtRecipe> taught = new ArrayList<TaughtRecipe>();
+        for (int line = 0; line < recipeLines.length; line++) {
+            if (machines.contains(recipeLines[line].substring(0, recipeLines[line].indexOf('\t')))) {
+                TaughtRecipe recipe = taughtRecipe(line);
+                if (recipe != null) {
+                    taught.add(recipe);
+                }
+            }
+        }
+        if (extra != null) {
+            for (TaughtRecipe recipe : extra) {
+                if (recipe != null) {
+                    taught.add(recipe);
+                }
+            }
+        }
+        return new MachineRecipeSource(table, MachineRecipeIndex.of(taught));
+    }
+
     /** A plan as an order of the player asks for it. */
     public CraftPlan plan(String networkName, ItemKey target, int amount, FluidStore fluids) {
         Network network = network(networkName);

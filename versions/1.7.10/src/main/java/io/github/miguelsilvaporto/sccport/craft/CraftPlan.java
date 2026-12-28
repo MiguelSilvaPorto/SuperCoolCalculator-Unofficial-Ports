@@ -12,6 +12,7 @@ import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 public final class CraftPlan {
 
     private final ItemKey targetKey;
+    private final FluidKey targetFluid;
     private final long targetAmount;
     private final boolean possible;
     private final PlanProblem problem;
@@ -21,6 +22,7 @@ public final class CraftPlan {
     private final Map<ItemKey, Long> itemsLeft;
     private final Map<ItemKey, Long> leftovers;
     private final Map<FluidKey, Long> fluidUsed;
+    private final Map<FluidKey, Long> fluidsLeft;
     private final Map<ItemKey, Long> missingItems;
     private final Map<FluidKey, Long> missingFluids;
     private final List<ToolSummary> tools;
@@ -91,7 +93,32 @@ public final class CraftPlan {
         List<CraftStep> steps, Map<ItemKey, Long> itemsTaken, Map<ItemKey, Long> itemsLeft,
         Map<FluidKey, Long> fluidUsed, Map<ItemKey, Long> missingItems, Map<FluidKey, Long> missingFluids,
         List<ToolSummary> tools, List<ToolDetail> toolDetails, double materialCost) {
+        this(
+            targetKey,
+            null,
+            targetAmount,
+            possible,
+            problem,
+            problemMessage,
+            steps,
+            itemsTaken,
+            itemsLeft,
+            fluidUsed,
+            Collections.<FluidKey, Long>emptyMap(),
+            missingItems,
+            missingFluids,
+            tools,
+            toolDetails,
+            materialCost);
+    }
+
+    CraftPlan(ItemKey targetKey, FluidKey targetFluid, long targetAmount, boolean possible, PlanProblem problem,
+        String problemMessage, List<CraftStep> steps, Map<ItemKey, Long> itemsTaken, Map<ItemKey, Long> itemsLeft,
+        Map<FluidKey, Long> fluidUsed, Map<FluidKey, Long> fluidsLeft, Map<ItemKey, Long> missingItems,
+        Map<FluidKey, Long> missingFluids, List<ToolSummary> tools, List<ToolDetail> toolDetails,
+        double materialCost) {
         this.targetKey = targetKey;
+        this.targetFluid = targetFluid;
         this.targetAmount = targetAmount;
         this.possible = possible;
         this.problem = problem == null ? PlanProblem.NONE : problem;
@@ -101,6 +128,7 @@ public final class CraftPlan {
         this.itemsTaken = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(itemsTaken));
         this.itemsLeft = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(itemsLeft));
         this.fluidUsed = Collections.unmodifiableMap(new LinkedHashMap<FluidKey, Long>(fluidUsed));
+        this.fluidsLeft = Collections.unmodifiableMap(new LinkedHashMap<FluidKey, Long>(fluidsLeft));
         Map<ItemKey, Long> extra = new LinkedHashMap<ItemKey, Long>(itemsLeft);
         if (targetKey != null && targetAmount > 0) {
             Long current = extra.get(targetKey);
@@ -143,6 +171,15 @@ public final class CraftPlan {
 
     public ItemKey getTargetKey() {
         return targetKey;
+    }
+
+    /** The fluid asked for when this is a fluid order plan, else null. */
+    public FluidKey getTargetFluid() {
+        return targetFluid;
+    }
+
+    public boolean isFluidTarget() {
+        return targetFluid != null;
     }
 
     public long getTargetAmount() {
@@ -198,6 +235,11 @@ public final class CraftPlan {
     /** Fluid that must be drained from the store, in mB. */
     public Map<FluidKey, Long> getFluidUsed() {
         return fluidUsed;
+    }
+
+    /** Fluids produced by the plan and still left in the network, in mB. */
+    public Map<FluidKey, Long> getFluidsLeft() {
+        return fluidsLeft;
     }
 
     /** Base item materials still missing, with exact counts. */
