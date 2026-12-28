@@ -8,6 +8,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -85,16 +86,41 @@ public final class WorldOrderHost implements ProcessingOrderHost {
         return world == null ? -1L : world.getTotalWorldTime();
     }
 
-    public static String networkKeyOf(World world) {
-        if (world == null) {
+    private static final Map<NetworkView, String> KEYS = new WeakHashMap<NetworkView, String>();
+
+    /**
+     * Name of a cable network: its dimension and its lowest block, the same from wherever the network was scanned and
+     * after a restart. Empty when there is no network.
+     */
+    public static String networkKeyOf(NetworkView view) {
+        if (view == null) {
             return "";
         }
-        return world.provider.dimensionId + ":" + System.identityHashCode(world);
+        String key = KEYS.get(view);
+        if (key == null) {
+            NetworkView.Site first = null;
+            for (NetworkView.Site site : view.sites()) {
+                if (first == null || site.x() < first.x()
+                    || site.x() == first.x()
+                        && (site.y() < first.y() || site.y() == first.y() && site.z() < first.z())) {
+                    first = site;
+                }
+            }
+            if (first == null) {
+                key = "";
+            } else {
+                Object world = first.worldKey();
+                String dimension = world instanceof World ? String.valueOf(((World) world).provider.dimensionId) : "";
+                key = dimension + ":" + first.x() + "," + first.y() + "," + first.z();
+            }
+            KEYS.put(view, key);
+        }
+        return key;
     }
 
     @Override
     public String networkKey() {
-        return networkKeyOf(world);
+        return networkKeyOf(view());
     }
 
     @Override

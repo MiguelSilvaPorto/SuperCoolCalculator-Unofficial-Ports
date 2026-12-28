@@ -385,7 +385,10 @@ final class OrderSafetyWorld {
 
         @Override
         public String refusal(TaughtRecipe recipe) {
-            if (recipe != null && recipe == calculator.machine.refused) {
+            TaughtRecipe refused = calculator.machine.refused;
+            if (recipe != null && refused != null
+                && refused.output()
+                    .equals(recipe.output())) {
                 return "Refused";
             }
             return state().refusal(recipe);

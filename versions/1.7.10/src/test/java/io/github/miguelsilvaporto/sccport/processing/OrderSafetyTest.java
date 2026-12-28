@@ -898,6 +898,42 @@ class OrderSafetyTest {
 
     // --- defect 7: machines are shared inside one network, and only by orders that can use them
 
+    @Test
+    void anOrderThatNoMachineAcceptsTakesNoShareOfTheMachines() {
+        Working work = new Working("share", 4, 64);
+        TaughtRecipe refused = recipe("share_refused", "test:share", item("share_other"), item("share_other_in"));
+        for (FakeMachine machine : work.machines) {
+            machine.refused = refused;
+        }
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        ItemKey input = refused.ingredients()
+            .get(0)
+            .item();
+        stock.put(input, 8L);
+        work.network.rawStorage.put(input.toStack(8));
+        ProcessingOrderJob other = ProcessingOrderJob.create(
+            21L,
+            0,
+            64,
+            0,
+            "somebody",
+            plan(
+                refused.output()
+                    .toStack(1),
+                8,
+                stock,
+                refused));
+        assertTrue(other.begin(work.host));
+        for (int i = 0; i < 5; i++) {
+            tick(work.world, work.host, other, work.job);
+        }
+        assertEquals(
+            4,
+            work.job.machineUses()
+                .size(),
+            "all four machines work for the only order that can use them");
+    }
+
     // --- defect 11: one special item, two machines, several runs each
 
     @Test

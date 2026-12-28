@@ -382,6 +382,8 @@ public final class ProcessingOrderJob {
         int progress = -1;
         int maxProgress = -1;
         boolean stepHasFluids;
+        /** False while its machine is not among those of the network, so it takes no share of them. */
+        boolean offered = true;
         ProcessingEngine.Offer offer;
         ProcessingOrderHost.MachineSlot boundSlot;
 
@@ -750,7 +752,7 @@ public final class ProcessingOrderJob {
                 return true;
             }
             for (MachineUse use : uses) {
-                if (use.stepIndex >= 0 && use.stepIndex < steps.size()) {
+                if (use.offered && use.stepIndex >= 0 && use.stepIndex < steps.size()) {
                     Step step = steps.get(use.stepIndex);
                     if (step.machine && machineType != null && machineType.equals(step.machineType)) {
                         return true;
@@ -1243,6 +1245,7 @@ public final class ProcessingOrderJob {
                 }
             }
         }
+        use.offered = matched != null;
         if (matched != null && use.machineId != null && !use.machineId.isEmpty()) {
             use.remember(matched);
             use.machineIdentity = safeIdentity(matched.target, use.machineId);
@@ -1536,9 +1539,6 @@ public final class ProcessingOrderJob {
                 if (fluidRuns <= 0L) {
                     continue;
                 }
-                if (step.machineType != null) {
-                    nextReadyKinds.add(step.machineType);
-                }
                 StepCandidates candidates = candidateCache.get(Integer.valueOf(i));
                 boolean missing = candidates == null;
                 if (missing) {
@@ -1564,6 +1564,10 @@ public final class ProcessingOrderJob {
                     if (kindCount <= 0) {
                         continue;
                     }
+                }
+                if (step.machineType != null) {
+                    // only an order that has a machine for its work takes a share of that kind
+                    nextReadyKinds.add(step.machineType);
                 }
                 int held = heldForShareKey(step);
                 OrderShare.ready(key, this, playerName, now);
@@ -2196,6 +2200,7 @@ public final class ProcessingOrderJob {
         for (MachineUse use : uses) {
             if (use.stepIndex >= 0 && use.stepIndex < steps.size()
                 && use.engine != null
+                && use.offered
                 && use.engine.isActive()
                 && sameShareKind(steps.get(use.stepIndex), step)) {
                 held++;
