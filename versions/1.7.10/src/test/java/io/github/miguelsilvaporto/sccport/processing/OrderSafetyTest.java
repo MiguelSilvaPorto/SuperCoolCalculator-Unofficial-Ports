@@ -900,4 +900,35 @@ class OrderSafetyTest {
 
     // --- defect 11: one special item, two machines, several runs each
 
+    @Test
+    void oneSpecialItemServesTwoMachinesWithoutAStall() {
+        for (boolean special : new boolean[] { true, false }) {
+            String name = "one_special" + special;
+            Item ingot = item(name + "_ingot");
+            Item plate = item(name + "_plate");
+            Item lens = tool(name + "_lens");
+            TaughtRecipe recipe = special ? recipeWithSpecial(name, "test:" + name, plate, ingot, lens)
+                : recipeWithTool(name, "test:" + name, plate, ingot, lens);
+            OrderSafetyWorld world = new OrderSafetyWorld();
+            FakeNetwork network = world.network(name, 0, 64, 0);
+            network.rawStorage.put(ingot, 64);
+            network.rawStorage.put(lens, 1);
+            for (int i = 0; i < 2; i++) {
+                FakeMachine machine = machine(world, network, "test:" + name, 2 + i, 64, 1, recipe);
+                calculator(world, network, 2 + i, 64, 0, machine);
+            }
+            Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+            stock.put(key(ingot), 64L);
+            stock.put(key(lens), 1L);
+            FakeHost host = network.host();
+            ProcessingOrderJob job = ProcessingOrderJob
+                .create(50L, 0, 64, 0, "player", plan(stack(plate, 1), 64, stock, recipe));
+            assertTrue(job.begin(host));
+            runUntilFinished(world, host, job, 1000);
+            assertEquals(ProcessingOrderJob.State.DONE, job.state(), job.message());
+            assertEquals(64L, network.rawStorage.count(key(plate)));
+            assertEquals(1L, network.rawStorage.count(key(lens)));
+            assertEquals(65L, world.totalItems());
+        }
+    }
 }

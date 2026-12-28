@@ -1278,9 +1278,8 @@ public final class ProcessingOrderJob {
         }
         if (engine.isActive()) {
             if (engine.waitingTool() != null && !aborting && !cancelRequested) {
-                if (!ensureFromNetwork(host.storage(), engine.waitingTool(), 1L, now)) {
-                    wantedTools.put(engine.waitingTool(), Long.valueOf(now + FETCH_RETRY_TICKS + 5L));
-                }
+                // It may well be parked in another machine of this very order.
+                obtainTool(host, engine.waitingTool(), null, slots, now);
             }
             return;
         }
