@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFalling;
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.EntityList;
@@ -426,6 +427,10 @@ public final class GravityTestWorld extends World {
             PlayerMP player = (PlayerMP) UNSAFE.allocateInstance(PlayerMP.class);
             player.worldObj = this;
             put(Entity.class, "boundingBox", player, AxisAlignedBB.getBoundingBox(0, 0, 0, 0, 0, 0));
+            DataWatcher dataWatcher = new DataWatcher(player);
+            dataWatcher.addObject(0, Byte.valueOf((byte) 0));
+            dataWatcher.addObject(1, Byte.valueOf((byte) 0));
+            put(Entity.class, "dataWatcher", player, dataWatcher);
             player.width = 0.6F;
             player.height = 1.8F;
             player.name = name;
@@ -459,6 +464,18 @@ public final class GravityTestWorld extends World {
 
     void set(int x, int y, int z, Block block) {
         setBlock(x, y, z, block, 0, 3);
+    }
+
+    void put(int x, int y, int z, Block block, TileEntity tile) {
+        setBlock(x, y, z, block, 0, 3);
+        if (tile != null) {
+            tile.setWorldObj(this);
+            tile.xCoord = x;
+            tile.yCoord = y;
+            tile.zCoord = z;
+            tile.blockType = block;
+            tiles.put(key(x, y, z), tile);
+        }
     }
 
     TileEntityGravityLift lift(int x, int y, int z) {

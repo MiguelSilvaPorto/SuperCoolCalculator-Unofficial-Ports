@@ -10,6 +10,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 
 /** Server side handler for a NEI recipe transfer into the shared crafting grid. */
@@ -42,6 +43,8 @@ public final class CraftingTransferHandler implements IMessageHandler<CraftingTr
                     }
                 }
             }
+            PlayerItems.changed(player);
+            container.detectAndSendChanges();
             player.updateHeldItem();
         } catch (RuntimeException e) {
             SccPort.LOG.warn("Ignoring invalid recipe transfer request", e);

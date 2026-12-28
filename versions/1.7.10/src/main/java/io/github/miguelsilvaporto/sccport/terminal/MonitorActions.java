@@ -17,6 +17,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJobView;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
@@ -112,7 +113,7 @@ public final class MonitorActions {
             player.dropPlayerItemWithRandomChoice(outcome.getOverflow(), false);
         }
         if (outcome.isChanged()) {
-            player.inventory.markDirty();
+            PlayerItems.changed(player);
             updateHeld(player);
         }
         if (outcome.getMessageKey() != null) {

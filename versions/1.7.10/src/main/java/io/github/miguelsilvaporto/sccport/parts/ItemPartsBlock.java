@@ -18,6 +18,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 public class ItemPartsBlock extends ItemBlock {
@@ -37,6 +38,9 @@ public class ItemPartsBlock extends ItemBlock {
         boolean replaceable = world != null && world.getBlock(x, y, z)
             .isReplaceable(world, x, y, z);
         boolean placed = super.onItemUse(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
+        if (placed && world != null && !world.isRemote) {
+            PlayerItems.changed(player);
+        }
         if (!placed || saved == null || world == null || world.isRemote) {
             return placed;
         }

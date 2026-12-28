@@ -54,4 +54,22 @@ class PlayerItemsTest {
         assertSame(item, player.inventory.mainInventory[0].getItem());
         assertEquals(3, window.seen);
     }
+
+    @Test
+    void changedTellsTheOpenWindowAndNotTheInventory() throws Exception {
+        Field field = Unsafe.class.getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        EntityPlayerMP player = (EntityPlayerMP) ((Unsafe) field.get(null)).allocateInstance(EntityPlayerMP.class);
+        player.inventory = new InventoryPlayer(player);
+        Watched inventory = new Watched(player);
+        Watched open = new Watched(player);
+        player.inventoryContainer = inventory;
+        player.openContainer = open;
+        player.inventory.mainInventory[0] = new ItemStack(new Item(), 4);
+
+        PlayerItems.changed(player);
+
+        assertEquals(0, inventory.seen, "the inventory window is not the one open");
+        assertEquals(4, open.seen, "the open window is told what changed");
+    }
 }

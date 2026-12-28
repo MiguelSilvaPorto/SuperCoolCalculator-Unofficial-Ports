@@ -15,6 +15,7 @@ import net.minecraftforge.event.entity.player.ArrowNockEvent;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sound.client.FxSounds;
@@ -106,6 +107,9 @@ public class StellarBowItem extends ItemBow implements StellarGearItem {
     public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int count) {
         if (!plasma(stack)) {
             super.onPlayerStoppedUsing(stack, world, player, count);
+            if (!world.isRemote) {
+                PlayerItems.changed(player);
+            }
             return;
         }
         int charge = getMaxItemUseDuration(stack) - count;

@@ -19,6 +19,7 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.gear.GearDesign;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 
@@ -112,7 +113,7 @@ public final class DesignBrushItem extends Item {
             StellarPocket.message(player, EnumChatFormatting.WHITE, "scc.brush.gear_same", name);
             return false;
         }
-        player.inventory.markDirty();
+        PlayerItems.changed(player);
         StellarPocket
             .message(player, EnumChatFormatting.WHITE, "scc.brush.painted_gear", StellarPocket.nameOf(gear), name);
         // The brush sound came with archaeology; wool is the nearest one 1.7.10 has.

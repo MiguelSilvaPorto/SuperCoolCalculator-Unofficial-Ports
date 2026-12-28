@@ -18,6 +18,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.block.TileEntityCable;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
@@ -65,7 +66,7 @@ public class ItemTerminalPanel extends ItemBlock {
                     if (stack.stackSize <= 0) {
                         player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
                     }
-                    player.inventory.markDirty();
+                    PlayerItems.changed(player);
                     if (player instanceof net.minecraft.entity.player.EntityPlayerMP
                         && ((net.minecraft.entity.player.EntityPlayerMP) player).playerNetServerHandler != null) {
                         ((net.minecraft.entity.player.EntityPlayerMP) player).updateHeldItem();
@@ -112,7 +113,7 @@ public class ItemTerminalPanel extends ItemBlock {
             if (stack.stackSize <= 0) {
                 player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
             }
-            player.inventory.markDirty();
+            PlayerItems.changed(player);
             if (player instanceof net.minecraft.entity.player.EntityPlayerMP
                 && ((net.minecraft.entity.player.EntityPlayerMP) player).playerNetServerHandler != null) {
                 ((net.minecraft.entity.player.EntityPlayerMP) player).updateHeldItem();

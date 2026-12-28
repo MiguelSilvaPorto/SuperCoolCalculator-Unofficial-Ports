@@ -33,6 +33,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -128,6 +129,7 @@ public class StarLassoItem extends GadgetItem {
         living.setDead();
         closeWindows(world, living);
         Gadgets.pay(player, lasso, cost);
+        PlayerItems.changed(player);
         double middle = living.boundingBox.minY + living.height / 2.0F;
         Sparks.burst(
             world,

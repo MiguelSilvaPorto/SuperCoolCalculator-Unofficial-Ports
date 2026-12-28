@@ -28,6 +28,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockIcons;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessLink;
@@ -127,6 +128,7 @@ public class BlockNetworkAntenna extends BlockContainer {
         TileEntityNetworkAntenna antenna = (TileEntityNetworkAntenna) tile;
         if (terminal) {
             WirelessLink.write(held, x, y, z, world.provider.dimensionId);
+            PlayerItems.changed(player);
             io.github.miguelsilvaporto.sccport.sound.ServerSounds.playAt(
                 world,
                 x + 0.5D,

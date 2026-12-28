@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
@@ -73,6 +74,7 @@ public class ItemStorageConnector extends ItemBlock {
                     1.0F);
                 if (!player.capabilities.isCreativeMode) {
                     stack.stackSize--;
+                    PlayerItems.changed(player);
                 }
             }
             return true;

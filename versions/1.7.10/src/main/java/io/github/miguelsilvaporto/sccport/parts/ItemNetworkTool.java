@@ -22,6 +22,7 @@ import net.minecraftforge.common.DimensionManager;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.distributor.BlockStellarDistributor;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorConfig;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorEndpointFactory;
@@ -281,15 +282,6 @@ public class ItemNetworkTool extends Item {
     }
 
     private static void syncHeld(EntityPlayer player) {
-        try {
-            if (player instanceof EntityPlayerMP) {
-                ((EntityPlayerMP) player).inventoryContainer.detectAndSendChanges();
-            }
-            if (player.inventory != null) {
-                player.inventory.markDirty();
-            }
-        } catch (Throwable ignored) {
-            // Slot sync next tick still refreshes the item.
-        }
+        PlayerItems.changed(player);
     }
 }

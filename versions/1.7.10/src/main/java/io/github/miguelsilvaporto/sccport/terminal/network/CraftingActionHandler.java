@@ -10,6 +10,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSounds;
 
@@ -48,6 +49,7 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
             }
             List<ItemStack> dropped = container.handleCraftingAction(action, slot, button, message.isShift());
             drop(player, dropped);
+            container.detectAndSendChanges();
             player.updateHeldItem();
             if (action == CraftingActionMessage.ACTION_RESULT) {
                 TerminalSounds.itemTaken(player);
@@ -71,5 +73,6 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
                 }
             }
         }
+        PlayerItems.changed(player);
     }
 }

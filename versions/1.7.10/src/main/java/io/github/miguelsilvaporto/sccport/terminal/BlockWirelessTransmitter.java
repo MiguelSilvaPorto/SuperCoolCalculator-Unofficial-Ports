@@ -143,7 +143,7 @@ public class BlockWirelessTransmitter extends BlockContainer {
             WirelessLink.writeReceiver(bound, x, y, z, world.provider.dimensionId);
             PlayerItems.give(player, bound);
             player.addChatMessage(new ChatComponentTranslation("scc.msg.transmitter.bound", x, y, z));
-            player.inventory.markDirty();
+            PlayerItems.changed(player);
             if (player instanceof net.minecraft.entity.player.EntityPlayerMP
                 && ((net.minecraft.entity.player.EntityPlayerMP) player).playerNetServerHandler != null) {
                 ((net.minecraft.entity.player.EntityPlayerMP) player).updateHeldItem();

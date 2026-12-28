@@ -14,6 +14,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 
@@ -46,6 +47,7 @@ public class GravityGrenadeItem extends Item {
         Gadgets.cool(player, this, Gadgets.CD_GRENADE);
         if (!player.capabilities.isCreativeMode) {
             stack.stackSize--;
+            PlayerItems.changed(player);
         }
         return stack;
     }

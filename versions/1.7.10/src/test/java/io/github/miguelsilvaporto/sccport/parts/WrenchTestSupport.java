@@ -86,6 +86,7 @@ import io.github.miguelsilvaporto.sccport.forge.BlockStarForgeFrame;
 import io.github.miguelsilvaporto.sccport.forge.ForgeBlocks;
 import io.github.miguelsilvaporto.sccport.gear.BlockStarlight;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
+import io.github.miguelsilvaporto.sccport.gravity.BlockGravityLift;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.BlockWallProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
@@ -247,6 +248,7 @@ final class WrenchTestSupport {
         BlockStarlight starlight = new BlockStarlight();
         add(starlight);
         Gear.STARLIGHT = starlight;
+        add(new BlockGravityLift());
 
         BlockInterface iface = new BlockInterface();
         BlockRequester requester = new BlockRequester();

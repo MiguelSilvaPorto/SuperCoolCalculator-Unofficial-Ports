@@ -28,6 +28,7 @@ import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -132,6 +133,7 @@ public class StarBubbleItem extends Item {
             return false;
         }
         empty(stack, player);
+        PlayerItems.changed(player);
         double middle = y + entity.height / 2.0F;
         Sparks.burst(
             world,
