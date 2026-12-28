@@ -34,6 +34,10 @@ class RealRubberFluidTest {
     static void requireRealRecipes() {
         org.junit.jupiter.api.Assumptions
             .assumeTrue(RealRecipes.configuredFolder() != null, "scc.real.recipes not set");
+        org.junit.jupiter.api.Assumptions
+            .assumeTrue(
+                !RealRecipes.configuredCompleteFolder(),
+                "legacy network tests require an old receitas-reais folder; scc-gravacao is covered by RealRobotRecordingTest");
     }
 
     private static final int RUBBER_BAR = 19044;

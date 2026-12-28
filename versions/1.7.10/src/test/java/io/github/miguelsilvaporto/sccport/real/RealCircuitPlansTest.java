@@ -102,6 +102,9 @@ class RealCircuitPlansTest {
     @BeforeAll
     static void setUp() {
         assumeTrue(RealRecipes.configuredFolder() != null, "scc.real.recipes not set");
+        assumeTrue(
+            !RealRecipes.configuredCompleteFolder(),
+            "legacy network tests require an old receitas-reais folder; scc-gravacao is covered by RealRobotRecordingTest");
         real = RealRecipes.loadConfigured();
         water = real.fluidKey("water");
         soldering = real.fluidKey("molten.solderingalloy");

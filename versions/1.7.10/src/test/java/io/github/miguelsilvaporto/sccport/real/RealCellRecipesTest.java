@@ -35,6 +35,9 @@ class RealCellRecipesTest {
     @BeforeAll
     static void requireRealRecipes() {
         assumeTrue(RealRecipes.configuredFolder() != null, "scc.real.recipes not set");
+        assumeTrue(
+            !RealRecipes.configuredCompleteFolder(),
+            "legacy network tests require an old receitas-reais folder; scc-gravacao is covered by RealRobotRecordingTest");
     }
 
     @Test
