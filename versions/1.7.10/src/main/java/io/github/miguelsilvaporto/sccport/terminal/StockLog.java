@@ -59,7 +59,15 @@ public final class StockLog {
         if (!changed && tracker.isStarted() && tick < pauseUntil && tick > lookedAt) {
             return false;
         }
+        if (tracker.isStarted() && !changed) {
+            // Nothing changed and the network reads its storages on its own; a poll costs no read.
+            lookedAt = tick;
+            return !network.isDiscovering();
+        }
         lookedAt = tick;
+        if (network.isDiscovering()) {
+            return false;
+        }
         Map<ItemKey, Long> stock = network.list();
         long afterList = network.version();
         if (afterList != version) {

@@ -190,11 +190,7 @@ public final class NetworkCache {
             }
         }
         for (NetworkView view : views) {
-            long tick = view.world() == null ? -1L : view.world()
-                .worldTick();
-            if (tick >= 0L) {
-                view.advanceRefresh(tick);
-            }
+            view.tickServer();
         }
     }
 

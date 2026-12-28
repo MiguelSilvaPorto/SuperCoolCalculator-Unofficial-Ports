@@ -362,6 +362,12 @@ public class TileEntityCalculationCrafter extends TileEntity {
             syncIfChanged();
             return false;
         }
+        if (items instanceof NetworkView) {
+            NetworkView network = (NetworkView) items;
+            if (network.isDiscovering() && !network.readMissing()) {
+                return false;
+            }
+        }
         boolean changed = false;
 
         // Retry jobs that are waiting for storage room / missing ingredients.

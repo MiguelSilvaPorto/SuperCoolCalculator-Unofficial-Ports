@@ -162,6 +162,14 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
         countedChecked = new boolean[size];
     }
 
+    /** Frees the shared counting state once the reading of the network has finished. */
+    void releaseCountOnce() {
+        countedSeen = null;
+        countedVisibility = null;
+        countedElsewhere = null;
+        countedChecked = null;
+    }
+
     private static final class SlotKey {
 
         private final Object identity;

@@ -73,6 +73,7 @@ import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalResyncMessage;
 import io.github.miguelsilvaporto.sccport.window.client.ClientLanguage;
 
@@ -133,6 +134,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private boolean limitReached;
     private boolean synced;
     private boolean awaitingFull;
+    private boolean reading;
+    private int readingPercent;
     private TerminalSearch.SortMode sortMode;
     private TerminalCategory category;
     private String filterMod;
@@ -300,6 +303,19 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         filterButton.tipLines(filterTooltipLines());
     }
 
+    public void handleReadingMessage(TerminalReadingMessage message) {
+        if (message == null || !message.isValid()) {
+            return;
+        }
+        reading = message.isReading();
+        readingPercent = message.getPercent();
+        if (reading) {
+            synced = false;
+            awaitingFull = false;
+            assembler.reset();
+        }
+    }
+
     public void handleListMessage(TerminalListMessage message) {
         if (message == null || !message.isValid()) {
             return;
@@ -325,6 +341,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
             limitReached = complete.isLimitReached();
             synced = true;
             awaitingFull = false;
+            reading = false;
             for (TerminalEntry line : new ArrayList<TerminalEntry>(viewModel.all())) {
                 if (!decoded.containsKey(line.getKey())) {
                     showCount(line.getKey(), 0L);
@@ -591,7 +608,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     }
 
     private int hoveredIndex(int mouseX, int mouseY) {
-        if (!synced || !hasNetwork) {
+        if (!synced || !hasNetwork || reading) {
             return -1;
         }
         int localX = mouseX - guiLeft;
@@ -1789,7 +1806,13 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         int listTop = listY();
         int height = listRows() * CELL;
         int gridCenter = TerminalLayout.GRID_X + width / 2;
-        if (synced && !hasNetwork) {
+        if (reading) {
+            drawPlateText(
+                I18n.format("gui.scc_unofficial.terminal.reading", Integer.valueOf(readingPercent)),
+                gridCenter,
+                listTop + height / 2 - 5,
+                SccGui.MUTED);
+        } else if (synced && !hasNetwork) {
             drawPlateText(
                 I18n.format("gui.scc_unofficial.terminal.nonetwork"),
                 gridCenter,
@@ -1851,7 +1874,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         int rowCount = listRows();
         int visibleSlots = columns * rowCount;
         List<TerminalCell> shown = cells();
-        boolean drawGrid = synced && hasNetwork && !shown.isEmpty();
+        boolean drawGrid = synced && hasNetwork && !reading && !shown.isEmpty();
         boolean drawPins = pinRows() > 0;
         boolean drawRecent = recentRows() > 0;
         if (drawGrid || drawPins || drawRecent) {

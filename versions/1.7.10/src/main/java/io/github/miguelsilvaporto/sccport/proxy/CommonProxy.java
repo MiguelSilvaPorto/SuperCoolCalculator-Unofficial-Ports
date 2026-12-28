@@ -24,6 +24,7 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluidNetwork;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessage;
 import io.github.miguelsilvaporto.sccport.tier.UpgradeFxServer;
 
 /** Server side proxy; never loads client-only classes. */
@@ -36,6 +37,8 @@ public class CommonProxy {
     public void handleTerminalList(TerminalListMessage message) {}
 
     public void handleTerminalDelta(TerminalDeltaMessage message) {}
+
+    public void handleTerminalReading(TerminalReadingMessage message) {}
 
     public void handleTerminalLayout(TerminalLayoutSyncMessage message) {}
 

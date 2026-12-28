@@ -482,6 +482,10 @@ public final class OrderServer {
         final RecipeRules rules;
         try {
             NetworkView network = NetworkCache.view(world, message.getX(), message.getY(), message.getZ());
+            if (network.isDiscovering() && !network.readMissing()) {
+                sendPlan(player, encodeBoundedOrFallback(OrderPlanData.busy(nonce, targetKey, amount)));
+                return;
+            }
             liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);
@@ -636,6 +640,10 @@ public final class OrderServer {
         try {
             NetworkView network = NetworkCache.view(world, x, y, z);
             snapshotView = network;
+            if (network.isDiscovering() && !network.readMissing()) {
+                PENDING_ORDERS.add(new PendingOrder(player, message, network, EPOCH.get()));
+                return;
+            }
             liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
             liveFluids = NetworkFluidStore.snapshot(new NetworkFluids(network));
             machines = NetworkMachines.scan(world, network);

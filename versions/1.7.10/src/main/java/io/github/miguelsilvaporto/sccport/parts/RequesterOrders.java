@@ -257,6 +257,14 @@ public final class RequesterOrders {
             row.nextAt = world.getTotalWorldTime() + 200L;
             return false;
         }
+        if (!refreshed && view.isDiscovering() && !view.readMissing()) {
+            int token = ++row.requestId;
+            row.inFlight = true;
+            row.waiting = 600;
+            row.state = "order";
+            PENDING.add(new PendingRequest(tile, rowIndex, wanted, quiet, token));
+            return true;
+        }
         final Map<ItemKey, Long> stock;
         final FluidStore fluids;
         try {

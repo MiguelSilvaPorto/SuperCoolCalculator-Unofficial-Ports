@@ -236,6 +236,7 @@ class NoticeNetworkTest {
         other.reads = 0L;
 
         first.setInventorySlotContents(0, new ItemStack(item, 4));
+        assertEquals(0L, first.reads, "the notice itself reads no slot");
 
         view.advanceRefresh(1L);
 
