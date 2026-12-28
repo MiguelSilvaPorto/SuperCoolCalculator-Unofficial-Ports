@@ -89,6 +89,11 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
         }
     }
 
+    /** Sky light is kept in the upper half of the number, block light in the lower one. */
+    static int brighter(int a, int b) {
+        return Math.max(a & 0xFFFF0000, b & 0xFFFF0000) | Math.max(a & 0xFFFF, b & 0xFFFF);
+    }
+
     private void renderCableWorld(IBlockAccess world, int x, int y, int z, Block block, RenderBlocks renderer) {
         boolean hasCable = BlockCable.hasCable(world.getBlockMetadata(x, y, z));
         int mask = hasCable ? CableWiring.armMaskForRender(world, x, y, z) : 0;
@@ -99,6 +104,16 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
                 drawFacadeParts(world, x, y, z, block, cable);
                 return;
             }
+        }
+        if (cable != null && cable.hasFacade()) {
+            // Inside the facade it is dark; the cable seen through it takes the light from outside.
+            int light = 0;
+            for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+                light = brighter(
+                    light,
+                    block.getMixedBrightnessForBlock(world, x + side.offsetX, y + side.offsetY, z + side.offsetZ));
+            }
+            Tessellator.instance.setBrightness(light);
         }
         IIcon[] cableIcons = cableIcons();
         if (hasCable) {
