@@ -396,8 +396,9 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
     // Dropping -------------------------------------------------------------------------------
 
     /**
-     * The reference the dropped item carries, or null when it has to carry the contents themselves. A version that
-     * is not on the disk yet is written by another thread; that a file can be made at all is tried here before.
+     * The reference the dropped item carries, or null when it has to carry the contents themselves. The version is
+     * written before the item can name it, so an item never names a file that is not on the disk; when it cannot be
+     * written the contents go into the items themselves as before.
      */
     NBTTagCompound referenceForDrop() {
         VaultItemStore current = itemStore();
@@ -429,12 +430,10 @@ public class TileEntityItemVault extends TileEntityVaultStorage implements BulkS
                     return null;
                 }
             }
-            long estimated = 1_000_000L + 1_000L * current.types();
-            if (!VaultContentFiles.canWrite(directory, "probe", 0L, estimated)) {
+            if (!writeFile(directory)) {
                 return null;
             }
-            submit(directory, false);
-        } else if (VaultContentWriter.stuck(directory, contentId, savedVersion)) {
+        } else if (!VaultContentFiles.exists(directory, contentId, savedVersion) && !writeFile(directory)) {
             return null;
         }
         VaultContentFiles.keep(directory, contentId, savedVersion);

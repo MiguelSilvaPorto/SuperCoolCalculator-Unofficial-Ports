@@ -8,6 +8,8 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -123,6 +125,74 @@ class VaultFileSafetyTest {
         }
         game.heal();
         assertEquals(2L * KINDS + 77L, total);
+    }
+
+    @Test
+    void aBrokenVaultNeverDropsAnItemNamingAFileThatIsNotOnDisk() throws Exception {
+        TileEntityItemVault vault = game.place(0, 1, 64, 1);
+        fill(vault, KINDS);
+        game.saveChunk(0, 0, 0);
+        vault.insertKey(key(5000), 77L, false);
+
+        // Keep the writer busy so the break passes the "can write" probe and queues the real write,
+        // which then fails because the folder disappears before it runs (disk full / backup tool).
+        File slowParent = temp.resolve("slow")
+            .toFile();
+        File slowReal = new File(slowParent, VaultContentFiles.DIRECTORY);
+        assertTrue(slowReal.mkdirs());
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        File slow = new File(slowParent, VaultContentFiles.DIRECTORY) {
+
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public boolean isDirectory() {
+                entered.countDown();
+                try {
+                    if (!release.await(10L, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("slow folder was never released");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread()
+                        .interrupt();
+                }
+                return super.isDirectory();
+            }
+        };
+        VaultItemStore other = new VaultItemStore(-1L, null);
+        other.insertKey(key(1), 1L, false);
+        VaultContentWriter.submit(slow, "slow", 1L, "0,0,0,0,", other.snapshot(), false);
+        assertTrue(entered.await(10L, TimeUnit.SECONDS), "the writer thread was never occupied");
+
+        List<ItemStack> drops;
+        try {
+            drops = game.breakBlock(0, 1, 64, 1);
+            game.blockFolder();
+        } finally {
+            release.countDown();
+        }
+        VaultContentWriter.await();
+        game.heal();
+
+        for (ItemStack drop : drops) {
+            NBTTagCompound blockTag = drop.stackTagCompound == null ? null
+                : drop.stackTagCompound.getCompoundTag("BlockEntityTag");
+            if (blockTag != null && blockTag.hasKey("storeId", 8)) {
+                assertTrue(
+                    VaultContentFiles.exists(
+                        game.folder(),
+                        blockTag.getString("storeId"),
+                        blockTag.getLong("storeVersion")),
+                    "the item names a vault file that is not on the disk");
+            }
+        }
+        long total = 0L;
+        for (int i = 0; i < drops.size(); i++) {
+            total += game.place(0, 2 + i, 64, 1, drops.get(i))
+                .stored();
+        }
+        assertEquals(2L * KINDS + 77L, total, "the broken vault lost contents");
     }
 
     @Test
@@ -397,6 +467,9 @@ class VaultFileSafetyTest {
         // the best of a few, since other programs may take the processor away
         for (int round = 0; round < 5; round++) {
             vault.insertKey(key(1), 1L, false);
+            // The chunk save writes a changed vault synchronously; breaking may do the same, so this
+            // measures the reference path once the version is on the disk (the common case).
+            vault.writeToNBT(new NBTTagCompound());
             long start = System.nanoTime();
             drops = VaultStorage.dropStacks(VaultSavedGame.block(), vault);
             best = Math.min(best, System.nanoTime() - start);
