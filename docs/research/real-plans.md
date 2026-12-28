@@ -433,3 +433,157 @@ pins the baseline choices and the Steel/Aluminium switches.
   `UpgradePlan`/UI preview still uses the read-only `plan` method outside the tick.
   `ControllerJoinTest` covers worker execution, no double order, stale answer discard, and
   the existing upgrade/rollback paths (updated to drain the worker).
+
+## Complete circuit recording robot (`ProvaCircuitoReal`)
+
+The old `receitas-reais` folder above remains the input of the legacy network tests
+(`RealRecipesPlannerTest`, `RealRecipesToolTest`, `RealCircuitPlansTest`,
+`RealRecipesBenchmarkTest`, `RealRubberFluidTest`, `RealFluidRecipeTest`,
+`RealRecipesSmokeTest`, `RealRecipesMismatchTest`, `RealCellRecipesTest`). The dedicated
+server robot in `docs/research/robots/ProvaCircuitoReal.java` now writes a complete
+`versao=2` recording of the pack into `<server folder>/scc-gravacao` and plans all nine
+circuits from raw stock with the typical early-game machine sets. `RealRecipes` detects
+that format by `modelos.tsv.gz`; the legacy tests skip it with an assumption and
+`RealRobotRecordingTest` replays the robot's nine plans exactly.
+
+### What the robot records
+
+Every file is written below `<server folder>/scc-gravacao`; the recording is kept below
+60 MiB (the replay test reassembles total bytes and fails above `60 * 1024 * 1024`).
+
+| File | Contents |
+|---|---|
+| `formato.tsv` | `versao\t2` |
+| `itens.tsv` | 12 columns: item number, registry id, damage, NBT, display name, `maxDamage/damageable/maxStack`, container callback spec, item class, `ifluid` (0/1), capacity, `fluidSpec` (`fluid*amount*emptyNumber*returnsEmpty` or `-`), `hasContainer` (0/1). Item numbers are assigned by first use; container/fluid callbacks and presence are captured so table leftovers and cell/bucket recipes replay. |
+| `receitas.tsv.gz` | Every crafting-table recipe of the loaded mod cache, in cache output-key order: `mesa\toutput*count\tingredients\ttools\tfluidIn\tfluidOut\trecipeId\tleftovers`. Ingredients are `;`-separated slots, `\t`-separated alternatives `num*count`; leftovers are recorded explicitly and are also recomputed by `RealRecipes` from the item callbacks. |
+| `modelos.tsv.gz` | Every usable machine model of every discovered GregTech `RecipeMap` plus the known GT/EnderIO/Railcraft lists, furnace and AE2 inscriber indexes, ordered typical machines first: `machineType\tmapName\tordinal\thidden\tduration\teuT\tspecialValue\tspecialItemNumOr-\titemOutputs\tfluidOutputs\titemInputs\tfluidInputs`. Item/fluid outputs carry chance (`10000` = guaranteed); inputs carry slot, tool flag and alternatives. Furnace and inscriber recipes (which their indexes expose as `CraftRecipe` views) are converted to the same model shape, so the plans actually use `minecraft:furnace` instead of silently losing it. |
+| `oredict.tsv` | `oreName\tnum*count;...` for every registered ore-dictionary name (including names with no stacks). |
+| `estoque.tsv` | `num\tcount` for the robot's raw stock. |
+| `maquinas.tsv` | `age\tmachineType\tvoltage\tpowered` for ULV, LV, MV and HV; each age is cumulative (ULV machines plus added LV, then MV, then HV machines). |
+| `circuitos.tsv` | Six columns: `circuito\tlabel\ttargetNum\t1\tHV\ttier`; the machine environment used for all nine plans is `HV`. |
+| `planos.tsv` | `resultado\tlabel\tpossivel\t0|1\tpassos\tn` followed by `passo\tlabel\tindex\ttimes\toutNum\toutCount\tmachine\trecipeId` lines, written when the robot finishes. |
+
+The recording work is split across server ticks (table collection, model collection,
+table writing, model writing, ore dictionary, stock, items, close); the constructor only
+creates the folder, removes an old `planos.tsv`, writes the small metadata files and opens
+the four recording writers. Item metadata (`num`) is captured only inside the budgeted
+slices; a slice always makes at least one step so it finishes even under load.
+
+Container rules in the mod/recording: a filled container whose callback names a separate
+empty item uses that callback remainder as its empty container; crafting-table recipes use
+the container callback and return leftovers, while GregTech machine recipes consume their
+filled cell/bucket inputs and list returned cells/buckets explicitly as machine outputs.
+`RealRecordingLoaderTest` covers the format, and `FluidContainerToolTest` covers the
+callback/remainder and tool-versus-fluid-container cases.
+
+### Player-like stock and machine sets
+
+Stock (`ProvaCircuitoReal.buildRawStock`) is raw ore/dust material from the ore dictionary:
+every `ItemStack` registered under an ore-dictionary name whose lower-case prefix is
+`ore`, `raw`, or `dust` is added with count `100000` (one entry per stack identity; a stack
+with a larger recorded stack size is normalized to one). The only non-ore/dust exception is
+`Items.slime_ball` (`100000`): the Coated Circuit Board needs Sticky Resin/Glue and the
+guaranteed furnace route is slime ball -> Sticky Resin (the centrifuge log-rubber route is
+chance-based and is not treated as guaranteed). No ingots, gems, planks, logs, crops,
+polymers or finished parts are seeded unless they happen to be registered under one of the
+three prefixes. Water starts at `1,000,000 mB` in the plan tank; every plan gets a fresh
+tank.
+
+The cumulative machine sets (`TYPICAL_MACHINES` = `machinesForAge("HV")`, written to
+`maquinas.tsv`) are:
+
+- **ULV**: `minecraft:furnace`, `gregtech:gt.recipe.macerator`,
+  `gregtech:gt.recipe.extractor`, `gregtech:gt.recipe.hammer`,
+  `gregtech:gt.recipe.compressor`, `gregtech:gt.recipe.alloysmelter`.
+- **LV adds**: `gregtech:gt.recipe.fluidsolidifier`, `gregtech:gt.recipe.wiremill`,
+  `gregtech:gt.recipe.metalbender`, `gregtech:gt.recipe.lathe`,
+  `gregtech:gt.recipe.extruder`, `gregtech:gt.recipe.cutter`,
+  `gregtech:gt.recipe.cuttingsaw`, `gregtech:gt.recipe.assembler`,
+  `gregtech:gt.recipe.chemicalreactor`, `gregtech:gt.recipe.mixer`,
+  `gregtech:gt.recipe.distillery`, `gregtech:gt.recipe.fermenter`,
+  `gregtech:gt.recipe.brewer`, `gregtech:gt.recipe.electrolyzer`,
+  `gregtech:gt.recipe.fluidextractor`, `gregtech:gt.recipe.canner`,
+  `gregtech:gt.recipe.centrifuge`, `gregtech:gt.recipe.chemicalbath`,
+  `gregtech:gt.recipe.orewasher`, `gregtech:gt.recipe.thermalcentrifuge`,
+  `gregtech:gt.recipe.polarizer`, `gregtech:gt.recipe.fluidheater`,
+  `gregtech:gt.recipe.packager`, `gregtech:gt.recipe.unpackager`,
+  `gregtech:gt.recipe.sifter`, `gregtech:gt.recipe.electromagneticseparator`,
+  `gregtech:gt.recipe.autoclave`, `gregtech:gt.recipe.press`.
+- **MV adds**: `gregtech:gt.recipe.circuitassembler`,
+  `gregtech:gt.recipe.laserengraver`, `gregtech:gt.recipe.blastfurnace`,
+  `gregtech:gt.recipe.arcfurnace`.
+- **HV adds**: `gregtech:gt.recipe.vacuumfreezer`,
+  `gregtech:gt.recipe.implosioncompressor`.
+
+Voltages recorded in `maquinas.tsv` are 2048 for `circuitassembler` and
+`chemicalreactor`, 128 for `laserengraver` and `blastfurnace`, 32 for the other ULV/LV
+machines, 128 for the other MV machines and 512 for the other HV machines. Every machine
+has one powered instance. The plan environment uses `onlyGivenMachines()`; all machine
+types are also free-ghost-circuit machine types for the planner.
+
+### Reviewer run
+
+1. Build and deploy the robot on a dedicated GTNH 2.9.3 server (Java 8 / 17 as the pack
+   requires). The robot class is package-private source under `docs/research/robots`, so
+   copy it into the mod source, build, deploy, and remove the temporary copy afterwards:
+
+   ```powershell
+   Copy-Item docs/research/robots/ProvaCircuitoReal.java versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/ProvaCircuitoReal.java
+   cd versions/1.7.10
+   .\gradlew build
+   cd ../..
+   Remove-Item versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/craft/ProvaCircuitoReal.java
+   ```
+
+   Install the built mod jar on the server, start the server, and let it stop itself after
+   the robot finishes (the robot starts 20 server ticks after `FMLServerStartedEvent`, writes
+   `<server folder>/scc-gravacao`, and calls `initiateShutdown`).
+
+2. Check the server log. A clean run contains these lines (the circuit list is the nine
+   labels in order; values in `<...>` vary):
+
+   ```text
+   [PROVA] GRAVACAO inicio pasta=.../scc-gravacao
+   [PROVA] GRAVACAO pronta tabela=<n> modelos=<n> itens=<n> oredict=<n> estoque=<n> pasta=.../scc-gravacao
+   [PROVA] PLANOS estoqueItens=<n> maquinas=40 ambiente=HV
+   [PROVA] PLANO Vacuum Tube (ULV) possivel=true ms=<n> passos=<n> ...
+   [PROVA] PLANO NAND Chip (ULV) possivel=true ms=<n> passos=<n> ...
+   [PROVA] PLANO Electronic Circuit (LV) possivel=true ms=<n> passos=<n> ...
+   [PROVA] PLANO Microprocessor (LV) possivel=true ms=<n> passos=<n> ...
+   [PROVA] PLANO Good Electronic Circuit (MV) possivel=true ms=<n> passos=<n> ...
+   [PROVA] PLANO Good Integrated Circuit (MV) possivel=true ms=<n> passos=<n> ...
+   [PROVA] PLANO Integrated Processor (MV) possivel=true ms=<n> passos=<n> ...
+   [PROVA] PLANO Advanced Circuit (HV) possivel=true ms=<n> passos=<n> ...
+   [PROVA] PLANO Nano Processor (HV) possivel=true ms=<n> passos=<n> ...
+   [PROVA] PLANOS terminados
+   [PROVA] FIM falhas=0
+   ```
+
+   Every `PLANO` line must contain `possivel=true`, `faltamItens=[]`, `faltamFluidos=[]`
+   and `checker=ok`; there must be no `[PROVA] ERRADO` line. The first plan is allowed to
+   be cold; subsequent warm plans report their elapsed `ms=` and are expected below 200 ms.
+   The robot plans each circuit on a daemon worker thread and polls it from the server
+   tick, so a cold first plan does not hold the server tick.
+
+3. Run the replay test against the recording folder. `RealRobotRecordingTest` loads the
+   complete recording, checks the required files and the 60 MiB limit, rebuilds the same
+   stock/environment/source, replays the nine plans, runs `PlanChecker`, and compares every
+   step's times, recipe id, machine, output count and output number with `planos.tsv`:
+
+   ```powershell
+   cd versions/1.7.10
+   .\gradlew test --tests "io.github.miguelsilvaporto.sccport.real.RealRobotRecordingTest" -Dscc.real.recipes="<path-to-server>/scc-gravacao" --console=plain
+   ```
+
+   Expected: `BUILD SUCCESSFUL`, XML report `tests="1" skipped="0" failures="0" errors="0"`,
+   and nine `ROBOT <label> possible=true steps=<n> ms=<n>` lines in the test output. The
+   unit tests for the format and container behaviour run without a recording:
+
+   ```powershell
+   .\gradlew test --tests "io.github.miguelsilvaporto.sccport.real.RealRecordingLoaderTest" --tests "io.github.miguelsilvaporto.sccport.craft.FluidContainerToolTest" --console=plain
+   ```
+
+   With a complete recording configured, the old legacy tests skip with the message
+   `legacy network tests require an old receitas-reais folder; scc-gravacao is covered by
+   RealRobotRecordingTest`; run those against the old folder when regenerating legacy
+   answers.
