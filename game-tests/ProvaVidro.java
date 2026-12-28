@@ -161,7 +161,7 @@ public class ProvaCliente {
     static String estado() { return "agua " + tq(X - 1, Y, Z + 1).mb() + " lava " + tq(X, Y + 1, Z + 1).mb() + " vazios " + baldes(Items.bucket) + " mao " + cursor(sp().inventory.getItemStack()); }
 
     static void montar() {
-        s(() -> { EntityPlayerMP p = sp(); p.addStat(net.minecraft.stats.AchievementList.openInventory, 1); X = (int) Math.floor(p.posX); Z = (int) Math.floor(p.posZ) + 3; for (int i = 0; i < 36; i++) p.inventory.mainInventory[i] = null; sw().setWorldTime(6000);
+        s(() -> { EntityPlayerMP p = sp(); p.addStat(net.minecraft.stats.AchievementList.openInventory, 1); X = (int) Math.floor(p.posX); Z = (int) Math.floor(p.posZ) + 3; for (int i = 0; i < 36; i++) p.inventory.mainInventory[i] = null; sw().setWorldTime(6000); net.minecraft.server.MinecraftServer.getServer().func_147139_a(net.minecraft.world.EnumDifficulty.PEACEFUL);
             sw().setBlock(X, Y, Z, SccPort.storageTerminal, 2, 3); sw().setBlock(X, Y, Z + 1, SccPort.cable, 1, 3); sw().setBlock(X + 1, Y, Z + 1, SccPort.storageConnector, 5, 3); bau(X + 2, Y, Z + 1); sw().setBlock(X, Y + 1, Z + 1, SccPort.calculatorController);
             sw().setBlock(X - 2, Y, Z + 1, Blocks.furnace, 2, 3); sw().setBlock(X - 1, Y, Z + 1, SccPort.processingCalculator, io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator.metadata(4, false), 3);
             bu().setInventorySlotContents(0, new ItemStack(Blocks.sand, 20)); forno().setInventorySlotContents(1, new ItemStack(Items.coal, 8)); energia();

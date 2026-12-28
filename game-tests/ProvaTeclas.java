@@ -176,7 +176,7 @@ public class ProvaCliente {
         c(20, () -> mc().thePlayer.closeScreen());
     }
     static void montar() {
-        s(() -> { EntityPlayerMP p = sp(); p.addStat(net.minecraft.stats.AchievementList.openInventory, 1); X = (int) Math.floor(p.posX); Z = (int) Math.floor(p.posZ) + 3; sw().setWorldTime(6000); p.setGameType(WorldSettings.GameType.SURVIVAL);
+        s(() -> { EntityPlayerMP p = sp(); p.addStat(net.minecraft.stats.AchievementList.openInventory, 1); X = (int) Math.floor(p.posX); Z = (int) Math.floor(p.posZ) + 3; sw().setWorldTime(6000); net.minecraft.server.MinecraftServer.getServer().func_147139_a(net.minecraft.world.EnumDifficulty.PEACEFUL); p.setGameType(WorldSettings.GameType.SURVIVAL);
             sw().setBlock(X, Y, Z + 1, io.github.miguelsilvaporto.sccport.parts.PartsMod.blockDestructor); sw().setBlock(X + 2, Y, Z + 1, quebradora()); sw().setBlock(X - 2, Y, Z + 1, SccPort.cable); p.playerNetServerHandler.setPlayerLocation(X + 0.5, Y, Z - 1.2, 0F, 20F); }); c(40, () -> foto("nu-blocos"));
         maquina("Destruidor", 0); maquina("Calculadora de Quebra", 2);
         s(() -> { limpa(); sp().inventory.mainInventory[0] = new ItemStack(Items.diamond, 37); sp().inventory.mainInventory[4] = new ItemStack(io.github.miguelsilvaporto.sccport.parts.PartsMod.itemWrench); sp().inventory.currentItem = 4; sp().inventoryContainer.detectAndSendChanges(); });

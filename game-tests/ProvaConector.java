@@ -162,7 +162,7 @@ public class ProvaCliente {
 
     static void olha(double x, double y, double z, float yaw, float pitch) { s(() -> { sp().capabilities.isFlying = true; sp().sendPlayerAbilities(); sp().playerNetServerHandler.setPlayerLocation(X + x, Y + y, Z + z, yaw, pitch); }); c(50, () -> {}); }
     static void montar() {
-        s(() -> { EntityPlayerMP p = sp(); p.addStat(net.minecraft.stats.AchievementList.openInventory, 1); X = (int) Math.floor(p.posX); Z = (int) Math.floor(p.posZ) + 3; sw().setWorldTime(6000); sw().getGameRules().setOrCreateGameRule("doMobSpawning", "false"); for (Object q : new ArrayList<Object>(sw().loadedEntityList)) if (q instanceof net.minecraft.entity.EntityLiving) ((net.minecraft.entity.Entity) q).setDead(); for (int i = 0; i < 36; i++) p.inventory.mainInventory[i] = null;
+        s(() -> { EntityPlayerMP p = sp(); p.addStat(net.minecraft.stats.AchievementList.openInventory, 1); X = (int) Math.floor(p.posX); Z = (int) Math.floor(p.posZ) + 3; sw().setWorldTime(6000); net.minecraft.server.MinecraftServer.getServer().func_147139_a(net.minecraft.world.EnumDifficulty.PEACEFUL); sw().getGameRules().setOrCreateGameRule("doMobSpawning", "false"); for (Object q : new ArrayList<Object>(sw().loadedEntityList)) if (q instanceof net.minecraft.entity.EntityLiving) ((net.minecraft.entity.Entity) q).setDead(); for (int i = 0; i < 36; i++) p.inventory.mainInventory[i] = null;
             for (int a = 0; a <= 8; a++) sw().setBlock(X + a, Y, Z, SccPort.cable, 1, 3);
             for (int a = 0; a <= 8; a += 2) { sw().setBlock(X + a, Y, Z + 1, SccPort.storageConnector, 3, 3); bau(X + a, Y, Z + 2); }
             sw().setBlock(X + 4, Y + 1, Z, SccPort.storageConnector, 1, 3); bau(X + 4, Y + 2, Z);
