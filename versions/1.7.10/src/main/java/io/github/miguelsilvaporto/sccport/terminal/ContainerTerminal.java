@@ -61,6 +61,8 @@ public class ContainerTerminal extends SccContainer {
     private long nextFullListTime;
     private boolean fullListWanted;
     private boolean listCheckWanted = true;
+    /** This window's click changed the network and waits for its comparison even during a pause. */
+    private boolean clickTouched;
     private final RequestLimit requests = new RequestLimit();
 
     protected final EntityPlayer player;
@@ -331,6 +333,7 @@ public class ContainerTerminal extends SccContainer {
     /** A click changed the network; the list goes out with the next tick, once for all clicks. */
     public void networkTouched() {
         listCheckWanted = true;
+        clickTouched = true;
     }
 
     /**
@@ -429,7 +432,9 @@ public class ContainerTerminal extends SccContainer {
         NetworkView network = NetworkCache.view(world, x, y, z);
         StockLog log = StockLog.of(network);
         long now = world.getTotalWorldTime();
-        boolean looked = log.look(network, now);
+        boolean touched = clickTouched;
+        clickTouched = false;
+        boolean looked = log.look(network, now, touched);
         listCheckWanted = false;
         if (!looked) {
             nextPoll = Math.min(log.resumeTick(), now + LONGEST_POLL_TICKS);

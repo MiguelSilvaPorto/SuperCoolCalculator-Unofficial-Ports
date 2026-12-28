@@ -48,15 +48,15 @@ public final class StockLog {
      * Looks at the stock again, at most once in a tick no matter how many terminals ask. False when
      * the last look was so expensive that the next one has to wait a little.
      */
-    boolean look(NetworkView network, long tick) {
+    boolean look(NetworkView network, long tick, boolean touched) {
         long version = network.version();
-        // A click of this window changes the version inside the same tick in which another
-        // window may already have looked at the network; that change must not wait.
-        boolean changed = tracker.isStarted() && version != seenVersion;
-        if (lookedAt == tick && !changed) {
+        // Only a change this window's click caused may skip the wait: machines and pipes change
+        // the version nearly every tick, and comparing the whole list then would never pause.
+        boolean clicked = touched && tracker.isStarted() && version != seenVersion;
+        if (lookedAt == tick && !clicked) {
             return true;
         }
-        if (!changed && tracker.isStarted() && tick < pauseUntil && tick > lookedAt) {
+        if (!clicked && tracker.isStarted() && tick < pauseUntil && tick > lookedAt) {
             return false;
         }
         lookedAt = tick;

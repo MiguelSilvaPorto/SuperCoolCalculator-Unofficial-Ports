@@ -41,6 +41,10 @@ import io.github.miguelsilvaporto.sccport.order.AvailableServer;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
+import io.github.miguelsilvaporto.sccport.tier.StorageTier;
+import io.github.miguelsilvaporto.sccport.vault.TileEntityItemVault;
+import io.github.miguelsilvaporto.sccport.vault.VaultKind;
+import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingActionMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingGridSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.CraftingTerminalNetwork;
@@ -173,8 +177,8 @@ class CraftingClickTickTest {
         final FakeWorld world = FakeWorld.create();
         final TileEntityCraftingTerminal tile = new TileEntityCraftingTerminal();
         final TileEntityChest chest = new TileEntityChest();
-        final Item log = new Item().setMaxStackSize(64);
-        final Item planks = new Item().setMaxStackSize(64);
+        final Item log = TerminalTestSupport.registeredItem(64);
+        final Item planks = TerminalTestSupport.registeredItem(64);
         final EntityPlayerMP player;
         final ContainerCraftingTerminal container;
         final boolean slow;
@@ -448,5 +452,96 @@ class CraftingClickTickTest {
         assertFalse(fixture.container.hasPendingShiftCraft(), "the slow click ended");
         assertTrue(ticks > 2, "the slow path really needed more than two ticks: " + ticks);
         assertEquals(576 * 4, fixture.planksInInventory());
+    }
+
+    @Test
+    void fiftyThousandKindsChangingEveryTickKeepThePauseAndAClickStillShowsTheSameTick() throws Exception {
+        Fixture fixture = new Fixture(false);
+        Item filler = TerminalTestSupport.registeredItem(64);
+        TileEntityItemVault vault = new TileEntityItemVault(StorageTier.SINGULARITY) {
+
+            @Override
+            public void markDirty() {}
+
+            @Override
+            protected void updateFillMetadata() {}
+        };
+        vault.setTierHint(StorageTier.SINGULARITY);
+        for (int i = 0; i < 49_999; i++) {
+            ItemKey key = ItemKey.of(new ItemStack(filler, 1, i));
+            assertNotNull(key);
+            assertEquals(1L, vault.itemStore().insertKey(key, 1L, false));
+        }
+        fixture.world.put(0, 1, 0, VaultStorage.block(VaultKind.ITEM, StorageTier.SINGULARITY), 0, vault);
+        fixture.world.time = 0L;
+        fixture.container.detectAndSendChanges();
+        NetworkView network = NetworkCache.view(fixture.world, 0, 0, 0);
+        assertNotNull(network);
+        assertEquals(50_000, network.list().size());
+        StockLog log = StockLog.of(network);
+        assertEquals(1, log.comparisons(), "the first look compares the 50,000 kinds");
+
+        Field pauseField = StockLog.class.getDeclaredField("pauseUntil");
+        pauseField.setAccessible(true);
+        // The first comparison of 50,000 kinds pauses for a while; pin the end so the test checks
+        // the rule itself and not how fast the computer is.
+        pauseField.setLong(log, 30L);
+        ItemKey toggled = ItemKey.of(new ItemStack(filler, 1, 0));
+        boolean removed = false;
+        for (long tick = 1L; tick < 30L; tick++) {
+            fixture.world.time = tick;
+            if (removed) {
+                assertEquals(1L, vault.itemStore().insertKey(toggled, 1L, false));
+                removed = false;
+            } else {
+                assertEquals(1L, vault.itemStore().extractKey(toggled, 1L, false));
+                removed = true;
+            }
+            long version = network.version();
+            network.list();
+            assertTrue(network.version() > version, "the stock changes at tick " + tick);
+            fixture.container.detectAndSendChanges();
+            assertEquals(1, log.comparisons(), "the comparison must wait for the pause, tick " + tick);
+        }
+        fixture.world.time = 30L;
+        fixture.container.detectAndSendChanges();
+        assertEquals(2, log.comparisons(), "the comparison runs again after the pause");
+
+        // Finish the first list parts so the messages after the click are the click's delta.
+        for (int drain = 0; drain < 500; drain++) {
+            CaptureNetwork.SENT.clear();
+            fixture.container.detectAndSendChanges();
+            if (CaptureNetwork.SENT.isEmpty()) {
+                break;
+            }
+        }
+        assertTrue(CaptureNetwork.SENT.isEmpty(), "the first list was fully sent");
+
+        pauseField.setLong(log, 100L);
+        fixture.world.time = 31L;
+        CaptureNetwork.SENT.clear();
+        int beforeClick = log.comparisons();
+        fixture.container.handleCraftingAction(CraftingActionMessage.ACTION_RESULT, -1, 0, true);
+        fixture.container.detectAndSendChanges();
+        assertEquals(beforeClick + 1, log.comparisons(), "the click's change is compared in the same tick");
+        ItemKey logKey = ItemKey.of(new ItemStack(fixture.log, 1));
+        long networkLogs = network.count(logKey);
+        boolean showedLogChange = false;
+        for (IMessage message : CaptureNetwork.SENT) {
+            Map<ItemKey, Long> decoded = null;
+            if (message instanceof TerminalDeltaMessage) {
+                decoded = TerminalItemCodec
+                    .decodeDelta(TerminalItemCodec.unpack(((TerminalDeltaMessage) message).getData()));
+            } else if (message instanceof TerminalListMessage) {
+                decoded = TerminalItemCodec
+                    .decode(TerminalItemCodec.unpack(((TerminalListMessage) message).getData()));
+            }
+            if (decoded != null && decoded.containsKey(logKey)) {
+                assertEquals(Long.valueOf(networkLogs), decoded.get(logKey));
+                showedLogChange = true;
+            }
+        }
+        assertTrue(showedLogChange, "the click's change reached the terminal in the same tick");
+        assertTrue(networkLogs < 10L, "the click took logs from the network");
     }
 }
