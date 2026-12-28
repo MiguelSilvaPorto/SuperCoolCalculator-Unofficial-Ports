@@ -77,7 +77,7 @@ public class GravityGrenadeEntity extends EntityThrowable {
         motionY = 0.0D;
         motionZ = 0.0D;
         setPosition(x, y + 0.3D, z);
-        if (!allowedToOpen(x, y, z)) {
+        if (!allowedAt(x, y, z)) {
             if (worldObj instanceof WorldServer) {
                 ((WorldServer) worldObj).func_147487_a("smoke", x, y + 0.3D, z, 12, 0.2D, 0.2D, 0.2D, 0.02D);
             }
@@ -91,7 +91,7 @@ public class GravityGrenadeEntity extends EntityThrowable {
     }
 
     /** The thrower if he is here; otherwise the owner saved in the entity. No owner means no permission. */
-    private boolean allowedToOpen(double x, double y, double z) {
+    private boolean allowedAt(double x, double y, double z) {
         EntityLivingBase thrower = getThrower();
         if (thrower instanceof EntityPlayer) {
             return GravityProtection.mayPlaceAt((EntityPlayer) thrower, worldObj, x, y, z);
@@ -155,6 +155,9 @@ public class GravityGrenadeEntity extends EntityThrowable {
     }
 
     private void pull(Entity entity) {
+        if (!allowedAt(entity.posX, entity.boundingBox.minY, entity.posZ)) {
+            return;
+        }
         double dx = posX - entity.posX;
         double dy = posY - (entity.boundingBox.minY + entity.height * 0.3D);
         double dz = posZ - entity.posZ;

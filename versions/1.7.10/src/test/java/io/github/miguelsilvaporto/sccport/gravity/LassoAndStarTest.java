@@ -397,6 +397,68 @@ class LassoAndStarTest {
     }
 
     @Test
+    void theGrenadeLeavesCreaturesInsideAnotherClaimAlone() {
+        GravityProtection.guard = new GravityProtection.Guard() {
+
+            @Override
+            public boolean allowsPlacing(EntityPlayer who, World where, int x, int y, int z) {
+                return x < 4;
+            }
+
+            @Override
+            public boolean allowsBreaking(EntityPlayer who, World where, int x, int y, int z, Block block, int meta) {
+                return true;
+            }
+        };
+        GravityGrenadeEntity grenade = new GravityGrenadeEntity(world, player);
+        grenade.setPosition(2.5D, 65.0D, 2.5D);
+        world.entities.add(grenade);
+        GravityTestWorld.Cow inside = cow();
+        inside.setPosition(5.5D, 64.0D, 2.5D);
+        GravityTestWorld.Cow outside = new GravityTestWorld.Cow(world);
+        outside.setPosition(0.5D, 64.0D, 2.5D);
+        world.entities.add(outside);
+        grenade.onImpact(blockHit(2, 64, 2, 2.5D, 65.0D, 2.5D));
+        assertEquals(1, grenade.well());
+        grenade.onUpdate();
+        assertEquals(0.0D, inside.motionX, 0.001D, "the cow stays in the claim");
+        assertTrue(outside.motionX > 0.1D, "the cow outside is pulled");
+    }
+
+    @Test
+    void theStarLeavesItemsInsideAnotherClaimAlone() {
+        star();
+        EntityItem inside = new EntityItem(
+            world,
+            2.5D,
+            65.0D,
+            2.5D,
+            new ItemStack(GravityTestWorld.LOOT, 1));
+        world.entities.add(inside);
+        GravityProtection.guard = new GravityProtection.Guard() {
+
+            @Override
+            public boolean allowsPlacing(EntityPlayer who, World where, int x, int y, int z) {
+                return x < 2;
+            }
+
+            @Override
+            public boolean allowsBreaking(EntityPlayer who, World where, int x, int y, int z, Block block, int meta) {
+                return true;
+            }
+        };
+        assertFalse(LittleStarEntity.wants(inside, player), "inside a claim");
+        EntityItem outside = new EntityItem(
+            world,
+            1.5D,
+            65.0D,
+            0.5D,
+            new ItemStack(GravityTestWorld.LOOT, 1));
+        world.entities.add(outside);
+        assertTrue(LittleStarEntity.wants(outside, player));
+    }
+
+    @Test
     void theGrenadePullsForThreeSecondsAndHurtsNobody() {
         GravityGrenadeEntity grenade = new GravityGrenadeEntity(world, player);
         grenade.setPosition(0.5D, 65.0D, 5.5D);

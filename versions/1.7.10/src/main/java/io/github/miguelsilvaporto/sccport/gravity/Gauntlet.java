@@ -468,8 +468,11 @@ public final class Gauntlet {
                 continue;
             }
             if (entity instanceof EntityXPOrb) {
-                orbs.add((EntityXPOrb) entity);
-            } else if (entity instanceof EntityItem && !fixed(entity) && !heldByAnyone(entity)) {
+                if (GravityProtection.mayPlaceAt(player, world, entity.posX, entity.boundingBox.minY, entity.posZ)) {
+                    orbs.add((EntityXPOrb) entity);
+                }
+            } else if (entity instanceof EntityItem && !fixed(entity) && !heldByAnyone(entity)
+                && GravityProtection.mayPlaceAt(player, world, entity.posX, entity.boundingBox.minY, entity.posZ)) {
                 items.add((EntityItem) entity);
             }
         }

@@ -11,6 +11,7 @@ import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
@@ -376,6 +377,56 @@ class GauntletTest {
         assertTrue(Gadgets.cooling(player, GravityTestWorld.GAUNTLET));
         world.time += 40;
         assertFalse(Gadgets.cooling(player, GravityTestWorld.GAUNTLET));
+    }
+
+    @Test
+    void pullingLeavesWhatIsInsideAnotherClaimAlone() {
+        player.sneaking = true;
+        EntityItem inside = loot(5);
+        inside.setPosition(3.5D, 64.5D, 0.5D);
+        EntityXPOrb orb = new EntityXPOrb(world, 3.5D, 64.5D, 0.5D, 7);
+        world.entities.add(orb);
+        EntityItem allowed = loot(3);
+        GravityProtection.guard = new GravityProtection.Guard() {
+
+            @Override
+            public boolean allowsPlacing(EntityPlayer who, World where, int x, int y, int z) {
+                return x < 3;
+            }
+
+            @Override
+            public boolean allowsBreaking(EntityPlayer who, World where, int x, int y, int z, Block block, int meta) {
+                return true;
+            }
+        };
+        assertTrue(Gauntlet.pull(player, glove));
+        assertEquals(3.5D, inside.posX, 0.001D, "the item stays in the claim");
+        assertEquals(0.5D, inside.posZ, 0.001D);
+        assertEquals(3.5D, orb.posX, 0.001D, "the orb stays in the claim");
+        assertEquals(0.5D, allowed.posZ, 0.001D, "what is outside still comes");
+        assertEquals(249000, StellarGear.energy(glove));
+    }
+
+    @Test
+    void pullingOnlyProtectedItemsPaysNothing() {
+        player.sneaking = true;
+        EntityItem inside = loot(5);
+        inside.setPosition(3.5D, 64.5D, 0.5D);
+        GravityProtection.guard = new GravityProtection.Guard() {
+
+            @Override
+            public boolean allowsPlacing(EntityPlayer who, World where, int x, int y, int z) {
+                return x < 3;
+            }
+
+            @Override
+            public boolean allowsBreaking(EntityPlayer who, World where, int x, int y, int z, Block block, int meta) {
+                return true;
+            }
+        };
+        assertFalse(Gauntlet.pull(player, glove));
+        assertEquals(3.5D, inside.posX, 0.001D);
+        assertEquals(250000, StellarGear.energy(glove));
     }
 
     @Test

@@ -279,7 +279,10 @@ public class LittleStarEntity extends EntityLiving implements IEntityOwnable {
     }
 
     static boolean wants(EntityItem item, EntityPlayer owner) {
-        if (item.isDead || item.delayBeforeCanPickup > 0 || Gauntlet.fixed(item) || Gauntlet.heldByAnyone(item)) {
+        if (item.isDead || item.delayBeforeCanPickup > 0
+            || Gauntlet.fixed(item)
+            || Gauntlet.heldByAnyone(item)
+            || !GravityProtection.mayPlaceAt(owner, item.worldObj, item.posX, item.boundingBox.minY, item.posZ)) {
             return false;
         }
         String name = owner.getCommandSenderName();
