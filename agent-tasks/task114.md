@@ -6,6 +6,11 @@ The user's words: the discovery of items must become better; it is slow for the 
 
 Today foreign storages are read round and round within a budget. That costs all the time, also when nothing changes, and a change is still seen late. Turn it round: read what changed, when it changed.
 
+Measured in the real client, 128 chests of ordinary items, all contents changed in one tick, open Crafting Terminal, time until its list is right:
+- installed version 7e44ba97: 291 ms (at once, but it reads everything in one tick)
+- fdd7cb62: 6749 ms, in 13 small pieces of about 130 items (266, 392, 532 ... 1792), about 14 chests per half second. That is far slower than 256 slots a tick would explain: find out why (the pause of the terminal list? the brake for heavy networks? both?).
+The goal in the game is below 300 ms AND without the load of the old way.
+
 1. **Notice.** `TileEntity.markDirty()` of an ordinary chest calls `World.func_147453_f`, which calls `Block.onNeighborChange` on its neighbours: a connector (own block and cable part) hears of every change. Check this in the Forge sources, for double chests both halves too. Use it: the notice only marks that source (cheap, no reading, no chunk loading, safe when it comes in the middle of our own insert or extract, and thousands of times in one tick), and the marked sources are read first, at the latest in the next tick, or right away when a click, an order or a list needs them.
 2. **What gives no notice.** List which storages of the pack do not call it (drawers, digital and super chests, Barrels, AE2, GregTech buses, machine slots; look into the jars or the sources that are there). They keep the reading in turns, but learn per source: long unchanged means rarely read, changed lately or a window open means often. A source that has once given notice for a change needs only a slow safety round.
 3. **First discovery.** After loading, or when a cable joins 128, 512 or 2000 chests: as fast as possible with a fixed small share of each tick, the nearest and those with players' windows first. The terminal says that it is still reading and how far (texts in English and Portuguese) instead of showing a wrong final number; orders and requesters do not decide with half a stock.
