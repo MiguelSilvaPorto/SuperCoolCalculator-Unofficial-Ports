@@ -106,19 +106,33 @@ final class VaultSavedGame {
     }
 
     static BlockVaultStorage block() {
-        return VaultStorage.block(VaultKind.ITEM, StorageTier.SINGULARITY);
+        return block(VaultKind.ITEM);
+    }
+
+    static BlockVaultStorage block(VaultKind kind) {
+        return VaultStorage.block(kind, StorageTier.SINGULARITY);
     }
 
     TileEntityItemVault place(int dimension, int x, int y, int z) {
+        return (TileEntityItemVault) placeVault(dimension, x, y, z, VaultKind.ITEM);
+    }
+
+    TileEntityVaultStorage placeVault(int dimension, int x, int y, int z, VaultKind kind) {
         VaultBlockWorld world = world(dimension);
-        TileEntityItemVault tile = (TileEntityItemVault) block().createNewTileEntity(world, 0);
-        world.put(x, y, z, block(), tile);
+        BlockVaultStorage block = block(kind);
+        TileEntityVaultStorage tile = kind == VaultKind.FLUID ? new VaultTestFluidVault(StorageTier.SINGULARITY)
+            : (TileEntityVaultStorage) block.createNewTileEntity(world, 0);
+        world.put(x, y, z, block, tile);
         return tile;
     }
 
     /** What {@code ItemVaultStorage.placeBlockAt} does once the block stands. */
     TileEntityItemVault place(int dimension, int x, int y, int z, ItemStack item) {
-        TileEntityItemVault tile = place(dimension, x, y, z);
+        return (TileEntityItemVault) place(dimension, x, y, z, VaultKind.ITEM, item);
+    }
+
+    TileEntityVaultStorage place(int dimension, int x, int y, int z, VaultKind kind, ItemStack item) {
+        TileEntityVaultStorage tile = placeVault(dimension, x, y, z, kind);
         VaultStorage.applyItemStore(item, tile);
         return tile;
     }
@@ -127,9 +141,17 @@ final class VaultSavedGame {
         return (TileEntityItemVault) world(dimension).getTileEntity(x, y, z);
     }
 
+    TileEntityVaultStorage vaultAt(int dimension, int x, int y, int z) {
+        return (TileEntityVaultStorage) world(dimension).getTileEntity(x, y, z);
+    }
+
     List<ItemStack> breakBlock(int dimension, int x, int y, int z) {
+        return breakBlock(dimension, x, y, z, VaultKind.ITEM);
+    }
+
+    List<ItemStack> breakBlock(int dimension, int x, int y, int z, VaultKind kind) {
         VaultBlockWorld world = world(dimension);
-        List<ItemStack> drops = block().getDrops(world, x, y, z, 0, 0);
+        List<ItemStack> drops = block(kind).getDrops(world, x, y, z, 0, 0);
         world.setBlockToAir(x, y, z);
         world.removeTileEntity(x, y, z);
         return drops;
@@ -181,7 +203,9 @@ final class VaultSavedGame {
             loaded.add(tile);
         }
         for (TileEntity tile : loaded) {
-            world.appear(tile, block());
+            BlockVaultStorage block = tile instanceof TileEntityVaultStorage
+                ? block(((TileEntityVaultStorage) tile).kind()) : block();
+            world.appear(tile, block);
         }
     }
 

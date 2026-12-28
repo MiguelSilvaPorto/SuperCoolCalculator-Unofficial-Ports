@@ -33,6 +33,12 @@ public class TileEntityFluidVault extends TileEntityVaultStorage implements IFlu
         this.stacks = stacks == null ? FluidStackFactory.FORGE : stacks;
     }
 
+    /** Keeps the saved tier to be read from NBT, with a caller-provided fluid stack factory. */
+    TileEntityFluidVault(FluidStackFactory stacks) {
+        super();
+        this.stacks = stacks == null ? FluidStackFactory.FORGE : stacks;
+    }
+
     @Override
     public VaultKind kind() {
         return VaultKind.FLUID;
