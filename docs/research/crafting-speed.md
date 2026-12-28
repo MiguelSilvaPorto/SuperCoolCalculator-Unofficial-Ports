@@ -294,6 +294,11 @@ exactly as crafting one by one.
 
 ## The network hears changes and reads in small turns (task 114)
 
+> The adaptive silent-storage backoff, `SAFETY_ROUND_TICKS`/`noticeProven` split and one-shot idle
+> numbers in this section were replaced by the bounded demand/idle rounds in **Bounded notice,
+> discovery and reading (task 117)** at the end of this document. The measurements and tests below
+> are kept as the task 114 record.
+
 ### Why `fdd7cb62` took 6.7 s
 
 `7e44ba97` read all 128 chests (3,456 slots) in one `list()` call: 291 ms, and every tick repeated
@@ -398,3 +403,159 @@ chest (27 slot calls); idle reads zero.
   `TerminalLangTest`/`TerminalLangExtraTest` check en_US and pt_BR keys and placeholders.
 - Existing `SpreadChestConservationTest` (2,000 seeds, 12 steps each) and
   `SpreadChestFastPathTest` still pass; every take still calls the storage's own slot methods.
+
+## Bounded notice, discovery and reading (task 117)
+
+This task attacked the notice/discovery path of the 1.7.10 port. The old adaptive round could leave
+a silent storage unseen for up to 1,200 ticks, let a viewed list or order wait on a pass that never
+finished, drop notices during a rebuild, leave the terminal reading line up for ever, and miss a
+live stack that moved to another slot without a notice. All six areas now have failing tests first,
+repairs, and a new measurement and conservation run.
+
+### 1. Bounded refresh rounds for announced and silent storages
+
+`NetworkView` now has two bounded schedules instead of the old safety round and silent-storage
+backoff:
+
+- **Demand rounds** (`DEMAND_SLOT_BUDGET = 512` slots per tick, `DEMAND_HOLD_TICKS = 40`): started
+  by an open terminal window (`windowOpened`) or a consumer (`keepFresh`). While demand is active,
+  completed rounds chain immediately instead of resting. Demand lapses 40 ticks after the last
+  consumer touch.
+- **Idle rounds** (`IDLE_SLOT_BUDGET = 64` slots per tick, `IDLE_REST_TICKS = 20`): cheap rounds for
+  a network with no open window or consumer, resting 20 ticks after a pass.
+- Both schedules scan announced and silent storages alike, because in-place/no-`markDirty` changes
+  are common in the pack; a notice only makes the next read earlier, it never proves a storage will
+  always announce. The old `SAFETY_ROUND_TICKS`, `noticeProven` classification and exponential
+  silent backoff are gone.
+- A tick that processed notices skips background scanning, so notice-only work stays bounded.
+
+`BoundedRefreshTest` pins the new contract: 128 announced storages are seen within 20 ticks with a
+window open; a cheap idle round reaches all 128 within 120 ticks at most 64 reads per tick; and 128
+silent storages unchanged for 1,000 ticks still show a hand change within 20 ticks once a window
+is open. `SilentStorageScheduleTest`, `NetworkDiscoveryTest`, `NetworkNoticePerformanceTest` and
+`NoticeNetworkTest` were updated from the old backoff contract.
+
+### 2. Silent storages (drawers, digital/AE and in-place changes)
+
+The scheduler treats every storage as potentially silent; keyed storages (drawers, digital chests,
+AE/subnet storage) use their version/read path as before. `SpreadChestFixture` and the fake
+drawer/digital/AE adapters still exercise adapter slot rules. The new
+`NetworkNoticePerformanceTest.silentStoragesStayBoundedIdleAndReachAHandChangeWhileOpenAt128512And2000Chests`
+uses 27-slot tiles whose `markDirty` does nothing and changes a slot directly, proving the bounds
+at 128, 512 and 2,000 storages.
+
+### 3. Waiting consumers always get a bounded way on
+
+`NetworkView.readMissing()` now starts a pass for demand even if none is running, ignores
+`passAgain` after a completed pass, and has `waitOrFresh()` / `missingTurnLimit()` /
+`forceMissingNow()` as a bounded fallback after repeated unstable turns. `keepFresh` is wired into
+the terminal windows, `OrderServer` pending/request paths, `RequesterOrders` pending/request/complete,
+`TileEntityRequester`, `TileEntityCalculationCrafter`, `MonitorServer`, `TileEntityRedstoneEmitter`,
+`StandingOrders` and `TileEntityCalculatorController`'s standing/compress path.
+
+`RequesterOrders.tickPending` no longer loops for ever on a `Throwable`; it abandons pending with
+backoff and has a `MAX_PENDING_TICKS = 1200` cap. `OrderServer.PendingOrder` gets an attempt cap and
+`failPendingOrder`. `ShiftCraftSession.recover` calls `readMissing()` directly;
+`MonitorServer` calls `keepFresh` + `readMissing()` while discovering.
+
+`MonitorWayOnTest` proves a monitor at 128 chests advances discovery itself. `NetworkWayOnTest`
+covers connectors toggled every tick, chunks unloaded/loaded every tick, 10,002 connectors
+completing discovery in under 1,000 turns, throwing storage, and joined networks. Existing
+`SpreadChestConsumerTest`, `RequesterTest` and `SpreadChestFastPathTest` still pass.
+
+### 4. Notices arriving during a view rebuild are kept
+
+`NetworkView.buildSnapshot()` acknowledges notices before `readAll()` instead of clearing them
+after reading, so a notice raised by a slot read during the build stays pending for the next turn.
+`restructure()` clears old source/index/pending state first, rebuilds indexes before `readAll()`,
+and leaves notices arriving during the rebuild pending. `readAll()` resets `passIndex = 0`.
+`FakeStorageWorld` became subclassable for these tests.
+
+`NoticeEdgeTest` (7 tests) covers: a notice during snapshot build; during restructure; other
+dimension/same coordinates isolation; a thrown-away cached view held by a terminal; a chunk just
+unloading clearing without reading; 10,240 notices in one tick staying bounded and all being seen;
+and a notice during our own throwing insert conserving all 10 items.
+
+### 5. The terminal reading line always ends and does not block the list
+
+- `NetworkView.discoveryOverdue(waitedTicks)` uses the remaining discovery slots and
+  `DISCOVERY_SLOT_BUDGET` to allow `min(600, max(20, turns + 10))` ticks for a reading view.
+- `ContainerTerminal` sends `TerminalReadingMessage` progress with a heartbeat at most every 10
+  ticks, sends an explicit `reading = false` on natural completion, on overdue/changing views, and
+  on `onContainerClosed`. If a view keeps changing and never finishes, the reading line is given up
+  after the bounded overdue limit while discovery still continues in the background; a stable view
+  lists normally. Terminals with no storages or an empty network finish without a stuck line.
+- On the client, `TerminalReadingState` (plain, headless-testable) ends reading on the explicit done
+  message, the first list chunk, a delta, closing the window, and a 40-tick silence timeout; the
+  timeout also requests a resync. `GuiTerminal` keeps an already received list synced and usable
+  while the reading line stands: hovering, scrolling, searching and clicking are not blocked by
+  `reading`. `requestResync()` tolerates a missing network in unit tests.
+- `TerminalReadingClientTest` covers done/list/delta/close, the lost-message timeout/resync signal,
+  and `listUsable` staying true while reading. `SpreadChestTerminalRefreshTest` now asserts the
+  explicit done message, closing while reading, no reading line without storages, empty-network
+  done-before-list, network broken while reading, and a view replaced every tick ending the line
+  and not restarting it while the view keeps changing.
+
+### 6. Conservation under mixed storages, in-place changes, chunks and orders
+
+`MixedStorageConservationTest.fiveThousandSeedsOfMixedStoragesAndChangesConserveEveryItem` runs
+**5,000 seeds × 30 steps** with four storages: two telling `CountingChest`s and two silent
+`markDirty`-no-op tiles. It mixes in-place `stackSize` changes/array writes without notices,
+slot changes, fills/empties, chunk unloads and loads, broken and placed (new tile) storages, open
+and closed terminal windows, takes, puts, simulations, counts, orders (via `CraftExecutor` with
+`keepFresh`, including rollback/homeless accounting) and periodic/final listings. Every step
+asserts total conservation (storages + external pool + caller-held items), exact live changes for
+take/put, that every successful take read the live storage (slot read counter increased), that
+simulate changes nothing, and that waiting settles to the visible stock without promising items
+for ever.
+
+The first run found a real fast-path bug (seed 10): when an in-place move changed which slot held
+a kind without changing its total, `Source.slotsFor` pointed at the stale slot, `extract` read the
+live slot, saw nothing, reconciled the source, and stopped without retrying the new slot. The
+visible 20 items were left behind. `NetworkView.extract` now retries after reconciliation/mismatch
+(bounded to one retry per source) and also reconciles when a remembered slot yields less than the
+snapshot expected. `SpreadChestFastPathTest.movedSlotWithoutNoticeIsFoundByTheSameTake` pins the
+case. Existing `SpreadChestConservationTest` (2,000 seeds × 12 steps) and all 9
+`SpreadChestFastPathTest` tests pass.
+
+### Measurements after the repairs
+
+Fixture: `SpreadChestFixture.logsAndKindsToPlanks(n, n)` with 27 slots per chest and counting
+`CountingChest`s; silent rows use 27-slot no-op `markDirty` tiles. Counts are deterministic; times
+are from the loaded test JVM and vary with concurrent Gradle builds. A reported slowness was not
+re-run; the tests above already assert the counted bounds.
+
+| Case | 128 chests | 512 chests | 2,000 chests |
+| --- | --- | --- | --- |
+| Demand idle, 100 ticks (window open) | 48,000 reads, 1.256 ms/tick | 51,200 reads, 0.418 ms/tick | 50,885 reads, 0.450 ms/tick |
+| Silent idle, 100 ticks (no window, cheap rounds) | 5,184 reads, 0.412 ms/tick | 6,400 reads, 1.191 ms/tick | 6,400 reads, 1.981 ms/tick |
+| One announced chest changed, next tick | 27 reads, 1.207 ms | 27 reads, 0.499 ms | 27 reads, 0.971 ms |
+| Pipe changing one chest every tick | max 27 reads/tick, 1.250 ms/tick | max 27 reads/tick, 0.504 ms/tick | max 27 reads/tick, 0.752 ms/tick |
+| All announced chests changed in one tick | 2 ticks, 3,456 reads, max 3.626 ms | 7 ticks, 13,824 reads, max 1.899 ms | 27 ticks, 54,000 reads, max 11.613 ms |
+| Silent hand change with window open | 7 ticks, 3,456 reads | 27 ticks, 13,824 reads | 106 ticks, 54,000 reads |
+| First discovery (shared, incremental) | 4 ticks, 3,456 reads, max 9.233 ms (cold) | 14 ticks, 13,824 reads, max 2.912 ms | 57 ticks, 54,000 reads, max 2.460 ms |
+
+Scaled bounds (deterministic from the budgets):
+
+- Demand: 512 slots/tick. 128 chests (3,456 slots) needs 7 scanning ticks, measured 7
+  (0.35 s, under the 1 s/20 tick goal); 512 chests needs 27 ticks (1.35 s); 2,000 needs 106 ticks
+  (5.3 s). While a window/consumer is active rounds chain immediately; the TTL is 40 ticks.
+- Idle (no window/consumer): 64 slots/tick plus 20 ticks rest. 128 chests needs 54 + 20 = 74 ticks
+  (3.7 s); 512 needs 216 + 20 = 236 ticks (11.8 s); 2,000 needs 844 + 20 = 864 ticks (43.2 s).
+  The measured 100-tick silent idle reads stay at or below `100 * 64 = 6,400`.
+- Announced changes reach the open list on the next tick after a notice (27 reads for one chest);
+  all 128 announced chests are seen in 2 ticks.
+- Discovery: 1024 slots/tick; 4 / 14 / 57 ticks and one read per slot. The named timing test
+  `NetworkNoticePerformanceTest.discoveryAt128512And2000ChestsStaysWithinASmallTickShare` checks
+  the 2,000-chest tick stays under 5 ms; under concurrent builds rerun it alone.
+- `NetworkNoticePerformanceTest` also asserts demand idle reads <= `100 * 512`, silent idle reads
+  <= `100 * 64`, one-change reads <= 27, pipe max reads <= 27, all 128 changed in <= 2 ticks.
+  `BoundedRefreshTest` asserts the 120-tick/64-read idle completion and 20-tick open-window case.
+
+Not checked here: the game client, a dedicated server and real modded containers were not
+launched. All network/storage tests use `FakeStorageWorld`, counting chests, silent tiles and fake
+drawer/digital/AE adapters; the terminal reading state is unit-tested headlessly (the full
+`GuiTerminal` rendering and mouse/keyboard interaction cannot load LWJGL in the test JVM), while
+server reading protocol and list usability branches are covered statically/unit tests. Timings are
+load-sensitive and were taken while other Gradle builds ran; the deterministic read/refresh/tick
+bounds and conservation checks are the primary evidence.

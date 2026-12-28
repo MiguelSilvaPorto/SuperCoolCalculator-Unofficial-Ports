@@ -3,9 +3,12 @@ package io.github.miguelsilvaporto.sccport.storage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
+ 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
-
+ 
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
@@ -143,6 +146,86 @@ class NetworkNoticePerformanceTest {
                 assertTrue(ticks <= 2, "all 128 changed are seen within two ticks: " + ticks);
             }
         }
+    }
+
+    @Test
+    void silentStoragesStayBoundedIdleAndReachAHandChangeWhileOpenAt128512And2000Chests() {
+        int[] chestCounts = { 128, 512, 2000 };
+        for (int chests : chestCounts) {
+            Item item = new Item().setMaxStackSize(64);
+            ItemKey key = ItemKey.of(new ItemStack(item, 1));
+            List<SilentStorageScheduleTest.SilentTile> tiles = new ArrayList<SilentStorageScheduleTest.SilentTile>();
+            FakeStorageWorld world = new FakeStorageWorld();
+            world.cable(0, 0, 0);
+            for (int i = 0; i < chests; i++) {
+                if (i > 0) {
+                    world.cable(i, 0, 0);
+                }
+                world.putConnector(i, 0, 1, 3);
+                SilentStorageScheduleTest.SilentTile tile = new SilentStorageScheduleTest.SilentTile(27);
+                tile.put(0, new ItemStack(item, 5));
+                world.tile(i, 0, 2, tile);
+                tiles.add(tile);
+            }
+            NetworkView view = NetworkScanner.scan(world, 0, 0, 0);
+            assertEquals(Long.valueOf(5L * chests), view.list().get(key));
+            for (SilentStorageScheduleTest.SilentTile tile : tiles) {
+                tile.reads = 0L;
+            }
+            long idleStart = System.nanoTime();
+            for (int tick = 1; tick <= 100; tick++) {
+                view.advanceRefresh(tick);
+                view.list();
+            }
+            long idleNanos = System.nanoTime() - idleStart;
+            long idleReads = totalReads(tiles);
+            System.out.println(
+                "SILENT idle chests=" + chests
+                    + " ticks=100 reads="
+                    + idleReads
+                    + " msPerTick="
+                    + ms(idleNanos / 100L));
+            assertTrue(idleReads > 0L, "the idle rounds read the silent storages");
+            assertTrue(
+                idleReads <= 100L * NetworkView.IDLE_SLOT_BUDGET,
+                "idle silent reads stay within the cheap budget: " + idleReads);
+
+            SilentStorageScheduleTest.SilentTile last = tiles.get(chests - 1);
+            for (SilentStorageScheduleTest.SilentTile tile : tiles) {
+                tile.reads = 0L;
+            }
+            last.put(0, new ItemStack(item, 9));
+            view.windowOpened("terminal");
+            int ticksToSee = 0;
+            long maxWait = (chests * 27L + NetworkView.DEMAND_SLOT_BUDGET - 1L)
+                / NetworkView.DEMAND_SLOT_BUDGET + 12L;
+            while (ticksToSee < maxWait) {
+                ticksToSee++;
+                view.advanceRefresh(100L + ticksToSee);
+                Long count = view.list().get(key);
+                if (count != null && count.longValue() == 5L * chests + 4L) {
+                    break;
+                }
+            }
+            System.out.println(
+                "SILENT hand change chests=" + chests
+                    + " ticks="
+                    + ticksToSee
+                    + " reads="
+                    + totalReads(tiles));
+            assertEquals(Long.valueOf(5L * chests + 4L), view.list().get(key));
+            if (chests == 128) {
+                assertTrue(ticksToSee <= 20, "a silent change at 128 chests is seen within one second: " + ticksToSee);
+            }
+        }
+    }
+
+    private static long totalReads(List<SilentStorageScheduleTest.SilentTile> tiles) {
+        long reads = 0L;
+        for (SilentStorageScheduleTest.SilentTile tile : tiles) {
+            reads += tile.reads;
+        }
+        return reads;
     }
 
     @Test
