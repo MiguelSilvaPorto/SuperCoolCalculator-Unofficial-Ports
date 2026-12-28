@@ -10,6 +10,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
@@ -208,6 +209,7 @@ public class QuarrySurveyItem extends Item {
                 .setOwner(player);
         }
         write(stack, survey);
+        PlayerItems.changed(player);
         io.github.miguelsilvaporto.sccport.sound.ServerSounds.playAt(
             world,
             x + 0.5D,

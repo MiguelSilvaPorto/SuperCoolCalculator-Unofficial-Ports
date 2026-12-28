@@ -4,6 +4,7 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.PlayerCapabilities;
+import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.WorldServer;
 
@@ -58,11 +59,31 @@ public final class PlayerItems {
                 stack.stackSize = 0;
             }
         }
-        player.inventory.markDirty();
-        if (player instanceof EntityPlayerMP && player.inventoryContainer != null) {
-            player.inventoryContainer.detectAndSendChanges();
-        }
+        changed(player);
         return done;
+    }
+
+    /**
+     * Sends the slots that changed during a use. While a player uses an item or block, 1.7.10 compares the inventory
+     * afterwards with {@code isChangingQuantityOnly} set, so changes to other slots are recorded as sent and never
+     * reach the player; telling the open window here, during the use, sends them once. When the open window is not the
+     * inventory, that window is the one whose slots must be refreshed.
+     */
+    public static void changed(EntityPlayer player) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        player.inventory.markDirty();
+        if (!(player instanceof EntityPlayerMP)) {
+            return;
+        }
+        EntityPlayerMP server = (EntityPlayerMP) player;
+        Container open = server.openContainer;
+        if (open != null) {
+            open.detectAndSendChanges();
+        } else if (server.inventoryContainer != null) {
+            server.inventoryContainer.detectAndSendChanges();
+        }
     }
 
     private static boolean drop(EntityPlayer player, ItemStack stack) {

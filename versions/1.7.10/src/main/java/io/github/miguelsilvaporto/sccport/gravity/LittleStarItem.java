@@ -15,6 +15,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.Facing;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -55,6 +56,7 @@ public class LittleStarItem extends Item {
         }
         if (!player.capabilities.isCreativeMode) {
             stack.stackSize--;
+            PlayerItems.changed(player);
         }
         ServerSounds.playAt(world, sx, sy, sz, SccSoundEvents.AMETHYST_RESONATE, 1.0F, 1.5F);
         Sparks.burst(world, SparkKind.END_ROD, sx, sy, sz, 12, 0.2D, 0.2D, 0.2D, 0.04D);

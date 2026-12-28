@@ -51,6 +51,7 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
             for (ItemStack stack : dropped) {
                 CraftingDrops.giveOrDrop(player, stack);
             }
+            container.detectAndSendChanges();
             player.updateHeldItem();
             if (action == CraftingActionMessage.ACTION_RESULT) {
                 TerminalSounds.itemTaken(player);

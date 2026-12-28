@@ -113,6 +113,7 @@ public class StarBubbleItem extends Item {
         }
         Entity entity = EntityList.createEntityFromNBT((NBTTagCompound) creature(stack).copy(), world);
         if (entity != null) {
+            entity.dimension = world.provider.dimensionId;
             entity.setLocationAndAngles(
                 x + 0.5D,
                 y,
@@ -131,6 +132,7 @@ public class StarBubbleItem extends Item {
             return false;
         }
         empty(stack, player);
+        PlayerItems.changed(player);
         double middle = y + entity.height / 2.0F;
         Sparks.burst(
             world,

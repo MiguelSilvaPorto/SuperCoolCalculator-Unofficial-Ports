@@ -24,6 +24,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -307,6 +308,7 @@ public final class BladeAbilities {
         ServerSounds.playAtEntity(world, player, SoundCues.BLADE_FLASH_RESONATE);
         ServerSounds.playAtEntity(world, player, SoundCues.BLADE_FLASH_TWINKLE);
         cooldown(player, FLASH, StellarGear.CD_FLASH);
+        PlayerItems.changed(player);
         return true;
     }
 
@@ -335,6 +337,7 @@ public final class BladeAbilities {
         ServerSounds.playAtEntity(player.worldObj, player, SoundCues.BLADE_SICKLE_SWEEP);
         ServerSounds.playAtEntity(player.worldObj, player, SoundCues.BLADE_SICKLE_BEACON);
         cooldown(player, SICKLE, StellarGear.CD_SICKLE);
+        PlayerItems.changed(player);
         return true;
     }
 
@@ -424,6 +427,7 @@ public final class BladeAbilities {
             0.05D);
         ServerSounds.playAtEntity(world, target, SoundCues.BLADE_GRAVITY_SMASH);
         cooldown(player, GRAVITY, StellarGear.CD_GRAVITY);
+        PlayerItems.changed(player);
         return true;
     }
 
@@ -545,6 +549,7 @@ public final class BladeAbilities {
                 Integer.valueOf(frozen),
                 Integer.valueOf(StellarGear.TIMESTOP_TICKS / 20)));
         cooldown(player, TIMESTOP, StellarGear.CD_TIMESTOP);
+        PlayerItems.changed(player);
         return true;
     }
 

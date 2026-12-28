@@ -25,6 +25,7 @@ import net.minecraft.world.World;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -108,7 +109,7 @@ public class BlockEnergizingSocket extends SettingsBlockContainer {
                     if (held.stackSize <= 0) {
                         player.inventory.mainInventory[player.inventory.currentItem] = null;
                     }
-                    player.inventory.markDirty();
+                    PlayerItems.changed(player);
                 }
                 world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, stepSound.func_150496_b(), 0.7F, 1.4F);
                 return true;

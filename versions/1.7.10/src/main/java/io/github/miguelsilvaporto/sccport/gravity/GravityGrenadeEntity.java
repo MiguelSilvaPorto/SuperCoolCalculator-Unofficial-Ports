@@ -6,6 +6,8 @@
  */
 package io.github.miguelsilvaporto.sccport.gravity;
 
+import java.util.UUID;
+
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -25,6 +27,8 @@ public class GravityGrenadeEntity extends EntityThrowable {
 
     private static final int OPEN = 20;
     private int well;
+    private UUID owner;
+    private String ownerName = "";
 
     public GravityGrenadeEntity(World world) {
         super(world);
@@ -34,6 +38,10 @@ public class GravityGrenadeEntity extends EntityThrowable {
         super(world, thrower);
         // The thrown things of 1.7.10 start beside the head, those of the original in front of the eyes.
         setPosition(thrower.posX, thrower.boundingBox.minY + thrower.getEyeHeight() - 0.1D, thrower.posZ);
+        if (thrower instanceof EntityPlayer) {
+            owner = thrower.getUniqueID();
+            ownerName = thrower.getCommandSenderName();
+        }
     }
 
     @Override
@@ -69,9 +77,7 @@ public class GravityGrenadeEntity extends EntityThrowable {
         motionY = 0.0D;
         motionZ = 0.0D;
         setPosition(x, y + 0.3D, z);
-        EntityLivingBase thrower = getThrower();
-        if (thrower instanceof EntityPlayer
-            && !GravityProtection.mayPlaceAt((EntityPlayer) thrower, worldObj, x, y, z)) {
+        if (!allowedAt(x, y, z)) {
             if (worldObj instanceof WorldServer) {
                 ((WorldServer) worldObj).func_147487_a("smoke", x, y + 0.3D, z, 12, 0.2D, 0.2D, 0.2D, 0.02D);
             }
@@ -82,6 +88,21 @@ public class GravityGrenadeEntity extends EntityThrowable {
         open(1);
         ServerSounds.playAt(worldObj, x, y, z, SccSoundEvents.VANILLA_PORTAL_TRIGGER, 0.35F, 2.0F);
         ServerSounds.playAt(worldObj, x, y, z, SccSoundEvents.ANCHOR_DEPLETE, 0.8F, 0.6F);
+    }
+
+    /** The thrower if he is here; otherwise the owner saved in the entity. No owner means no permission. */
+    private boolean allowedAt(double x, double y, double z) {
+        EntityLivingBase thrower = getThrower();
+        if (thrower instanceof EntityPlayer) {
+            return GravityProtection.mayPlaceAt((EntityPlayer) thrower, worldObj, x, y, z);
+        }
+        return GravityProtection.mayPlace(
+            owner,
+            ownerName,
+            worldObj,
+            MathHelper.floor_double(x),
+            MathHelper.floor_double(y),
+            MathHelper.floor_double(z));
     }
 
     private void open(int ticks) {
@@ -134,6 +155,9 @@ public class GravityGrenadeEntity extends EntityThrowable {
     }
 
     private void pull(Entity entity) {
+        if (!allowedAt(entity.posX, entity.boundingBox.minY, entity.posZ)) {
+            return;
+        }
         double dx = posX - entity.posX;
         double dy = posY - (entity.boundingBox.minY + entity.height * 0.3D);
         double dz = posZ - entity.posZ;
@@ -159,11 +183,22 @@ public class GravityGrenadeEntity extends EntityThrowable {
     public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setInteger("Well", well);
+        if (owner != null) {
+            tag.setString("ThrowerUUID", owner.toString());
+            tag.setString("ThrowerName", ownerName == null ? "" : ownerName);
+        }
     }
 
     @Override
     public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
+        String saved = tag.getString("ThrowerUUID");
+        try {
+            owner = saved.isEmpty() ? null : UUID.fromString(saved);
+        } catch (IllegalArgumentException error) {
+            owner = null;
+        }
+        ownerName = tag.getString("ThrowerName");
         open(Math.max(0, tag.getInteger("Well")));
     }
 }

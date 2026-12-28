@@ -12,6 +12,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -138,6 +139,7 @@ public class ItemCable extends ItemBlock {
     private static void consume(EntityPlayer player, ItemStack stack) {
         if (!player.capabilities.isCreativeMode) {
             stack.stackSize--;
+            PlayerItems.changed(player);
         }
     }
 

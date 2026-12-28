@@ -19,6 +19,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 public class ItemSettingsCard extends Item {
@@ -182,11 +183,7 @@ public class ItemSettingsCard extends Item {
     }
 
     private static void markDirty(EntityPlayer player) {
-        try {
-            player.inventory.markDirty();
-        } catch (Throwable ignored) {
-            // The inventory syncs on the next tick.
-        }
+        PlayerItems.changed(player);
     }
 
     @Override

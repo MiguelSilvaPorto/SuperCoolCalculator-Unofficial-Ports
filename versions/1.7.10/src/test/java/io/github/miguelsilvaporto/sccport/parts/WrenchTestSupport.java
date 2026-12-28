@@ -256,6 +256,7 @@ final class WrenchTestSupport {
         BlockStarlight starlight = new BlockStarlight();
         add(starlight);
         Gear.STARLIGHT = starlight;
+        add(new BlockGravityLift());
 
         BlockInterface iface = new BlockInterface();
         BlockRequester requester = new BlockRequester();

@@ -10,6 +10,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+
 public class GravityGauntletItem extends GadgetItem {
 
     public GravityGauntletItem() {
@@ -23,6 +25,7 @@ public class GravityGauntletItem extends GadgetItem {
             player.swingItem();
         } else {
             Gauntlet.use(player, stack);
+            PlayerItems.changed(player);
         }
         return stack;
     }

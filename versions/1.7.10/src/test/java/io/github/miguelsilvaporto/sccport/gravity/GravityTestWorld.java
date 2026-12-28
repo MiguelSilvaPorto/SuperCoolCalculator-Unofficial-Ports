@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFalling;
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.EntityList;
@@ -22,9 +23,11 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.profiler.Profiler;
@@ -83,6 +86,7 @@ public final class GravityTestWorld extends World {
     static final Block BEDROCK = block(new Plain(Material.rock, -1.0F, STONE_ITEM), "gravity_test:bedrock");
     static final Block SAND = block(new Sand(), "gravity_test:sand");
     static final Block CHEST = block(new Chest(), "gravity_test:chest");
+    static final Block THREE = block(new Three(), "gravity_test:three");
     static final BlockGravityLift LIFT = new BlockGravityLift();
     static final GravityGauntletItem GAUNTLET = named(new GravityGauntletItem(), "gravity_test:gauntlet");
     static final StarLassoItem LASSO = named(new StarLassoItem(), "gravity_test:lasso");
@@ -98,6 +102,12 @@ public final class GravityTestWorld extends World {
         EntityList.addMapping(Homeless.class, "gravity_test_homeless", 205);
         EntityList.addMapping(LiftedBlockEntity.class, "gravity_test_block", 203);
         EntityList.addMapping(LittleStarEntity.class, "gravity_test_star", 204);
+        register(
+            Item.itemRegistry,
+            Item.class,
+            new ItemBlock(THREE),
+            "gravity_test:three",
+            Block.getIdFromBlock(THREE));
     }
 
     static final class Plain extends Block {
@@ -143,6 +153,20 @@ public final class GravityTestWorld extends World {
         @Override
         public boolean hasTileEntity(int meta) {
             return true;
+        }
+    }
+
+    static final class Three extends Block {
+
+        Three() {
+            super(Material.plants);
+            setHardness(0.5F);
+        }
+
+        @Override
+        public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int meta, int fortune) {
+            return new ArrayList<ItemStack>(
+                Arrays.asList(new ItemStack(LOOT), new ItemStack(LOOT), new ItemStack(LOOT)));
         }
     }
 
@@ -258,6 +282,68 @@ public final class GravityTestWorld extends World {
         }
     }
 
+    static final class PlayerMP extends EntityPlayerMP {
+
+        boolean sneaking;
+        boolean alive;
+        boolean failAlive;
+        String name;
+        UUID id;
+
+        private PlayerMP() {
+            super(null, null, null, null);
+        }
+
+        @Override
+        public boolean isEntityAlive() {
+            if (failAlive) {
+                throw new IllegalStateException("test failure");
+            }
+            return alive && !isDead;
+        }
+
+        @Override
+        public boolean isSneaking() {
+            return sneaking;
+        }
+
+        @Override
+        public UUID getUniqueID() {
+            return id;
+        }
+
+        @Override
+        public String getCommandSenderName() {
+            return name;
+        }
+
+        @Override
+        public float getEyeHeight() {
+            return 1.62F;
+        }
+
+        @Override
+        public ItemStack getEquipmentInSlot(int slot) {
+            return null;
+        }
+
+        @Override
+        public void addChatMessage(IChatComponent component) {}
+
+        @Override
+        public boolean canCommandSenderUseCommand(int level, String command) {
+            return false;
+        }
+
+        @Override
+        public ChunkCoordinates getPlayerCoordinates() {
+            return new ChunkCoordinates();
+        }
+
+        @Override
+        protected void fall(float distance) {}
+    }
+
     private Map<String, Block> blocks;
     private Map<String, Integer> metas;
     private Map<String, TileEntity> tiles;
@@ -272,7 +358,7 @@ public final class GravityTestWorld extends World {
         super(null, "", (WorldSettings) null, (WorldProvider) null, null);
     }
 
-    static GravityTestWorld create() {
+    public static GravityTestWorld create() {
         try {
             GravityTestWorld world = (GravityTestWorld) UNSAFE.allocateInstance(GravityTestWorld.class);
             world.blocks = new HashMap<String, Block>();
@@ -336,6 +422,32 @@ public final class GravityTestWorld extends World {
         entities.add(player);
     }
 
+    PlayerMP playerMP(String name, double x, double y, double z) {
+        try {
+            PlayerMP player = (PlayerMP) UNSAFE.allocateInstance(PlayerMP.class);
+            player.worldObj = this;
+            put(Entity.class, "boundingBox", player, AxisAlignedBB.getBoundingBox(0, 0, 0, 0, 0, 0));
+            DataWatcher dataWatcher = new DataWatcher(player);
+            dataWatcher.addObject(0, Byte.valueOf((byte) 0));
+            dataWatcher.addObject(1, Byte.valueOf((byte) 0));
+            put(Entity.class, "dataWatcher", player, dataWatcher);
+            player.width = 0.6F;
+            player.height = 1.8F;
+            player.name = name;
+            player.id = UUID.nameUUIDFromBytes(("mp:" + name).getBytes());
+            player.alive = true;
+            player.capabilities = new PlayerCapabilities();
+            player.inventory = new InventoryPlayer(player);
+            player.setPosition(x, y, z);
+            player.setEntityId(950000 + playerEntities.size());
+            playerEntities.add(player);
+            entities.add(player);
+            return player;
+        } catch (InstantiationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     static ItemStack full(Item item) {
         ItemStack stack = new ItemStack(item);
         StellarGear.setEnergy(stack, 250000);
@@ -352,6 +464,18 @@ public final class GravityTestWorld extends World {
 
     void set(int x, int y, int z, Block block) {
         setBlock(x, y, z, block, 0, 3);
+    }
+
+    void put(int x, int y, int z, Block block, TileEntity tile) {
+        setBlock(x, y, z, block, 0, 3);
+        if (tile != null) {
+            tile.setWorldObj(this);
+            tile.xCoord = x;
+            tile.yCoord = y;
+            tile.zCoord = z;
+            tile.blockType = block;
+            tiles.put(key(x, y, z), tile);
+        }
     }
 
     TileEntityGravityLift lift(int x, int y, int z) {
@@ -591,10 +715,15 @@ public final class GravityTestWorld extends World {
 
     @SuppressWarnings("unchecked")
     private static synchronized void register(RegistryNamespaced registry, Class<?> type, Object object, String name) {
+        register(registry, type, object, name, IDS.getAndIncrement());
+    }
+
+    private static synchronized void register(RegistryNamespaced registry, Class<?> type, Object object, String name,
+        int id) {
         try {
             ((Map<String, Object>) field(RegistrySimple.class, "registryObjects").get(registry)).put(name, object);
             ((ObjectIntIdentityMap) field(RegistryNamespaced.class, "underlyingIntegerMap").get(registry))
-                .func_148746_a(object, IDS.getAndIncrement());
+                .func_148746_a(object, id);
             ((Map<Object, String>) field(RegistryNamespaced.class, "field_148758_b").get(registry)).put(object, name);
             Object delegate = type.getField("delegate")
                 .get(object);

@@ -4,17 +4,29 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Random;
 import java.util.UUID;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.passive.EntityHorse;
+import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.AnimalChest;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.ContainerChest;
+import net.minecraft.inventory.ContainerHorseInventory;
+import net.minecraft.inventory.ContainerMerchant;
+import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.World;
 
@@ -24,6 +36,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.gear.GearWirelessCharging;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
+import io.github.miguelsilvaporto.sccport.terminal.ContainerTerminal;
 
 class LassoAndStarTest {
 
@@ -121,6 +134,19 @@ class LassoAndStarTest {
     }
 
     @Test
+    void aBubbleReleasedInAnotherDimensionGivesTheNewOne() {
+        bubbles(5, 1);
+        GravityTestWorld.Cow cow = cow();
+        assertTrue(StarLassoItem.tryCatch(player, lasso, cow));
+        ItemStack bubble = player.inventory.mainInventory[5];
+        world.provider.dimensionId = -1;
+        assertTrue(StarBubbleItem.release(bubble, player, world, 4, 63, 4, 1));
+        GravityTestWorld.Cow back = world.all(GravityTestWorld.Cow.class)
+            .get(0);
+        assertEquals(-1, back.dimension);
+    }
+
+    @Test
     void hostileCreaturesMustBeSmallAndWeakAndCostMore() {
         bubbles(5, 2);
         assertEquals("scc.lasso.no.big", StarLassoItem.refusal(player, zombie(41.0F, 1.0F)));
@@ -187,6 +213,144 @@ class LassoAndStarTest {
         assertEquals(0, cows());
         assertEquals(2, count(false));
         assertEquals(1, count(true));
+    }
+
+    private Container ownInventory(GravityTestWorld.Player owner) {
+        Container inventory = new Container() {
+
+            @Override
+            public boolean canInteractWith(EntityPlayer player) {
+                return true;
+            }
+        };
+        owner.inventoryContainer = inventory;
+        return inventory;
+    }
+
+    private EntityVillager villager(double x, double z) {
+        EntityVillager villager = new EntityVillager(world);
+        villager.setPosition(x, 64.0D, z);
+        world.entities.add(villager);
+        return villager;
+    }
+
+    @Test
+    void catchingAVillagerClosesItsTradeWindow() {
+        bubbles(5, 1);
+        EntityVillager villager = villager(2.5D, 2.5D);
+        GravityTestWorld.Player trader = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        Container inventory = ownInventory(trader);
+        villager.setCustomer(trader);
+        trader.openContainer = new ContainerMerchant(trader.inventory, villager, world);
+        assertTrue(StarLassoItem.tryCatch(player, lasso, villager));
+        assertSame(inventory, trader.openContainer, "the trade window of the caught villager closes");
+    }
+
+    @Test
+    void catchingAHorseClosesItsChest() {
+        bubbles(5, 1);
+        EntityHorse horse = new EntityHorse(world);
+        horse.setPosition(2.5D, 64.0D, 2.5D);
+        horse.setChested(true);
+        world.entities.add(horse);
+        GravityTestWorld.Player rider = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        Container inventory = ownInventory(rider);
+        rider.openContainer = new ContainerHorseInventory(rider.inventory, new AnimalChest("HorseChest", 17), horse);
+        assertTrue(StarLassoItem.tryCatch(player, lasso, horse));
+        assertSame(inventory, rider.openContainer, "the chest window of the caught horse closes");
+    }
+
+    @Test
+    void aForeignContainerWithTheCreatureInAPrivateFieldCloses() {
+        bubbles(5, 1);
+        GravityTestWorld.Cow cow = cow();
+        GravityTestWorld.Player other = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        Container inventory = ownInventory(other);
+        other.openContainer = new HoldsCreature(cow);
+        GravityTestWorld.Player nested = world.player("Sol", 1.5D, 64.0D, 1.5D);
+        Container nestedInventory = ownInventory(nested);
+        nested.openContainer = new HoldsCreatureIndirectly(cow);
+        assertTrue(StarLassoItem.tryCatch(player, lasso, cow));
+        assertSame(inventory, other.openContainer, "a foreign container holding the creature closes");
+        assertSame(nestedInventory, nested.openContainer, "and one that holds it one field deeper");
+    }
+
+    @Test
+    void catchingACreatureLeavesAChestOpen() {
+        bubbles(5, 1);
+        GravityTestWorld.Cow cow = cow();
+        GravityTestWorld.Player other = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        ownInventory(other);
+        Container chest = new ContainerChest(other.inventory, new InventoryBasic("Chest", false, 27));
+        other.openContainer = chest;
+        assertTrue(StarLassoItem.tryCatch(player, lasso, cow));
+        assertSame(chest, other.openContainer, "a chest has nothing of the creature");
+    }
+
+    @Test
+    void catchingACreatureLeavesOurTerminalOpen() {
+        bubbles(5, 1);
+        GravityTestWorld.Cow cow = cow();
+        GravityTestWorld.Player other = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        ownInventory(other);
+        ContainerTerminal terminal = new ContainerTerminal(other, world, 0, 63, 0, false);
+        other.openContainer = terminal;
+        assertTrue(StarLassoItem.tryCatch(player, lasso, cow));
+        assertSame(terminal, other.openContainer, "the terminal belongs to no creature");
+    }
+
+    @Test
+    void catchingAVillagerLeavesAnotherVillagersWindowOpen() {
+        bubbles(5, 1);
+        EntityVillager caught = villager(2.5D, 2.5D);
+        EntityVillager otherVillager = villager(5.5D, 5.5D);
+        GravityTestWorld.Player other = world.player("Rui", 1.5D, 64.0D, 0.5D);
+        ownInventory(other);
+        otherVillager.setCustomer(other);
+        Container trade = new ContainerMerchant(other.inventory, otherVillager, world);
+        other.openContainer = trade;
+        assertTrue(StarLassoItem.tryCatch(player, lasso, caught));
+        assertSame(trade, other.openContainer, "a second villager's trade window stays open");
+    }
+
+    private static final class HoldsCreature extends Container {
+
+        @SuppressWarnings("unused")
+        private final Entity creature;
+
+        HoldsCreature(Entity creature) {
+            this.creature = creature;
+        }
+
+        @Override
+        public boolean canInteractWith(EntityPlayer player) {
+            return true;
+        }
+    }
+
+    private static final class HoldsCreatureIndirectly extends Container {
+
+        @SuppressWarnings("unused")
+        private final CreatureHolder holder;
+
+        HoldsCreatureIndirectly(Entity creature) {
+            this.holder = new CreatureHolder(creature);
+        }
+
+        @Override
+        public boolean canInteractWith(EntityPlayer player) {
+            return true;
+        }
+    }
+
+    private static final class CreatureHolder {
+
+        @SuppressWarnings("unused")
+        private final Entity creature;
+
+        CreatureHolder(Entity creature) {
+            this.creature = creature;
+        }
     }
 
     @Test
@@ -340,9 +504,115 @@ class LassoAndStarTest {
         assertFalse(Gadgets.ownedByOther(player, read));
     }
 
+    private static MovingObjectPosition blockHit(int x, int y, int z, double hitX, double hitY, double hitZ) {
+        return new MovingObjectPosition(x, y, z, 1, Vec3.createVectorHelper(hitX, hitY, hitZ));
+    }
+
+    private static void allowPlacing() {
+        GravityProtection.guard = new GravityProtection.Guard() {
+
+            @Override
+            public boolean allowsPlacing(EntityPlayer who, World where, int x, int y, int z) {
+                return true;
+            }
+
+            @Override
+            public boolean allowsBreaking(EntityPlayer who, World where, int x, int y, int z, Block block, int meta) {
+                return true;
+            }
+        };
+    }
+
+    @Test
+    void aGrenadeWithoutAThrowerNeverOpensInAClaim() {
+        forbid();
+        GravityGrenadeEntity grenade = new GravityGrenadeEntity(world);
+        grenade.setPosition(0.5D, 65.0D, 5.5D);
+        world.entities.add(grenade);
+        grenade.onImpact(blockHit(0, 64, 5, 0.5D, 65.0D, 5.5D));
+        assertTrue(grenade.isDead, "an unknown thrower is refused, not trusted");
+        assertEquals(0, grenade.well());
+    }
+
+    @Test
+    void aGrenadeRemembersItsThrowerWhenHeIsGone() {
+        GravityTestWorld.Player owner = world.player("Owner", 0.5D, 64.0D, 0.5D);
+        GravityGrenadeEntity thrown = new GravityGrenadeEntity(world, owner);
+        NBTTagCompound tag = new NBTTagCompound();
+        thrown.writeEntityToNBT(tag);
+        world.entities.remove(owner);
+        world.playerEntities.remove(owner);
+        forbid();
+        GravityGrenadeEntity denied = new GravityGrenadeEntity(world);
+        denied.readEntityFromNBT(tag);
+        denied.setPosition(0.5D, 65.0D, 5.5D);
+        denied.onImpact(blockHit(0, 64, 5, 0.5D, 65.0D, 5.5D));
+        assertTrue(denied.isDead, "the owner saved in the item still asks for protection");
+        assertEquals(0, denied.well());
+        allowPlacing();
+        GravityGrenadeEntity allowed = new GravityGrenadeEntity(world);
+        allowed.readEntityFromNBT(tag);
+        allowed.setPosition(0.5D, 65.0D, 5.5D);
+        allowed.onImpact(blockHit(0, 64, 5, 0.5D, 65.0D, 5.5D));
+        assertFalse(allowed.isDead);
+        assertEquals(1, allowed.well());
+    }
+
+    @Test
+    void theGrenadeLeavesCreaturesInsideAnotherClaimAlone() {
+        GravityProtection.guard = new GravityProtection.Guard() {
+
+            @Override
+            public boolean allowsPlacing(EntityPlayer who, World where, int x, int y, int z) {
+                return x < 4;
+            }
+
+            @Override
+            public boolean allowsBreaking(EntityPlayer who, World where, int x, int y, int z, Block block, int meta) {
+                return true;
+            }
+        };
+        GravityGrenadeEntity grenade = new GravityGrenadeEntity(world, player);
+        grenade.setPosition(2.5D, 65.0D, 2.5D);
+        world.entities.add(grenade);
+        GravityTestWorld.Cow inside = cow();
+        inside.setPosition(5.5D, 64.0D, 2.5D);
+        GravityTestWorld.Cow outside = new GravityTestWorld.Cow(world);
+        outside.setPosition(0.5D, 64.0D, 2.5D);
+        world.entities.add(outside);
+        grenade.onImpact(blockHit(2, 64, 2, 2.5D, 65.0D, 2.5D));
+        assertEquals(1, grenade.well());
+        grenade.onUpdate();
+        assertEquals(0.0D, inside.motionX, 0.001D, "the cow stays in the claim");
+        assertTrue(outside.motionX > 0.1D, "the cow outside is pulled");
+    }
+
+    @Test
+    void theStarLeavesItemsInsideAnotherClaimAlone() {
+        star();
+        EntityItem inside = new EntityItem(world, 2.5D, 65.0D, 2.5D, new ItemStack(GravityTestWorld.LOOT, 1));
+        world.entities.add(inside);
+        GravityProtection.guard = new GravityProtection.Guard() {
+
+            @Override
+            public boolean allowsPlacing(EntityPlayer who, World where, int x, int y, int z) {
+                return x < 2;
+            }
+
+            @Override
+            public boolean allowsBreaking(EntityPlayer who, World where, int x, int y, int z, Block block, int meta) {
+                return true;
+            }
+        };
+        assertFalse(LittleStarEntity.wants(inside, player), "inside a claim");
+        EntityItem outside = new EntityItem(world, 1.5D, 65.0D, 0.5D, new ItemStack(GravityTestWorld.LOOT, 1));
+        world.entities.add(outside);
+        assertTrue(LittleStarEntity.wants(outside, player));
+    }
+
     @Test
     void theGrenadePullsForThreeSecondsAndHurtsNobody() {
-        GravityGrenadeEntity grenade = new GravityGrenadeEntity(world);
+        GravityGrenadeEntity grenade = new GravityGrenadeEntity(world, player);
         grenade.setPosition(0.5D, 65.0D, 5.5D);
         world.entities.add(grenade);
         GravityTestWorld.Cow cow = cow();

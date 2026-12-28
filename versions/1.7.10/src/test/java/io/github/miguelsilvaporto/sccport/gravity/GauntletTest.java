@@ -11,6 +11,7 @@ import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
@@ -157,6 +158,18 @@ class GauntletTest {
         assertEquals(0, world.placed(GravityTestWorld.DIRT));
         assertEquals(1, world.lying(GravityTestWorld.DIRT_ITEM));
         assertEquals(1, dirt());
+    }
+
+    @Test
+    void aLiftedBlockDropsAsWhenBrokenByHand() {
+        world.setBlock(0, 64, 3, GravityTestWorld.THREE, 2, 3);
+        assertTrue(Gauntlet.liftBlock(player, glove, 0, 64, 3));
+        run(5);
+        guard(false, true);
+        Gauntlet.use(player, glove);
+        run(100);
+        assertEquals(0, world.placed(GravityTestWorld.THREE));
+        assertEquals(3, world.lying(GravityTestWorld.LOOT), "all three drops appear, not one other item");
     }
 
     @Test
@@ -320,6 +333,14 @@ class GauntletTest {
         assertFalse(Gauntlet.lift(other, second, cow));
         assertEquals(250000, StellarGear.energy(second));
         assertFalse(GravityGrenadeEntity.pulls(cow));
+        ItemStack lasso = GravityTestWorld.full(GravityTestWorld.LASSO);
+        other.hold(lasso);
+        other.inventory.mainInventory[5] = new ItemStack(GravityTestWorld.BUBBLE, 1);
+        assertFalse(StarLassoItem.tryCatch(other, lasso, cow), "a lasso cannot take a cow a gauntlet holds");
+        assertFalse(cow.isDead);
+        assertEquals(250000, StellarGear.energy(lasso));
+        assertTrue(Gauntlet.heldByAnyone(cow));
+        other.hold(second);
         Gauntlet.release(player, 0.0D, 0.0D, 0.0D);
         assertTrue(GravityGrenadeEntity.pulls(cow));
         assertTrue(Gauntlet.lift(other, second, cow));
@@ -376,6 +397,56 @@ class GauntletTest {
         assertTrue(Gadgets.cooling(player, GravityTestWorld.GAUNTLET));
         world.time += 40;
         assertFalse(Gadgets.cooling(player, GravityTestWorld.GAUNTLET));
+    }
+
+    @Test
+    void pullingLeavesWhatIsInsideAnotherClaimAlone() {
+        player.sneaking = true;
+        EntityItem inside = loot(5);
+        inside.setPosition(3.5D, 64.5D, 0.5D);
+        EntityXPOrb orb = new EntityXPOrb(world, 3.5D, 64.5D, 0.5D, 7);
+        world.entities.add(orb);
+        EntityItem allowed = loot(3);
+        GravityProtection.guard = new GravityProtection.Guard() {
+
+            @Override
+            public boolean allowsPlacing(EntityPlayer who, World where, int x, int y, int z) {
+                return x < 3;
+            }
+
+            @Override
+            public boolean allowsBreaking(EntityPlayer who, World where, int x, int y, int z, Block block, int meta) {
+                return true;
+            }
+        };
+        assertTrue(Gauntlet.pull(player, glove));
+        assertEquals(3.5D, inside.posX, 0.001D, "the item stays in the claim");
+        assertEquals(0.5D, inside.posZ, 0.001D);
+        assertEquals(3.5D, orb.posX, 0.001D, "the orb stays in the claim");
+        assertEquals(0.5D, allowed.posZ, 0.001D, "what is outside still comes");
+        assertEquals(249000, StellarGear.energy(glove));
+    }
+
+    @Test
+    void pullingOnlyProtectedItemsPaysNothing() {
+        player.sneaking = true;
+        EntityItem inside = loot(5);
+        inside.setPosition(3.5D, 64.5D, 0.5D);
+        GravityProtection.guard = new GravityProtection.Guard() {
+
+            @Override
+            public boolean allowsPlacing(EntityPlayer who, World where, int x, int y, int z) {
+                return x < 3;
+            }
+
+            @Override
+            public boolean allowsBreaking(EntityPlayer who, World where, int x, int y, int z, Block block, int meta) {
+                return true;
+            }
+        };
+        assertFalse(Gauntlet.pull(player, glove));
+        assertEquals(3.5D, inside.posX, 0.001D);
+        assertEquals(250000, StellarGear.energy(glove));
     }
 
     @Test

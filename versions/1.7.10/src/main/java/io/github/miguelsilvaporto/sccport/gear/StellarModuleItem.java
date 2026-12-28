@@ -11,6 +11,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
@@ -102,8 +103,8 @@ public class StellarModuleItem extends Item {
                 } else {
                     moduleStack.stackSize--;
                 }
-                sync(player);
             }
+            PlayerItems.changed(player);
             ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_INSTALL_BEACON);
             ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_INSTALL_TABLE);
             player.addChatMessage(
@@ -123,8 +124,8 @@ public class StellarModuleItem extends Item {
                     } else {
                         GearInventory.giveOrDrop(player, new ItemStack(this, 1, 0));
                     }
-                    sync(player);
                 }
+                PlayerItems.changed(player);
                 ServerSounds.playAtEntity(player.worldObj, player, SoundCues.MODULE_ACTION_REMOVE_BEACON);
                 player.addChatMessage(
                     new ChatComponentTranslation(
@@ -137,15 +138,6 @@ public class StellarModuleItem extends Item {
             new ChatComponentTranslation(
                 "scc.module.msg.none",
                 new ChatComponentTranslation("scc.module." + module.id)));
-    }
-
-    private static void sync(EntityPlayer player) {
-        if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
-            net.minecraft.entity.player.EntityPlayerMP server = (net.minecraft.entity.player.EntityPlayerMP) player;
-            if (server.inventoryContainer != null) {
-                server.inventoryContainer.detectAndSendChanges();
-            }
-        }
     }
 
     private static java.util.List<ItemStack> gearStacks(EntityPlayer player) {

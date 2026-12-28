@@ -6,6 +6,7 @@
  */
 package io.github.miguelsilvaporto.sccport.gravity;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Queue;
@@ -16,7 +17,11 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.network.INetHandler;
 import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.Packet;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.DamageSource;
@@ -33,6 +38,9 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
 
 /** Rides are decided on the server; the player's own game moves him, as in the original. */
 public final class GravityLift {
@@ -80,11 +88,14 @@ public final class GravityLift {
         }
     }
 
+    static final String FLIGHT_HANDLER = "scc_gravity:flight_guard";
     private static final Map<UUID, LiftRide> RIDES = new HashMap<UUID, LiftRide>();
     private static final Map<UUID, Guard> GUARDS = new HashMap<UUID, Guard>();
+    private static final Map<UUID, FlightGuard> FLIGHT_GUARDS = new HashMap<UUID, FlightGuard>();
     /** Messages arrive on the network thread; the world belongs to the server thread. */
     private static final Queue<Request> REQUESTS = new ConcurrentLinkedQueue<Request>();
     private static boolean floatWarned;
+    private static boolean guardWarned;
 
     public static double feet(Entity entity) {
         return entity.boundingBox.minY;
@@ -149,13 +160,14 @@ public final class GravityLift {
         if (world == null || !player.isEntityAlive() || player.ridingEntity != null) {
             return false;
         }
+        UUID id = player.getUniqueID();
         double feet = feet(player);
-        LiftRide old = RIDES.get(player.getUniqueID());
+        LiftRide old = RIDES.get(id);
         if (old != null) {
             if (Math.abs(feet - old.targetY) > 0.6D) {
                 return false;
             }
-            RIDES.remove(player.getUniqueID());
+            endRide(id);
         }
         if (!world.blockExists(x, y, z) || !isLift(world.getBlock(x, y, z))
             || LiftRide.offCentre(x, z, player.posX, player.posZ) > 2.25D
@@ -222,12 +234,19 @@ public final class GravityLift {
             targetY,
             up,
             world.getTotalWorldTime() + distance * 2L + 60L);
-        RIDES.put(player.getUniqueID(), ride);
-        GUARDS.put(player.getUniqueID(), new Guard(x, z, ride.until + GUARD_TICKS));
-        player.fallDistance = 0.0F;
-        GravityNetwork.sendRide(player, ride);
-        ServerSounds
-            .playAt(world, player.posX, feet, player.posZ, SccSoundEvents.GRAVITY_LIFT, 0.8F, up ? 1.15F : 0.85F);
+        RIDES.put(id, ride);
+        try {
+            guardPackets(player, id);
+            GUARDS.put(id, new Guard(x, z, ride.until + GUARD_TICKS));
+            player.fallDistance = 0.0F;
+            GravityNetwork.sendRide(player, ride);
+            ServerSounds
+                .playAt(world, player.posX, feet, player.posZ, SccSoundEvents.GRAVITY_LIFT, 0.8F, up ? 1.15F : 0.85F);
+        } catch (RuntimeException | Error error) {
+            endRide(id);
+            GUARDS.remove(id);
+            throw error;
+        }
         return true;
     }
 
@@ -287,34 +306,91 @@ public final class GravityLift {
         RIDES.clear();
         GUARDS.clear();
         REQUESTS.clear();
+        for (FlightGuard guard : FLIGHT_GUARDS.values()) {
+            guard.remove();
+        }
+        FLIGHT_GUARDS.clear();
+    }
+
+    /** Ends a ride and puts the connection back as it was. */
+    private static void endRide(UUID id) {
+        RIDES.remove(id);
+        FlightGuard guard = FLIGHT_GUARDS.remove(id);
+        if (guard != null) {
+            guard.remove();
+        }
     }
 
     private static void forget(EntityPlayer player) {
-        RIDES.remove(player.getUniqueID());
-        GUARDS.remove(player.getUniqueID());
+        UUID id = player.getUniqueID();
+        endRide(id);
+        GUARDS.remove(id);
     }
 
     /** One tick of a rider, called for every player who rides or is still protected. */
     static void tick(EntityPlayer player) {
         UUID id = player.getUniqueID();
-        long now = player.worldObj.getTotalWorldTime();
         LiftRide ride = RIDES.get(id);
+        long now = 0L;
         if (ride != null) {
-            player.fallDistance = 0.0F;
-            neverKick(player);
-            double feet = feet(player);
-            boolean there = ride.up ? feet >= ride.targetY - 0.05D
-                : player.onGround && Math.abs(feet - ride.targetY) < 0.6D;
-            if (there || !player.isEntityAlive()
-                || now > ride.until
-                || ride.offCentre(player.posX, player.posZ) > LiftDrive.LEAVE) {
-                RIDES.remove(id);
-                GUARDS.put(id, new Guard(ride.x, ride.z, now + GUARD_TICKS));
+            boolean kept = false;
+            try {
+                now = player.worldObj.getTotalWorldTime();
+                player.fallDistance = 0.0F;
+                neverKick(player);
+                double feet = feet(player);
+                boolean there = ride.up ? feet >= ride.targetY - 0.05D
+                    : player.onGround && Math.abs(feet - ride.targetY) < 0.6D;
+                kept = !there && player.isEntityAlive()
+                    && now <= ride.until
+                    && ride.offCentre(player.posX, player.posZ) <= LiftDrive.LEAVE;
+            } finally {
+                if (!kept) {
+                    endRide(id);
+                    GUARDS.put(id, new Guard(ride.x, ride.z, now + GUARD_TICKS));
+                }
             }
+        } else {
+            now = player.worldObj.getTotalWorldTime();
         }
         Guard guard = GUARDS.get(id);
         if (guard != null && now > guard.until) {
             GUARDS.remove(id);
+        }
+    }
+
+    /**
+     * Adds a handler in front of the vanilla packet handler of this player's connection. Each movement packet that
+     * arrives while he rides clears the counter before the vanilla check sees it, however many arrived at once.
+     */
+    private static void guardPackets(EntityPlayer player, UUID id) {
+        if (!(player instanceof EntityPlayerMP)) {
+            return;
+        }
+        EntityPlayerMP mp = (EntityPlayerMP) player;
+        NetHandlerPlayServer handler = mp.playerNetServerHandler;
+        if (handler == null || handler.netManager == null) {
+            return;
+        }
+        Channel channel = handler.netManager.channel();
+        if (channel == null) {
+            return;
+        }
+        FlightGuard guard = new FlightGuard(mp, channel);
+        try {
+            if (channel.pipeline()
+                .get(FLIGHT_HANDLER) != null) {
+                channel.pipeline()
+                    .remove(FLIGHT_HANDLER);
+            }
+            channel.pipeline()
+                .addBefore("packet_handler", FLIGHT_HANDLER, guard);
+            FLIGHT_GUARDS.put(id, guard);
+        } catch (RuntimeException error) {
+            if (!guardWarned) {
+                guardWarned = true;
+                SccPort.LOG.warn("Gravity Lift: cannot guard the movement packets of the server connection", error);
+            }
         }
     }
 
@@ -335,6 +411,73 @@ public final class GravityLift {
                 floatWarned = true;
                 SccPort.LOG.warn("Gravity Lift: cannot reset the flight counter of the server", error);
             }
+        }
+    }
+
+    private static final class FlightGuard extends ChannelInboundHandlerAdapter {
+
+        private final EntityPlayerMP player;
+        private final Channel channel;
+
+        FlightGuard(EntityPlayerMP player, Channel channel) {
+            this.player = player;
+            this.channel = channel;
+        }
+
+        @Override
+        public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+            if (msg instanceof C03PacketPlayer) {
+                ctx.fireChannelRead(new GuardedMove((Packet) msg, player));
+                return;
+            }
+            ctx.fireChannelRead(msg);
+        }
+
+        void remove() {
+            try {
+                if (channel.pipeline()
+                    .get(FLIGHT_HANDLER) == this) {
+                    channel.pipeline()
+                        .remove(FLIGHT_HANDLER);
+                }
+            } catch (Throwable ignored) {
+                // The connection may already be closed.
+            }
+        }
+    }
+
+    /** Runs on the server thread just before the vanilla handler processes one movement packet. */
+    private static final class GuardedMove extends Packet {
+
+        private final Packet packet;
+        private final EntityPlayerMP player;
+
+        GuardedMove(Packet packet, EntityPlayerMP player) {
+            this.packet = packet;
+            this.player = player;
+        }
+
+        @Override
+        public void processPacket(INetHandler handler) {
+            if (RIDES.containsKey(player.getUniqueID())) {
+                neverKick(player);
+            }
+            packet.processPacket(handler);
+        }
+
+        @Override
+        public void readPacketData(PacketBuffer data) throws IOException {
+            packet.readPacketData(data);
+        }
+
+        @Override
+        public void writePacketData(PacketBuffer data) throws IOException {
+            packet.writePacketData(data);
+        }
+
+        @Override
+        public boolean hasPriority() {
+            return packet.hasPriority();
         }
     }
 

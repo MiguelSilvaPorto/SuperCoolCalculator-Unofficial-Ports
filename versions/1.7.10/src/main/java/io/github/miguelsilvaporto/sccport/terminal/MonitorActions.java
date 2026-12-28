@@ -113,7 +113,7 @@ public final class MonitorActions {
             PlayerItems.give(player, outcome.getOverflow());
         }
         if (outcome.isChanged()) {
-            player.inventory.markDirty();
+            PlayerItems.changed(player);
             updateHeld(player);
         }
         if (outcome.getMessageKey() != null) {
