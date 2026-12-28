@@ -399,12 +399,30 @@ final class VaultContentFiles {
         }
     }
 
+    /** The file of an old-format name, brought back when the clean-up had moved it away. */
+    private static File oldFormatFile(File directory, String id, String ending) {
+        File file = new File(directory, id + ending);
+        if (file.isFile()) {
+            return file;
+        }
+        File old = new File(new File(directory, OLD), id + ending);
+        if (old.isFile()) {
+            try {
+                Files.move(old.toPath(), file.toPath());
+                return file;
+            } catch (IOException e) {
+                return old;
+            }
+        }
+        return file;
+    }
+
     /** Files of the first format, {@code <id>.dat} with the version before it as {@code .bak}. */
     private static Loaded first(File directory, String id, long version) throws BusyException {
         Loaded older = null;
         Loaded newer = null;
         for (String ending : new String[] { ".dat", ".dat.bak" }) {
-            File file = new File(directory, id + ending);
+            File file = oldFormatFile(directory, id, ending);
             if (!file.isFile()) {
                 continue;
             }

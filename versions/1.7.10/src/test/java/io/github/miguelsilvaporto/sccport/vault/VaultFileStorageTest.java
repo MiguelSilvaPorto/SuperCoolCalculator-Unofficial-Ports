@@ -386,6 +386,41 @@ class VaultFileStorageTest {
     }
 
     @Test
+    void aVaultThatFitsInlineAgainReturnsToTheChunk() {
+        File dir = worldDirectory();
+        VaultBlockWorld world = VaultBlockWorld.create(dir);
+        TileEntityItemVault vault = place(world, 0, 0, 0);
+        List<ItemStack> stacks = fillLarge(vault);
+        NBTTagCompound withFile = new NBTTagCompound();
+        vault.writeToNBT(withFile);
+        assertTrue(withFile.hasKey("storeId", 8));
+        File old = fileOf(dir, vault);
+        assertTrue(old.isFile());
+        String id = vault.contentId();
+
+        for (ItemStack stack : stacks) {
+            assertEquals(
+                2L,
+                vault.extractKey(ItemKey.of(stack), 2L, false));
+        }
+        assertEquals(0L, vault.stored());
+        NBTTagCompound inline = new NBTTagCompound();
+        vault.writeToNBT(inline);
+        assertFalse(inline.hasKey("storeId"), "a vault that fits inline again must return to the chunk");
+        assertTrue(inline.hasKey("store"));
+        assertTrue(old.isFile(), "the old file must not be deleted");
+        assertTrue(
+            VaultContentFiles.file(new File(dir, VaultContentFiles.DIRECTORY), id, withFile.getLong("storeVersion"))
+                .isFile());
+
+        VaultBlockWorld restartWorld = VaultBlockWorld.create(dir);
+        TileEntityItemVault reloaded = place(restartWorld, 0, 0, 0);
+        reloaded.readFromNBT((NBTTagCompound) inline.copy());
+        assertFalse(reloaded.damaged());
+        assertEquals(0L, reloaded.stored());
+    }
+
+    @Test
     void aCutOffFileIsReportedRefusedAndLeftUntouched() throws Exception {
         File dir = worldDirectory();
         VaultBlockWorld world = VaultBlockWorld.create(dir);

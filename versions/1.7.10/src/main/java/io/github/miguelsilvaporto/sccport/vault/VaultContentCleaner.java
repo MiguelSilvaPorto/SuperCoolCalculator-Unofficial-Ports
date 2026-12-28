@@ -1,12 +1,17 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.io.DataInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTTagCompound;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
 
@@ -61,24 +66,50 @@ final class VaultContentCleaner {
     /** Moves one file away when nothing can refer to it; returns whether it went. */
     static boolean clean(File directory, String name, long now) {
         File file = new File(directory, name);
+        if (!file.isFile() || !oldEnough(file, now)) {
+            return false;
+        }
         String[] parts = name.split("\\.");
-        if (parts.length != 3 || !file.isFile() || !oldEnough(file, now)) {
+        if (parts.length == 3) {
+            if ("dat".equals(parts[2])) {
+                long version = parseVersion(parts[1]);
+                return version >= 0L && cleanVersioned(directory, name, file, parts[0], version, now);
+            }
+            if ("tmp".equals(parts[2])) {
+                if ("dat".equals(parts[1])) {
+                    return move(directory, name); // old format temporary file, never read
+                }
+                long version = parseVersion(parts[1]);
+                if (version < 0L || VaultContentWriter.contents(directory, parts[0], version) != null) {
+                    return false;
+                }
+                return move(directory, name);
+            }
+            if ("bak".equals(parts[2]) && "dat".equals(parts[1])) {
+                return cleanOldFormat(directory, name, file, parts[0], now);
+            }
             return false;
         }
-        String id = parts[0];
-        long version;
+        if (parts.length == 2 && "dat".equals(parts[1])) {
+            return cleanOldFormat(directory, name, file, parts[0], now);
+        }
+        return false;
+    }
+
+    private static long parseVersion(String text) {
         try {
-            version = Long.parseLong(parts[1]);
+            long version = Long.parseLong(text);
+            return version < 0L ? -1L : version;
         } catch (NumberFormatException e) {
-            return false;
+            return -1L;
         }
+    }
+
+    private static boolean cleanVersioned(File directory, String name, File file, String id, long version, long now) {
         if (VaultContentWriter.contents(directory, id, version) != null) {
             return false;
         }
-        if ("tmp".equals(parts[2])) {
-            return move(directory, name);
-        }
-        if (!"dat".equals(parts[2]) || VaultContentClaims.known(directory, id)) {
+        if (VaultContentClaims.known(directory, id)) {
             return false;
         }
         File mark = VaultContentFiles.keepFile(directory, id, version);
@@ -99,6 +130,59 @@ final class VaultContentCleaner {
             move(directory, mark.getName());
         }
         return move(directory, name);
+    }
+
+    /**
+     * The first format had no owner place; its version is inside the file. It goes only when no loaded vault, no
+     * item mark, and no saved chunk or file of the world can name its id; when any of that cannot be read it stays.
+     */
+    private static boolean cleanOldFormat(File directory, String name, File file, String id, long now) {
+        if (VaultContentClaims.known(directory, id)) {
+            return false;
+        }
+        long version = oldVersion(file);
+        if (version < 0L) {
+            return false;
+        }
+        for (String sibling : new String[] { ".dat", ".dat.bak" }) {
+            File other = new File(directory, id + sibling);
+            if (other.isFile() && other != file && oldVersion(other) < 0L) {
+                return false;
+            }
+        }
+        if (VaultContentWriter.contents(directory, id, version) != null) {
+            return false;
+        }
+        File mark = VaultContentFiles.keepFile(directory, id, version);
+        if (mark.exists() && (mark.length() == 0L || !oldEnough(mark, now))) {
+            return false;
+        }
+        Boolean referenced = VaultSavedChunks.referencedBySavedData(directory, id);
+        if (referenced == null || referenced.booleanValue()) {
+            return false;
+        }
+        if (mark.exists()) {
+            move(directory, mark.getName());
+        }
+        return move(directory, name);
+    }
+
+    private static long oldVersion(File file) {
+        if (!file.isFile() || file.length() <= 0L) {
+            return -1L;
+        }
+        try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
+            NBTTagCompound root = CompressedStreamTools.readCompressed(in);
+            if (root == null || root.getInteger("format") != 1 || !root.hasKey("store", 10)
+                || !root.hasKey("version")) {
+                return -1L;
+            }
+            return root.getLong("version");
+        } catch (IOException unreadable) {
+            return -1L;
+        } catch (RuntimeException unreadable) {
+            return -1L;
+        }
     }
 
     private static boolean anyBetween(File directory, String id, long low, long high) {

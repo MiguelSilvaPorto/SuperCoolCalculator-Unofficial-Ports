@@ -5,10 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.nio.file.Path;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.world.chunk.storage.RegionFileCache;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +42,22 @@ class VaultContentCleanerTest {
     @AfterEach
     void stop() {
         game.close();
+    }
+
+    private static void writeLegacy(File folder, String id, String suffix, long version) throws Exception {
+        Item item = VaultTestSupport.item(64);
+        VaultItemStore store = new VaultItemStore(-1L, null);
+        store.insertKey(ItemKey.of(VaultTestSupport.stack(item, 2, 0, "k", (int) version)), 2L * version, false);
+        NBTTagCompound storeTag = new NBTTagCompound();
+        store.save(storeTag);
+        NBTTagCompound root = new NBTTagCompound();
+        root.setInteger("format", 1);
+        root.setString("id", id);
+        root.setLong("version", version);
+        root.setTag("store", storeTag);
+        try (FileOutputStream out = new FileOutputStream(new File(folder, id + suffix))) {
+            CompressedStreamTools.writeCompressed(root, out);
+        }
     }
 
     private TileEntityItemVault filled(int x) {
@@ -107,6 +128,87 @@ class VaultContentCleanerTest {
         TileEntityItemVault again = game.place(0, 9, 64, 1, item);
         assertFalse(again.damaged());
         assertEquals(1200L, again.stored(), "an old player save brought the item back");
+    }
+
+    @Test
+    void oldFormatFilesMoveWhenNothingCanNameThem() throws Exception {
+        File folder = game.folder();
+        assertTrue(folder.mkdirs());
+        String id = "legacy-clean";
+        writeLegacy(folder, id, ".dat", 7L);
+        writeLegacy(folder, id, ".dat.bak", 6L);
+        try (FileOutputStream out = new FileOutputStream(new File(folder, id + ".dat.tmp"))) {
+            out.write(new byte[] { 1, 2, 3 });
+        }
+        assertEquals(3, cleanAfterDays(31));
+        File old = new File(folder, VaultContentFiles.OLD);
+        assertTrue(new File(old, id + ".dat").isFile());
+        assertTrue(new File(old, id + ".dat.bak").isFile());
+        assertTrue(new File(old, id + ".dat.tmp").isFile());
+
+        // Even after the move it is still found if something asks for it after all.
+        VaultContentFiles.Loaded loaded = VaultContentFiles.load(folder, id, 5L);
+        assertTrue(loaded.store != null);
+    }
+
+    @Test
+    void oldFormatFilesStayWhenASavedChunkOrAnItemMayNameThem() throws Exception {
+        File folder = game.folder();
+        assertTrue(folder.mkdirs());
+        String inChunk = "legacy-chunk";
+        writeLegacy(folder, inChunk, ".dat", 7L);
+        writeLegacy(folder, inChunk, ".dat.bak", 6L);
+        game.world(0);
+        NBTTagCompound chunk = new NBTTagCompound();
+        NBTTagCompound level = new NBTTagCompound();
+        chunk.setTag("Level", level);
+        NBTTagList tiles = new NBTTagList();
+        NBTTagCompound tile = new NBTTagCompound();
+        tile.setString("storeId", inChunk);
+        tile.setLong("storeVersion", 7L);
+        tiles.appendTag(tile);
+        level.setTag("TileEntities", tiles);
+        java.io.DataOutputStream out = RegionFileCache.getChunkOutputStream(new File(game.root, "region"), 0, 0);
+        try {
+            CompressedStreamTools.write(chunk, out);
+        } finally {
+            out.close();
+            RegionFileCache.clearRegionFileReferences();
+        }
+
+        String itemMayName = "legacy-item";
+        writeLegacy(folder, itemMayName, ".dat", 8L);
+        assertTrue(
+            VaultContentFiles
+                .keepFile(folder, itemMayName, 8L)
+                .createNewFile());
+
+        String unreadable = "legacy-broken";
+        try (FileOutputStream out2 = new FileOutputStream(new File(folder, unreadable + ".dat"))) {
+            out2.write(new byte[] { 9, 9, 9 });
+        }
+        assertEquals(0, cleanAfterDays(31));
+        assertTrue(new File(folder, inChunk + ".dat").isFile());
+        assertTrue(new File(folder, itemMayName + ".dat").isFile());
+        assertTrue(new File(folder, unreadable + ".dat").isFile());
+        assertTrue(!new File(folder, VaultContentFiles.OLD).exists()
+            || new File(folder, VaultContentFiles.OLD).list().length == 0);
+    }
+
+    @Test
+    void aVaultThatReturnsInlineLetsItsOldFileGoAfterThirtyDays() {
+        TileEntityItemVault vault = filled(1);
+        save();
+        vault.itemStore()
+            .clear();
+        save();
+        game.crash();
+        assertEquals(1, cleanAfterDays(31));
+        game.loadChunk(0, 0, 0);
+        assertEquals(
+            0L,
+            game.at(0, 1, 64, 1)
+                .stored());
     }
 
     @Test
