@@ -473,12 +473,27 @@ public class TileEntityProcessingCalculator extends TileEntity {
     }
 
     private List<ProcessingEngine.Offer> machinesForFront() {
-        MachineTarget target = machineInFront();
+        int x = targetX();
+        int y = targetY();
+        int z = targetZ();
+        MachineTarget target = null;
+        if (engine.worksElsewhere(x, y, z)) {
+            // The block was turned while its task runs: the task ends where it began.
+            int[] place = engine.machinePlace();
+            x = place[0];
+            y = place[1];
+            z = place[2];
+            if (worldObj != null && worldObj.blockExists(x, y, z)) {
+                target = NetworkMachines
+                    .machineAt(worldObj, engine.boundMachineId(), xCoord, yCoord, zCoord, x, y, z);
+            }
+        } else {
+            target = machineInFront();
+        }
         if (target == null) {
             return Collections.emptyList();
         }
-        return Collections.singletonList(
-            new ProcessingEngine.Offer(target, settings, redstonePowered()).at(targetX(), targetY(), targetZ()));
+        return Collections.singletonList(new ProcessingEngine.Offer(target, settings, redstonePowered()).at(x, y, z));
     }
 
     public String targetMachineType() {

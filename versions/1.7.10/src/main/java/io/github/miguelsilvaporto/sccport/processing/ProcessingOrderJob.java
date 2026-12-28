@@ -403,6 +403,11 @@ public final class ProcessingOrderJob {
             }
         }
 
+        boolean isElsewhere(ProcessingOrderHost.MachineSlot slot) {
+            return machineX != Integer.MIN_VALUE && slot.machineX != Integer.MIN_VALUE
+                && (machineX != slot.machineX || machineY != slot.machineY || machineZ != slot.machineZ);
+        }
+
         boolean hasCalculator() {
             return calcX != Integer.MIN_VALUE && calcY != Integer.MIN_VALUE && calcZ != Integer.MIN_VALUE;
         }
@@ -1199,6 +1204,9 @@ public final class ProcessingOrderJob {
                 matched = use.boundSlot;
             } else {
                 matched = slotsById.get(use.machineId);
+                if (matched != null && use.isElsewhere(matched)) {
+                    matched = null; // the calculator was turned to another machine
+                }
                 use.boundSlot = matched;
             }
             if (matched != null && matched.target != null) {
@@ -1221,6 +1229,7 @@ public final class ProcessingOrderJob {
             } else {
                 matched = null;
                 use.offer = null;
+                tickWithoutCalculator(host, use);
             }
         } else {
             allOffers = new ArrayList<ProcessingEngine.Offer>();
@@ -1276,6 +1285,30 @@ public final class ProcessingOrderJob {
             return;
         }
         handleInactiveUse(host, use, now);
+    }
+
+    /**
+     * The calculator does not offer the machine any more. When that is only an unloaded chunk, the use waits. When the
+     * calculator was broken, turned or cut off while the machine still stands, the use ends through the machine itself,
+     * and the runs that are left go to other machines or wait for the calculator.
+     */
+    private void tickWithoutCalculator(ProcessingOrderHost host, MachineUse use) {
+        ProcessingOrderHost.MachineLook look = lookFor(
+            host,
+            use.machineId,
+            use.calcX,
+            use.calcY,
+            use.calcZ,
+            use.machineX,
+            use.machineY,
+            use.machineZ);
+        if (look.place == ProcessingOrderHost.MachineLook.Place.GONE) {
+            use.engine.machineLost();
+        } else if (look.place == ProcessingOrderHost.MachineLook.Place.STANDING) {
+            use.engine.windDown();
+            use.offer = new ProcessingEngine.Offer(look.target, null, false)
+                .at(use.machineX, use.machineY, use.machineZ);
+        }
     }
 
     private void handleInactiveUse(ProcessingOrderHost host, MachineUse use, long now) {
@@ -1611,7 +1644,7 @@ public final class ProcessingOrderJob {
                     if (!usable) {
                         // maybe only because a mould of an earlier step of this order is still in there
                         OrderLedger.Parked own = ledger.find(liveSlot);
-                        MachineTarget idle = own == null ? null : idleMachineOf(own, slots);
+                        MachineTarget idle = own == null ? null : idleMachineOf(host, own, slots);
                         if (idle != null) {
                             ledger.recover(own, idle, stock);
                             usable = isUsable(liveTarget, step.recipe);
@@ -2476,24 +2509,25 @@ public final class ProcessingOrderJob {
     /**
      * The machine something of this order is parked in, if it may be touched now: nobody uses it, not even the player.
      */
-    private MachineTarget idleMachineOf(OrderLedger.Parked parked, List<ProcessingOrderHost.MachineSlot> slots) {
-        ProcessingOrderHost.MachineSlot slot = slotOf(parked, slots);
-        if (slot == null || safeOwner(slot.target) != null
-            || !safeAvailable(slot.target)
-            || safeBusy(slot.target)
-            || safeRunning(slot.target)) {
+    private MachineTarget idleMachineOf(ProcessingOrderHost host, OrderLedger.Parked parked,
+        List<ProcessingOrderHost.MachineSlot> slots) {
+        MachineTarget target = lookAt(host, parked, slots).target;
+        if (target == null || safeOwner(target) != null
+            || !safeAvailable(target)
+            || safeBusy(target)
+            || safeRunning(target)) {
             return null;
         }
-        return slot.target;
+        return target;
     }
 
     /** Takes a parked tool out of a machine that stands idle, unless this step can run right there. */
-    private boolean recoverTool(ItemKey key, Step step, List<ProcessingOrderHost.MachineSlot> slots) {
+    private boolean recoverTool(ProcessingOrderHost host, ItemKey key, Step step, List<ProcessingOrderHost.MachineSlot> slots) {
         for (OrderLedger.Parked parked : ledger.parked()) {
             if (!parked.holds(key)) {
                 continue;
             }
-            MachineTarget idle = idleMachineOf(parked, slots);
+            MachineTarget idle = idleMachineOf(host, parked, slots);
             if (idle == null) {
                 continue;
             }
@@ -2511,7 +2545,7 @@ public final class ProcessingOrderJob {
     /** Gets a tool into the stock of the order: from an idle machine of its own first, then from the network. */
     private boolean obtainTool(ProcessingOrderHost host, ItemKey key, Step step,
         List<ProcessingOrderHost.MachineSlot> slots, long now) {
-        if (stock.count(key) > 0L || recoverTool(key, step, slots)
+        if (stock.count(key) > 0L || recoverTool(host, key, step, slots)
             || ensureFromNetwork(host.storage(), key, 1L, now)) {
             wantedTools.remove(key);
             return true;
@@ -2534,7 +2568,7 @@ public final class ProcessingOrderJob {
     private void shareIdleTools(ProcessingOrderHost host, List<ProcessingOrderHost.MachineSlot> slots, long now) {
         String network = effectiveNetworkKey();
         for (OrderLedger.Parked parked : ledger.parked()) {
-            MachineTarget idle = idleMachineOf(parked, slots);
+            MachineTarget idle = idleMachineOf(host, parked, slots);
             if (idle == null) {
                 continue;
             }
@@ -2617,18 +2651,7 @@ public final class ProcessingOrderJob {
         }
         List<OrderLedger.Parked> unknown = null;
         for (OrderLedger.Parked parked : ledger.parked()) {
-            ProcessingOrderHost.MachineSlot found = slotOf(parked, slots);
-            ProcessingOrderHost.MachineLook look = found != null
-                ? ProcessingOrderHost.MachineLook.standing(found.target)
-                : lookFor(
-                    host,
-                    parked.machineId,
-                    parked.calcX,
-                    parked.calcY,
-                    parked.calcZ,
-                    parked.machineX,
-                    parked.machineY,
-                    parked.machineZ);
+            ProcessingOrderHost.MachineLook look = lookAt(host, parked, slots);
             switch (look.place) {
                 case STANDING:
                     if (safeOwner(look.target) != null) {
@@ -2663,6 +2686,21 @@ public final class ProcessingOrderJob {
             }
             ledgerMissingTicks = 0;
         }
+    }
+
+    private ProcessingOrderHost.MachineLook lookAt(ProcessingOrderHost host, OrderLedger.Parked parked,
+        List<ProcessingOrderHost.MachineSlot> slots) {
+        ProcessingOrderHost.MachineSlot found = slotOf(parked, slots);
+        return found != null ? ProcessingOrderHost.MachineLook.standing(found.target)
+            : lookFor(
+                host,
+                parked.machineId,
+                parked.calcX,
+                parked.calcY,
+                parked.calcZ,
+                parked.machineX,
+                parked.machineY,
+                parked.machineZ);
     }
 
     private static ProcessingOrderHost.MachineLook lookFor(ProcessingOrderHost host, String machineId, int calcX,

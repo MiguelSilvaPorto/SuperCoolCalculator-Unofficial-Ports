@@ -206,6 +206,8 @@ public final class ProcessingEngine {
     private int machineY = Integer.MIN_VALUE;
     private int machineZ = Integer.MIN_VALUE;
     private boolean cancelRequested;
+    /** No new run starts; what is in the machine is finished or taken back. */
+    private boolean windingDown;
     private long runOutputTaken;
     private long outputTakenUnits;
     private long outputFlushedUnits;
@@ -520,6 +522,7 @@ public final class ProcessingEngine {
         foreignReport = "";
         problemItem = null;
         cancelRequested = false;
+        windingDown = false;
         stopStatus = Status.IDLE;
         lastProgress = -1;
         progressSameTicks = 0;
@@ -570,6 +573,60 @@ public final class ProcessingEngine {
         return true;
     }
 
+    /**
+     * The calculator of this machine is gone. The run that works is finished and counted, one that did not start is
+     * taken back, then the task ends with fewer runs than planned and nothing left in the machine.
+     */
+    public void windDown() {
+        if (phase != Phase.IDLE && phase != Phase.STOPPING) {
+            windingDown = true;
+        }
+    }
+
+    /** The machine was removed while this task could not see it; its block dropped what was inside. */
+    public void machineLost() {
+        if (phase == Phase.IDLE) {
+            return;
+        }
+        if (machine == null && restoredMachineId.isEmpty()) {
+            windDown();
+            return;
+        }
+        if (machine != null && !safeAvailable(machine)) {
+            return; // the next tick sees that itself
+        }
+        releaseMachine();
+        restoredMachineId = "";
+        forgetPlace();
+        ownedInputs.clear();
+        ownedFluids.clear();
+        ownedTools.clear();
+        insertedTools.clear();
+        insertedCircuits.clear();
+        insertedSpecial = null;
+        if (phase != Phase.STOPPING) {
+            beginStop(
+                Status.FAILED_MACHINE_GONE,
+                Localized.key("scc_processing.msg.machine_gone", recipe.machineType()),
+                null);
+        }
+    }
+
+    /** Id of the machine this task works in or waits for, or an empty string. */
+    String boundMachineId() {
+        return machine == null ? restoredMachineId : safeId(machine);
+    }
+
+    /** True when the task has a machine and this is not its place. */
+    boolean worksElsewhere(int x, int y, int z) {
+        return machineX != Integer.MIN_VALUE && !boundMachineId().isEmpty()
+            && (machineX != x || machineY != y || machineZ != z);
+    }
+
+    int[] machinePlace() {
+        return new int[] { machineX, machineY, machineZ };
+    }
+
     /** Drops the finished state so the window shows Idle again. */
     public void reset() {
         if (phase != Phase.IDLE) {
@@ -612,6 +669,7 @@ public final class ProcessingEngine {
         foreignReport = "";
         problemItem = null;
         cancelRequested = false;
+        windingDown = false;
         status = Status.IDLE;
         lastProgress = -1;
         progressSameTicks = 0;
@@ -897,6 +955,17 @@ public final class ProcessingEngine {
                 status = Status.STORAGE_FULL;
                 return;
             }
+        }
+        if (windingDown) {
+            runsPlanned = runsSent;
+            if (outputTakenUnits >= runsSent * (long) recipe.outputCount()) {
+                phase = Phase.CLEANUP;
+                tickCleanup();
+            } else {
+                phase = Phase.WAITING_OUTPUT;
+                status = Status.WAITING_OUTPUT;
+            }
+            return;
         }
         if (machine != null && redstoneBlocks()) {
             status = Status.WAITING_REDSTONE;
@@ -1652,6 +1721,9 @@ public final class ProcessingEngine {
     }
 
     private void tickWaitingSimple() {
+        if (windingDown) {
+            runsPlanned = runsSent;
+        }
         long expectedMain = runsSent * (long) recipe.outputCount();
         long remainingMain = Math.max(0L, expectedMain - outputTakenUnits);
         if (remainingMain > 0L && safeHasOutputItemContents(machine)) {
@@ -1836,6 +1908,12 @@ public final class ProcessingEngine {
         }
         lastStallReason = stall == null ? "" : stall;
 
+        if (windingDown) {
+            if (!working) {
+                takeBackUnstarted(machine);
+            }
+            runsPlanned = runsSent;
+        }
         boolean useGhost = usesGhostCircuit(machine);
         Set<ItemKey> requiredTools = requiredToolKeys(machine, useGhost);
         boolean hasSpecialSlot = safeHasSpecialSlot(machine);
@@ -2101,7 +2179,7 @@ public final class ProcessingEngine {
             status = Status.RETURNING;
             return;
         }
-        if (machine != null && lockMode() == ProcessingSettings.LockMode.EMPTY) {
+        if (machine != null && (windingDown || lockMode() == ProcessingSettings.LockMode.EMPTY)) {
             if (!returnOwnedToolsAndSpecial(machine)) {
                 status = Status.RETURNING;
                 return;
@@ -2139,6 +2217,33 @@ public final class ProcessingEngine {
         phase = Phase.PREPARE;
         status = Status.PREPARING;
         message = "";
+    }
+
+    /** Takes loaded runs the machine did not start out again and does not count them as sent any more. */
+    private void takeBackUnstarted(MachineTarget target) {
+        if (ownedInputs.isEmpty() && ownedFluids.isEmpty()) {
+            return;
+        }
+        long runs = runsSent - outputTakenUnits / Math.max(1, recipe.outputCount());
+        for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
+            .entrySet()) {
+            Long owned = ownedInputs.get(entry.getKey());
+            runs = Math.min(
+                runs,
+                (owned == null ? 0L : owned.longValue()) / Math.max(
+                    1L,
+                    entry.getValue()
+                        .longValue()));
+        }
+        for (RecipeFluid fluid : recipe.fluidIngredients()) {
+            Long owned = ownedFluids.get(fluid.fluid());
+            runs = Math.min(runs, (owned == null ? 0L : owned.longValue()) / Math.max(1, fluid.amount()));
+        }
+        if (runs <= 0L) {
+            return;
+        }
+        takeBackOwnedLeftovers(target); // what does not come out now is tried again in the cleanup
+        runsSent -= runs;
     }
 
     private boolean takeBackOwnedLeftovers(MachineTarget target) {
@@ -3154,6 +3259,7 @@ public final class ProcessingEngine {
         tag.setString("message", message == null ? "" : message);
         tag.setTag("problemItem", problemItem == null ? new NBTTagCompound() : RecipeNbt.writeKey(problemItem));
         tag.setBoolean("cancelRequested", cancelRequested);
+        tag.setBoolean("windingDown", windingDown);
         tag.setLong("runOutputTaken", runOutputTaken);
         tag.setLong("outputTakenUnits", outputTakenUnits);
         tag.setLong("outputFlushedUnits", outputFlushedUnits);
@@ -3246,6 +3352,7 @@ public final class ProcessingEngine {
         message = tag.getString("message");
         problemItem = RecipeNbt.readKey(tag.getCompoundTag("problemItem"));
         cancelRequested = tag.getBoolean("cancelRequested");
+        windingDown = tag.getBoolean("windingDown");
         pendingReturns.clear();
         pendingReturns.putAll(RecipeNbt.readMap(tag.getCompoundTag("pendingReturns")));
         placedThisRun.clear();

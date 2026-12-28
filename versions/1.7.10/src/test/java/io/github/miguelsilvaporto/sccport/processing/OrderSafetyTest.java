@@ -807,6 +807,51 @@ class OrderSafetyTest {
 
     // --- defect 6: the calculator is broken or turned while its machine still stands
 
+    @Test
+    void otherMachinesTakeOverWhenACalculatorIsBroken() {
+        Working work = new Working("broken_calc", 2, 40);
+        work.ticks(5);
+        work.world.breakCalculator(work.calculators.get(0));
+        int left = 900;
+        while (!work.job.isFinished() && left-- > 0) {
+            work.ticks(1);
+        }
+        work.finish(ProcessingOrderJob.State.DONE, 0L, 40L);
+        assertEquals(0, work.machines.get(0).tile.state.totalItems());
+        assertTrue(work.machines.get(0).tile.state.runsFinished <= 1, "no new run without a calculator");
+    }
+
+    @Test
+    void anUnstartedRunIsTakenOutOfAMachineWithoutCalculator() {
+        Working work = new Working("broken_idle", 1, 3);
+        work.machines.get(0).tile.state.autoStart = false;
+        work.ticks(3);
+        work.world.breakCalculator(work.calculators.get(0));
+        work.ticks(3);
+        assertEquals(0, work.machines.get(0).tile.state.totalItems());
+        assertEquals(3L, work.job.stock().count(key(work.ingot)));
+        work.machines.get(0).tile.state.autoStart = true;
+        work.ticks(20);
+        assertEquals(ProcessingOrderJob.State.RUNNING, work.job.state());
+        work.world.putCalculatorBack(work.calculators.get(0));
+        work.finish(ProcessingOrderJob.State.DONE, 0L, 3L);
+    }
+
+    @Test
+    void aCancelWithoutTheCalculatorGivesEverythingBack() {
+        for (boolean restart : new boolean[] { false, true }) {
+            Working work = new Working("broken_cancel" + restart, 1, 3);
+            work.ticks(3);
+            work.world.breakCalculator(work.calculators.get(0));
+            if (restart) {
+                work.restart();
+            }
+            assertTrue(work.job.cancel(work.host));
+            work.finish(ProcessingOrderJob.State.CANCELLED, 2L, 1L);
+            assertEquals(0, work.machines.get(0).tile.state.totalItems());
+        }
+    }
+
     /** Seen in the real game: this must stay. */
     @Test
     void anOrderWaitsForItsBrokenCalculatorAndGoesOnWhenItIsPutBack() {
@@ -817,6 +862,38 @@ class OrderSafetyTest {
         assertEquals(ProcessingOrderJob.State.RUNNING, work.job.state());
         work.world.putCalculatorBack(work.calculators.get(0));
         work.finish(ProcessingOrderJob.State.DONE, 0L, 3L);
+    }
+
+    @Test
+    void aCalculatorTurnedToAnotherMachineOfTheSameKindLeavesNothingInTheFirst() {
+        Working work = new Working("turned", 1, 3);
+        FakeMachine other = machine(work.world, work.network, "test:turned", 32, 64, 3, work.recipe);
+        work.ticks(3);
+        work.world.turnCalculator(work.calculators.get(0), other);
+        work.finish(ProcessingOrderJob.State.DONE, 0L, 3L);
+        assertEquals(0, work.machines.get(0).tile.state.totalItems());
+        assertEquals(0, other.tile.state.totalItems());
+    }
+
+    @Test
+    void aMouldParkedInAMachineWithoutCalculatorComesBack() {
+        Parked parked = new Parked("parked_broken", 1);
+        for (FakeCalculator each : parked.world.calculators.values()) {
+            parked.world.breakCalculator(each);
+        }
+        assertTrue(parked.job.cancel(parked.host));
+        runUntilFinished(parked.world, parked.host, parked.job, 10);
+        assertEquals(1L, parked.network.rawStorage.count(key(parked.mould)));
+        assertEquals(parked.before, parked.world.totalItems());
+    }
+
+    @Test
+    void aMachineBrokenWhileTheOrderDidNotSeeItEndsTheOrder() {
+        Working work = new Working("gone", 1, 3);
+        work.ticks(3);
+        work.restart();
+        work.world.breakMachine(work.machines.get(0), true);
+        work.finish(ProcessingOrderJob.State.FAILED, 3L, 0L);
     }
 
     // --- defect 7: machines are shared inside one network, and only by orders that can use them
