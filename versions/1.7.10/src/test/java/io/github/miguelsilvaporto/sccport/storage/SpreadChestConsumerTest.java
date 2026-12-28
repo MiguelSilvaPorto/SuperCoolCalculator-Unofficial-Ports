@@ -160,7 +160,7 @@ class SpreadChestConsumerTest {
         });
         report("terminal click 64 logs", measure);
         assertEquals(1280 - 64, countInChests(fixture, fixture.log));
-        assertTrue(measure.reads < 2L * fixture.totalSlots(), "reads " + measure.reads);
+        assertTrue(measure.reads < fixture.totalSlots() / 4L, "reads " + measure.reads);
         assertEquals(0, measure.refreshCalls, "no refresh from our own extract");
     }
 
@@ -222,7 +222,8 @@ class SpreadChestConsumerTest {
         report("order 16 crafts (64 planks)", measure);
         assertEquals(1280 - 16, countInChests(fixture, fixture.log));
         assertEquals(64, countInChests(fixture, fixture.planks));
-        assertTrue(measure.reads < 3L * fixture.totalSlots(), "reads " + measure.reads);
+        assertTrue(measure.reads < fixture.totalSlots() / 4L, "reads " + measure.reads);
+        assertTrue(measure.refreshCalls <= 1, "refreshes " + measure.refreshCalls);
     }
 
     @Test
@@ -246,7 +247,8 @@ class SpreadChestConsumerTest {
         report("crafter 16 crafts (64 planks)", measure);
         assertEquals(1280 - 16, countInChests(fixture, fixture.log));
         assertEquals(64, countInChests(fixture, fixture.planks));
-        assertTrue(measure.reads < 3L * fixture.totalSlots(), "reads " + measure.reads);
+        assertTrue(measure.reads < fixture.totalSlots() / 4L, "reads " + measure.reads);
+        assertTrue(measure.refreshCalls <= 1, "refreshes " + measure.refreshCalls);
     }
 
     @Test
@@ -255,28 +257,32 @@ class SpreadChestConsumerTest {
         final Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>(fixture.view.list());
         final RecipeSource source = logToPlanks(fixture.log, fixture.planks);
         final ItemKey planksKey = ItemKey.of(new ItemStack(fixture.planks, 1));
+        final RequesterOrders.PlannedOrder order = RequesterOrders.planOrder(
+            new ItemStack(fixture.planks, 1),
+            64,
+            stock,
+            source,
+            FluidStore.empty(),
+            RecipeChoices.NONE,
+            0);
+        assertNotNull(order);
+        assertTrue(order.getPlan().isPossible(), "requester plan must be possible");
+        final long[] advertised = { -1L };
         Measure measure = measure(fixture, new Action() {
 
             @Override
             public void run() {
-                RequesterOrders.PlannedOrder order = RequesterOrders.planOrder(
-                    new ItemStack(fixture.planks, 1),
-                    64,
-                    stock,
-                    source,
-                    FluidStore.empty(),
-                    RecipeChoices.NONE,
-                    0);
-                assertNotNull(order);
                 ExecutionResult result = CraftExecutor.execute(order.getPlan(), fixture.view, FluidStore.empty());
                 assertTrue(result.isSuccess(), "requester execution succeeded");
-                assertEquals(64L, fixture.view.count(planksKey));
+                advertised[0] = fixture.view.count(planksKey);
             }
         });
         report("requester order 16 crafts (64 planks)", measure);
+        assertEquals(64L, advertised[0], "requester sees the finished planks");
         assertEquals(1280 - 16, countInChests(fixture, fixture.log));
         assertEquals(64, countInChests(fixture, fixture.planks));
-        assertTrue(measure.reads < 3L * fixture.totalSlots(), "reads " + measure.reads);
+        assertTrue(measure.reads < fixture.totalSlots() / 2L, "reads " + measure.reads);
+        assertTrue(measure.refreshCalls <= 2, "refreshes " + measure.refreshCalls);
     }
 
     @Test
@@ -304,7 +310,8 @@ class SpreadChestConsumerTest {
         });
         report("transfer calculator one work call", measure);
         assertEquals(1280 + moved[0], countInChests(fixture, fixture.log));
-        assertTrue(measure.reads < 3L * fixture.totalSlots(), "reads " + measure.reads);
+        assertTrue(measure.reads < fixture.totalSlots() / 4L, "reads " + measure.reads);
+        assertEquals(0, measure.refreshCalls, "transfer uses its own read budget");
     }
 
     @Test
@@ -326,6 +333,7 @@ class SpreadChestConsumerTest {
         report("standing order conversion 16 crafts (64 planks)", measure);
         assertEquals(1280 - 16, countInChests(fixture, fixture.log));
         assertEquals(64, countInChests(fixture, fixture.planks));
-        assertTrue(measure.reads < 3L * fixture.totalSlots(), "reads " + measure.reads);
+        assertTrue(measure.reads < fixture.totalSlots() / 2L, "reads " + measure.reads);
+        assertTrue(measure.refreshCalls <= 3, "refreshes " + measure.refreshCalls);
     }
 }
