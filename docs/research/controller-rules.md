@@ -62,12 +62,13 @@ rules editor's text field, otherwise closes the screen.
 - Data is requested from the server for the controller position when the view is needed
   (`ConstellationData.request(pos)`); it is refreshed every 5 s (`REFRESH_MS`).
 - In the 1.7.10 port there is no Observatory block or Constellation item. The controller's Map
-  tab therefore renders the same information from the live `NetworkView` (sites, cable/panel
-  parts, block/tile kinds, block counts, tiers, energy, state, tooltips, drag/zoom) in a pure
-  `ControllerMapModel` and a `GuiCalculatorControllerMapView`; the "full map" rail button opens
-  a larger `GuiCalculatorControllerMap` screen with Fit/Top view. There is no chunk loading;
-  the map only shows loaded sites and the asleep hint (`scc.gui.controller.asleep*` where
-  applicable).
+  tab therefore renders the same information from the live `NetworkView` snapshot (sites,
+  cable/panel parts, block/tile names, kinds, coordinates, asleep count, truncated flag) in a
+  pure `ControllerMapView` (`controller/client/ControllerMapView.java`) drawn inside
+  `GuiCalculatorController`; the "full map" rail button opens a larger overlay in the same
+  screen with Fit and Top view buttons (no separate screen class is needed in the port). There
+  is no chunk loading; the map only shows loaded sites and an asleep hint uses
+  `scc.gui.controller.asleep` / `.asleep.tip`.
 
 ### 1.2 Rules tab (`TAB_RULES = 3`): `ControllerRulesPanel`
 
@@ -573,6 +574,11 @@ Differences decided for the port:
 8. **Map tab** is a real live network map (not an Observatory block): nodes, links, colours,
    tooltips, drag/zoom/fit/top view, asleep hint; the "full map" rail button opens a bigger map
    screen. It never loads chunks and shows only loaded network sites.
+
+9. **No remote view in the port**: the 1.7.10 controller window has no remote-viewer mode, so
+   there is no remote-lock button or dead control. Every action from the window is a local
+   server action distance-checked against the controller tile, and only players with the window
+   open receive the compressed rule/standing-order/map snapshot through `ControllerSyncMessage`.
 
 ---
 
