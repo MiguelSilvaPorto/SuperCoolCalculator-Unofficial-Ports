@@ -190,7 +190,7 @@ class RecipeRulesTest {
         assertEquals(101L, decoded.get(keyA).at());
         assertTrue(decoded.forbidsRecipeId(key(a), "only-this"));
         assertEquals("test:oven", decoded.machinePick("test:oven"));
-        assertEquals(Collections.singletonList(keyB), decoded.preferredMaterials(Arrays.asList(keyB, key(a))));
+        assertEquals(Collections.singletonList(key(b)), decoded.preferredMaterials(Arrays.asList(key(b), key(a))));
 
         StringBuilder marks = new StringBuilder();
         decoded.wireMarks(marks);
@@ -203,8 +203,8 @@ class RecipeRulesTest {
         assertEquals("a:b,c", marksRules.get(keyA).pick());
         assertEquals("test:oven", marksRules.get(RecipeRules.CAT + "test:oven").pick());
         assertEquals(
-            Collections.singletonList(keyB),
-            marksRules.preferredMaterials(Arrays.asList(keyB, key(a))));
+            Collections.singletonList(key(b)),
+            marksRules.preferredMaterials(Arrays.asList(key(b), key(a))));
 
         RecipeRules copy = decoded.copy();
         assertNull(copy.apply("del\t" + keyA, "x", 1L));
@@ -293,8 +293,12 @@ class RecipeRulesTest {
         assertEquals(Collections.singletonList(crusher), rules.applyTo(outKey, recipes));
 
         assertNull(rules.apply("pick\t" + outRuleKey + "\t" + furnace.getId(), "x", 1L));
+        assertEquals(Collections.singletonList(furnace), rules.applyTo(outKey, recipes),
+            "a preferred recipe picks exactly that recipe when allowed");
+        assertNull(rules.apply("never\t" + outRuleKey + "\ttest:furnace\t1", "x", 1L));
+        assertTrue(rules.forbidsRecipe(outKey, "test:furnace"));
         assertEquals(Collections.singletonList(crusher), rules.applyTo(outKey, recipes),
-            "a forbidden preferred recipe falls back to the allowed list");
+            "a preferred recipe forbidden by type falls back to the allowed list");
         assertNull(rules.apply("del\t" + outRuleKey, "x", 1L));
         assertNull(rules.apply("pick\t" + outRuleKey + "\t" + furnace.getId(), "x", 1L));
         assertEquals(Collections.singletonList(furnace), rules.applyTo(outKey, recipes));
