@@ -21,6 +21,9 @@ class RealRecipesMismatchTest {
         assumeTrue(
             RealRecipes.configuredFolder() != null,
             "scc.real.recipes not set; pass -Pscc.real.recipes=<folder> or set SCC_REAL_RECIPES to run real recipe tests");
+        assumeTrue(
+            !RealRecipes.configuredCompleteFolder(),
+            "legacy network tests require an old receitas-reais folder; scc-gravacao is covered by RealRobotRecordingTest");
     }
 
     @Test

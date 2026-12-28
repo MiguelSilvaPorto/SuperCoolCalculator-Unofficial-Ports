@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,6 +45,7 @@ import io.github.miguelsilvaporto.sccport.craft.PlanEnvironment;
 import io.github.miguelsilvaporto.sccport.craft.RecipeChoices;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
+import io.github.miguelsilvaporto.sccport.processing.MachineRecipe;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeIndex;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeSource;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipes;
@@ -80,8 +82,86 @@ public final class RealRecipes implements RecipeSource {
     private final Map<String, Network> networks = new LinkedHashMap<String, Network>();
     private final Map<String, Integer> numberByName = new HashMap<String, Integer>();
     private final Map<List<String>, RecipeSource> sources = new HashMap<List<String>, RecipeSource>();
+    private final Map<List<String>, MachineRecipeIndex> recordedIndexes = new HashMap<List<String>, MachineRecipeIndex>();
+    private final boolean completeRecording;
+    private final List<MachineRecipe> recordedModels = new ArrayList<MachineRecipe>();
+    private final Map<String, List<MachineRecipe>> recordedModelsByType = new LinkedHashMap<String, List<MachineRecipe>>();
+    private final List<MachineEnvEntry> machineEnvs = new ArrayList<MachineEnvEntry>();
+    private final List<RecordedPlan> recordedPlans = new ArrayList<RecordedPlan>();
+    private final List<RecordedPlanResult> recordedPlanResults = new ArrayList<RecordedPlanResult>();
+    private Map<ItemKey, Long> recordedStock;
+    private Map<ItemKey, Integer> recordedStockNumbers;
+    private Map<String, List<ItemStack>> recordedOre;
     private final Table table;
     private int builtCount;
+
+    /** One machine of the recorded player workshop for an age. */
+    public static final class MachineEnvEntry {
+
+        public final String age;
+        public final String machineType;
+        public final long voltage;
+        public final boolean powered;
+
+        MachineEnvEntry(String age, String machineType, long voltage, boolean powered) {
+            this.age = age;
+            this.machineType = machineType;
+            this.voltage = voltage;
+            this.powered = powered;
+        }
+    }
+
+    /** One circuit the robot plans, in robot order. */
+    public static final class RecordedPlan {
+
+        public final String label;
+        public final int targetNumber;
+        public final int amount;
+        public final String environmentAge;
+
+        RecordedPlan(String label, int targetNumber, int amount, String environmentAge) {
+            this.label = label;
+            this.targetNumber = targetNumber;
+            this.amount = amount;
+            this.environmentAge = environmentAge;
+        }
+    }
+
+    /** One step of the plan the robot recorded. */
+    public static final class RecordedStep {
+
+        public final int index;
+        public final long times;
+        public final int outputNumber;
+        public final int outputCount;
+        public final String machine;
+        public final String recipeId;
+
+        RecordedStep(int index, long times, int outputNumber, int outputCount, String machine, String recipeId) {
+            this.index = index;
+            this.times = times;
+            this.outputNumber = outputNumber;
+            this.outputCount = outputCount;
+            this.machine = machine;
+            this.recipeId = recipeId;
+        }
+    }
+
+    /** The outcome the robot saw for one of its nine circuits. */
+    public static final class RecordedPlanResult {
+
+        public final String label;
+        public final boolean possible;
+        public final int stepCount;
+        public final List<RecordedStep> steps;
+
+        RecordedPlanResult(String label, boolean possible, int stepCount, List<RecordedStep> steps) {
+            this.label = label;
+            this.possible = possible;
+            this.stepCount = stepCount;
+            this.steps = Collections.unmodifiableList(new ArrayList<RecordedStep>(steps));
+        }
+    }
 
     public static final class Network {
 
@@ -125,9 +205,20 @@ public final class RealRecipes implements RecipeSource {
         final int maxStack;
         final String containerSpec;
         final String itemClass;
+        final boolean ifluid;
+        final int capacity;
+        final String fluidSpec;
+        final int hasContainer;
 
         StackDef(String itemId, int damage, String nbtText, String name, int maxDamage, boolean damageable,
             int maxStack, String containerSpec, String itemClass) {
+            this(itemId, damage, nbtText, name, maxDamage, damageable, maxStack, containerSpec, itemClass, false, 0,
+                "", -1);
+        }
+
+        StackDef(String itemId, int damage, String nbtText, String name, int maxDamage, boolean damageable,
+            int maxStack, String containerSpec, String itemClass, boolean ifluid, int capacity, String fluidSpec,
+            int hasContainer) {
             this.itemId = itemId;
             this.damage = damage;
             this.nbtText = nbtText;
@@ -137,6 +228,10 @@ public final class RealRecipes implements RecipeSource {
             this.maxStack = maxStack;
             this.containerSpec = containerSpec;
             this.itemClass = itemClass;
+            this.ifluid = ifluid;
+            this.capacity = capacity;
+            this.fluidSpec = fluidSpec;
+            this.hasContainer = hasContainer;
         }
     }
 
@@ -150,6 +245,51 @@ public final class RealRecipes implements RecipeSource {
             this.damage = damage;
             this.expectedTag = expectedTag;
             this.result = result;
+        }
+    }
+
+    private static final class ContainerPresence {
+
+        final int damage;
+        final NBTTagCompound expectedTag;
+        final boolean has;
+
+        ContainerPresence(int damage, NBTTagCompound expectedTag, boolean has) {
+            this.damage = damage;
+            this.expectedTag = expectedTag;
+            this.has = has;
+        }
+    }
+
+    private static final class CapacityEntry {
+
+        final int damage;
+        final NBTTagCompound expectedTag;
+        final int capacity;
+
+        CapacityEntry(int damage, NBTTagCompound expectedTag, int capacity) {
+            this.damage = damage;
+            this.expectedTag = expectedTag;
+            this.capacity = capacity;
+        }
+    }
+
+    private static final class FluidEntry {
+
+        final int damage;
+        final NBTTagCompound expectedTag;
+        final Fluid fluid;
+        final int amount;
+        final ItemStack empty;
+        final int capacity;
+
+        FluidEntry(int damage, NBTTagCompound expectedTag, Fluid fluid, int amount, ItemStack empty, int capacity) {
+            this.damage = damage;
+            this.expectedTag = expectedTag;
+            this.fluid = fluid;
+            this.amount = amount;
+            this.empty = empty;
+            this.capacity = capacity;
         }
     }
 
@@ -168,6 +308,12 @@ public final class RealRecipes implements RecipeSource {
         final Map<Long, Long> stepByDamage;
         final List<ContainerEntry> containers = new ArrayList<ContainerEntry>();
         final Map<Integer, List<ContainerEntry>> containersByDamage = new HashMap<Integer, List<ContainerEntry>>();
+        final List<ContainerPresence> containerPresences = new ArrayList<ContainerPresence>();
+        final Map<Integer, List<ContainerPresence>> presencesByDamage = new HashMap<Integer, List<ContainerPresence>>();
+        final List<FluidEntry> fluidEntries = new ArrayList<FluidEntry>();
+        final Map<Integer, List<FluidEntry>> fluidsByDamage = new HashMap<Integer, List<FluidEntry>>();
+        final List<CapacityEntry> capacityEntries = new ArrayList<CapacityEntry>();
+        final Map<Integer, List<CapacityEntry>> capacitiesByDamage = new HashMap<Integer, List<CapacityEntry>>();
 
         RealItem(String registryId, String displayName, boolean gtTool) {
             this.registryId = registryId;
@@ -187,13 +333,55 @@ public final class RealRecipes implements RecipeSource {
             return displayName;
         }
 
+        void addPresence(int damage, NBTTagCompound expectedTag, boolean has) {
+            ContainerPresence presence = new ContainerPresence(damage, expectedTag, has);
+            containerPresences.add(presence);
+            List<ContainerPresence> list = presencesByDamage.get(Integer.valueOf(damage));
+            if (list == null) {
+                list = new ArrayList<ContainerPresence>(2);
+                presencesByDamage.put(Integer.valueOf(damage), list);
+            }
+            list.add(presence);
+        }
+
+        void addCapacityEntry(int damage, NBTTagCompound expectedTag, int capacity) {
+            CapacityEntry entry = new CapacityEntry(damage, expectedTag, capacity);
+            capacityEntries.add(entry);
+            List<CapacityEntry> list = capacitiesByDamage.get(Integer.valueOf(damage));
+            if (list == null) {
+                list = new ArrayList<CapacityEntry>(2);
+                capacitiesByDamage.put(Integer.valueOf(damage), list);
+            }
+            list.add(entry);
+        }
+
+        void addFluidEntry(FluidEntry entry) {
+            fluidEntries.add(entry);
+            List<FluidEntry> list = fluidsByDamage.get(Integer.valueOf(entry.damage));
+            if (list == null) {
+                list = new ArrayList<FluidEntry>(2);
+                fluidsByDamage.put(Integer.valueOf(entry.damage), list);
+            }
+            list.add(entry);
+        }
+
         @Override
         public FluidStack getFluid(ItemStack container) {
-            return null;
+            FluidEntry entry = findFluidEntry(container);
+            return entry == null || entry.fluid == null || entry.amount <= 0 ? null
+                : fluidStack(entry.fluid, entry.amount);
         }
 
         @Override
         public int getCapacity(ItemStack container) {
+            CapacityEntry capacity = findCapacity(container);
+            if (capacity != null) {
+                return capacity.capacity;
+            }
+            FluidEntry entry = findFluidEntry(container);
+            if (entry != null && entry.capacity > 0) {
+                return entry.capacity;
+            }
             return 0;
         }
 
@@ -204,13 +392,28 @@ public final class RealRecipes implements RecipeSource {
 
         @Override
         public FluidStack drain(ItemStack container, int maxDrain, boolean doDrain) {
-            return null;
+            FluidEntry entry = findFluidEntry(container);
+            if (entry == null || entry.fluid == null || entry.amount <= 0 || maxDrain <= 0) {
+                return null;
+            }
+            int amount = Math.min(maxDrain, entry.amount);
+            if (doDrain && container != null && entry.empty != null
+                && container.getItem() == entry.empty.getItem()) {
+                container.setItemDamage(entry.empty.getItemDamage());
+                container.stackTagCompound = entry.empty.stackTagCompound == null ? null
+                    : (NBTTagCompound) entry.empty.stackTagCompound.copy();
+            }
+            return fluidStack(entry.fluid, amount);
         }
 
         @Override
         public boolean hasContainerItem(ItemStack stack) {
             if (stack == null) {
                 return false;
+            }
+            ContainerPresence presence = findPresence(stack);
+            if (presence != null) {
+                return presence.has;
             }
             if (gtTool) {
                 return true;
@@ -228,6 +431,72 @@ public final class RealRecipes implements RecipeSource {
             }
             ItemStack result = findContainer(stack);
             return result == null ? null : result.copy();
+        }
+
+        private ContainerPresence findPresence(ItemStack stack) {
+            List<ContainerPresence> entries = presencesByDamage.get(Integer.valueOf(stack.getItemDamage()));
+            if (entries == null) {
+                return null;
+            }
+            NBTTagCompound tag = stack.stackTagCompound;
+            ContainerPresence fallback = null;
+            for (int i = 0; i < entries.size(); i++) {
+                ContainerPresence entry = entries.get(i);
+                if (entry.expectedTag == null) {
+                    if (fallback == null) {
+                        fallback = entry;
+                    }
+                } else if (entry.expectedTag.equals(tag)) {
+                    return entry;
+                }
+            }
+            return fallback;
+        }
+
+        private CapacityEntry findCapacity(ItemStack stack) {
+            if (stack == null) {
+                return null;
+            }
+            List<CapacityEntry> entries = capacitiesByDamage.get(Integer.valueOf(stack.getItemDamage()));
+            if (entries == null) {
+                return null;
+            }
+            NBTTagCompound tag = stack.stackTagCompound;
+            CapacityEntry fallback = null;
+            for (int i = 0; i < entries.size(); i++) {
+                CapacityEntry entry = entries.get(i);
+                if (entry.expectedTag == null) {
+                    if (fallback == null) {
+                        fallback = entry;
+                    }
+                } else if (entry.expectedTag.equals(tag)) {
+                    return entry;
+                }
+            }
+            return fallback;
+        }
+
+        private FluidEntry findFluidEntry(ItemStack stack) {
+            if (stack == null) {
+                return null;
+            }
+            List<FluidEntry> entries = fluidsByDamage.get(Integer.valueOf(stack.getItemDamage()));
+            if (entries == null) {
+                return null;
+            }
+            NBTTagCompound tag = stack.stackTagCompound;
+            FluidEntry fallback = null;
+            for (int i = 0; i < entries.size(); i++) {
+                FluidEntry entry = entries.get(i);
+                if (entry.expectedTag == null) {
+                    if (fallback == null) {
+                        fallback = entry;
+                    }
+                } else if (entry.expectedTag.equals(tag)) {
+                    return entry;
+                }
+            }
+            return fallback;
         }
 
         private ItemStack findContainer(ItemStack stack) {
@@ -315,6 +584,24 @@ public final class RealRecipes implements RecipeSource {
                     maxStack = 64;
                 }
             }
+            boolean ifluid = p.length > 8 && "1".equals(p[8].trim());
+            int capacity = 0;
+            if (p.length > 9) {
+                try {
+                    capacity = Integer.parseInt(p[9].trim());
+                } catch (NumberFormatException ignored) {
+                    capacity = 0;
+                }
+            }
+            String fluidSpec = p.length > 10 ? p[10].trim() : "";
+            int hasContainer = -1;
+            if (p.length > 11) {
+                try {
+                    hasContainer = Integer.parseInt(p[11].trim());
+                } catch (NumberFormatException ignored) {
+                    hasContainer = -1;
+                }
+            }
             StackDef def = new StackDef(
                 p[1].trim(),
                 damage,
@@ -324,7 +611,11 @@ public final class RealRecipes implements RecipeSource {
                 damageable,
                 maxStack,
                 p[6].trim(),
-                p[7].trim());
+                p[7].trim(),
+                ifluid,
+                capacity,
+                fluidSpec,
+                hasContainer);
             defs.add(def);
             RealItem item = item(def.itemId, def.name);
             item.setMaxStackSize(def.maxStack);
@@ -458,6 +749,48 @@ public final class RealRecipes implements RecipeSource {
             }
         }
 
+        // Behaviours recorded by the complete recorder: explicit hasContainer flag and fluid
+        // container contents (including the empty container stack number).
+        for (int i = 0; i < defs.size(); i++) {
+            StackDef def = defs.get(i);
+            RealItem item = itemsById.get(def.itemId);
+            if (item == null) {
+                continue;
+            }
+            if (def.hasContainer >= 0 && !item.gtTool) {
+                item.addPresence(def.damage, parseNbtOrNull(def.nbtText), def.hasContainer == 1);
+            }
+            if (def.capacity > 0) {
+                item.addCapacityEntry(def.damage, parseNbtOrNull(def.nbtText), def.capacity);
+            }
+            if (def.fluidSpec != null && !def.fluidSpec.isEmpty() && !"-".equals(def.fluidSpec)) {
+                String[] parts = def.fluidSpec.split("\\*", -1);
+                if (parts.length >= 4) {
+                    int amount;
+                    int emptyNumber;
+                    try {
+                        amount = Integer.parseInt(parts[1].trim());
+                        emptyNumber = Integer.parseInt(parts[2].trim());
+                    } catch (NumberFormatException ignored) {
+                        continue;
+                    }
+                    if (amount <= 0 || parts[0].trim().isEmpty()) {
+                        continue;
+                    }
+                    Fluid fluid = recordedFluid(parts[0].trim());
+                    ItemStack empty = emptyNumber >= 0 ? stackInternal(emptyNumber, 1) : null;
+                    item.addFluidEntry(
+                        new FluidEntry(
+                            def.damage,
+                            parseNbtOrNull(def.nbtText),
+                            fluid,
+                            amount,
+                            empty,
+                            def.capacity));
+                }
+            }
+        }
+
         // Recipes: index by output number, parse lines lazily.
         List<String> lines = readLines(folder.resolve("receitas.tsv.gz"), true);
         this.recipeLines = lines.toArray(new String[lines.size()]);
@@ -489,7 +822,14 @@ public final class RealRecipes implements RecipeSource {
             }
         }
         this.builtRecipes = new CraftRecipe[lineCount];
-        readNetworks(folder.resolve("redes.tsv"));
+        this.completeRecording = Files.exists(folder.resolve("modelos.tsv.gz"));
+        if (Files.exists(folder.resolve("redes.tsv"))) {
+            readNetworks(folder.resolve("redes.tsv"));
+        }
+        if (completeRecording) {
+            readRecordedModels(folder.resolve("modelos.tsv.gz"));
+            readRecordedMetadata(folder);
+        }
         this.table = new Table();
     }
 
@@ -933,16 +1273,16 @@ public final class RealRecipes implements RecipeSource {
             return existing;
         }
         String line = recipeLines[lineIndex];
-        String[] p = line.split("\t", -1);
-        for (int j = p.length; j < 6; j++) {
-            p = java.util.Arrays.copyOf(p, 6);
-            p[j] = "";
-        }
+        String[] raw = line.split("\t", -1);
+        String[] p = new String[6];
+        Arrays.fill(p, "");
+        System.arraycopy(raw, 0, p, 0, Math.min(raw.length, p.length));
         String machine = p[0].trim();
         int outNumber = outputNumber(p[1]);
         int outCount = outputCount(p[1]);
         ItemStack output = stackInternal(outNumber, outCount);
-        String id = "real:" + lineIndex;
+        String id = completeRecording && raw.length > 6 && !raw[6].trim().isEmpty() ? raw[6].trim()
+            : "real:" + lineIndex;
         CraftRecipe recipe;
         if ("mesa".equals(machine)) {
             List<Ingredient> ingredients = tableIngredients(p[2]);
@@ -1131,12 +1471,16 @@ public final class RealRecipes implements RecipeSource {
     }
 
     public FluidKey fluidKey(String name) {
+        return FluidKey.of(fluidStack(recordedFluid(name), 1));
+    }
+
+    private Fluid recordedFluid(String name) {
         Fluid fluid = fluids.get(name);
         if (fluid == null) {
             fluid = new Fluid(name);
             fluids.put(name, fluid);
         }
-        return FluidKey.of(fluidStack(fluid, 1));
+        return fluid;
     }
 
     /** Builds a FluidStack without forcing FluidRegistry and vanilla block statics to boot. */
@@ -1414,6 +1758,444 @@ public final class RealRecipes implements RecipeSource {
             }
             return result;
         }
+    }
+
+    /** True when this folder is a complete recording with models, environment and plan files. */
+    public boolean completeRecording() {
+        return completeRecording;
+    }
+
+    /** True when the configured folder is the extended complete recording (without opening it). */
+    public static boolean configuredCompleteFolder() {
+        String folder = configuredFolder();
+        return folder != null && Files.exists(Paths.get(folder)
+            .resolve("modelos.tsv.gz"));
+    }
+
+    public int recordedModelCount() {
+        return recordedModels.size();
+    }
+
+    public List<MachineEnvEntry> recordedMachines() {
+        return Collections.unmodifiableList(new ArrayList<MachineEnvEntry>(machineEnvs));
+    }
+
+    public List<String> recordedAges() {
+        List<String> ages = new ArrayList<String>();
+        for (MachineEnvEntry entry : machineEnvs) {
+            if (!ages.contains(entry.age)) {
+                ages.add(entry.age);
+            }
+        }
+        return ages;
+    }
+
+    public List<String> machineTypesForAge(String age) {
+        List<String> types = new ArrayList<String>();
+        for (MachineEnvEntry entry : machineEnvs) {
+            if (age.equals(entry.age) && !types.contains(entry.machineType)) {
+                types.add(entry.machineType);
+            }
+        }
+        return types;
+    }
+
+    public PlanEnvironment environmentForAge(String age) {
+        PlanEnvironment.Builder builder = PlanEnvironment.builder()
+            .onlyGivenMachines();
+        for (MachineEnvEntry entry : machineEnvs) {
+            if (age.equals(entry.age)) {
+                builder.machine(entry.machineType, 1, entry.voltage, entry.powered);
+            }
+        }
+        return builder.build();
+    }
+
+    public List<RecordedPlan> recordedPlans() {
+        return Collections.unmodifiableList(new ArrayList<RecordedPlan>(recordedPlans));
+    }
+
+    public List<RecordedPlanResult> recordedPlanResults() {
+        return Collections.unmodifiableList(new ArrayList<RecordedPlanResult>(recordedPlanResults));
+    }
+
+    public Map<ItemKey, Long> recordedStock() {
+        loadRecordedStock();
+        return Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(recordedStock));
+    }
+
+    public Map<ItemKey, Integer> recordedStockNumbers() {
+        loadRecordedStock();
+        return Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Integer>(recordedStockNumbers));
+    }
+
+    /** Ore dictionary rows written by the recorder, as copies of the recorded stacks. */
+    public Map<String, List<ItemStack>> recordedOreDictionary() {
+        loadRecordedOre();
+        Map<String, List<ItemStack>> copy = new LinkedHashMap<String, List<ItemStack>>();
+        for (Map.Entry<String, List<ItemStack>> entry : recordedOre.entrySet()) {
+            List<ItemStack> stacks = new ArrayList<ItemStack>(entry.getValue()
+                .size());
+            for (ItemStack stack : entry.getValue()) {
+                stacks.add(stack.copy());
+            }
+            copy.put(entry.getKey(), Collections.unmodifiableList(stacks));
+        }
+        return Collections.unmodifiableMap(copy);
+    }
+
+    private void loadRecordedOre() {
+        if (recordedOre != null) {
+            return;
+        }
+        Map<String, List<ItemStack>> ore = new LinkedHashMap<String, List<ItemStack>>();
+        Path path = folder.resolve("oredict.tsv");
+        if (Files.exists(path)) {
+            for (String line : readLines(path, false)) {
+                if (line.trim().isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] p = line.split("\t", -1);
+                if (p.length < 1 || p[0].trim()
+                    .isEmpty()) {
+                    continue;
+                }
+                String name = p[0].trim();
+                List<ItemStack> stacks = new ArrayList<ItemStack>();
+                if (p.length > 1 && !p[1].trim()
+                    .isEmpty()) {
+                    for (String entry : p[1].split(";")) {
+                        if (entry.isEmpty()) {
+                            continue;
+                        }
+                        String[] pair = splitItemAmount(entry);
+                        try {
+                            int number = Integer.parseInt(pair[0].trim());
+                            int count = Integer.parseInt(pair[1].trim());
+                            if (count > 0 && number >= 0 && number < defs.size()) {
+                                stacks.add(stackInternal(number, count));
+                            }
+                        } catch (NumberFormatException ignored) {
+                            // malformed ore entry
+                        }
+                    }
+                }
+                ore.put(name, Collections.unmodifiableList(stacks));
+            }
+        }
+        recordedOre = ore;
+    }
+
+    /** Machine models for exactly these machine types, in the order the robot uses them. */
+    public MachineRecipeIndex recordedModelsFor(List<String> machineTypes) {
+        List<String> key = new ArrayList<String>(machineTypes);
+        MachineRecipeIndex index = recordedIndexes.get(key);
+        if (index == null) {
+            List<MachineRecipe> selected = new ArrayList<MachineRecipe>();
+            for (String type : key) {
+                List<MachineRecipe> models = recordedModelsByType.get(type);
+                if (models != null) {
+                    selected.addAll(models);
+                }
+            }
+            index = MachineRecipeIndex.ofModels(selected);
+            recordedIndexes.put(key, index);
+        }
+        return index;
+    }
+
+    public RecipeSource sourceForMachines(List<String> machineTypes) {
+        return new MachineRecipeSource(table, recordedModelsFor(machineTypes));
+    }
+
+    private void loadRecordedStock() {
+        if (recordedStock != null) {
+            return;
+        }
+        Map<ItemKey, Long> stock = new LinkedHashMap<ItemKey, Long>();
+        Map<ItemKey, Integer> numbers = new LinkedHashMap<ItemKey, Integer>();
+        Path path = folder.resolve("estoque.tsv");
+        if (Files.exists(path)) {
+            for (String line : readLines(path, false)) {
+                if (line.trim().isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] p = line.split("\t", -1);
+                if (p.length < 2) {
+                    continue;
+                }
+                int number;
+                long count;
+                try {
+                    number = Integer.parseInt(p[0].trim());
+                    count = Long.parseLong(p[1].trim());
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+                ItemKey key = key(number);
+                Long previous = stock.get(key);
+                stock.put(key, Long.valueOf((previous == null ? 0L : previous.longValue()) + count));
+                if (!numbers.containsKey(key)) {
+                    numbers.put(key, Integer.valueOf(number));
+                }
+            }
+        }
+        recordedStock = stock;
+        recordedStockNumbers = numbers;
+    }
+
+    private void readRecordedMetadata(Path folder) {
+        Path machinesPath = folder.resolve("maquinas.tsv");
+        if (Files.exists(machinesPath)) {
+            for (String line : readLines(machinesPath, false)) {
+                if (line.trim().isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] p = line.split("\t", -1);
+                if (p.length < 4) {
+                    continue;
+                }
+                long voltage;
+                try {
+                    voltage = Long.parseLong(p[2].trim());
+                } catch (NumberFormatException ignored) {
+                    voltage = 32L;
+                }
+                machineEnvs.add(new MachineEnvEntry(p[0].trim(), p[1].trim(), voltage, !"0".equals(p[3].trim())));
+            }
+        }
+        Path plansPath = folder.resolve("circuitos.tsv");
+        if (Files.exists(plansPath)) {
+            for (String line : readLines(plansPath, false)) {
+                if (line.trim().isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] p = line.split("\t", -1);
+                if (p.length < 5 || !"circuito".equals(p[0])) {
+                    continue;
+                }
+                try {
+                    recordedPlans.add(
+                        new RecordedPlan(
+                            p[1],
+                            Integer.parseInt(p[2].trim()),
+                            Integer.parseInt(p[3].trim()),
+                            p[4].trim()));
+                } catch (NumberFormatException ignored) {
+                    // malformed plan line
+                }
+            }
+        }
+        Path resultsPath = folder.resolve("planos.tsv");
+        if (Files.exists(resultsPath)) {
+            Map<String, Boolean> possible = new LinkedHashMap<String, Boolean>();
+            Map<String, Integer> expectedSteps = new LinkedHashMap<String, Integer>();
+            Map<String, List<RecordedStep>> steps = new LinkedHashMap<String, List<RecordedStep>>();
+            for (String line : readLines(resultsPath, false)) {
+                if (line.trim().isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] p = line.split("\t", -1);
+                try {
+                    if ("resultado".equals(p[0]) && p.length >= 5) {
+                        String label = p[1];
+                        possible.put(label, "1".equals(p[3].trim()));
+                        expectedSteps.put(label, Integer.valueOf(Integer.parseInt(p[4].trim())));
+                        if (!steps.containsKey(label)) {
+                            steps.put(label, new ArrayList<RecordedStep>());
+                        }
+                    } else if ("passo".equals(p[0]) && p.length >= 8) {
+                        String label = p[1];
+                        RecordedStep step = new RecordedStep(
+                            Integer.parseInt(p[2].trim()),
+                            Long.parseLong(p[3].trim()),
+                            Integer.parseInt(p[4].trim()),
+                            Integer.parseInt(p[5].trim()),
+                            p[6],
+                            p[7]);
+                        List<RecordedStep> list = steps.get(label);
+                        if (list == null) {
+                            list = new ArrayList<RecordedStep>();
+                            steps.put(label, list);
+                        }
+                        list.add(step);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // malformed result line
+                }
+            }
+            for (Map.Entry<String, Boolean> entry : possible.entrySet()) {
+                String label = entry.getKey();
+                List<RecordedStep> list = steps.get(label);
+                int count = expectedSteps.containsKey(label) ? expectedSteps.get(label).intValue()
+                    : (list == null ? 0 : list.size());
+                recordedPlanResults.add(
+                    new RecordedPlanResult(
+                        label,
+                        entry.getValue()
+                            .booleanValue(),
+                        count,
+                        list == null ? Collections.<RecordedStep>emptyList() : list));
+            }
+        }
+    }
+
+    private void readRecordedModels(Path path) {
+        List<String> lines = readLines(path, true);
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.trim().isEmpty()) {
+                continue;
+            }
+            try {
+                MachineRecipe model = parseModel(line);
+                recordedModels.add(model);
+                List<MachineRecipe> list = recordedModelsByType.get(model.machineType());
+                if (list == null) {
+                    list = new ArrayList<MachineRecipe>();
+                    recordedModelsByType.put(model.machineType(), list);
+                }
+                list.add(model);
+            } catch (RuntimeException e) {
+                throw new RuntimeException("Could not parse machine model line " + (i + 1) + ": " + e.getMessage(), e);
+            }
+        }
+    }
+
+    private MachineRecipe parseModel(String line) {
+        String[] p = line.split("\t", -1);
+        if (p.length < 12) {
+            throw new IllegalArgumentException("expected 12 columns, got " + p.length);
+        }
+        String machineType = p[0].trim();
+        String mapName = p[1];
+        int ordinal = Integer.parseInt(p[2].trim());
+        boolean hidden = "1".equals(p[3].trim());
+        int duration = Integer.parseInt(p[4].trim());
+        int euT = Integer.parseInt(p[5].trim());
+        int specialValue = Integer.parseInt(p[6].trim());
+        ItemKey special = "-".equals(p[7].trim()) || p[7].trim().isEmpty() ? null : key(Integer.parseInt(p[7].trim()));
+        MachineRecipe.ItemOutput[] itemOutputs = parseModelItemOutputs(p[8]);
+        MachineRecipe.FluidOutput[] fluidOutputs = parseModelFluidOutputs(p[9]);
+        MachineRecipe.ItemInput[] itemInputs = parseModelItemInputs(p[10]);
+        MachineRecipe.FluidInput[] fluidInputs = parseModelFluidInputs(p[11]);
+        return new MachineRecipe(
+            machineType,
+            mapName,
+            ordinal,
+            itemInputs,
+            fluidInputs,
+            itemOutputs,
+            fluidOutputs,
+            hidden,
+            duration,
+            euT,
+            specialValue,
+            special);
+    }
+
+    private MachineRecipe.ItemInput[] parseModelItemInputs(String column) {
+        List<MachineRecipe.ItemInput> result = new ArrayList<MachineRecipe.ItemInput>();
+        if (column == null || column.isEmpty()) {
+            return new MachineRecipe.ItemInput[0];
+        }
+        for (String slotText : column.split(";", -1)) {
+            if (slotText.isEmpty()) {
+                continue;
+            }
+            String[] parts = slotText.split(":", 3);
+            if (parts.length != 3) {
+                throw new IllegalArgumentException("item input slot: " + slotText);
+            }
+            boolean tool = "T".equals(parts[0]);
+            int slot = Integer.parseInt(parts[1].trim());
+            String[] choices = parts[2].split("\\|", -1);
+            ItemKey[] items = new ItemKey[choices.length];
+            int[] counts = new int[choices.length];
+            for (int i = 0; i < choices.length; i++) {
+                String[] pair = splitItemAmount(choices[i]);
+                items[i] = key(Integer.parseInt(pair[0]));
+                counts[i] = Integer.parseInt(pair[1]);
+            }
+            result.add(new MachineRecipe.ItemInput(items, counts, tool, slot));
+        }
+        return result.toArray(new MachineRecipe.ItemInput[result.size()]);
+    }
+
+    private MachineRecipe.FluidInput[] parseModelFluidInputs(String column) {
+        List<MachineRecipe.FluidInput> result = new ArrayList<MachineRecipe.FluidInput>();
+        if (column == null || column.isEmpty()) {
+            return new MachineRecipe.FluidInput[0];
+        }
+        for (String slotText : column.split(";", -1)) {
+            if (slotText.isEmpty()) {
+                continue;
+            }
+            int colon = slotText.indexOf(':');
+            if (colon < 0) {
+                throw new IllegalArgumentException("fluid input slot: " + slotText);
+            }
+            int slot = Integer.parseInt(slotText.substring(0, colon).trim());
+            String[] choices = slotText.substring(colon + 1)
+                .split("\\|", -1);
+            FluidKey[] fluids = new FluidKey[choices.length];
+            int[] amounts = new int[choices.length];
+            for (int i = 0; i < choices.length; i++) {
+                String choice = choices[i];
+                int star = choice.lastIndexOf('*');
+                if (star <= 0) {
+                    throw new IllegalArgumentException("fluid input choice: " + choice);
+                }
+                fluids[i] = fluidKey(choice.substring(0, star));
+                amounts[i] = Integer.parseInt(choice.substring(star + 1).trim());
+            }
+            result.add(new MachineRecipe.FluidInput(fluids, amounts, slot));
+        }
+        return result.toArray(new MachineRecipe.FluidInput[result.size()]);
+    }
+
+    private MachineRecipe.ItemOutput[] parseModelItemOutputs(String column) {
+        List<MachineRecipe.ItemOutput> result = new ArrayList<MachineRecipe.ItemOutput>();
+        if (column == null || column.isEmpty()) {
+            return new MachineRecipe.ItemOutput[0];
+        }
+        for (String entry : column.split(";", -1)) {
+            if (entry.isEmpty()) {
+                continue;
+            }
+            String[] parts = entry.split("\\*", -1);
+            if (parts.length != 3) {
+                throw new IllegalArgumentException("item output: " + entry);
+            }
+            result.add(
+                new MachineRecipe.ItemOutput(
+                    key(Integer.parseInt(parts[0].trim())),
+                    Integer.parseInt(parts[1].trim()),
+                    Integer.parseInt(parts[2].trim())));
+        }
+        return result.toArray(new MachineRecipe.ItemOutput[result.size()]);
+    }
+
+    private MachineRecipe.FluidOutput[] parseModelFluidOutputs(String column) {
+        List<MachineRecipe.FluidOutput> result = new ArrayList<MachineRecipe.FluidOutput>();
+        if (column == null || column.isEmpty()) {
+            return new MachineRecipe.FluidOutput[0];
+        }
+        for (String entry : column.split(";", -1)) {
+            if (entry.isEmpty()) {
+                continue;
+            }
+            String[] parts = entry.split("\\*", -1);
+            if (parts.length != 3) {
+                throw new IllegalArgumentException("fluid output: " + entry);
+            }
+            result.add(
+                new MachineRecipe.FluidOutput(
+                    fluidKey(parts[0]),
+                    Integer.parseInt(parts[1].trim()),
+                    Integer.parseInt(parts[2].trim())));
+        }
+        return result.toArray(new MachineRecipe.FluidOutput[result.size()]);
     }
 
     public static String configuredFolder() {

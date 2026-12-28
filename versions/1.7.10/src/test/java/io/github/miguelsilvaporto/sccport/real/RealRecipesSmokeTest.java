@@ -20,6 +20,9 @@ class RealRecipesSmokeTest {
     @Test
     void printsThePlansOfTheDocumentedTargets() {
         assumeTrue(RealRecipes.configuredFolder() != null, "scc.real.recipes not set; real recipe tests skipped");
+        assumeTrue(
+            !RealRecipes.configuredCompleteFolder(),
+            "legacy network tests require an old receitas-reais folder; scc-gravacao is covered by RealRobotRecordingTest");
         RealRecipes real = RealRecipes.loadConfigured();
         // The first plan of a network reads all its recipes; the times printed are those after it.
         for (String net : System.getProperty("scc.nets", "C2,C3,C5,G1,G2,G3,G4")
