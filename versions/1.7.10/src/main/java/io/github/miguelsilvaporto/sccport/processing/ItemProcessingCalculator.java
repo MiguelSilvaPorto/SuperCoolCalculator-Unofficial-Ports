@@ -19,6 +19,8 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+
 /** Item of the six Processing Calculator blocks. */
 public class ItemProcessingCalculator extends ItemBlock {
 
@@ -36,7 +38,7 @@ public class ItemProcessingCalculator extends ItemBlock {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(StatCollector.translateToLocal(BlockProcessingCalculator.tooltipKey()));
+        TooltipLines.add(tooltip, StatCollector.translateToLocal(BlockProcessingCalculator.tooltipKey()));
     }
 
     @Override

@@ -54,6 +54,7 @@ import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.order.OrderNetwork;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.processing.FurnaceConfig;
 import io.github.miguelsilvaporto.sccport.processing.ItemProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingOrders;
@@ -137,6 +138,7 @@ public class SccPort {
             LOG.warn("Could not load the time limits, using defaults: {}", error.toString());
             WorkLoad.load(null);
         }
+        FurnaceConfig.load(event.getSuggestedConfigurationFile());
 
         network = NetworkRegistry.INSTANCE.newSimpleChannel(MODID);
         network.registerMessage(TerminalClickHandler.class, TerminalClickMessage.class, 0, Side.SERVER);

@@ -22,8 +22,11 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidTankInfo;
+import net.minecraftforge.fluids.IFluidHandler;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +43,7 @@ import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidOption;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.craft.Ingredient;
+import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import mods.railcraft.api.crafting.RailcraftCraftingManager;
 import mods.railcraft.common.blocks.machine.alpha.TileBlastFurnace;
@@ -51,6 +55,7 @@ class OtherModMachineRecipeTest {
     @AfterEach
     void clear() throws Exception {
         MachineRecipeCatalog.clear();
+        FurnaceConfig.clear();
         RailcraftCraftingManager.cokeOven = null;
         RailcraftCraftingManager.blastFurnace = null;
     }
@@ -280,6 +285,199 @@ class OtherModMachineRecipeTest {
         assertNull(
             MachineTargets.wrap(new TestEnderIoMachineTile(), "other-1", "EnderIO:other"),
             "unsupported EnderIO machine must not fall back to the generic inventory target");
+    }
+
+    @Test
+    void starForgeUsesOnlyAutomationSlotsAndNeverItsUpgradeSlots() {
+        Item work = item("forge_work");
+        Item matter = item("forge_matter");
+        Item output = item("forge_output");
+        Item overclock = item("forge_overclock");
+        TileEntityStarForge forge = new TileEntityStarForge();
+        forge.setInventorySlotContents(0, stack(work, 2));
+        forge.setInventorySlotContents(1, stack(matter, 3));
+        forge.setInventorySlotContents(2, stack(output, 4));
+        forge.setInventorySlotContents(3, stack(overclock, 1));
+        forge.setInventorySlotContents(4, stack(overclock, 1));
+        MachineTarget target = MachineTargets.wrap(forge, "forge-1", "scc:star_forge", ForgeDirection.NORTH);
+        assertNotNull(target);
+        assertEquals("scc:star_forge@0", target.machineType());
+        assertEquals(2, target.countIngredient(key(work)));
+        assertEquals(3, target.countIngredient(key(matter)));
+        assertEquals(0, target.countIngredient(key(overclock)), "installed upgrades are not ingredients");
+        assertFalse(
+            target.inputContents()
+                .containsKey(key(overclock)));
+        assertEquals(
+            Integer.valueOf(4),
+            target.outputContents()
+                .get(key(output)));
+        assertFalse(
+            target.outputContents()
+                .containsKey(key(overclock)));
+        assertEquals(4, target.takeOutput(key(output), 4));
+        assertNull(forge.getStackInSlot(2));
+        assertNotNull(forge.getStackInSlot(3), "upgrade slot stays untouched");
+        assertNotNull(forge.getStackInSlot(4), "upgrade slot stays untouched");
+    }
+
+    @Test
+    void configuredModdedFurnacesUseTheirConfiguredSlotLayout() {
+        FurnaceConfig.setEntries(new String[] { "ironfurnaces:*|0|1|2", "example:smelter|2|0|1" });
+        Item input = item("furnace_input");
+        Item fuel = item("furnace_fuel");
+        Item output = item("furnace_output");
+        TargetInventory iron = new TargetInventory(3, 0);
+        MachineTarget ironTarget = MachineTargets
+            .wrap(iron, "iron-furnace", "ironfurnaces:allthemodium_furnace", ForgeDirection.NORTH);
+        assertNotNull(ironTarget);
+        assertEquals(FurnaceMachineTarget.TYPE, ironTarget.machineType());
+        assertTrue(ironTarget.hasFuelSlot());
+        assertEquals(1, ironTarget.insertIngredient(key(input), 1));
+        assertEquals(1, ironTarget.insertFuelItem(key(fuel), 1));
+        assertNotNull(iron.slots[0]);
+        assertNotNull(iron.slots[1]);
+        iron.slots[2] = stack(output, 1);
+        assertEquals(1, ironTarget.takeOutput(key(output), 1));
+        assertNull(iron.slots[2]);
+
+        TargetInventory smelter = new TargetInventory(3, 0);
+        MachineTarget smelterTarget = MachineTargets.wrap(smelter, "smelter", "example:smelter", ForgeDirection.NORTH);
+        assertNotNull(smelterTarget);
+        assertEquals(FurnaceMachineTarget.TYPE, smelterTarget.machineType());
+        assertEquals(1, smelterTarget.insertIngredient(key(input), 1));
+        assertEquals(1, smelterTarget.insertFuelItem(key(fuel), 1));
+        assertNotNull(smelter.slots[2], "configured input slot");
+        assertNotNull(smelter.slots[0], "configured fuel slot");
+        smelter.slots[1] = stack(output, 1);
+        assertEquals(1, smelterTarget.takeOutput(key(output), 1));
+        assertNull(smelter.slots[1]);
+
+        MachineTarget other = MachineTargets
+            .wrap(new TargetInventory(3, 0), "other", "other:box", ForgeDirection.NORTH);
+        assertNotNull(other);
+        assertEquals("other:box@0", other.machineType());
+    }
+
+    @Test
+    void fluidOnlyMachineIsRecognizedThroughItsTanks() {
+        Fluid fluid = new Fluid("scc_distillery_water");
+        FluidNames.nameOf(fluid);
+        FluidOnlyTile tile = new FluidOnlyTile();
+        MachineTarget target = MachineTargets
+            .wrap(tile, "distillery-1", "modernindustrialization:distillery", ForgeDirection.UP);
+        assertNotNull(target);
+        assertEquals("modernindustrialization:distillery@0", target.machineType());
+        assertTrue(target.acceptsFluids());
+        FluidKey key = FluidKey.of(fluid, null);
+        assertEquals(1000, target.insertFluid(key, 1000));
+        assertEquals(1000, target.countFluid(key));
+        assertEquals(
+            Integer.valueOf(1000),
+            target.inputFluids()
+                .get(key));
+        assertEquals(400, target.takeFluid(key, 400));
+        assertEquals(600, target.countFluid(key));
+        assertTrue(
+            target.outputContents()
+                .isEmpty());
+        assertTrue(
+            target.inputContents()
+                .isEmpty());
+    }
+
+    @Test
+    void taughtMachineTypesIncludeMetadataButOldNamesKeepMatching() {
+        Item input = item("type_in");
+        Item output = item("type_out");
+        TaughtRecipe oldRecipe = new TaughtRecipe(
+            "old",
+            "forestry:bee_machine",
+            key(output),
+            1,
+            Collections.singletonList(new RecipeIngredient(key(input), 1, false)));
+        assertTrue(oldRecipe.matchesMachine("forestry:bee_machine@1"));
+        assertTrue(oldRecipe.matchesMachine("forestry:bee_machine"));
+        assertTrue(oldRecipe.matchesMachine("forestry:bee_machine@7"));
+        TaughtRecipe newRecipe = new TaughtRecipe(
+            "new",
+            "forestry:bee_machine@1",
+            key(output),
+            1,
+            Collections.singletonList(new RecipeIngredient(key(input), 1, false)));
+        assertTrue(newRecipe.matchesMachine("forestry:bee_machine@1"));
+        assertFalse(newRecipe.matchesMachine("forestry:bee_machine@2"));
+        assertFalse(newRecipe.matchesMachine("forestry:bee_machine"));
+        assertEquals("forestry:bee_machine@3", MachineTargets.typeFor("forestry:bee_machine", 3));
+        assertEquals(TaughtRecipe.ANY_MACHINE, MachineTargets.typeFor("", 3));
+    }
+
+    private static final class FluidOnlyTile extends TileEntity implements IFluidHandler {
+
+        private FluidStack stored;
+
+        @Override
+        public int fill(ForgeDirection from, FluidStack resource, boolean doFill) {
+            if (resource == null || resource.getFluid() == null) {
+                return 0;
+            }
+            if (stored != null && stored.getFluid() != resource.getFluid()) {
+                return 0;
+            }
+            int space = 16000 - (stored == null ? 0 : stored.amount);
+            int add = Math.min(space, resource.amount);
+            if (add > 0 && doFill) {
+                if (stored == null) {
+                    stored = fluidStack(resource.getFluid(), add);
+                } else {
+                    stored.amount += add;
+                }
+            }
+            return add;
+        }
+
+        @Override
+        public FluidStack drain(ForgeDirection from, FluidStack resource, boolean doDrain) {
+            if (resource == null || stored == null || resource.getFluid() != stored.getFluid()) {
+                return null;
+            }
+            return drain(from, Math.min(resource.amount, stored.amount), doDrain);
+        }
+
+        @Override
+        public FluidStack drain(ForgeDirection from, int maxDrain, boolean doDrain) {
+            if (stored == null || maxDrain <= 0) {
+                return null;
+            }
+            int take = Math.min(maxDrain, stored.amount);
+            if (take <= 0) {
+                return null;
+            }
+            FluidStack out = fluidStack(stored.getFluid(), take);
+            if (doDrain) {
+                stored.amount -= take;
+                if (stored.amount <= 0) {
+                    stored = null;
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public boolean canFill(ForgeDirection from, Fluid fluid) {
+            return stored == null || stored.getFluid() == fluid;
+        }
+
+        @Override
+        public boolean canDrain(ForgeDirection from, Fluid fluid) {
+            return stored == null || stored.getFluid() == fluid;
+        }
+
+        @Override
+        public FluidTankInfo[] getTankInfo(ForgeDirection from) {
+            return new FluidTankInfo[] {
+                new FluidTankInfo(stored == null ? null : fluidStack(stored.getFluid(), stored.amount), 16000) };
+        }
     }
 
     /** Minimal inventory host for target tests; mode can be switched to test refusal. */

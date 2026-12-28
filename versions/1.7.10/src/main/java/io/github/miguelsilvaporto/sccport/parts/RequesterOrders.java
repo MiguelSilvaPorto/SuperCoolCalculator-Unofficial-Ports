@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
@@ -24,6 +25,7 @@ import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.order.OrderChoices;
+import io.github.miguelsilvaporto.sccport.order.OrderMaxPlanner;
 import io.github.miguelsilvaporto.sccport.order.OrderPlanning;
 import io.github.miguelsilvaporto.sccport.order.OrderWorker;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -40,6 +42,79 @@ public final class RequesterOrders {
     private static int active;
 
     private RequesterOrders() {}
+
+    /** A planned requester order and the amount actually ordered (possibly a partial batch). */
+    public static final class PlannedOrder {
+
+        private final CraftPlan plan;
+        private final int amount;
+
+        PlannedOrder(CraftPlan plan, int amount) {
+            this.plan = plan;
+            this.amount = amount;
+        }
+
+        public CraftPlan getPlan() {
+            return plan;
+        }
+
+        public int getAmount() {
+            return amount;
+        }
+    }
+
+    /** Rounds a partial maximum down to a batch multiple when it reaches one batch. */
+    public static int partialAmount(int maxCraftable, int batchSize) {
+        if (maxCraftable <= 0) {
+            return 0;
+        }
+        int capped = Math.min(maxCraftable, MAX_ORDER);
+        if (batchSize > 0 && capped >= batchSize) {
+            capped = (capped / batchSize) * batchSize;
+        }
+        return Math.max(1, capped);
+    }
+
+    /**
+     * Plans an order for {@code amount}; when only part can be made because of missing
+     * ingredients the maximum craftable amount (rounded to the row batch) is ordered instead.
+     */
+    public static PlannedOrder planOrder(ItemStack target, int amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluids, RecipeChoices choices, int batchSize) {
+        CraftPlan plan = OrderPlanning.planCraft(
+            target,
+            amount,
+            stock,
+            source,
+            fluids,
+            FluidOption.AUTO,
+            Collections.<ItemKey, Long>emptyMap(),
+            Collections.<ItemKey>emptySet(),
+            choices);
+        int ordered = amount;
+        if (plan != null && !plan.isPossible() && plan.hasMissing() && amount > 1) {
+            OrderMaxPlanner.Result max = OrderMaxPlanner
+                .evaluate(target, stock, source, fluids, FluidOption.AUTO, choices);
+            int partial = Math.min(partialAmount(max.getMaxAmount(), batchSize), amount);
+            if (partial > 0 && partial < amount) {
+                CraftPlan retry = OrderPlanning.planCraft(
+                    target,
+                    partial,
+                    stock,
+                    source,
+                    fluids,
+                    FluidOption.AUTO,
+                    Collections.<ItemKey, Long>emptyMap(),
+                    Collections.<ItemKey>emptySet(),
+                    choices);
+                if (retry != null && retry.isPossible()) {
+                    plan = retry;
+                    ordered = partial;
+                }
+            }
+        }
+        return new PlannedOrder(plan, ordered);
+    }
 
     public static boolean hasPending() {
         return worker != null && (active > 0 || worker.pendingCompletions() > 0);
@@ -116,6 +191,7 @@ public final class RequesterOrders {
         final int amount = (int) Math.min(wanted, MAX_ORDER);
         final ItemKey key = row.item;
         final RecipeChoices choices = OrderChoices.choicesFor(world, tile.owner());
+        final int batch = row.batchSize();
         final int token = ++row.requestId;
         row.inFlight = true;
         row.waiting = 600;
@@ -124,26 +200,17 @@ public final class RequesterOrders {
             active++;
         }
         tile.markSync();
-        worker().submit(new OrderWorker.Job<CraftPlan>() {
+        worker().submit(new OrderWorker.Job<PlannedOrder>() {
 
             @Override
-            public CraftPlan run() {
-                return OrderPlanning.planCraft(
-                    key.toStack(1),
-                    amount,
-                    stock,
-                    source,
-                    fluids,
-                    FluidOption.AUTO,
-                    Collections.<ItemKey, Long>emptyMap(),
-                    Collections.<ItemKey>emptySet(),
-                    choices);
+            public PlannedOrder run() {
+                return planOrder(key.toStack(1), amount, stock, source, fluids, choices, batch);
             }
-        }, new OrderWorker.Done<CraftPlan>() {
+        }, new OrderWorker.Done<PlannedOrder>() {
 
             @Override
-            public void done(CraftPlan plan, Throwable error) {
-                complete(tile, rowIndex, key, amount, quiet, token, plan, error);
+            public void done(PlannedOrder order, Throwable error) {
+                complete(tile, rowIndex, key, amount, quiet, token, order, error);
             }
         });
         return true;
@@ -153,9 +220,11 @@ public final class RequesterOrders {
         active = Math.max(0, active - 1);
     }
 
-    private static void complete(TileEntityRequester tile, int rowIndex, ItemKey key, int amount, boolean quiet,
-        int token, CraftPlan plan, Throwable error) {
+    private static void complete(TileEntityRequester tile, int rowIndex, ItemKey key, int requestedAmount,
+        boolean quiet, int token, PlannedOrder order, Throwable error) {
         try {
+            CraftPlan plan = order == null ? null : order.getPlan();
+            int amount = order == null ? requestedAmount : order.getAmount();
             if (tile == null || tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote) {
                 return;
             }

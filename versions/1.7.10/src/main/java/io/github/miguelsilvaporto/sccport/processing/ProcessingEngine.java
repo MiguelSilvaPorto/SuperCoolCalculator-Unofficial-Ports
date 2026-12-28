@@ -11,6 +11,7 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -203,6 +204,8 @@ public final class ProcessingEngine {
     private final Map<ItemKey, Long> lingeringTools = new LinkedHashMap<ItemKey, Long>();
     private ItemKey lingeringSpecial;
     private String lingeringMachineId = "";
+    /** The machines that were in the world at the last look, to find one again by its id. */
+    private List<MachineTarget> present = Collections.emptyList();
 
     private final Set<ItemKey> insertedTools = new LinkedHashSet<ItemKey>();
     private final Set<ItemKey> insertedCircuits = new LinkedHashSet<ItemKey>();
@@ -331,6 +334,12 @@ public final class ProcessingEngine {
         }
     }
 
+    /** The machine this task works in, also after a restart when it has not been found again yet. */
+    public String reservedMachineId() {
+        String id = machineId();
+        return !isActive() ? "" : id.isEmpty() ? restoredMachineId : id;
+    }
+
     public boolean hasMachine() {
         return machine != null;
     }
@@ -421,9 +430,7 @@ public final class ProcessingEngine {
         outputFlushedUnits = 0L;
         pendingMainUnits = 0L;
         runOutputTaken = 0L;
-        pendingReturns.clear();
         placedThisRun.clear();
-        pendingFluidReturns.clear();
         placedFluidsThisRun.clear();
         ownedInputs.clear();
         ownedFluids.clear();
@@ -490,7 +497,12 @@ public final class ProcessingEngine {
         return true;
     }
 
-    /** Drops the finished state so the window shows Idle again. */
+    /** Tells which machines are in the world now. Without it the ones of the last tick count. */
+    public void setPresentMachines(List<MachineTarget> machines) {
+        present = machines == null ? Collections.<MachineTarget>emptyList() : machines;
+    }
+
+    /** Drops the finished state so the window shows Idle again. What still has to go back to storage is kept. */
     public void reset() {
         if (phase != Phase.IDLE) {
             return;
@@ -499,6 +511,7 @@ public final class ProcessingEngine {
         if (machine != null) {
             releaseMachine();
         }
+        returnLingeringToStorage();
         clearTaskState();
         recipe = null;
         targetAmount = 0L;
@@ -512,9 +525,7 @@ public final class ProcessingEngine {
         outputFlushedUnits = 0L;
         pendingMainUnits = 0L;
         runOutputTaken = 0L;
-        pendingReturns.clear();
         placedThisRun.clear();
-        pendingFluidReturns.clear();
         placedFluidsThisRun.clear();
         ownedInputs.clear();
         ownedFluids.clear();
@@ -564,13 +575,33 @@ public final class ProcessingEngine {
      * One engine step with per-machine calculator settings. No world time is read here.
      */
     public void tickOffers(List<Offer> offersInput) {
+        List<Offer> offers = offersInput == null ? Collections.<Offer>emptyList() : new ArrayList<Offer>(offersInput);
+        if (offers.size() > 1) {
+            Collections.sort(offers, PRIORITY_DESCENDING);
+        }
+        List<MachineTarget> seen = new ArrayList<MachineTarget>(offers.size());
+        for (Offer offer : offers) {
+            if (offer != null && offer.target != null) {
+                seen.add(offer.target);
+            }
+        }
+        present = seen;
         if (recipe == null || phase == Phase.IDLE) {
+            tickIdleOffers(offers);
             return;
         }
-        List<Offer> offers = offersInput == null ? Collections.<Offer>emptyList() : new ArrayList<Offer>(offersInput);
         if (machine != null) {
             Offer matching = offerFor(offers, machine);
             if (matching != null) {
+                if (safeAvailable(machine) && matching.target.machineObject() != machine.machineObject()) {
+                    // The chunk was loaded again: the old object still shows items that are in the new one.
+                    if (!safeClaim(matching.target)) {
+                        status = Status.WAITING_MACHINE;
+                        message = "";
+                        return;
+                    }
+                    machine = matching.target;
+                }
                 activeSettings = matching.settings == null ? settings : matching.settings;
                 activePowered = matching.redstonePowered;
             } else if (safeAvailable(machine)) {
@@ -646,6 +677,159 @@ public final class ProcessingEngine {
         }
     }
 
+    /**
+     * Idle calculator behavior (reports 53 and 154): pull finished output items when Pull is
+     * enabled, and drain output tanks plus unused input fluids when Drain is enabled. An active
+     * task, a busy/running machine or a machine owned by another calculator is never touched.
+     */
+    private void tickIdleOffers(List<Offer> offers) {
+        if (offers == null || offers.isEmpty() || !flushPending()) {
+            return;
+        }
+        for (Offer offer : offers) {
+            if (offer == null || offer.target == null) {
+                continue;
+            }
+            MachineTarget target = offer.target;
+            if (!safeAvailable(target) || safeBusy(target) || safeRunning(target)) {
+                continue;
+            }
+            Object owner = safeOwner(target);
+            if (owner != null && !Objects.equals(owner, ownerKey)) {
+                continue;
+            }
+            ProcessingSettings current = offer.settings == null ? settings : offer.settings;
+            if (current == null) {
+                continue;
+            }
+            boolean known = safeRecognised(target);
+            boolean moved = false;
+            if (known ? current.autoPull() : current.pullsFromAny()) {
+                moved |= pullIdleOutputs(target);
+            }
+            if (known ? current.autoDrain() : current.drainsFromAny()) {
+                moved |= drainIdleFluids(target);
+            }
+            if (moved && (!pendingReturns.isEmpty() || !pendingFluidReturns.isEmpty())) {
+                flushPending();
+            }
+        }
+    }
+
+    private boolean pullIdleOutputs(MachineTarget target) {
+        Map<ItemKey, Integer> outputs = safeOutputContents(target);
+        if (outputs.isEmpty()) {
+            return false;
+        }
+        boolean moved = false;
+        for (Map.Entry<ItemKey, Integer> entry : outputs.entrySet()) {
+            ItemKey key = entry.getKey();
+            int remaining = entry.getValue() == null ? 0
+                : entry.getValue()
+                    .intValue();
+            if (key == null || remaining <= 0) {
+                continue;
+            }
+            while (remaining > 0) {
+                int chunk = Math.min(remaining, maxStack(key));
+                ItemStack offered = key.toStack(chunk);
+                ItemStack simulated = insertStorage(offered, true);
+                int accepted = chunk - stackCount(simulated);
+                if (accepted <= 0) {
+                    break;
+                }
+                int taken = safeTakeOutput(target, key, accepted);
+                if (taken <= 0) {
+                    break;
+                }
+                ItemStack leftover = insertStorage(key.toStack(taken), false);
+                int leftoverCount = stackCount(leftover);
+                if (leftoverCount > 0) {
+                    addPending(key, leftoverCount);
+                }
+                moved = true;
+                remaining -= taken;
+                if (leftoverCount > 0) {
+                    break;
+                }
+            }
+        }
+        return moved;
+    }
+
+    private boolean drainIdleFluids(MachineTarget target) {
+        boolean moved = false;
+        Map<FluidKey, Integer> outputFluids = safeOutputFluids(target);
+        for (Map.Entry<FluidKey, Integer> entry : outputFluids.entrySet()) {
+            moved |= drainIdleFluid(target, entry.getKey(), entry.getValue(), true);
+        }
+        Map<FluidKey, Integer> inputFluids = safeInputFluids(target);
+        for (Map.Entry<FluidKey, Integer> entry : inputFluids.entrySet()) {
+            moved |= drainIdleFluid(target, entry.getKey(), entry.getValue(), false);
+        }
+        return moved;
+    }
+
+    private boolean drainIdleFluid(MachineTarget target, FluidKey key, Integer amountValue, boolean output) {
+        if (key == null || amountValue == null || amountValue.intValue() <= 0) {
+            return false;
+        }
+        long amount = amountValue.intValue();
+        long simulated;
+        try {
+            simulated = fluidStore.fill(key, amount, true);
+        } catch (Throwable ignored) {
+            simulated = 0L;
+        }
+        long accepted = Math.max(0L, Math.min(amount, simulated));
+        if (accepted <= 0L) {
+            return false;
+        }
+        int want = (int) Math.min(Integer.MAX_VALUE, accepted);
+        int taken = output ? safeTakeOutputFluid(target, key, want) : safeTakeFluid(target, key, want);
+        if (taken <= 0) {
+            return false;
+        }
+        long filled;
+        try {
+            filled = fluidStore.fill(key, taken, false);
+        } catch (Throwable ignored) {
+            filled = 0L;
+        }
+        long moved = Math.max(0L, Math.min(taken, filled));
+        if (moved < taken) {
+            addPendingFluid(key, taken - moved);
+        }
+        return true;
+    }
+
+    private ItemStack insertStorage(ItemStack stack, boolean simulate) {
+        try {
+            return storage.insert(stack, simulate);
+        } catch (Throwable ignored) {
+            return stack;
+        }
+    }
+
+    private static int stackCount(ItemStack stack) {
+        return stack == null ? 0 : Math.max(0, stack.stackSize);
+    }
+
+    private static final Comparator<Offer> PRIORITY_DESCENDING = new Comparator<Offer>() {
+
+        @Override
+        public int compare(Offer first, Offer second) {
+            return Integer.compare(priorityOf(second), priorityOf(first));
+        }
+    };
+
+    private static int priorityOf(Offer offer) {
+        if (offer == null || offer.settings == null) {
+            return 0;
+        }
+        return offer.settings.priority();
+    }
+
     private static Offer offerFor(List<Offer> offers, MachineTarget target) {
         if (target == null) {
             return null;
@@ -665,6 +849,11 @@ public final class ProcessingEngine {
             }
         }
         return null;
+    }
+
+    private boolean reverseInsertEnabled() {
+        ProcessingSettings current = currentSettings();
+        return current != null && current.reverseInsert();
     }
 
     private ProcessingSettings currentSettings() {
@@ -1147,8 +1336,13 @@ public final class ProcessingEngine {
                 }
             }
             if (runFailure == null) {
-                for (Map.Entry<ItemKey, Long> entry : recipe.consumedPerRun()
-                    .entrySet()) {
+                List<Map.Entry<ItemKey, Long>> consumed = new ArrayList<Map.Entry<ItemKey, Long>>(
+                    recipe.consumedPerRun()
+                        .entrySet());
+                if (recipe.reversed() || reverseInsertEnabled()) {
+                    Collections.reverse(consumed);
+                }
+                for (Map.Entry<ItemKey, Long> entry : consumed) {
                     ItemKey key = entry.getKey();
                     long needLong = entry.getValue() == null ? 0L
                         : entry.getValue()
@@ -1845,6 +2039,163 @@ public final class ProcessingEngine {
         lingeringTools.clear();
         lingeringSpecial = null;
         lingeringMachineId = "";
+    }
+
+    /**
+     * Returns lingering tools/special items to storage when the task that owned them ends
+     * (reports 173 and 182). Storage acceptance is simulated first, so a full network leaves
+     * everything in the machine and keeps the ownership for a later reset. The machine is looked up by its id:
+     * when it is gone, or its chunk is, the tools are its own and nothing is taken.
+     */
+    private boolean returnLingeringToStorage() {
+        if (lingeringTools.isEmpty() && lingeringSpecial == null) {
+            lingeringMachineId = "";
+            return true;
+        }
+        MachineTarget target = null;
+        for (MachineTarget candidate : present) {
+            if (candidate != null && safeAvailable(candidate) && safeId(candidate).equals(lingeringMachineId)) {
+                target = candidate;
+                break;
+            }
+        }
+        if (target == null) {
+            lingeringTools.clear();
+            lingeringSpecial = null;
+            lingeringMachineId = "";
+            return true;
+        }
+        Object owner = safeOwner(target);
+        if (owner != null && !Objects.equals(owner, ownerKey)) {
+            return false; // another task works there and may be using the tool
+        }
+        for (Map.Entry<ItemKey, Long> entry : lingeringTools.entrySet()) {
+            ItemKey key = entry.getKey();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            if (key == null || amount <= 0L) {
+                continue;
+            }
+            if (!storageAccepts(key, amount)) {
+                return false;
+            }
+        }
+        if (lingeringSpecial != null && !storageAccepts(lingeringSpecial, 1L)) {
+            return false;
+        }
+        Map<ItemKey, Long> extracted = new LinkedHashMap<ItemKey, Long>();
+        for (ItemKey key : new ArrayList<ItemKey>(lingeringTools.keySet())) {
+            long amount = lingeringTools.get(key) == null ? 0L
+                : lingeringTools.get(key)
+                    .longValue();
+            if (key == null || amount <= 0L) {
+                lingeringTools.remove(key);
+                continue;
+            }
+            int want = (int) Math.min(Integer.MAX_VALUE, amount);
+            int taken = safeTakeTool(target, key, want);
+            if (taken < want) {
+                taken += safeTakeIngredient(target, key, want - taken);
+            }
+            if (taken > 0) {
+                addPending(key, taken);
+                extracted.put(key, Long.valueOf(taken));
+                long left = amount - taken;
+                if (left > 0L) {
+                    lingeringTools.put(key, Long.valueOf(left));
+                } else {
+                    lingeringTools.remove(key);
+                }
+            } else {
+                lingeringTools.remove(key);
+            }
+        }
+        boolean extractedSpecial = false;
+        ItemKey extractedSpecialKey = null;
+        if (lingeringSpecial != null) {
+            ItemKey current = safeHasSpecialSlot(target) ? safeSpecialSlotItem(target) : null;
+            if (lingeringSpecial.equals(current)) {
+                int taken = safeTakeSpecialItem(target, lingeringSpecial, Integer.MAX_VALUE);
+                if (taken > 0) {
+                    addPending(lingeringSpecial, taken);
+                    extractedSpecial = true;
+                    extractedSpecialKey = lingeringSpecial;
+                }
+                if (!lingeringSpecial.equals(safeSpecialSlotItem(target))) {
+                    lingeringSpecial = null;
+                }
+            } else {
+                lingeringSpecial = null;
+            }
+        }
+        if (flushPending() && lingeringTools.isEmpty() && lingeringSpecial == null) {
+            lingeringMachineId = "";
+            return true;
+        }
+        for (Map.Entry<ItemKey, Long> entry : extracted.entrySet()) {
+            ItemKey key = entry.getKey();
+            long amount = entry.getValue() == null ? 0L
+                : entry.getValue()
+                    .longValue();
+            long pending = pendingReturns.get(key) == null ? 0L
+                : pendingReturns.get(key)
+                    .longValue();
+            long toRestore = Math.min(amount, pending);
+            if (toRestore <= 0L) {
+                continue;
+            }
+            int wanted = (int) Math.min(Integer.MAX_VALUE, toRestore);
+            int restored = safeInsertTool(target, key, wanted);
+            if (restored < wanted) {
+                restored += safeInsertIngredient(target, key, wanted - restored);
+            }
+            int done = Math.max(0, Math.min(restored, wanted));
+            if (done > 0) {
+                subtractPending(key, done);
+                long current = lingeringTools.get(key) == null ? 0L
+                    : lingeringTools.get(key)
+                        .longValue();
+                lingeringTools.put(key, Long.valueOf(current + done));
+            }
+        }
+        if (extractedSpecial && extractedSpecialKey != null) {
+            long pending = pendingReturns.get(extractedSpecialKey) == null ? 0L
+                : pendingReturns.get(extractedSpecialKey)
+                    .longValue();
+            int toRestore = (int) Math.min(Integer.MAX_VALUE, pending);
+            if (toRestore > 0) {
+                int restored = safeInsertSpecialItem(target, extractedSpecialKey, toRestore);
+                if (restored > 0) {
+                    subtractPending(extractedSpecialKey, restored);
+                    lingeringSpecial = extractedSpecialKey;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean storageAccepts(ItemKey key, long amount) {
+        long remaining = amount;
+        while (remaining > 0L) {
+            int chunk = (int) Math.min(remaining, maxStack(key));
+            ItemStack left = insertStorage(key.toStack(chunk), true);
+            if (stackCount(left) > 0) {
+                return false;
+            }
+            remaining -= chunk;
+        }
+        return true;
+    }
+
+    private void subtractPending(ItemKey key, long amount) {
+        Long current = pendingReturns.get(key);
+        long left = (current == null ? 0L : current.longValue()) - amount;
+        if (left > 0L) {
+            pendingReturns.put(key, Long.valueOf(left));
+        } else {
+            pendingReturns.remove(key);
+        }
     }
 
     private void syncCreditedRuns() {
@@ -2837,6 +3188,14 @@ public final class ProcessingEngine {
             return target.busy();
         } catch (Throwable ignored) {
             return true;
+        }
+    }
+
+    private boolean safeRecognised(MachineTarget target) {
+        try {
+            return target.recognised();
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 

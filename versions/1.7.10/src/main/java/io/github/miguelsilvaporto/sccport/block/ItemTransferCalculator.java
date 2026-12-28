@@ -17,6 +17,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.transfer.TransferSettings;
 
 /** Item form of the six Transfer Calculator blocks. */
@@ -36,7 +37,7 @@ public class ItemTransferCalculator extends ItemBlock {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(StatCollector.translateToLocal("scc.tip.transfer_calculator"));
+        TooltipLines.add(tooltip, StatCollector.translateToLocal("scc.tip.transfer_calculator"));
     }
 
     /** Creates the item of a calculator with all its settings; a default calculator has no NBT. */

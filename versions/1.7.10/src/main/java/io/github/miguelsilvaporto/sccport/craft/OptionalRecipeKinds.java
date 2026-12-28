@@ -3,13 +3,23 @@ package io.github.miguelsilvaporto.sccport.craft;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTTagCompound;
+
+import cpw.mods.fml.common.registry.GameRegistry;
 
 /**
  * Optional, reflection-only adapters for common modded crafting recipes. No mod class is ever
@@ -22,16 +32,26 @@ final class OptionalRecipeKinds {
 
     static final String AE_SHAPED = "appeng.recipes.game.ShapedRecipe";
     static final String AE_SHAPELESS = "appeng.recipes.game.ShapelessRecipe";
+    static final String AE_FACADE = "appeng.recipes.game.FacadeRecipe";
     static final String SHAPELESS_UNIVERSAL = "com.dreammaster.recipes.ShapelessUniversalRecipe";
     static final String SHULKER_NBT = "com.dreammaster.scripts.ScriptEFR$ShulkerNBTRecipe";
     static final String BLOOD_SHAPED = "WayofTime.alchemicalWizardry.api.items.ShapedBloodOrbRecipe";
     static final String BLOOD_SHAPELESS = "WayofTime.alchemicalWizardry.api.items.ShapelessBloodOrbRecipe";
     static final String LOGISTICS_RESET = "logisticspipes.recipes.ShapelessResetRecipe";
 
+    private static final Container DUMMY_CONTAINER = new Container() {
+
+        @Override
+        public boolean canInteractWith(EntityPlayer player) {
+            return false;
+        }
+    };
+
     private OptionalRecipeKinds() {}
 
     static boolean isOptional(String className) {
         return AE_SHAPED.equals(className) || AE_SHAPELESS.equals(className)
+            || AE_FACADE.equals(className)
             || SHAPELESS_UNIVERSAL.equals(className)
             || SHULKER_NBT.equals(className)
             || BLOOD_SHAPED.equals(className)
@@ -45,33 +65,56 @@ final class OptionalRecipeKinds {
      * recipe out (unsupported) instead of guessing.
      */
     static RawRecipe capture(IRecipe recipe, String className, StackData output, ItemNames names, CapturedOres ores) {
+        List<RawRecipe> all = captureAll(recipe, className, output, names, ores);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    /**
+     * Captures every synthetic recipe a dynamic optional recipe stands for. Static optional recipes
+     * return zero or one entry; AE2's facade recipe returns one 3x3 cross rule for every block item
+     * that can be turned into a facade.
+     */
+    static List<RawRecipe> captureAll(IRecipe recipe, String className, StackData output, ItemNames names,
+        CapturedOres ores) {
         try {
-            if (AE_SHAPED.equals(className)) {
-                return captureAeShaped(recipe, className, output, names);
+            if (AE_FACADE.equals(className)) {
+                return captureFacade(recipe, className, names);
             }
-            if (AE_SHAPELESS.equals(className)) {
-                return captureAeShapeless(recipe, className, output, names);
+            RawRecipe single = captureSingle(recipe, className, output, names, ores);
+            if (single == null) {
+                return Collections.emptyList();
             }
-            if (SHAPELESS_UNIVERSAL.equals(className)) {
-                return captureShapelessUniversal(recipe, className, output, names, ores);
-            }
-            if (SHULKER_NBT.equals(className)) {
-                return captureShulker(recipe, className, output, names, ores);
-            }
-            if (BLOOD_SHAPED.equals(className)) {
-                return captureBloodOrb(recipe, className, output, names, true);
-            }
-            if (BLOOD_SHAPELESS.equals(className)) {
-                return captureBloodOrb(recipe, className, output, names, false);
-            }
-            if (LOGISTICS_RESET.equals(className)) {
-                return captureLogisticsReset(recipe, className, output, names);
-            }
-            return null;
+            return Collections.singletonList(single);
         } catch (Throwable e) {
             // Unreadable optional recipe: leave it out. The caller records it as unsupported.
-            return null;
+            return Collections.emptyList();
         }
+    }
+
+    private static RawRecipe captureSingle(IRecipe recipe, String className, StackData output, ItemNames names,
+        CapturedOres ores) {
+        if (AE_SHAPED.equals(className)) {
+            return captureAeShaped(recipe, className, output, names);
+        }
+        if (AE_SHAPELESS.equals(className)) {
+            return captureAeShapeless(recipe, className, output, names);
+        }
+        if (SHAPELESS_UNIVERSAL.equals(className)) {
+            return captureShapelessUniversal(recipe, className, output, names, ores);
+        }
+        if (SHULKER_NBT.equals(className)) {
+            return captureShulker(recipe, className, output, names, ores);
+        }
+        if (BLOOD_SHAPED.equals(className)) {
+            return captureBloodOrb(recipe, className, output, names, true);
+        }
+        if (BLOOD_SHAPELESS.equals(className)) {
+            return captureBloodOrb(recipe, className, output, names, false);
+        }
+        if (LOGISTICS_RESET.equals(className)) {
+            return captureLogisticsReset(recipe, className, output, names);
+        }
+        return null;
     }
 
     private static RawRecipe captureAeShaped(IRecipe recipe, String className, StackData output, ItemNames names) {
@@ -374,6 +417,472 @@ final class OptionalRecipeKinds {
             fixed,
             className,
             Collections.<String>emptyList());
+    }
+
+    private static List<RawRecipe> captureFacade(IRecipe recipe, String className, ItemNames names) {
+        if (findField(recipe.getClass(), "anchor") == null || findField(recipe.getClass(), "maybeFacade") == null) {
+            return Collections.emptyList();
+        }
+        Object anchorDefinition = readField(recipe, "anchor");
+        Object facadeDefinition = readField(recipe, "maybeFacade");
+        ItemStack anchor = findAnchorStack(anchorDefinition, names);
+        if (anchor == null) {
+            return Collections.emptyList();
+        }
+        StackData anchorData = StackData.capture(anchor, names);
+        if (anchorData == null) {
+            return Collections.emptyList();
+        }
+        Map<StackData, ItemStack> candidates = new LinkedHashMap<StackData, ItemStack>();
+        addFacadeRegistryCandidates(candidates, names);
+        List<RawRecipe> recipes = new ArrayList<RawRecipe>();
+        probeFacadeCandidates(recipe, className, anchor, anchorData, candidates, names, recipes);
+        if (recipes.isEmpty()) {
+            Map<StackData, ItemStack> reverse = new LinkedHashMap<StackData, ItemStack>();
+            addFacadeReverseCandidates(reverse, facadeDefinition, names);
+            for (ItemStack candidate : reverse.values()) {
+                RawRecipe raw = probeFacade(recipe, className, anchor, anchorData, candidate, names);
+                if (raw != null) {
+                    recipes.add(raw);
+                    break;
+                }
+            }
+        }
+        if (recipes.isEmpty()) {
+            Map<StackData, ItemStack> fields = new LinkedHashMap<StackData, ItemStack>();
+            collectFieldCandidates(recipe, fields, names, 0, new IdentityHashMap<Object, Boolean>());
+            for (ItemStack candidate : fields.values()) {
+                RawRecipe raw = probeFacade(recipe, className, anchor, anchorData, candidate, names);
+                if (raw != null) {
+                    recipes.add(raw);
+                    break;
+                }
+            }
+        }
+        return recipes;
+    }
+
+    private static void probeFacadeCandidates(IRecipe recipe, String className, ItemStack anchor, StackData anchorData,
+        Map<StackData, ItemStack> candidates, ItemNames names, List<RawRecipe> recipes) {
+        for (ItemStack candidate : candidates.values()) {
+            RawRecipe raw = probeFacade(recipe, className, anchor, anchorData, candidate, names);
+            if (raw != null) {
+                recipes.add(raw);
+            }
+        }
+    }
+
+    private static RawRecipe probeFacade(IRecipe recipe, String className, ItemStack anchor, StackData anchorData,
+        ItemStack center, ItemNames names) {
+        StackData centerData = StackData.capture(center, names);
+        if (centerData == null || !centerData.isValid()) {
+            return null;
+        }
+        InventoryCrafting probe = new InventoryCrafting(DUMMY_CONTAINER, 3, 3);
+        ItemStack anchorStack = anchor.copy();
+        anchorStack.stackSize = 1;
+        ItemStack centerStack = center.copy();
+        centerStack.stackSize = 1;
+        probe.setInventorySlotContents(1, anchorStack);
+        probe.setInventorySlotContents(3, anchorStack.copy());
+        probe.setInventorySlotContents(4, centerStack);
+        probe.setInventorySlotContents(5, anchorStack.copy());
+        probe.setInventorySlotContents(7, anchorStack.copy());
+        ItemStack result;
+        try {
+            if (!recipe.matches(probe, null)) {
+                return null;
+            }
+            result = recipe.getCraftingResult(probe);
+        } catch (Throwable e) {
+            return null;
+        }
+        if (!ToolLogic.isValid(result)) {
+            return null;
+        }
+        StackData outputData = StackData.capture(result, names);
+        if (outputData == null || !outputData.isValid()) {
+            return null;
+        }
+        List<RawInput> inputs = Arrays.asList(
+            RawInput.NULL,
+            RawInput.stack(anchorData),
+            RawInput.NULL,
+            RawInput.stack(anchorData),
+            RawInput.stack(centerData),
+            RawInput.stack(anchorData),
+            RawInput.NULL,
+            RawInput.stack(anchorData),
+            RawInput.NULL);
+        return new RawRecipe(
+            recipe,
+            RawRecipe.Kind.SHAPED_ORE,
+            3,
+            3,
+            inputs,
+            outputData,
+            className,
+            Collections.<String>emptyList());
+    }
+
+    private static void addFacadeRegistryCandidates(Map<StackData, ItemStack> candidates, ItemNames names) {
+        try {
+            for (Object value : Item.itemRegistry) {
+                if (!(value instanceof Item)) {
+                    continue;
+                }
+                Item item = (Item) value;
+                addCandidate(candidates, new ItemStack(item, 1, 0), names);
+                Block block;
+                try {
+                    block = Block.getBlockFromItem(item);
+                } catch (Throwable ignored) {
+                    block = null;
+                }
+                if (block != null && item.getHasSubtypes()) {
+                    // Block items with metadata variants report getHasSubtypes() true in 1.7.10
+                    // (ItemBlockWithMetadata, ItemCloth, ItemColored, ItemLeaves, ItemSlab).
+                    for (int meta = 1; meta < 16; meta++) {
+                        addCandidate(candidates, new ItemStack(item, 1, meta), names);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // Registry may not be ready outside a game launch; reverse facade scan is the fallback.
+        }
+        try {
+            for (Object value : Block.blockRegistry) {
+                if (!(value instanceof Block)) {
+                    continue;
+                }
+                Item item = Item.getItemFromBlock((Block) value);
+                if (item != null) {
+                    addCandidate(candidates, new ItemStack(item, 1, 0), names);
+                }
+            }
+        } catch (Throwable ignored) {
+            // As above.
+        }
+    }
+
+    private static void addFacadeReverseCandidates(Map<StackData, ItemStack> candidates, Object facadeDefinition,
+        ItemNames names) {
+        for (Item facadeItem : extractItems(facadeDefinition)) {
+            Object facades;
+            try {
+                Method method = findMethod(facadeItem.getClass(), "getFacades");
+                if (method == null) {
+                    continue;
+                }
+                method.setAccessible(true);
+                facades = method.invoke(facadeItem);
+            } catch (Throwable ignored) {
+                continue;
+            }
+            List<ItemStack> stacks = toStacks(facades);
+            if (stacks == null) {
+                continue;
+            }
+            for (ItemStack facade : stacks) {
+                ItemStack center = centerForFacade(facade);
+                if (center != null) {
+                    addCandidate(candidates, center, names);
+                }
+            }
+        }
+    }
+
+    private static ItemStack centerForFacade(ItemStack facade) {
+        if (facade == null || facade.stackTagCompound == null) {
+            return null;
+        }
+        NBTTagCompound tag = facade.stackTagCompound;
+        int meta = 0;
+        if (tag.hasKey("x")) {
+            int[] x = tag.getIntArray("x");
+            if (x != null && x.length == 2) {
+                meta = x[1];
+                Block block = Block.getBlockById(x[0]);
+                if (block != null) {
+                    Item item = Item.getItemFromBlock(block);
+                    if (item != null) {
+                        return new ItemStack(item, 1, meta);
+                    }
+                }
+            }
+        }
+        if (tag.hasKey("modid") && tag.hasKey("itemname")) {
+            Block block = GameRegistry.findBlock(tag.getString("modid"), tag.getString("itemname"));
+            if (block != null) {
+                Item item = Item.getItemFromBlock(block);
+                if (item != null) {
+                    return new ItemStack(item, 1, meta);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void addCandidate(Map<StackData, ItemStack> candidates, ItemStack stack, ItemNames names) {
+        if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
+            return;
+        }
+        ItemStack copy = stack.copy();
+        copy.stackSize = 1;
+        StackData data = StackData.capture(copy, names);
+        if (data == null || !data.isValid() || candidates.containsKey(data)) {
+            return;
+        }
+        candidates.put(data, copy);
+    }
+
+    private static ItemStack findAnchorStack(Object anchor, ItemNames names) {
+        if (anchor == null) {
+            return null;
+        }
+        if (anchor instanceof ItemStack) {
+            return copyOne((ItemStack) anchor);
+        }
+        if (anchor instanceof Item) {
+            return new ItemStack((Item) anchor, 1, 0);
+        }
+        for (String methodName : new String[] { "getStack", "getStacks", "getItemStackSet" }) {
+            Method method = findMethod(anchor.getClass(), methodName);
+            if (method == null) {
+                continue;
+            }
+            try {
+                method.setAccessible(true);
+                List<ItemStack> stacks = extractStacks(method.invoke(anchor));
+                for (ItemStack stack : stacks) {
+                    if (anchorAccepts(anchor, stack)) {
+                        return copyOne(stack);
+                    }
+                }
+            } catch (Throwable ignored) {
+                // Try the next accessor.
+            }
+        }
+        Method maybeStack = findMethodWithParams(anchor.getClass(), "maybeStack", int.class);
+        if (maybeStack != null) {
+            try {
+                maybeStack.setAccessible(true);
+                for (ItemStack stack : extractStacks(maybeStack.invoke(anchor, Integer.valueOf(1)))) {
+                    if (anchorAccepts(anchor, stack)) {
+                        return copyOne(stack);
+                    }
+                }
+            } catch (Throwable ignored) {
+                // Try other accessors.
+            }
+        }
+        for (String methodName : new String[] { "maybeStack", "maybeItem" }) {
+            Method method = findMethod(anchor.getClass(), methodName);
+            if (method == null) {
+                continue;
+            }
+            try {
+                method.setAccessible(true);
+                for (ItemStack stack : extractStacks(method.invoke(anchor))) {
+                    if (anchorAccepts(anchor, stack)) {
+                        return copyOne(stack);
+                    }
+                }
+            } catch (Throwable ignored) {
+                // Try the next accessor.
+            }
+        }
+        Map<StackData, ItemStack> fieldStacks = new LinkedHashMap<StackData, ItemStack>();
+        collectFieldCandidates(anchor, fieldStacks, names, 0, new IdentityHashMap<Object, Boolean>());
+        for (ItemStack stack : fieldStacks.values()) {
+            if (anchorAccepts(anchor, stack)) {
+                return copyOne(stack);
+            }
+        }
+        try {
+            for (Object value : Item.itemRegistry) {
+                if (!(value instanceof Item)) {
+                    continue;
+                }
+                Item item = (Item) value;
+                for (int meta = 0; meta < 16; meta++) {
+                    ItemStack stack = new ItemStack(item, 1, meta);
+                    if (anchorAccepts(anchor, stack)) {
+                        return stack;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // Registry may be unavailable in a unit test.
+        }
+        return null;
+    }
+
+    private static boolean anchorAccepts(Object anchor, ItemStack stack) {
+        Method method = findMethodWithParams(anchor.getClass(), "isSameAs", ItemStack.class);
+        if (method == null) {
+            return true;
+        }
+        try {
+            method.setAccessible(true);
+            Object answer = method.invoke(anchor, stack);
+            return Boolean.TRUE.equals(answer);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private static ItemStack copyOne(ItemStack stack) {
+        if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
+            return null;
+        }
+        ItemStack copy = stack.copy();
+        copy.stackSize = 1;
+        return copy;
+    }
+
+    private static List<Item> extractItems(Object value) {
+        List<Item> items = new ArrayList<Item>();
+        for (ItemStack stack : extractStacks(value)) {
+            if (stack.getItem() != null) {
+                items.add(stack.getItem());
+            }
+        }
+        return items;
+    }
+
+    private static List<ItemStack> extractStacks(Object value) {
+        List<ItemStack> stacks = new ArrayList<ItemStack>();
+        collectStacks(value, stacks, 0, new IdentityHashMap<Object, Boolean>());
+        return stacks;
+    }
+
+    private static void collectStacks(Object value, List<ItemStack> stacks, int depth, Map<Object, Boolean> seen) {
+        if (value == null || depth > 3 || seen.put(value, Boolean.TRUE) != null) {
+            return;
+        }
+        if (value instanceof ItemStack) {
+            if (((ItemStack) value).getItem() != null) {
+                stacks.add((ItemStack) value);
+            }
+            return;
+        }
+        if (value instanceof Item) {
+            stacks.add(new ItemStack((Item) value, 1, 0));
+            return;
+        }
+        if (value instanceof Object[]) {
+            for (Object element : (Object[]) value) {
+                collectStacks(element, stacks, depth + 1, seen);
+            }
+            return;
+        }
+        if (value instanceof Iterable) {
+            for (Object element : (Iterable<?>) value) {
+                collectStacks(element, stacks, depth + 1, seen);
+            }
+            return;
+        }
+        Class<?> type = value.getClass();
+        String typeName = type.getName();
+        boolean optionalLike = typeName.contains("Optional") || findMethod(type, "asSet") != null
+            || findMethod(type, "isPresent") != null;
+        if (optionalLike) {
+            try {
+                if (findMethod(type, "isPresent") != null) {
+                    Method present = findMethod(type, "isPresent");
+                    present.setAccessible(true);
+                    if (!Boolean.TRUE.equals(present.invoke(value))) {
+                        return;
+                    }
+                }
+                Method asSet = findMethod(type, "asSet");
+                if (asSet != null) {
+                    asSet.setAccessible(true);
+                    collectStacks(asSet.invoke(value), stacks, depth + 1, seen);
+                    return;
+                }
+                Method orNull = findMethod(type, "orNull");
+                if (orNull != null) {
+                    orNull.setAccessible(true);
+                    collectStacks(orNull.invoke(value), stacks, depth + 1, seen);
+                    return;
+                }
+                Method get = findMethod(type, "get");
+                if (get != null) {
+                    get.setAccessible(true);
+                    collectStacks(get.invoke(value), stacks, depth + 1, seen);
+                }
+            } catch (Throwable ignored) {
+                // Not a readable optional.
+            }
+        }
+    }
+
+    private static void collectFieldCandidates(Object target, Map<StackData, ItemStack> candidates, ItemNames names,
+        int depth, Map<Object, Boolean> seen) {
+        if (target == null || depth > 2 || seen.put(target, Boolean.TRUE) != null) {
+            return;
+        }
+        Class<?> type = target.getClass();
+        if (type.getName()
+            .startsWith("java.")
+            || type.getName()
+                .startsWith("net.minecraft.")
+            || type.isPrimitive()
+            || type == String.class) {
+            return;
+        }
+        if (target instanceof ItemStack || target instanceof Item) {
+            for (ItemStack stack : extractStacks(target)) {
+                addCandidate(candidates, stack, names);
+            }
+            return;
+        }
+        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+            for (Field field : current.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) {
+                    continue;
+                }
+                String name = field.getName();
+                if (depth == 0 && ("anchor".equals(name) || "maybeFacade".equals(name))) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(target);
+                    for (ItemStack stack : extractStacks(value)) {
+                        addCandidate(candidates, stack, names);
+                    }
+                    if (value != null) {
+                        Class<?> valueType = value.getClass();
+                        String valueName = valueType.getName();
+                        if (!valueName.startsWith("java.") && !valueName.startsWith("net.minecraft.")
+                            && !(value instanceof Item)
+                            && !(value instanceof ItemStack)) {
+                            collectFieldCandidates(value, candidates, names, depth + 1, seen);
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    // Unreadable field.
+                }
+            }
+        }
+    }
+
+    private static Method findMethodWithParams(Class<?> type, String name, Class<?>... params) {
+        try {
+            return type.getMethod(name, params);
+        } catch (NoSuchMethodException e) {
+            for (Class<?> iface : type.getInterfaces()) {
+                try {
+                    return iface.getMethod(name, params);
+                } catch (NoSuchMethodException ignored) {
+                    // keep looking
+                }
+            }
+            return null;
+        }
     }
 
     private static int optionalFieldInt(Object target, String name) {

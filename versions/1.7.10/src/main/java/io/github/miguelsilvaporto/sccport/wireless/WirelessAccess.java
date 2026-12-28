@@ -81,29 +81,50 @@ public final class WirelessAccess {
         if (player == null || player.worldObj == null || player.worldObj.isRemote || player.inventory == null) {
             return null;
         }
-        int dim = player.worldObj.provider.dimensionId;
         for (int i = 0; i < player.inventory.mainInventory.length; i++) {
             ItemStack stack = player.inventory.mainInventory[i];
-            if (stack == null || !(stack.getItem() instanceof WirelessTerminalItem)) {
-                continue;
+            if (validTerminal(player, stack, x, y, z, crafting)) {
+                return stack;
             }
-            if (((WirelessTerminalItem) stack.getItem()).crafting() != crafting) {
-                continue;
-            }
-            WirelessLink link = WirelessLink.read(stack);
-            if (link == null || link.x() != x || link.y() != y || link.z() != z) {
-                continue;
-            }
-            TileEntityNetworkAntenna antenna = findAntenna(player.worldObj, link);
-            if (antenna == null) {
-                continue;
-            }
-            if (!antenna.reaches(dim, player.posX, player.posY + 0.5D, player.posZ)) {
-                continue;
-            }
-            return stack;
         }
         return null;
+    }
+
+    /**
+     * True when storing {@code stack} would close the wireless window because no other linked
+     * terminal stays in the inventory to keep it open.
+     */
+    public static boolean keepsWindowOpen(EntityPlayer player, ItemStack stack, int x, int y, int z, boolean crafting) {
+        if (player == null || player.inventory == null || !validTerminal(player, stack, x, y, z, crafting)) {
+            return false;
+        }
+        for (ItemStack other : player.inventory.mainInventory) {
+            if (other != stack && validTerminal(player, other, x, y, z, crafting)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean validTerminal(EntityPlayer player, ItemStack stack, int x, int y, int z, boolean crafting) {
+        if (player == null || player.worldObj == null
+            || player.worldObj.isRemote
+            || stack == null
+            || !(stack.getItem() instanceof WirelessTerminalItem)) {
+            return false;
+        }
+        if (((WirelessTerminalItem) stack.getItem()).crafting() != crafting) {
+            return false;
+        }
+        WirelessLink link = WirelessLink.read(stack);
+        if (link == null || link.x() != x || link.y() != y || link.z() != z) {
+            return false;
+        }
+        TileEntityNetworkAntenna antenna = findAntenna(player.worldObj, link);
+        if (antenna == null) {
+            return false;
+        }
+        return antenna.reaches(player.worldObj.provider.dimensionId, player.posX, player.posY + 0.5D, player.posZ);
     }
 
     public static WirelessLink findValidLink(EntityPlayer player, int x, int y, int z, boolean crafting) {

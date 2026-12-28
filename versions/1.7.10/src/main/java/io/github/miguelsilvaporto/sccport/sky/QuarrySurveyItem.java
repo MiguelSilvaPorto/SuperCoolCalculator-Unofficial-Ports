@@ -10,6 +10,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
@@ -231,11 +232,13 @@ public class QuarrySurveyItem extends Item {
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
         Survey survey = survey(stack);
         if (survey == null) {
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 EnumChatFormatting.GRAY + SkyText
                     .tr("scc.tip.quarry_survey.unlinked", "Unlinked. Shift right-click a Star Quarry to link it."));
         } else {
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 EnumChatFormatting.AQUA + SkyText.trf(
                     "scc.tip.quarry_survey.linked",
                     "Linked to %s %s %s %s",
@@ -243,13 +246,15 @@ public class QuarrySurveyItem extends Item {
                     survey.coreY(),
                     survey.coreZ(),
                     SccTier.values()[Math.max(0, Math.min(SccTier.values().length - 1, survey.tier()))].id()));
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 EnumChatFormatting.GRAY + SkyText.trf(
                     "scc.tip.quarry_survey.size",
                     "Allows up to %s blocks per side",
                     BlockStarQuarry.surveySide(survey.maxSide())));
         }
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             EnumChatFormatting.DARK_GRAY
                 + SkyText.tr("scc.tip.quarry_survey.tip", "Put it in the survey slot of the quarry."));
     }

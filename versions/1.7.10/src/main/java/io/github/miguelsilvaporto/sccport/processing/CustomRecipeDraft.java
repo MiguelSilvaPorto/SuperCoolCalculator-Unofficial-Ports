@@ -9,6 +9,7 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.item.ItemStack;
@@ -37,6 +38,8 @@ public final class CustomRecipeDraft {
     private final ItemKey[] byproductItems = new ItemKey[MAX_BYPRODUCTS];
     private final int[] byproductCounts = new int[MAX_BYPRODUCTS];
     private final int[] byproductChances = new int[MAX_BYPRODUCTS];
+    /** Fluids the recipe gives, taken over from the recipe viewer; they are collected with the items. */
+    private final List<RecipeFluid> fluidOutputs = new ArrayList<RecipeFluid>();
     private ItemKey mainItem;
     private int mainCount = 1;
     private boolean reversed;
@@ -56,9 +59,30 @@ public final class CustomRecipeDraft {
             byproductCounts[i] = 0;
             byproductChances[i] = 0;
         }
+        fluidOutputs.clear();
         mainItem = null;
         mainCount = 1;
         reversed = false;
+    }
+
+    public List<RecipeFluid> fluidOutputs() {
+        return Collections.unmodifiableList(fluidOutputs);
+    }
+
+    private void addFluidOutput(FluidKey key, int amount) {
+        if (key != null && key.getFluid() != null && fluidOutputs.size() < CustomRecipeValidator.MAX_FLUID_OUTPUTS) {
+            fluidOutputs.add(new RecipeFluid(key, clamp(amount, RecipeFluid.MIN_AMOUNT, RecipeFluid.MAX_AMOUNT)));
+        }
+    }
+
+    /** Takes over what a recipe viewer shows: icons of fluids become fluids, everything else stays an item. */
+    public void applyViewer(List<ItemStack> outputs, List<ItemStack> inputs) {
+        CustomRecipeFluids.Split in = CustomRecipeFluids.split(inputs);
+        CustomRecipeFluids.Split out = CustomRecipeFluids.split(outputs);
+        applyViewer(out.items, in.items, in.fluids);
+        for (FluidStack fluid : out.fluids) {
+            addFluidOutput(FluidKey.of(fluid.getFluid(), fluid.tag), fluid.amount);
+        }
     }
 
     public void load(TaughtRecipe recipe) {
@@ -96,6 +120,9 @@ public final class CustomRecipeDraft {
             byproductCounts[index] = byproduct.count();
             byproductChances[index] = byproduct.chance();
             index++;
+        }
+        for (RecipeFluid fluid : recipe.fluidOutputs()) {
+            addFluidOutput(fluid.fluid(), fluid.amount());
         }
         mainItem = recipe.output();
         mainCount = recipe.outputCount();
@@ -454,6 +481,7 @@ public final class CustomRecipeDraft {
                 ingredientList,
                 fluidList,
                 byproductList,
+                new ArrayList<RecipeFluid>(fluidOutputs),
                 reversed);
         } catch (RuntimeException ignored) {
             return null;
@@ -496,6 +524,21 @@ public final class CustomRecipeDraft {
             fluids.appendTag(one);
         }
         tag.setTag("fluids", fluids);
+        if (!fluidOutputs.isEmpty()) {
+            NBTTagList given = new NBTTagList();
+            for (RecipeFluid fluid : fluidOutputs) {
+                String name = FluidNames.nameOf(
+                    fluid.fluid()
+                        .getFluid());
+                if (name != null) {
+                    NBTTagCompound one = new NBTTagCompound();
+                    one.setString("name", name);
+                    one.setInteger("amount", fluid.amount());
+                    given.appendTag(one);
+                }
+            }
+            tag.setTag("outFluids", given);
+        }
         NBTTagList byproducts = new NBTTagList();
         for (int i = 0; i < MAX_BYPRODUCTS; i++) {
             if (byproductItems[i] == null) {
@@ -542,6 +585,14 @@ public final class CustomRecipeDraft {
                 if (fluid != null) {
                     putFluid(i, FluidKey.of(fluid, null), clamp(one.getInteger("amount"), 1, RecipeFluid.MAX_AMOUNT));
                 }
+            }
+        }
+        NBTTagList given = tag.getTagList("outFluids", 10);
+        for (int i = 0; i < given.tagCount(); i++) {
+            NBTTagCompound one = given.getCompoundTagAt(i);
+            net.minecraftforge.fluids.Fluid fluid = FluidNames.byName(one.getString("name"));
+            if (fluid != null) {
+                addFluidOutput(FluidKey.of(fluid, null), one.getInteger("amount"));
             }
         }
         NBTTagList byproducts = tag.getTagList("byproducts", 10);

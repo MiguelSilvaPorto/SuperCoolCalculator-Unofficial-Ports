@@ -1125,6 +1125,33 @@ class SkyQuarryEngineTest {
         }
     }
 
+    @Test
+    void orbitalFortuneScalesLootWithoutChangingTheRolledItems() {
+        long baseTotal = 0L;
+        long fortuneTotal = 0L;
+        for (int seed = 0; seed < 32; seed++) {
+            List<ItemStack> base = QuarryEngine.orbitalLoot(SccTier.SINGULARITY, new Random(seed));
+            List<ItemStack> boosted = QuarryEngine.orbitalLoot(SccTier.SINGULARITY, new Random(seed), 5);
+            assertEquals(base.size(), boosted.size());
+            for (int i = 0; i < base.size(); i++) {
+                assertEquals(
+                    base.get(i)
+                        .getItem(),
+                    boosted.get(i)
+                        .getItem());
+                assertEquals(
+                    base.get(i)
+                        .getItemDamage(),
+                    boosted.get(i)
+                        .getItemDamage());
+                assertTrue(boosted.get(i).stackSize >= base.get(i).stackSize, "Fortune must never lower a drop");
+                baseTotal += base.get(i).stackSize;
+                fortuneTotal += boosted.get(i).stackSize;
+            }
+        }
+        assertTrue(fortuneTotal > baseTotal, "Fortune V must increase orbital haul totals");
+    }
+
     private static long totalLoot(List<ItemStack> stacks) {
         long count = 0;
         for (ItemStack stack : stacks) {

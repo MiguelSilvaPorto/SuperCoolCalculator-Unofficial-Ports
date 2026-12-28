@@ -10,6 +10,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.storage.ItemFilter;
 
 /**
@@ -86,7 +87,8 @@ public class QuarryCardItem extends Item {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(EnumChatFormatting.GRAY + SkyText.tr("scc.tip.quarry_card." + kind.id, defaultCardTip(kind)));
+        TooltipLines
+            .add(tooltip, EnumChatFormatting.GRAY + SkyText.tr("scc.tip.quarry_card." + kind.id, defaultCardTip(kind)));
         if (kind == Kind.FILTER) {
             ItemFilter filter = filterOf(stack);
             int count = 0;
@@ -100,9 +102,10 @@ public class QuarryCardItem extends Item {
                 Item item = ItemFilter.iconOf(entry);
                 String label = tag != null ? "#" + tag
                     : (item != null ? new ItemStack(item, 1, 0).getDisplayName() : entry);
-                tooltip.add(EnumChatFormatting.AQUA + " " + label);
+                TooltipLines.add(tooltip, EnumChatFormatting.AQUA + " " + label);
             }
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 EnumChatFormatting.DARK_GRAY + SkyText.tr(
                     count == 0 ? "scc.tip.quarry_card.filter.empty"
                         : (filter.blacklist() ? "scc.tip.quarry_card.filter.black"
@@ -112,13 +115,15 @@ public class QuarryCardItem extends Item {
                             : "Whitelist: only listed items are mined")));
         }
         if (kind == Kind.ORBITAL) {
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 EnumChatFormatting.DARK_GRAY + SkyText.trf(
                     "scc.tip.quarry_card.orbital_cost",
                     "Every haul costs %s FE",
                     String.format(Locale.ROOT, "%,d", SkyConfig.ORBITAL_FE)));
         } else {
-            tooltip.add(
+            TooltipLines.add(
+                tooltip,
                 EnumChatFormatting.DARK_GRAY
                     + SkyText.trf("scc.tip.quarry_card.cost", "+%s%% energy per block", kind.surcharge));
         }

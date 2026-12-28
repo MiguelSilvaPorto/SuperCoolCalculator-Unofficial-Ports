@@ -22,6 +22,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.tier.BreakingGrade;
 
 /** Block item of the six Breaking Calculator tiers. */
@@ -85,7 +86,7 @@ public class ItemBreakingCalculator extends ItemBlock {
             return;
         }
         addLine(tooltip, BlockBreakingCalculator.tooltipKey());
-        tooltip.add(EnumChatFormatting.DARK_AQUA + breakingLine(grade()));
+        TooltipLines.add(tooltip, EnumChatFormatting.DARK_AQUA + breakingLine(grade()));
     }
 
     static String breakingLine(BreakingGrade grade) {
@@ -129,7 +130,7 @@ public class ItemBreakingCalculator extends ItemBlock {
     static void addLine(List<String> tooltip, String key) {
         String line = StatCollector.translateToLocal(key);
         if (line != null && !line.isEmpty() && !line.equals(key)) {
-            tooltip.add(EnumChatFormatting.GRAY + line);
+            TooltipLines.add(tooltip, EnumChatFormatting.GRAY + line);
         }
     }
 

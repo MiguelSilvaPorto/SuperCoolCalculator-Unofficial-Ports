@@ -717,7 +717,6 @@ class CustomRecipeOwnTest {
         assertFalse(settings.installModule(ProcessingSettings.MODULE_PATTERN));
         assertTrue(settings.installModule(ProcessingSettings.MODULE_ROUTING));
         assertTrue(settings.installModule(ProcessingSettings.MODULE_SUPPLY));
-        settings.setOwnBook(true);
         settings.setAlsoJei(true);
         settings.setFuelItem(false);
         settings.setFuelFluid(true);
@@ -729,7 +728,6 @@ class CustomRecipeOwnTest {
         assertTrue(loaded.patternModule());
         assertTrue(loaded.routingModule());
         assertTrue(loaded.supplyModule());
-        assertTrue(loaded.ownBook());
         assertTrue(loaded.alsoJei());
         assertFalse(loaded.fuelItem());
         assertTrue(loaded.fuelFluid());

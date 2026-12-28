@@ -70,6 +70,15 @@ public final class TerminalClicks {
     /** Applies one click and also reports whether the storage took or gave items. */
     public static Result applyWithSound(ItemStore storage, IInventory playerMain, ItemStack cursor,
         TerminalClick click) {
+        return applyWithSound(storage, playerMain, cursor, click, null);
+    }
+
+    /**
+     * Same, but refuses to store {@code protectedStack} (the open wireless terminal). Extra
+     * terminals whose key differs or that are not the open one remain storable.
+     */
+    public static Result applyWithSound(ItemStore storage, IInventory playerMain, ItemStack cursor, TerminalClick click,
+        ItemStack protectedStack) {
         ItemStack currentCursor = normalize(cursor);
         if (click == null || storage == null || playerMain == null) {
             return new Result(currentCursor, Sound.NONE);
@@ -77,9 +86,9 @@ public final class TerminalClicks {
         Sound[] sound = new Sound[] { Sound.NONE };
         ItemStack result;
         if (click.getArea() == TerminalClick.AREA_STORAGE) {
-            result = applyStorage(storage, playerMain, currentCursor, click, sound);
+            result = applyStorage(storage, playerMain, currentCursor, click, protectedStack, sound);
         } else if (click.getArea() == TerminalClick.AREA_PLAYER) {
-            result = applyPlayer(storage, playerMain, currentCursor, click, sound);
+            result = applyPlayer(storage, playerMain, currentCursor, click, protectedStack, sound);
         } else {
             return new Result(currentCursor, Sound.NONE);
         }
@@ -87,13 +96,28 @@ public final class TerminalClicks {
         return new Result(normalize(result), sound[0]);
     }
 
+    private static boolean isProtected(ItemStack stack, ItemStack protectedStack) {
+        if (stack == null || protectedStack == null) {
+            return false;
+        }
+        if (stack == protectedStack) {
+            return true;
+        }
+        ItemKey a = ItemKey.of(stack);
+        ItemKey b = ItemKey.of(protectedStack);
+        return a != null && a.equals(b);
+    }
+
     private static ItemStack applyStorage(ItemStore storage, IInventory playerMain, ItemStack cursor,
-        TerminalClick click, Sound[] sound) {
+        TerminalClick click, ItemStack protectedStack, Sound[] sound) {
         int button = click.getButton();
         if (button != TerminalClick.BUTTON_LEFT && button != TerminalClick.BUTTON_RIGHT) {
             return cursor;
         }
         if (cursor != null) {
+            if (isProtected(cursor, protectedStack)) {
+                return cursor;
+            }
             if (button == TerminalClick.BUTTON_LEFT) {
                 int before = cursor.stackSize;
                 ItemStack remainder = storage.insert(cursor, false);
@@ -186,7 +210,7 @@ public final class TerminalClicks {
     }
 
     private static ItemStack applyPlayer(ItemStore storage, IInventory playerMain, ItemStack cursor,
-        TerminalClick click, Sound[] sound) {
+        TerminalClick click, ItemStack protectedStack, Sound[] sound) {
         int slot = click.getSlot();
         if (slot < 0 || slot >= playerMain.getSizeInventory()) {
             return cursor;
@@ -197,7 +221,7 @@ public final class TerminalClicks {
         }
         ItemStack stored = normalize(playerMain.getStackInSlot(slot));
         if (click.isShift()) {
-            if (stored == null) {
+            if (stored == null || isProtected(stored, protectedStack)) {
                 return cursor;
             }
             int before = stored.stackSize;

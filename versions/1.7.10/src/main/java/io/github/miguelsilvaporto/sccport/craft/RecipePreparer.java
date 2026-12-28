@@ -510,8 +510,7 @@ public final class RecipePreparer implements RecipeSource {
             if (recipe == null) {
                 continue;
             }
-            RawRecipe raw = RecipeSnapshot.captureRecipeSafe(recipe, names, capturedOres);
-            capturedRecipes.add(raw);
+            capturedRecipes.addAll(RecipeSnapshot.captureRecipesSafe(recipe, names, capturedOres));
         }
         try {
             size = captureList.size();

@@ -164,7 +164,7 @@ public final class AvailabilityIndex {
             this.output = recipe.getOutputKey();
             this.outputCount = recipe.getOutputCount();
             this.machine = recipe.isMachineRecipe();
-            long self = machine ? recipe.selfConsumedPerRun() : 0L;
+            long self = recipe.selfConsumedPerRun();
             this.selfPerRun = self;
             this.netGain = (long) outputCount - self;
             List<Ingredient> ingredients = recipe.getIngredients();
@@ -174,7 +174,7 @@ public final class AvailabilityIndex {
             boolean fluidContainer = false;
             for (int i = 0; i < ingredients.size(); i++) {
                 Ingredient ingredient = ingredients.get(i);
-                boolean outputSlot = ingredientIsOutput(ingredient, output);
+                boolean outputSlot = ingredient.takesOnly(output);
                 ingredientIsOutput[i] = outputSlot;
                 Slot slot = new Slot(this, false, slots.size(), ingredient, outputSlot, stackCache);
                 slots.add(slot);
@@ -230,18 +230,6 @@ public final class AvailabilityIndex {
                 }
             }
             this.fluidInputs = Collections.unmodifiableList(needs);
-        }
-
-        private static boolean ingredientIsOutput(Ingredient ingredient, ItemKey output) {
-            if (output == null) {
-                return false;
-            }
-            for (ItemStack accepted : ingredient.getAccepted()) {
-                if (output.equals(ItemKey.of(accepted))) {
-                    return true;
-                }
-            }
-            return false;
         }
 
         Slot slot(int index) {

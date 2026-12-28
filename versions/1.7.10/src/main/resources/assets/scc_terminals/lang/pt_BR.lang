@@ -29,6 +29,7 @@ scc.msg.wireless.linked=Vinculado à antena em %s %s %s.
 scc.msg.wireless.unlinked=Clique com o botão direito em uma Antena de Rede primeiro.
 scc.msg.wireless.noantenna=A antena vinculada não existe mais.
 scc.msg.wireless.outofrange=Fora de alcance (%s blocos).
+scc.msg.wireless.inuse=Este terminal sem fio está em uso. Mantenha-o no inventário enquanto a janela estiver aberta.
 scc.msg.antenna.full=Não há espaço para outra melhoria.
 scc.msg.antenna.info=%s Melhorias de Alcance - alcance: %s
 scc.msg.antenna.anywhere=em qualquer lugar, qualquer dimensão

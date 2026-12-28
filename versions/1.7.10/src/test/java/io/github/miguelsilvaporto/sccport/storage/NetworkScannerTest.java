@@ -73,8 +73,8 @@ class NetworkScannerTest {
         world.tile(0, 0, 0, target);
         NetworkView view = NetworkScanner.scan(world, 1, 0, 0);
 
-        // Listed from the accessible slots but only slot 0 may be taken out.
-        assertEquals(Long.valueOf(30L), view.count(ItemKey.of(TestItems.stack(itemA, 1))));
+        // Only slot 0 may be taken out, so only it is listed and counted.
+        assertEquals(Long.valueOf(10L), view.count(ItemKey.of(TestItems.stack(itemA, 1))));
         ItemStack extracted = view.extract(ItemKey.of(TestItems.stack(itemA, 1)), 50, false);
         assertNotNull(extracted);
         assertEquals(10, extracted.stackSize);

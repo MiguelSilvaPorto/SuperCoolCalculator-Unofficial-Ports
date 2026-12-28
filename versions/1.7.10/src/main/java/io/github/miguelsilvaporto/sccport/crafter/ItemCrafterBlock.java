@@ -9,6 +9,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+
 public class ItemCrafterBlock extends ItemBlock {
 
     public ItemCrafterBlock(Block block) {
@@ -20,14 +22,16 @@ public class ItemCrafterBlock extends ItemBlock {
         Block block = field_150939_a;
         if (block instanceof BlockGreatCrafter) {
             BlockGreatCrafter great = (BlockGreatCrafter) block;
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.GOLD + StatCollector.translateToLocalFormatted(
                     "scc.tip.crafter.great",
                     Integer.valueOf(great.units()),
                     Integer.valueOf(
                         great.tier()
                             .parallelJobs() * great.units())));
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                     "scc.tip.crafter.speed",
                     Integer.valueOf(
@@ -35,12 +39,14 @@ public class ItemCrafterBlock extends ItemBlock {
                             .ticksPerOperation())));
         } else if (block instanceof BlockCalculationCrafter) {
             BlockCalculationCrafter calc = (BlockCalculationCrafter) block;
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                     "scc.tip.crafter.tier",
                     calc.tier()
                         .id()));
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                     "scc.tip.crafter.capacity",
                     Integer.valueOf(
@@ -48,7 +54,8 @@ public class ItemCrafterBlock extends ItemBlock {
                             1,
                             calc.tier()
                                 .parallelJobs()))));
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                     "scc.tip.crafter.speed",
                     Integer.valueOf(
@@ -57,9 +64,10 @@ public class ItemCrafterBlock extends ItemBlock {
                             calc.tier()
                                 .ticksPerOperation()))));
         } else if (block instanceof BlockCrafterLattice) {
-            lines.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.tip.crafter.lattice"));
+            TooltipLines
+                .add(lines, EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.tip.crafter.lattice"));
         } else if (block instanceof BlockCrafterSpire) {
-            lines.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.tip.crafter.spire"));
+            TooltipLines.add(lines, EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc.tip.crafter.spire"));
         }
     }
 }

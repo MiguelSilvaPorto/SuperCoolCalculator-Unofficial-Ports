@@ -13,6 +13,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+
 /** Item form of the six wall panel blocks; keeps the panel tooltip and facing on placement. */
 public class ItemWallProcessingCalculator extends ItemProcessingCalculator {
 
@@ -22,6 +24,6 @@ public class ItemWallProcessingCalculator extends ItemProcessingCalculator {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(StatCollector.translateToLocal(BlockWallProcessingCalculator.tooltipKey()));
+        TooltipLines.add(tooltip, StatCollector.translateToLocal(BlockWallProcessingCalculator.tooltipKey()));
     }
 }

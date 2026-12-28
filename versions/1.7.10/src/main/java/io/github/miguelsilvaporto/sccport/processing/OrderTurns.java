@@ -24,11 +24,14 @@ final class OrderTurns {
 
     private final Map<Long, Long> nextLook = new HashMap<Long, Long>();
     private long lastId = Long.MIN_VALUE;
+    private long lastNow = Long.MIN_VALUE;
     private long left;
 
     /** The orders to look at now, in turns; the caller reports each with {@link #done}. */
     Iterable<ProcessingOrderJob> due(List<ProcessingOrderJob> jobs, long now) {
         left = WorkLoad.slice(WorkLoad.Kind.ORDERS);
+        boolean frozen = now <= lastNow;
+        lastNow = now;
         Set<Long> ids = new HashSet<Long>();
         List<ProcessingOrderJob> after = new ArrayList<ProcessingOrderJob>();
         List<ProcessingOrderJob> before = new ArrayList<ProcessingOrderJob>();
@@ -36,7 +39,7 @@ final class OrderTurns {
             Long id = Long.valueOf(job.id());
             ids.add(id);
             Long next = nextLook.get(id);
-            if (next != null && now < next.longValue() && next.longValue() - now <= longestPause()) {
+            if (!frozen && next != null && now < next.longValue() && next.longValue() - now <= longestPause()) {
                 continue;
             }
             (job.id() > lastId ? after : before).add(job);

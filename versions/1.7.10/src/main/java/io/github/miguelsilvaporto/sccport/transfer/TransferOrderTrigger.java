@@ -89,7 +89,13 @@ public final class TransferOrderTrigger {
             if (limit <= 0) {
                 continue;
             }
-            int fits = TransferEngine.roomInContainer(container, touchedFace, icon, limit);
+            int fits = TransferEngine.roomInContainer(
+                container,
+                touchedFace,
+                icon,
+                limit,
+                !settings.sides()
+                    .manual(SideModes.ITEMS));
             if (fits > 0) {
                 candidates.add(new Candidate(slot, key, fits));
             }

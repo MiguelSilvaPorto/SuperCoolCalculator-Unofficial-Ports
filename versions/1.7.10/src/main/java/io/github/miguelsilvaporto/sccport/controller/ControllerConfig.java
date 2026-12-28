@@ -16,8 +16,6 @@ public final class ControllerConfig {
     public static final int DEFAULT_CONTROLLER_CAPACITY = 4000000;
     public static final int DEFAULT_CONTROLLER_TRANSFER = 100000;
     public static final int DEFAULT_POWER_FACTOR = 100;
-    public static final int DEFAULT_ORDER_TIMEOUT = 0;
-    public static final int DEFAULT_ORDER_TIMEOUT_MAX = 0;
 
     public static final int MIN_CONTROLLER_CAPACITY = 1000;
     public static final int MAX_CONTROLLER_CAPACITY = 100000000;
@@ -25,8 +23,6 @@ public final class ControllerConfig {
     public static final int MAX_CONTROLLER_TRANSFER = 10000000;
     public static final int MIN_POWER_FACTOR = 0;
     public static final int MAX_POWER_FACTOR = 10000;
-    public static final int MIN_ORDER_TIMEOUT = -1;
-    public static final int MAX_ORDER_TIMEOUT = 604800;
 
     public static final boolean DEFAULT_OVERDRIVE = true;
     public static final int DEFAULT_OVERDRIVE_MAX = 128;
@@ -54,8 +50,6 @@ public final class ControllerConfig {
     private int controllerCapacity = DEFAULT_CONTROLLER_CAPACITY;
     private int controllerTransfer = DEFAULT_CONTROLLER_TRANSFER;
     private int powerFactor = DEFAULT_POWER_FACTOR;
-    private int orderTimeout = DEFAULT_ORDER_TIMEOUT;
-    private int orderTimeoutMax = DEFAULT_ORDER_TIMEOUT_MAX;
     private int[] breakBlocks = DEFAULT_BREAK_BLOCKS.clone();
     private int[] breakTicks = DEFAULT_BREAK_TICKS.clone();
     private boolean overdrive = DEFAULT_OVERDRIVE;
@@ -78,8 +72,6 @@ public final class ControllerConfig {
         copy.controllerCapacity = controllerCapacity;
         copy.controllerTransfer = controllerTransfer;
         copy.powerFactor = powerFactor;
-        copy.orderTimeout = orderTimeout;
-        copy.orderTimeoutMax = orderTimeoutMax;
         copy.breakBlocks = breakBlocks.clone();
         copy.breakTicks = breakTicks.clone();
         copy.overdrive = overdrive;
@@ -127,22 +119,6 @@ public final class ControllerConfig {
 
     public void setPowerFactor(int value) {
         powerFactor = Math.max(MIN_POWER_FACTOR, Math.min(MAX_POWER_FACTOR, value));
-    }
-
-    public int orderTimeout() {
-        return orderTimeout;
-    }
-
-    public void setOrderTimeout(int value) {
-        orderTimeout = Math.max(MIN_ORDER_TIMEOUT, Math.min(MAX_ORDER_TIMEOUT, value));
-    }
-
-    public int orderTimeoutMax() {
-        return orderTimeoutMax;
-    }
-
-    public void setOrderTimeoutMax(int value) {
-        orderTimeoutMax = Math.max(0, Math.min(MAX_ORDER_TIMEOUT, value));
     }
 
     public int breakBlocks(int tier) {
@@ -293,20 +269,6 @@ public final class ControllerConfig {
             powerFactor = number;
             return true;
         }
-        if ("orderTimeout".equalsIgnoreCase(key)) {
-            if (number < MIN_ORDER_TIMEOUT || number > MAX_ORDER_TIMEOUT) {
-                return false;
-            }
-            orderTimeout = number;
-            return true;
-        }
-        if ("orderTimeoutMax".equalsIgnoreCase(key)) {
-            if (number < 0 || number > MAX_ORDER_TIMEOUT) {
-                return false;
-            }
-            orderTimeoutMax = number;
-            return true;
-        }
         if ("overdriveMax".equalsIgnoreCase(key)) {
             if (number < MIN_OVERDRIVE_MAX || number > MAX_OVERDRIVE_MAX) {
                 return false;
@@ -378,12 +340,6 @@ public final class ControllerConfig {
         if ("powerFactor".equalsIgnoreCase(name)) {
             return "powerFactor = " + powerFactor;
         }
-        if ("orderTimeout".equalsIgnoreCase(name)) {
-            return "orderTimeout = " + orderTimeout;
-        }
-        if ("orderTimeoutMax".equalsIgnoreCase(name)) {
-            return "orderTimeoutMax = " + orderTimeoutMax;
-        }
         if ("overdrive".equalsIgnoreCase(name)) {
             return "overdrive = " + (overdrive ? "on" : "off");
         }
@@ -427,8 +383,6 @@ public final class ControllerConfig {
         properties.setProperty("controllerCapacity", Integer.toString(controllerCapacity));
         properties.setProperty("controllerTransfer", Integer.toString(controllerTransfer));
         properties.setProperty("powerFactor", Integer.toString(powerFactor));
-        properties.setProperty("orderTimeout", Integer.toString(orderTimeout));
-        properties.setProperty("orderTimeoutMax", Integer.toString(orderTimeoutMax));
         properties.setProperty("overdrive", Boolean.toString(overdrive));
         properties.setProperty("overdriveMax", Integer.toString(overdriveMax));
         properties.setProperty("overdriveRampSeconds", Integer.toString(overdriveRampSeconds));
@@ -454,8 +408,8 @@ public final class ControllerConfig {
             properties.setProperty("controllerTransfer", Integer.toString(DEFAULT_CONTROLLER_TRANSFER));
         }
         String[] names = { "power", "requireController", "controllerCapacity", "controllerTransfer", "powerFactor",
-            "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax", "overdriveRampSeconds", "overdriveCost1",
-            "overdriveCost2", "overdriveCost3", "overdriveCost4" };
+            "overdrive", "overdriveMax", "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3",
+            "overdriveCost4" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {

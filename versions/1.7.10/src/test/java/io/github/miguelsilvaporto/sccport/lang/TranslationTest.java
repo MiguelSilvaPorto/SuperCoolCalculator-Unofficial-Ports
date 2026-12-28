@@ -135,7 +135,6 @@ class TranslationTest {
         CANONICAL_NAMES.put("item.chronon.name", "Chronon");
         CANONICAL_NAMES.put("scc.gui.chart.title", "Carta Celeste");
         CANONICAL_NAMES.put("scc.gui.harvester.title", "Colheitadeira Celeste");
-        CANONICAL_NAMES.put("scc_processing.gui.custom.book.own", "Próprio - só esta calculadora");
     }
 
     private static final String[] FORBIDDEN_LEFTOVERS = { "Processing Calculator", "Stellar Gear",

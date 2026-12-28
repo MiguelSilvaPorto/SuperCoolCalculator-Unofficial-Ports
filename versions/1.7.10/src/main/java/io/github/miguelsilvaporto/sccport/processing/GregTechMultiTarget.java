@@ -144,6 +144,11 @@ public class GregTechMultiTarget implements MachineTarget {
     }
 
     @Override
+    public Object machineObject() {
+        return tile;
+    }
+
+    @Override
     public Object owner() {
         return MachineClaims.owner(tile);
     }
