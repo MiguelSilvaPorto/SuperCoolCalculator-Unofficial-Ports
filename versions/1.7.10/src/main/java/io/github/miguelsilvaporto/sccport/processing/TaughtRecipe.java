@@ -43,6 +43,11 @@ public final class TaughtRecipe {
     private final ItemKey specialItem;
     private final int gtEut;
     private final int gtDuration;
+    private final Map<ItemKey, Long> consumed;
+    private final List<ItemKey> toolKeys;
+    private final long selfPerRun;
+    private final long netGain;
+    private final long seedPerRun;
 
     public TaughtRecipe(String id, String machineType, ItemKey output, int outputCount,
         List<RecipeIngredient> ingredients) {
@@ -200,6 +205,26 @@ public final class TaughtRecipe {
         this.specialItem = specialItem;
         this.gtEut = gtEut;
         this.gtDuration = gtDuration;
+        Map<ItemKey, Long> consumedMap = new LinkedHashMap<ItemKey, Long>();
+        Set<ItemKey> tools = new LinkedHashSet<ItemKey>();
+        for (RecipeIngredient ingredient : copy) {
+            if (ingredient.isTool()) {
+                if (this.circuit != null && this.circuit.equals(ingredient.item())) {
+                    continue;
+                }
+                tools.add(ingredient.item());
+                continue;
+            }
+            Long current = consumedMap.get(ingredient.item());
+            long count = current == null ? 0L : current.longValue();
+            consumedMap.put(ingredient.item(), Long.valueOf(count + ingredient.count()));
+        }
+        this.consumed = Collections.unmodifiableMap(consumedMap);
+        this.toolKeys = Collections.unmodifiableList(new ArrayList<ItemKey>(tools));
+        Long self = consumedMap.get(output);
+        this.selfPerRun = self == null ? 0L : self.longValue();
+        this.netGain = (long) outputCount - selfPerRun;
+        this.seedPerRun = selfPerRun > 0L ? selfPerRun : 0L;
     }
 
     public static TaughtRecipe of(String id, String machineType, ItemStack output, List<RecipeIngredient> ingredients) {
@@ -290,43 +315,25 @@ public final class TaughtRecipe {
 
     /** Consumed ingredients merged by item key, preserving the recipe order. */
     public Map<ItemKey, Long> consumedPerRun() {
-        Map<ItemKey, Long> result = new LinkedHashMap<ItemKey, Long>();
-        for (RecipeIngredient ingredient : ingredients) {
-            if (ingredient.isTool()) {
-                continue;
-            }
-            Long current = result.get(ingredient.item());
-            long count = current == null ? 0L : current.longValue();
-            result.put(ingredient.item(), Long.valueOf(count + ingredient.count()));
-        }
-        return result;
+        return consumed;
     }
 
     /** Distinct tool keys in recipe order. One of each is enough (rule 1). */
     public List<ItemKey> toolKeys() {
-        Set<ItemKey> seen = new LinkedHashSet<ItemKey>();
-        for (RecipeIngredient ingredient : ingredients) {
-            if (ingredient.isTool()) {
-                if (circuit != null && circuit.equals(ingredient.item())) {
-                    continue;
-                }
-                seen.add(ingredient.item());
-            }
-        }
-        return new ArrayList<ItemKey>(seen);
+        return toolKeys;
     }
 
     public long consumedPerRun(ItemKey key) {
         if (key == null) {
             return 0L;
         }
-        Long value = consumedPerRun().get(key);
+        Long value = consumed.get(key);
         return value == null ? 0L : value.longValue();
     }
 
     /** True when the output item is also one of the consumed ingredients. */
     public boolean selfConsuming() {
-        return output != null && consumedPerRun(output) > 0L;
+        return selfPerRun > 0L;
     }
 
     /**
@@ -335,11 +342,7 @@ public final class TaughtRecipe {
      * gain 0 or less is never usable.
      */
     public long netGainPerRun() {
-        if (output == null) {
-            return 0L;
-        }
-        long self = consumedPerRun(output);
-        return (long) outputCount - self;
+        return netGain;
     }
 
     public boolean usable() {
@@ -399,7 +402,7 @@ public final class TaughtRecipe {
 
     /** One run's seed count for a self-consuming recipe (0 for a normal recipe). */
     public long seedPerRun() {
-        return selfConsuming() ? consumedPerRun(output) : 0L;
+        return seedPerRun;
     }
 
     @Override

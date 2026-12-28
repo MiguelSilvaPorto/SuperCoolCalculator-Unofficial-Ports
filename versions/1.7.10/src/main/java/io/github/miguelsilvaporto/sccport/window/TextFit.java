@@ -82,6 +82,16 @@ public final class TextFit {
         return new Fit(full, clipped, scale, clipped.length() < full.length());
     }
 
+    /** The first text that fits unshrunk, otherwise the last one. */
+    public static String firstFitting(String[] texts, int maxWidth, Width metrics) {
+        for (String text : texts) {
+            if (metrics.of(text) <= maxWidth) {
+                return text;
+            }
+        }
+        return texts[texts.length - 1];
+    }
+
     /** Cuts a single line to the width with a trailing dot, without changing the font size. */
     public static Fit clip(String text, int maxWidth, Width metrics) {
         String full = text == null ? "" : text;

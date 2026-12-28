@@ -151,6 +151,40 @@ class BreakingTileTest {
         assertEquals(1, rig.tile.brokenSinceLoad());
     }
 
+    /** Seen in the real pack: the first ore in the output was broken again and again, the 199 others never. */
+    @Test
+    void silkTouchMovesEveryBlockOnceAndNeverGoesRound() {
+        Rig rig = new Rig(SccTier.BASIC);
+        ItemStack glass = BreakingTestSupport.stack(BreakingTestSupport.GLASS_ITEM, 5);
+        rig.source(glass.copy());
+        rig.filter(0, glass);
+        rig.tile.setInventorySlotContents(0, BreakingTestSupport.silkPickaxe());
+        for (int i = 0; i < 12; i++) {
+            rig.tick();
+        }
+        assertEquals(0, rig.count(rig.source, glass.getItem()));
+        assertEquals(5, rig.count(rig.output, glass.getItem()));
+        assertEquals(
+            5,
+            rig.tile.getStackInSlot(0)
+                .getItemDamage());
+
+        Rig loop = new Rig(SccTier.BASIC);
+        loop.connectOutput();
+        loop.source(glass.copy());
+        loop.filter(0, glass);
+        loop.tile.setInventorySlotContents(0, BreakingTestSupport.silkPickaxe());
+        for (int i = 0; i < 12; i++) {
+            loop.tick();
+        }
+        assertEquals("nodrops", loop.tile.status());
+        assertEquals(5, loop.count(loop.source, glass.getItem()) + loop.count(loop.output, glass.getItem()));
+        assertEquals(
+            0,
+            loop.tile.getStackInSlot(0)
+                .getItemDamage());
+    }
+
     @Test
     void cumulativeMultiDropFitLeavesSourceAndToolUntouched() {
         Rig fortuneRig = new Rig(SccTier.RED_DWARF);

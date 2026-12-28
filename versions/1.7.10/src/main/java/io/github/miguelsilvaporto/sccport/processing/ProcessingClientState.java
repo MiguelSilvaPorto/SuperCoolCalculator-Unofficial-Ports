@@ -31,6 +31,9 @@ public final class ProcessingClientState {
         private final long delivered;
         private final long runsPlanned;
         private final long runsDone;
+        private final long etaTicks;
+        private final int stepMachines;
+        private final String machineLines;
         private final String recipeId;
         private final int revision;
 
@@ -62,6 +65,9 @@ public final class ProcessingClientState {
             this.delivered = copy.getLong("delivered");
             this.runsPlanned = copy.getLong("runsPlanned");
             this.runsDone = copy.getLong("runsDone");
+            this.etaTicks = copy.hasKey("etaTicks") ? copy.getLong("etaTicks") : -1L;
+            this.stepMachines = copy.getInteger("stepMachines");
+            this.machineLines = copy.getString("machineLines");
             this.recipeId = copy.getString("recipeId");
             this.revision = copy.getInteger("revision");
         }
@@ -120,6 +126,18 @@ public final class ProcessingClientState {
 
         public long runsDone() {
             return runsDone;
+        }
+
+        public long etaTicks() {
+            return etaTicks;
+        }
+
+        public int stepMachines() {
+            return stepMachines;
+        }
+
+        public String machineLines() {
+            return machineLines == null ? "" : machineLines;
         }
 
         public String recipeId() {

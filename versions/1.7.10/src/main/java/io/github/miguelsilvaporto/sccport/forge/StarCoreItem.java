@@ -41,7 +41,7 @@ public class StarCoreItem extends ForgeItem {
         tooltip.add(
             EnumChatFormatting.GRAY + ForgeText.trf(
                 "scc.gear.core.tip",
-                "Star Anvil: %s \u2192 %s",
+                "Star Anvil: %s -> %s",
                 StellarGear.tierName(index - 1),
                 StellarGear.tierName(index)));
         for (GearEffect effect : GearEffect.values()) {

@@ -4,11 +4,14 @@ import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.terminal.CraftingGridState;
 import io.netty.buffer.ByteBuf;
 
 /** Client request for a NEI recipe transfer into the nine crafting grid slots. */
 public final class CraftingTransferMessage implements IMessage {
+
+    public static final int MAX_BYTES = NetworkMessageGuard.MAX_BYTES;
 
     private int x;
     private int y;
@@ -31,6 +34,10 @@ public final class CraftingTransferMessage implements IMessage {
     @Override
     public void fromBytes(ByteBuf buf) {
         try {
+            if (buf == null || buf.readableBytes() > MAX_BYTES) {
+                valid = false;
+                return;
+            }
             x = buf.readInt();
             y = buf.readInt();
             z = buf.readInt();

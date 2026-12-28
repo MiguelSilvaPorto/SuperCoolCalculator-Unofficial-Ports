@@ -349,6 +349,60 @@ public final class ExoArmorModel extends ModelBiped {
         return pulseMin + (1.0F - pulseMin) * (0.5F + 0.5F * MathHelper.sin(this.age * pulseSpeed));
     }
 
+    /**
+     * Original GearHologram.resetPose: reset the seven biped roots to their default pivots and
+     * zero rotations, show them, reset every Exo part to its stored pose and apply the age
+     * animation. Visibility of the Exo parts stays as loaded for this piece (only this slot is
+     * shown), which matches the 1.21 model where resetPose only touches the humanoid roots.
+     */
+    public void resetHologramPose(float ageInTicks) {
+        resetRoot(bipedHead, 0.0F, 0.0F, 0.0F);
+        resetRoot(bipedHeadwear, 0.0F, 0.0F, 0.0F);
+        resetRoot(bipedBody, 0.0F, 0.0F, 0.0F);
+        resetRoot(bipedRightArm, -5.0F, 2.0F, 0.0F);
+        resetRoot(bipedLeftArm, 5.0F, 2.0F, 0.0F);
+        resetRoot(bipedRightLeg, -1.9F, 12.0F, 0.0F);
+        resetRoot(bipedLeftLeg, 1.9F, 12.0F, 0.0F);
+        this.isChild = false;
+        this.isSneak = false;
+        this.isRiding = false;
+        for (int i = 0; i < parts.size(); i++) {
+            ExoPart part = parts.get(i);
+            part.rotationPointX = part.basePivotX;
+            part.rotationPointY = part.basePivotY;
+            part.rotationPointZ = part.basePivotZ;
+            part.rotateAngleX = part.baseRotX;
+            part.rotateAngleY = part.baseRotY;
+            part.rotateAngleZ = part.baseRotZ;
+            part.offsetX = 0.0F;
+            part.offsetY = 0.0F;
+            part.offsetZ = 0.0F;
+        }
+        this.age = ageInTicks;
+        animate();
+    }
+
+    private static void resetRoot(ModelRenderer root, float x, float y, float z) {
+        root.rotationPointX = x;
+        root.rotationPointY = y;
+        root.rotationPointZ = z;
+        root.rotateAngleX = 0.0F;
+        root.rotateAngleY = 0.0F;
+        root.rotateAngleZ = 0.0F;
+        root.showModel = true;
+        root.isHidden = false;
+    }
+
+    /** Draws every part of this piece (solid and glow) with the caller's texture and colour. */
+    public void renderHologram(float scale) {
+        this.renderPhase = PHASE_ALL;
+        try {
+            renderRoots(scale);
+        } finally {
+            this.renderPhase = PHASE_SOLID;
+        }
+    }
+
     @Override
     public void render(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
         float headPitch, float scale) {

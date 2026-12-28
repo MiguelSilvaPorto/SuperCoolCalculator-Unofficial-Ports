@@ -316,6 +316,55 @@ class BreakingToolWearTest {
         assertTrue(eStats.getLong("Damage") >= 0L);
     }
 
+    /** Every tool of Tinkers' Construct has the energy interface, wears by its own data and never vanishes. */
+    @Test
+    void aTinkersToolNeedsNoPowerAndIsNeverTakenAway() {
+        ItemStack tool = new ItemStack(new TestCoFhTool(1000), 1, 0);
+        NBTTagCompound data = new NBTTagCompound();
+        data.setInteger("TotalDurability", 5);
+        tool.setTagCompound(new NBTTagCompound());
+        tool.getTagCompound()
+            .setTag("InfiTool", data);
+        BreakingTestWorld world = BreakingTestWorld.create();
+        assertTrue(BreakingToolWear.charge(tool, world, emptyNetwork(), 1, BreakingGrade.BASIC));
+        assertFalse(BreakingToolWear.isEnergyTool(tool));
+        assertEquals(5L, BreakingToolWear.remainingDurability(tool));
+        data.setInteger("Damage", 4);
+        assertTrue(BreakingToolWear.spent(tool, true, BreakingGrade.BASIC), "the last use is kept when asked");
+        assertFalse(BreakingToolWear.spent(tool, false, BreakingGrade.BASIC));
+        for (int i = 0; i < 20; i++) {
+            BreakingTinkersTools.wear(tool, null, null, null);
+        }
+        assertTrue(data.getBoolean("Broken"));
+        assertEquals(1, tool.stackSize);
+        assertTrue(BreakingToolWear.spent(tool, false, BreakingGrade.BASIC), "a broken tool stops the work");
+        assertTrue(BreakingToolWear.wear(tool, null, 0, null, new Random(1L), BreakingGrade.BASIC));
+
+        data.setBoolean("Broken", false);
+        tool.getTagCompound()
+            .setInteger("Energy", 50);
+        assertTrue(BreakingToolWear.isEnergyTool(tool));
+        assertEquals(-1L, BreakingToolWear.remainingDurability(tool));
+    }
+
+    /** Seen in the real pack: a plain steel tool of GregTech waited for power for ever. */
+    @Test
+    void aPlainGregTechToolNeedsNoPower() {
+        ItemStack steel = new ItemStack(new TestIc2Tool(), 1, 0);
+        steel.setTagCompound(new NBTTagCompound());
+        NBTTagCompound stats = new NBTTagCompound();
+        stats.setLong("MaxDamage", 51200L);
+        steel.getTagCompound()
+            .setTag("GT.ToolStats", stats);
+        BreakingTestWorld world = BreakingTestWorld.create();
+        assertTrue(BreakingToolWear.charge(steel, world, emptyNetwork(), 1, BreakingGrade.BASIC));
+        assertFalse(BreakingToolWear.isEnergyTool(steel));
+        stats.setBoolean("Electric", true);
+        setCharge(steel, 0.0D);
+        assertTrue(BreakingToolWear.isEnergyTool(steel));
+        assertFalse(BreakingToolWear.charge(steel, world, emptyNetwork(), 1, BreakingGrade.BASIC));
+    }
+
     private static void setCharge(ItemStack stack, double value) {
         NBTTagCompound tag = stack.getTagCompound();
         if (tag == null) {

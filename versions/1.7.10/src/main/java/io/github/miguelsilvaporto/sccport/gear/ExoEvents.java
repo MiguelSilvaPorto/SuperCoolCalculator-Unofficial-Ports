@@ -10,7 +10,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
@@ -639,11 +638,7 @@ public class ExoEvents {
                     || living.getDistanceSqToEntity(player) > StellarGear.HORIZON_RANGE * StellarGear.HORIZON_RANGE) {
                     continue;
                 }
-                if (living instanceof EntityLiving) {
-                    living.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 30, 0, true));
-                } else {
-                    living.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 30, 0));
-                }
+                QuietEffects.add(living, Potion.moveSlowdown.id, 30, 0);
                 slowed = true;
             }
             if (slowed && ticks % 40 == 0 && player.worldObj instanceof WorldServer) {
@@ -670,7 +665,7 @@ public class ExoEvents {
             && StellarGear.use(helmet, FE_NIGHT_VISION, player)) {
             PotionEffect active = player.getActivePotionEffect(Potion.nightVision);
             if (active == null || active.getDuration() <= NV_DURATION) {
-                player.addPotionEffect(new PotionEffect(Potion.nightVision.id, NV_DURATION, 0, true));
+                QuietEffects.add(player, Potion.nightVision.id, NV_DURATION, 0);
             }
         }
     }

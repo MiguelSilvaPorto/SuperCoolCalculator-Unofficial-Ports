@@ -534,7 +534,7 @@ class CircuitPlannerAvailabilityTest {
             Collections.<ItemKey>emptySet(),
             free,
             RecipeChoices.NONE,
-            null);
+            (java.util.function.BooleanSupplier) null);
         assertTrue(planned.isPossible(), "missing=" + planned.getMissingItems());
         assertTrue(
             planned.getMissingItems()
@@ -557,7 +557,7 @@ class CircuitPlannerAvailabilityTest {
             Collections.<ItemKey>emptySet(),
             free,
             RecipeChoices.NONE,
-            null);
+            (java.util.function.BooleanSupplier) null);
         assertEquals(4, max.getMaxAmount());
     }
 }

@@ -14,7 +14,7 @@ import io.netty.buffer.ByteBuf;
 /** Client to server controller window action: preview/start/stop/cancel. */
 public final class ControllerActionMessage implements IMessage {
 
-    public static final int MAX_ACTION_CHARS = 512;
+    public static final int MAX_ACTION_CHARS = 4096;
 
     private int x;
     private int y;

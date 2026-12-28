@@ -1,0 +1,59 @@
+/*
+ * Part of Super Cool Calculator (Unofficial Port).
+ * Server handler of BrushPaintMessage.
+ */
+package io.github.miguelsilvaporto.sccport.tools;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+
+import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
+import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.gear.GearDesign;
+
+/** Paints a carried Stellar Gear stack with the held brush design. */
+public final class BrushPaintHandler implements IMessageHandler<BrushPaintMessage, IMessage> {
+
+    @Override
+    public IMessage onMessage(BrushPaintMessage message, MessageContext ctx) {
+        if (message == null || !message.isValid() || ctx == null || ctx.side != Side.SERVER) {
+            return null;
+        }
+        try {
+            BrushPaintHandler.handle(ctx.getServerHandler().playerEntity, message.slot());
+        } catch (RuntimeException ignored) {
+            // Invalid paint messages never disconnect the player; the gear stays unchanged.
+        }
+        return null;
+    }
+
+    public static boolean handle(EntityPlayer player, int slot) {
+        if (player == null || player.inventory == null || !BrushPaintMessage.validSlot(slot)) {
+            return false;
+        }
+        ItemStack brush = BrushDesignHandler.findBrush(player);
+        if (brush == null) {
+            return false;
+        }
+        ItemStack target = stackAt(player, slot);
+        if (!GearDesign.paintable(target)) {
+            return false;
+        }
+        DesignBrushItem.paint(player, brush, target);
+        return true;
+    }
+
+    /** Slot 0..3 armor inventory, 4..39 main inventory. */
+    public static ItemStack stackAt(EntityPlayer player, int slot) {
+        if (player == null || player.inventory == null || !BrushPaintMessage.validSlot(slot)) {
+            return null;
+        }
+        if (slot < BrushPaintMessage.ARMOR_SLOTS) {
+            return player.inventory.armorInventory[slot];
+        }
+        int main = slot - BrushPaintMessage.ARMOR_SLOTS;
+        return main >= 0 && main < player.inventory.mainInventory.length ? player.inventory.mainInventory[main] : null;
+    }
+}

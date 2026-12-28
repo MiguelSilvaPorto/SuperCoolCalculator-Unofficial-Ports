@@ -72,9 +72,18 @@ class ServerSideTest {
     }
 
     private static boolean isClient(String name) {
-        return name.startsWith("net/minecraft/client/") || name.startsWith(OURS)
-            && (name.contains("/client/") || name.contains("/Gui") && !name.contains("GuiHandler")
-                || name.contains("/ClientProxy"));
+        if (name.startsWith("net/minecraft/client/")) {
+            return true;
+        }
+        if (!name.startsWith(OURS)) {
+            return false;
+        }
+        if (name.contains("/client/") || name.contains("/ClientProxy")) {
+            return true;
+        }
+        String simple = name.substring(name.lastIndexOf('/') + 1);
+        // A GUI screen class starts with Gui; Guide* classes are common manual content, not GUI screens.
+        return simple.startsWith("Gui") && !simple.startsWith("Guide") && !simple.contains("GuiHandler");
     }
 
     private static boolean onlyClient(List<?> annotations) {

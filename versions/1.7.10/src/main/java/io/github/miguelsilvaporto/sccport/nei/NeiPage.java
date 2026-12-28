@@ -39,7 +39,8 @@ public final class NeiPage {
         TIER,
         WINGS,
         OMNI,
-        MODULE
+        MODULE,
+        POCKET
     }
 
     /** One input slot of a page. Matching ignores damage and NBT unless an ore entry demands it. */

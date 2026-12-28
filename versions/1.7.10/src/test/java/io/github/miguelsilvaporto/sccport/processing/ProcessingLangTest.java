@@ -31,6 +31,11 @@ class ProcessingLangTest {
         "scc_processing.gui.nomachine",
         "scc_processing.gui.page",
         "scc_processing.gui.progress",
+        "scc_processing.gui.progress_eta",
+        "scc_processing.gui.eta",
+        "scc_processing.gui.step_machines",
+        "scc_processing.gui.step_machine",
+        "scc_processing.gui.step_more",
         "scc_processing.gui.start",
         "scc_processing.gui.cancel",
         "scc_processing.gui.forget",
@@ -207,6 +212,58 @@ class ProcessingLangTest {
             portuguese.get("scc_processing.gui.batch.tip")
                 .toLowerCase()
                 .contains("de uma vez"));
+    }
+
+    @Test
+    void jobWindowShowsEtaMachineCountNameAndPlaceInBothLanguages() throws Exception {
+        Map<String, String> english = load("/assets/scc_processing/lang/en_US.lang");
+        Map<String, String> portuguese = load("/assets/scc_processing/lang/pt_BR.lang");
+        assertTrue(
+            english.get("scc_processing.gui.eta")
+                .contains("%s"));
+        assertTrue(
+            portuguese.get("scc_processing.gui.eta")
+                .contains("%s"));
+        assertTrue(
+            english.get("scc_processing.gui.step_machines")
+                .contains("machines"));
+        assertTrue(
+            portuguese.get("scc_processing.gui.step_machines")
+                .contains("máquinas"));
+        assertEquals(
+            countPlaceholders(english.get("scc_processing.gui.step_machine")),
+            countPlaceholders(portuguese.get("scc_processing.gui.step_machine")));
+        Map<String, String> partsEnglish = load("/assets/scc_parts/lang/en_US.lang");
+        Map<String, String> partsPortuguese = load("/assets/scc_parts/lang/pt_BR.lang");
+        for (String key : Arrays.asList(
+            "scc.gui.tool.jobs.count",
+            "scc.gui.tool.job.order",
+            "scc.gui.tool.job.eta",
+            "scc.gui.tool.job.eta.unknown",
+            "scc.gui.tool.job.step",
+            "scc.gui.tool.job.step.default",
+            "scc.gui.tool.job.machine",
+            "scc.gui.tool.job.more",
+            "scc.gui.tool.job.orders_more")) {
+            assertNotNull(partsEnglish.get(key), "missing en " + key);
+            assertNotNull(partsPortuguese.get(key), "missing pt " + key);
+            assertEquals(
+                countPlaceholders(partsEnglish.get(key)),
+                countPlaceholders(partsPortuguese.get(key)),
+                "placeholder count differs for " + key);
+        }
+        assertTrue(
+            partsEnglish.get("scc.gui.tool.job.step")
+                .contains("%s machines"));
+        assertTrue(
+            partsPortuguese.get("scc.gui.tool.job.step")
+                .contains("%s máquinas"));
+        assertTrue(
+            partsEnglish.get("scc.gui.tool.job.machine")
+                .contains(" at "));
+        assertTrue(
+            partsPortuguese.get("scc.gui.tool.job.machine")
+                .contains(" em "));
     }
 
     private static int countPlaceholders(String text) {

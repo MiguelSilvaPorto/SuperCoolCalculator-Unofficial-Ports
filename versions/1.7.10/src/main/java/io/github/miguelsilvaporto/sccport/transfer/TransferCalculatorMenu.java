@@ -7,13 +7,13 @@ package io.github.miguelsilvaporto.sccport.transfer;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.ICrafting;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
+import io.github.miguelsilvaporto.sccport.container.SccContainer;
 
 /**
  * Container of the Transfer Calculator. It owns only the player's own 36 slots (3x9 and hotbar);
@@ -21,7 +21,7 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
  * be taken out of or created by a filter slot. Shift-clicking a player stack adds it as a filter
  * without moving the stack, exactly like the original quickMoveStack.
  */
-public final class TransferCalculatorMenu extends Container {
+public final class TransferCalculatorMenu extends SccContainer {
 
     public static final int INV_Y = 148;
     public static final int HOTBAR_Y = 206;

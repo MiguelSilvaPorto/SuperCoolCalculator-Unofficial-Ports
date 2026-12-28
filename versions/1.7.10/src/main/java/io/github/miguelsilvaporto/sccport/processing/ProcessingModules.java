@@ -7,11 +7,11 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import net.minecraft.creativetab.CreativeTabs;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.common.registry.GameRegistry;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /** Module items and the rules to install/remove them from a player's inventory. */
@@ -171,14 +171,7 @@ public final class ProcessingModules {
         if (module == null) {
             return;
         }
-        ItemStack stack = new ItemStack(module, 1);
-        if (!player.inventory.addItemStackToInventory(stack)) {
-            if (player.worldObj != null) {
-                EntityItem drop = new EntityItem(player.worldObj, player.posX, player.posY, player.posZ, stack);
-                player.worldObj.spawnEntityInWorld(drop);
-            }
-        }
-        player.inventory.markDirty();
+        PlayerItems.give(player, new ItemStack(module, 1));
     }
 
     /** True for a valid tier id (used by tests and diagnostics). */

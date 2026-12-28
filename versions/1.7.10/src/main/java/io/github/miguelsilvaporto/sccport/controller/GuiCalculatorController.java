@@ -1,11 +1,15 @@
 package io.github.miguelsilvaporto.sccport.controller;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -17,9 +21,18 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
 import io.github.miguelsilvaporto.sccport.client.SccGui;
+import io.github.miguelsilvaporto.sccport.controller.client.ControllerItemPickerModel;
+import io.github.miguelsilvaporto.sccport.controller.client.ControllerMapView;
+import io.github.miguelsilvaporto.sccport.controller.client.ControllerRecipesPanel;
+import io.github.miguelsilvaporto.sccport.controller.client.ControllerRulesPanel;
+import io.github.miguelsilvaporto.sccport.controller.client.ControllerSyncClient;
+import io.github.miguelsilvaporto.sccport.controller.client.ControllerUi;
+import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
+import io.github.miguelsilvaporto.sccport.terminal.TerminalNumbers;
 import io.github.miguelsilvaporto.sccport.terminal.client.ScaledWindow;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGuiScale;
 import io.github.miguelsilvaporto.sccport.window.TextFit;
+import io.github.miguelsilvaporto.sccport.window.TooltipLayout;
 import io.github.miguelsilvaporto.sccport.window.client.ClientFont;
 
 /**
@@ -59,11 +72,75 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
     private EnumSet<UpgradeGroup> localOff = EnumSet.noneOf(UpgradeGroup.class);
     private String loadedPriority = "";
 
+    private final ControllerRulesPanel rulesPanel = new ControllerRulesPanel();
+    private final ControllerRecipesPanel recipesPanel = new ControllerRecipesPanel();
+    private final ControllerItemPickerModel itemPicker = new ControllerItemPickerModel();
+    private final ControllerMapView mapView = new ControllerMapView();
+    private ControllerSyncData mapData;
+    private boolean fullMapOpen;
+    private final ControllerMapView fullMapView = new ControllerMapView();
+    private StackPick pendingPick;
+    private List<String> hoverTooltip = Collections.emptyList();
+
+    private interface StackPick {
+
+        void picked(ItemStack stack);
+    }
+
     public GuiCalculatorController(World world, int x, int y, int z) {
         this.world = world;
         this.x = x;
         this.y = y;
         this.z = z;
+        rulesPanel.setSink(new ControllerRulesPanel.Sink() {
+
+            @Override
+            public void sendAction(String action) {
+                ControllerNetwork.sendAction(
+                    GuiCalculatorController.this.x,
+                    GuiCalculatorController.this.y,
+                    GuiCalculatorController.this.z,
+                    action);
+            }
+
+            @Override
+            public void openItemPicker(final ControllerRulesPanel.ItemPick callback) {
+                openPicker(new StackPick() {
+
+                    @Override
+                    public void picked(ItemStack stack) {
+                        callback.picked(stack);
+                    }
+                });
+            }
+        });
+        recipesPanel.setSink(new ControllerRecipesPanel.Sink() {
+
+            @Override
+            public void sendRecipeOp(String op) {
+                ControllerNetwork.sendAction(
+                    GuiCalculatorController.this.x,
+                    GuiCalculatorController.this.y,
+                    GuiCalculatorController.this.z,
+                    "recipe:" + op);
+            }
+
+            @Override
+            public void openItemPicker(final ControllerRecipesPanel.ItemPick callback) {
+                openPicker(new StackPick() {
+
+                    @Override
+                    public void picked(ItemStack stack) {
+                        callback.picked(stack);
+                    }
+                });
+            }
+        });
+    }
+
+    private void openPicker(StackPick callback) {
+        pendingPick = callback;
+        itemPicker.open(width, height);
     }
 
     private TileEntityCalculatorController controller() {
@@ -87,7 +164,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
 
     @Override
     public int wantedGuiScale() {
-        return SccGuiScale.wanted(0, W + 8, H + 8);
+        return SccGuiScale.wanted(0, W + 30, H + 8);
     }
 
     @Override
@@ -97,15 +174,57 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             return;
         }
         super.initGui();
-        left = (width - W) / 2;
+        left = Math.max(20, (width - W + 20) / 2);
         top = (height - H) / 2;
+        ControllerNetwork.sendAction(x, y, z, "watch");
+    }
+
+    @Override
+    public void onGuiClosed() {
+        ControllerNetwork.sendAction(x, y, z, "unwatch");
+        ControllerSyncClient.clear(x, y, z);
+        itemPicker.close();
+        fullMapOpen = false;
+        super.onGuiClosed();
+    }
+
+    @Override
+    protected void drawHoveringText(List lines, int mouseX, int mouseY, FontRenderer font) {
+        if (lines == null || lines.isEmpty()) {
+            return;
+        }
+        FontRenderer textFont = font == null ? fontRendererObj : font;
+        TooltipLayout.Placement place = TooltipLayout
+            .place(lines, width, height, mouseX, mouseY, ClientFont.width(textFont));
+        int x = place.backgroundLeft;
+        int y = place.backgroundTop;
+        int w = place.backgroundRight - x;
+        int h = place.backgroundBottom - y;
+        // Item pictures lie in front of plain drawing, so the tip has to ignore the depth.
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        SccGui.rect(x, y, x + w, y + h, 0xF0100010);
+        SccGui.rect(x, y, x + w, y + 1, 0x505000FF);
+        SccGui.rect(x, y + h - 1, x + w, y + h, 0x5028007F);
+        SccGui.rect(x, y + 1, x + 1, y + h - 1, 0x505000FF);
+        SccGui.rect(x + w - 1, y + 1, x + w, y + h - 1, 0x5028007F);
+        for (int i = 0; i < place.lines.size(); i++) {
+            textFont.drawStringWithShadow(
+                place.lines.get(i),
+                place.left,
+                place.top + i * TooltipLayout.LINE_HEIGHT,
+                0xFFFFFFFF);
+        }
+        GL11.glPopAttrib();
     }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
-        left = (width - W) / 2;
+        left = Math.max(20, (width - W + 20) / 2);
         top = (height - H) / 2;
+        hoverTooltip = Collections.emptyList();
         TileEntityCalculatorController te = controller();
         drawMain(te, mouseX, mouseY);
         boolean previewOpen = te != null && te.previewTier() != null
@@ -124,6 +243,15 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             }
         } else {
             priorityOpen = false;
+        }
+        if (fullMapOpen) {
+            drawFullMap(te, mouseX, mouseY);
+        }
+        if (itemPicker.isOpen()) {
+            drawItemPicker(mouseX, mouseY);
+        }
+        if (!hoverTooltip.isEmpty() && !itemPicker.isOpen() && !fullMapOpen) {
+            drawHoveringText(hoverTooltip, mouseX, mouseY, fontRendererObj);
         }
     }
 
@@ -196,21 +324,29 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         long stored = te == null ? 0L : te.stored();
         int capacity = te == null ? 0 : te.capacity();
         int barX = infoX;
-        int barY = top + 57;
+        int barY = top + ControllerTabsLayout.ENERGY_BAR_Y;
         int barW = infoW;
-        SccGui.inset(barX, barY, barW, 9);
+        int barH = ControllerTabsLayout.ENERGY_BAR_H;
+        SccGui.inset(barX, barY, barW, barH);
         if (powerOn && capacity > 0) {
             int fill = (int) Math.min(barW - 2L, (long) (barW - 2) * Math.max(0L, stored) / Math.max(1, capacity));
             if (fill > 0) {
-                SccGui.rect(barX + 1, barY + 1, barX + 1 + fill, barY + 8, online ? SccGui.ACCENT : SccGui.MUTED);
+                SccGui
+                    .rect(barX + 1, barY + 1, barX + 1 + fill, barY + barH - 1, online ? SccGui.ACCENT : SccGui.MUTED);
             }
         }
-        String energyText = powerOn
-            ? ControllerText
-                .tr("scc.gui.controller.energy.buffer.short", "%s / %s FE", SccGui.num(stored), SccGui.num(capacity))
-            : ControllerText.tr("scc.gui.controller.off", "no power needed");
-        SccGui.fitted(fontRendererObj, energyText, barX + 3, barY + 1, barW - 6, powerOn ? SccGui.TEXT : SccGui.MUTED);
-        if (mouseX >= barX && mouseX < barX + barW && mouseY >= barY && mouseY < barY + 9) {
+        String numbers = SccGui.num(stored) + " / " + SccGui.num(capacity) + " FE";
+        String brief = TerminalNumbers.shortNumber(stored) + " / " + TerminalNumbers.shortNumber(capacity) + " FE";
+        SccGui.firstFitting(
+            fontRendererObj,
+            powerOn ? new String[] { ControllerText
+                .tr("scc.gui.controller.energy.buffer.short", "%s / %s FE", SccGui.num(stored), SccGui.num(capacity)),
+                numbers, brief } : new String[] { ControllerText.tr("scc.gui.controller.off", "no power needed") },
+            barX + 3,
+            barY + ControllerTabsLayout.ENERGY_TEXT_DY,
+            barW - 6,
+            powerOn ? SccGui.TEXT : SccGui.MUTED);
+        if (mouseX >= barX && mouseX < barX + barW && mouseY >= barY && mouseY < barY + barH) {
             List<String> tip = new ArrayList<String>();
             tip.add(
                 ControllerText.tr(
@@ -271,37 +407,600 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         }
 
         int contentY = top + 92;
-        int contentH = tab == TAB_BLOCKS ? H - 92 - 30 - 4 : H - 92 - 4;
+        boolean showFoot = tab == TAB_BLOCKS || tab == TAB_MAP;
+        int contentH = showFoot ? H - 92 - 30 - 4 : H - 92 - 4;
+        ControllerSyncData snapshot = snapshot();
         if (tab == TAB_BLOCKS) {
-            drawBlocks(te, contentY, contentH);
+            drawBlocks(te, contentY, contentH, mouseX, mouseY);
         } else if (tab == TAB_POWER) {
             drawPower(te, contentY, contentH, mouseX, mouseY);
-        } else {
-            String message;
-            if (tab == TAB_MAP) {
-                message = ControllerText
-                    .tr("scc.gui.controller.tab.map.empty", "Map view is not part of this first controller window.");
-            } else if (tab == TAB_RULES) {
-                message = ControllerText.tr(
-                    "scc.gui.controller.tab.rules.empty",
-                    "Standing orders are not part of this first controller window.");
-            } else {
-                message = ControllerText.tr(
-                    "scc.gui.controller.tab.recipes.empty",
-                    "Recipe and material rules are not part of this first controller window.");
-            }
-            SccGui.fitted(
-                fontRendererObj,
-                ControllerText.tr("scc.gui.controller.empty", "Nothing connected yet."),
-                left + 8,
-                contentY + 4,
-                W - 16,
-                SccGui.MUTED);
-            SccGui.clipped(fontRendererObj, message, left + 8, contentY + 18, W - 16, SccGui.TEXT);
+        } else if (tab == TAB_MAP) {
+            drawMapTab(snapshot, contentY, contentH, mouseX, mouseY);
+        } else if (tab == TAB_RULES) {
+            drawRulesTab(snapshot, contentY, contentH, mouseX, mouseY);
+        } else if (tab == TAB_RECIPES) {
+            drawRecipesTab(snapshot, contentY, contentH, mouseX, mouseY);
         }
-        if (tab == TAB_BLOCKS) {
+        drawRail(mouseX, mouseY, snapshot);
+        if (showFoot) {
             drawFooter(te, mouseX, mouseY);
         }
+    }
+
+    private ControllerSyncData snapshot() {
+        return ControllerSyncClient.snapshot(x, y, z);
+    }
+
+    private long worldTime() {
+        return world == null ? 0L : world.getTotalWorldTime();
+    }
+
+    private void drawRulesTab(ControllerSyncData data, int contentY, int contentH, int mouseX, int mouseY) {
+        rulesPanel.draw(fontRendererObj, left + 8, contentY, W - 16, contentH, mouseX, mouseY, data, worldTime());
+        List<String> tip = rulesPanel.tooltip();
+        if (tip != null && !tip.isEmpty()) {
+            hoverTooltip = tip;
+        }
+    }
+
+    private void drawRecipesTab(ControllerSyncData data, int contentY, int contentH, int mouseX, int mouseY) {
+        recipesPanel.draw(fontRendererObj, left + 8, contentY, W - 16, contentH, mouseX, mouseY, data);
+        List<String> tip = recipesPanel.tooltip();
+        if (tip != null && !tip.isEmpty()) {
+            hoverTooltip = tip;
+        }
+    }
+
+    private void drawMapTab(ControllerSyncData data, int contentY, int contentH, int mouseX, int mouseY) {
+        int mx = left + 8;
+        int my = contentY;
+        int mw = W - 16;
+        int mh = contentH;
+        SccGui.inset(mx, my, mw, mh);
+        if (data == null) {
+            SccGui.fitted(
+                fontRendererObj,
+                ControllerText.tr("scc.constellation.waiting", "Charting the stars..."),
+                mx + 4,
+                my + mh / 2 - 4,
+                mw - 8,
+                SccGui.MUTED);
+            return;
+        }
+        ensureMapView(mapView, data, mx, my, mw, mh, false);
+        drawMapCanvas(mapView, data, mx, my, mw, mh, false, mouseX, mouseY);
+    }
+
+    private void ensureMapView(ControllerMapView view, ControllerSyncData data, int mx, int my, int mw, int mh,
+        boolean fitFirst) {
+        boolean first = view.data() == null;
+        boolean rectChanged = view.left() != mx || view.top() != my || view.width() != mw || view.height() != mh;
+        boolean sitesChanged = !sameMapSites(view.sites(), data.getMapSites());
+        if (first) {
+            view.open(data, x, y, z, mx, my, mw, mh, fitFirst);
+        } else if (rectChanged) {
+            view.resize(mx, my, mw, mh);
+            if (sitesChanged) {
+                view.open(data, x, y, z, mx, my, mw, mh, false);
+            }
+        } else if (sitesChanged) {
+            view.open(data, x, y, z, mx, my, mw, mh, false);
+        }
+    }
+
+    private static boolean sameMapSites(List<ControllerSyncData.MapSite> first,
+        List<ControllerSyncData.MapSite> second) {
+        if (first == second) {
+            return true;
+        }
+        if (first == null || second == null || first.size() != second.size()) {
+            return false;
+        }
+        for (int i = 0; i < first.size(); i++) {
+            ControllerSyncData.MapSite a = first.get(i);
+            ControllerSyncData.MapSite b = second.get(i);
+            if (a.x() != b.x() || a.y() != b.y()
+                || a.z() != b.z()
+                || !a.kind()
+                    .equals(b.kind())
+                || !a.name()
+                    .equals(b.name())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean beginScissor(int x, int y, int width, int height) {
+        try {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc == null) {
+                return false;
+            }
+            ScaledResolution resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+            int scale = Math.max(1, resolution.getScaleFactor());
+            GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+            GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            GL11.glScissor(x * scale, mc.displayHeight - (y + height) * scale, width * scale, height * scale);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static void endScissor() {
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        GL11.glPopAttrib();
+    }
+
+    private void drawMapCanvas(ControllerMapView view, ControllerSyncData data, int mx, int my, int mw, int mh,
+        boolean large, int mouseX, int mouseY) {
+        boolean scissored = beginScissor(mx + 1, my + 1, mw - 2, mh - 2);
+        try {
+            SccGui.rect(mx + 1, my + 1, mx + mw - 1, my + mh - 1, 0xFF0A0F16);
+            List<ControllerSyncData.MapSite> sites = view.sites();
+            int starSeed = 17;
+            for (int i = 0; i < (large ? 60 : 24); i++) {
+                starSeed = starSeed * 1103515245 + 12345;
+                int sx = mx + 2 + Math.floorMod(starSeed >> 8, Math.max(1, mw - 4));
+                starSeed = starSeed * 1103515245 + 12345;
+                int sy = my + 2 + Math.floorMod(starSeed >> 8, Math.max(1, mh - 4));
+                SccGui.rect(sx, sy, sx + 1, sy + 1, 0x44FFFFFF);
+            }
+            for (ControllerMapView.Link link : view.links()) {
+                double x1 = view.nodeX(link.a);
+                double y1 = view.nodeY(link.a);
+                double x2 = view.nodeX(link.b);
+                double y2 = view.nodeY(link.b);
+                drawLine(
+                    (int) Math.round(x1),
+                    (int) Math.round(y1),
+                    (int) Math.round(x2),
+                    (int) Math.round(y2),
+                    0x884A9CC4);
+            }
+            for (int i = 0; i < sites.size(); i++) {
+                ControllerSyncData.MapSite site = sites.get(i);
+                int nx = (int) Math.round(view.nodeX(i));
+                int ny = (int) Math.round(view.nodeY(i));
+                if (nx < mx - 4 || nx > mx + mw + 2 || ny < my - 4 || ny > my + mh + 2) {
+                    continue;
+                }
+                int colour = ControllerMapView.kindColour(site.kind());
+                SccGui.rect(nx - 4, ny - 4, nx + 5, ny + 5, (colour & 0xFFFFFF) | 0x33000000);
+                SccGui.rect(nx - 2, ny - 2, nx + 3, ny + 3, colour);
+                if (view.selected() == i) {
+                    SccGui.outline(nx - 5, ny - 5, 11, 11, SccGui.WARN);
+                }
+            }
+            String help = ControllerText.tr("scc.constellation.help", "Drag: move - Wheel: zoom - Right-drag: turn");
+            List<String> helpLines = fontRendererObj.listFormattedStringToWidth(help, mw - 8);
+            int helpCount = Math.min(helpLines.size(), ControllerTabsLayout.MAP_HELP_MAX_LINES);
+            int helpTop = my + mh - 12 - (helpCount - 1) * 10;
+            for (int h = 0; h < helpCount; h++) {
+                SccGui.clipped(fontRendererObj, helpLines.get(h), mx + 4, helpTop + h * 10, mw - 8, SccGui.MUTED);
+            }
+            if (data.getAsleepCount() > 0) {
+                String asleep = ControllerText.tr(
+                    "scc.gui.controller.asleep",
+                    "Part of the network is not loaded (%s area(s))",
+                    Integer.valueOf(data.getAsleepCount()));
+                SccGui.fitted(fontRendererObj, asleep, mx + 4, my + 4, mw - 8, SccGui.WARN);
+                if (mouseX >= mx + 4 && mouseX < mx + mw - 4 && mouseY >= my + 4 && mouseY < my + 15) {
+                    hoverTooltip = wrapTooltip(
+                        "\u00a7e" + asleep,
+                        "\u00a77" + ControllerText.tr(
+                            "scc.gui.controller.asleep.tip",
+                            "The network continues into chunks that are not loaded right now. Machines and storage there are missing from upgrades, autocrafting and the item list until those chunks are loaded again. SCC never loads chunks by itself: keep the area loaded with a chunk loader. Not loaded:"));
+                }
+            }
+            if (data.isTruncated()) {
+                String trunc = ControllerText.tr(
+                    "scc.constellation.truncated",
+                    "Big network: %s stars shown of %s blocks",
+                    Integer.valueOf(sites.size()),
+                    Integer.valueOf(sites.size()));
+                int helpLinesCount = Math.min(
+                    fontRendererObj.listFormattedStringToWidth(help, mw - 8)
+                        .size(),
+                    ControllerTabsLayout.MAP_HELP_MAX_LINES);
+                int truncY = my + mh - 22 - Math.max(0, helpLinesCount - 1) * 10;
+                SccGui.clipped(fontRendererObj, trunc, mx + 4, truncY, mw - 8, SccGui.WARN);
+            }
+            if (sites.isEmpty()) {
+                SccGui.fitted(
+                    fontRendererObj,
+                    ControllerText.tr("scc.constellation.none", "No SCC network within 12 blocks"),
+                    mx + 4,
+                    my + mh / 2 - 4,
+                    mw - 8,
+                    SccGui.MUTED);
+            }
+            List<String> tip = view.tooltip(mouseX, mouseY);
+            if (tip != null && !tip.isEmpty() && !large) {
+                hoverTooltip = tip;
+            } else if (tip != null && !tip.isEmpty() && large) {
+                drawHoveringText(tip, mouseX, mouseY, fontRendererObj);
+            }
+        } finally {
+            if (scissored) {
+                endScissor();
+            }
+        }
+    }
+
+    private List<String> wrapTooltip(String... lines) {
+        List<String> result = new ArrayList<String>();
+        for (String line : lines) {
+            for (Object part : fontRendererObj.listFormattedStringToWidth(line, 190)) {
+                result.add((String) part);
+            }
+        }
+        return result;
+    }
+
+    private static void drawLine(int x1, int y1, int x2, int y2, int colour) {
+        int dx = Math.abs(x2 - x1);
+        int dy = Math.abs(y2 - y1);
+        int steps = Math.max(dx, dy);
+        if (steps <= 0 || steps > 600) {
+            return;
+        }
+        for (int i = 0; i <= steps; i++) {
+            int px = x1 + (x2 - x1) * i / steps;
+            int py = y1 + (y2 - y1) * i / steps;
+            SccGui.rect(px, py, px + 1, py + 1, colour);
+        }
+    }
+
+    private void drawFullMap(TileEntityCalculatorController te, int mouseX, int mouseY) {
+        SccGui.rect(0, 0, width, height, 0x88000000);
+        int pw = Math.min(Math.max(220, width - 12), 360);
+        int ph = Math.min(Math.max(150, height - 12), 240);
+        int px = (width - pw) / 2;
+        int py = (height - ph) / 2;
+        SccGui.panel(px, py, pw, ph, SccGui.BG);
+        SccGui.header(px + 1, py + 1, pw - 2, 15);
+        SccGui.clipped(
+            fontRendererObj,
+            ControllerText.tr("scc.constellation.title", "Constellation View"),
+            px + 8,
+            py + 4,
+            pw - 60,
+            SccGui.ACCENT);
+        int[] close = new int[] { px + pw - 17, py + 3, 12, 12 };
+        boolean closeHover = in(mouseX, mouseY, close[0], close[1], close[2], close[3]);
+        drawPickerStyleButton(fontRendererObj, "cross", close, closeHover, closeHover ? SccGui.BAD : SccGui.MUTED);
+        int mx = px + 6;
+        int my = py + 19;
+        int mw = pw - 12;
+        int mh = ph - 19 - 22;
+        SccGui.inset(mx, my, mw, mh);
+        ControllerSyncData data = snapshot();
+        if (data != null) {
+            ensureMapView(fullMapView, data, mx, my, mw, mh, true);
+            drawMapCanvas(fullMapView, data, mx, my, mw, mh, true, mouseX, mouseY);
+        } else {
+            SccGui.fitted(
+                fontRendererObj,
+                ControllerText.tr("scc.constellation.waiting", "Charting the stars..."),
+                mx + 6,
+                my + mh / 2 - 4,
+                mw - 12,
+                SccGui.MUTED);
+        }
+        int by = py + ph - 17;
+        boolean fitHover = in(
+            mouseX,
+            mouseY,
+            px + ControllerTabsLayout.FULL_MAP_FIT_DX,
+            by,
+            ControllerTabsLayout.FULL_MAP_FIT_W,
+            ControllerTabsLayout.FULL_MAP_BUTTON_H);
+        ControllerUi.drawButton(
+            fontRendererObj,
+            px + ControllerTabsLayout.FULL_MAP_FIT_DX,
+            by,
+            ControllerTabsLayout.FULL_MAP_FIT_W,
+            ControllerTabsLayout.FULL_MAP_BUTTON_H,
+            ControllerText.tr("scc.constellation.btn.fit", "Fit to window"),
+            false,
+            true,
+            fitHover);
+        boolean topHover = in(
+            mouseX,
+            mouseY,
+            px + ControllerTabsLayout.FULL_MAP_TOP_DX,
+            by,
+            ControllerTabsLayout.FULL_MAP_TOP_W,
+            ControllerTabsLayout.FULL_MAP_BUTTON_H);
+        ControllerUi.drawButton(
+            fontRendererObj,
+            px + ControllerTabsLayout.FULL_MAP_TOP_DX,
+            by,
+            ControllerTabsLayout.FULL_MAP_TOP_W,
+            ControllerTabsLayout.FULL_MAP_BUTTON_H,
+            ControllerText.tr("scc.constellation.btn.top", "Top view"),
+            fullMapView.topView(),
+            true,
+            topHover);
+        if (fitHover) {
+            hoverTooltip = Collections.singletonList(
+                "\u00a77" + ControllerText.tr(
+                    "scc.constellation.btn.fit.tip",
+                    "Shows the whole network again, seen at an angle from above."));
+        } else if (topHover) {
+            hoverTooltip = Collections.singletonList(
+                "\u00a77" + ControllerText
+                    .tr("scc.constellation.btn.top.tip", "Straight from above, north up - like a map."));
+        } else if (closeHover) {
+            hoverTooltip = Collections.singletonList("\u00a77" + ControllerUi.tr("scc.gui.tree.close", "Close"));
+        }
+        if (!hoverTooltip.isEmpty()) {
+            drawHoveringText(hoverTooltip, mouseX, mouseY, fontRendererObj);
+        }
+    }
+
+    private static void drawPickerStyleButton(FontRenderer font, String glyph, int[] rect, boolean hover, int colour) {
+        SccGui.raised(
+            rect[0],
+            rect[1],
+            rect[2],
+            rect[3],
+            hover ? SccGui.BTN_HOVER_TOP : SccGui.BTN_TOP,
+            hover ? SccGui.BTN_HOVER_BOT : SccGui.BTN_BOT,
+            hover ? SccGui.ACCENT : SccGui.BORDER);
+        SccGui.glyph(glyph, rect[0], rect[1], rect[2], rect[3], colour);
+    }
+
+    private void drawItemPicker(int mouseX, int mouseY) {
+        itemPicker.recenter(width, height);
+        SccGui.rect(0, 0, width, height, 0x88000000);
+        int px = itemPicker.left();
+        int py = itemPicker.top();
+        SccGui.panel(px, py, ControllerItemPickerModel.WIDTH, ControllerItemPickerModel.HEIGHT, SccGui.BG);
+        SccGui.header(px + 1, py + 1, ControllerItemPickerModel.WIDTH - 2, 14);
+        SccGui.clipped(
+            fontRendererObj,
+            ControllerUi.tr("scc.gui.pick.title", "Select item"),
+            px + 8,
+            py + 4,
+            ControllerItemPickerModel.WIDTH - 50,
+            SccGui.ACCENT);
+        int[] close = itemPicker.closeButton();
+        drawPickerStyleButton(
+            fontRendererObj,
+            "cross",
+            close,
+            itemPicker.overClose(mouseX, mouseY),
+            itemPicker.overClose(mouseX, mouseY) ? SccGui.BAD : SccGui.MUTED);
+        int[] field = itemPicker.searchField();
+        SccGui.textField(field[0], field[1], field[2], field[3], true);
+        if (itemPicker.getSearch()
+            .isEmpty()) {
+            SccGui.clipped(
+                fontRendererObj,
+                ControllerUi.tr("scc.gui.pick.search", "Search..."),
+                field[0] + 4,
+                field[1] + 3,
+                field[2] - 8,
+                SccGui.HINT_TEXT);
+        } else {
+            SccGui.clipped(
+                fontRendererObj,
+                itemPicker.getSearch(),
+                field[0] + 4,
+                field[1] + 3,
+                field[2] - 8,
+                SccGui.TEXT);
+        }
+        int[] craft = itemPicker.craftableButton();
+        boolean craftHover = itemPicker.overCraftable(mouseX, mouseY);
+        ControllerUi.drawButton(
+            fontRendererObj,
+            craft[0],
+            craft[1],
+            craft[2],
+            craft[3],
+            ControllerUi.tr("scc.gui.pick.craftable", "craftable only"),
+            itemPicker.isCraftableOnly(),
+            true,
+            craftHover);
+        int gx = itemPicker.gridX();
+        int gy = itemPicker.gridY();
+        int gw = itemPicker.gridW();
+        int gh = itemPicker.gridH();
+        SccGui.inset(gx - 1, gy - 1, gw + 2, gh + 2);
+        List<ItemStack> results = itemPicker.results();
+        int cols = ControllerItemPickerModel.columns();
+        int visibleRows = itemPicker.visibleRows();
+        ItemStack hovered = itemPicker.hovered(mouseX, mouseY);
+        for (int row = 0; row < visibleRows; row++) {
+            for (int col = 0; col < cols; col++) {
+                int index = (itemPicker.getScroll() + row) * cols + col;
+                if (index >= results.size()) {
+                    break;
+                }
+                int sx = gx + col * 18;
+                int sy = gy + row * 18;
+                SccGui.slot(sx, sy);
+                boolean hover = mouseX >= sx && mouseX < sx + 18 && mouseY >= sy && mouseY < sy + 18;
+                if (hover) {
+                    SccGui.rect(sx + 1, sy + 1, sx + 17, sy + 17, SccGui.GRID_HOVER);
+                }
+                ControllerUi.drawItem(fontRendererObj, results.get(index), sx + 1, sy + 1);
+            }
+        }
+        int totalRows = (results.size() + cols - 1) / cols;
+        if (totalRows > visibleRows) {
+            SccGui.verticalScrollbar(gx + gw + 2, gy, gh, results.size(), cols, visibleRows, itemPicker.getScroll());
+        } else {
+            // keep the same reserved strip stable
+        }
+        String count = ControllerUi.tr("scc.gui.pick.count", "%s items", Integer.valueOf(results.size()));
+        SccGui.clipped(
+            fontRendererObj,
+            count,
+            px + 8,
+            py + ControllerItemPickerModel.HEIGHT - 12,
+            ControllerItemPickerModel.WIDTH - 16,
+            SccGui.MUTED);
+        if (hovered != null) {
+            try {
+                drawHoveringText(Collections.singletonList(hovered.getDisplayName()), mouseX, mouseY, fontRendererObj);
+            } catch (RuntimeException ignored) {
+                // missing display name
+            }
+        }
+    }
+
+    private static final class RailButton {
+
+        final String id;
+        final String glyph;
+        final boolean toggled;
+        final List<String> tooltip;
+
+        RailButton(String id, String glyph, boolean toggled, List<String> tooltip) {
+            this.id = id;
+            this.glyph = glyph;
+            this.toggled = toggled;
+            this.tooltip = tooltip;
+        }
+    }
+
+    private List<RailButton> railButtons(ControllerSyncData data) {
+        List<RailButton> buttons = new ArrayList<RailButton>();
+        if (tab == TAB_MAP) {
+            buttons.add(
+                new RailButton(
+                    "map",
+                    "star",
+                    false,
+                    java.util.Arrays.asList(
+                        "\u00a7f" + ControllerText.tr("scc.constellation.btn.full", "Constellation View"),
+                        "\u00a77" + ControllerText.tr(
+                            "scc.constellation.btn.full.tip",
+                            "Opens the network as a star map in a big window."))));
+        } else if (tab == TAB_RULES) {
+            buttons.add(
+                new RailButton(
+                    "newrule",
+                    "plus",
+                    false,
+                    java.util.Arrays.asList(
+                        "\u00a7f" + ControllerText.tr("scc.gui.rules.add", "New rule"),
+                        "\u00a77" + ControllerText.tr(
+                            "scc.gui.rules.add.tip",
+                            "Add a standing order: the network processes incoming items or overflow with your autocrafting."))));
+        } else if (tab == TAB_RECIPES) {
+            buttons.add(
+                new RailButton(
+                    "addrecipe",
+                    "plus",
+                    false,
+                    java.util.Arrays.asList(
+                        "\u00a7f" + ControllerText.tr("scc.gui.reciperules.add", "Add recipe rule"),
+                        "\u00a77" + ControllerText.tr(
+                            "scc.gui.reciperules.add.tip",
+                            "Pick an item, then set the order of its recipe types and which ones are never used."))));
+        }
+        if (tab == TAB_RULES || tab == TAB_RECIPES) {
+            int mode = data == null ? 0 : data.getCompressMode();
+            buttons.add(
+                new RailButton(
+                    "compress",
+                    "matter",
+                    mode != 0,
+                    java.util.Arrays.asList(
+                        "\u00a7f" + ControllerUi.tr("scc.gui.compress", "Auto-compress"),
+                        "\u00a77" + ControllerUi.tr("scc.gui.compress.mode." + mode, "Off"),
+                        "\u00a77" + ControllerUi.tr(
+                            "scc.gui.compress.tip",
+                            "The network packs nuggets into ingots and ingots into blocks in the background."))));
+        }
+        int timeout = data == null ? 0 : data.getOrderTimeout();
+        String timeoutName = OrderTimeouts.nameOf(timeout);
+        buttons.add(
+            new RailButton(
+                "timeout",
+                "clock",
+                timeout != 0,
+                java.util.Arrays.asList(
+                    "\u00a7f" + ControllerUi.tr("scc.gui.controller.timeout", "Order patience (network)"),
+                    "\u00a77" + ControllerUi.tr(
+                        "scc.gui.sides.timeout.state",
+                        "Orders give up after: %s",
+                        ControllerUi.tr("scc.settings.orderTimeout." + timeoutName, timeoutName)),
+                    "\u00a77" + ControllerUi.tr(
+                        "scc.gui.controller.timeout.tip",
+                        "How long waiting orders in this network may stand still before they give up on their own - for every order, also from Requesters and order lists."))));
+        return buttons;
+    }
+
+    private int railX() {
+        return left - 20;
+    }
+
+    private int railButtonY(int index) {
+        return top + 20 + index * 18;
+    }
+
+    private void drawRail(int mouseX, int mouseY, ControllerSyncData data) {
+        int rx = railX();
+        SccGui.rail(rx, top, 18, H);
+        List<RailButton> buttons = railButtons(data);
+        for (int i = 0; i < buttons.size(); i++) {
+            RailButton button = buttons.get(i);
+            int bx = rx + 2;
+            int by = railButtonY(i);
+            boolean hover = in(mouseX, mouseY, bx, by, 14, 14);
+            SccGui.raised(
+                bx,
+                by,
+                14,
+                14,
+                hover ? SccGui.BTN_HOVER_TOP : SccGui.BTN_TOP,
+                hover ? SccGui.BTN_HOVER_BOT : SccGui.BTN_BOT,
+                hover ? SccGui.ACCENT : (button.toggled ? SccGui.ACCENT : SccGui.BORDER));
+            SccGui.glyph(button.glyph, bx, by, 14, 14, button.toggled ? SccGui.ACCENT : SccGui.GLYPH);
+            if (hover) {
+                hoverTooltip = button.tooltip;
+            }
+        }
+    }
+
+    private boolean railClicked(int mouseX, int mouseY, int button, ControllerSyncData data) {
+        int rx = railX();
+        if (mouseX < rx || mouseX >= rx + 18 || mouseY < top || mouseY >= top + H) {
+            return false;
+        }
+        List<RailButton> buttons = railButtons(data);
+        for (int i = 0; i < buttons.size(); i++) {
+            int bx = rx + 2;
+            int by = railButtonY(i);
+            if (!in(mouseX, mouseY, bx, by, 14, 14)) {
+                continue;
+            }
+            RailButton spec = buttons.get(i);
+            if ("map".equals(spec.id)) {
+                fullMapOpen = true;
+            } else if ("newrule".equals(spec.id)) {
+                tab = TAB_RULES;
+                rulesPanel.startNew();
+            } else if ("addrecipe".equals(spec.id)) {
+                tab = TAB_RECIPES;
+                recipesPanel.startNew();
+            } else if ("compress".equals(spec.id)) {
+                int mode = data == null ? 0 : data.getCompressMode();
+                ControllerNetwork.sendAction(x, y, z, "compress:" + ((mode + 1) % 4));
+            } else if ("timeout".equals(spec.id)) {
+                int timeout = data == null ? 0 : data.getOrderTimeout();
+                ControllerNetwork.sendAction(x, y, z, "timeout:" + OrderTimeouts.next(timeout, button == 1));
+            }
+            return true;
+        }
+        return true;
     }
 
     private void drawCore(TileEntityCalculatorController te) {
@@ -324,7 +1023,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         }
     }
 
-    private void drawBlocks(TileEntityCalculatorController te, int contentY, int contentH) {
+    private void drawBlocks(TileEntityCalculatorController te, int contentY, int contentH, int mouseX, int mouseY) {
         List<String[]> rows = breakdownRows(te);
         int visible = Math.max(1, contentH / 12);
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() - visible)));
@@ -334,10 +1033,15 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             String name = ControllerText.blockName(row[0]);
             long count = parseLong(row[1]);
             long cost = parseLong(row[2]);
-            SccGui.clipped(fontRendererObj, count + "× " + name, left + 8, rowY, W - 90, SccGui.TEXT);
             String costText = formatRate(cost);
-            fontRendererObj
-                .drawString(costText, left + W - 12 - fontRendererObj.getStringWidth(costText), rowY, SccGui.MUTED);
+            int nameW = ControllerTabsLayout.blockNameWidth(ClientFont.width(fontRendererObj), costText);
+            String rowText = count + "× " + name;
+            SccGui.clipped(fontRendererObj, rowText, left + 8, rowY, nameW, SccGui.TEXT);
+            int costX = left + W - 12 - fontRendererObj.getStringWidth(costText);
+            fontRendererObj.drawString(costText, costX, rowY, SccGui.MUTED);
+            if (mouseX >= left + 8 && mouseX < left + W - 12 && mouseY >= rowY && mouseY < rowY + 12) {
+                hoverTooltip = Collections.singletonList("\u00a7f" + rowText + "  \u00a77" + costText);
+            }
         }
         if (rows.isEmpty()) {
             SccGui.fitted(
@@ -528,18 +1232,18 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             } else {
                 text = ControllerText.tr(
                     "scc.gui.controller.upgrade.running",
-                    "Upgrading to %s - %s of %s",
+                    "To %s: %s of %s",
                     target == null ? "?" : ControllerText.shortTier(target),
                     Integer.valueOf(te.runDone()),
                     Integer.valueOf(Math.max(1, te.runTotalSteps())));
                 colour = SccGui.GOOD;
             }
             if (te.runSkipped() > 0) {
-                text = text + "  "
+                text = text + " "
                     + ControllerText
                         .tr("scc.gui.controller.upgrade.skipped", "(%s skipped)", Integer.valueOf(te.runSkipped()));
             }
-            SccGui.clipped(fontRendererObj, text, left + 8, footY + 3, W - 76, colour);
+            SccGui.fitted(fontRendererObj, text, left + 8, footY + 3, W - 76, colour);
             int barW = W - 76;
             SccGui.inset(left + 8, footY + 13, barW, 9);
             int progress = (int) Math
@@ -582,12 +1286,21 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                     Integer.valueOf(te.runReached()),
                     Integer.valueOf(te.runBlocks()),
                     target == null ? "?" : ControllerText.tier(target));
-            SccGui.clipped(fontRendererObj, text, left + 8, footY + 3, W - 16, done ? SccGui.GOOD : SccGui.WARN);
+            List<String> lines = fontRendererObj.listFormattedStringToWidth(text, W - 16);
+            for (int i = 0; i < Math.min(2, lines.size()); i++) {
+                SccGui.clipped(
+                    fontRendererObj,
+                    (String) lines.get(i),
+                    left + 8,
+                    footY + 3 + i * 10,
+                    W - 16,
+                    done ? SccGui.GOOD : SccGui.WARN);
+            }
             return;
         }
         List<String> survey = surveyRows(te);
         if (survey.isEmpty()) {
-            SccGui.clipped(
+            SccGui.fitted(
                 fontRendererObj,
                 ControllerText.tr("scc.gui.controller.upgrade.none", "Nothing in this network can be upgraded."),
                 left + 8,
@@ -596,7 +1309,7 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 SccGui.MUTED);
             return;
         }
-        SccGui.clipped(
+        SccGui.fitted(
             fontRendererObj,
             ControllerText.tr("scc.gui.controller.upgrade", "Upgrade the whole network to:"),
             left + 8,
@@ -911,6 +1624,48 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         if (te == null) {
             return;
         }
+        if (itemPicker.isOpen()) {
+            ItemStack picked = itemPicker.click(mouseX, mouseY, mouseButton == 1);
+            if (picked != null && pendingPick != null) {
+                StackPick callback = pendingPick;
+                pendingPick = null;
+                callback.picked(picked);
+            }
+            return;
+        }
+        if (fullMapOpen) {
+            int pw = Math.min(Math.max(220, width - 12), 360);
+            int ph = Math.min(Math.max(150, height - 12), 240);
+            int px = (width - pw) / 2;
+            int py = (height - ph) / 2;
+            if (in(mouseX, mouseY, px + pw - 17, py + 3, 12, 12)) {
+                fullMapOpen = false;
+                return;
+            }
+            int by = py + ph - 17;
+            if (in(
+                mouseX,
+                mouseY,
+                px + ControllerTabsLayout.FULL_MAP_FIT_DX,
+                by,
+                ControllerTabsLayout.FULL_MAP_FIT_W,
+                ControllerTabsLayout.FULL_MAP_BUTTON_H)) {
+                fullMapView.fit();
+                return;
+            }
+            if (in(
+                mouseX,
+                mouseY,
+                px + ControllerTabsLayout.FULL_MAP_TOP_DX,
+                by,
+                ControllerTabsLayout.FULL_MAP_TOP_W,
+                ControllerTabsLayout.FULL_MAP_BUTTON_H)) {
+                fullMapView.toggleTopView();
+                return;
+            }
+            fullMapView.mousePressed(mouseX, mouseY, mouseButton);
+            return;
+        }
         boolean previewOpen = te.previewTier() != null && !te.previewTier()
             .isEmpty() && !dismissedPreview;
         if (previewOpen) {
@@ -985,18 +1740,48 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
             }
             return;
         }
+        ControllerSyncData data = snapshot();
+        if (railClicked(mouseX, mouseY, mouseButton, data)) {
+            return;
+        }
         // tabs
         int tabX = left + 8;
         int tabY = top + 76;
         int tabW = (W - 16 - 4) / 5;
         for (int i = 0; i < 5; i++) {
             if (in(mouseX, mouseY, tabX + i * (tabW + 1), tabY, tabW, 13)) {
+                if (i != TAB_RULES) {
+                    rulesPanel.closeEditor();
+                }
+                if (i != TAB_RECIPES) {
+                    recipesPanel.closeTransient();
+                }
                 tab = i;
                 scroll = 0;
                 return;
             }
         }
-        if (tab == TAB_BLOCKS) {
+        int contentY = top + 92;
+        boolean showFoot = tab == TAB_BLOCKS || tab == TAB_MAP;
+        int contentH = showFoot ? H - 92 - 30 - 4 : H - 92 - 4;
+        if (tab == TAB_MAP) {
+            int mx = left + 8;
+            if (in(mouseX, mouseY, mx, contentY, W - 16, contentH)) {
+                mapView.mousePressed(mouseX, mouseY, mouseButton);
+                return;
+            }
+        }
+        if (tab == TAB_RULES) {
+            if (rulesPanel.mouseClicked(mouseX, mouseY, mouseButton, left + 8, contentY, W - 16, contentH, data)) {
+                return;
+            }
+        }
+        if (tab == TAB_RECIPES) {
+            if (recipesPanel.mouseClicked(mouseX, mouseY, mouseButton, left + 8, contentY, W - 16, contentH, data)) {
+                return;
+            }
+        }
+        if (showFoot) {
             int footY = top + H - 30;
             String status = te.runStatus();
             if ("RUNNING".equals(status)) {
@@ -1031,6 +1816,28 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
+        if (itemPicker.isOpen()) {
+            if (keyCode == 1) {
+                itemPicker.close();
+                pendingPick = null;
+                return;
+            }
+            if (keyCode == 14) {
+                itemPicker.backspace();
+                return;
+            }
+            if (keyCode == 28) {
+                return;
+            }
+            itemPicker.typeChar(typedChar);
+            return;
+        }
+        if (fullMapOpen) {
+            if (keyCode == 1) {
+                fullMapOpen = false;
+            }
+            return;
+        }
         if (keyCode == 1) {
             TileEntityCalculatorController te = controller();
             if (te != null && priorityOpen) {
@@ -1045,27 +1852,81 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
                 ControllerNetwork.sendAction(x, y, z, "cancel");
                 return;
             }
+            if (tab == TAB_RULES && rulesPanel.keyTyped(typedChar, keyCode)) {
+                return;
+            }
+            if (tab == TAB_RECIPES && recipesPanel.escape()) {
+                return;
+            }
+        }
+        if (tab == TAB_RULES && (rulesPanel.isEditing() || keyCode == 1)) {
+            if (rulesPanel.keyTyped(typedChar, keyCode)) {
+                return;
+            }
+        }
+        if (tab == TAB_RECIPES && keyCode == 1 && recipesPanel.escape()) {
+            return;
         }
         super.keyTyped(typedChar, keyCode);
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
+        super.mouseClickMove(mouseX, mouseY, clickedMouseButton, timeSinceLastClick);
+        if (fullMapOpen) {
+            fullMapView.mouseDragged(mouseX, mouseY);
+        } else if (tab == TAB_MAP) {
+            mapView.mouseDragged(mouseX, mouseY);
+        }
+    }
+
+    @Override
+    protected void mouseMovedOrUp(int mouseX, int mouseY, int which) {
+        super.mouseMovedOrUp(mouseX, mouseY, which);
+        mapView.mouseReleased();
+        fullMapView.mouseReleased();
     }
 
     @Override
     public void handleMouseInput() {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
-        if (wheel != 0 && tab == TAB_BLOCKS) {
-            TileEntityCalculatorController te = controller();
-            if (te == null) {
-                return;
-            }
-            if (te.previewTier() != null && !te.previewTier()
-                .isEmpty() && !dismissedPreview) {
-                return;
-            }
-            int contentH = H - 92 - 30 - 4;
+        if (wheel == 0) {
+            return;
+        }
+        if (itemPicker.isOpen()) {
+            itemPicker.scrollRows(wheel > 0 ? -1 : 1);
+            return;
+        }
+        if (fullMapOpen) {
+            fullMapView.mouseScrolled(
+                fullMapView.left() + fullMapView.width() / 2.0D,
+                fullMapView.top() + fullMapView.height() / 2.0D,
+                wheel);
+            return;
+        }
+        TileEntityCalculatorController te = controller();
+        if (te == null) {
+            return;
+        }
+        if (te.previewTier() != null && !te.previewTier()
+            .isEmpty() && !dismissedPreview) {
+            return;
+        }
+        int contentY = top + 92;
+        boolean showFoot = tab == TAB_BLOCKS || tab == TAB_MAP;
+        int contentH = showFoot ? H - 92 - 30 - 4 : H - 92 - 4;
+        if (tab == TAB_BLOCKS) {
             int visible = Math.max(1, contentH / 12);
             int max = Math.max(0, breakdownRows(te).size() - visible);
             scroll = Math.max(0, Math.min(max, scroll - (wheel > 0 ? 1 : -1)));
+        } else if (tab == TAB_MAP) {
+            mapView
+                .mouseScrolled(mapView.left() + mapView.width() / 2.0D, mapView.top() + mapView.height() / 2.0D, wheel);
+        } else if (tab == TAB_RULES) {
+            rulesPanel.mouseScrolled(wheel);
+        } else if (tab == TAB_RECIPES) {
+            recipesPanel.mouseScrolled(wheel, 0, 0, left + 8, contentY, W - 16, contentH);
         }
     }
 

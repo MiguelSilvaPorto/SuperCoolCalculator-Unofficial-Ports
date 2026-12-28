@@ -12,6 +12,7 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.tier.TierItems;
 import io.github.miguelsilvaporto.sccport.wireless.WirelessRange;
 
@@ -93,12 +94,7 @@ final class WirelessUpgradeUse {
     }
 
     static void give(EntityPlayer player, ItemStack stack) {
-        if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
-            return;
-        }
-        if (!player.inventory.addItemStackToInventory(stack)) {
-            player.dropPlayerItemWithRandomChoice(stack, false);
-        }
+        PlayerItems.give(player, stack);
     }
 
     static IChatComponent rangeText(WirelessRange range) {

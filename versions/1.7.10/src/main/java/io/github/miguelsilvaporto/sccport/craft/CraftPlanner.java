@@ -69,6 +69,7 @@ public final class CraftPlanner {
     private final Set<String> freeCircuitMachineTypes;
     private final RecipeChoices choices;
     private final PlanEnvironment environment;
+    private final RecipeRules rules;
     private final BooleanSupplier cancelled;
     /** Stock material this order itself needs; tools may not take it when restricted. */
     private final Map<ItemKey, Long> reserved;
@@ -128,7 +129,7 @@ public final class CraftPlanner {
 
     private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred,
         Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitMachineTypes,
-        RecipeChoices choices, PlanEnvironment environment, BooleanSupplier cancelled) {
+        RecipeChoices choices, PlanEnvironment environment, RecipeRules rules, BooleanSupplier cancelled) {
         this(
             source,
             fluidStore,
@@ -139,6 +140,7 @@ public final class CraftPlanner {
             freeCircuitMachineTypes,
             choices,
             environment,
+            rules,
             cancelled,
             Collections.<ItemKey, Long>emptyMap(),
             false);
@@ -146,8 +148,8 @@ public final class CraftPlanner {
 
     private CraftPlanner(RecipeSource source, FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferred,
         Map<ItemKey, Long> seedStock, Set<ItemKey> machineTools, Set<String> freeCircuitMachineTypes,
-        RecipeChoices choices, PlanEnvironment environment, BooleanSupplier cancelled, Map<ItemKey, Long> reserved,
-        boolean toolsProvided) {
+        RecipeChoices choices, PlanEnvironment environment, RecipeRules rules, BooleanSupplier cancelled,
+        Map<ItemKey, Long> reserved, boolean toolsProvided) {
         this.source = source;
         this.fluidStore = fluidStore;
         this.fluidOption = fluidOption;
@@ -158,6 +160,7 @@ public final class CraftPlanner {
             : freeCircuitMachineTypes;
         this.choices = choices == null ? RecipeChoices.NONE : choices;
         this.environment = environment == null ? PlanEnvironment.DEFAULT : environment;
+        this.rules = rules == null ? RecipeRules.EMPTY : rules;
         this.cancelled = cancelled;
         this.reserved = reserved == null ? Collections.<ItemKey, Long>emptyMap() : reserved;
         this.toolsProvided = toolsProvided;
@@ -175,6 +178,7 @@ public final class CraftPlanner {
             freeCircuitMachineTypes,
             choices,
             environment,
+            rules,
             cancelled,
             reserve,
             supplyTools);
@@ -445,6 +449,71 @@ public final class CraftPlanner {
         FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
         Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices,
         PlanEnvironment environment, BooleanSupplier cancellation) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            recipeChoices,
+            environment,
+            RecipeRules.EMPTY,
+            cancellation);
+    }
+
+    /** Full planning with network recipe rules; rules override the player's fixed choices. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices, RecipeRules recipeRules) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            recipeChoices,
+            PlanEnvironment.DEFAULT,
+            recipeRules,
+            null);
+    }
+
+    /** Full planning with network rules and cancellation. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices, RecipeRules recipeRules,
+        BooleanSupplier cancellation) {
+        return plan(
+            target,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            recipeChoices,
+            PlanEnvironment.DEFAULT,
+            recipeRules,
+            cancellation);
+    }
+
+    /** Full planning with environment, network recipe rules and cancellation. */
+    public static CraftPlan plan(ItemStack target, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices,
+        PlanEnvironment environment, RecipeRules recipeRules, BooleanSupplier cancellation) {
         if (!ToolLogic.isValid(target)) {
             throw new IllegalArgumentException("target must be a non-empty item stack");
         }
@@ -515,6 +584,7 @@ public final class CraftPlanner {
             Collections.unmodifiableSet(freeCircuits),
             recipeChoices,
             environment,
+            recipeRules,
             cancellation);
         return planner.run(targetKey, amount, stock);
     }
@@ -524,6 +594,28 @@ public final class CraftPlanner {
         FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
         Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices,
         PlanEnvironment environment, BooleanSupplier cancellation) {
+        return planFluid(
+            fluid,
+            amount,
+            stock,
+            source,
+            fluidStore,
+            fluidOption,
+            preferredItems,
+            seedStock,
+            machineTools,
+            freeCircuitTypes,
+            recipeChoices,
+            environment,
+            RecipeRules.EMPTY,
+            cancellation);
+    }
+
+    /** Plans a new fluid amount obeying the network's recipe rules. */
+    public static CraftPlan planFluid(FluidKey fluid, long amount, Map<ItemKey, Long> stock, RecipeSource source,
+        FluidStore fluidStore, FluidOption fluidOption, List<ItemKey> preferredItems, Map<ItemKey, Long> seedStock,
+        Set<ItemKey> machineTools, Set<String> freeCircuitTypes, RecipeChoices recipeChoices,
+        PlanEnvironment environment, RecipeRules recipeRules, BooleanSupplier cancellation) {
         if (fluid == null) {
             throw new IllegalArgumentException("target fluid must not be null");
         }
@@ -584,6 +676,7 @@ public final class CraftPlanner {
             Collections.unmodifiableSet(freeCircuits),
             recipeChoices,
             environment,
+            recipeRules,
             cancellation);
         return planner.runFluid(fluid, amount, stock);
     }
@@ -680,7 +773,7 @@ public final class CraftPlanner {
                     continue;
                 }
                 ItemStack wanted = key.toStack(1);
-                recipes.addAll(recipesFor(key));
+                recipes.addAll(recipesForChoice(key));
                 if (key.getDamage() == OreDictionary.WILDCARD_VALUE || ToolLogic.isToolStack(wanted)) {
                     recipes.addAll(recipesMatching(wanted));
                 }
@@ -899,7 +992,7 @@ public final class CraftPlanner {
         if (!collect && plan != null && !plan.isPossible() && plan.getProblem() != PlanProblem.NONE) {
             return plan;
         }
-        if (!collect && !toolsProvided && (plan == null || plan.isPossible())) {
+        if (!collect && !toolsProvided && rules.isEmpty() && (plan == null || plan.isPossible())) {
             CraftPlan exact = improveWithExactSearch(targetKey, amount, plan);
             if (exact != null) {
                 plan = exact;
@@ -970,7 +1063,7 @@ public final class CraftPlanner {
                     continue;
                 }
                 ItemStack wanted = key.toStack(1);
-                recipes.addAll(recipesFor(key));
+                recipes.addAll(recipesForChoice(key));
                 if (key.getDamage() == OreDictionary.WILDCARD_VALUE || ToolLogic.isToolStack(wanted)) {
                     recipes.addAll(recipesMatching(wanted));
                 }
@@ -1946,7 +2039,7 @@ public final class CraftPlanner {
                 }
                 comparing = wasComparing;
                 if (made.isSuccess()) {
-                    Quality quality = quality(made.state);
+                    Quality quality = quality(made.state).withRank(rules.recipeRank(key, recipe));
                     if (bestQuality == null || quality.betterThan(bestQuality)) {
                         bestState = made.state;
                         bestQuality = quality;
@@ -2219,6 +2312,11 @@ public final class CraftPlanner {
             }
         }
         Collections.sort(result, (first, second) -> {
+            int firstRank = rules.recipeRank(key, first);
+            int secondRank = rules.recipeRank(key, second);
+            if (firstRank != secondRank) {
+                return Integer.compare(firstRank, secondRank);
+            }
             int order = Double.compare(
                 gaps.get(first)
                     .doubleValue(),
@@ -2271,7 +2369,8 @@ public final class CraftPlanner {
     private ItemStack leastGap(State state, List<ItemStack> templates) {
         ItemStack best = null;
         double least = Double.POSITIVE_INFINITY;
-        for (ItemStack template : orderByPreference(templates)) {
+        List<ItemKey> networkPreferred = networkPreferredMaterials(templates);
+        for (ItemStack template : orderByPreference(templates, networkPreferred)) {
             double gap = state.path.contains(ItemKey.of(template)) ? Double.MAX_VALUE : gap(template);
             if (best == null || gap < least) {
                 best = template;
@@ -2518,7 +2617,8 @@ public final class CraftPlanner {
                 templates = filtered;
             }
         }
-        List<ItemStack> orderedTemplates = orderByPreference(templates);
+        List<ItemKey> networkPreferred = networkPreferredMaterials(templates);
+        List<ItemStack> orderedTemplates = orderByPreference(templates, networkPreferred);
         State work = state.copy();
         Contribution contribution = new Contribution();
         long remaining = uses;
@@ -2528,7 +2628,7 @@ public final class CraftPlanner {
                 break;
             }
             List<ItemKey> keys = matchingKeys(work, template, strictNbt);
-            sortByPreference(keys);
+            sortByPreference(keys, networkPreferred);
             for (ItemKey key : keys) {
                 if (remaining <= 0L) {
                     break;
@@ -2630,7 +2730,8 @@ public final class CraftPlanner {
                 if (addRemainder) {
                     addContainerRemainder(trial, candidate, got);
                 }
-                Quality quality = quality(trial);
+                int materialRank = networkPreferred.indexOf(candidate);
+                Quality quality = quality(trial).withRank(materialRank < 0 ? Integer.MAX_VALUE : materialRank);
                 if (bestQuality == null || quality.betterThan(bestQuality)) {
                     bestState = trial;
                     bestContribution = trialContribution;
@@ -3620,6 +3721,11 @@ public final class CraftPlanner {
             }
             final State empty = new State();
             Collections.sort(cached, (first, second) -> {
+                int firstRank = rules.recipeRank(key, first);
+                int secondRank = rules.recipeRank(key, second);
+                if (firstRank != secondRank) {
+                    return Integer.compare(firstRank, secondRank);
+                }
                 int order = Double.compare(
                     recipeLowerBoundPerRun(first, empty) / (double) first.getOutputCount(),
                     recipeLowerBoundPerRun(second, empty) / (double) second.getOutputCount());
@@ -3864,17 +3970,64 @@ public final class CraftPlanner {
         if (key == null) {
             return Collections.emptyList();
         }
-        String fixedId = choices.fixedRecipe(key);
-        if (fixedId == null) {
-            return recipesFor(key);
-        }
         List<CraftRecipe> cached = choiceRecipeCache.get(key);
-        if (cached == null) {
-            CraftRecipe fixed = recipeWithId(recipesFor(key), fixedId, key);
-            cached = fixed == null ? Collections.<CraftRecipe>emptyList() : Collections.singletonList(fixed);
-            choiceRecipeCache.put(key, cached);
+        if (cached != null) {
+            return cached;
         }
-        return cached;
+        List<CraftRecipe> all = recipesFor(key);
+        List<CraftRecipe> result;
+        if (rules.isEmpty()) {
+            String fixedId = choices.fixedRecipe(key);
+            if (fixedId == null) {
+                result = all;
+            } else {
+                CraftRecipe fixed = recipeWithId(all, fixedId, key);
+                result = fixed == null ? Collections.<CraftRecipe>emptyList() : Collections.singletonList(fixed);
+            }
+        } else {
+            List<CraftRecipe> allowed = rules.applyTo(key, all);
+            String networkPick = rules.preferredRecipe(key);
+            boolean networkChosen = networkPick != null && allowed.size() == 1
+                && networkPick.equals(
+                    allowed.get(0)
+                        .getId());
+            if (networkChosen) {
+                result = allowed;
+            } else {
+                String fixedId = choices.fixedRecipe(key);
+                if (fixedId == null) {
+                    result = allowed;
+                } else {
+                    CraftRecipe fixed = recipeWithId(all, fixedId, key);
+                    if (fixed == null) {
+                        // Fixed recipe gone: report missing, never silently switch (port rule).
+                        result = Collections.emptyList();
+                    } else if (rules.forbidsRecipe(fixed)) {
+                        // The network rule wins over the player's fixed choice, as in the original.
+                        result = allowed;
+                    } else if (containsRecipe(allowed, fixed)) {
+                        result = Collections.singletonList(fixed);
+                    } else {
+                        result = allowed;
+                    }
+                }
+            }
+        }
+        choiceRecipeCache.put(key, result);
+        return result;
+    }
+
+    private static boolean containsRecipe(List<CraftRecipe> recipes, CraftRecipe wanted) {
+        if (recipes == null || wanted == null) {
+            return false;
+        }
+        for (CraftRecipe recipe : recipes) {
+            if (recipe == wanted || recipe != null && wanted.getId()
+                .equals(recipe.getId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static CraftRecipe recipeWithId(List<CraftRecipe> recipes, String id, ItemKey key) {
@@ -4317,14 +4470,56 @@ public final class CraftPlanner {
         return new ArrayList<ItemKey>(keys);
     }
 
-    private List<ItemStack> orderByPreference(List<ItemStack> templates) {
-        if (preferred.isEmpty() || templates.size() < 2) {
+    private List<ItemKey> networkPreferredMaterials(List<ItemStack> templates) {
+        if (templates == null || templates.size() < 2 || !rules.hasMaterialRules()) {
+            return Collections.emptyList();
+        }
+        List<ItemKey> keys = new ArrayList<ItemKey>(templates.size());
+        for (ItemStack template : templates) {
+            ItemKey key = template == null ? null : ItemKey.of(template);
+            if (key != null && !keys.contains(key)) {
+                keys.add(key);
+            }
+        }
+        return rules.preferredMaterials(keys);
+    }
+
+    private List<ItemStack> orderByPreference(List<ItemStack> templates, List<ItemKey> networkPreferred) {
+        if (preferred.isEmpty() && networkPreferred.isEmpty() || templates.size() < 2) {
             return templates;
         }
         List<ItemStack> ordered = new ArrayList<ItemStack>(templates);
         // Collections.sort is stable, so ties keep the recipe's original order.
-        Collections.sort(ordered, (first, second) -> Integer.compare(preferenceRank(first), preferenceRank(second)));
+        Collections.sort(ordered, (first, second) -> {
+            int firstRank = templatePreferenceRank(first, networkPreferred);
+            int secondRank = templatePreferenceRank(second, networkPreferred);
+            if (firstRank != secondRank) {
+                return Integer.compare(firstRank, secondRank);
+            }
+            return Integer.compare(preferenceRank(first), preferenceRank(second));
+        });
         return ordered;
+    }
+
+    private int templatePreferenceRank(ItemStack template, List<ItemKey> networkPreferred) {
+        if (networkPreferred.isEmpty() || template == null) {
+            return Integer.MAX_VALUE;
+        }
+        ItemKey key = ItemKey.of(template);
+        if (key == null) {
+            return Integer.MAX_VALUE;
+        }
+        for (int i = 0; i < networkPreferred.size(); i++) {
+            if (networkPreferred.get(i)
+                .equals(key)
+                || ToolLogic.templateMatches(
+                    template,
+                    networkPreferred.get(i)
+                        .toStack(1))) {
+                return i;
+            }
+        }
+        return Integer.MAX_VALUE;
     }
 
     private int preferenceRank(ItemStack template) {
@@ -4339,12 +4534,19 @@ public final class CraftPlanner {
         return Integer.MAX_VALUE;
     }
 
-    private void sortByPreference(List<ItemKey> keys) {
-        if (preferred.isEmpty() || keys.size() < 2) {
+    private void sortByPreference(List<ItemKey> keys, List<ItemKey> networkPreferred) {
+        if (preferred.isEmpty() && networkPreferred.isEmpty() || keys.size() < 2) {
             return;
         }
         // Collections.sort is stable, so unlisted keys keep their produced/stock order.
         Collections.sort(keys, (first, second) -> {
+            int firstNet = networkPreferred.indexOf(first);
+            int secondNet = networkPreferred.indexOf(second);
+            if (firstNet != secondNet) {
+                return Integer.compare(
+                    firstNet < 0 ? Integer.MAX_VALUE : firstNet,
+                    secondNet < 0 ? Integer.MAX_VALUE : secondNet);
+            }
             int firstRank = preferred.indexOf(first);
             int secondRank = preferred.indexOf(second);
             if (firstRank < 0 && secondRank < 0) {
@@ -4677,7 +4879,7 @@ public final class CraftPlanner {
                 betterWork = Math.min(betterWork, beforeBetter);
                 continue;
             }
-            Quality candidate = quality(made.state);
+            Quality candidate = quality(made.state).withRank(rules.recipeRank(recipe.getOutputKey(), recipe));
             if (bestQuality == null || candidate.betterThan(bestQuality)) {
                 bestState = made.state;
                 bestQuality = candidate;
@@ -4720,8 +4922,45 @@ public final class CraftPlanner {
                         ordered.add(recipe);
                     }
                 }
+                if (!rules.isEmpty()) {
+                    Map<ItemKey, List<CraftRecipe>> byOutput = new LinkedHashMap<ItemKey, List<CraftRecipe>>();
+                    for (CraftRecipe recipe : ordered) {
+                        ItemKey output = recipe.getOutputKey();
+                        if (output != null) {
+                            List<CraftRecipe> group = byOutput.get(output);
+                            if (group == null) {
+                                group = new ArrayList<CraftRecipe>();
+                                byOutput.put(output, group);
+                            }
+                            group.add(recipe);
+                        }
+                    }
+                    List<CraftRecipe> filtered = new ArrayList<CraftRecipe>(ordered.size());
+                    for (CraftRecipe recipe : ordered) {
+                        ItemKey output = recipe.getOutputKey();
+                        if (output == null) {
+                            String type = recipe.getMachineType();
+                            if (type != null && rules.forbidsMachine(type, type)) {
+                                continue;
+                            }
+                            filtered.add(recipe);
+                            continue;
+                        }
+                        List<CraftRecipe> group = byOutput.get(output);
+                        List<CraftRecipe> allowed = rules.applyTo(output, group);
+                        if (containsRecipe(allowed, recipe)) {
+                            filtered.add(recipe);
+                        }
+                    }
+                    ordered = filtered;
+                }
                 final State empty = new State();
                 Collections.sort(ordered, (first, second) -> {
+                    int firstRank = rules.recipeRank(first.getOutputKey(), first);
+                    int secondRank = rules.recipeRank(second.getOutputKey(), second);
+                    if (firstRank != secondRank) {
+                        return Integer.compare(firstRank, secondRank);
+                    }
                     double firstAmount = Math.max(1L, first.getFluidOutputAmount(fluid));
                     double secondAmount = Math.max(1L, second.getFluidOutputAmount(fluid));
                     int order = Double.compare(
@@ -5603,9 +5842,25 @@ public final class CraftPlanner {
         final long materialTaken;
         final long crafts;
         final int steps;
+        final int rank;
 
         Quality(double missing, double materialCost, double timeTicks, boolean timeUnknown, double energyEu,
             double toolWear, long materialTaken, long crafts, int steps) {
+            this(
+                missing,
+                materialCost,
+                timeTicks,
+                timeUnknown,
+                energyEu,
+                toolWear,
+                materialTaken,
+                crafts,
+                steps,
+                Integer.MAX_VALUE);
+        }
+
+        Quality(double missing, double materialCost, double timeTicks, boolean timeUnknown, double energyEu,
+            double toolWear, long materialTaken, long crafts, int steps, int rank) {
             this.missing = missing;
             this.timeUnknown = timeUnknown;
             this.materialCost = materialCost;
@@ -5615,9 +5870,32 @@ public final class CraftPlanner {
             this.materialTaken = materialTaken;
             this.crafts = crafts;
             this.steps = steps;
+            this.rank = rank;
+        }
+
+        Quality withRank(int newRank) {
+            return new Quality(
+                missing,
+                materialCost,
+                timeTicks,
+                timeUnknown,
+                energyEu,
+                toolWear,
+                materialTaken,
+                crafts,
+                steps,
+                newRank);
         }
 
         boolean betterThan(Quality other) {
+            boolean firstPossible = missing == 0.0D;
+            boolean secondPossible = other.missing == 0.0D;
+            if (firstPossible != secondPossible) {
+                return firstPossible;
+            }
+            if (rank != other.rank) {
+                return rank < other.rank;
+            }
             if (!close(missing, other.missing)) {
                 return missing < other.missing;
             }

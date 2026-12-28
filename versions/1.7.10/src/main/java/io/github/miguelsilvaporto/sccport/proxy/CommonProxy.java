@@ -4,6 +4,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.FMLCommonHandler;
+import io.github.miguelsilvaporto.sccport.controller.ControllerSyncMessage;
 import io.github.miguelsilvaporto.sccport.forge.Forge;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
 import io.github.miguelsilvaporto.sccport.order.OrderAvailableMessage;
@@ -55,6 +56,8 @@ public class CommonProxy {
     public void handleOrderIngredient(OrderIngredientMessage message) {}
 
     public void handleTerminalFluidList(TerminalFluidListMessage message) {}
+
+    public void handleControllerSync(ControllerSyncMessage message) {}
 
     public void openController(World world, int x, int y, int z) {}
 

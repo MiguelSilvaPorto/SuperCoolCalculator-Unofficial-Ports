@@ -6,8 +6,10 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
+import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 
@@ -15,8 +17,10 @@ import io.github.miguelsilvaporto.sccport.terminal.TerminalItemCodec;
 public final class OrderRecipeCodec {
 
     private static final int MAGIC = 0x53435250; // "SCRP"
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final int MAX_DECOMPRESSED = 2 * 1024 * 1024;
+    private static final int MAX_RULE_TEXT = 512;
+    private static final int MAX_MACHINE_CHOICES = 32;
 
     private OrderRecipeCodec() {}
 
@@ -41,6 +45,10 @@ public final class OrderRecipeCodec {
                 data.getKind()
                     .ordinal());
             OrderBinary.writeString(out, data.getReasonKey(), 128);
+            out.writeBoolean(data.hasRule());
+            OrderBinary.writeString(out, data.getPreferredRecipe(), MAX_RULE_TEXT);
+            writeStrings(out, data.getRuleOrder(), RecipeRules.MAX_ENTRIES);
+            writeStrings(out, data.getRuleNever(), RecipeRules.MAX_NEVER);
             List<OrderRecipeData.Card> cards = data.getCards();
             if (cards.size() > data.getPageSize()) {
                 throw new IOException("too many cards for the page");
@@ -55,6 +63,23 @@ public final class OrderRecipeCodec {
                 OrderWire.writeVarInt(out, card.getOutputCount());
                 OrderBinary.writeString(out, card.getMachineType(), 128);
                 out.writeBoolean(card.isFixed());
+                int flags = 0;
+                if (card.isForbiddenType()) {
+                    flags |= 1;
+                }
+                if (card.isForbiddenRecipe()) {
+                    flags |= 2;
+                }
+                if (card.isMachineChoosable()) {
+                    flags |= 4;
+                }
+                if (card.isMachineRunnable()) {
+                    flags |= 8;
+                }
+                out.writeByte(flags);
+                OrderWire.writeVarInt(out, card.getRank());
+                OrderBinary.writeString(out, card.getMachinePick(), 128);
+                writeStrings(out, card.getMachineChoices(), MAX_MACHINE_CHOICES);
                 List<OrderRecipeData.Slot> slots = card.getSlots();
                 if (slots.size() > OrderLimits.MAX_RECIPE_INGREDIENTS) {
                     throw new IOException("too many ingredients");
@@ -82,6 +107,33 @@ public final class OrderRecipeCodec {
         }
     }
 
+    private static void writeStrings(DataOutputStream out, List<String> values, int max) throws IOException {
+        List<String> list = values == null ? Collections.<String>emptyList() : values;
+        if (list.size() > max) {
+            throw new IOException("too many rule entries");
+        }
+        OrderWire.writeVarInt(out, list.size());
+        for (String value : list) {
+            if (value == null || value.isEmpty()) {
+                throw new IOException("empty rule entry");
+            }
+            OrderBinary.writeString(out, value, MAX_RULE_TEXT);
+        }
+    }
+
+    private static List<String> readStrings(DataInputStream in, int max) throws IOException {
+        int count = OrderBinary.readCount(in, 0, max);
+        List<String> result = new ArrayList<String>(count);
+        for (int i = 0; i < count; i++) {
+            String value = OrderBinary.readString(in, MAX_RULE_TEXT);
+            if (value == null || value.isEmpty()) {
+                throw new IOException("empty rule entry");
+            }
+            result.add(value);
+        }
+        return result;
+    }
+
     public static OrderRecipeData decode(byte[] data, OrderWire.Resolver resolver) {
         if (data == null || data.length > OrderLimits.MAX_RECIPES_BYTES || resolver == null) {
             throw new IllegalArgumentException("recipe page data");
@@ -89,8 +141,12 @@ public final class OrderRecipeCodec {
         try {
             byte[] raw = TerminalItemCodec.decompress(data, MAX_DECOMPRESSED);
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(raw));
-            if (in.readInt() != MAGIC || in.readInt() != VERSION) {
+            if (in.readInt() != MAGIC) {
                 throw new IOException("bad header");
+            }
+            int version = in.readInt();
+            if (version != 1 && version != 2) {
+                throw new IOException("bad version");
             }
             int nonce = in.readInt();
             ItemKey item = OrderWire.readKey(in, resolver);
@@ -102,6 +158,16 @@ public final class OrderRecipeCodec {
                 throw new IOException("bad kind");
             }
             String reason = OrderBinary.readString(in, 128);
+            boolean hasRule = false;
+            String preferredRecipe = null;
+            List<String> ruleOrder = Collections.emptyList();
+            List<String> ruleNever = Collections.emptyList();
+            if (version >= 2) {
+                hasRule = in.readBoolean();
+                preferredRecipe = OrderBinary.readString(in, MAX_RULE_TEXT);
+                ruleOrder = readStrings(in, RecipeRules.MAX_ENTRIES);
+                ruleNever = readStrings(in, RecipeRules.MAX_NEVER);
+            }
             int cardCount = OrderBinary.readCount(in, 0, pageSize);
             OrderRecipeData.Kind kind = OrderRecipeData.Kind.values()[kindOrdinal];
             if (kind != OrderRecipeData.Kind.PAGE && cardCount != 0) {
@@ -116,6 +182,29 @@ public final class OrderRecipeCodec {
                 int outputCount = OrderBinary.readCount(in, 1, 100000);
                 String machineType = OrderBinary.readString(in, 128);
                 boolean fixed = in.readBoolean();
+                boolean forbiddenType = false;
+                boolean forbiddenRecipe = false;
+                int rank = 0;
+                boolean machineChoosable = false;
+                boolean machineRunnable = true;
+                String machinePick = null;
+                List<String> machineChoices = Collections.emptyList();
+                if (version >= 2) {
+                    int flags = in.readUnsignedByte();
+                    if ((flags & ~15) != 0) {
+                        throw new IOException("bad card flags");
+                    }
+                    forbiddenType = (flags & 1) != 0;
+                    forbiddenRecipe = (flags & 2) != 0;
+                    machineChoosable = (flags & 4) != 0;
+                    machineRunnable = (flags & 8) != 0;
+                    rank = OrderBinary.readCount(in, 0, RecipeRules.MAX_ENTRIES);
+                    machinePick = OrderBinary.readString(in, 128);
+                    machineChoices = readStrings(in, MAX_MACHINE_CHOICES);
+                } else {
+                    machineChoosable = machineType != null && !machineType.isEmpty()
+                        && !RecipeRules.CRAFTING_TYPE.equals(machineType);
+                }
                 int slotCount = OrderBinary.readCount(in, 0, OrderLimits.MAX_RECIPE_INGREDIENTS);
                 List<OrderRecipeData.Slot> slots = new ArrayList<OrderRecipeData.Slot>(slotCount);
                 for (int j = 0; j < slotCount; j++) {
@@ -134,13 +223,37 @@ public final class OrderRecipeCodec {
                     int omitted = OrderBinary.readCount(in, 0, 1_000_000);
                     slots.add(new OrderRecipeData.Slot(ingredientKey, tool, options, omitted));
                 }
-                cards.add(new OrderRecipeData.Card(recipeId, outputCount, machineType, fixed, slots));
+                cards.add(
+                    new OrderRecipeData.Card(
+                        recipeId,
+                        outputCount,
+                        machineType,
+                        fixed,
+                        slots,
+                        forbiddenType,
+                        forbiddenRecipe,
+                        rank,
+                        machineChoosable,
+                        machineRunnable,
+                        machinePick,
+                        machineChoices));
             }
             if (in.available() != 0) {
                 throw new IOException("trailing bytes");
             }
-            OrderRecipeData result = OrderRecipeData
-                .decoded(nonce, item, page, pageSize, totalCount, kind, reason, cards);
+            OrderRecipeData result = OrderRecipeData.decoded(
+                nonce,
+                item,
+                page,
+                pageSize,
+                totalCount,
+                kind,
+                reason,
+                cards,
+                hasRule,
+                preferredRecipe,
+                ruleOrder,
+                ruleNever);
             if (kind == OrderRecipeData.Kind.PAGE && totalCount > 0 && page >= result.getTotalPages()) {
                 throw new IOException("page out of range");
             }
