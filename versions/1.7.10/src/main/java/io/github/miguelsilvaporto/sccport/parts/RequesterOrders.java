@@ -42,6 +42,8 @@ public final class RequesterOrders {
 
     public static final int MAX_ORDER = 100000;
     public static final int MAX_BACKOFF_SECONDS = 600;
+    /** A parked write is abandoned after this many turns, so a changing network cannot hold it for ever. */
+    private static final int MAX_PENDING_TICKS = 1200;
 
     private static OrderWorker worker;
     private static int active;
@@ -54,6 +56,7 @@ public final class RequesterOrders {
         final long requestedAmount;
         final boolean quiet;
         final int token;
+        int attempts;
 
         PendingRequest(TileEntityRequester tile, int rowIndex, long requestedAmount, boolean quiet, int token) {
             this.tile = tile;
@@ -190,13 +193,23 @@ public final class RequesterOrders {
                 continue;
             }
             NetworkView live = tile.orderView();
+            if (live != null) {
+                live.keepFresh(tile);
+            }
             boolean fresh;
             try {
                 fresh = live == null || !live.isRefreshing() || live.readMissing();
             } catch (Throwable ignored) {
-                fresh = false;
+                waiting.remove();
+                abandonPending(tile, row);
+                continue;
             }
             if (!fresh) {
+                pending.attempts++;
+                if (pending.attempts > MAX_PENDING_TICKS) {
+                    waiting.remove();
+                    abandonPending(tile, row);
+                }
                 continue;
             }
             waiting.remove();
@@ -251,6 +264,7 @@ public final class RequesterOrders {
             row.nextAt = world.getTotalWorldTime() + 100L;
             return false;
         }
+        view.keepFresh(tile);
         RecipeSource source = RecipePreparer.current();
         if (source == null || !source.isReady()) {
             row.state = "norecipe";
@@ -334,6 +348,9 @@ public final class RequesterOrders {
                 boolean missing = plan != null && plan.hasMissing();
                 if (missing && !refreshed) {
                     NetworkView view = tile.orderView();
+                    if (view != null) {
+                        view.keepFresh(tile);
+                    }
                     if (view != null && view.isRefreshing()) {
                         if (view.readMissing()) {
                             request(tile, rowIndex, row, requestedAmount, quiet, true);
@@ -402,6 +419,23 @@ public final class RequesterOrders {
             }
         } finally {
             finished();
+        }
+    }
+
+    private static void abandonPending(TileEntityRequester tile, RequesterRow row) {
+        if (row == null) {
+            return;
+        }
+        row.inFlight = false;
+        row.waiting = 0;
+        row.jobFails = Math.min(row.jobFails + 1, 30);
+        row.state = "jobfailed";
+        row.lastFail = Localized.translate("scc_parts.requester.fail.execution_failed");
+        long now = tile != null && tile.getWorldObj() != null ? tile.getWorldObj().getTotalWorldTime() : 0L;
+        row.nextAt = now + backoffSeconds(row, true) * 20L;
+        row.period = backoffSeconds(row, true) * 20;
+        if (tile != null) {
+            tile.markSync();
         }
     }
 

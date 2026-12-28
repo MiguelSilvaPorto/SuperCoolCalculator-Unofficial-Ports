@@ -58,7 +58,8 @@ public final class MonitorServer {
             }
             NetworkView view = NetworkCache.view(world, x, y, z);
             if (view != null) {
-                if (view.isDiscovering()) {
+                view.keepFresh(state);
+                if (view.isDiscovering() && !view.readMissing()) {
                     return;
                 }
                 nextCount = new NetworkFluids(view).list()
@@ -72,7 +73,8 @@ public final class MonitorServer {
             }
             NetworkView view = NetworkCache.view(world, x, y, z);
             if (view != null) {
-                if (view.isDiscovering()) {
+                view.keepFresh(state);
+                if (view.isDiscovering() && !view.readMissing()) {
                     return;
                 }
                 nextCount = view.count(key);

@@ -83,6 +83,8 @@ public final class OrderServer {
     private static final Map<EntityPlayerMP, PlanSignature> LAST_PLAN = new WeakHashMap<EntityPlayerMP, PlanSignature>();
     private static final Map<EntityPlayerMP, Long> LAST_PLAN_TICK = new WeakHashMap<EntityPlayerMP, Long>();
     private static final List<PendingOrder> PENDING_ORDERS = new ArrayList<PendingOrder>();
+    /** A parked order is answered after this many turns, so a changing network cannot hold it for ever. */
+    private static final int MAX_PENDING_TICKS = 1200;
 
     private static final class PendingOrder {
 
@@ -90,6 +92,7 @@ public final class OrderServer {
         final OrderRequestMessage message;
         final NetworkView network;
         final long epoch;
+        int attempts;
 
         PendingOrder(EntityPlayerMP player, OrderRequestMessage message, NetworkView network, long epoch) {
             this.player = player;
@@ -416,18 +419,37 @@ public final class OrderServer {
                 waiting.remove();
                 continue;
             }
+            pending.network.keepFresh(pending);
             boolean fresh;
             try {
                 fresh = !pending.network.isRefreshing() || pending.network.readMissing();
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 SccPort.LOG.warn("Could not read the missing part of an order", e);
                 waiting.remove();
+                failPendingOrder(pending.player, pending.message);
                 continue;
             }
-            if (fresh) {
-                waiting.remove();
-                handleOrderRequest(pending.player, pending.message, true);
+            if (!fresh) {
+                pending.attempts++;
+                if (pending.attempts > MAX_PENDING_TICKS) {
+                    waiting.remove();
+                    failPendingOrder(pending.player, pending.message);
+                }
+                continue;
             }
+            waiting.remove();
+            handleOrderRequest(pending.player, pending.message, true);
+        }
+    }
+
+    private static void failPendingOrder(EntityPlayerMP player, OrderRequestMessage message) {
+        if (player == null || message == null) {
+            return;
+        }
+        ItemStack stack = message.getTargetStack();
+        ItemKey key = stack == null ? null : ItemKey.of(stack);
+        if (key != null) {
+            sendResult(player, OrderResultData.executionFailed(key, message.getAmount()));
         }
     }
 
@@ -482,6 +504,7 @@ public final class OrderServer {
         final RecipeRules rules;
         try {
             NetworkView network = NetworkCache.view(world, message.getX(), message.getY(), message.getZ());
+            network.keepFresh(player);
             if (network.isDiscovering() && !network.readMissing()) {
                 sendPlan(player, encodeBoundedOrFallback(OrderPlanData.busy(nonce, targetKey, amount)));
                 return;
@@ -640,6 +663,7 @@ public final class OrderServer {
         try {
             NetworkView network = NetworkCache.view(world, x, y, z);
             snapshotView = network;
+            network.keepFresh(player);
             if (network.isDiscovering() && !network.readMissing()) {
                 PENDING_ORDERS.add(new PendingOrder(player, message, network, EPOCH.get()));
                 return;
@@ -705,6 +729,7 @@ public final class OrderServer {
                 }
                 if (!plan.isPossible()) {
                     if (plan.hasMissing() && !refreshed && snapshotView.isRefreshing()) {
+                        snapshotView.keepFresh(player);
                         if (snapshotView.readMissing()) {
                             handleOrderRequest(player, message, true);
                         } else {

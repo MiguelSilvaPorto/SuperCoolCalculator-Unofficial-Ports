@@ -53,7 +53,6 @@ public final class ShiftCraftSession {
     private boolean stepping;
     private int crafts;
     private int groups;
-    private long waitingFromPass = -1L;
 
     private CraftingGridLogic.RecipeMatch match;
     private ItemKey[] matchedKeys;
@@ -205,24 +204,16 @@ public final class ShiftCraftSession {
         NetworkView view = (NetworkView) network;
         CraftingGridLogic.refillMatrix(matrix, state, network);
         if (workPossible(matrix)) {
-            waitingFromPass = -1L;
             return RECOVER_READY;
         }
-        if (waitingFromPass < 0L) {
-            if (!view.isRefreshing()) {
-                return RECOVER_NOTHING;
-            }
-            waitingFromPass = view.completedRefreshPasses();
+        if (!view.isRefreshing()) {
+            return RECOVER_NOTHING;
         }
-        if (view.completedRefreshPasses() == waitingFromPass) {
-            if (!view.readMissing() && view.completedRefreshPasses() == waitingFromPass) {
-                return RECOVER_WAIT;
-            }
+        if (!view.readMissing()) {
+            return RECOVER_WAIT;
         }
         CraftingGridLogic.refillMatrix(matrix, state, network);
-        boolean ready = workPossible(matrix);
-        waitingFromPass = -1L;
-        return ready ? RECOVER_READY : RECOVER_NOTHING;
+        return workPossible(matrix) ? RECOVER_READY : RECOVER_NOTHING;
     }
 
     private ItemStack resultFor(InventoryCrafting matrix) {

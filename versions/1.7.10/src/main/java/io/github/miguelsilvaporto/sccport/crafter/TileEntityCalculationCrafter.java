@@ -364,6 +364,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
         }
         if (items instanceof NetworkView) {
             NetworkView network = (NetworkView) items;
+            network.keepFresh(this);
             if (network.isDiscovering() && !network.readMissing()) {
                 return false;
             }

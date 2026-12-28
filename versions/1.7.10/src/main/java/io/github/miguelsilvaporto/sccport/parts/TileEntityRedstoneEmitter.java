@@ -138,6 +138,10 @@ public class TileEntityRedstoneEmitter extends TileEntity implements SettingsCar
             try {
                 NetworkView view = NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
                 if (view != null) {
+                    view.keepFresh(this);
+                    if (view.isDiscovering() && !view.readMissing()) {
+                        return;
+                    }
                     stock = view.count(item);
                 }
             } catch (Throwable ignored) {

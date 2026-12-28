@@ -321,6 +321,7 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
         boolean terminal = view != null && hasTerminal(view);
         Map<ItemKey, Long> stock = null;
         if (view != null) {
+            view.keepFresh(this);
             try {
                 stock = view.list();
             } catch (Throwable ignored) {
