@@ -192,8 +192,7 @@ class LassoAndStarTest {
     @Test
     void aCreatureThatCannotComeBackIsNotCaught() {
         bubbles(5, 1);
-        GravityTestWorld.Cow unknown = new GravityTestWorld.Cow(world) {
-        };
+        GravityTestWorld.Cow unknown = new GravityTestWorld.Cow(world) {};
         GravityTestWorld.Cow[] both = { unknown, new GravityTestWorld.Homeless(world, 1) };
         for (GravityTestWorld.Cow each : both) {
             each.setPosition(2.5D, 64.0D, 2.5D);
