@@ -568,11 +568,11 @@ class GregTechMultiProcessingTest {
         assertNull(GregTechRecipes.convert(recipe, TYPE, "chemical_reactor"));
         setField(recipe, "mOutputChances", new int[] { 10000, 5000 });
 
-        // Low gravity / cleanroom special values are skipped as impossible here.
+        // Low gravity / cleanroom special values are read: the planner does not model the room.
         setField(recipe, "mSpecialValue", Integer.valueOf(-100));
-        assertNull(GregTechRecipes.convert(recipe, TYPE, "chemical_reactor"));
+        assertNotNull(GregTechRecipes.convert(recipe, TYPE, "chemical_reactor"));
         setField(recipe, "mSpecialValue", Integer.valueOf(-200));
-        assertNull(GregTechRecipes.convert(recipe, TYPE, "chemical_reactor"));
+        assertNotNull(GregTechRecipes.convert(recipe, TYPE, "chemical_reactor"));
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {

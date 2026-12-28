@@ -248,10 +248,6 @@ public final class GregTechRecipes {
                 || !boolFieldDefaultTrue(recipe, "mEnabled")) {
                 return null;
             }
-            int special = intField(recipe, "mSpecialValue", 0);
-            if (special == -100 || special == -200 || special == -300) {
-                return null;
-            }
             if (hasAlternativeFluidInputs(recipe)) {
                 return null;
             }

@@ -7,6 +7,7 @@
 package io.github.miguelsilvaporto.sccport.processing;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,9 +30,15 @@ public final class MachineRecipeCatalog {
 
     private static final ConcurrentHashMap<String, MachineRecipeIndex> CACHE = new ConcurrentHashMap<String, MachineRecipeIndex>();
     private static final ConcurrentHashMap<String, Integer> BUILDS = new ConcurrentHashMap<String, Integer>();
+    private static final ConcurrentHashMap<String, Integer> COUNTS = new ConcurrentHashMap<String, Integer>();
     private static final ConcurrentHashMap<String, MachineRecipeStats.ListStats> STATS = new ConcurrentHashMap<String, MachineRecipeStats.ListStats>();
     private static volatile Map<String, Object> gregTechMaps;
+    private static volatile int gregTechRegistrySize = -1;
     private static volatile Set<ItemKey> everyOutput;
+    private static final ConcurrentHashMap<Class<?>, Method> BACKEND_METHODS = new ConcurrentHashMap<Class<?>, Method>();
+    private static final ConcurrentHashMap<Class<?>, Method> CATEGORY_METHODS = new ConcurrentHashMap<Class<?>, Method>();
+    private static volatile Field allMapsField;
+    private static volatile boolean allMapsFieldLookedUp;
 
     private MachineRecipeCatalog() {}
 
@@ -42,7 +49,10 @@ public final class MachineRecipeCatalog {
         }
         MachineRecipeIndex cached = CACHE.get(machineType);
         if (cached != null) {
-            return cached;
+            if (!isStale(machineType)) {
+                return cached;
+            }
+            CACHE.remove(machineType, cached);
         }
         MachineRecipeIndex built = CACHE.computeIfAbsent(machineType, type -> {
             Integer count = BUILDS.get(type);
@@ -66,6 +76,10 @@ public final class MachineRecipeCatalog {
                     MachineRecipeReadResult result = GregTechRecipeReader.readMap(map);
                     MachineRecipeStats.ListStats stats = result.stats();
                     STATS.put(machineType, stats);
+                    COUNTS.put(
+                        machineType,
+                        Integer.valueOf(
+                            stats.raw() > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) stats.raw()));
                     SccPort.LOG.info("Machine recipes {}: {}", machineType, stats.summary());
                     if (stats.assemblyLineRecipes() > 0L) {
                         SccPort.LOG.warn(
@@ -97,20 +111,21 @@ public final class MachineRecipeCatalog {
     }
 
     static Map<String, Object> gregTechMaps() {
+        int registrySize = gregTechRegistrySize();
         Map<String, Object> existing = gregTechMaps;
-        if (existing != null) {
+        if (existing != null && (registrySize < 0 || registrySize == gregTechRegistrySize)) {
             return existing;
         }
         synchronized (MachineRecipeCatalog.class) {
-            if (gregTechMaps != null) {
+            registrySize = gregTechRegistrySize();
+            if (gregTechMaps != null && (registrySize < 0 || registrySize == gregTechRegistrySize)) {
                 return gregTechMaps;
             }
             Map<String, Object> maps = new LinkedHashMap<String, Object>();
             boolean foundField = false;
             try {
-                Class<?> recipeMap = Class.forName("gregtech.api.recipe.RecipeMap");
-                Field allField = recipeMap.getField("ALL_RECIPE_MAPS");
-                Object all = allField.get(null);
+                Field allField = allMapsField();
+                Object all = allField == null ? null : allField.get(null);
                 if (all instanceof Map) {
                     foundField = true;
                     for (Map.Entry<?, ?> entry : new ArrayList<Map.Entry<?, ?>>(((Map<?, ?>) all).entrySet())) {
@@ -134,7 +149,108 @@ public final class MachineRecipeCatalog {
                 maps = legacyRecipeMaps();
             }
             gregTechMaps = Collections.unmodifiableMap(maps);
+            gregTechRegistrySize = registrySize;
             return gregTechMaps;
+        }
+    }
+
+    private static int gregTechRegistrySize() {
+        try {
+            Object all = gregTechAllMaps();
+            return all instanceof Map ? ((Map<?, ?>) all).size() : -1;
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    private static Object gregTechAllMaps() throws ReflectiveOperationException {
+        Field field = allMapsField();
+        return field == null ? null : field.get(null);
+    }
+
+    private static Field allMapsField() {
+        if (allMapsFieldLookedUp) {
+            return allMapsField;
+        }
+        synchronized (MachineRecipeCatalog.class) {
+            if (allMapsFieldLookedUp) {
+                return allMapsField;
+            }
+            try {
+                Class<?> recipeMap = Class.forName("gregtech.api.recipe.RecipeMap");
+                allMapsField = recipeMap.getField("ALL_RECIPE_MAPS");
+                allMapsField.setAccessible(true);
+            } catch (Throwable ignored) {
+                allMapsField = null;
+            }
+            allMapsFieldLookedUp = true;
+            return allMapsField;
+        }
+    }
+
+    private static boolean isStale(String machineType) {
+        if (machineType == null || !machineType.startsWith("gregtech:")) {
+            return false;
+        }
+        Integer built = COUNTS.get(machineType);
+        Object map = gregTechMaps().get(machineType);
+        if (map == null) {
+            return false;
+        }
+        if (built == null) {
+            return true;
+        }
+        int now = mapRecipeCount(map);
+        return now >= 0 && now != built.intValue();
+    }
+
+    private static int mapRecipeCount(Object map) {
+        if (map == null) {
+            return -1;
+        }
+        Object backend = cachedInvoke(map, "getBackend", BACKEND_METHODS);
+        if (backend != null) {
+            Object categories = cachedInvoke(backend, "getRecipeCategoryMap", CATEGORY_METHODS);
+            if (categories instanceof Map) {
+                int total = 0;
+                boolean any = false;
+                for (Object value : ((Map<?, ?>) categories).values()) {
+                    if (value instanceof java.util.Collection) {
+                        total += ((java.util.Collection<?>) value).size();
+                        any = true;
+                    }
+                }
+                if (any) {
+                    return total;
+                }
+            }
+        }
+        Object all = GregTechRecipes.invoke(map, "getAllRecipes");
+        return all instanceof java.util.Collection ? ((java.util.Collection<?>) all).size() : -1;
+    }
+
+    private static Object cachedInvoke(Object target, String name, ConcurrentHashMap<Class<?>, Method> cache) {
+        if (target == null) {
+            return null;
+        }
+        Class<?> type = target.getClass();
+        Method method = cache.get(type);
+        if (method == null) {
+            try {
+                method = type.getMethod(name);
+                method.setAccessible(true);
+            } catch (Throwable ignored) {
+                return null;
+            }
+            Method previous = cache.putIfAbsent(type, method);
+            if (previous != null) {
+                method = previous;
+            }
+        }
+        try {
+            return method.invoke(target);
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -198,9 +314,13 @@ public final class MachineRecipeCatalog {
     public static void clear() {
         CACHE.clear();
         BUILDS.clear();
+        COUNTS.clear();
         STATS.clear();
         gregTechMaps = null;
+        gregTechRegistrySize = -1;
         everyOutput = null;
+        BACKEND_METHODS.clear();
+        CATEGORY_METHODS.clear();
         MachineRecipeSource.clearGraphs();
         GregTechRecipeReader.clearCaches();
     }
