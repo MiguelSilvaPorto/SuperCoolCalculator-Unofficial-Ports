@@ -27,6 +27,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -786,9 +787,12 @@ public class TileEntityProcessingCalculator extends TileEntity {
                     int chunk = (int) Math.min(64L, count);
                     ItemStack stack = entry.getKey()
                         .toStack(chunk);
+                    count -= chunk;
+                    if (WrenchDrops.record(stack)) {
+                        continue;
+                    }
                     worldObj.spawnEntityInWorld(
                         new EntityItem(worldObj, xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, stack));
-                    count -= chunk;
                 }
             }
             engine.clearPendingReturns();

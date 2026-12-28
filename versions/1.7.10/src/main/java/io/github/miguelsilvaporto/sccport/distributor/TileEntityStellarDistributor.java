@@ -42,6 +42,7 @@ import io.github.miguelsilvaporto.sccport.controller.EnergyEndpoint;
 import io.github.miguelsilvaporto.sccport.controller.EnergyPolicy;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.gear.GearWirelessCharging;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.processing.DistributorClassifier;
 import io.github.miguelsilvaporto.sccport.processing.DistributorEndpoint;
 import io.github.miguelsilvaporto.sccport.processing.DistributorEngine;
@@ -405,6 +406,9 @@ public class TileEntityStellarDistributor extends TileEntity implements IInvento
                 continue;
             }
             modules[i] = null;
+            if (WrenchDrops.record(stack)) {
+                continue;
+            }
             EntityItem item = new EntityItem(
                 world,
                 x + 0.5D + (world.rand.nextDouble() - 0.5D) * 0.5D,

@@ -22,6 +22,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCue;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
@@ -109,6 +110,9 @@ public class BlockStarAnvil extends BlockContainer {
             if (!world.isRemote && !drops.isEmpty()) {
                 for (ItemStack stack : drops) {
                     if (stack == null || stack.stackSize <= 0) {
+                        continue;
+                    }
+                    if (WrenchDrops.record(stack)) {
                         continue;
                     }
                     EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack);

@@ -132,7 +132,7 @@ scc.guide.tips.t4=Middle-click a craftable entry, or left-click one with no stoc
 scc.guide.tips.t5=Click a recent-order entry to reopen its order window, Shift + click orders it again, right-click forgets it.
 scc.guide.tips.shortcuts=Useful shortcuts
 scc.guide.tips.shortcut1=SCC terminal and machine windows can be dragged; the pin in the corner keeps their position. The corner grip changes terminal rows and columns, or GUI scale with Ctrl.
-scc.guide.tips.shortcut2=The Wrench turns part blocks; Shift + right-click dismantles our part blocks with their contents. The Network Tool reports a network; the Settings Card copies settings (Shift + right-click copy, right-click paste).
+scc.guide.tips.shortcut2=The Wrench turns any SCC block with a front and dismantles any SCC block with Shift + right-click, keeping its contents and settings. The Network Tool reports a network; the Settings Card copies settings (Shift + right-click copy, right-click paste).
 
 # Overview
 scc.guide.overview.what=Super Cool Calculator turns a pile of chests and machines into one network: storage, terminals, crafting and machine automation, power, wireless access and a star-powered tech tree.
@@ -542,7 +542,7 @@ scc.guide.tools.wireless_net1=A Wireless Transmitter links networks to Wireless 
 scc.guide.tools.wireless_net2=The transmitter's range must cover the receiver; right-click it with an empty hand for a chat report of its range and online receiver count.
 scc.guide.tools.wireless_net3=Wireless links never load chunks; a receiver reports asleep, gone or out of range when the link cannot work, and reconnects when both ends are loaded.
 scc.guide.tools.tools=Tools
-scc.guide.tools.wrench1=Wrench: right-click turns Interface, Requester, Constructor, Destructor and the wall Redstone Emitter; Shift + right-click dismantles our part blocks with their contents and settings. Other SCC blocks refuse it.
+scc.guide.tools.wrench1=Wrench: right-click turns every SCC block with a front, in the original order, and says when a block cannot be turned. Shift + right-click dismantles any SCC block with its contents and settings; items go into your inventory, or to the ground only when it is full. On a cable, Shift + right-click removes only the hit part and leaves the cable.
 scc.guide.tools.network_tool1=Network Tool: right-click a network block for a report of blocks, storage, controller and power. Shift + right-click a Stellar Distributor to bind the tool to it for Linked/Area selection; Shift + right-click air unbinds it.
 scc.guide.tools.network_tool2=The tool only reports and links; it copies no items or settings.
 scc.guide.tools.settings_card1=Settings Card: Shift + right-click a block to copy its settings, then plain right-click another block of the same kind to paste them. Shift + right-click air clears the card.

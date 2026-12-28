@@ -28,6 +28,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.assembly.HarvesterAssembly;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.forge.ForgeBlockIcons;
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 
 /** Sky Harvester core: single (1x1), Big (3x3) and Huge (5x5) variants. */
 public class BlockSkyHarvester extends BlockContainer {
@@ -266,6 +267,9 @@ public class BlockSkyHarvester extends BlockContainer {
                 List<ItemStack> drops = harvester.drain();
                 for (ItemStack stack : drops) {
                     if (stack == null || stack.stackSize <= 0) {
+                        continue;
+                    }
+                    if (WrenchDrops.record(stack)) {
                         continue;
                     }
                     EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, stack);

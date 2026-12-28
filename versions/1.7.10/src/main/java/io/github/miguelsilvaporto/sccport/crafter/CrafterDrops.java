@@ -6,6 +6,7 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
 /** Last-resort drop of items a failed rollback could not put back into storage (never voided). */
@@ -29,7 +30,11 @@ public final class CrafterDrops {
             while (remaining > 0L) {
                 int size = (int) Math.min(maxStack, remaining);
                 remaining -= size;
-                EntityItem entity = new EntityItem(world, x + 0.5D, y + 1.0D, z + 0.5D, key.toStack(size));
+                ItemStack stack = key.toStack(size);
+                if (WrenchDrops.record(stack)) {
+                    continue;
+                }
+                EntityItem entity = new EntityItem(world, x + 0.5D, y + 1.0D, z + 0.5D, stack);
                 entity.delayBeforeCanPickup = 10;
                 world.spawnEntityInWorld(entity);
             }
