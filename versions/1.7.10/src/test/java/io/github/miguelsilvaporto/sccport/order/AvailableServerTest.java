@@ -23,6 +23,13 @@ import net.minecraft.world.chunk.IChunkProvider;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.craft.AvailabilityChecker;
+import io.github.miguelsilvaporto.sccport.craft.AvailabilityIndex;
+import io.github.miguelsilvaporto.sccport.craft.AvailabilityRecipes;
+import io.github.miguelsilvaporto.sccport.craft.CraftRecipe;
+import io.github.miguelsilvaporto.sccport.craft.FluidOption;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
+import io.github.miguelsilvaporto.sccport.craft.Ingredient;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import sun.misc.Unsafe;
@@ -150,4 +157,44 @@ class AvailableServerTest {
         }
     }
 
+    /** Glass comes only out of the furnace: it could be ordered but never stood in the list of the terminal. */
+    @Test
+    void whatOnlyAMachineMakesIsListedAsWell() {
+        ItemStack sand = new ItemStack(new Item());
+        ItemStack glass = new ItemStack(new Item());
+        ItemStack sandstone = new ItemStack(new Item());
+        CraftRecipe smelting = CraftRecipe.machine(
+            glass,
+            "minecraft:furnace",
+            java.util.Collections.<Ingredient>emptyList(),
+            java.util.Collections.singletonList(Ingredient.of(sand)));
+        java.util.List<CraftRecipe> machine = java.util.Collections.singletonList(smelting);
+        Set<ItemKey> table = java.util.Collections.singleton(ItemKey.of(sandstone));
+        Set<ItemKey> orderable = AvailableServer.orderable(table, machine);
+        assertTrue(orderable.contains(ItemKey.of(sandstone)));
+        assertTrue(orderable.contains(ItemKey.of(glass)));
+        Map<ItemKey, Long> stock = java.util.Collections.singletonMap(ItemKey.of(sand), Long.valueOf(16L));
+        AvailabilityRecipes graph = AvailabilityRecipes
+            .of(AvailabilityIndex.empty(), AvailabilityIndex.ofRecipes(machine));
+        assertTrue(available(graph, stock, orderable).contains(ItemKey.of(glass)));
+        assertFalse(available(graph, stock, table).contains(ItemKey.of(glass)), "this was the fault");
+        assertFalse(
+            available(graph, new LinkedHashMap<ItemKey, Long>(), orderable).contains(ItemKey.of(glass)),
+            "nothing without sand");
+    }
+
+    private static Set<ItemKey> available(AvailabilityRecipes graph, Map<ItemKey, Long> stock, Set<ItemKey> orderable) {
+        return AvailabilityChecker
+            .compute(
+                graph,
+                stock,
+                FluidStore.empty(),
+                FluidOption.AUTO,
+                stock,
+                java.util.Collections.<ItemKey>emptySet(),
+                orderable,
+                Long.MAX_VALUE,
+                null)
+            .getAvailable();
+    }
 }

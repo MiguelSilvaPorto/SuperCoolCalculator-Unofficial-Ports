@@ -108,6 +108,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
     private final TerminalPinRow pinRow = new TerminalPinRow();
     private final OrderDialog orderDialog;
     private int craftableRevision = -1;
+    private List<ItemKey> machineOnly = Collections.emptyList();
     private int availableRevision = -1;
     private int recentRevision = -1;
     private int hiddenRevision = -1;
@@ -352,6 +353,21 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         SccPort.network.sendToServer(new TerminalResyncMessage(terminalX, terminalY, terminalZ));
     }
 
+    /** Made by the crafting table, or now possible with the machines of this network. */
+    private boolean canOrder(ItemKey key) {
+        return CraftableClient.isCraftable(key) || AvailableClient.contains(terminalX, terminalY, terminalZ, key);
+    }
+
+    private List<ItemKey> machineOnlyKeys() {
+        List<ItemKey> result = new ArrayList<ItemKey>();
+        for (ItemKey key : AvailableClient.keys(terminalX, terminalY, terminalZ)) {
+            if (!CraftableClient.isCraftable(key)) {
+                result.add(key);
+            }
+        }
+        return result;
+    }
+
     private void rebuildFromState() {
         stock = listState.snapshot();
         List<ItemKey> craftableKeys;
@@ -360,7 +376,12 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         } else if (preferences.isOnlyAvailableCraftable()) {
             craftableKeys = AvailableClient.keys(terminalX, terminalY, terminalZ);
         } else {
+            machineOnly = machineOnlyKeys();
             craftableKeys = CraftableClient.keys();
+            if (!machineOnly.isEmpty()) {
+                craftableKeys = new ArrayList<ItemKey>(craftableKeys);
+                craftableKeys.addAll(machineOnly);
+            }
         }
         allEntries = TerminalSearch
             .entries(NeiHidden.filterEntries(OrderTerminalList.merge(stock, craftableKeys, true)));
@@ -1006,7 +1027,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                 TerminalEntry entry = cell == null ? null : cell.item();
                 if (entry != null && !GuiScreen.isShiftKeyDown()
                     && !GuiScreen.isCtrlKeyDown()
-                    && CraftableClient.isCraftable(entry.getKey())) {
+                    && canOrder(entry.getKey())) {
                     openOrderDialog(entry.getKey(), 0L);
                 }
             }
@@ -1297,7 +1318,8 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         }
         if (availableRevision != AvailableClient.revision()) {
             availableRevision = AvailableClient.revision();
-            if (preferences.isOnlyAvailableCraftable()) {
+            if (preferences.isOnlyAvailableCraftable()
+                || preferences.isShowCraftable() && !machineOnly.equals(machineOnlyKeys())) {
                 rebuildFromState();
             }
         }
@@ -1545,7 +1567,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
         lines.add(1, EnumChatFormatting.GRAY + I18n.format("gui.scc_unofficial.terminal.stock.total", count));
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint"));
         lines.add(EnumChatFormatting.DARK_GRAY + I18n.format("gui.scc_unofficial.terminal.take.hint2"));
-        if (CraftableClient.isCraftable(entry.getKey())) {
+        if (canOrder(entry.getKey())) {
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.craftable"));
             lines.add(EnumChatFormatting.AQUA + I18n.format("scc.gui.terminal.order.middle"));
         }
@@ -1851,7 +1873,7 @@ public class GuiTerminal extends SccContainerScreen<ContainerTerminal> {
                         int color = SccGui.blend(SccGui.COUNT_TEXT, SccGui.FLASH_TO, TerminalFlashes.STRENGTH * flash);
                         SccGui.count(fontRendererObj, x, y, TerminalNumbers.shortNumber(entry.getCount()), true, color);
                     }
-                    if (CraftableClient.isCraftable(entry.getKey())) {
+                    if (canOrder(entry.getKey())) {
                         if (entry.getCount() <= 0L) {
                             SccGui.craftBadge(x, y);
                         } else {
