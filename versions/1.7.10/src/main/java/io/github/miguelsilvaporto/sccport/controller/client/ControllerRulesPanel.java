@@ -176,7 +176,7 @@ public final class ControllerRulesPanel {
             if (StandingOrders.SMELT.equals(rule.output())) {
                 SccGui.glyph("fuel", x + 29, ry + 2, 6, 6, SccGui.WARN);
             }
-            String title = StandingOrders.entryDisplayName(rule.input()) + " \u2192 "
+            String title = StandingOrders.entryDisplayName(rule.input()) + " -> "
                 + StandingOrders.entryDisplayName(rule.output());
             title += "  \u00b7  " + (rule.mode() == StandingOrders.MODE_OVERFLOW
                 ? ControllerUi.tr("scc.gui.rules.mode.overflow.short", "above %s", Long.valueOf(rule.threshold()))
