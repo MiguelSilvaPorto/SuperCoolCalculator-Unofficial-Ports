@@ -831,12 +831,13 @@ class BlockSettingsRoundTripTest {
         c.augment.accept(block, scenario.tile);
         if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockCableCovered
             && scenario.tile instanceof TileEntityCable) {
-            if (!((TileEntityCable) scenario.tile).setFacade(WrenchTestSupport.FACADE_BLOCK, WrenchTestSupport.FACADE_META)) {
+            if (!((TileEntityCable) scenario.tile)
+                .setFacade(WrenchTestSupport.FACADE_BLOCK, WrenchTestSupport.FACADE_META)) {
                 throw new AssertionError("could not set the facade on the covered cable round-trip");
             }
         }
         return scenario;
-     }
+    }
 
     @Test
     void everyTileEntityBlockHasARoundTripCase() {

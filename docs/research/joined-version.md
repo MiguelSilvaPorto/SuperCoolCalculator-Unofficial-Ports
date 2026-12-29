@@ -766,3 +766,128 @@ terminal, logic, parts, vault, gear, sky, order and processing classes passed.
   own or free files changed); left for the reviewer/finish step.
 - Not checked: no real game, dedicated server, GUI, renderer, network packet or gameplay
   interaction was run by hand; only compilation, static checks and the JVM test suite were run.
+
+## 18. Security merge, client use answers, third-version rights and facades (task 119)
+
+### Merge
+
+`agent/omp/facades-security` (`15112f2a`) was merged into the third version (`5200474a`) as one
+merge commit, `6b8bbb80`. Conflict resolutions kept both intentions:
+
+- `licenses/SuperCoolCalculator-1.7.3-LICENSE.txt`: kept both the third-version gravity/logic
+  sections and the branch facade/security sections.
+- `SccPort.java`, `ItemCable.java`, `ItemStorageConnector.java`, `ItemTerminalPanel.java`: kept
+  imports and registrations from both sides (`NetworkCache`, `PlayerItems`, `TooltipLines`,
+  `SccSecurity` and the security classes).
+- `CraftingGridRequestHandler.java`: kept the branch TAKE check and the third-version deferred
+  `container.requestGridSync()`.
+- `CraftingTransferHandler.java`: kept the branch TAKE/PUT checks and the third-version
+  `allowRequest()`, `CraftingDrops.giveOrDrop`, `PlayerItems.changed` and
+  `detectAndSendChanges()`.
+- `TerminalClickHandler.java`: kept the third-version `protectedStack`/`networkTouched` state and
+  the branch right check for empty-cursor TAKE, cursor PUT and shift-click player->network PUT.
+- `NeiRecipePagesTest.java`: kept the branch tab order entries; the tab list length is 230
+  (the third-version 228 plus `security_terminal` and `facade`).
+
+### Client use answers
+
+- `GearLink.tryLink` now returns `false` on the client before changing the stack or NBT; the
+  server links, calls `PlayerItems.changed(player)` and sends `scc.gear.msg.linked`.
+- `BlockCalculatorController.onBlockActivated` no longer opens the client controller window while
+  the held blade/drill is attempting a gear link (`GearLink.attemptsLink`).
+- `MonitorEvents.onLeftClick` returns on the client without canceling the client
+  `PlayerInteractEvent` or setting its `useBlock`/`useItem` to DENY; the server still denies and
+  performs the storage click.
+- Audited all `onItemUseFirst` implementations, client `PlayerInteractEvent` cancellation,
+  `onBlockActivated` client-only answers, `onLeftClickEntity`, and key/mouse handlers; the table
+  is appended to `docs/research/use-sync.md`.
+- `ClientUseAnswersTest` calls every mod item overriding `onItemUseFirst` (the blade, drill and
+  wrench) with a client world and asserts `false`; it also checks that client gear linking leaves
+  the stack untouched, server linking syncs and links, controller activation does not open while
+  linking, and a client monitor left click is not canceled.
+
+### Third-version rights
+
+All checks remain server-side and early-exit when `ControllerConfig.security()` is off (no scan,
+no chat, no refusal):
+
+- `SccSecurity.check`, `checkNear`, `checkBreak`, `may`, `mayId`, `mayJoin` and the new
+  `mayNear`/`checkJoin` helpers avoid touching `NetworkCache` when security is off; operator
+  early exits skip the view. `checkBreak` asks the touched network for non-network own blocks near
+  it. `ThirdVersionSecurityTest.withRightsOffChecksDoNotScanOrSendAnything` proves no cache miss
+  and no message while off.
+- Gravity Lift: `BlockGravityLift.onBlockActivated`, `GravityLift.status` and
+  `GravityLift.start` ask BUILD (the queued `LiftRequestMessage` request is rechecked on the
+  server thread when it executes); `GravityProtection.mayPlace`/`mayBreak` and the UUID overload
+  for blocks in flight ask BUILD through `checkNear`/`checkBreak`/`mayNear`, covering the gauntlet,
+  grenade, lasso, bubble and Little Star. Item placement uses `checkJoin`.
+- Logic Calculator: `LogicAccess` uses controller BUILD/TAKE when security is on and preserves
+  owner/operator rules when off; `BlockLogicCalculator` open, `LogicEditHandler` PING/SAVE/
+  ROUTE_RECIPES and direct `applyFromEditor` ask BUILD; surplus save/evaluation asks TAKE;
+  order evaluation asks ORDER; `LogicOrders.submit` and `applyPlanOutcome` recheck ORDER on the
+  async completion path; `ItemLogicCalculator` placement uses `checkJoin`.
+- Multiblocks/processing: `MultiblockProbeMessage` asks BUILD through `checkNear`;
+  `BlockProcessingCalculator`, `BlockCalculationCrafter`, `BlockGreatCrafter`, `BlockCrafterPart`,
+  `CrafterGui.openGreat` and `CrafterProxy.getServerGuiElement` ask BUILD directly in addition to
+  the existing `GuiHandler`/packet checks; processing/crafter/transfer/breaking item placement
+  uses `checkJoin`.
+- Vault items: `BlockVaultStorage` window open, `VaultDrain.drain`, `ItemVaultStorage.placeBlockAt`
+  and `TierUpgrades.useOn` (all upgradable blocks, including vaults) ask BUILD; break and wrench
+  paths use `checkBreak` as before.
+- Wrench on every block: `PartWrenchLogic.turn` uses `checkNear`, `dismantle` uses `checkBreak`,
+  and `NetworkEvents.onBreak` includes every own block; `checkBreak` falls back to the touching
+  network for a non-network own block. Facade removal remains before parts/cable.
+- Waiting paths: `ContainerCraftingTerminal.stepShiftCraft` rechecks TAKE before every continued
+  shift-click tick and cancels when revoked; `OrderServer` rechecks ORDER in both the async plan
+  and order worker completion callbacks (pending orders already re-enter `handleOrderRequest`);
+  `LogicOrders` rechecks in `submit` and `applyPlanOutcome`.
+- New focused tests: `ThirdVersionSecurityTest`, `VaultSecurityTest`, `LogicSecurityTest`,
+  `CraftingRightsTickTest`, `OrderAsyncSecurityTest`, `GravitySecurityTest`, plus the existing
+  `SecuritySystemTest`, `LogicTileTest`, `LogicEditHandlerTest` and `GravityLiftTest`.
+  `LogicSecurityTest.delayedOrderOutcomeRechecksOrderAfterRevocation` proves a delivered outcome
+  is refused after Order is revoked and still executes for a trusted owner;
+  `OrderAsyncSecurityTest.revokingOrderWhilePlanningStopsTheDelayedResult` does the same at the
+  `OrderServer` worker completion callback (using a headless ready preparer and the real worker).
+
+### Facades
+
+- `BlockSettingsRoundTripTest` now sets a stamped facade on the `BlockCableCovered` case and
+  checks the facade item exactly once for hand break, wrench (first click removes only the facade,
+  second dismantles the cable), and explosion, then restores the facade on the reassembled cable.
+- `WrenchTestSupport` provides the registered facade block/item fixture and a headless light hook.
+- `NoticeNetworkTest.aChestThroughAFacadeCoveredCableStillNotifiesTheNetwork` proves a chest change
+  next to a facade-covered cable still reaches the cached network view. `FacadeTest` continues to
+  pass.
+
+### Test method names
+
+The two merge parents and the result were compared by extracting every `@Test`/
+`@ParameterizedTest` method name under `src/test/java/io/github/miguelsilvaporto/sccport`:
+
+- third-version parent `5200474a`: 2348 source methods (2344 unique names);
+- branch parent `15112f2a`: 1933 source methods (1930 unique names);
+- result: 2411 source methods (2407 unique names).
+
+No name from the third-version parent is missing. The only two branch names absent are the ones
+already renamed before this merge and explained in sections 1/14: `AvailableServerTest`'s
+`oneStatePerNetworkAndCancelledOnStockChangeOrLastClose` became
+`oneStatePerNetworkThatFinishesWhileTheStockChangesAndEndsWithTheLastWindow`, and
+`ProcessingResourceSafetyTest`'s `brokenFormedMultiblockSalvagesEveryItemToolAndFluidOnce` became
+`brokenFormedMultiblockPausesAndResumesWithConservation`. All other branch names and all 21 new
+task methods are present (5 in `ClientUseAnswersTest`, 4 in `LogicSecurityTest`, 4 in
+`VaultSecurityTest`, 3 in `ThirdVersionSecurityTest`, 2 in `GravitySecurityTest`, 1 in
+`CraftingRightsTickTest`, 1 in `OrderAsyncSecurityTest`, and 1 in `NoticeNetworkTest`).
+
+### Verification and open items (task 119)
+
+- Focused post-change tests (`ClientUseAnswersTest`, `GearLinkTest`, `security.*`,
+  `VaultSecurityTest`, `LogicSecurityTest`, `LogicTileTest`, `LogicEditHandlerTest`,
+  `CraftingRightsTickTest`, `CraftingClickTickTest`, `GravitySecurityTest`, `GravityLiftTest`,
+  `BlockSettingsRoundTripTest`, `WrenchAllBlocksTest`, `SettingsItemBehaviorTest`,
+  `NoticeNetworkTest`, `FacadeTest`,   `CrafterJobTest`, `CrafterTierTest`, `MultiblockTest`, `MultiblockStructureAndInfoTest`,
+  `ProcessingCalculatorTileTest`, `ProcessingEngineTest`, `OrderAsyncSecurityTest`):
+  `BUILD SUCCESSFUL`, 0 failures.
+- Final full build: PENDING.
+- `python scripts/agents.py check` / `conflicts`: PENDING.
+- Not checked: no real game, dedicated server, GUI, renderer, network packet or gameplay
+  interaction was run by hand; only compilation, static checks and the JVM test suite were run.

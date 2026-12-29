@@ -238,7 +238,10 @@ public final class SccSecurity {
     }
 
     public static boolean check(EntityPlayer player, World world, int x, int y, int z, Right right) {
-        if (world == null || world.isRemote || player == null || right == null || !securityEnabled()
+        if (world == null || world.isRemote
+            || player == null
+            || right == null
+            || !securityEnabled()
             || isOperator(player)) {
             return true;
         }
@@ -257,7 +260,10 @@ public final class SccSecurity {
      * Outside a network there is nothing to check and the action stays open as before.
      */
     public static boolean checkNear(EntityPlayer player, World world, int x, int y, int z, Right right) {
-        if (world == null || world.isRemote || player == null || right == null || !securityEnabled()
+        if (world == null || world.isRemote
+            || player == null
+            || right == null
+            || !securityEnabled()
             || isOperator(player)) {
             return true;
         }

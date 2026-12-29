@@ -38,8 +38,7 @@ public final class LogicAccess {
             if (world == null) {
                 return false;
             }
-            return SccSecurity
-                .check(player, world, tile.xCoord, tile.yCoord, tile.zCoord, SccSecurity.Right.BUILD);
+            return SccSecurity.check(player, world, tile.xCoord, tile.yCoord, tile.zCoord, SccSecurity.Right.BUILD);
         }
         boolean operator = false;
         try {
@@ -66,8 +65,7 @@ public final class LogicAccess {
             if (world == null) {
                 return false;
             }
-            return SccSecurity
-                .check(player, world, tile.xCoord, tile.yCoord, tile.zCoord, SccSecurity.Right.TAKE);
+            return SccSecurity.check(player, world, tile.xCoord, tile.yCoord, tile.zCoord, SccSecurity.Right.TAKE);
         }
         return mayEdit(player, tile);
     }

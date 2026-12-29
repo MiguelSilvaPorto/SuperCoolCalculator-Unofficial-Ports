@@ -26,15 +26,15 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
+import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.gear.GearLink;
 import io.github.miguelsilvaporto.sccport.gear.StellarBladeItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarDrillItem;
 import io.github.miguelsilvaporto.sccport.gear.StellarGearItem;
+import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakePlayer;
-import io.github.miguelsilvaporto.sccport.proxy.CommonProxy;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakeWorld;
 import io.github.miguelsilvaporto.sccport.terminal.BlockMonitor;
 import io.github.miguelsilvaporto.sccport.terminal.MonitorEvents;
@@ -134,17 +134,21 @@ class ClientUseAnswersTest {
             if (child.isDirectory()) {
                 collectItems(child, packageName + "." + child.getName(), result);
             } else if (child.getName()
-                .endsWith(".class") && !child.getName()
+                .endsWith(".class")
+                && !child.getName()
                     .contains("$")) {
-                String name = packageName + "." + child.getName()
-                    .substring(0, child.getName()
-                        .length() - 6);
-                Class<?> type = Class.forName(name, false, SccPort.class.getClassLoader());
-                if (!type.isInterface() && !Modifier.isAbstract(type.getModifiers())
-                    && Item.class.isAssignableFrom(type)) {
-                    result.add(type);
-                }
-            }
+                        String name = packageName + "."
+                            + child.getName()
+                                .substring(
+                                    0,
+                                    child.getName()
+                                        .length() - 6);
+                        Class<?> type = Class.forName(name, false, SccPort.class.getClassLoader());
+                        if (!type.isInterface() && !Modifier.isAbstract(type.getModifiers())
+                            && Item.class.isAssignableFrom(type)) {
+                            result.add(type);
+                        }
+                    }
         }
     }
 

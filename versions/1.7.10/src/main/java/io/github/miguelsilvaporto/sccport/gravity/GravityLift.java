@@ -292,8 +292,8 @@ public final class GravityLift {
     /** Text for a click with an empty hand. */
     static void status(EntityPlayer player, TileEntityGravityLift tile) {
         if (player != null && tile != null
-            && !SccSecurity.check(player, tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord,
-                SccSecurity.Right.BUILD)) {
+            && !SccSecurity
+                .check(player, tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, SccSecurity.Right.BUILD)) {
             return;
         }
         if (!ControllerConfig.get()
