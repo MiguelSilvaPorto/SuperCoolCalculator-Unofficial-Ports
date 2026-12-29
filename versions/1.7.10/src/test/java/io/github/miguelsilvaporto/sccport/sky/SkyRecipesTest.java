@@ -37,7 +37,7 @@ class SkyRecipesTest {
     @Test
     void forgingHasAllTenSkyRecipesWithTheirChainsAndCosts() {
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(98, recipes.size());
+        assertEquals(100, recipes.size());
         String[] lensIds = { "lens_red_dwarf", "lens_yellow_star", "lens_blue_giant", "lens_neutron_star",
             "lens_singularity" };
         SccTier[] lensTiers = { SccTier.RED_DWARF, SccTier.YELLOW_STAR, SccTier.BLUE_GIANT, SccTier.NEUTRON_STAR,
@@ -158,7 +158,7 @@ class SkyRecipesTest {
                     .label(),
                 recipe.id() + " matter label");
         }
-        assertEquals(98, seen.size());
+        assertEquals(100, seen.size());
     }
 
     @Test
@@ -206,7 +206,7 @@ class SkyRecipesTest {
         items.starChart = Sky.STAR_CHART;
         items.surveyTool = Sky.QUARRY_SURVEY_TOOL;
         List<ForgeCrafting.Definition> defs = ForgeRecipes.crafting(items);
-        assertEquals(36, defs.size());
+        assertEquals(41, defs.size());
 
         ForgeCrafting.Definition lens = ForgeCrafting.byId(defs, "lens_basic");
         assertNotNull(lens);
@@ -439,7 +439,7 @@ class SkyRecipesTest {
             String other = signatures.put(signature, definition.id());
             assertTrue(other == null, definition.id() + " shares ingredients with " + other);
         }
-        assertEquals(36, signatures.size());
+        assertEquals(41, signatures.size());
 
         // Each sky recipe also has a unique item multiset even when labels fall back.
         Set<Item> skyOutputs = new HashSet<Item>();

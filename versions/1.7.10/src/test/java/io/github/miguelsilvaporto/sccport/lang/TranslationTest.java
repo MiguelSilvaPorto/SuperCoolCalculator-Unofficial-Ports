@@ -44,11 +44,11 @@ import io.github.miguelsilvaporto.sccport.tier.SccTier;
  */
 class TranslationTest {
 
-    private static final String[] EXPECTED_DOMAINS = { "scc_breaking/lang", "scc_crafters/lang", "scc_deco/lang",
-        "scc_forge/lang", "scc_gravity/lang", "scc_guide/lang", "scc_logic/lang", "scc_order/lang", "scc_parts/lang",
-        "scc_processing/lang", "scc_sky/lang", "scc_terminals/lang", "scc_tools/lang", "scc_transfer/lang",
-        "scc_unofficial/lang", "scc_unofficial/gear_lang", "scc_unofficial/terminal_fluid/lang", "scc_vault/lang",
-        "scc_window/lang" };
+    private static final String[] EXPECTED_DOMAINS = { "scc_breaking/lang", "scc_cradle/lang", "scc_crafters/lang",
+        "scc_deco/lang", "scc_forge/lang", "scc_gravity/lang", "scc_guide/lang", "scc_logic/lang", "scc_order/lang",
+        "scc_parts/lang", "scc_processing/lang", "scc_sky/lang", "scc_terminals/lang", "scc_tools/lang",
+        "scc_transfer/lang", "scc_unofficial/lang", "scc_unofficial/gear_lang", "scc_unofficial/terminal_fluid/lang",
+        "scc_vault/lang", "scc_window/lang" };
 
     private static final Pattern KEY_PATTERN = Pattern.compile("^[A-Za-z0-9_.-]+$");
     private static final Pattern FORMAT_PATTERN = Pattern.compile("%(?:\\d+\\$)?[sdif]|%%");
@@ -117,6 +117,13 @@ class TranslationTest {
         ALLOWED_EQUAL.put("scc.logic.style.chat", "original term Chat");
         ALLOWED_EQUAL.put("scc.logic.sum.player.online", "symbolic format");
         ALLOWED_EQUAL.put("scc.msg.logic.message", "symbolic format");
+        ALLOWED_EQUAL.put("scc.gui.cradle.hm", "unit format");
+        ALLOWED_EQUAL.put("scc.gui.cradle.m", "unit format");
+        ALLOWED_EQUAL.put("scc.gui.cradle.rate", "unit format");
+        ALLOWED_EQUAL.put("scc.gui.cradle.rate.stars", "unit format");
+        ALLOWED_EQUAL.put("scc.gui.cradle.s", "unit format");
+        ALLOWED_EQUAL.put("scc.gui.cradle.stage.pulsar", "original term Pulsar");
+        ALLOWED_EQUAL.put("scc.gui.cradle.stage.supernova", "original term Supernova");
     }
 
     /** Canonical Brazilian Portuguese names that must not drift back to older port names. */
@@ -146,6 +153,12 @@ class TranslationTest {
         CANONICAL_NAMES.put("item.chronon.name", "Chronon");
         CANONICAL_NAMES.put("scc.gui.chart.title", "Carta Celeste");
         CANONICAL_NAMES.put("scc.gui.harvester.title", "Colheitadeira Celeste");
+        CANONICAL_NAMES.put("tile.stellar_cradle.name", "Berço Estelar");
+        CANONICAL_NAMES.put("tile.confinement_coil.name", "Bobina de Contenção");
+        CANONICAL_NAMES.put("tile.cradle_deck.name", "Deck do Berço");
+        CANONICAL_NAMES.put("tile.cradle_obelisk.name", "Obelisco do Berço");
+        CANONICAL_NAMES.put("tile.mini_sun.name", "Mini-Sol");
+        CANONICAL_NAMES.put("scc.gui.cradle.title", "Berço Estelar");
     }
 
     private static final String[] FORBIDDEN_LEFTOVERS = { "Processing Calculator", "Stellar Gear",
@@ -610,6 +623,85 @@ class TranslationTest {
             "filter.empty",
             "filter.black",
             "filter.white");
+        requireFamily(
+            missing,
+            en,
+            pt,
+            "scc.gui.cradle.stage.",
+            "black_hole",
+            "blue_giant",
+            "collapse",
+            "empty",
+            "igniting",
+            "pulsar",
+            "red_dwarf",
+            "supernova",
+            "yellow_star");
+        requireFamily(
+            missing,
+            en,
+            pt,
+            "scc.gui.cradle.about.",
+            "black_hole",
+            "blue_giant",
+            "collapse",
+            "empty",
+            "igniting",
+            "pulsar",
+            "red_dwarf",
+            "supernova",
+            "yellow_star");
+        requireFamily(
+            missing,
+            en,
+            pt,
+            "scc.gui.cradle.next.",
+            "black_hole",
+            "blue_giant",
+            "collapse",
+            "empty",
+            "igniting",
+            "pulsar",
+            "red_dwarf",
+            "supernova",
+            "yellow_star");
+        requireFamily(
+            missing,
+            en,
+            pt,
+            "scc.gui.cradle.state.",
+            "barrier",
+            "blocked",
+            "blocked.great",
+            "burning",
+            "collapse",
+            "feeding",
+            "hungry",
+            "igniting",
+            "incomplete",
+            "incomplete.great",
+            "incomplete.overlap",
+            "nofilter",
+            "nopower",
+            "noseed",
+            "pulsing",
+            "supernova");
+        requireFamily(
+            missing,
+            en,
+            pt,
+            "scc.gui.cradle.keep.short.",
+            "barrier",
+            "missing",
+            "offline",
+            "ordered",
+            "pulled",
+            "ready");
+        requireFamily(missing, en, pt, "scc.gui.cradle.food.", "busy", "full", "idle", "missing", "ordered", "stocked");
+        for (String slot : new String[] { "matter", "output", "seed" }) {
+            require(missing, en, pt, "scc.gui.cradle.slot." + slot);
+            require(missing, en, pt, "scc.gui.cradle.slot." + slot + ".tip");
+        }
         assertTrue(missing.isEmpty(), "generated dynamic keys missing from languages: " + missing);
     }
 

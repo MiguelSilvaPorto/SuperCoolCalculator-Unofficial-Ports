@@ -36,7 +36,7 @@ class ForgeRecipesTest {
     @Test
     void forgingTableHasEveryImplementedReaction() {
         List<ForgeRecipe> recipes = ForgeRecipes.forging();
-        assertEquals(98, recipes.size());
+        assertEquals(100, recipes.size());
         Set<String> ids = new HashSet<String>();
         for (ForgeRecipe recipe : recipes) {
             assertTrue(ids.add(recipe.id()), "duplicate id " + recipe.id());
@@ -375,8 +375,13 @@ class ForgeRecipesTest {
             dummy[10],
             dummy[11]);
         List<ForgeCrafting.Definition> defs = ForgeRecipes.crafting(items);
-        assertEquals(36, defs.size());
+        assertEquals(41, defs.size());
         Map<String, Integer> counts = new LinkedHashMap<String, Integer>();
+        counts.put("stellar_cradle", 1);
+        counts.put("confinement_coil", 1);
+        counts.put("cradle_deck", 2);
+        counts.put("cradle_obelisk", 2);
+        counts.put("mini_sun", 1);
         counts.put("star_forge", 1);
         counts.put("star_forge_frame", 4);
         counts.put("focus_pylon", 1);
@@ -701,10 +706,10 @@ class ForgeRecipesTest {
                 config.get(SccRecipes.CATEGORY, "star_forge", true)
                     .set(false);
                 List<ForgeCrafting.Definition> enabled = ForgeCrafting.enabled(config, defs);
-                assertEquals(35, enabled.size());
+                assertEquals(40, enabled.size());
                 assertNull(ForgeCrafting.byId(enabled, "star_forge"));
                 assertEquals(
-                    36,
+                    41,
                     ForgeCrafting.enabled(null, defs)
                         .size());
             } finally {

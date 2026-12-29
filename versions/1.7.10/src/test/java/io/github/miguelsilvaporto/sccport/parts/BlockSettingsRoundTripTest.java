@@ -39,6 +39,11 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
+import io.github.miguelsilvaporto.sccport.cradle.BlockGreatCradle;
+import io.github.miguelsilvaporto.sccport.cradle.BlockMiniSun;
+import io.github.miguelsilvaporto.sccport.cradle.BlockStellarCradle;
+import io.github.miguelsilvaporto.sccport.cradle.TileEntityMiniSun;
+import io.github.miguelsilvaporto.sccport.cradle.TileEntityStellarCradle;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorPos;
 import io.github.miguelsilvaporto.sccport.distributor.TileEntityStellarDistributor;
 import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
@@ -710,6 +715,50 @@ class BlockSettingsRoundTripTest {
             }
         }, null, false);
         CASES.put(io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage.class, vault);
+
+        Case cradle = new Case("stellar cradle", new java.util.function.BiConsumer<Block, TileEntity>() {
+
+            @Override
+            public void accept(Block block, TileEntity tile) {
+                TileEntityStellarCradle c = (TileEntityStellarCradle) tile;
+                c.setInventorySlotContents(1, WrenchTestSupport.sampleStack(2));
+                c.setFilter(0, WrenchTestSupport.SAMPLE);
+                c.toggleFeeding();
+                c.cycleKeep();
+                c.toggleOrderFood();
+            }
+        }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
+
+            @Override
+            public NBTTagCompound apply(TileEntity tile) {
+                return ((TileEntityStellarCradle) tile).captureSettings();
+            }
+        }, null, false);
+        CASES.put(BlockStellarCradle.class, cradle);
+        CASES.put(BlockGreatCradle.class, cradle);
+
+        Case miniSun = new Case("mini sun", new java.util.function.BiConsumer<Block, TileEntity>() {
+
+            @Override
+            public void accept(Block block, TileEntity tile) {
+                ((TileEntityMiniSun) tile).setEnergy(50000);
+            }
+        }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
+
+            @Override
+            public NBTTagCompound apply(TileEntity tile) {
+                return new NBTTagCompound();
+            }
+        }, new java.util.function.Function<TileEntity, Contents>() {
+
+            @Override
+            public Contents apply(TileEntity tile) {
+                Contents out = new Contents();
+                out.energy = ((TileEntityMiniSun) tile).energy();
+                return out;
+            }
+        }, false);
+        CASES.put(BlockMiniSun.class, miniSun);
     }
 
     private static Case settingsCardCase(final String name) {
@@ -831,12 +880,13 @@ class BlockSettingsRoundTripTest {
         c.augment.accept(block, scenario.tile);
         if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockCableCovered
             && scenario.tile instanceof TileEntityCable) {
-            if (!((TileEntityCable) scenario.tile).setFacade(WrenchTestSupport.FACADE_BLOCK, WrenchTestSupport.FACADE_META)) {
+            if (!((TileEntityCable) scenario.tile)
+                .setFacade(WrenchTestSupport.FACADE_BLOCK, WrenchTestSupport.FACADE_META)) {
                 throw new AssertionError("could not set the facade on the covered cable round-trip");
             }
         }
         return scenario;
-     }
+    }
 
     @Test
     void everyTileEntityBlockHasARoundTripCase() {
