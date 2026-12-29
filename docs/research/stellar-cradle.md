@@ -699,18 +699,18 @@ Data/behaviour from `gear/MiniSunBlock.java`, `MiniSunBlockEntity.java`, `MiniSu
 The port lives in the `cradle` package plus `cradle.client`, with small registrations in the
 shared classes:
 * **Blocks/items**: `BlockStellarCradle`, `BlockGreatCradle` (size 5/7), `BlockConfinementCoil`,
-  `BlockCradleDeck`, `BlockCradleObelisk`, `BlockMiniSun`, `BlockOrbitLight`, `ItemMiniSun`,
-  `EntityMiniSun`, `TileEntityStellarCradle`, `TileEntityMiniSun`. `Chronon` already existed in
+  `BlockCradleDeck`, `BlockCradleObelisk`, `BlockMiniSun`, `BlockOrbitLight`, `MiniSunItem`,
+  `MiniSunEntity`, `TileEntityStellarCradle`, `TileEntityMiniSun`. `Chronon` already existed in
   `ForgeMaterials`. Textures are copied into `assets/scc_unofficial/textures/blocks/cradle/...`,
   `.../stellar_cradle/...` and `.../textures/items/mini_sun.png`; models are copied into
-  `assets/scc_unofficial/models/star_parts/...` and baked by extended `StarModel`; language
+  `assets/scc_unofficial/models/star_parts/...` and baked by `CradleModel`; language
   files are in `assets/scc_cradle/lang/` (loaded by `CradleLang`) plus help keys in
   `scc_unofficial/lang`.
-* **Metadata instead of blockstate properties**: core metadata bit 0 `FORMED`, bit 1 `LIT`, bit
-  2 `DYING` (drives redstone without a client TE lookup); coil/deck/obelisk bit 0 `FORMED`;
-  obelisk bits 1..2 `PART` and bit 3 `GRAND`; mini sun bit 0 `LIT`. Deck `SPOT` is derived from
-  the position relative to the core by the renderer (`CradleDeckRules.spotAt`), so no extra
-  metadata is required; the shape/collision and lights match the original.
+* **Metadata instead of blockstate properties**: core metadata bit 0 `FORMED`, bit 1 `LIT`;
+  redstone weak/strong power is read from the tile `core.dying()`; coil bit 0 `FORMED`; deck
+  bit 0 `FORMED`, bits 1..5 the `CradleDeckRules.Spot` ordinal + 1 and bit 6 `GRAND`; obelisk
+  bit 0 `FORMED`, bits 1..2 `PART` and bit 3 `GRAND`; mini sun bit 0 `LIT`; orbit light
+  metadata is its light level. Shapes, collision boxes and lights match the original.
 * **Structure**: `StructureKind.CRADLE` with sizes 3, 5, 7 and part kinds `CONFINEMENT_COIL`,
   `CRADLE_DECK`, `CRADLE_OBELISK`; used by both the server survey and `StructureGhosts` /
   `StructureHintText` (small: frame/coil, coil requires frame below and alpha ×0.8; great:
@@ -730,7 +730,7 @@ shared classes:
   is therefore true in game as long as the cradle blocks are present). Blade Time Stop already
   consumes Chronon from the inventory or a linked network. Horizon Prism recipe already uses
   Chronon.
-* **Energy**: `CradlePower` implements the draw order (batteries first, then controller spare)
+* **Energy**: `CradleNetwork` implements the draw order (batteries first, then controller spare)
   and feed order (batteries first, then controller buffers) and pushes to adjacent foreign RF
   blocks by reflection (`RfEnergyEndpoint`), no optional mod compile dependency.
 * **Window**: `ContainerStellarCradle` + `GuiStellarCradle` at 176 × 238 with the exact slot
@@ -744,7 +744,7 @@ shared classes:
   (`cradle:chronon`) and the star-life cycle summary so Chronon is no longer in
   `NO_WAY_EXCEPTIONS`; the crafting recipes are covered by `ForgeRecipes.crafting` pages
   automatically and the NEI crafting handler. Mini Sun's crafting recipe is included too.
-* **Mini Sun**: ported as `BlockMiniSun`/`TileEntityMiniSun`/`ItemMiniSun`/`EntityMiniSun`,
+* **Mini Sun**: ported as `BlockMiniSun`/`TileEntityMiniSun`/`MiniSunItem`/`MiniSunEntity`,
   `GadgetLights` equivalent (`SunLights` + `BlockOrbitLight`), voxel renderer with the exact
   sphere/ring colours and speeds, `IEnergyReceiver` optional interface, SCC network draw via
   `NetworkBlocks` (cable connection) + distributor detection by reflection. Since 1.7.10 has
@@ -752,7 +752,7 @@ shared classes:
   `orbit_light` is registered without an item and cleaned up by its own block tick.
 * **What cannot exist in 1.7.10 / GTNH and what takes its place**:
   * 1.20 blockstates/models -> 1.7.10 metadata + ISBRH/TESR; JSON models from the original are
-    baked by `StarModel` and drawn as usual.
+    baked by `StarModel`/`CradleModel` and drawn as usual.
   * shaders / RenderType -> fixed-function `StarFx`/`StarRender` with the same colours and
     formulas; the black hole uses the animated sprite and optional voxel hole (same as the
     original’s non-shader fallback).

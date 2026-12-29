@@ -1,0 +1,290 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "side_deck": "scc:block/cradle/side_deck",
+  "plain_dark": "scc:block/cradle/plain_dark",
+  "altar_side": "scc:block/cradle/altar_side",
+  "obe_ring": "scc:block/cradle/obe_ring",
+  "top_field_a": "scc:block/cradle/top_field_a",
+  "particle": "scc:block/cradle/side_deck"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    2,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck"
+    },
+    "south": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck"
+    },
+    "east": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck"
+    },
+    "west": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#plain_dark"
+    }
+   }
+  },
+  {
+   "from": [
+    0.5,
+    2,
+    0.5
+   ],
+   "to": [
+    15.5,
+    4,
+    15.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck"
+    },
+    "south": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck"
+    },
+    "east": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck"
+    },
+    "west": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4,
+    0
+   ],
+   "to": [
+    16,
+    6,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck"
+    },
+    "south": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck"
+    },
+    "east": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck"
+    },
+    "west": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck"
+    }
+   }
+  },
+  {
+   "from": [
+    0.5,
+    6,
+    0.5
+   ],
+   "to": [
+    15.5,
+    14,
+    15.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      2,
+      15.5,
+      10
+     ],
+     "texture": "#altar_side"
+    },
+    "south": {
+     "uv": [
+      0.5,
+      2,
+      15.5,
+      10
+     ],
+     "texture": "#altar_side"
+    },
+    "east": {
+     "uv": [
+      0.5,
+      2,
+      15.5,
+      10
+     ],
+     "texture": "#altar_side"
+    },
+    "west": {
+     "uv": [
+      0.5,
+      2,
+      15.5,
+      10
+     ],
+     "texture": "#altar_side"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    14,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ],
+     "texture": "#obe_ring"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ],
+     "texture": "#obe_ring"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ],
+     "texture": "#obe_ring"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ],
+     "texture": "#obe_ring"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#top_field_a"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#plain_dark"
+    }
+   }
+  }
+ ]
+}

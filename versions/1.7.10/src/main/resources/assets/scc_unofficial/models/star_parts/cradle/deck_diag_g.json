@@ -1,0 +1,188 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "side_deck_g": "scc:block/cradle/side_deck_g",
+  "plain_dark": "scc:block/cradle/plain_dark",
+  "top_diag_g": "scc:block/cradle/top_diag_g",
+  "particle": "scc:block/cradle/side_deck_g"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    2,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck_g"
+    },
+    "south": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck_g"
+    },
+    "east": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck_g"
+    },
+    "west": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck_g"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#plain_dark"
+    }
+   }
+  },
+  {
+   "from": [
+    0.5,
+    2,
+    0.5
+   ],
+   "to": [
+    15.5,
+    4,
+    15.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck_g"
+    },
+    "south": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck_g"
+    },
+    "east": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck_g"
+    },
+    "west": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck_g"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4,
+    0
+   ],
+   "to": [
+    16,
+    6,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck_g"
+    },
+    "south": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck_g"
+    },
+    "east": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck_g"
+    },
+    "west": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck_g"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#top_diag_g"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#plain_dark"
+    }
+   }
+  }
+ ]
+}

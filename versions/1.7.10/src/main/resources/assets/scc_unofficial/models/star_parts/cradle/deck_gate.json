@@ -1,0 +1,443 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "side_deck": "scc:block/cradle/side_deck",
+  "plain_dark": "scc:block/cradle/plain_dark",
+  "top_gate": "scc:block/cradle/top_gate",
+  "face_gate": "scc:block/cradle/face_gate",
+  "obe_top": "scc:block/cradle/obe_top",
+  "obe_crystal": "scc:block/cradle/obe_crystal",
+  "particle": "scc:block/cradle/side_deck"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    2,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck"
+    },
+    "south": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck"
+    },
+    "east": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck"
+    },
+    "west": {
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ],
+     "texture": "#side_deck"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#plain_dark"
+    }
+   }
+  },
+  {
+   "from": [
+    0.5,
+    2,
+    0.5
+   ],
+   "to": [
+    15.5,
+    4,
+    15.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck"
+    },
+    "south": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck"
+    },
+    "east": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck"
+    },
+    "west": {
+     "uv": [
+      0.5,
+      12,
+      15.5,
+      14
+     ],
+     "texture": "#side_deck"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4,
+    0
+   ],
+   "to": [
+    16,
+    6,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck"
+    },
+    "south": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck"
+    },
+    "east": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck"
+    },
+    "west": {
+     "uv": [
+      0,
+      10,
+      16,
+      12
+     ],
+     "texture": "#side_deck"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#top_gate"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#plain_dark"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6,
+    0
+   ],
+   "to": [
+    16,
+    8,
+    2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      8,
+      16,
+      10
+     ],
+     "texture": "#side_deck"
+    },
+    "south": {
+     "uv": [
+      0,
+      8,
+      16,
+      10
+     ],
+     "texture": "#side_deck"
+    },
+    "east": {
+     "uv": [
+      14,
+      8,
+      16,
+      10
+     ],
+     "texture": "#side_deck"
+    },
+    "west": {
+     "uv": [
+      0,
+      8,
+      2,
+      10
+     ],
+     "texture": "#side_deck"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ],
+     "texture": "#top_gate"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6,
+    2
+   ],
+   "to": [
+    16,
+    7,
+    3
+   ],
+   "faces": {
+    "south": {
+     "uv": [
+      0,
+      9,
+      16,
+      10
+     ],
+     "texture": "#side_deck"
+    },
+    "east": {
+     "uv": [
+      13,
+      9,
+      14,
+      10
+     ],
+     "texture": "#side_deck"
+    },
+    "west": {
+     "uv": [
+      2,
+      9,
+      3,
+      10
+     ],
+     "texture": "#side_deck"
+    },
+    "up": {
+     "uv": [
+      0,
+      2,
+      16,
+      3
+     ],
+     "texture": "#top_gate"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    8,
+    0.5
+   ],
+   "to": [
+    12,
+    11.5,
+    2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      4,
+      4.5,
+      12,
+      8
+     ],
+     "texture": "#face_gate"
+    },
+    "south": {
+     "uv": [
+      4,
+      4.5,
+      12,
+      8
+     ],
+     "texture": "#side_deck"
+    },
+    "east": {
+     "uv": [
+      14,
+      4.5,
+      15.5,
+      8
+     ],
+     "texture": "#side_deck"
+    },
+    "west": {
+     "uv": [
+      0.5,
+      4.5,
+      2,
+      8
+     ],
+     "texture": "#side_deck"
+    },
+    "up": {
+     "uv": [
+      4,
+      0.5,
+      12,
+      2
+     ],
+     "texture": "#obe_top"
+    }
+   }
+  },
+  {
+   "from": [
+    7,
+    11.5,
+    0.9
+   ],
+   "to": [
+    9,
+    13.5,
+    1.8
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#obe_crystal",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#obe_crystal",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#obe_crystal",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#obe_crystal",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#obe_crystal",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  }
+ ]
+}

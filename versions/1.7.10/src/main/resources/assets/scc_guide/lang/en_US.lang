@@ -292,7 +292,7 @@ scc.guide.stellar_gear.modules2=Modules are made in the Star Forge. Each module 
 scc.guide.stellar_gear.anvil=Star Anvil
 scc.guide.stellar_gear.anvil1=Right-click the Star Anvil to open it. Put gear in the upper slot (Drill, Blade, Bow, Star Shield or Exo piece) and an addon in the lower slot: the matching next-tier Star Core, a Stellar Module, Omni Mining Upgrade (Drill) or Elytra (tier 5 Exo chestplate for Star Wings). Press Upgrade to apply and consume one addon.
 scc.guide.stellar_gear.anvil2=A Stellar Blade can be resonated with the Resonance button: each point costs Chronon equal to the new resonance level from your main inventory and adds 1.0 damage; the default cap is 50 (server setting, 0 disables).
-scc.guide.stellar_gear.anvil3=Chronon and Star Shards have no survival source in this port (Stellar Cradle and meteorites are not ported); they are available in creative or via server supply. Nine Star Shards make a Red Dwarf Ember.
+scc.guide.stellar_gear.anvil3=Chronon is produced by a Stellar Cradle black hole from filtered items and fluids (40 food items per Chronon by default) and delivered to the network or output slot. Star Shards still have no survival source because meteorites are not ported; use creative or a server supply. Nine Star Shards make a Red Dwarf Ember.
 scc.guide.stellar_gear.anvil4=The Anvil stores its two slots on the block; breaking it drops the stored gear and addon without loss.
 
 # Cabling
@@ -354,8 +354,8 @@ scc.guide.terminals.window3=Drag the bottom-right grip on non-terminal windows, 
 scc.guide.terminals.window4=Closing a window never drops its contents; storage grids and crafting grids are saved in the block.
 scc.guide.terminals.hidden=Hidden entries
 scc.guide.terminals.hidden1=Items hidden in NEI (hiddenitems.cfg) are left out of the terminal's zero-stock craftable list, recent row and pins; anything actually in storage always stays visible. This port has no separate hide gesture inside the terminal.
-scc.guide.terminals.hole1=The Stellar Cradle, its black hole and terminal item disposal are not available in this port. Use the Destructor or a trash can for disposal.
-scc.guide.terminals.hole2=Nothing in this manual requires the Stellar Cradle; it is omitted along with meteors and the cosmos features.
+scc.guide.terminals.hole1=The Stellar Cradle and its black hole are available; filter items or fluid buckets in the cradle window to feed the black hole and produce Chronon. The terminal has no item disposal button; use the Destructor, a trash can or the cradle filter.
+scc.guide.terminals.hole2=The Stellar Cradle is built as a 3x3 star cradle or a 5x5/7x7 great cradle; meteors and the other cosmos features remain outside this port.
 scc.guide.terminals.crafting=Crafting Terminal
 scc.guide.terminals.crafting1=Same storage grid with a 3x3 crafting grid and result slot. The grid belongs to the block, not the window, and survives closing for every player.
 scc.guide.terminals.crafting2=Click the result to craft one to the cursor, Shift+click to craft as many as fit in your inventory. After each craft the grid refills emptied pattern slots from network storage; the Clear button returns the grid to the network and forgets patterns.
@@ -524,12 +524,12 @@ scc.guide.forge.upgrades1=The upper-left upgrade slot takes up to four Forge Ove
 scc.guide.forge.upgrades2=Each Overclock shortens a reaction by 18% (minimum 8 ticks), speeds pylon charging by 50% and adds 12% power cost.
 scc.guide.forge.upgrades3=Each Regulator saves 7% power. Four of each is about 3.5x faster for 20% more power.
 scc.guide.forge.materials=Star materials
-scc.guide.forge.materials1=Star matter comes from the Sky Harvester and is crafted into Stellar Steel, prisms and higher-tier materials in the Forge. Chronon and Star Shards have no survival source in this port, so they are only available in creative or via server supply.
-scc.guide.forge.materials2=Nine Star Shards make a Red Dwarf Ember. Star Shards and Chronon are omitted from world loot because meteorites and the Stellar Cradle are not ported.
+scc.guide.forge.materials1=Star matter comes from the Sky Harvester and is crafted into Stellar Steel, prisms and higher-tier materials in the Forge. Chronon comes from a Stellar Cradle black hole (filtered items and fluids, 40 food items each by default); Star Shards still have no survival source in this port.
+scc.guide.forge.materials2=Nine Star Shards make a Red Dwarf Ember. Star Shards and chronon meteor drops stay out of world loot because meteorites are not ported; build a Stellar Cradle for Chronon.
 scc.guide.forge.anvil=Star Anvil and resonance
 scc.guide.forge.anvil1=The Star Anvil upgrades gear and assembles modules. Put gear in the upper slot and a matching Star Core, module, Omni Mining Upgrade or Elytra in the lower slot; press Upgrade.
 scc.guide.forge.anvil2=Blade resonance costs Chronon from the player's main inventory (cost equals the new resonance level); the default cap is 50 and 0 disables it.
-scc.guide.forge.anvil3=Chronon has no survival source in this port, so blade resonance needs creative/server supply; Star Wings likewise need an Elytra from another source.
+scc.guide.forge.anvil3=Chronon comes from the black hole of a Stellar Cradle; without one, blade resonance needs creative/server supply. Star Wings likewise need an Elytra from another source.
 scc.guide.forge.anvil4=The Anvil stores its two slots on the block; closing the window or breaking the block drops/returns them unchanged.
 
 # Items and Tools
