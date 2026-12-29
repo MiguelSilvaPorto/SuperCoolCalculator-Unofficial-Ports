@@ -6,7 +6,7 @@ New-Item -ItemType Directory -Force "$s\gh-vazio","$s\eventos" | Out-Null; $env:
 $sw=[Diagnostics.Stopwatch]::StartNew(); $fs=[IO.File]::Open("$s\eventos\$Nome.jsonl",'Create','Write','ReadWrite'); $w=New-Object IO.StreamWriter($fs); $w.AutoFlush=$true
 $null | omp -p --mode json --cwd $Worktree --model opencode-go/deepseek-v4.1-flash --thinking max --tools read,edit,write,bash,grep,glob,todo --no-extensions --no-skills --no-title --session-dir "$s\sessoes" --auto-approve --wait-async --max-time $Max --max-cost 5 "@$Tarefa" "Do the task described in the attached file, completely, from start to finish." 2>"$s\eventos\$Nome.err" | %{ $w.WriteLine("$_") }
 $c=$LASTEXITCODE; $w.Close(); "codigo $c em $([int]$sw.Elapsed.TotalMinutes) min"
-$ultimo=Get-Content "$s\eventos\$Nome.jsonl" | ?{ $_ -match '^\{"type":"message_end"' -and $_ -match '"role":"assistant"' } | Select-Object -Last 1; if($ultimo){ (($ultimo | ConvertFrom-Json).message.content | ?{ $_.type -eq 'text' }).text }
+$ultimo=$null; foreach($l in [IO.File]::ReadLines("$s\eventos\$Nome.jsonl")){ if($l.StartsWith('{"type":"message_end"',[StringComparison]::Ordinal) -and $l.Contains('"role":"assistant"')){ $ultimo=$l } }; if($ultimo){ (($ultimo | ConvertFrom-Json).message.content | ?{ $_.type -eq 'text' }).text }
 Get-Content "$s\eventos\$Nome.err" -Tail 5; git -C $Worktree log --oneline main..HEAD; git -C $Worktree status --short; git -C $Worktree diff --stat main..HEAD; Remove-Item Env:GIT_CONFIG_COUNT,Env:GIT_CONFIG_KEY_0,Env:GIT_CONFIG_VALUE_0,Env:GIT_CONFIG_KEY_1,Env:GIT_CONFIG_VALUE_1,Env:GH_CONFIG_DIR,Env:GH_TOKEN -ErrorAction SilentlyContinue # the agent has ended, only my backup runs now
 try { & "$PSScriptRoot\copia.ps1" } catch { "COPIA FALHOU: $_" }
 'OMP TERMINOU'

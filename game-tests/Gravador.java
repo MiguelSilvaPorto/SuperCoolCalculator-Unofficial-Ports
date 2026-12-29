@@ -30,6 +30,13 @@ public class Gravador {
         final PrintStream o = System.out; System.setOut(new PrintStream(o, true) { @Override public void println(String s) { if (s != null && s.startsWith("[PROVA] ") && !s.contains(" foto ") && !s.contains("rede") && !s.contains(" vigia ")) { antes = agora; agora = s.substring(8); } super.println(s); } });
         FMLCommonHandler.instance().bus().register(this);
     }
+    /** Whoever sits at the computer does not play in the robot's game: real mouse and keyboard events are thrown away. */
+    static int ignorados;
+    @SubscribeEvent public void entrada(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.START || !org.lwjgl.input.Mouse.isCreated() || !org.lwjgl.input.Keyboard.isCreated()) return;
+        while (org.lwjgl.input.Mouse.next()) if (org.lwjgl.input.Mouse.getEventButton() >= 0 && ++ignorados % 20 == 1) System.out.println("[PROVA] INFO clique de verdade ignorado");
+        while (org.lwjgl.input.Keyboard.next()) if (++ignorados % 20 == 1) System.out.println("[PROVA] INFO tecla de verdade ignorada");
+    }
     @SubscribeEvent public void quadro(TickEvent.RenderTickEvent e) {
         if (e.phase != TickEvent.Phase.END || Minecraft.getMinecraft().theWorld == null) return;
         long t = System.currentTimeMillis(); if (t - ultimo < 200) return; ultimo = t;
