@@ -73,7 +73,8 @@ public final class ControllerCommandLogic {
         "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
         "breakBlocksBasic", "breakBlocksRedDwarf", "breakBlocksYellowStar", "breakBlocksBlueGiant",
         "breakBlocksNeutronStar", "breakBlocksSingularity", "breakTicksBasic", "breakTicksRedDwarf",
-        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity" };
+        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity", "cradleSpeed",
+        "cradleRange", "cradleHoleMerges", "cradleHoleMergeBonus", "cradleFoodPerChronon", "cradleBlast" };
 
     private ControllerCommandLogic() {}
 
@@ -173,6 +174,18 @@ public final class ControllerCommandLogic {
             case "overdriveCost3":
             case "overdriveCost4":
                 return ControllerConfig.MIN_OVERDRIVE_COST + "-" + ControllerConfig.MAX_OVERDRIVE_COST;
+            case "cradleSpeed":
+                return ControllerConfig.MIN_CRADLE_SPEED + "-" + ControllerConfig.MAX_CRADLE_SPEED;
+            case "cradleRange":
+                return ControllerConfig.MIN_CRADLE_RANGE + "-" + ControllerConfig.MAX_CRADLE_RANGE;
+            case "cradleHoleMerges":
+                return ControllerConfig.MIN_CRADLE_HOLE_MERGES + "-" + ControllerConfig.MAX_CRADLE_HOLE_MERGES;
+            case "cradleHoleMergeBonus":
+                return ControllerConfig.MIN_CRADLE_HOLE_MERGE_BONUS + "-"
+                    + ControllerConfig.MAX_CRADLE_HOLE_MERGE_BONUS;
+            case "cradleFoodPerChronon":
+                return ControllerConfig.MIN_CRADLE_FOOD_PER_CHRONON + "-"
+                    + ControllerConfig.MAX_CRADLE_FOOD_PER_CHRONON;
             default:
                 if (name.startsWith("breakBlocks")) {
                     return ControllerConfig.MIN_BREAK_BLOCKS + "-" + ControllerConfig.MAX_BREAK_BLOCKS;
@@ -191,7 +204,8 @@ public final class ControllerCommandLogic {
     private static boolean isBool(String name) {
         return "power".equals(name) || "requireController".equals(name)
             || "security".equals(name)
-            || "overdrive".equals(name);
+            || "overdrive".equals(name)
+            || "cradleBlast".equals(name);
     }
 
     private static String match(String word) {
