@@ -884,10 +884,27 @@ task methods are present (5 in `ClientUseAnswersTest`, 4 in `LogicSecurityTest`,
   `VaultSecurityTest`, `LogicSecurityTest`, `LogicTileTest`, `LogicEditHandlerTest`,
   `CraftingRightsTickTest`, `CraftingClickTickTest`, `GravitySecurityTest`, `GravityLiftTest`,
   `BlockSettingsRoundTripTest`, `WrenchAllBlocksTest`, `SettingsItemBehaviorTest`,
-  `NoticeNetworkTest`, `FacadeTest`,   `CrafterJobTest`, `CrafterTierTest`, `MultiblockTest`, `MultiblockStructureAndInfoTest`,
+  `NoticeNetworkTest`, `FacadeTest`, `CrafterJobTest`, `CrafterTierTest`, `MultiblockTest`,
+  `MultiblockStructureAndInfoTest`,
   `ProcessingCalculatorTileTest`, `ProcessingEngineTest`, `OrderAsyncSecurityTest`):
   `BUILD SUCCESSFUL`, 0 failures.
-- Final full build: PENDING.
-- `python scripts/agents.py check` / `conflicts`: PENDING.
+- Full build attempt (`./gradlew spotlessApply build --console=plain` in `versions/1.7.10`):
+  `BUILD FAILED in 33m 53s`; 2421 tests in 469 suites, 2 failed, 0 errors, 0 skipped. Both
+  failures are timing guards under concurrent Gradle builds of other worktrees on this machine:
+  `ManyMachinesCostTest.newSlotObjectsInEveryTickDoNotStartTheSearchForMachinesAgain`
+  (2.113 ms/tick against 2.0 ms) and
+  `MultiblockPerformanceTest.fiftyMultiblocksWithSixteenHatchesEachStayBelowHalfAMillisecondPerTick`
+  (0.773 ms/tick against 0.5 ms). No non-timing test failed. Under the same continued external
+  load, a rerun also showed
+  `VaultSecondHuntTest.breakingFiftyChangedLargeVaultsInOneTickDoesNotStopTheServer` over its
+  250 ms guard; it passed alone (`BUILD SUCCESSFUL` in 2m 50s). `ManyMachinesCostTest...` passed
+  alone in the focused rerun. `MultiblockPerformanceTest...` passed alone once at 0.456 ms/tick
+  in 49s (`BUILD SUCCESSFUL`), then failed alone at 0.51-1.51 ms/tick while the machine was
+  running several concurrent Gradle builds; it is a timing guard and was not changed.
+- `python scripts/agents.py check`: `only own or free files changed`. `conflicts`:
+  `main: no conflict`; the listed overlaps are pre-existing open branches `planner-search` and
+  `real-plans`, not this branch.
 - Not checked: no real game, dedicated server, GUI, renderer, network packet or gameplay
   interaction was run by hand; only compilation, static checks and the JVM test suite were run.
+- Open: a full build on a quiet machine is still needed to confirm the three timing guards; all
+  functional tests passed.
