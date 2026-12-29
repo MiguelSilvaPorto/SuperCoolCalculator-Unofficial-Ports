@@ -73,6 +73,8 @@ public final class DistributorRenderer implements ISimpleBlockRenderingHandler {
             boolean active = (meta & BlockStellarDistributor.META_ACTIVE) != 0;
             tessellator.setBrightness(brightness);
             draw(tessellator, distributor, active, x, y, z, true, brightness);
+            io.github.miguelsilvaporto.sccport.client.CableWireRenderer
+                .draw(world, x, y, z, block, meta, tessellator, true, brightness);
             tessellator.setBrightness(brightness);
         } finally {
             renderer.enableAO = savedAO;

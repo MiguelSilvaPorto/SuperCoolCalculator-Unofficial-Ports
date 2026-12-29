@@ -111,11 +111,13 @@ public final class PartsBlockRenderer implements ISimpleBlockRenderingHandler {
         Tessellator tessellator = Tessellator.instance;
         if (block instanceof BlockItemCollector) {
             drawEmitter(tessellator, x, y, z, ((BlockItemCollector) block).rendererIcons(metadata), true, brightness);
+            drawWires(world, x, y, z, block, metadata, tessellator, brightness);
             return true;
         }
         if (block instanceof BlockToggleBus) {
             int mask = CableWiring.armMaskForRender(world, x, y, z);
             drawToggle(tessellator, x, y, z, ((BlockToggleBus) block).rendererIcons(metadata), mask, true, brightness);
+            drawWires(world, x, y, z, block, metadata, tessellator, brightness);
             return true;
         }
         if (block instanceof BlockWallRedstoneEmitter) {
@@ -129,13 +131,29 @@ public final class PartsBlockRenderer implements ISimpleBlockRenderingHandler {
                 BlockWallRedstoneEmitter.facingOf(metadata),
                 true,
                 brightness);
+            drawWires(world, x, y, z, block, metadata, tessellator, brightness);
             return true;
         }
         if (block instanceof BlockRedstoneEmitter) {
             drawEmitter(tessellator, x, y, z, ((BlockRedstoneEmitter) block).rendererIcons(metadata), true, brightness);
+            drawWires(world, x, y, z, block, metadata, tessellator, brightness);
             return true;
         }
         return false;
+    }
+
+    private static void drawWires(IBlockAccess world, double x, double y, double z, Block block, int metadata,
+        Tessellator tessellator, int brightness) {
+        io.github.miguelsilvaporto.sccport.client.CableWireRenderer.draw(
+            world,
+            (int) Math.floor(x),
+            (int) Math.floor(y),
+            (int) Math.floor(z),
+            block,
+            metadata,
+            tessellator,
+            true,
+            brightness);
     }
 
     private static void drawEmitter(Tessellator tessellator, double x, double y, double z, IIcon[] icons,

@@ -112,6 +112,8 @@ public final class LogicCalculatorRenderer implements ISimpleBlockRenderingHandl
             (BlockLogicCalculator) block,
             brightness,
             true);
+        io.github.miguelsilvaporto.sccport.client.CableWireRenderer
+            .draw(world, x, y, z, block, metadata, Tessellator.instance, true, brightness);
         return true;
     }
 

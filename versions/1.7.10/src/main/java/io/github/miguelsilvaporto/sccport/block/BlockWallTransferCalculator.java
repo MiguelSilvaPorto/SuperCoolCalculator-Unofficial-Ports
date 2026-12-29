@@ -84,19 +84,26 @@ public class BlockWallTransferCalculator extends BlockTransferCalculator {
         return panelBox(facing);
     }
 
+    private java.util.List<double[]> boxes(IBlockAccess world, int x, int y, int z) {
+        java.util.ArrayList<double[]> boxes = new java.util.ArrayList<double[]>();
+        boxes.add(boxAt(world, x, y, z));
+        return CableWires.withPlan(boxes, this, world == null ? 0 : world.getBlockMetadata(x, y, z), world, x, y, z);
+    }
+
     @Override
     public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, java.util.List list,
         Entity collider) {
-        double[] box = boxAt(world, x, y, z);
-        AxisAlignedBB bounds = CableBoxes.worldBox(box, x, y, z);
-        if (mask.intersectsWith(bounds)) {
-            list.add(bounds);
+        for (double[] box : boxes(world, x, y, z)) {
+            AxisAlignedBB bounds = CableBoxes.worldBox(box, x, y, z);
+            if (mask == null || mask.intersectsWith(bounds)) {
+                list.add(bounds);
+            }
         }
     }
 
     @Override
     public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
-        return CableBoxes.worldBox(boxAt(world, x, y, z), x, y, z);
+        return CableBoxes.union(boxes(world, x, y, z), x, y, z);
     }
 
     @Override
@@ -106,8 +113,21 @@ public class BlockWallTransferCalculator extends BlockTransferCalculator {
 
     @Override
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
-        double[] box = boxAt(world, x, y, z);
-        setBlockBounds((float) box[0], (float) box[1], (float) box[2], (float) box[3], (float) box[4], (float) box[5]);
+        double minX = 1.0D;
+        double minY = 1.0D;
+        double minZ = 1.0D;
+        double maxX = 0.0D;
+        double maxY = 0.0D;
+        double maxZ = 0.0D;
+        for (double[] box : boxes(world, x, y, z)) {
+            minX = Math.min(minX, box[0]);
+            minY = Math.min(minY, box[1]);
+            minZ = Math.min(minZ, box[2]);
+            maxX = Math.max(maxX, box[3]);
+            maxY = Math.max(maxY, box[4]);
+            maxZ = Math.max(maxZ, box[5]);
+        }
+        setBlockBounds((float) minX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ);
     }
 
     @Override

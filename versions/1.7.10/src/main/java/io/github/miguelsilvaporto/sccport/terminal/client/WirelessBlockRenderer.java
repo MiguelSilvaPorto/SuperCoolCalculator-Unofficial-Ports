@@ -108,6 +108,8 @@ public final class WirelessBlockRenderer implements ISimpleBlockRenderingHandler
         boolean active = (meta & 1) != 0;
         int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
         drawDevice(Tessellator.instance, x, y, z, active, brightness);
+        io.github.miguelsilvaporto.sccport.client.CableWireRenderer
+            .draw(world, x, y, z, block, meta, Tessellator.instance, true, brightness);
         return true;
     }
 

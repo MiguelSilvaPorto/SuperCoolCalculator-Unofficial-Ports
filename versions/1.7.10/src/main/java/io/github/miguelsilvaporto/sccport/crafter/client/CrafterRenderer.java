@@ -53,6 +53,8 @@ public class CrafterRenderer implements ISimpleBlockRenderingHandler {
             tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
             int meta = world.getBlockMetadata(x, y, z);
             drawBlock(tessellator, x, y, z, block, meta, true);
+            io.github.miguelsilvaporto.sccport.client.CableWireRenderer
+                .draw(world, x, y, z, block, meta, tessellator, true, -1);
         } finally {
             renderer.enableAO = savedAO;
         }

@@ -76,6 +76,8 @@ public final class MonitorBlockRenderer implements ISimpleBlockRenderingHandler 
         int facing = BlockMonitor.facingOf(world.getBlockMetadata(x, y, z));
         int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
         drawMonitor(Tessellator.instance, x, y, z, facing, monitor, brightness, true);
+        io.github.miguelsilvaporto.sccport.client.CableWireRenderer
+            .draw(world, x, y, z, block, world.getBlockMetadata(x, y, z), Tessellator.instance, true, brightness);
         return true;
     }
 

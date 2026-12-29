@@ -64,6 +64,9 @@ public class SkyBlockRenderer implements ISimpleBlockRenderingHandler {
             if (harvester) {
                 if (BlockSkyHarvester.isFormed(meta)) {
                     // Hidden blockstate: the tile entity renderer draws the whole machine.
+                    int formedBrightness = block.getMixedBrightnessForBlock(world, x, y, z);
+                    io.github.miguelsilvaporto.sccport.client.CableWireRenderer
+                        .draw(world, x, y, z, block, meta, Tessellator.instance, true, formedBrightness);
                     return true;
                 }
                 int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
@@ -79,6 +82,8 @@ public class SkyBlockRenderer implements ISimpleBlockRenderingHandler {
                     part = "sky_harvester";
                 }
                 StarModel.emitWorld(tessellator, part, 0xFFFFFF, brightness, x, y, z, true);
+                io.github.miguelsilvaporto.sccport.client.CableWireRenderer
+                    .draw(world, x, y, z, block, meta, tessellator, true, brightness);
             } else if (mast) {
                 if (BlockHarvesterMast.isFormed(meta)) {
                     // Hidden blockstate: drawn as lattice columns by the core renderer.

@@ -184,7 +184,8 @@ public class BlockStorageConnector extends SettingsBlockContainer {
     }
 
     private List<double[]> boxes(IBlockAccess world, int x, int y, int z) {
-        return CableBoxes.connectorBlockBoxes(facingAt(world, x, y, z));
+        List<double[]> boxes = CableBoxes.connectorBlockBoxes(facingAt(world, x, y, z));
+        return CableWires.withPlan(boxes, this, world == null ? 0 : world.getBlockMetadata(x, y, z), world, x, y, z);
     }
 
     @Override
@@ -210,8 +211,22 @@ public class BlockStorageConnector extends SettingsBlockContainer {
 
     @Override
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
-        double[] box = CableBoxes.plate(facingAt(world, x, y, z));
-        setBlockBounds((float) box[0], (float) box[1], (float) box[2], (float) box[3], (float) box[4], (float) box[5]);
+        List<double[]> boxes = boxes(world, x, y, z);
+        double minX = 1.0D;
+        double minY = 1.0D;
+        double minZ = 1.0D;
+        double maxX = 0.0D;
+        double maxY = 0.0D;
+        double maxZ = 0.0D;
+        for (double[] box : boxes) {
+            minX = Math.min(minX, box[0]);
+            minY = Math.min(minY, box[1]);
+            minZ = Math.min(minZ, box[2]);
+            maxX = Math.max(maxX, box[3]);
+            maxY = Math.max(maxY, box[4]);
+            maxZ = Math.max(maxZ, box[5]);
+        }
+        setBlockBounds((float) minX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ);
     }
 
     @Override

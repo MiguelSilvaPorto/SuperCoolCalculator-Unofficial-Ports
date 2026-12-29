@@ -62,7 +62,7 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
             } else if (block instanceof BlockStorageConnector) {
                 int facing = BlockStorageConnector.facingAt(world, x, y, z);
                 drawModel(x, y, z, PLATE_BOX, PLATE_UV, plateIcons(), facing, true);
-                renderConnectorWires(world, x, y, z, facing);
+                renderConnectorWires(world, x, y, z, block);
             }
         } finally {
             renderer.enableAO = savedAO;
@@ -74,19 +74,8 @@ public class CableRenderer implements ISimpleBlockRenderingHandler {
      * The original counts these arms to the outline of a lone connector but draws only the plate, so it seems to hang
      * loose beside its cable; here the wires are drawn.
      */
-    private void renderConnectorWires(IBlockAccess world, int x, int y, int z, int facing) {
-        int mask = CableWiring.wiresBehind(CableWiring.armMaskForRender(world, x, y, z), facing);
-        if (mask == 0) {
-            return;
-        }
-        IIcon[] icons = cableIcons();
-        drawModel(x, y, z, CORE_BOX, CORE_UV, icons, 2, true);
-        drawModel(x, y, z, NECK_BOX, NECK_UV, icons, facing, true);
-        for (int side = 0; side < 6; side++) {
-            if ((mask & (1 << side)) != 0) {
-                drawModel(x, y, z, ARM_BOX, ARM_UV, icons, side, true);
-            }
-        }
+    private void renderConnectorWires(IBlockAccess world, int x, int y, int z, Block block) {
+        CableWireRenderer.draw(world, x, y, z, block, world.getBlockMetadata(x, y, z), Tessellator.instance, true, -1);
     }
 
     /** Sky light is kept in the upper half of the number, block light in the lower one. */

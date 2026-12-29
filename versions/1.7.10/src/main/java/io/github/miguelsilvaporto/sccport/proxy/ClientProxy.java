@@ -168,6 +168,10 @@ public class ClientProxy extends CommonProxy {
         int transferId = RenderingRegistry.getNextAvailableRenderId();
         BlockTransferCalculator.renderId = transferId;
         RenderingRegistry.registerBlockHandler(new TransferCalculatorRenderer(transferId));
+        int wallProcessingId = RenderingRegistry.getNextAvailableRenderId();
+        io.github.miguelsilvaporto.sccport.processing.BlockWallProcessingCalculator.renderId = wallProcessingId;
+        RenderingRegistry.registerBlockHandler(
+            new io.github.miguelsilvaporto.sccport.processing.client.WallProcessingRenderer(wallProcessingId));
         int forgeId = RenderingRegistry.getNextAvailableRenderId();
         ForgeRendererIds.RENDER = forgeId;
         RenderingRegistry.registerBlockHandler(forgeId, new ForgeRenderer(forgeId));
