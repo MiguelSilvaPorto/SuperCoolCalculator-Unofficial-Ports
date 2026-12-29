@@ -87,6 +87,7 @@ public class CommonProxy {
         Gear.init();
         Forge.init();
         Sky.init();
+        io.github.miguelsilvaporto.sccport.cradle.Cradle.init();
         TerminalFluidNetwork.register();
         io.github.miguelsilvaporto.sccport.block.TransferBootstrap.register();
     }

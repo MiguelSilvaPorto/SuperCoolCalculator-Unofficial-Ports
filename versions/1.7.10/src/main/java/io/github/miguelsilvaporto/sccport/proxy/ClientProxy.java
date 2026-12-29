@@ -117,6 +117,26 @@ public class ClientProxy extends CommonProxy {
                 : new TileEntityStarForge();
             return new GuiStarForge(new ContainerStarForge(player.inventory, forge, world, x, y, z));
         }
+        if (id == SccPort.GUI_STELLAR_CRADLE && player != null && world != null) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            io.github.miguelsilvaporto.sccport.cradle.TileEntityStellarCradle cradle;
+            if (tile instanceof io.github.miguelsilvaporto.sccport.cradle.TileEntityStellarCradle) {
+                cradle = (io.github.miguelsilvaporto.sccport.cradle.TileEntityStellarCradle) tile;
+            } else {
+                cradle = new io.github.miguelsilvaporto.sccport.cradle.TileEntityStellarCradle();
+                cradle.xCoord = x;
+                cradle.yCoord = y;
+                cradle.zCoord = z;
+            }
+            return new io.github.miguelsilvaporto.sccport.cradle.client.GuiStellarCradle(
+                new io.github.miguelsilvaporto.sccport.cradle.ContainerStellarCradle(
+                    player.inventory,
+                    cradle,
+                    world,
+                    x,
+                    y,
+                    z));
+        }
         if (id == Sky.GUI_SKY_HARVESTER && player != null && world != null) {
             TileEntity tile = world.getTileEntity(x, y, z);
             TileEntitySkyHarvester harvester;
@@ -172,6 +192,23 @@ public class ClientProxy extends CommonProxy {
         ForgeRendererIds.RENDER = forgeId;
         RenderingRegistry.registerBlockHandler(forgeId, new ForgeRenderer(forgeId));
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityStarForge.class, new StarForgeRenderer());
+        int cradleId = RenderingRegistry.getNextAvailableRenderId();
+        io.github.miguelsilvaporto.sccport.cradle.CradleRendererIds.RENDER = cradleId;
+        RenderingRegistry.registerBlockHandler(
+            cradleId,
+            new io.github.miguelsilvaporto.sccport.cradle.client.CradleBlockRenderer(cradleId));
+        ClientRegistry.bindTileEntitySpecialRenderer(
+            io.github.miguelsilvaporto.sccport.cradle.TileEntityStellarCradle.class,
+            new io.github.miguelsilvaporto.sccport.cradle.client.StellarCradleRenderer());
+        ClientRegistry.bindTileEntitySpecialRenderer(
+            io.github.miguelsilvaporto.sccport.cradle.TileEntityMiniSun.class,
+            new io.github.miguelsilvaporto.sccport.cradle.client.MiniSunRenderer());
+        if (io.github.miguelsilvaporto.sccport.cradle.Cradle.MINI_SUN_ITEM != null) {
+            RenderingRegistry.registerEntityRenderingHandler(
+                io.github.miguelsilvaporto.sccport.cradle.MiniSunEntity.class,
+                new net.minecraft.client.renderer.entity.RenderSnowball(
+                    io.github.miguelsilvaporto.sccport.cradle.Cradle.MINI_SUN_ITEM));
+        }
         MinecraftForge.EVENT_BUS.register(SccSoundGate.INSTANCE);
         SccWindowEvents.register();
         MinecraftForge.EVENT_BUS.register(new RecipeProgressHud());

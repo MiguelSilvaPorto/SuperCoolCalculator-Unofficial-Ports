@@ -25,6 +25,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.cradle.CradleModel;
 import io.github.miguelsilvaporto.sccport.structure.StructureStyle;
 import io.github.miguelsilvaporto.sccport.terminal.client.TerminalClientConfig;
 
@@ -102,7 +103,11 @@ public final class StarRender {
             GL11.glTranslated(lx + 0.5D, ly + 0.5D, lz + 0.5D);
             GL11.glScalef(StructureStyle.GHOST_SCALE, StructureStyle.GHOST_SCALE, StructureStyle.GHOST_SCALE);
             GL11.glTranslated(-0.5D, -0.5D, -0.5D);
-            StarModel.draw(model, StructureStyle.GHOST_RGB, StructureStyle.FULL_BRIGHT, alpha, true);
+            if (cradleModel(model)) {
+                CradleModel.draw(model, StructureStyle.GHOST_RGB, StructureStyle.FULL_BRIGHT, alpha, true);
+            } else {
+                StarModel.draw(model, StructureStyle.GHOST_RGB, StructureStyle.FULL_BRIGHT, alpha, true);
+            }
             GL11.glPopMatrix();
             GL11.glPushMatrix();
             if (box != null) {
@@ -151,6 +156,10 @@ public final class StarRender {
             GL11.glColor4f(previousRed, previousGreen, previousBlue, previousAlpha);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
         }
+    }
+
+    private static boolean cradleModel(String model) {
+        return "confinement_coil".equals(model) || "cradle_deck".equals(model) || "cradle_obelisk".equals(model);
     }
 
     private static void line(Tessellator tessellator, double x1, double y1, double z1, double x2, double y2,

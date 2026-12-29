@@ -113,6 +113,7 @@ public class SccPort {
     public static final int GUI_SECURITY = 14;
     /** Cable-side Security Terminal panels use GUI_SECURITY_BASE + side (15..20). */
     public static final int GUI_SECURITY_BASE = 15;
+    public static final int GUI_STELLAR_CRADLE = 21;
 
     @Mod.Instance(MODID)
     public static SccPort instance;
@@ -347,6 +348,9 @@ public class SccPort {
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
+        io.github.miguelsilvaporto.sccport.cradle.SunLights.clear();
+        io.github.miguelsilvaporto.sccport.cradle.MiniSunItem.clearCooldowns();
+        io.github.miguelsilvaporto.sccport.cradle.CradleTracker.clear();
         VaultStorage.serverStopped();
         WorkLoad.clear();
         StockLog.clear();

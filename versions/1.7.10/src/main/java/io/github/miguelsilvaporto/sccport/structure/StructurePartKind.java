@@ -10,6 +10,10 @@ package io.github.miguelsilvaporto.sccport.structure;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 
+import io.github.miguelsilvaporto.sccport.cradle.BlockConfinementCoil;
+import io.github.miguelsilvaporto.sccport.cradle.BlockCradleDeck;
+import io.github.miguelsilvaporto.sccport.cradle.BlockCradleObelisk;
+import io.github.miguelsilvaporto.sccport.cradle.Cradle;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterBlocks;
@@ -104,6 +108,47 @@ public enum StructurePartKind {
         @Override
         public Item item() {
             return itemOf(CrafterBlocks.SPIRE);
+        }
+    },
+
+    CONFINEMENT_COIL("confinement_coil", box(2.0D / 16.0D, 0.0D, 2.0D / 16.0D, 14.0D / 16.0D, 1.0D, 14.0D / 16.0D),
+        "tile.confinement_coil.name", "Confinement Coil") {
+
+        @Override
+        public boolean matches(Block block) {
+            return block instanceof BlockConfinementCoil;
+        }
+
+        @Override
+        public Item item() {
+            return Cradle.blockItem(Cradle.CONFINEMENT_COIL);
+        }
+    },
+
+    CRADLE_DECK("cradle_deck", box(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D), "tile.cradle_deck.name", "Cradle Deck") {
+
+        @Override
+        public boolean matches(Block block) {
+            return block instanceof BlockCradleDeck;
+        }
+
+        @Override
+        public Item item() {
+            return Cradle.blockItem(Cradle.CRADLE_DECK);
+        }
+    },
+
+    CRADLE_OBELISK("cradle_obelisk", box(0.25D, 0.0D, 0.25D, 0.75D, 1.0D, 0.75D), "tile.cradle_obelisk.name",
+        "Cradle Obelisk") {
+
+        @Override
+        public boolean matches(Block block) {
+            return block instanceof BlockCradleObelisk;
+        }
+
+        @Override
+        public Item item() {
+            return Cradle.blockItem(Cradle.CRADLE_OBELISK);
         }
     };
 
