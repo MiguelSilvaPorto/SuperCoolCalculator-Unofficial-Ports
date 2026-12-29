@@ -110,9 +110,9 @@ side already has body geometry touching the border over the cable centre (antenn
 top, socket base, distributor/top slab, frame side, etc.) no arm is drawn there, avoiding
 coplanar faces and z-fighting; the existing body box satisfies the contact.
 
-`client/CableWireRenderer.java` is the one drawing helper called by every world renderer:
-`CableRenderer` (standalone connector), `TerminalPanelRenderer` (wall terminal, wall
-crafting terminal, Security Terminal), `MonitorBlockRenderer`, `PartsBlockRenderer`
+`client/CableWireRenderer.java` is the one drawing helper called by every world renderer
+for the missing wires: `TerminalPanelRenderer` (wall terminal, wall crafting terminal,
+Security Terminal), `MonitorBlockRenderer`, `PartsBlockRenderer`
 (Redstone Emitter, Item Collector, wall Redstone Emitter; Toggle Bus keeps its original
 ports), `WirelessBlockRenderer` (antenna, receiver, transmitter),
 `TransferCalculatorRenderer` (full frame and wall plate), `TerminalBlockRenderer`,
@@ -123,9 +123,12 @@ renderer for the wall Processing Calculator, also registered in `ClientProxy`). 
 the plan with the cable icon and the original `cable_core`/`cable_arm`/`part_neck_2`/
 `part_neck_3` UVs, uses `BlockIcons.cable`, tessellator brightness passed from the owning
 renderer (`block.getMixedBrightnessForBlock` or the renderer's already-set brightness),
-and the normal shading table. Inventory rendering is never changed: all wire calls are
-in the world render path only; the wall processing renderer's inventory path reproduces
-the old `RenderBlocks` plate/turn/face-icon item form.
+and the normal shading table. The standalone connector already draws the same geometry
+from commit 553e84df and keeps that renderer (left untouched here); its geometry is
+still in `CableWires` for collision/selection and the gap tests. Inventory rendering is
+never changed: all wire calls are in the world render path only; the wall processing
+renderer's inventory path reproduces the old `RenderBlocks` plate/turn/face-icon item
+form.
 
 ## 3. Covered cables
 
