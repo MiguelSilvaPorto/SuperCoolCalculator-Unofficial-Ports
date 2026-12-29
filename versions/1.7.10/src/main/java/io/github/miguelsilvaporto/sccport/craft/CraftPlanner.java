@@ -2391,13 +2391,6 @@ public final class CraftPlanner {
 
     /** The tools a machine keeps for this recipe, without the circuit it can select for free. */
     private List<Ingredient> keptTools(CraftRecipe recipe) {
-        Map<Object, Object> bucket = answerBucket("keptTools");
-        if (bucket != null) {
-            Object shared = bucket.get(recipe);
-            if (shared instanceof List) {
-                return (List<Ingredient>) shared;
-            }
-        }
         List<Ingredient> cached = keptToolsCache.get(recipe);
         if (cached != null) {
             return cached;
@@ -2422,20 +2415,11 @@ public final class CraftPlanner {
             result = Collections.unmodifiableList(result);
         }
         keptToolsCache.put(recipe, result);
-        if (bucket != null) {
-            Object previous = bucket.putIfAbsent(recipe, result);
-            return previous instanceof List ? (List<Ingredient>) previous : result;
-        }
         return result;
     }
 
     /** Ingredient slots merged by equal template, cached per recipe. */
     private List<IngredientGroup> ingredientGroups(CraftRecipe recipe, long selfPerRun) {
-        Map<Object, Object> sharedBucket = graphBucket("ingredientGroups");
-        Object shared = sharedBucket.get(recipe);
-        if (shared instanceof List) {
-            return (List<IngredientGroup>) shared;
-        }
         List<IngredientGroup> cached = ingredientGroupsCache.get(recipe);
         if (cached != null) {
             return cached;
@@ -2487,8 +2471,7 @@ public final class CraftPlanner {
         }
         List<IngredientGroup> frozen = Collections.unmodifiableList(groups);
         ingredientGroupsCache.put(recipe, frozen);
-        Object previous = sharedBucket.putIfAbsent(recipe, frozen);
-        return previous instanceof List ? (List<IngredientGroup>) previous : frozen;
+        return frozen;
     }
 
     private PlanEnvironment.MachineTiming machineTiming(CraftRecipe recipe) {
@@ -2585,29 +2568,16 @@ public final class CraftPlanner {
 
     /** The recipes this network can run, that lacks least first. */
     private List<CraftRecipe> recipesByGap(ItemKey key, long amount) {
-        boolean share = shareGapCache();
-        Map<Object, Object> shared = share ? answerBucket("gapRecipes") : null;
-        Map<Long, List<CraftRecipe>> byAmount;
-        if (shared != null) {
-            Object existing = shared.get(key);
-            if (existing instanceof Map) {
-                byAmount = (Map<Long, List<CraftRecipe>>) existing;
-            } else {
-                ConcurrentHashMap<Long, List<CraftRecipe>> created = new ConcurrentHashMap<Long, List<CraftRecipe>>();
-                Object previous = shared.putIfAbsent(key, created);
-                byAmount = previous instanceof Map ? (Map<Long, List<CraftRecipe>>) previous : created;
+        Map<Long, List<CraftRecipe>> byAmount = gapRecipeCache.get(key);
+        Long amountKey = Long.valueOf(amount);
+        if (byAmount != null) {
+            List<CraftRecipe> cached = byAmount.get(amountKey);
+            if (cached != null) {
+                return cached;
             }
         } else {
-            byAmount = gapRecipeCache.get(key);
-            if (byAmount == null) {
-                byAmount = new HashMap<Long, List<CraftRecipe>>(4);
-                gapRecipeCache.put(key, byAmount);
-            }
-        }
-        Long amountKey = Long.valueOf(amount);
-        List<CraftRecipe> cached = byAmount.get(amountKey);
-        if (cached != null) {
-            return cached;
+            byAmount = new HashMap<Long, List<CraftRecipe>>(4);
+            gapRecipeCache.put(key, byAmount);
         }
         List<CraftRecipe> result = new ArrayList<CraftRecipe>();
         final Map<CraftRecipe, Double> gaps = new IdentityHashMap<CraftRecipe, Double>();
@@ -2632,35 +2602,20 @@ public final class CraftPlanner {
             return order != 0 ? order : recipeSignature(first).compareTo(recipeSignature(second));
         });
         result = Collections.unmodifiableList(result);
-        if (byAmount instanceof ConcurrentHashMap) {
-            List<CraftRecipe> previous = ((ConcurrentHashMap<Long, List<CraftRecipe>>) byAmount)
-                .putIfAbsent(amountKey, result);
-            if (previous != null) {
-                return previous;
-            }
-        } else {
-            byAmount.put(amountKey, result);
-        }
+        byAmount.put(amountKey, result);
         return result;
-    }
-
-    private boolean shareGapCache() {
-        return reachable != null && fluidOption == FluidOption.AUTO
-            && rules.isEmpty()
-            && !choices.hasFixedRecipes()
-            && !choices.hasFixedIngredients();
     }
 
     /** Weight of everything missing for one run; see {@link MissingKind}. */
     private double gap(CraftRecipe recipe) {
-        Map<Object, Object> shared = shareGapCache() ? answerBucket("recipeGaps") : null;
-        Object stored = shared == null ? recipeGapCache.get(recipe) : shared.get(recipe);
-        if (stored instanceof Double) {
-            return ((Double) stored).doubleValue();
+        Double cached = recipeGapCache.get(recipe);
+        if (cached != null) {
+            return cached.doubleValue();
         }
         double sum = 0.0D;
-        for (Ingredient ingredient : recipe.getIngredients()) {
-            sum += gap(ingredient);
+        List<Ingredient> ingredients = recipe.rawIngredients();
+        for (int i = 0; i < ingredients.size(); i++) {
+            sum += gap(ingredients.get(i));
         }
         for (Ingredient tool : keptTools(recipe)) {
             sum += gap(tool);
@@ -2670,37 +2625,21 @@ public final class CraftPlanner {
             sum += reachable.gap(fluid.getKey(), source, cancelled) * fluid.getValue()
                 .doubleValue();
         }
-        Double value = Double.valueOf(sum);
-        if (shared == null) {
-            recipeGapCache.put(recipe, value);
-        } else {
-            Object previous = shared.putIfAbsent(recipe, value);
-            if (previous instanceof Double) {
-                return ((Double) previous).doubleValue();
-            }
-        }
+        recipeGapCache.put(recipe, Double.valueOf(sum));
         return sum;
     }
 
     private double gap(Ingredient ingredient) {
-        Map<Object, Object> shared = shareGapCache() ? answerBucket("ingredientGaps") : null;
-        Object stored = shared == null ? ingredientGapCache.get(ingredient) : shared.get(ingredient);
-        if (stored instanceof Double) {
-            return ((Double) stored).doubleValue();
+        Double cached = ingredientGapCache.get(ingredient);
+        if (cached != null) {
+            return cached.doubleValue();
         }
         double least = Double.POSITIVE_INFINITY;
-        for (ItemStack accepted : ingredient.accepted()) {
-            least = Math.min(least, gap(accepted));
+        List<ItemStack> accepted = ingredient.accepted();
+        for (int i = 0; i < accepted.size(); i++) {
+            least = Math.min(least, gap(accepted.get(i)));
         }
-        Double value = Double.valueOf(least);
-        if (shared == null) {
-            ingredientGapCache.put(ingredient, value);
-        } else {
-            Object previous = shared.putIfAbsent(ingredient, value);
-            if (previous instanceof Double) {
-                return ((Double) previous).doubleValue();
-            }
-        }
+        ingredientGapCache.put(ingredient, Double.valueOf(least));
         return least;
     }
 
@@ -2710,10 +2649,9 @@ public final class CraftPlanner {
             return identityCached.doubleValue();
         }
         ItemKey lookup = ItemKey.lookup(template);
-        Map<Object, Object> shared = shareGapCache() ? answerBucket("templateGaps") : null;
-        Object stored = lookup == null ? null : shared == null ? templateGapCache.get(lookup) : shared.get(lookup);
-        if (stored instanceof Double) {
-            return ((Double) stored).doubleValue();
+        Double cached = lookup == null ? null : templateGapCache.get(lookup);
+        if (cached != null) {
+            return cached.doubleValue();
         }
         double least = reachable.gap(template, source, cancelled);
         FluidContainerInfo fluid = templateInfo(template).fluidInfo;
@@ -2724,16 +2662,8 @@ public final class CraftPlanner {
             }
             least = Math.min(least, asFluid);
         }
-        Double value = Double.valueOf(least);
         if (lookup != null) {
-            if (shared == null) {
-                templateGapCache.put(lookup, value);
-            } else {
-                Object previous = shared.putIfAbsent(lookup, value);
-                if (previous instanceof Double) {
-                    least = ((Double) previous).doubleValue();
-                }
-            }
+            templateGapCache.put(lookup, Double.valueOf(least));
         }
         gapIdentityCache.put(template, Double.valueOf(least));
         return least;
