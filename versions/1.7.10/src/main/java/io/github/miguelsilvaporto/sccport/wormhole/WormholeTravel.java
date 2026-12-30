@@ -481,7 +481,7 @@ public final class WormholeTravel {
                 return false;
             }
         }
-        player.closeContainer();
+        player.closeScreen();
         if (!travel(player, arrival, tunnelBox(gateX, gateY, gateZ))) {
             if (cost > 0L) {
                 WormholePower.give(visit, cost);

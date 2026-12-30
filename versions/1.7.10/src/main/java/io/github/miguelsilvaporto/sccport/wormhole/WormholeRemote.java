@@ -369,7 +369,7 @@ public final class WormholeRemote {
             WormholeText.warn(player, "scc.msg.wormhole_remote.noroom");
             return false;
         }
-        player.closeContainer();
+        player.closeScreen();
         WormholeTravel.setRemoteCooldown(player);
         WormholeText.say(
             player,
