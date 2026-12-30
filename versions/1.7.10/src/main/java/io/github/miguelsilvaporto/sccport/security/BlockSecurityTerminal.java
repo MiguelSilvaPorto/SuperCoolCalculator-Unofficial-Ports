@@ -214,8 +214,10 @@ public class BlockSecurityTerminal extends SettingsBlockContainer implements Pan
     }
 
     private List<double[]> boxes(IBlockAccess world, int x, int y, int z) {
-        int facing = facingOf(world.getBlockMetadata(x, y, z));
-        return CableBoxes.panelBlockBoxes(facing, false, true);
+        int meta = world == null ? 0 : world.getBlockMetadata(x, y, z);
+        int facing = facingOf(meta);
+        return io.github.miguelsilvaporto.sccport.block.CableWires
+            .withPlan(CableBoxes.panelBlockBoxes(facing, false, true), this, meta, world, x, y, z);
     }
 
     @Override

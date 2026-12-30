@@ -126,6 +126,7 @@ public final class TransferCalculatorRenderer implements ISimpleBlockRenderingHa
             true,
             wall ? WALL_BOXES : BOXES,
             wall ? WALL_FACES : FACES);
+        CableWireRenderer.draw(world, x, y, z, block, metadata, Tessellator.instance, true, brightness);
         return true;
     }
 

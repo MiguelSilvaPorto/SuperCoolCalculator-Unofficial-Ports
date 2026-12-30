@@ -79,6 +79,8 @@ public final class SocketBlockRenderer implements ISimpleBlockRenderingHandler {
             Tessellator tessellator = Tessellator.instance;
             tessellator.setBrightness(brightness);
             drawBoxes(tessellator, x, y, z, true, brightness);
+            io.github.miguelsilvaporto.sccport.client.CableWireRenderer
+                .draw(world, x, y, z, block, world.getBlockMetadata(x, y, z), tessellator, true, brightness);
             return true;
         } finally {
             renderer.enableAO = savedAO;

@@ -29,6 +29,16 @@ public final class WirelessBoxes {
             box[5] / 16.0D };
     }
 
+    public static List<double[]> fractionBoxes(double[][] boxes) {
+        List<double[]> result = new ArrayList<double[]>();
+        if (boxes != null) {
+            for (double[] raw : boxes) {
+                result.add(scaled(raw));
+            }
+        }
+        return result;
+    }
+
     public static List<AxisAlignedBB> worldBoxes(double[][] boxes, int x, int y, int z) {
         List<AxisAlignedBB> result = new ArrayList<AxisAlignedBB>();
         if (boxes == null) {

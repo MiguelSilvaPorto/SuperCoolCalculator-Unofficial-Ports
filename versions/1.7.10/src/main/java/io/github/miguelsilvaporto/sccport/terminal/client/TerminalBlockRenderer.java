@@ -85,6 +85,16 @@ public final class TerminalBlockRenderer implements ISimpleBlockRenderingHandler
         int metadata = world.getBlockMetadata(x, y, z);
         // The chunk renderer already started the tessellator and draws it at the end.
         renderModel(Tessellator.instance, world, x, y, z, metadata, block, renderer, !renderer.renderAllFaces, false);
+        io.github.miguelsilvaporto.sccport.client.CableWireRenderer.draw(
+            world,
+            x,
+            y,
+            z,
+            block,
+            metadata,
+            Tessellator.instance,
+            true,
+            block.getMixedBrightnessForBlock(world, x, y, z));
         return true;
     }
 

@@ -68,6 +68,8 @@ public final class TerminalPanelRenderer implements ISimpleBlockRenderingHandler
         int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
         Tessellator tessellator = Tessellator.instance;
         BlockModelRenderer.drawBox(tessellator, x, y, z, PLATE, PLATE_UV, icons(panel), facing, true, brightness);
+        io.github.miguelsilvaporto.sccport.client.CableWireRenderer
+            .draw(world, x, y, z, block, world.getBlockMetadata(x, y, z), tessellator, true, brightness);
         return true;
     }
 

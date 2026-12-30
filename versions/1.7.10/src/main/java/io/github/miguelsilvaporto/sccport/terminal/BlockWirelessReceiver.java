@@ -245,11 +245,20 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
     public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, List<AxisAlignedBB> list,
         Entity collider) {
         WirelessBoxes.addCollision(WirelessBoxes.RECEIVER, world, x, y, z, mask, list, collider);
+        io.github.miguelsilvaporto.sccport.block.CableWires
+            .addWireBoxes(list, mask, this, world == null ? 0 : world.getBlockMetadata(x, y, z), world, x, y, z);
     }
 
     @Override
     public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
-        return WirelessBoxes.union(WirelessBoxes.RECEIVER, x, y, z);
+        return io.github.miguelsilvaporto.sccport.block.CableWires.includeWires(
+            WirelessBoxes.union(WirelessBoxes.RECEIVER, x, y, z),
+            this,
+            world == null ? 0 : world.getBlockMetadata(x, y, z),
+            world,
+            x,
+            y,
+            z);
     }
 
     @Override
@@ -259,7 +268,10 @@ public class BlockWirelessReceiver extends SettingsBlockContainer {
 
     @Override
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
-        AxisAlignedBB box = WirelessBoxes.union(WirelessBoxes.RECEIVER, 0, 0, 0);
+        List<double[]> boxes = WirelessBoxes.fractionBoxes(WirelessBoxes.RECEIVER);
+        io.github.miguelsilvaporto.sccport.block.CableWires
+            .withPlan(boxes, this, world == null ? 0 : world.getBlockMetadata(x, y, z), world, x, y, z);
+        AxisAlignedBB box = io.github.miguelsilvaporto.sccport.block.CableBoxes.union(boxes, 0, 0, 0);
         setBlockBounds(
             (float) box.minX,
             (float) box.minY,

@@ -25,6 +25,8 @@ import net.minecraft.world.World;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.block.CableBoxes;
+import io.github.miguelsilvaporto.sccport.block.CableWires;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -39,6 +41,16 @@ public class BlockRedstoneEmitter extends SettingsBlockContainer {
         { 3, 3, 11, 5, 13, 13 }, { 5, 3, 11, 11, 5, 13 }, { 3, 11, 5, 5, 13, 11 }, { 11, 3, 3, 13, 13, 5 },
         { 5, 11, 3, 11, 13, 5 }, { 11, 3, 5, 13, 5, 11 }, { 11, 3, 11, 13, 13, 13 }, { 5, 11, 11, 11, 13, 13 },
         { 11, 11, 5, 13, 13, 11 }, { 4, 4, 4, 12, 12, 12 } };
+
+    public static List<double[]> fractionBoxes() {
+        List<double[]> boxes = new ArrayList<double[]>();
+        for (double[] box : MODEL_BOXES) {
+            boxes.add(
+                new double[] { box[0] / 16.0D, box[1] / 16.0D, box[2] / 16.0D, box[3] / 16.0D, box[4] / 16.0D,
+                    box[5] / 16.0D });
+        }
+        return boxes;
+    }
 
     @SideOnly(Side.CLIENT)
     private IIcon iconOff;
@@ -226,9 +238,28 @@ public class BlockRedstoneEmitter extends SettingsBlockContainer {
         return new ItemStack(this, 1, 0);
     }
 
+    private List<double[]> boxes(IBlockAccess world, int x, int y, int z) {
+        int meta = world == null ? 0 : world.getBlockMetadata(x, y, z);
+        return CableWires.withPlan(fractionBoxes(), this, meta, world, x, y, z);
+    }
+
     @Override
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
-        setBlockBounds(3.0F / 16.0F, 3.0F / 16.0F, 3.0F / 16.0F, 13.0F / 16.0F, 13.0F / 16.0F, 13.0F / 16.0F);
+        double minX = 1.0D;
+        double minY = 1.0D;
+        double minZ = 1.0D;
+        double maxX = 0.0D;
+        double maxY = 0.0D;
+        double maxZ = 0.0D;
+        for (double[] box : boxes(world, x, y, z)) {
+            minX = Math.min(minX, box[0]);
+            minY = Math.min(minY, box[1]);
+            minZ = Math.min(minZ, box[2]);
+            maxX = Math.max(maxX, box[3]);
+            maxY = Math.max(maxY, box[4]);
+            maxZ = Math.max(maxZ, box[5]);
+        }
+        setBlockBounds((float) minX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ);
     }
 
     @Override
@@ -237,18 +268,13 @@ public class BlockRedstoneEmitter extends SettingsBlockContainer {
         if (list == null) {
             return;
         }
-        for (double[] box : MODEL_BOXES) {
-            AxisAlignedBB worldBox = AxisAlignedBB.getBoundingBox(
-                x + box[0] / 16.0D,
-                y + box[1] / 16.0D,
-                z + box[2] / 16.0D,
-                x + box[3] / 16.0D,
-                y + box[4] / 16.0D,
-                z + box[5] / 16.0D);
+        for (double[] box : fractionBoxes()) {
+            AxisAlignedBB worldBox = CableBoxes.worldBox(box, x, y, z);
             if (mask == null || mask.intersectsWith(worldBox)) {
                 list.add(worldBox);
             }
         }
+        CableWires.addWireBoxes(list, mask, this, world == null ? 0 : world.getBlockMetadata(x, y, z), world, x, y, z);
     }
 
     @Override
@@ -258,13 +284,7 @@ public class BlockRedstoneEmitter extends SettingsBlockContainer {
 
     @Override
     public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
-        return AxisAlignedBB.getBoundingBox(
-            x + 3.0D / 16.0D,
-            y + 3.0D / 16.0D,
-            z + 3.0D / 16.0D,
-            x + 13.0D / 16.0D,
-            y + 13.0D / 16.0D,
-            z + 13.0D / 16.0D);
+        return CableBoxes.union(boxes(world, x, y, z), x, y, z);
     }
 
     @Override
