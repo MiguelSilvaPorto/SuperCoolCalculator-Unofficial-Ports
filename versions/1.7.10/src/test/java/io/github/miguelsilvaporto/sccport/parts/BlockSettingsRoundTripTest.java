@@ -78,6 +78,8 @@ import io.github.miguelsilvaporto.sccport.vault.TileEntityItemVault;
 import io.github.miguelsilvaporto.sccport.vault.TileEntityVaultStorage;
 import io.github.miguelsilvaporto.sccport.vault.VaultFluidStore;
 import io.github.miguelsilvaporto.sccport.vault.VaultItemStore;
+import io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate;
+import io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate;
 
 class BlockSettingsRoundTripTest {
 
@@ -710,6 +712,26 @@ class BlockSettingsRoundTripTest {
             }
         }, null, false);
         CASES.put(io.github.miguelsilvaporto.sccport.vault.BlockVaultStorage.class, vault);
+
+        Case wormholeGate = new Case("wormhole gate", new java.util.function.BiConsumer<Block, TileEntity>() {
+
+            @Override
+            public void accept(Block block, TileEntity tile) {
+                ((TileEntityWormholeGate) tile).setLabel("Round Trip Gate");
+            }
+        }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
+
+            @Override
+            public NBTTagCompound apply(TileEntity tile) {
+                NBTTagCompound out = new NBTTagCompound();
+                String label = ((TileEntityWormholeGate) tile).label();
+                if (!label.isEmpty()) {
+                    out.setString("SccLabel", label);
+                }
+                return out;
+            }
+        }, null, false);
+        CASES.put(BlockWormholeGate.class, wormholeGate);
     }
 
     private static Case settingsCardCase(final String name) {

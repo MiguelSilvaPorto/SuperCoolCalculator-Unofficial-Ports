@@ -43,7 +43,8 @@ Creative tab order: the original `SccRegistry.tabOrder()` calls
 * Drops itself with its custom name preserved in the item's display name (`SccLabels` in 1.7.3;
   in 1.7.10 `ItemStack.setStackDisplayName` in `getDrops` and `getPickBlock`). The portal colour
   is not kept on the dropped item in the original; only the name is.
-* Breaking the gate removes its `WormholeGates` entry and its client preview cache.
+* Breaking the gate removes its `WormholeGates` entry and its client preview cache (the 1.7.10
+  port has no snapshot cache; breaking removes the registry entry).
 * The base takes a Facade of any full block like a cable; sneak-right-click with the Wrench takes
   the facade off while the gate stays. (Original `FacadeShell` on `WormholeGateBlock`.)
 * Gate tile fields:
@@ -137,7 +138,9 @@ Creative tab order: the original `SccRegistry.tabOrder()` calls
     * target dimension unavailable, or loaded target chunk has no gate tile, or unloaded chunk
       has no `WormholeGates` entry -> close with `scc.msg.wormhole_remote.target_gone`, refund.
     * link network loaded and offline -> close with `scc.msg.wormhole_remote.offline`, refund.
-  * every 40 ticks play vanilla `portal.ambient` at 0.35 / 1.4 (y + 1).
+  * every 40 ticks play vanilla `portal.ambient` at 0.35 / 1.4 (y + 1). 1.7.10 has no
+    `portal.ambient`; the port uses the vanilla `portal.portal` ambient sound with the same volume
+    and pitch.
   * after 12 ticks, every `EntityPlayerMP` in its bounding box alive and not spectator enters:
     * not owner and `!wormholeRemoteShared` -> retry in 60 ticks, `scc.msg.wormhole_remote.private`.
     * gate cooldown > 0 -> retry in 20 ticks.
@@ -230,8 +233,9 @@ Creative tab order: the original `SccRegistry.tabOrder()` calls
 * Safe spot search around target gate position:
   * radius 0..2, y offsets `{1, 2, 0}`, dx/dz in `[-r..r]` where max(|dx|,|dz|) == r.
   * y > 0 and y + 2 <= 256.
-  * block below is a solid top face (`getCollisionBoundingBoxFromPool` != null and not liquid;
-    fire/lava not allowed).
+  * block below is a solid top face (1.7.10: `isSideSolid(..., UP)`; the gate itself returns
+    true from `isSideSolid` because 1.7.10's `isNormalCube` excludes power sources, so the guide's
+    "arrive standing on top of it" still works; fire/lava not allowed).
   * feet/head/below blocks contain no lava (1.7.10: Material.lava), no fire/campfire (port:
     `Material.fire`, `BlockFire`, GT campfire blocks that report fire material).
   * entity bounding box (`width 0.6`, `height 1.8` for player; entity's own width/height for
@@ -409,12 +413,15 @@ Creative tab order: the original `SccRegistry.tabOrder()` calls
   * current block hit (`objectMouseOver`) if not MISS: if its distance is more than
     `t - 0.5`, the tunnel is behind a block (not aimed); skip.
   * nearest t wins. If found, send `WormholeOpenMessage` for that gate position and swing hand;
-    no block placement/item use runs. The port cannot cancel the vanilla 1.7.10 right-click
-    event, so it sends the open packet and lets vanilla use only air; a held block has no block
-    hit on the tunnel and does not place (verified by the missing `MovingObjectPosition`).
+    no block placement/item use runs in the original. The port cannot cancel the vanilla 1.7.10
+    right-click event, so it sends the open packet and lets vanilla process the click as well;
+    an empty hand or non-block item only uses the air, while a held block can still reach a far
+    block behind the tunnel (documented replacement).
 * Server `WormholeOpenMessage`: player in reach of gate, loaded active gate tile, eye distance
-  to tunnel centre <= (block reach 4.5/5.0 + 2.5 = 7.0/7.5), protection `mayInteract`, BUILD
-  right on network; opens gate window. Base right-click opens without the tunnel-centre check.
+  to tunnel centre <= (block reach 4.5/5.0 + 2.5 = 7.0/7.5), spawn protection
+  (`MinecraftServer.isBlockProtected`, 1.7.10 replacement for `mayInteract`) and BUILD right on
+  network; opens gate window. Base right-click opens without the tunnel-centre check (the
+  original base `useWithoutItem` has no protection check either).
 * Gate renderer (`WormholeRiftRenderer` TESR):
   * only when block active; time = world total time + partialTicks (0 when animations disabled
     in original `SccConfig.starAnimations`; the port has no global animation toggle, always uses
@@ -491,8 +498,9 @@ entries and collects `WormholeRecipes` ids as covered.
 ```
 `SccSoundEvents.WORMHOLE_JUMP = event("wormhole_jump")` and added to `ALL_PLAYED_EVENTS`.
 1.7.10 multiplies entry volume/pitch with the call volume/pitch and clamps pitch to 0.5..2.0
-(original effective pitch 2.125 -> 2.0 clamp). Portal ambient uses vanilla `portal.ambient`;
-close uses `scc_fx:beacon_deactivate` 0.8/1.3; open local uses `scc_fx:beacon_activate` 0.6/1.6
+(original effective pitch 2.125 -> 2.0 clamp). 1.7.10 has no `portal.ambient`; portal ambience
+uses vanilla `portal.portal` at the same volume/pitch; close uses `scc_fx:beacon_deactivate`
+0.8/1.3; open local uses `scc_fx:beacon_activate` 0.6/1.6
 and `wormhole_jump` 0.9/0.7; jump uses `wormhole_jump` 0.8/1.0 or 1.25 and
 `mob.endermen.portal` 0.5/0.6.
 
@@ -525,7 +533,8 @@ Block/item/GUI/messages/tooltips/sound subtitles live in `assets/scc_wormhole/la
 with 1.7.10 conventions (`tile.wormhole_gate.name`, `item.wormhole_remote.name`); `/scc` help
 keys stay in `scc_unofficial/lang`. Present keys (all from the original 1.7.3 texts, adapted to
 1.7.10 key names where required):
-`tile.wormhole_gate.name`, `item.wormhole_remote.name`, `scc.tip.wormhole_gate`,
+`tile.wormhole_gate.name`, `item.wormhole_remote.name`, `entity.scc_wormhole.wormhole_portal.name`,
+`scc.tip.wormhole_gate`,
 `scc.tip.wormhole_remote`, `scc.tip.wormhole_remote.unlinked`,
 all `scc.gui.wormhole.*` and `scc.gui.wormhole_remote.*` keys in the original,
 all `scc.msg.wormhole.*` and `scc.msg.wormhole_remote.*` keys, `scc.gui.wormhole.color.*` (10
@@ -544,17 +553,23 @@ are not added without code.
   tile); the rift renders its crack texture as before. When preview is off, the inner window
   layer is omitted. Rendered only on the client; no chunks are loaded or sent for preview.
 * **F7 client toggle `scc.settings.wormholePreview`**: not added; the server setting
-  `wormholePreview` (original server setting, default true) controls the preview layer, synced
-  in the gate tile description and included in remote screen snapshot so both gate and remote
-  renderers know whether to draw it.
+  `wormholePreview` (original server setting, default true) controls the gate preview layer,
+  synced in the gate tile description. The portable pocket rift keeps its crack animation
+  without a live window layer.
+* **Window packet cap**: 1.7.10 custom payloads are limited to 32765 bytes; the window snapshot
+  carries at most 128 destinations with labels trimmed to 192 UTF-8 bytes (worst case under
+  29 KiB). The server still remembers up to 4096 destinations in `WormholeRules`.
 * **Dragon breath particles**: 1.7.10 vanilla has no dragon breath; travel effects use 14
-  `REVERSE_PORTAL`/purple dust particles with the same spread and velocity.
+  purple dust particles with the same spread and velocity. The coloured 40-particle portal
+  burst uses vanilla `PORTAL` particles tinted by the colour shift because 1.7.10
+  `REVERSE_PORTAL` has fixed colours; the uncoloured burst uses `REVERSE_PORTAL` directly.
 * **Sound pitch clamp**: 1.7.10 clamps event pitch*volume to 0.5..2.0; original effective
   `wormhole_jump` pitch 1.7 * 1.25 = 2.125 becomes 2.0.
 * **Facade/Wrench**: 1.7.3 `FacadeShell` lets the gate base take a facade and Wrench remove it.
-  The port adds the same on the gate through `FacadeItem`/`PartWrenchLogic` hooks if the shared
-  packages permit; otherwise the gate keeps its own textures and the difference is documented
-  in the final report. The portal above the base stays when the facade is removed.
+  Implemented through `FacadeItem`, `FacadeBlocks`, `BlockWormholeGate` icon/sync/drop handling
+  and `PartWrenchLogic`/`ControllerHooks` hooks; the portal above the base stays when the
+  facade is removed. Right-clicking the base with a block or network part places it instead of
+  opening the window, matching the original empty-hand/non-block rule.
 * **JEI/Jade/advancements/statistics/guide**: not part of this port's existing NEI/Jade/stat
   systems (the port has no info-page kind, no Jade, no stats/advancements in 1.7.10). Crafting
   recipes appear in standard NEI via the normal crafting handler; guides are unchanged unless
@@ -575,8 +590,19 @@ are not added without code.
 * **Cross-dimension**: 1.7.10 has no `Entity.changeDimension` returning an entity and
   `transferPlayerToDimension` has special `oldDim == 1` handling; the port uses
   `ServerConfigurationManager.transferPlayerToDimension` with a custom `Teleporter` for players
-  and `removePlayerEntityDangerously` + `transferEntityToWorld` + explicit spawn for companions,
-  keeping the same entity instance and restoring vehicles/leashes in parent-first order.
+  and, for companions, removes the exact entity from the old world, sets its dimension/world,
+  and spawns the same instance in the target world (avoiding `transferEntityToWorld`'s End
+  special case and any duplicate old-chunk entry), restoring vehicles/leashes in parent-first
+  order.
+* **Gate NBT and entity key**: `SccLastDim` is stored as an int because 1.7.10 dimensions have
+  numeric IDs (the original stores a ResourceLocation string); `SccLastPos` uses the port's
+  packed x/y/z layout. The entity name key is `entity.scc_wormhole.wormhole_portal.name`.
+* **Line of sight**: the original `clip(..., Fluid.NONE, ...)` ignores fluids; the port's
+  `lineClear` likewise checks only block collision boxes (water/lava do not stop the ray), while
+  the room check still rejects lava/fire at the rift spot.
+* **Drops and preview cache**: the port has no client snapshot cache, so breaking a gate removes
+  only its registry entry; the preview renderer draws an animated crack window instead of a
+  chunk snapshot.
 * **Network key**: 1.7.3 uses controller network view and cross-dimension views from the
   controller's own network; 1.7.10's `NetworkScanner` is same-dimension, so `WormholeNetworks`
   computes the canonical controller key (`<dim>@<x>,<y>,<z>`, minimum string) across loaded
@@ -593,3 +619,56 @@ are not added without code.
 * **GTNH forbidden dimensions**: default list blocks Galacticraft/GalaxySpace rocket dimensions
   `-28..-32`; configurable to include any GTNH progression dimension IDs. Both entering and
   leaving a blocked dimension are refused before spending power.
+
+## 10. Reviewer checklist in the real game
+
+This checklist is for a manual reviewer; the automated tests never start a client or server.
+
+1. **Dedicated server without optional mods**: start the 1.7.10 GTNH instance (or a minimal
+   1.7.10 Forge server) with only the port's required modules; confirm `scc_wormhole` loads after
+   `scc_unofficial` and `scc_terminals`, no client class is requested on the server, and a
+   reconnect/restart keeps placed gates and their names/colours in `scc_wormhole_gates`.
+2. **Creative tab, names and recipes**: in the SCC tab, Wormhole Gate and Wormhole Remote appear
+   immediately after the Wireless Receiver; check both EN and PT_BR names, tooltips, animated item
+   texture, and both shapes in NEI (`EME/CAC/CDC` with 2 eyes/1 dark matter/4 obsidian/antenna/
+   ender pearl; `MDM/ETE/CGC` with 2 dark matter/dimensional upgrade/2 eyes/wireless terminal/
+   2 crying-obsidian-or-obsidian/gate). Check `/scc help settings` and `/scc list` list all 11
+   wormhole settings and `/scc wormholeBlockedDimensions` edits/validates them.
+3. **Gate block and window**: place a gate and connect a controller (and cables/antenna) so the
+   gate is active: observe light 7, animated side/top sprites, tunnel beam/layers/motes and two
+   portal particles per tick. Without a live network it is dark/inactive and the tunnel is gone.
+   Right-click the base or the tunnel centre: window must be 280x220, not pause the game, have no
+   player inventory slots and not lose/double items. Check rename (field/Enter/Escape, 48-char
+   limit, custom anvil name), ten colour swatches, sort Order/Nearest, scrolling with >5 gates,
+   empty text, power/cooldown/info line, row costs/markers, tooltips wrapping at 200 px, and the
+   stage ellipse/spiral/shooting-star/glass-bar drawing and state restore.
+4. **Gate travel**: place a second gate on the same network; verify list distance/dimension/cost
+   (1,000 + 10/block; 50,000 cross-dimension; remote 150%; power factor applies) and the
+   top-of-gate/within-two-blocks safe landing (no lava/fire/suffocation/overlap; blocked landing
+   message). Jump with empty hand and with a vehicle/passenger, a leashed animal, and loose items
+   in the tunnel: all arrive at the target, mounts/leashes restore, no one is lost/doubled/stuck
+   in a wall. Verify power is drawn only from network batteries/controller spare above the 10 %
+   reserve, insufficient power/offline/departure-or-target-blocked/cooldown refuse without charge,
+   the target chunk loads briefly and releases on failure, and both gates emit redstone 15 for one
+   second on jump/arrival. Test a gate in an unloaded chunk listed from `WormholeGates`, a broken
+   gate removed from the list, a facade applied/removed with Wrench, and a third gate in the
+   Nether/End behind a wireless transmitter/receiver with a Dimensional Upgrade (set
+   `wormholeBlockedDimensions` empty if testing a normally blocked dimension).
+5. **Wormhole Remote and pocket rift**: link the remote to an antenna and to a gate, test range
+   (network antenna range/dimensional upgrade; gate fallback 32 blocks; out-of-range warnings)
+   and tooltip. Open the 280x196 window, verify remote prices, cooldown; pick a gate and check a
+   rift opens 2.5 blocks ahead on solid open ground, with crack/flame animation, particles,
+   local join sounds and 10-second life. Walk in as owner and as another player with shared
+   on/off: arrive at target gate top, use/used flag prevents refund, cooldown blocks a second
+   opening; unused rift closes target-gone/offline with refund; timeout closes without refund;
+   protection/spawn protection/no-room/forbidden target refuse without charge; non-owner private
+   warning repeats; a new rift closes the owner's old one without refund; check the teleport
+   feedback and remote cooldown after opening/entering.
+6. **Settings and edge cases**: toggle `/scc wormholePreview off` and confirm the gate inner
+   window disappears; toggle `wormholeLeashed`, `wormholeRemoteShared`, `wormholeCooldown`,
+   `wormholeRemoteOpen`, `wormholeRemoteCost`, `wormholeBlockedDimensions` and verify live
+   behaviour/messages; check `/scc` suggestions/status for non-operators; test gate/remote window
+   messages after rename/colour, chunk unload/reload, world restart, and a corrupted/oversized
+   network window payload is rejected safely. Observe client FPS/log for shader/GL state errors
+   from the tunnel and rift renderers; this headless session cannot verify any rendering, sound,
+   particle or dedicated-server runtime behaviour.

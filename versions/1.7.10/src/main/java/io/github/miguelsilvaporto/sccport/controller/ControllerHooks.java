@@ -193,6 +193,9 @@ public final class ControllerHooks {
         if (block instanceof BlockLogicCalculator) {
             return 100;
         }
+        if (block instanceof io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate) {
+            return 300;
+        }
         return 0;
     }
 

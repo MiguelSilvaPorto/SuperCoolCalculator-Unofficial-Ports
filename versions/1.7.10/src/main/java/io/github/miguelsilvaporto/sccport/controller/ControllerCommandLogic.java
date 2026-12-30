@@ -73,7 +73,10 @@ public final class ControllerCommandLogic {
         "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
         "breakBlocksBasic", "breakBlocksRedDwarf", "breakBlocksYellowStar", "breakBlocksBlueGiant",
         "breakBlocksNeutronStar", "breakBlocksSingularity", "breakTicksBasic", "breakTicksRedDwarf",
-        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity" };
+        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity", "wormholeBase",
+        "wormholePerBlock", "wormholeDimension", "wormholeCooldown", "wormholeLeashed", "wormholeRemoteCost",
+        "wormholeRemoteCooldown", "wormholeRemoteOpen", "wormholeRemoteShared", "wormholePreview",
+        "wormholeBlockedDimensions" };
 
     private ControllerCommandLogic() {}
 
@@ -173,6 +176,23 @@ public final class ControllerCommandLogic {
             case "overdriveCost3":
             case "overdriveCost4":
                 return ControllerConfig.MIN_OVERDRIVE_COST + "-" + ControllerConfig.MAX_OVERDRIVE_COST;
+            case "wormholeBase":
+                return ControllerConfig.MIN_WORMHOLE_BASE + "-" + ControllerConfig.MAX_WORMHOLE_BASE;
+            case "wormholePerBlock":
+                return ControllerConfig.MIN_WORMHOLE_PER_BLOCK + "-" + ControllerConfig.MAX_WORMHOLE_PER_BLOCK;
+            case "wormholeDimension":
+                return ControllerConfig.MIN_WORMHOLE_DIMENSION + "-" + ControllerConfig.MAX_WORMHOLE_DIMENSION;
+            case "wormholeCooldown":
+                return ControllerConfig.MIN_WORMHOLE_COOLDOWN + "-" + ControllerConfig.MAX_WORMHOLE_COOLDOWN;
+            case "wormholeRemoteCost":
+                return ControllerConfig.MIN_WORMHOLE_REMOTE_COST + "-" + ControllerConfig.MAX_WORMHOLE_REMOTE_COST;
+            case "wormholeRemoteCooldown":
+                return ControllerConfig.MIN_WORMHOLE_REMOTE_COOLDOWN + "-"
+                    + ControllerConfig.MAX_WORMHOLE_REMOTE_COOLDOWN;
+            case "wormholeRemoteOpen":
+                return ControllerConfig.MIN_WORMHOLE_REMOTE_OPEN + "-" + ControllerConfig.MAX_WORMHOLE_REMOTE_OPEN;
+            case "wormholeBlockedDimensions":
+                return "comma-separated ids";
             default:
                 if (name.startsWith("breakBlocks")) {
                     return ControllerConfig.MIN_BREAK_BLOCKS + "-" + ControllerConfig.MAX_BREAK_BLOCKS;
@@ -191,7 +211,10 @@ public final class ControllerCommandLogic {
     private static boolean isBool(String name) {
         return "power".equals(name) || "requireController".equals(name)
             || "security".equals(name)
-            || "overdrive".equals(name);
+            || "overdrive".equals(name)
+            || "wormholeLeashed".equals(name)
+            || "wormholeRemoteShared".equals(name)
+            || "wormholePreview".equals(name);
     }
 
     private static String match(String word) {

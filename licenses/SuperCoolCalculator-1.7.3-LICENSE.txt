@@ -1534,3 +1534,71 @@ Java (adapted code, layout, colours, messages or rules):
 - de/scc/calculator/compat/jei/FacadeJeiRecipes.java (sample blocks and page data)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiRecipePages.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/nei/NeiRecipeAdapter.java
+
+Wormhole Gate and Wormhole Remote:
+  Textures (copied):
+    x/assets/scc/textures/block/wormhole_gate_bottom.png
+    x/assets/scc/textures/block/wormhole_gate_side.png
+    x/assets/scc/textures/block/wormhole_gate_side_active.png
+    x/assets/scc/textures/block/wormhole_gate_side_active.png.mcmeta
+    x/assets/scc/textures/block/wormhole_gate_top.png
+    x/assets/scc/textures/block/wormhole_gate_top_active.png
+    x/assets/scc/textures/block/wormhole_gate_top_active.png.mcmeta
+    x/assets/scc/textures/item/wormhole_remote.png
+    x/assets/scc/textures/item/wormhole_remote.png.mcmeta
+    x/assets/scc/textures/effect/wormhole_tunnel.png
+    x/assets/scc/textures/effect/wormhole_tunnel_{blue,cyan,gold,green,orange,pink,red,violet,white}.png
+    x/assets/scc/textures/effect/wormhole_crack.png
+    x/assets/scc/textures/effect/wormhole_crack_{blue,cyan,gold,green,orange,pink,red,violet,white}.png
+  Java (code, formulas, layout, colours, texts, recipes, sounds or semantics adapted):
+    de/scc/calculator/network/WormholeColors.java
+    de/scc/calculator/network/WormholeGateBlock.java
+    de/scc/calculator/network/WormholeGateBlockEntity.java
+    de/scc/calculator/network/WormholeGateMenu.java
+    de/scc/calculator/network/WormholeGates.java
+    de/scc/calculator/network/WormholeOpenPayload.java
+    de/scc/calculator/network/WormholeColorPayload.java
+    de/scc/calculator/network/WormholeRenamePayload.java
+    de/scc/calculator/network/WormholeRemote.java
+    de/scc/calculator/network/WormholeRemoteItem.java
+    de/scc/calculator/network/WormholePortalEntity.java
+    de/scc/calculator/network/WormholeTravel.java
+    de/scc/calculator/client/WormholeFx.java
+    de/scc/calculator/client/WormholeClickClient.java
+    de/scc/calculator/client/WormholePortalRenderer.java
+    de/scc/calculator/client/WormholeRiftRenderer.java
+    de/scc/calculator/client/screen/WormholeGateScreen.java
+    x/data/scc/recipe/wormhole_gate.json, x/data/scc/recipe/wormhole_remote.json
+    x/assets/scc/sounds.json (wormhole_jump)
+    x/assets/scc/lang/en_us.json, pt_br.json (wormhole names, tooltips, GUI, messages,
+    command and subtitle texts)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeColors.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeDestination.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeGateStore.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeGates.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeNetworks.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholePower.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeRules.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeLanding.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeProtection.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeChunkLease.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeText.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeTravel.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeRemote.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholePortalEntity.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/BlockWormholeGate.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/TileEntityWormholeGate.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/ItemWormholeRemote.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/ContainerWormholeGate.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeRecipes.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/WormholeMod.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/client/WormholeFx.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/client/WormholeRiftRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/client/WormholePortalRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/client/WormholeClickClient.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wormhole/client/GuiWormholeGate.java
+  -> versions/1.7.10/src/main/resources/assets/scc_wormhole/textures/blocks/
+  -> versions/1.7.10/src/main/resources/assets/scc_wormhole/textures/items/
+  -> versions/1.7.10/src/main/resources/assets/scc_wormhole/textures/effect/
+  -> versions/1.7.10/src/main/resources/assets/scc_wormhole/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_wormhole/lang/pt_BR.lang

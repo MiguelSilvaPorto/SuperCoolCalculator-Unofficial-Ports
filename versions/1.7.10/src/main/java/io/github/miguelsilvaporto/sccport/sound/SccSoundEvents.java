@@ -39,6 +39,7 @@ public final class SccSoundEvents {
     public static final String WIRELESS_LINK = event("wireless_link");
     public static final String DRILL_WHIR = event("drill_whir");
     public static final String GRAVITY_LIFT = event("gravity_lift");
+    public static final String WORMHOLE_JUMP = event("wormhole_jump");
 
     // Sky Harvester events of the original (assets/scc_sky).
     public static final String SKY_HARVESTER_BEAM = "scc_sky:harvester_beam";
@@ -135,6 +136,7 @@ public final class SccSoundEvents {
                 WIRELESS_LINK,
                 DRILL_WHIR,
                 GRAVITY_LIFT,
+                WORMHOLE_JUMP,
                 SKY_HARVESTER_BEAM,
                 SKY_HARVESTER_PULSE,
                 SKY_HARVESTER_COLLECT,

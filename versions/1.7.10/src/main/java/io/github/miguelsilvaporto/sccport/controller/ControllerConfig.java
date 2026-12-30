@@ -45,6 +45,32 @@ public final class ControllerConfig {
     public static final int[] DEFAULT_BREAK_BLOCKS = { 1, 1, 1, 4, 8, 16 };
     public static final int[] DEFAULT_BREAK_TICKS = { 40, 20, 10, 10, 10, 10 };
     public static final int[] DEFAULT_OVERDRIVE_COSTS = { 1, 2, 4, 8 };
+    public static final int DEFAULT_WORMHOLE_BASE = 1000;
+    public static final int DEFAULT_WORMHOLE_PER_BLOCK = 10;
+    public static final int DEFAULT_WORMHOLE_DIMENSION = 50000;
+    public static final int DEFAULT_WORMHOLE_COOLDOWN = 5;
+    public static final boolean DEFAULT_WORMHOLE_LEASHED = true;
+    public static final int DEFAULT_WORMHOLE_REMOTE_COST = 150;
+    public static final int DEFAULT_WORMHOLE_REMOTE_COOLDOWN = 30;
+    public static final int DEFAULT_WORMHOLE_REMOTE_OPEN = 10;
+    public static final boolean DEFAULT_WORMHOLE_REMOTE_SHARED = true;
+    public static final boolean DEFAULT_WORMHOLE_PREVIEW = true;
+    public static final int[] DEFAULT_WORMHOLE_BLOCKED_DIMENSIONS = { -28, -29, -30, -31, -32 };
+    public static final int MIN_WORMHOLE_BASE = 0;
+    public static final int MAX_WORMHOLE_BASE = 100000000;
+    public static final int MIN_WORMHOLE_PER_BLOCK = 0;
+    public static final int MAX_WORMHOLE_PER_BLOCK = 1000000;
+    public static final int MIN_WORMHOLE_DIMENSION = 0;
+    public static final int MAX_WORMHOLE_DIMENSION = 1000000000;
+    public static final int MIN_WORMHOLE_COOLDOWN = 0;
+    public static final int MAX_WORMHOLE_COOLDOWN = 3600;
+    public static final int MIN_WORMHOLE_REMOTE_COST = 0;
+    public static final int MAX_WORMHOLE_REMOTE_COST = 10000;
+    public static final int MIN_WORMHOLE_REMOTE_COOLDOWN = 0;
+    public static final int MAX_WORMHOLE_REMOTE_COOLDOWN = 3600;
+    public static final int MIN_WORMHOLE_REMOTE_OPEN = 2;
+    public static final int MAX_WORMHOLE_REMOTE_OPEN = 120;
+    public static final int MAX_WORMHOLE_BLOCKED_DIMENSIONS = 64;
     public static final String[] BREAKING_TIERS = { "Basic", "RedDwarf", "YellowStar", "BlueGiant", "NeutronStar",
         "Singularity" };
 
@@ -64,6 +90,17 @@ public final class ControllerConfig {
     private int overdriveMax = DEFAULT_OVERDRIVE_MAX;
     private int overdriveRampSeconds = DEFAULT_OVERDRIVE_RAMP_SECONDS;
     private int[] overdriveCosts = DEFAULT_OVERDRIVE_COSTS.clone();
+    private int wormholeBase = DEFAULT_WORMHOLE_BASE;
+    private int wormholePerBlock = DEFAULT_WORMHOLE_PER_BLOCK;
+    private int wormholeDimension = DEFAULT_WORMHOLE_DIMENSION;
+    private int wormholeCooldown = DEFAULT_WORMHOLE_COOLDOWN;
+    private boolean wormholeLeashed = DEFAULT_WORMHOLE_LEASHED;
+    private int wormholeRemoteCost = DEFAULT_WORMHOLE_REMOTE_COST;
+    private int wormholeRemoteCooldown = DEFAULT_WORMHOLE_REMOTE_COOLDOWN;
+    private int wormholeRemoteOpen = DEFAULT_WORMHOLE_REMOTE_OPEN;
+    private boolean wormholeRemoteShared = DEFAULT_WORMHOLE_REMOTE_SHARED;
+    private boolean wormholePreview = DEFAULT_WORMHOLE_PREVIEW;
+    private int[] wormholeBlockedDimensions = DEFAULT_WORMHOLE_BLOCKED_DIMENSIONS.clone();
 
     public static ControllerConfig get() {
         return global;
@@ -89,6 +126,17 @@ public final class ControllerConfig {
         copy.overdriveMax = overdriveMax;
         copy.overdriveRampSeconds = overdriveRampSeconds;
         copy.overdriveCosts = overdriveCosts.clone();
+        copy.wormholeBase = wormholeBase;
+        copy.wormholePerBlock = wormholePerBlock;
+        copy.wormholeDimension = wormholeDimension;
+        copy.wormholeCooldown = wormholeCooldown;
+        copy.wormholeLeashed = wormholeLeashed;
+        copy.wormholeRemoteCost = wormholeRemoteCost;
+        copy.wormholeRemoteCooldown = wormholeRemoteCooldown;
+        copy.wormholeRemoteOpen = wormholeRemoteOpen;
+        copy.wormholeRemoteShared = wormholeRemoteShared;
+        copy.wormholePreview = wormholePreview;
+        copy.wormholeBlockedDimensions = wormholeBlockedDimensions.clone();
         return copy;
     }
 
@@ -215,6 +263,157 @@ public final class ControllerConfig {
         overdriveCosts[index] = Math.max(MIN_OVERDRIVE_COST, Math.min(MAX_OVERDRIVE_COST, value));
     }
 
+    public int wormholeBase() {
+        return wormholeBase;
+    }
+
+    public void setWormholeBase(int value) {
+        wormholeBase = Math.max(MIN_WORMHOLE_BASE, Math.min(MAX_WORMHOLE_BASE, value));
+    }
+
+    public int wormholePerBlock() {
+        return wormholePerBlock;
+    }
+
+    public void setWormholePerBlock(int value) {
+        wormholePerBlock = Math.max(MIN_WORMHOLE_PER_BLOCK, Math.min(MAX_WORMHOLE_PER_BLOCK, value));
+    }
+
+    public int wormholeDimension() {
+        return wormholeDimension;
+    }
+
+    public void setWormholeDimension(int value) {
+        wormholeDimension = Math.max(MIN_WORMHOLE_DIMENSION, Math.min(MAX_WORMHOLE_DIMENSION, value));
+    }
+
+    public int wormholeCooldown() {
+        return wormholeCooldown;
+    }
+
+    public void setWormholeCooldown(int value) {
+        wormholeCooldown = Math.max(MIN_WORMHOLE_COOLDOWN, Math.min(MAX_WORMHOLE_COOLDOWN, value));
+    }
+
+    public boolean wormholeLeashed() {
+        return wormholeLeashed;
+    }
+
+    public void setWormholeLeashed(boolean value) {
+        wormholeLeashed = value;
+    }
+
+    public int wormholeRemoteCost() {
+        return wormholeRemoteCost;
+    }
+
+    public void setWormholeRemoteCost(int value) {
+        wormholeRemoteCost = Math.max(MIN_WORMHOLE_REMOTE_COST, Math.min(MAX_WORMHOLE_REMOTE_COST, value));
+    }
+
+    public int wormholeRemoteCooldown() {
+        return wormholeRemoteCooldown;
+    }
+
+    public void setWormholeRemoteCooldown(int value) {
+        wormholeRemoteCooldown = Math.max(MIN_WORMHOLE_REMOTE_COOLDOWN, Math.min(MAX_WORMHOLE_REMOTE_COOLDOWN, value));
+    }
+
+    public int wormholeRemoteOpen() {
+        return wormholeRemoteOpen;
+    }
+
+    public void setWormholeRemoteOpen(int value) {
+        wormholeRemoteOpen = Math.max(MIN_WORMHOLE_REMOTE_OPEN, Math.min(MAX_WORMHOLE_REMOTE_OPEN, value));
+    }
+
+    public boolean wormholeRemoteShared() {
+        return wormholeRemoteShared;
+    }
+
+    public void setWormholeRemoteShared(boolean value) {
+        wormholeRemoteShared = value;
+    }
+
+    public boolean wormholePreview() {
+        return wormholePreview;
+    }
+
+    public void setWormholePreview(boolean value) {
+        wormholePreview = value;
+    }
+
+    /** Blocked dimensions, sorted in insertion order; an empty array means none. */
+    public int[] wormholeBlockedDimensions() {
+        return wormholeBlockedDimensions.clone();
+    }
+
+    public boolean wormholeDimensionBlocked(int dimension) {
+        for (int each : wormholeBlockedDimensions) {
+            if (each == dimension) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void setWormholeBlockedDimensions(int[] values) {
+        int[] clean = values == null ? new int[0] : values;
+        int count = 0;
+        int[] unique = new int[Math.min(clean.length, MAX_WORMHOLE_BLOCKED_DIMENSIONS)];
+        for (int value : clean) {
+            boolean seen = false;
+            for (int i = 0; i < count; i++) {
+                if (unique[i] == value) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen && count < unique.length) {
+                unique[count++] = value;
+            }
+        }
+        wormholeBlockedDimensions = java.util.Arrays.copyOf(unique, count);
+    }
+
+    /** Parses a comma/space separated list of dimension ids; null when invalid or too long. */
+    public static int[] parseDimensions(String text) {
+        if (text == null) {
+            return null;
+        }
+        String trimmed = text.trim();
+        if (trimmed.isEmpty() || "none".equalsIgnoreCase(trimmed) || "off".equalsIgnoreCase(trimmed)) {
+            return new int[0];
+        }
+        String[] parts = trimmed.split("[,;\\s]+");
+        if (parts.length > MAX_WORMHOLE_BLOCKED_DIMENSIONS) {
+            return null;
+        }
+        int[] values = new int[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            try {
+                values[i] = Integer.parseInt(parts[i].trim());
+            } catch (NumberFormatException exception) {
+                return null;
+            }
+        }
+        return values;
+    }
+
+    public static String showDimensions(int[] values) {
+        if (values == null || values.length == 0) {
+            return "none";
+        }
+        StringBuilder text = new StringBuilder();
+        for (int value : values) {
+            if (text.length() > 0) {
+                text.append(',');
+            }
+            text.append(value);
+        }
+        return text.toString();
+    }
+
     private static int clampTier(int tier) {
         return Math.max(0, Math.min(DEFAULT_BREAK_BLOCKS.length - 1, tier));
     }
@@ -256,6 +455,38 @@ public final class ControllerConfig {
                 return false;
             }
             overdrive = bool.booleanValue();
+            return true;
+        }
+        if ("wormholeLeashed".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            wormholeLeashed = bool.booleanValue();
+            return true;
+        }
+        if ("wormholeRemoteShared".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            wormholeRemoteShared = bool.booleanValue();
+            return true;
+        }
+        if ("wormholePreview".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            wormholePreview = bool.booleanValue();
+            return true;
+        }
+        if ("wormholeBlockedDimensions".equalsIgnoreCase(key)) {
+            int[] parsed = parseDimensions(text);
+            if (parsed == null) {
+                return false;
+            }
+            setWormholeBlockedDimensions(parsed);
             return true;
         }
         int tier = breakingTierOf(key, "breakBlocks");
@@ -338,6 +569,55 @@ public final class ControllerConfig {
                 return false;
             }
             overdriveRampSeconds = number;
+            return true;
+        }
+        if ("wormholeBase".equalsIgnoreCase(key)) {
+            if (number < MIN_WORMHOLE_BASE || number > MAX_WORMHOLE_BASE) {
+                return false;
+            }
+            wormholeBase = number;
+            return true;
+        }
+        if ("wormholePerBlock".equalsIgnoreCase(key)) {
+            if (number < MIN_WORMHOLE_PER_BLOCK || number > MAX_WORMHOLE_PER_BLOCK) {
+                return false;
+            }
+            wormholePerBlock = number;
+            return true;
+        }
+        if ("wormholeDimension".equalsIgnoreCase(key)) {
+            if (number < MIN_WORMHOLE_DIMENSION || number > MAX_WORMHOLE_DIMENSION) {
+                return false;
+            }
+            wormholeDimension = number;
+            return true;
+        }
+        if ("wormholeCooldown".equalsIgnoreCase(key)) {
+            if (number < MIN_WORMHOLE_COOLDOWN || number > MAX_WORMHOLE_COOLDOWN) {
+                return false;
+            }
+            wormholeCooldown = number;
+            return true;
+        }
+        if ("wormholeRemoteCost".equalsIgnoreCase(key)) {
+            if (number < MIN_WORMHOLE_REMOTE_COST || number > MAX_WORMHOLE_REMOTE_COST) {
+                return false;
+            }
+            wormholeRemoteCost = number;
+            return true;
+        }
+        if ("wormholeRemoteCooldown".equalsIgnoreCase(key)) {
+            if (number < MIN_WORMHOLE_REMOTE_COOLDOWN || number > MAX_WORMHOLE_REMOTE_COOLDOWN) {
+                return false;
+            }
+            wormholeRemoteCooldown = number;
+            return true;
+        }
+        if ("wormholeRemoteOpen".equalsIgnoreCase(key)) {
+            if (number < MIN_WORMHOLE_REMOTE_OPEN || number > MAX_WORMHOLE_REMOTE_OPEN) {
+                return false;
+            }
+            wormholeRemoteOpen = number;
             return true;
         }
         return false;
@@ -427,6 +707,39 @@ public final class ControllerConfig {
         if ("overdriveRampSeconds".equalsIgnoreCase(name)) {
             return "overdriveRampSeconds = " + overdriveRampSeconds;
         }
+        if ("wormholeBase".equalsIgnoreCase(name)) {
+            return "wormholeBase = " + wormholeBase;
+        }
+        if ("wormholePerBlock".equalsIgnoreCase(name)) {
+            return "wormholePerBlock = " + wormholePerBlock;
+        }
+        if ("wormholeDimension".equalsIgnoreCase(name)) {
+            return "wormholeDimension = " + wormholeDimension;
+        }
+        if ("wormholeCooldown".equalsIgnoreCase(name)) {
+            return "wormholeCooldown = " + wormholeCooldown;
+        }
+        if ("wormholeLeashed".equalsIgnoreCase(name)) {
+            return "wormholeLeashed = " + (wormholeLeashed ? "on" : "off");
+        }
+        if ("wormholeRemoteCost".equalsIgnoreCase(name)) {
+            return "wormholeRemoteCost = " + wormholeRemoteCost;
+        }
+        if ("wormholeRemoteCooldown".equalsIgnoreCase(name)) {
+            return "wormholeRemoteCooldown = " + wormholeRemoteCooldown;
+        }
+        if ("wormholeRemoteOpen".equalsIgnoreCase(name)) {
+            return "wormholeRemoteOpen = " + wormholeRemoteOpen;
+        }
+        if ("wormholeRemoteShared".equalsIgnoreCase(name)) {
+            return "wormholeRemoteShared = " + (wormholeRemoteShared ? "on" : "off");
+        }
+        if ("wormholePreview".equalsIgnoreCase(name)) {
+            return "wormholePreview = " + (wormholePreview ? "on" : "off");
+        }
+        if ("wormholeBlockedDimensions".equalsIgnoreCase(name)) {
+            return "wormholeBlockedDimensions = " + showDimensions(wormholeBlockedDimensions);
+        }
         return null;
     }
 
@@ -462,6 +775,17 @@ public final class ControllerConfig {
             properties.setProperty("breakBlocks" + BREAKING_TIERS[tier], Integer.toString(breakBlocks[tier]));
             properties.setProperty("breakTicks" + BREAKING_TIERS[tier], Integer.toString(breakTicks[tier]));
         }
+        properties.setProperty("wormholeBase", Integer.toString(wormholeBase));
+        properties.setProperty("wormholePerBlock", Integer.toString(wormholePerBlock));
+        properties.setProperty("wormholeDimension", Integer.toString(wormholeDimension));
+        properties.setProperty("wormholeCooldown", Integer.toString(wormholeCooldown));
+        properties.setProperty("wormholeLeashed", Boolean.toString(wormholeLeashed));
+        properties.setProperty("wormholeRemoteCost", Integer.toString(wormholeRemoteCost));
+        properties.setProperty("wormholeRemoteCooldown", Integer.toString(wormholeRemoteCooldown));
+        properties.setProperty("wormholeRemoteOpen", Integer.toString(wormholeRemoteOpen));
+        properties.setProperty("wormholeRemoteShared", Boolean.toString(wormholeRemoteShared));
+        properties.setProperty("wormholePreview", Boolean.toString(wormholePreview));
+        properties.setProperty("wormholeBlockedDimensions", showDimensions(wormholeBlockedDimensions));
     }
 
     public static ControllerConfig load(Properties properties) {
@@ -478,7 +802,9 @@ public final class ControllerConfig {
         }
         String[] names = { "power", "requireController", "security", "controllerCapacity", "controllerTransfer",
             "powerFactor", "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax", "overdriveRampSeconds",
-            "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4" };
+            "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4", "wormholeBase", "wormholePerBlock",
+            "wormholeDimension", "wormholeCooldown", "wormholeLeashed", "wormholeRemoteCost", "wormholeRemoteCooldown",
+            "wormholeRemoteOpen", "wormholeRemoteShared", "wormholePreview", "wormholeBlockedDimensions" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {

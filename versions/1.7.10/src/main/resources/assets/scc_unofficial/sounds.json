@@ -106,5 +106,16 @@
     "sounds": [
       "scc_unofficial:gravity_lift"
     ]
+  },
+  "wormhole_jump": {
+    "subtitle": "subtitles.scc.wormhole_jump",
+    "sounds": [
+      {
+        "name": "scc_unofficial:forge_collapse",
+        "stream": false,
+        "pitch": 1.7,
+        "volume": 0.8
+      }
+    ]
   }
 }

@@ -63,6 +63,7 @@ public final class NetworkBlocks {
             || block instanceof BlockNetworkAntenna
             || block instanceof BlockWirelessTransmitter
             || block instanceof BlockWirelessReceiver
+            || block instanceof io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate
             || block instanceof BlockMonitor
             || block instanceof BlockCalculationCrafter
             || block instanceof BlockCrafterLattice
