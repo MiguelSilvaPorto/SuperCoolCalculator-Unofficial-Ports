@@ -33,7 +33,7 @@ class ChatNumbersTest {
 
     @Test
     void oneDecimalMarkerUsesTheClientDecimalSeparator() {
-        IChatComponent marker = ChatNumbers.oneDecimal(155L);
+        IChatComponent marker = ChatNumbers.oneDecimal(15L);
         assertEquals("1,5", ChatNumbers.localize(marker, "pt_BR")
             .getUnformattedText());
         assertEquals("1.5", ChatNumbers.localize(marker, "en_US")
@@ -66,7 +66,9 @@ class ChatNumbersTest {
         IChatComponent name = new ChatComponentText("Iron");
         Object[] wrapped = ChatNumbers.args(Integer.valueOf(42), name, "plain");
         assertTrue(wrapped[0] instanceof ChatComponentTranslation);
-        assertEquals("42", ((IChatComponent) wrapped[0]).getUnformattedText());
+        ChatComponentTranslation marker = (ChatComponentTranslation) wrapped[0];
+        assertEquals(ChatNumbers.KEY, marker.getKey());
+        assertEquals("42", marker.getFormatArgs()[0]);
         assertEquals(name, wrapped[1]);
         assertEquals("plain", wrapped[2]);
     }

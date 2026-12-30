@@ -908,3 +908,97 @@ task methods are present (5 in `ClientUseAnswersTest`, 4 in `LogicSecurityTest`,
   interaction was run by hand; only compilation, static checks and the JVM test suite were run.
 - Open: a full build on a quiet machine is still needed to confirm the three timing guards; all
   functional tests passed.
+
+## Fourth version (task 132)
+
+### Merges
+
+The three finished branches were joined with one merge commit each, followed by the tests of that
+part:
+
+- `agent/omp/cable-gaps`: merge commit `e666cdb7`; `CableGapsTest`, `CableWireRenderTest` and
+  `FacadeTest` passed.
+- `agent/omp/job-accelerator`: merge commit `8a523ef9`. The conflict in `LogicSecurityTest` kept
+  the `Field`/`Io...ItemKey` imports and `TileEntityStorageTerminal`; the focused accelerator,
+  part, controller, NEI, translation and security tests passed.
+- `agent/omp/wormhole`: merge commit `e602def1`. Conflicts kept both intents: the licence file
+  has both Job Accelerator and Wormhole sections; `SccTab` keeps the original tab order
+  (`wireless_receiver`, `wormhole_gate`, `wormhole_remote`, `calculator_controller`,
+  `item_collector`, `toggle_bus`, `job_accelerator`, `constructor`, ...); `ControllerConfig` loads
+  both `parallelSteps` and all eleven wormhole settings; `ControllerHooks` keeps both raw costs
+  (accelerator `500`, gate `300`); `NeiRecipePagesTest` expects the joined tab order length
+  (`233`); `WrenchTestSupport` has both accelerator and gate fixtures. Focused wormhole, NEI,
+  translation, settings, wrench, controller and guide tests passed.
+
+### Joined behaviour
+
+- Facades: the new `facade.FacadeHost` lets a block tile own its facade without duplicating item
+  code. `TileEntityCable` and `TileEntityWormholeGate` implement it and
+  `TileEntityJobAccelerator` implements it with NBT and description-packet sync; `FacadeItem`
+  serves any host, `FacadeXray` hides all of them while the wrench is held, and
+  `PartWrenchLogic.dismantle` removes the facade before dismantling a non-cable block. The gate
+  keeps its label under the wrench and its facade drops exactly once; the accelerator returns to
+  its normal block item after its facade is removed. `FourthVersionFacadeTest` covers both.
+- Security: the gate base window (`BlockWormholeGate.openMenu`), remote windows
+  (`WormholeRemote.openList`/`openPortal`) and gate item/accelerator item placement
+  (`checkJoin`) ask BUILD. The remote's existing gate checks remain. A denied gate click is
+  consumed and sends `scc.msg.security.denied`; a trusted player opens the gate window.
+  `FourthVersionSecurityTest` (placement) and `FourthVersionWormholeTest` (gate/remote windows)
+  cover this.
+- Cable geometry and rendering: `BlockJobAccelerator` uses the shared `CableWires` geometry
+  (13-box emitter body plus the original core/arms) and `AcceleratorRenderer` draws the
+  `CableWireRenderer` wires and reuses `CableRenderer.renderFacadeBlock` for its facade; the gate
+  is a full cube in the shared geometry. Collision and selection include the original arms when
+  linked. `CableGapsTest` and `CableWireRenderTest` cover the accelerator/gate shape and renderer
+  mapping.
+- Network discovery and power: the gate invalidates `NetworkCache` on add/break/neighbour changes
+  and tile validate/invalidate (the accelerator already did), so a placed or removed block is
+  seen at once; `FourthVersionDiscoveryTest` covers both. The controller costs are accelerator
+  `500` and gate `300`; the gate joins group `other` and the accelerator group `accelerators`
+  (`FourthVersionPowerGroupTest`).
+
+### Chat numbers
+
+`WormholeText` no longer formats numbers with `Locale.ROOT`. The common `lang.ChatNumbers`
+sends raw digits in a hidden `scc.chat.number` translation (or `scc.chat.one_decimal` for the
+one-decimal `/scc status` slow-tick value), and the client `ChatNumberClient`
+(`ClientChatReceivedEvent`) rewrites every marker with `WindowNumbers`/`ClientLanguage` in the
+player's language while keeping style and siblings. `ChatNumbers.args` wraps `Number` arguments
+in the common chat helpers, and the same audit covered `CommandNetwork`, `VaultStorage`,
+`NetworkMessageGuard`, `TileEntityCalculatorController`, the crafter blocks, `MonitorActions`,
+`VaultDrain`/`VaultContentWriter`, `MonitorActions` job lines, `RequesterOrders`,
+`TransferCalculatorOrders`, `ContainerStarAnvil`, `BladeAbilities`, `WirelessUpgradeUse`,
+`DistributorText`, `ItemSettingsCard`, `TierUpgrades`, `StellarPocket`, `SccSecurity`,
+`CustomRecipeMessage`, `ProcessingOrders` and client-side `OrderClientState`. `GravityNotices`
+carries a numeric flag per argument on the wire and localizes it in `GravityClientProxy`.
+`FourthVersionWormholeTest.wormholeChatSendsTheNumberInsteadOfEnglishGrouping` (written before
+the repair and seen failing on the merged-unrepaired tree), `ChatNumbersTest` and
+`GravityNoticeNumbersTest` prove the raw-number wire format and the `1.400`/`1,400` client
+formats.
+
+### `closeContainer()` and `closeScreen()`
+
+The joined main code has no call to `closeContainer()`. The only occurrence under `src` is the
+test override `WormholeTestWorld.PlayerMP.closeContainer()` (a no-op). In 1.7.10
+`EntityPlayerMP.closeContainer()` closes the container but sends no packet;
+`EntityPlayerMP.closeScreen()` sends `S2EPacketCloseWindow` and then calls `closeContainer()`,
+so server code that must make a window vanish uses `closeScreen()`. `WormholeTravel.jump` and
+`WormholeRemote.openPortal` call `closeScreen()`; `WormholeTravelTest.jumpSameDimension...`
+asserts `closedScreens == 1` and the test world counts `closeScreen()` calls. The other
+`closeScreen()` calls are the client window close in `GuiTerminal`/`GuiScanner` and the existing
+`StarLassoItem` window close; no joined code introduced `closeContainer()`.
+
+### Test method names
+
+Every `@Test`/`@ParameterizedTest` method name was extracted from the parents and the final tree
+under `src/test/java/io/github/miguelsilvaporto/sccport`:
+
+- initial fourth-version commit `0411c268`: 566 files, 469 test classes, 2412 source methods
+  (2408 unique names);
+- `agent/omp/cable-gaps` head `f26cad0c`: 568 files, 471 classes, 2420 methods (2416 unique);
+- `agent/omp/job-accelerator` head `850d0ced`: 569 files, 472 classes, 2428 methods (2424 unique);
+- `agent/omp/wormhole` head `f21aa7af`: 575 files, 476 classes, 2470 methods (2466 unique);
+- final tree (`50b4c2db`): 588 files, 489 classes, 2517 methods (2513 unique).
+
+No method name from any parent is missing (0 absent from `0411c268`, 0 from `f26cad0c`, 0 from
+`850d0ced`, and 0 from `f21aa7af`), and no existing name was renamed or weakened by this join.
