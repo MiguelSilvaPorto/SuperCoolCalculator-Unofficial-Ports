@@ -4,6 +4,7 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
@@ -72,6 +73,7 @@ public final class NetworkBlocks {
             || block instanceof BlockStellarDistributor
             || block instanceof io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket
             || block instanceof io.github.miguelsilvaporto.sccport.gravity.BlockGravityLift
-            || block instanceof BlockLogicCalculator;
+            || block instanceof BlockLogicCalculator
+            || block instanceof BlockJobAccelerator;
     }
 }

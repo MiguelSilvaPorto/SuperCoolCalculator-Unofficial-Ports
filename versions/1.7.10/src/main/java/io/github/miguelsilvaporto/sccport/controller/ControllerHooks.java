@@ -10,6 +10,8 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
+import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
@@ -192,6 +194,9 @@ public final class ControllerHooks {
         }
         if (block instanceof BlockLogicCalculator) {
             return 100;
+        }
+        if (block instanceof BlockJobAccelerator) {
+            return JobAccelerators.RAW_COST_HUNDREDTHS;
         }
         return 0;
     }

@@ -141,6 +141,14 @@ public interface ProcessingOrderHost {
         return MachineLook.UNKNOWN;
     }
 
+    /**
+     * Effective Job Accelerators on this order's network (0..8), 0 when the network has no power.
+     * World-free test hosts return 0; production reads the live network.
+     */
+    default int accelerators() {
+        return 0;
+    }
+
     /** Progress shown in the calculator window. */
     void progress(int x, int y, int z, boolean working, String status, String message, long delivered, long target,
         long runsDone, long runsPlanned);

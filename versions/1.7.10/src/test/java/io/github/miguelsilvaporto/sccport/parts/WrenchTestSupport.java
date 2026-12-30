@@ -61,6 +61,7 @@ import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
 import io.github.miguelsilvaporto.sccport.block.BlockCableCovered;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
@@ -333,6 +334,7 @@ final class WrenchTestSupport {
         ToolsItems.ENERGIZING_SOCKET = socket;
 
         add(new BlockLogicCalculator());
+        add(new BlockJobAccelerator());
 
         for (BlockVaultStorage vault : VaultStorage.blocks()) {
             add(vault);

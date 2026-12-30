@@ -814,7 +814,9 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             } else if (raw > 0) {
                 String group = block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter
                     ? "crafters"
-                    : "machines";
+                    : block instanceof io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator
+                        ? io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators.POWER_GROUP
+                        : "machines";
                 addCost(byName, byGroup, block.getUnlocalizedName() + ".name", group, cost);
                 rate += cost;
             }

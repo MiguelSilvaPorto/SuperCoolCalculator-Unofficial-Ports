@@ -21,6 +21,8 @@ import net.minecraft.world.World;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
+import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.BlockBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.craft.CraftExecutor;
@@ -242,6 +244,9 @@ public final class ControllerJoin {
             }
             if (block instanceof BlockCalculationCrafter) {
                 return CrafterProxy.rawCost((BlockCalculationCrafter) block, null);
+            }
+            if (block instanceof BlockJobAccelerator) {
+                return JobAccelerators.RAW_COST_HUNDREDTHS;
             }
             return 0;
         }

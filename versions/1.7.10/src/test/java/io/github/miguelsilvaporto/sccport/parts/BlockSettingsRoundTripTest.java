@@ -680,6 +680,7 @@ class BlockSettingsRoundTripTest {
         CASES.put(io.github.miguelsilvaporto.sccport.forge.BlockStarAnvil.class, plainCase());
         CASES.put(io.github.miguelsilvaporto.sccport.forge.BlockStarForge.class, plainCase());
         CASES.put(io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket.class, plainCase());
+        CASES.put(io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator.class, plainCase());
 
         Case vault = new Case("vault", new java.util.function.BiConsumer<Block, TileEntity>() {
 
