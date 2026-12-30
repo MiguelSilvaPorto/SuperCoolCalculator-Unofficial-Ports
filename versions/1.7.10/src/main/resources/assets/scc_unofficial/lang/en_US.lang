@@ -3,6 +3,8 @@ tile.storage_connector.name=Storage Connector
 itemGroup.scc_unofficial=SCC - Super Cool Calculator
 scc.tip.cable=Links every device into one network.
 scc.tip.storage_connector=Puts the chest or tank in front into the network.
+tile.job_accelerator.name=Job Accelerator
+scc.tip.job_accelerator=Makes every autocraft device on the network 25% faster - Calculation Crafters craft faster, Processing Calculators insert and collect without waiting. Up to 8 count (+200%, three times the speed). Uses 5 FE/t each and lights up while a job runs. Each one also lets 2 more independent steps of an order run at the same time.
 scc.gui.connector.title=Storage Connector
 scc.gui.connector.flow=Access:
 scc.gui.connector.flow.both=import + export
@@ -246,6 +248,7 @@ scc.gui.upgrade.group.other=Other blocks
 scc.power.group.cables=Cables
 scc.power.group.storage=Storage
 scc.power.group.machines=Machines
+scc.power.group.accelerators=Job Accelerators
 scc.power.group.other=Other
 scc.msg.upgrade.net.started=Upgrading the network to %s: %s blocks, %s upgrade stones. Whatever is missing gets ordered and built.
 scc.msg.upgrade.net.started.part=Upgrading %s of %s blocks to %s: %s upgrade stones. Missing stones are crafted for exactly these blocks.
@@ -317,6 +320,7 @@ scc.help.setting.controllerTransfer=How much FE may flow in per tick.
 scc.help.setting.powerFactor=All power costs in percent (100 = normal, 0 = free).
 scc.help.setting.orderTimeout=Autocrafting: seconds a waiting order may stand still before it gives up, when neither the Calculator Controller nor the player (F7) chose a time (0 = built-in: 1 min, 6 min while a machine still works).
 scc.help.setting.orderTimeoutMax=Autocrafting: the longest wait Calculator Controllers, players (F7) and Processing Calculators may choose, in seconds (0 = no limit, Never allowed).
+scc.help.setting.parallelSteps=Independent steps of one order that run at the same time as their own orders; every Job Accelerator adds 2 (0 = one step after another).
 scc.help.setting.overdrive=Does the Singularity Breaking Calculator have the Chronon Overdrive?
 scc.help.setting.overdriveMax=Chronon Overdrive: blocks per second at the top step.
 scc.help.setting.overdriveRampSeconds=Chronon Overdrive: seconds per step while speeding up (4 steps).

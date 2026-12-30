@@ -1534,3 +1534,28 @@ Java (adapted code, layout, colours, messages or rules):
 - de/scc/calculator/compat/jei/FacadeJeiRecipes.java (sample blocks and page data)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiRecipePages.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/nei/NeiRecipeAdapter.java
+- Job Accelerator: de/scc/calculator/network/JobAcceleratorBlock.java,
+  JobAcceleratorBlockEntity.java, NetworkView.java (accelerator count, 8 cap, 25 % each,
+  jobSpeed), NetworkBlockEntity.java (working glow 25/decay), SccPower.java (raw cost 500),
+  SccPowerGrid.java (group accelerators), CraftJob.java (branchLimit +2 steps),
+  CalculationCrafterBlockEntity.java (pace jobSpeed), ProcessingCalculatorBlockEntity.java
+  (cooldown jobSpeed), SccServerConfig.java (parallelSteps), client/guide/Guide.java
+  (automation accel entry), x/assets/scc/models/block/job_accelerator*.json,
+  cable_port_3.json, x/data/scc/recipe/job_accelerator.json and
+  x/assets/scc/lang/en_us.json, pt_br.json (tile name, tooltip, guide, power group and
+  parallelSteps help texts)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/accelerator/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/crafter/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/guide/Guide.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/SccTab.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/NetworkBlocks.java
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/job_accelerator*.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang, pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_guide/lang/en_US.lang, pt_BR.lang
+- x/assets/scc/textures/block/job_accelerator.png,
+  job_accelerator_active.png, job_accelerator_active.png.mcmeta,
+  job_accelerator_bottom.png, job_accelerator_top.png,
+  job_accelerator_top_active.png, job_accelerator_top_active.png.mcmeta (copied)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/

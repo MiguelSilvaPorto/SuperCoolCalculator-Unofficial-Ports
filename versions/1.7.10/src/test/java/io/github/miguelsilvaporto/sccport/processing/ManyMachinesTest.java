@@ -57,6 +57,12 @@ class ManyMachinesTest {
         long lastJobEta = -1L;
         int lastJobMachines;
         List<ProcessingOrderJob.MachineUseView> lastJobMachineViews = Collections.emptyList();
+        int accelerators;
+
+        @Override
+        public int accelerators() {
+            return accelerators;
+        }
 
         @Override
         public long worldTicks() {

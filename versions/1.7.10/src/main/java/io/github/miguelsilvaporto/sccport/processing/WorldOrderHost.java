@@ -14,6 +14,7 @@ import java.util.WeakHashMap;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
@@ -123,6 +124,11 @@ public final class WorldOrderHost implements ProcessingOrderHost {
     @Override
     public String networkKey() {
         return networkKeyOf(view());
+    }
+
+    @Override
+    public int accelerators() {
+        return JobAccelerators.activeCount(view());
     }
 
     @Override

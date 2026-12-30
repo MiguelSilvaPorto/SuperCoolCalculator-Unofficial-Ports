@@ -69,8 +69,8 @@ public final class ControllerCommandLogic {
     }
 
     private static final String[] NAMES = { "power", "requireController", "security", "controllerCapacity",
-        "controllerTransfer", "powerFactor", "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax",
-        "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
+        "controllerTransfer", "powerFactor", "orderTimeout", "orderTimeoutMax", "parallelSteps", "overdrive",
+        "overdriveMax", "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
         "breakBlocksBasic", "breakBlocksRedDwarf", "breakBlocksYellowStar", "breakBlocksBlueGiant",
         "breakBlocksNeutronStar", "breakBlocksSingularity", "breakTicksBasic", "breakTicksRedDwarf",
         "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity" };
@@ -164,6 +164,8 @@ public final class ControllerCommandLogic {
             case "orderTimeout":
             case "orderTimeoutMax":
                 return ControllerConfig.MIN_ORDER_TIMEOUT + "-" + ControllerConfig.MAX_ORDER_TIMEOUT;
+            case "parallelSteps":
+                return ControllerConfig.MIN_PARALLEL_STEPS + "-" + ControllerConfig.MAX_PARALLEL_STEPS;
             case "overdriveMax":
                 return ControllerConfig.MIN_OVERDRIVE_MAX + "-" + ControllerConfig.MAX_OVERDRIVE_MAX;
             case "overdriveRampSeconds":

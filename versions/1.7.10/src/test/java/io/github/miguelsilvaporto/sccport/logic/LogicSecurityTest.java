@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.UUID;
 
@@ -18,15 +17,14 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageConnector;
+import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakePlayer;
 import io.github.miguelsilvaporto.sccport.security.SecurityTestSupport.FakeWorld;
-import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
 /** Logic Calculator open/save/surplus/order rights when controller security is on. */
@@ -65,7 +63,13 @@ class LogicSecurityTest {
         world = LogicTestWorld.create();
         tile = new TileEntityLogicCalculator();
         tile.setOwner(STRANGER);
-        world.putTile(0, 64, 0, LogicBlocks.block(), net.minecraftforge.common.util.ForgeDirection.NORTH.ordinal(), tile);
+        world.putTile(
+            0,
+            64,
+            0,
+            LogicBlocks.block(),
+            net.minecraftforge.common.util.ForgeDirection.NORTH.ordinal(),
+            tile);
         controller = new TileEntityCalculatorController();
         controller.setOwner(OWNER, "Owner");
         world.putTile(1, 64, 0, new BlockCalculatorController(), 0, controller);
@@ -115,7 +119,8 @@ class LogicSecurityTest {
         java.util.List<LogicEditPayload> chunks = LogicEditPayload
             .createChunks(0, 64, 0, LogicEditPayload.SAVE, text, 1);
         for (LogicEditPayload chunk : chunks) {
-            receive.invoke(null, stranger, 0, 64, 0, LogicEditPayload.SAVE, 1, chunk.part(), chunk.parts(), chunk.data());
+            receive
+                .invoke(null, stranger, 0, 64, 0, LogicEditPayload.SAVE, 1, chunk.part(), chunk.parts(), chunk.data());
         }
     }
 
@@ -156,7 +161,18 @@ class LogicSecurityTest {
 
     @Test
     void savingAndEvaluatingSurplusAsksForTake() {
-        String surplus = plan("surplus", "item", "logic_test:ruby", "on", "1", "destroy", "1", "keep", "0", "rate", "64");
+        String surplus = plan(
+            "surplus",
+            "item",
+            "logic_test:ruby",
+            "on",
+            "1",
+            "destroy",
+            "1",
+            "keep",
+            "0",
+            "rate",
+            "64");
         controller.trust(STRANGER, "Stranger", SccSecurity.Right.BUILD.bit());
         assertEquals("rightstake", tile.applyFromEditor(stranger, surplus));
         controller.trust(STRANGER, "Stranger", SccSecurity.Right.BUILD.bit() | SccSecurity.Right.TAKE.bit());
@@ -194,7 +210,8 @@ class LogicSecurityTest {
         evaluate(100);
         assertFalse("noterminal".equals(tile.errorOf(1)), "order check did not run");
         assertFalse("noplanner".equals(tile.errorOf(1)), "order check did not run");
-        assertTrue("rights".equals(tile.errorOf(1)) || "rightsorder".equals(tile.errorOf(1)),
+        assertTrue(
+            "rights".equals(tile.errorOf(1)) || "rightsorder".equals(tile.errorOf(1)),
             "expected a rights error, got " + tile.errorOf(1));
         controller.trust(STRANGER, "Stranger", SccSecurity.Right.ALL);
         world.time = 500;

@@ -15,8 +15,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
+import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
@@ -102,8 +102,11 @@ class VaultSecurityTest {
         FakePlayer stranger = FakePlayer.create(world, "Stranger", STRANGER.toString(), false)
             .at(0.5D, 65.0D, 0.5D);
         assertEquals(0L, VaultDrain.drain(stranger, ref));
-        assertEquals(3L, source.itemStore()
-            .stored(), "a refused drain moved items");
+        assertEquals(
+            3L,
+            source.itemStore()
+                .stored(),
+            "a refused drain moved items");
         assertTrue(stranger.messages.contains("scc.msg.security.denied"));
         ((TileEntityCalculatorController) world.getTileEntity(2, 64, 0))
             .trust(STRANGER, "Stranger", SccSecurity.Right.BUILD.bit());

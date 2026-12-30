@@ -19,6 +19,7 @@ public final class ControllerConfig {
     public static final int DEFAULT_POWER_FACTOR = 100;
     public static final int DEFAULT_ORDER_TIMEOUT = 0;
     public static final int DEFAULT_ORDER_TIMEOUT_MAX = 0;
+    public static final int DEFAULT_PARALLEL_STEPS = 8;
 
     public static final int MIN_CONTROLLER_CAPACITY = 1000;
     public static final int MAX_CONTROLLER_CAPACITY = 100000000;
@@ -28,6 +29,8 @@ public final class ControllerConfig {
     public static final int MAX_POWER_FACTOR = 10000;
     public static final int MIN_ORDER_TIMEOUT = -1;
     public static final int MAX_ORDER_TIMEOUT = 604800;
+    public static final int MIN_PARALLEL_STEPS = 0;
+    public static final int MAX_PARALLEL_STEPS = 32;
 
     public static final boolean DEFAULT_OVERDRIVE = true;
     public static final int DEFAULT_OVERDRIVE_MAX = 128;
@@ -58,6 +61,7 @@ public final class ControllerConfig {
     private int powerFactor = DEFAULT_POWER_FACTOR;
     private int orderTimeout = DEFAULT_ORDER_TIMEOUT;
     private int orderTimeoutMax = DEFAULT_ORDER_TIMEOUT_MAX;
+    private int parallelSteps = DEFAULT_PARALLEL_STEPS;
     private int[] breakBlocks = DEFAULT_BREAK_BLOCKS.clone();
     private int[] breakTicks = DEFAULT_BREAK_TICKS.clone();
     private boolean overdrive = DEFAULT_OVERDRIVE;
@@ -83,6 +87,7 @@ public final class ControllerConfig {
         copy.powerFactor = powerFactor;
         copy.orderTimeout = orderTimeout;
         copy.orderTimeoutMax = orderTimeoutMax;
+        copy.parallelSteps = parallelSteps;
         copy.breakBlocks = breakBlocks.clone();
         copy.breakTicks = breakTicks.clone();
         copy.overdrive = overdrive;
@@ -150,6 +155,15 @@ public final class ControllerConfig {
 
     public int orderTimeoutMax() {
         return orderTimeoutMax;
+    }
+
+    /** Simultaneous independent steps of one order; every Job Accelerator adds 2. */
+    public int parallelSteps() {
+        return parallelSteps;
+    }
+
+    public void setParallelSteps(int value) {
+        parallelSteps = Math.max(MIN_PARALLEL_STEPS, Math.min(MAX_PARALLEL_STEPS, value));
     }
 
     public void setOrderTimeoutMax(int value) {
@@ -326,6 +340,13 @@ public final class ControllerConfig {
             orderTimeoutMax = number;
             return true;
         }
+        if ("parallelSteps".equalsIgnoreCase(key)) {
+            if (number < MIN_PARALLEL_STEPS || number > MAX_PARALLEL_STEPS) {
+                return false;
+            }
+            parallelSteps = number;
+            return true;
+        }
         if ("overdriveMax".equalsIgnoreCase(key)) {
             if (number < MIN_OVERDRIVE_MAX || number > MAX_OVERDRIVE_MAX) {
                 return false;
@@ -406,6 +427,9 @@ public final class ControllerConfig {
         if ("orderTimeoutMax".equalsIgnoreCase(name)) {
             return "orderTimeoutMax = " + orderTimeoutMax;
         }
+        if ("parallelSteps".equalsIgnoreCase(name)) {
+            return "parallelSteps = " + parallelSteps;
+        }
         if ("overdrive".equalsIgnoreCase(name)) {
             return "overdrive = " + (overdrive ? "on" : "off");
         }
@@ -452,6 +476,7 @@ public final class ControllerConfig {
         properties.setProperty("powerFactor", Integer.toString(powerFactor));
         properties.setProperty("orderTimeout", Integer.toString(orderTimeout));
         properties.setProperty("orderTimeoutMax", Integer.toString(orderTimeoutMax));
+        properties.setProperty("parallelSteps", Integer.toString(parallelSteps));
         properties.setProperty("overdrive", Boolean.toString(overdrive));
         properties.setProperty("overdriveMax", Integer.toString(overdriveMax));
         properties.setProperty("overdriveRampSeconds", Integer.toString(overdriveRampSeconds));
@@ -477,8 +502,8 @@ public final class ControllerConfig {
             properties.setProperty("controllerTransfer", Integer.toString(DEFAULT_CONTROLLER_TRANSFER));
         }
         String[] names = { "power", "requireController", "security", "controllerCapacity", "controllerTransfer",
-            "powerFactor", "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax", "overdriveRampSeconds",
-            "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4" };
+            "powerFactor", "orderTimeout", "orderTimeoutMax", "parallelSteps", "overdrive", "overdriveMax",
+            "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {

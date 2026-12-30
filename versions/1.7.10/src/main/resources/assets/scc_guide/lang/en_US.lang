@@ -490,6 +490,7 @@ scc.guide.automation.monitor3=Monitors are display/panel blocks that cost 0.5 FE
 scc.guide.automation.tools=Network tools
 scc.guide.automation.tool1=Network Tool: right-click a network block for a report of blocks, storage, controller and power. Shift + right-click a Stellar Distributor to bind the tool for its Linked/Area selection; Shift + right-click air unbinds it.
 scc.guide.automation.tool2=Settings Card: Shift + right-click a block to copy its settings, then plain right-click another block of the same kind to paste them. Shift + right-click air clears the card.
+scc.guide.automation.accel=Every Job Accelerator on the network makes autocrafting 25% faster, up to 8 of them (+200%). Calculation Crafters work through their recipes faster - even a Neutron Star crafter, which then crafts more per tick once it is down to one operation per tick. Processing Calculators insert and collect without waiting for their cycle; the machine itself keeps its own speed. Each accelerator draws 5 FE/t and glows while a job runs. How many parallel recipes a crafter runs now depends on its tier alone.
 # Tiers and Upgrades
 scc.guide.tiers.intro=Most SCC blocks come in six tiers: Basic, then five upgrades up to Singularity. Higher tiers are faster, hold more and pay higher running costs.
 scc.guide.tiers.intro2=Storage blocks, Calculation Crafters, Processing Calculators and Transfer Calculators can be upgraded in place by right-clicking them with the matching upgrade stone; settings and contents are copied to the new block.

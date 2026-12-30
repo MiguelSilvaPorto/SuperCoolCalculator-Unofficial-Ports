@@ -1209,6 +1209,9 @@ public class GuiCalculatorController extends GuiScreen implements ScaledWindow {
         if ("machines".equals(group)) {
             return SccGui.WARN;
         }
+        if ("accelerators".equals(group)) {
+            return 0xFF9AE6FF;
+        }
         return SccGui.MUTED;
     }
 

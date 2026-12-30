@@ -43,6 +43,7 @@ import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.accelerator.AcceleratorRecipes;
 import io.github.miguelsilvaporto.sccport.block.TransferBootstrap;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterRecipes;
 import io.github.miguelsilvaporto.sccport.deco.DecoRecipes;
@@ -556,7 +557,7 @@ class NeiRecipePagesTest {
     void everyCreativeTabItemHasAWayExceptTheNamedExceptions() throws Exception {
         NeiRecipePages index = new NeiRecipePages();
         String[] order = tabOrder();
-        assertEquals(230, order.length);
+        assertEquals(231, order.length);
         Set<String> tabNames = new HashSet<String>(Arrays.asList(order));
         assertEquals(3, NeiRecipePages.NO_WAY_EXCEPTIONS.size());
         for (String exception : NeiRecipePages.NO_WAY_EXCEPTIONS) {
@@ -588,6 +589,10 @@ class NeiRecipePagesTest {
         }
         for (SccRecipes.Definition definition : SccRecipes
             .definitions(dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy)) {
+            covered.add(definition.id());
+        }
+        for (ForgeCrafting.Definition definition : AcceleratorRecipes
+            .definitions(AcceleratorRecipes.GameItems.dummy())) {
             covered.add(definition.id());
         }
         for (ForgeCrafting.Definition definition : CrafterRecipes.definitions(CrafterRecipes.GameItems.dummy())) {

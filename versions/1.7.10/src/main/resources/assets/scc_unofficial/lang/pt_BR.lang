@@ -3,6 +3,8 @@ tile.storage_connector.name=Conector de Armazenamento
 itemGroup.scc_unofficial=SCC - Super Cool Calculator
 scc.tip.cable=Liga todos os dispositivos em uma única rede.
 scc.tip.storage_connector=Coloca o baú ou tanque à frente na rede.
+tile.job_accelerator.name=Acelerador de Tarefas
+scc.tip.job_accelerator=Deixa todo dispositivo de fabricação automática da rede 25% mais rápido - os Calculadores de Fabricação fabricam mais rápido e as Calculadoras de Processamento inserem e coletam sem esperar. Contam até 8 (+200%, o triplo da velocidade). Cada um usa 5 FE/t e acende enquanto uma tarefa está em execução. Cada um também permite que mais 2 etapas independentes de um pedido rodem ao mesmo tempo.
 scc.gui.connector.title=Conector de Armazenamento
 scc.gui.connector.flow=Acesso:
 scc.gui.connector.flow.both=importar + exportar
@@ -246,6 +248,7 @@ scc.gui.upgrade.group.other=Outros blocos
 scc.power.group.cables=Cabos
 scc.power.group.storage=Armazenamento
 scc.power.group.machines=Máquinas
+scc.power.group.accelerators=Aceleradores de Tarefas
 scc.power.group.other=Outros
 scc.msg.upgrade.net.started=Aprimorando a rede para %s: %s blocos, %s pedras de aprimoramento. O que faltar será pedido e fabricado.
 scc.msg.upgrade.net.started.part=Aprimorando %s de %s blocos para %s: %s pedras de aprimoramento. As pedras que faltam são fabricadas exatamente para esses blocos.
@@ -317,6 +320,7 @@ scc.help.setting.controllerTransfer=Quanto FE pode entrar por tick.
 scc.help.setting.powerFactor=Todos os custos de energia em porcentagem (100 = normal, 0 = grátis).
 scc.help.setting.orderTimeout=Autofabricação: segundos que um pedido em espera pode ficar parado antes de desistir, quando nem o Controlador de Rede nem o jogador (F7) escolheram um tempo (0 = embutido: 1 min, 6 min enquanto uma máquina ainda trabalha).
 scc.help.setting.orderTimeoutMax=Autofabricação: a espera mais longa que Controladores de Rede, jogadores (F7) e Calculadoras de Processamento podem escolher, em segundos (0 = sem limite, Nunca permitido).
+scc.help.setting.parallelSteps=Etapas independentes de um pedido que rodam ao mesmo tempo que seus próprios pedidos; cada Acelerador de Tarefas adiciona 2 (0 = uma etapa após a outra).
 scc.help.setting.overdrive=A Calculadora de Quebra (Singularidade) tem o Overdrive de Chronon?
 scc.help.setting.overdriveMax=Overdrive de Chronon: blocos por segundo na etapa máxima.
 scc.help.setting.overdriveRampSeconds=Overdrive de Chronon: segundos por etapa ao acelerar (4 etapas).

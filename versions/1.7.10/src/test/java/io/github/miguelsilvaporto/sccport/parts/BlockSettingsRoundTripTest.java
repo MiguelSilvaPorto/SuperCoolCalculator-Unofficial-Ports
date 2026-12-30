@@ -680,6 +680,7 @@ class BlockSettingsRoundTripTest {
         CASES.put(io.github.miguelsilvaporto.sccport.forge.BlockStarAnvil.class, plainCase());
         CASES.put(io.github.miguelsilvaporto.sccport.forge.BlockStarForge.class, plainCase());
         CASES.put(io.github.miguelsilvaporto.sccport.tools.BlockEnergizingSocket.class, plainCase());
+        CASES.put(io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator.class, plainCase());
 
         Case vault = new Case("vault", new java.util.function.BiConsumer<Block, TileEntity>() {
 
@@ -831,12 +832,13 @@ class BlockSettingsRoundTripTest {
         c.augment.accept(block, scenario.tile);
         if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockCableCovered
             && scenario.tile instanceof TileEntityCable) {
-            if (!((TileEntityCable) scenario.tile).setFacade(WrenchTestSupport.FACADE_BLOCK, WrenchTestSupport.FACADE_META)) {
+            if (!((TileEntityCable) scenario.tile)
+                .setFacade(WrenchTestSupport.FACADE_BLOCK, WrenchTestSupport.FACADE_META)) {
                 throw new AssertionError("could not set the facade on the covered cable round-trip");
             }
         }
         return scenario;
-     }
+    }
 
     @Test
     void everyTileEntityBlockHasARoundTripCase() {

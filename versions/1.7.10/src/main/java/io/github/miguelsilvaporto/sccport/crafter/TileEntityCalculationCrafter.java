@@ -24,6 +24,7 @@ import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.accelerator.JobAccelerators;
 import io.github.miguelsilvaporto.sccport.craft.ExecutionResult;
 import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
@@ -346,6 +347,16 @@ public class TileEntityCalculationCrafter extends TileEntity {
      * exact production logic without a running world. Returns true when job state changed.
      */
     public boolean tickJobs(ItemStore items, FluidStore fluids, boolean powered) {
+        double jobSpeed = items instanceof NetworkView ? JobAccelerators.jobSpeed((NetworkView) items) : 1.0D;
+        return tickJobs(items, fluids, powered, jobSpeed);
+    }
+
+    /**
+     * Same tick with an explicit job speed multiplier (1.0 normal, up to 3.0 with 8 Job
+     * Accelerators); public so tests can run the exact production pace rule without a world.
+     */
+    public boolean tickJobs(ItemStore items, FluidStore fluids, boolean powered, double jobSpeed) {
+        double paceSpeed = jobSpeed > 0.0D && !Double.isNaN(jobSpeed) && !Double.isInfinite(jobSpeed) ? jobSpeed : 1.0D;
         if (jobs.isEmpty()) {
             if (active) {
                 setActive(false);
@@ -395,7 +406,7 @@ public class TileEntityCalculationCrafter extends TileEntity {
         }
         setActive(true);
 
-        pace = Math.min(pace + 1.0D / (double) speed(), 64.0D);
+        pace = Math.min(pace + paceSpeed / (double) speed(), 64.0D);
         int rounds = (int) pace;
         if (rounds > 0) {
             pace -= rounds;
