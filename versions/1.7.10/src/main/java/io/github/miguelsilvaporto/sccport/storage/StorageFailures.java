@@ -6,6 +6,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+
 /** Logs a failing foreign storage once per storage type instead of once per operation or tick. */
 final class StorageFailures {
 
@@ -43,6 +45,11 @@ final class StorageFailures {
                 : error.getClass()
                     .getName() + (error.getMessage() == null ? "" : ": " + error.getMessage());
             LOG.warn("Left out storage {} for this operation: {}", key, detail);
+            SccLog.warning(
+                SccLog.Part.STORAGE,
+                "StorageFailures.logOnce",
+                "Left out foreign storage " + key + " for this operation",
+                error);
         }
     }
 

@@ -23,7 +23,7 @@ public final class OrderTreeRequestHandler implements IMessageHandler<OrderTreeR
             }
             OrderServer.enqueueTreeRequest(player, message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid craft tree request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring invalid craft tree request", e);
         }
         return null;
     }

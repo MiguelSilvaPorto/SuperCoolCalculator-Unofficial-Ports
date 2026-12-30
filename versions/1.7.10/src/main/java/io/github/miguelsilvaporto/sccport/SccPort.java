@@ -45,6 +45,12 @@ import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfigFile;
 import io.github.miguelsilvaporto.sccport.controller.ControllerJoin;
+import io.github.miguelsilvaporto.sccport.diagnostics.DiagnosticsConfig;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccCrashCallable;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccReport;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccReportHandler;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccReportMessage;
 import io.github.miguelsilvaporto.sccport.controller.ControllerNetwork;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
@@ -145,6 +151,15 @@ public class SccPort {
     public void preInit(FMLPreInitializationEvent event) {
         LOG.info("{} {} loaded", NAME, Tags.VERSION);
         configDirectory = event.getModConfigurationDirectory();
+        File gameDirectory = configDirectory == null ? new File(".") : configDirectory.getParentFile();
+        SccLog.configure(new File(gameDirectory == null ? new File(".") : gameDirectory, "logs" + File.separator + "scc"));
+        DiagnosticsConfig.load(configDirectory == null ? null : new File(configDirectory, MODID + ".cfg"));
+        try {
+            FMLCommonHandler.instance()
+                .registerCrashCallable(new SccCrashCallable());
+        } catch (Throwable ignored) {
+            // outside the game the crash report is not registered
+        }
         try {
             StorageConfig.load(event.getSuggestedConfigurationFile());
         } catch (Throwable error) {
@@ -167,6 +182,7 @@ public class SccPort {
         network.registerMessage(TerminalLayoutHandler.class, TerminalLayoutMessage.class, 4, Side.SERVER);
         network.registerMessage(TerminalLayoutSyncHandler.class, TerminalLayoutSyncMessage.class, 5, Side.CLIENT);
         network.registerMessage(TerminalReadingHandler.class, TerminalReadingMessage.class, 8, Side.CLIENT);
+        network.registerMessage(SccReportHandler.class, SccReportMessage.class, 9, Side.CLIENT);
 
         network.registerMessage(
             RecipeProgressMessage.Handler.class,
@@ -355,11 +371,22 @@ public class SccPort {
         ProcessingOrders.serverStopping();
         RecipePreparer.serverStopping();
         FacadePositions.clear();
+        lastTickStart = 0L;
+        SccLog.stop();
     }
+
+    private long lastTickStart;
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
+            long now = System.nanoTime();
+            if (lastTickStart != 0L) {
+                SccLog.tick(now - lastTickStart);
+            }
+            lastTickStart = now;
+            SccLog.notifyOperators();
+            SccReport.tickServer();
             WorkLoad.tick();
             NetworkCache.tickServer();
             RecipePreparer.tickServer();

@@ -14,6 +14,7 @@ import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -424,6 +425,9 @@ public final class ShiftCraftSession {
         private final int[] counts = new int[SLOTS];
         private final boolean[] refills = new boolean[SLOTS];
         private final Map<ItemKey, int[]> held = new LinkedHashMap<ItemKey, int[]>();
+        private int takenFromNetwork;
+        private int consumedFromNetwork;
+        private int returnedFromHeld;
         private final ItemStack[] seen = new ItemStack[SLOTS];
         private final int[] seenSizes = new int[SLOTS];
         private final int[] seenDamage = new int[SLOTS];
@@ -535,6 +539,7 @@ public final class ShiftCraftSession {
                 }
                 ItemStack taken = network.extract(entry.getKey(), amount, false);
                 held.get(entry.getKey())[0] = taken == null ? 0 : Math.max(0, taken.stackSize);
+                takenFromNetwork += held.get(entry.getKey())[0];
             }
             return possible(wanted, held);
         }
@@ -561,6 +566,7 @@ public final class ShiftCraftSession {
                 int[] left = held.get(keys[i]);
                 if (left[0] > 0) {
                     left[0]--;
+                    consumedFromNetwork++;
                     matrix.setInventorySlotContents(i, keys[i].toStack(1));
                 }
             }
@@ -594,13 +600,14 @@ public final class ShiftCraftSession {
                     continue;
                 }
                 entry.getValue()[0] = 0;
+                returnedFromHeld += amount;
                 ItemStack left = entry.getKey()
                     .toStack(amount);
                 try {
                     left = network instanceof NetworkView ? ((NetworkView) network).insertReadable(left, false)
                         : network.insert(left, false);
                 } catch (RuntimeException e) {
-                    SccPort.LOG.warn("Could not put crafting ingredients back into the network", e);
+                    SccLog.warning(SccLog.Part.TERMINAL, "Could not put crafting ingredients back into the network", e);
                 }
                 left = CraftingGridState.normalize(left);
                 if (left != null) {
@@ -613,6 +620,19 @@ public final class ShiftCraftSession {
                 if (left != null && homeless != null) {
                     homeless.add(left);
                 }
+            }
+            int accounted = consumedFromNetwork + returnedFromHeld;
+            if (takenFromNetwork != accounted) {
+                SccLog.fault(
+                    SccLog.Part.TERMINAL,
+                    "ShiftCraftSession.Group.giveBack",
+                    "Shift crafting ingredient count changed: taken=" + takenFromNetwork + " consumed="
+                        + consumedFromNetwork
+                        + " returned="
+                        + returnedFromHeld
+                        + " crafts="
+                        + wanted,
+                    null);
             }
         }
     }

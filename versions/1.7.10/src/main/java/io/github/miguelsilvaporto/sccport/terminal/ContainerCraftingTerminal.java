@@ -173,7 +173,7 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
             }
         } catch (RuntimeException e) {
             cancelPendingShift();
-            SccPort.LOG.warn("A shift click in a crafting terminal was stopped by an error", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.fault(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "A shift click in a crafting terminal was stopped by an error", e);
         }
         deliverHomeless();
     }
@@ -282,7 +282,7 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
                     stepShiftCraft();
                 } catch (RuntimeException e) {
                     cancelPendingShift();
-                    SccPort.LOG.warn("A shift click in a crafting terminal was stopped by an error", e);
+                    io.github.miguelsilvaporto.sccport.diagnostics.SccLog.fault(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "A shift click in a crafting terminal was stopped by an error", e);
                 }
                 homeless.addAll(pendingHomeless);
                 pendingHomeless.clear();

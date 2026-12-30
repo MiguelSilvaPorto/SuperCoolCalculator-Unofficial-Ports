@@ -591,3 +591,12 @@ scc.help.perm.owner=the owner of the network or an operator (only matters while 
 scc.help.setting.security=Do players need rights on a network that is not theirs?
 scc.cmd.security.usage=Usage: /scc trust <player> [rights] | /scc untrust <player> | /scc rights
 scc.jei.facade=Two ways to a facade. Four iron nuggets around any full block, vanilla or modded, give four facades that look like that block. Four iron nuggets around an empty middle give four blank facades - craft a blank one together with any block and it takes that block's look, one for one. A blank facade can be stamped once; an already stamped one is not accepted, so a facade is never repainted with the old block lost. Put one on a cable with right-click and the cable vanishes into the wall - it keeps a full block's shape, blocks light like a wall, and neighbouring blocks connect to it. The network keeps running underneath. The wrench takes the facade off again with shift + right-click.
+
+# Diagnostics and failure log
+scc.cmd.report.noperm=Only operators may use /scc report.
+scc.cmd.report.done=Report written to %s (%s faults in total).
+scc.cmd.report.failed=Could not write the report: %s
+scc.cmd.report.usage=Usage: /scc report (also /scc relatorio)
+scc.help.cmd.report=Writes a diagnostics report of the whole mod for a developer.
+scc.help.cmd.report.more=Creates logs/scc/scc-report-<date>.txt with versions, settings, tick times, networks, orders, last events and the last 50 different faults with their counts. Members of the server only need /scc report; /scc relatorio is the same command. A connected client also writes its own faults to a file in its logs/scc folder.
+scc.diag.fault.chat=Something in SCC failed. Run /scc report to see what happened.

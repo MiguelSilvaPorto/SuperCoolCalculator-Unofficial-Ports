@@ -8,6 +8,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorRef;
 import io.github.miguelsilvaporto.sccport.storage.ConnectorState;
@@ -128,6 +129,16 @@ public class ConnectorActionMessage implements IMessage {
                     break;
             }
             if (changed) {
+                if (message.action == ModNetwork.ACTION_SET_FILTER || message.action == ModNetwork.ACTION_SET_BLACKLIST
+                    || message.action == ModNetwork.ACTION_SET_FILTER_READS) {
+                    SccStory.recordAt(
+                        player.worldObj,
+                        message.x,
+                        message.y,
+                        message.z,
+                        SccStory.Kind.FILTER_CHANGED,
+                        "connector");
+                }
                 ref.markChanged();
             }
         }

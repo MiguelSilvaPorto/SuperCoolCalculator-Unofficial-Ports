@@ -235,6 +235,7 @@ public class TileEntityTransferCalculator extends TileEntity
             inlet.beginTick();
             worker.tick(this);
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator operation failed", ignored);
             // A foreign container must never stop the server tick.
         }
     }
@@ -278,6 +279,7 @@ public class TileEntityTransferCalculator extends TileEntity
                 return (IInventory) tile;
             }
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator operation failed", ignored);
             return null;
         }
         return null;
@@ -315,6 +317,7 @@ public class TileEntityTransferCalculator extends TileEntity
         try {
             return NetworkCache.view(worldObj, xCoord, yCoord, zCoord);
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator operation failed", ignored);
             return null;
         }
     }
@@ -360,6 +363,7 @@ public class TileEntityTransferCalculator extends TileEntity
             try {
                 storage = connector.storage();
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator operation failed", ignored);
                 storage = null;
             }
             if (storage == null) {
@@ -392,6 +396,7 @@ public class TileEntityTransferCalculator extends TileEntity
             return storage.bulk()
                 .getStorageIdentity();
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator operation failed", ignored);
             return null;
         }
     }
@@ -426,6 +431,7 @@ public class TileEntityTransferCalculator extends TileEntity
                 return new ForgeFluidSide((IFluidHandler) tile, ForgeDirection.getOrientation(face));
             }
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator operation failed", ignored);
             return null;
         }
         return null;
@@ -461,6 +467,7 @@ public class TileEntityTransferCalculator extends TileEntity
                     return true;
                 }
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator operation failed", ignored);
                 // An unreadable site is not a storage.
             }
         }
@@ -684,6 +691,7 @@ public class TileEntityTransferCalculator extends TileEntity
             String name = Block.blockRegistry.getNameForObject(block);
             return name == null ? "" : name;
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Transfer Calculator operation failed", ignored);
             return "";
         }
     }

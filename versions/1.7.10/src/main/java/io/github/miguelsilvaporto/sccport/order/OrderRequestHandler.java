@@ -23,7 +23,7 @@ public final class OrderRequestHandler implements IMessageHandler<OrderRequestMe
             }
             OrderServer.enqueueOrderRequest(player, message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid order request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring invalid order request", e);
         }
         return null;
     }

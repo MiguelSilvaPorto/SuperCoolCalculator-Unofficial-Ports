@@ -128,7 +128,7 @@ public final class ControllerSyncMessage implements IMessage {
             try {
                 SccPort.proxy.handleControllerSync(message);
             } catch (RuntimeException e) {
-                SccPort.LOG.warn("Ignoring controller window sync", e);
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Ignoring controller window sync", e);
             }
             return null;
         }

@@ -72,7 +72,7 @@ public final class CraftingTransferHandler implements IMessageHandler<CraftingTr
             container.detectAndSendChanges();
             player.updateHeldItem();
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid recipe transfer request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Ignoring invalid recipe transfer request", e);
         }
         return null;
     }

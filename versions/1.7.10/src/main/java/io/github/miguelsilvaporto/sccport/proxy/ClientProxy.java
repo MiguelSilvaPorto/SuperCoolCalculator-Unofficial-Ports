@@ -193,6 +193,17 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void handleDiagnosticsReport() {
+        onClientThread(new Runnable() {
+
+            @Override
+            public void run() {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccReport.writeClientFaults();
+            }
+        });
+    }
+
+    @Override
     public void handleSparkMessage(final SparkMessage message) {
         onClientThread(new Runnable() {
 
@@ -459,6 +470,7 @@ public class ClientProxy extends CommonProxy {
         GearLook.stopAll();
         JobSounds.reset();
         FacadeXray.clear();
+        io.github.miguelsilvaporto.sccport.diagnostics.SccLog.flush(500L);
     }
 
     @SubscribeEvent

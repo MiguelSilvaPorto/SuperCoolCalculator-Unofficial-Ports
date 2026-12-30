@@ -48,7 +48,7 @@ public final class TerminalResyncHandler implements IMessageHandler<TerminalResy
             }
             container.sendFullList();
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid terminal resync request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Ignoring invalid terminal resync request", e);
         }
         return null;
     }

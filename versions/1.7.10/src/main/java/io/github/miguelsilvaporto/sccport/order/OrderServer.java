@@ -40,6 +40,8 @@ import io.github.miguelsilvaporto.sccport.craft.RecipePreparer;
 import io.github.miguelsilvaporto.sccport.craft.RecipeRules;
 import io.github.miguelsilvaporto.sccport.craft.RecipeSource;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterOrderRouting;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
 import io.github.miguelsilvaporto.sccport.processing.FluidOutputStorage;
 import io.github.miguelsilvaporto.sccport.processing.NetworkMachines;
@@ -686,6 +688,7 @@ public final class OrderServer {
             network.keepFresh(player);
             if (network.isDiscovering() && !network.readMissing()) {
                 PENDING_ORDERS.add(new PendingOrder(player, message, network, EPOCH.get()));
+                SccStory.record(network, SccStory.Kind.ORDER_STUCK, targetKey, "waiting for network");
                 return;
             }
             liveStock = Collections.unmodifiableMap(new LinkedHashMap<ItemKey, Long>(network.list()));
@@ -769,9 +772,11 @@ public final class OrderServer {
                     } else {
                         reason = OrderKeys.reasonKey(plan.getProblem());
                     }
+                    SccStory.record(snapshotView, SccStory.Kind.ORDER_STUCK, targetKey, reason);
                     sendResult(player, OrderResultData.planFailed(targetKey, amount, reason));
                     return;
                 }
+                SccStory.record(snapshotView, SccStory.Kind.ORDER_PLANNED, targetKey, amount, plan.getSteps().size());
                 NetworkView network;
                 try {
                     network = NetworkCache.view(world, x, y, z);
@@ -858,8 +863,11 @@ public final class OrderServer {
                         plan.getSteps()
                             .size(),
                         crafts);
+                    SccStory.record(network, SccStory.Kind.ORDER_PLACED, targetKey, amount);
+                    SccStory.record(network, SccStory.Kind.ORDER_FINISHED, targetKey, amount);
                     RecentOrders.record(player, targetKey, amount);
                 } else {
+                    SccStory.record(network, SccStory.Kind.ORDER_STUCK, targetKey, execution.getReason());
                     result = OrderResultData.executionFailed(targetKey, amount);
                 }
                 sendResult(player, result);

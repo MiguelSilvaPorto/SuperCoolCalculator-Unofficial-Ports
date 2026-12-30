@@ -6,6 +6,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+
 /** Logs a failing foreign fluid tank once per side type instead of once per operation or tick. */
 final class FluidFailures {
 
@@ -29,6 +31,11 @@ final class FluidFailures {
                 : error.getClass()
                     .getName() + (error.getMessage() == null ? "" : ": " + error.getMessage());
             LOG.warn("Left out fluid tank {} for this operation: {}", key, detail);
+            SccLog.warning(
+                SccLog.Part.STORAGE,
+                "FluidFailures.logOnce",
+                "Left out foreign fluid tank " + key + " for this operation",
+                error);
         }
     }
 

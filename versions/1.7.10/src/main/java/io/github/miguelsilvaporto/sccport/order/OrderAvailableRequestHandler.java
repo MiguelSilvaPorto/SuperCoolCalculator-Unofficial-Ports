@@ -22,7 +22,7 @@ public final class OrderAvailableRequestHandler implements IMessageHandler<Order
                 AvailableServer.enqueueRequest(player, message);
             }
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid available set request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring invalid available set request", e);
         }
         return null;
     }

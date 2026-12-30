@@ -23,7 +23,7 @@ public final class OrderPlanRequestHandler implements IMessageHandler<OrderPlanR
             }
             OrderServer.enqueuePlanRequest(player, message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid order plan request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring invalid order plan request", e);
         }
         return null;
     }

@@ -42,7 +42,7 @@ public final class TerminalLayoutHandler implements IMessageHandler<TerminalLayo
             }
             container.applyLayoutFromClient(message.getColumns(), message.getRows());
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid terminal layout request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Ignoring invalid terminal layout request", e);
         }
         return null;
     }

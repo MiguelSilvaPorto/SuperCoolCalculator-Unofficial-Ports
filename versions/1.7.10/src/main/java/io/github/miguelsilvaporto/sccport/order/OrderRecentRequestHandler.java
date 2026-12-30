@@ -23,7 +23,7 @@ public final class OrderRecentRequestHandler implements IMessageHandler<OrderRec
             }
             OrderServer.enqueueRecentRequest(player, message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid recent orders request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring invalid recent orders request", e);
         }
         return null;
     }

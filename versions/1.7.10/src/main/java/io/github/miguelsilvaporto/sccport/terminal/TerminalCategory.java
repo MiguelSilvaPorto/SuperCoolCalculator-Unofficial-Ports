@@ -75,6 +75,7 @@ public enum TerminalCategory {
                 }
                 return names;
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Terminal category item failed", ignored);
                 return Collections.emptyList();
             }
         }

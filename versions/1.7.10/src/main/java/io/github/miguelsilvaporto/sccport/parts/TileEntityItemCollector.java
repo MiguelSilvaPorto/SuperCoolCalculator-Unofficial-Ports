@@ -72,11 +72,15 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
 
     public void setFilterEntry(int slot, String entry) {
         filter.set(slot, entry);
+        io.github.miguelsilvaporto.sccport.diagnostics.SccStory
+            .recordAt(worldObj, xCoord, yCoord, zCoord, io.github.miguelsilvaporto.sccport.diagnostics.SccStory.Kind.FILTER_CHANGED, "collector");
         markSync();
     }
 
     public void setFilterBlacklist(boolean value) {
         filter.setBlacklist(value);
+        io.github.miguelsilvaporto.sccport.diagnostics.SccStory
+            .recordAt(worldObj, xCoord, yCoord, zCoord, io.github.miguelsilvaporto.sccport.diagnostics.SccStory.Kind.FILTER_CHANGED, "collector");
         markSync();
     }
 
@@ -153,6 +157,7 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
         try {
             found = world.getEntitiesWithinAABB(EntityItem.class, box);
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Collector operation failed", ignored);
             return false;
         }
         if (found == null || found.isEmpty()) {
@@ -231,6 +236,7 @@ public class TileEntityItemCollector extends TileEntity implements SettingsCardH
                 }
             }
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.STORAGE, "Collector operation failed", ignored);
             // One broken entity never stops the sweep.
         }
         sweepTurn = total == 0 ? 0 : (start + checked) % Math.max(1, total);

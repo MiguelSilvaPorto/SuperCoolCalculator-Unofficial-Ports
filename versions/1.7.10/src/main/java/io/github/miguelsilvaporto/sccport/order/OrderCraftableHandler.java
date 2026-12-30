@@ -17,7 +17,7 @@ public final class OrderCraftableHandler implements IMessageHandler<OrderCraftab
         try {
             SccPort.proxy.handleOrderCraftable(message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring craftable set chunk", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring craftable set chunk", e);
         }
         return null;
     }

@@ -335,6 +335,7 @@ public final class StandingOrders {
                 }
             }
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Standing order operation failed", ignored);
             // client without ore dictionary entries
         }
         return null;
@@ -381,6 +382,7 @@ public final class StandingOrders {
                         return new ItemStack(result.getItem(), 1, result.getItemDamage());
                     }
                 } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Standing order operation failed", ignored);
                     // no furnace recipes outside the game
                 }
             }
@@ -416,6 +418,7 @@ public final class StandingOrders {
                     .getDisplayName();
             }
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Standing order operation failed", ignored);
             // fall through
         }
         return entry;
@@ -436,6 +439,7 @@ public final class StandingOrders {
                 return new ItemStack(item).getDisplayName();
             }
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Standing order operation failed", ignored);
             // fall through
         }
         return lastItem;
@@ -570,7 +574,7 @@ public final class StandingOrders {
             try {
                 stepRule(world, view, controller, rule, context.stock, now, rules, context);
             } catch (Throwable error) {
-                SccPort.LOG.warn("Standing order {} failed: {}", rule.id, error.toString());
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Standing order " + rule.id + " failed", error);
             }
         }
         return true;
@@ -862,6 +866,7 @@ public final class StandingOrders {
                 }
                 return ItemKey.of(copy);
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Standing order operation failed", ignored);
                 return null;
             }
         }

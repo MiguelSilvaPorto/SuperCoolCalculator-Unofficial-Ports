@@ -17,7 +17,7 @@ public final class OrderRecentResponseHandler implements IMessageHandler<OrderRe
         try {
             SccPort.proxy.handleOrderRecent(message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring recent orders answer", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Ignoring recent orders answer", e);
         }
         return null;
     }

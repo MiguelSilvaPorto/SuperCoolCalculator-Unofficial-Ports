@@ -69,7 +69,7 @@ public final class MonitorReportRequestHandler implements IMessageHandler<Monito
                 message.getZ(),
                 message.getSide());
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid monitor report request", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Ignoring invalid monitor report request", e);
         }
         return null;
     }

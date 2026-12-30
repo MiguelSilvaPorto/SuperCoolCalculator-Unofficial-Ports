@@ -37,6 +37,7 @@ public final class RecipeNbt {
                 tag.setString("sccName", name);
             }
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Recipe tag could not be read or written", ignored);
             // fallback fields below still allow recovery
         }
         return tag;
@@ -65,6 +66,7 @@ public final class RecipeNbt {
                 return ItemKey.of(stack);
             }
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Recipe tag could not be read or written", ignored);
             // fall through
         }
         if (tag.hasKey("sccName", 8)) {

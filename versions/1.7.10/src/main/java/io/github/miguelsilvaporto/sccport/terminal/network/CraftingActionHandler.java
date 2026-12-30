@@ -66,7 +66,7 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
                 TerminalSounds.itemStored(player);
             }
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid crafting grid action", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Ignoring invalid crafting grid action", e);
         }
         return null;
     }

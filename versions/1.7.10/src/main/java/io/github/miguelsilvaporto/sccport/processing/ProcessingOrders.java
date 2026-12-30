@@ -28,6 +28,8 @@ import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccStory;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.logic.LogicJobLog;
@@ -137,6 +139,7 @@ public final class ProcessingOrders {
         data.markDirty();
         hasWork = true;
         gateChecked = false;
+        SccStory.record(job.networkKey(), SccStory.Kind.ORDER_PLACED, job.id(), job.amount());
         return job;
     }
 
@@ -146,7 +149,13 @@ public final class ProcessingOrders {
             int controllerSeconds = ControllerRules.orderTimeout(world, view);
             ControllerConfig config = ControllerConfig.get();
             return OrderTimeouts.ticks(controllerSeconds, 0, config.orderTimeout(), config.orderTimeoutMax());
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
+            SccLog.warning(
+                SccLog.Part.ORDER,
+                "ProcessingOrders.patienceFor",
+                "Could not read the order timeout of the network; using the server default",
+                error,
+                SccLog.Context.at(world, x, y, z));
             return 0;
         }
     }
@@ -208,6 +217,12 @@ public final class ProcessingOrders {
             if (job.isFinished()) {
                 data.store.remove(job);
                 removed = true;
+                SccStory.record(
+                    job.networkKey(),
+                    job.state() == ProcessingOrderJob.State.CANCELLED ? SccStory.Kind.ORDER_CANCELLED
+                        : SccStory.Kind.ORDER_FINISHED,
+                    job.id(),
+                    job.state());
                 LogicJobLog.note(
                     world,
                     job.anchorX(),
@@ -234,7 +249,19 @@ public final class ProcessingOrders {
     /** One order that fails must not stop the others, and must not fill the log either. */
     private static void logBroken(ProcessingOrderJob job, Throwable error) {
         if (BROKEN.add(Long.valueOf(job.id()))) {
-            SccPort.LOG.warn("Autocrafting order " + job.id() + " failed in this tick and is tried again", error);
+            SccStory.record(
+                job.networkKey(),
+                SccStory.Kind.ORDER_STUCK,
+                job.id(),
+                "tick failed",
+                error.getClass()
+                    .getSimpleName());
+            SccLog.fault(
+                SccLog.Part.PROCESSING,
+                "ProcessingOrders.tickWorld",
+                "Autocrafting order " + job.id() + " failed in this tick and is tried again",
+                error,
+                SccLog.Context.at(job.anchorX(), job.anchorY(), job.anchorZ()).network(job.networkKey()));
         }
     }
 
@@ -281,8 +308,13 @@ public final class ProcessingOrders {
         for (World world : server.worldServers) {
             try {
                 any |= tickWorld(world) > 0;
-            } catch (Throwable ignored) {
+            } catch (Throwable error) {
                 // a bad job must never stop the server tick
+                SccLog.fault(
+                    SccLog.Part.PROCESSING,
+                    "ProcessingOrders.tickServer",
+                    "A processing order tick failed; the server tick goes on",
+                    error);
             }
         }
         hasWork = any;
@@ -390,6 +422,40 @@ public final class ProcessingOrders {
 
     public static List<ProcessingOrderJob> jobs(World world) {
         SavedData data = data(world);
+        return data == null ? Collections.<ProcessingOrderJob>emptyList() : data.store.jobs();
+    }
+
+    /** All live processing orders across the server worlds, for {@code /scc report}. */
+    public static List<ProcessingOrderJob> reportJobs() {
+        MinecraftServer server = MinecraftServer.getServer();
+        if (server == null || server.worldServers == null) {
+            return Collections.emptyList();
+        }
+        List<ProcessingOrderJob> result = new ArrayList<ProcessingOrderJob>();
+        Set<ProcessingOrderJob> seen = Collections.newSetFromMap(new IdentityHashMap<ProcessingOrderJob, Boolean>());
+        for (World world : server.worldServers) {
+            if (world == null || world.isRemote) {
+                continue;
+            }
+            try {
+                for (ProcessingOrderJob job : existingJobs(world)) {
+                    if (job != null && seen.add(job)) {
+                        result.add(job);
+                    }
+                }
+            } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.ORDER, "Processing orders world could not be read", ignored);
+                // a world without saved data simply has no orders
+            }
+        }
+        return result;
+    }
+
+    private static List<ProcessingOrderJob> existingJobs(World world) {
+        if (world == null || world.perWorldStorage == null) {
+            return Collections.emptyList();
+        }
+        SavedData data = (SavedData) world.perWorldStorage.loadData(SavedData.class, DATA_NAME);
         return data == null ? Collections.<ProcessingOrderJob>emptyList() : data.store.jobs();
     }
 

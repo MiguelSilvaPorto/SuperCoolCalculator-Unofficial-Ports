@@ -83,6 +83,7 @@ public final class FluidOutputStorage {
             try {
                 accepted = target.fill(entry.getKey(), required, true);
             } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.PROCESSING, "Fluid output storage operation failed", ignored);
                 accepted = 0L;
             }
             if (accepted < required) {

@@ -26,6 +26,8 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.controller.BatteryPool;
 import io.github.miguelsilvaporto.sccport.controller.ControllerHooks;
 import io.github.miguelsilvaporto.sccport.controller.EnergyEndpoint;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog;
+import io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.storage.StorageWorld;
 import io.github.miguelsilvaporto.sccport.storage.WorldStorageWorld;
@@ -169,22 +171,48 @@ public final class VaultStorage {
             }
             return result;
         }
+        long before = tile.storedAmount();
         List<NBTTagCompound> parts = new ArrayList<NBTTagCompound>();
         NBTTagCompound reference = tile.referenceForDrop();
         if (reference != null) {
             result.add(withStoreReference(block, reference));
+            checkDropAmount(tile, block, before, result);
             return result;
         }
         // Small contents, or no file can be written: the items carry everything themselves.
         parts.addAll(tile.splitStore(MAX_DROP_COMPRESSED_BYTES));
         if (parts.isEmpty()) {
             result.add(new ItemStack(block, 1, 0));
+            checkDropAmount(tile, block, before, result);
             return result;
         }
         for (NBTTagCompound store : parts) {
             result.add(withStore(block, store));
         }
+        checkDropAmount(tile, block, before, result);
         return result;
+    }
+
+    /** A vault that moved into its dropped item must keep every stored unit; a difference is a fault. */
+    private static void checkDropAmount(TileEntityVaultStorage tile, BlockVaultStorage block, long before,
+        List<ItemStack> result) {
+        long after = 0L;
+        for (ItemStack stack : result) {
+            long amount = storedInItem(stack);
+            if (amount > 0L) {
+                after = amount > Long.MAX_VALUE - after ? Long.MAX_VALUE : after + amount;
+            }
+        }
+        if (before != after) {
+            SccLog.fault(
+                Part.VAULT,
+                "VaultStorage.dropStacks",
+                "Vault moved to an item changed count: before=" + before + " after=" + after + " items="
+                    + result.size(),
+                null,
+                SccLog.Context.at(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord)
+                    .block(String.valueOf(block)));
+        }
     }
 
     /** Applies the {@code BlockEntityTag.store} of a dropped item to a freshly placed vault tile. */
@@ -366,6 +394,7 @@ public final class VaultStorage {
                 try {
                     tile = world.getTileEntity(x, y, z);
                 } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.VAULT, "Vault block entity could not be read", ignored);
                     tile = null;
                 }
                 if (!(tile instanceof TileEntityEnergyVault)) {

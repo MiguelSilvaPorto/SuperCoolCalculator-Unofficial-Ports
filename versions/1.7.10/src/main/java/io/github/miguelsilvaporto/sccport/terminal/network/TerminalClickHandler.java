@@ -104,7 +104,7 @@ public final class TerminalClickHandler implements IMessageHandler<TerminalClick
             container.networkTouched();
             player.updateHeldItem();
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid terminal click", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Ignoring invalid terminal click", e);
         }
         return null;
     }

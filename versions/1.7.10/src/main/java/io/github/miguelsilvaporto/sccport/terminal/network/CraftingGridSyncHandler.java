@@ -21,7 +21,7 @@ public final class CraftingGridSyncHandler implements IMessageHandler<CraftingGr
         try {
             TerminalMod.proxy.handleCraftingGridSync(message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring an invalid crafting grid sync", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Ignoring an invalid crafting grid sync", e);
         }
         return null;
     }

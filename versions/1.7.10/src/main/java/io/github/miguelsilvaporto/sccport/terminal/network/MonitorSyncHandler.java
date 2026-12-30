@@ -22,7 +22,7 @@ public final class MonitorSyncHandler implements IMessageHandler<MonitorSyncMess
         try {
             TerminalMod.proxy.handleMonitorSync(message);
         } catch (RuntimeException e) {
-            SccPort.LOG.warn("Ignoring invalid monitor sync", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Ignoring invalid monitor sync", e);
         }
         return null;
     }

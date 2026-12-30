@@ -250,6 +250,7 @@ public final class DistributorEngine {
                 try {
                     ((TickAwareEndpoint) endpoint.endpoint).beginTick();
                 } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Distributor operation failed", ignored);
                     // A broken optional hook must not stop the distributor.
                 }
             }
@@ -601,6 +602,7 @@ public final class DistributorEngine {
         try {
             return Math.max(0L, endpoint.stored());
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Distributor operation failed", ignored);
             return 0L;
         }
     }
@@ -609,6 +611,7 @@ public final class DistributorEngine {
         try {
             return Math.max(0L, endpoint.capacity());
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Distributor operation failed", ignored);
             return 0L;
         }
     }
@@ -620,6 +623,7 @@ public final class DistributorEngine {
         try {
             return endpoint.insert(amount, simulate);
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Distributor operation failed", ignored);
             return 0L;
         }
     }
@@ -631,6 +635,7 @@ public final class DistributorEngine {
         try {
             return endpoint.extract(amount, simulate);
         } catch (Throwable ignored) {
+                io.github.miguelsilvaporto.sccport.diagnostics.SccLog.warning(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.NETWORK, "Distributor operation failed", ignored);
             return 0L;
         }
     }

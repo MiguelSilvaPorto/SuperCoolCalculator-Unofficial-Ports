@@ -20,7 +20,7 @@ public final class TerminalDeltaHandler implements IMessageHandler<TerminalDelta
         try {
             SccPort.proxy.handleTerminalDelta(message);
         } catch (RuntimeException e) {
-            SccPort.LOG.error("Failed to handle terminal delta message", e);
+            io.github.miguelsilvaporto.sccport.diagnostics.SccLog.fault(io.github.miguelsilvaporto.sccport.diagnostics.SccLog.Part.TERMINAL, "Failed to handle terminal delta message", e);
         }
         return null;
     }
