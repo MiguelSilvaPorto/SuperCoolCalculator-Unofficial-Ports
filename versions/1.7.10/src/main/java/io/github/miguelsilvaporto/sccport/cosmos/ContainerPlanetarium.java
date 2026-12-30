@@ -17,13 +17,18 @@ import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gravity.LittleStarEntity;
 import io.github.miguelsilvaporto.sccport.gravity.PoweredGadget;
+import io.github.miguelsilvaporto.sccport.orbit.OrbitFormationItem;
+import io.github.miguelsilvaporto.sccport.sound.SccSoundEvents;
+import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 
 /** Inventory list and actions of the Planetarium; no visible slots. */
 public class ContainerPlanetarium extends SccContainer {
@@ -69,7 +74,7 @@ public class ContainerPlanetarium extends SccContainer {
         if (stack == null || stack.getItem() == null) {
             return false;
         }
-        return StellarGear.isGear(stack) || stack.getItem() instanceof ItemOrbitFormation
+        return StellarGear.isGear(stack) || stack.getItem() instanceof OrbitFormationItem
             || stack.getItem() instanceof PoweredGadget;
     }
 
@@ -146,10 +151,7 @@ public class ContainerPlanetarium extends SccContainer {
         if (encoded == STAR_SIT || encoded == STAR_CALL) {
             List<LittleStarEntity> stars = stars(player);
             if (stars.isEmpty()) {
-                player.addChatMessage(
-                    ItemOrbitFormation.Chat.line(
-                        CosmosText.tr("scc.planetarium.nostar", "No Little Star of yours nearby."),
-                        EnumChatFormatting.GRAY));
+                player.addChatMessage(chat("scc.planetarium.nostar", EnumChatFormatting.GRAY));
                 return true;
             }
             if (encoded == STAR_CALL) {
@@ -157,10 +159,7 @@ public class ContainerPlanetarium extends SccContainer {
                     star.recall(player);
                 }
                 player.addChatMessage(
-                    ItemOrbitFormation.Chat.line(
-                        CosmosText
-                            .trf("scc.planetarium.called", "%s Little Star(s) called", Integer.valueOf(stars.size())),
-                        EnumChatFormatting.GOLD));
+                    chat("scc.planetarium.called", EnumChatFormatting.GOLD, Integer.valueOf(stars.size())));
                 return true;
             }
             boolean anyFollowing = false;
@@ -173,11 +172,7 @@ public class ContainerPlanetarium extends SccContainer {
                 star.setSitting(anyFollowing);
             }
             player.addChatMessage(
-                ItemOrbitFormation.Chat.line(
-                    CosmosText.tr(
-                        anyFollowing ? "scc.star.sit" : "scc.star.follow",
-                        anyFollowing ? "Little Stars sit" : "Little Stars follow"),
-                    EnumChatFormatting.GOLD));
+                chat(anyFollowing ? "scc.star.sit" : "scc.star.follow", EnumChatFormatting.GOLD));
             return true;
         }
         if (encoded < 0) {
@@ -197,9 +192,11 @@ public class ContainerPlanetarium extends SccContainer {
             return false;
         }
         boolean changed = false;
-        if (stack.getItem() instanceof ItemOrbitFormation) {
+        if (stack.getItem() instanceof OrbitFormationItem) {
             if (sub == ACT_FORMATION) {
-                ItemOrbitFormation.toggle(stack);
+                OrbitFormationItem.toggle(stack);
+                ServerSounds
+                    .playAt(world, x + 0.5D, y + 0.5D, z + 0.5D, SccSoundEvents.UI_CLICK, 0.4F, 1.6F);
                 changed = true;
             }
         } else if (StellarGear.isGear(stack)) {
@@ -209,6 +206,13 @@ public class ContainerPlanetarium extends SccContainer {
             syncInventory(player);
         }
         return changed;
+    }
+
+    private static IChatComponent chat(String key, EnumChatFormatting colour, Object... args) {
+        IChatComponent message = new ChatComponentTranslation(key, args);
+        message.getChatStyle()
+            .setColor(colour);
+        return message;
     }
 
     static void syncInventory(EntityPlayer player) {

@@ -24,10 +24,10 @@ import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.client.gear.GearPanel;
 import io.github.miguelsilvaporto.sccport.cosmos.ContainerPlanetarium;
 import io.github.miguelsilvaporto.sccport.cosmos.CosmosText;
-import io.github.miguelsilvaporto.sccport.cosmos.ItemOrbitFormation;
-import io.github.miguelsilvaporto.sccport.cosmos.OrbitRole;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
 import io.github.miguelsilvaporto.sccport.gravity.LittleStarEntity;
+import io.github.miguelsilvaporto.sccport.orbit.OrbitFormationItem;
+import io.github.miguelsilvaporto.sccport.orbit.OrbitRole;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccButton;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccContainerScreen;
 import io.github.miguelsilvaporto.sccport.terminal.client.SccGui;
@@ -108,23 +108,11 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
     }
 
     private static int energy(ItemStack stack) {
-        if (stack == null) {
-            return 0;
-        }
-        if (stack.getItem() instanceof ItemOrbitFormation) {
-            return ItemOrbitFormation.energy(stack);
-        }
-        return StellarGear.energy(stack);
+        return stack == null ? 0 : StellarGear.energy(stack);
     }
 
     private static int capacity(ItemStack stack) {
-        if (stack == null) {
-            return 1;
-        }
-        if (stack.getItem() instanceof ItemOrbitFormation) {
-            return ItemOrbitFormation.CAPACITY;
-        }
-        return Math.max(1, StellarGear.capacity(stack));
+        return stack == null ? 1 : Math.max(1, StellarGear.capacity(stack));
     }
 
     private String energyText(ItemStack stack) {
@@ -178,9 +166,9 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
     }
 
     private void refreshButtons(ItemStack selectedStack, List<LittleStarEntity> stars) {
-        boolean formation = selectedStack != null && selectedStack.getItem() instanceof ItemOrbitFormation;
+        boolean formation = selectedStack != null && selectedStack.getItem() instanceof OrbitFormationItem;
         formationToggle.hidden(!formation);
-        formationToggle.selected(formation && ItemOrbitFormation.isOn(selectedStack));
+        formationToggle.selected(formation && OrbitFormationItem.on(selectedStack));
         boolean hasStars = stars != null && !stars.isEmpty();
         sitButton.hidden(!hasStars);
         callButton.hidden(!hasStars);
@@ -298,7 +286,7 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
         String sub;
         if (StellarGear.isGear(stack)) {
             sub = StellarGear.tierName(StellarGear.tier(stack));
-        } else if (stack.getItem() instanceof ItemOrbitFormation) {
+        } else if (stack.getItem() instanceof OrbitFormationItem) {
             sub = CosmosText.tr("scc.planetarium.formation", "Satellites in the ring:");
         } else {
             sub = CosmosText.tr("scc.planetarium.gadget", "Gadget");
@@ -318,17 +306,19 @@ public class GuiPlanetarium extends SccContainerScreen<ContainerPlanetarium> {
             });
             gearPanel.render(fontRendererObj, mouseX, mouseY);
             gearTooltip = gearPanel.tooltip(mouseX, mouseY);
-        } else if (stack.getItem() instanceof ItemOrbitFormation) {
-            int[] ring = ItemOrbitFormation.ring(stack);
+        } else if (stack.getItem() instanceof OrbitFormationItem) {
+            java.util.List<Integer> ring = OrbitFormationItem.ring(stack);
+            float[] power = OrbitRole.power(ring);
             int lineY = infoY;
             boolean any = false;
             for (OrbitRole role : OrbitRole.values()) {
-                if (OrbitRole.power(ring, role) <= 0.0D) {
+                if (power[role.ordinal()] <= 0.0F) {
                     continue;
                 }
                 any = true;
-                drawWrapped(OrbitRole.detail(ring, role), x, lineY, RIGHT_W, role, 3);
-                lineY += lineHeight(OrbitRole.detail(ring, role), RIGHT_W) + 1;
+                String detail = OrbitRole.detail(ring, role);
+                drawWrapped(detail, x, lineY, RIGHT_W, role, 3);
+                lineY += lineHeight(detail, RIGHT_W) + 1;
                 if (lineY > guiTop + 142) {
                     break;
                 }

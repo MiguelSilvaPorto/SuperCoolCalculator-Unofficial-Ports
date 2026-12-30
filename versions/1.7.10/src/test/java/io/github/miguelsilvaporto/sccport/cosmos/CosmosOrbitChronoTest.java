@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
-/** Pure rules of the Chrono Dial, Star Logbook, Observatory and Orbit Formation. */
+/** Pure rules of the Chrono Dial, Star Logbook and Observatory. */
 class CosmosOrbitChronoTest {
 
     @Test
@@ -130,123 +130,6 @@ class CosmosOrbitChronoTest {
         assertEquals(-1, report.getInteger("ok"));
         assertTrue(report.hasKey("m"));
         assertTrue(report.hasKey("hu"));
-    }
-
-    @Test
-    void orbitRoleFormulasMatchTheOriginalNumbers() {
-        int[] solo = { OrbitRole.COLLECT.ordinal(), -1, -1, -1 };
-        int[] full = { OrbitRole.COLLECT.ordinal(), OrbitRole.SHOOT.ordinal(), OrbitRole.HEAL.ordinal(),
-            OrbitRole.LIGHT.ordinal() };
-        int[] doubled = { OrbitRole.COLLECT.ordinal(), OrbitRole.COLLECT.ordinal(), OrbitRole.SHOOT.ordinal(),
-            OrbitRole.HEAL.ordinal() };
-        int[] combos = { OrbitRole.SHOOT.ordinal(), OrbitRole.LIGHT.ordinal(), OrbitRole.HEAL.ordinal(),
-            OrbitRole.SHIELD.ordinal() };
-        int[] plain = { OrbitRole.COLLECT.ordinal(), OrbitRole.REPAIR.ordinal(), OrbitRole.COMET.ordinal(),
-            OrbitRole.MAGIC.ordinal() };
-        assertEquals(1.0D, OrbitRole.power(solo, OrbitRole.COLLECT), 1.0E-9D);
-        assertEquals(0.0D, OrbitRole.power(solo, OrbitRole.SHOOT), 1.0E-9D);
-        assertTrue(OrbitRole.full(full));
-        assertEquals(1.2D, OrbitRole.power(full, OrbitRole.COLLECT), 1.0E-9D);
-        assertEquals(1, OrbitRole.sameNeighbours(doubled, 0));
-        assertEquals(2.7D, OrbitRole.power(doubled, OrbitRole.COLLECT), 1.0E-9D);
-        assertFalse(OrbitRole.full(doubled));
-        assertTrue(OrbitRole.combo(combos, OrbitRole.SHOOT, OrbitRole.LIGHT));
-        assertTrue(OrbitRole.combo(combos, OrbitRole.HEAL, OrbitRole.SHIELD));
-        assertFalse(OrbitRole.combo(doubled, OrbitRole.SHOOT, OrbitRole.LIGHT));
-        assertTrue(OrbitRole.inCombo(combos, 0));
-        assertTrue(OrbitRole.inCombo(combos, 2));
-        assertFalse(OrbitRole.inCombo(plain, 1));
-        assertEquals(6.0D, OrbitRole.collectRadius(1.0D), 1.0E-9D);
-        assertEquals(16.0D, OrbitRole.collectRadius(100.0D), 1.0E-9D);
-        assertEquals(30, OrbitRole.shootInterval(1.0D));
-        assertEquals(8, OrbitRole.shootInterval(10.0D));
-        assertEquals(9.0D, OrbitRole.shootRange(1.0D), 1.0E-9D);
-        assertEquals(16.0D, OrbitRole.shootRange(10.0D), 1.0E-9D);
-        assertEquals(1, OrbitRole.shootTargets(1.9D));
-        assertEquals(2, OrbitRole.shootTargets(2.0D));
-        assertEquals(60, OrbitRole.healInterval(1.0D));
-        assertEquals(20, OrbitRole.healInterval(10.0D));
-        assertTrue(OrbitRole.healCleanses(2.0D));
-        assertTrue(OrbitRole.healAbsorbs(3.0D));
-        assertEquals(11, OrbitRole.lightLevel(1.0D));
-        assertEquals(15, OrbitRole.lightLevel(10.0D));
-        assertEquals(12.0D, OrbitRole.glowRadius(1.0D), 1.0E-9D);
-        assertEquals(27.0D, OrbitRole.glowRadius(10.0D), 1.0E-9D);
-        assertEquals(24.0D, OrbitRole.spawnRadius(1.0D), 1.0E-9D);
-        assertEquals(32.0D, OrbitRole.spawnRadius(10.0D), 1.0E-9D);
-        assertEquals(160, OrbitRole.shieldCooldown(1.0D, false));
-        assertEquals(96, OrbitRole.shieldCooldown(1.0D, true));
-        assertEquals(20, OrbitRole.shieldCooldown(10.0D, true));
-        assertTrue(OrbitRole.shieldAbsorbs(2.0D));
-        assertEquals(40, OrbitRole.repairInterval(1.0D));
-        assertEquals(5, OrbitRole.repairInterval(10.0D));
-        assertEquals(0.08D, OrbitRole.cometSpeed(1.0D), 1.0E-9D);
-        assertEquals(0.4D, OrbitRole.cometSpeed(10.0D), 1.0E-9D);
-        assertEquals(0.5D, OrbitRole.cometStep(1.0D), 1.0E-9D);
-        assertTrue(OrbitRole.magicResist(100.0D) <= 60.0D);
-        assertTrue(OrbitRole.magicResist(1.0D) >= 0.0D);
-        assertTrue(
-            OrbitRole.detail(solo, OrbitRole.SHOOT)
-                .isEmpty());
-        assertTrue(
-            OrbitRole.detail(full, OrbitRole.LIGHT)
-                .length() > 0);
-        assertFalse(
-            OrbitRole.detail(full, OrbitRole.LIGHT)
-                .contains("%"));
-    }
-
-    @Test
-    void orbitFormationNbtAndSatelliteBookkeeping() {
-        ItemOrbitFormation item = new ItemOrbitFormation();
-        ItemStack stack = new ItemStack(item, 1);
-        assertTrue(ItemOrbitFormation.isOn(stack));
-        assertEquals(4, ItemOrbitFormation.ring(stack).length);
-        assertEquals(0, ItemOrbitFormation.count(stack));
-        assertTrue(ItemOrbitFormation.addSatellite(stack, OrbitRole.COLLECT.ordinal(), 6));
-        assertTrue(ItemOrbitFormation.addSatellite(stack, OrbitRole.SHOOT.ordinal(), 6));
-        assertEquals(2, ItemOrbitFormation.count(stack));
-        int[] ring = ItemOrbitFormation.ring(stack);
-        assertEquals(OrbitRole.COLLECT.ordinal(), ring[0]);
-        assertEquals(OrbitRole.SHOOT.ordinal(), ring[1]);
-        assertTrue(ItemOrbitFormation.removeSatellite(stack, 0, 6));
-        assertEquals(-1, ItemOrbitFormation.ring(stack)[0]);
-        assertFalse(ItemOrbitFormation.removeSatellite(stack, 0, 6));
-        boolean off = ItemOrbitFormation.toggle(stack);
-        assertFalse(off);
-        assertFalse(ItemOrbitFormation.isOn(stack));
-        assertTrue(ItemOrbitFormation.toggle(stack));
-        assertEquals(ItemOrbitFormation.CAPACITY, ItemOrbitFormation.energy(stack));
-        assertTrue(ItemOrbitFormation.pay(stack, 1000));
-        assertEquals(ItemOrbitFormation.CAPACITY - 1000, ItemOrbitFormation.energy(stack));
-        assertTrue(ItemOrbitFormation.pay(stack, ItemOrbitFormation.CAPACITY - 1000));
-        assertEquals(0, ItemOrbitFormation.energy(stack));
-        assertFalse(ItemOrbitFormation.pay(stack, 1));
-        ItemStack satellite = new ItemStack(new ItemOrbitSatellite(OrbitRole.HEAL), 1);
-        assertTrue(ContainerPlanetarium.shows(satellite) == false);
-        assertTrue(ContainerPlanetarium.shows(stack));
-    }
-
-    @Test
-    void packedRingRoundTripsAndVisibleBitIsSeparate() {
-        int[] ring = { OrbitRole.COLLECT.ordinal(), OrbitRole.LIGHT.ordinal(), -1, OrbitRole.MAGIC.ordinal() };
-        int packed = CosmosNetwork.packRing(ring) | 0x80000000;
-        int raw = packed & 0x7FFFFFFF;
-        int[] back = CosmosNetwork.unpackRing(raw);
-        assertEquals(4, back.length);
-        assertEquals(OrbitRole.COLLECT.ordinal(), back[0]);
-        assertEquals(OrbitRole.LIGHT.ordinal(), back[1]);
-        assertEquals(-1, back[2]);
-        assertEquals(OrbitRole.MAGIC.ordinal(), back[3]);
-        assertEquals(0, CosmosNetwork.unpackRing(CosmosNetwork.packRing(new int[0])).length);
-        int[][] positions = new int[6][];
-        for (int i = 0; i < 6; i++) {
-            positions[i] = ContainerConstellationPedestal.ringPos(4, i);
-            assertNotNull(positions[i]);
-        }
-        assertEquals(positions[4][0], positions[0][0]);
-        assertTrue(positions[0][1] < positions[1][1] || positions[0][0] != positions[1][0]);
-        assertEquals(TileEntityConstellationPedestal.MIN_SLOTS, new TileEntityConstellationPedestal().slots());
     }
 
     @Test

@@ -76,10 +76,8 @@ import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.cosmos.BlockChronoDial;
-import io.github.miguelsilvaporto.sccport.cosmos.BlockConstellationPedestal;
 import io.github.miguelsilvaporto.sccport.cosmos.BlockMeteorite;
 import io.github.miguelsilvaporto.sccport.cosmos.BlockObservatory;
-import io.github.miguelsilvaporto.sccport.cosmos.BlockOrbitLight;
 import io.github.miguelsilvaporto.sccport.cosmos.BlockPlanetarium;
 import io.github.miguelsilvaporto.sccport.cosmos.BlockSkySensor;
 import io.github.miguelsilvaporto.sccport.crafter.BlockCalculationCrafter;
@@ -104,6 +102,8 @@ import io.github.miguelsilvaporto.sccport.gravity.BlockGravityLift;
 import io.github.miguelsilvaporto.sccport.gravity.TileEntityGravityLift;
 import io.github.miguelsilvaporto.sccport.logic.BlockLogicCalculator;
 import io.github.miguelsilvaporto.sccport.logic.TileEntityLogicCalculator;
+import io.github.miguelsilvaporto.sccport.orbit.ConstellationPedestalBlock;
+import io.github.miguelsilvaporto.sccport.orbit.OrbitLightBlock;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.BlockWallProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
@@ -358,8 +358,8 @@ final class WrenchTestSupport {
         add(new BlockSkySensor());
         add(new BlockChronoDial());
         add(new BlockObservatory());
-        add(new BlockOrbitLight());
-        add(new BlockConstellationPedestal());
+        add(new OrbitLightBlock());
+        add(new ConstellationPedestalBlock());
         add(new BlockPlanetarium());
 
         for (Block block : BLOCKS) {

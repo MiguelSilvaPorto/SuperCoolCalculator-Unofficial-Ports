@@ -72,6 +72,12 @@ public final class ControllerConfig {
     public static final int MIN_ORBIT_MAGIC_RESIST = 0;
     public static final int MAX_ORBIT_MAGIC_RESIST = 100;
     public static final boolean DEFAULT_ORBIT_VISUALS_ENABLED = true;
+    /** Orbit-satellites task names for the same defaults. */
+    public static final int DEFAULT_ORBIT_MAGIC_PER_STRENGTH = DEFAULT_ORBIT_MAGIC_RESIST_PER_STRENGTH;
+    public static final int DEFAULT_ORBIT_MAGIC_CAP = DEFAULT_ORBIT_MAGIC_RESIST_CAP;
+    public static final boolean DEFAULT_ORBIT_VISUALS = DEFAULT_ORBIT_VISUALS_ENABLED;
+    public static final int MIN_ORBIT_MAGIC = MIN_ORBIT_MAGIC_RESIST;
+    public static final int MAX_ORBIT_MAGIC = MAX_ORBIT_MAGIC_RESIST;
 
     private static ControllerConfig global = new ControllerConfig();
 

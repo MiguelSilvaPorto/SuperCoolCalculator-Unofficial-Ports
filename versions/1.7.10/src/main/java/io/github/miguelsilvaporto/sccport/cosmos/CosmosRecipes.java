@@ -10,7 +10,6 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.config.Configuration;
-import net.minecraftforge.oredict.OreDictionary;
 import net.minecraftforge.oredict.ShapedOreRecipe;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -31,111 +30,12 @@ public final class CosmosRecipes {
         registerStarLogbook(config);
         registerChronoDial(config);
         registerObservatory(config);
-        registerOrbit(config);
+        registerPlanetarium(config);
     }
 
-    private static void registerOrbit(Configuration config) {
-        if (ForgeMaterials.STELLAR_STEEL_INGOT == null) {
-            return;
-        }
-        // Orbit Formation: GAG / ASA / GAG
-        if (enabled(config, "orbit_formation")) {
-            GameRegistry.addRecipe(
-                new ShapedOreRecipe(
-                    new ItemStack(CosmosContent.ORBIT_FORMATION, 1),
-                    "GAG",
-                    "ASA",
-                    "GAG",
-                    'G',
-                    Items.gold_ingot,
-                    'A',
-                    amethyst(),
-                    'S',
-                    ForgeMaterials.STELLAR_STEEL_INGOT));
-        }
-        // Satellite pattern A / IXI / R with one central item per role.
-        if (enabled(config, "orbit_satellites")) {
-            Object[] centres = { Blocks.hopper, Blocks.dispenser, Items.speckled_melon, Blocks.glowstone, GearShield(),
-                Blocks.anvil, Items.feather, Blocks.lapis_block };
-            for (OrbitRole role : OrbitRole.values()) {
-                GameRegistry.addRecipe(
-                    new ShapedOreRecipe(
-                        new ItemStack(CosmosContent.ORBIT_SATELLITES[role.ordinal()], 1),
-                        " A ",
-                        "IXI",
-                        " R ",
-                        'A',
-                        amethyst(),
-                        'I',
-                        Items.iron_ingot,
-                        'X',
-                        centres[role.ordinal()],
-                        'R',
-                        Items.redstone));
-            }
-        }
-        // Expansions: AEA / SCS / AEA
-        if (enabled(config, "constellation_expansion_i") && ForgeMaterials.RED_DWARF_EMBER != null) {
-            GameRegistry.addRecipe(
-                new ShapedOreRecipe(
-                    new ItemStack(CosmosContent.EXPANSION_I, 1),
-                    "AEA",
-                    "SCS",
-                    "AEA",
-                    'A',
-                    amethyst(),
-                    'E',
-                    ForgeMaterials.RED_DWARF_EMBER,
-                    'S',
-                    ForgeMaterials.STELLAR_STEEL_INGOT,
-                    'C',
-                    Items.ender_eye));
-        }
-        if (enabled(config, "constellation_expansion_ii") && ForgeMaterials.BLUE_PLASMA != null) {
-            Item crystal = null;
-            if (Item.itemRegistry != null) {
-                Object found = Item.itemRegistry.getObject("end_crystal");
-                if (found instanceof Item) {
-                    crystal = (Item) found;
-                }
-            }
-            if (crystal == null) {
-                crystal = Items.nether_star;
-            }
-            GameRegistry.addRecipe(
-                new ShapedOreRecipe(
-                    new ItemStack(CosmosContent.EXPANSION_II, 1),
-                    "AEA",
-                    "SCS",
-                    "AEA",
-                    'A',
-                    amethyst(),
-                    'E',
-                    ForgeMaterials.BLUE_PLASMA,
-                    'S',
-                    ForgeMaterials.STELLAR_STEEL_INGOT,
-                    'C',
-                    crystal));
-        }
-        // Constellation Pedestal: GAG / QEQ / QQQ
-        if (enabled(config, "constellation_pedestal")) {
-            GameRegistry.addRecipe(
-                new ShapedOreRecipe(
-                    new ItemStack(CosmosContent.CONSTELLATION_PEDESTAL, 1),
-                    "GAG",
-                    "QEQ",
-                    "QQQ",
-                    'G',
-                    Items.gold_ingot,
-                    'A',
-                    amethyst(),
-                    'Q',
-                    Blocks.quartz_block,
-                    'E',
-                    Items.ender_eye));
-        }
+    private static void registerPlanetarium(Configuration config) {
         // Planetarium: GGG / SES / QQQ
-        if (enabled(config, "planetarium")) {
+        if (enabled(config, "planetarium") && ForgeMaterials.STELLAR_STEEL_INGOT != null) {
             GameRegistry.addRecipe(
                 new ShapedOreRecipe(
                     new ItemStack(CosmosContent.PLANETARIUM, 1),
@@ -151,18 +51,6 @@ public final class CosmosRecipes {
                     'Q',
                     Blocks.quartz_block));
         }
-    }
-
-    private static Object GearShield() {
-        try {
-            Item shield = io.github.miguelsilvaporto.sccport.gear.Gear.SHIELD;
-            if (shield != null) {
-                return shield;
-            }
-        } catch (Throwable ignored) {
-            // Gear not yet initialized in headless tests.
-        }
-        return Blocks.iron_block;
     }
 
     private static void registerObservatory(Configuration config) {
@@ -240,37 +128,12 @@ public final class CosmosRecipes {
             "sky_sensor",
             "chrono_dial",
             "stellar_observatory",
-            "orbit_formation",
-            "orbit_satellite_collect",
-            "orbit_satellite_shoot",
-            "orbit_satellite_heal",
-            "orbit_satellite_light",
-            "orbit_satellite_shield",
-            "orbit_satellite_repair",
-            "orbit_satellite_comet",
-            "orbit_satellite_magic",
-            "constellation_expansion_i",
-            "constellation_expansion_ii",
-            "constellation_pedestal",
             "planetarium",
             "star_logbook");
     }
 
     public static boolean enabled(Configuration config, String name) {
         return config == null || config.getBoolean("recipe_" + name, CATEGORY, true, "Recipe " + name);
-    }
-
-    /** Amethyst shards did not exist in 1.7.10 vanilla; use the pack's gemAmethyst or quartz. */
-    static Object amethyst() {
-        try {
-            if (!OreDictionary.getOres("gemAmethyst")
-                .isEmpty()) {
-                return "gemAmethyst";
-            }
-        } catch (Throwable ignored) {
-            // Registry not ready in headless tests.
-        }
-        return Items.quartz != null ? Items.quartz : Blocks.glass;
     }
 
     static ItemStack starShard() {

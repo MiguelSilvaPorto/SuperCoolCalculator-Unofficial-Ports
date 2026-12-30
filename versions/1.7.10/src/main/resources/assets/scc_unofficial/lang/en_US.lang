@@ -304,17 +304,27 @@ scc.help.settings.values=now %s, default %s, allowed %s
 scc.help.settings.file=Saved in config/scc_unofficial_controller.cfg.
 scc.help.cmd.power=Turns the power requirement of all networks on or off.
 scc.help.cmd.power.more=Without on/off it shows the current value. Off: networks, machines and the Calculator Controller work without FE. Default: on.
+scc.cmd.orbitvisuals.on=Orbit Formation animation is ON for everyone (orbitVisualsEnabled).
+scc.cmd.orbitvisuals.off=Orbit Formation animation is OFF for everyone - the satellites still work, they are just not drawn (orbitVisualsEnabled).
+scc.cmd.orbitvisuals.noperm=You are not allowed to change the orbit animation setting.
+scc.cmd.orbitvisuals.usage=Usage: /scc orbitvisuals [on|off|status]
 scc.help.cmd.settings=Shows or changes a server setting.
 scc.help.cmd.settings.more=/scc <setting> shows the current value, /scc <setting> <value> changes it at once for everyone and saves it in config/scc_unofficial_controller.cfg. On/off settings take on or off, all others a number in their allowed range. /scc help settings lists every setting with its default and meaning.
 scc.help.cmd.list=Shows all server settings with their values.
 scc.help.cmd.list.more=Writes every setting and its value into the chat.
 scc.help.cmd.network=Shows blocks and connectors of a network.
 scc.help.cmd.network.more=Without a position it looks at the block you stand in. It names the number of blocks and connectors and the neighbours in chunks that are not loaded.
+scc.help.cmd.orbitvisuals=Shows or hides the orbit formation animation for everyone.
+scc.help.cmd.orbitvisuals.more=Off hides the orbiting satellites for all players (good for recordings with many players); the formation's effects stay. The setting is saved in config/scc_unofficial_controller.cfg (orbitVisualsEnabled) and sent to everybody at once. Everyone can still hide their own with F7 > Own constellation satellites.
 scc.help.setting.power=Does the network need power (FE)?
 scc.help.setting.requireController=Does every network need a Calculator Controller?
 scc.help.setting.controllerCapacity=How much FE the controller holds.
 scc.help.setting.controllerTransfer=How much FE may flow in per tick.
 scc.help.setting.powerFactor=All power costs in percent (100 = normal, 0 = free).
+scc.help.setting.orbitMagicResistPerStrength=Magic Ward satellite: percent less magic damage per strength (one satellite = 1).
+scc.help.setting.orbitMagicResistCap=Magic Ward satellite: highest magic damage reduction in percent.
+scc.help.setting.orbitVisualsEnabled=Orbit Formation: show the orbiting satellites to everyone? Off hides the animation for all players (the formation's effects stay). Command: /scc orbitvisuals on|off|status.
+scc.help.setting.littleStarLightBlocks=Does the Little Star place invisible light blocks in dark places (as up to 1.4.0)? Off = it only glows on the client.
 scc.help.setting.orderTimeout=Autocrafting: seconds a waiting order may stand still before it gives up, when neither the Calculator Controller nor the player (F7) chose a time (0 = built-in: 1 min, 6 min while a machine still works).
 scc.help.setting.orderTimeoutMax=Autocrafting: the longest wait Calculator Controllers, players (F7) and Processing Calculators may choose, in seconds (0 = no limit, Never allowed).
 scc.help.setting.overdrive=Does the Singularity Breaking Calculator have the Chronon Overdrive?
@@ -607,7 +617,5 @@ scc.cmd.security.usage=Usage: /scc trust <player> [rights] | /scc untrust <playe
 scc.jei.facade=Two ways to a facade. Four iron nuggets around any full block, vanilla or modded, give four facades that look like that block. Four iron nuggets around an empty middle give four blank facades - craft a blank one together with any block and it takes that block's look, one for one. A blank facade can be stamped once; an already stamped one is not accepted, so a facade is never repainted with the old block lost. Put one on a cable with right-click and the cable vanishes into the wall - it keeps a full block's shape, blocks light like a wall, and neighbouring blocks connect to it. The network keeps running underneath. The wrench takes the facade off again with shift + right-click.
 scc.help.cmd.meteor=Sends a meteor down.
 scc.help.cmd.meteor.more=Without a position it falls 24 to 48 blocks around you; with x y z it falls there. A Sky Harvester nearby catches it, otherwise it leaves a crater with a Meteorite - or burns up where blocks are protected. From the server console a position is required.
-scc.help.cmd.orbitvisuals=Shows or hides the orbit formation animation for everyone.
-scc.help.cmd.orbitvisuals.more=Off hides the orbiting satellites for all players (good for recordings with many players); the formation's effects stay. The setting is saved in config/scc-server.json (orbitVisualsEnabled) and sent to everybody at once. Everyone can still hide their own with F7 > Own constellation satellites.
 scc.help.cmd.sky=Shows the current and the next sky conjunction.
 scc.help.cmd.sky.more=Tells you which sky conjunction is active right now, how long it still lasts and when the next one starts. During a conjunction the Sky Harvester gets double yield of the two sky objects involved (setting conjunctions).

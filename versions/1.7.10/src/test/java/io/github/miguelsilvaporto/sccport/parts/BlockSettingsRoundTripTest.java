@@ -40,15 +40,11 @@ import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
 import io.github.miguelsilvaporto.sccport.breaking.TileEntityBreakingCalculator;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.cosmos.BlockChronoDial;
-import io.github.miguelsilvaporto.sccport.cosmos.BlockConstellationPedestal;
 import io.github.miguelsilvaporto.sccport.cosmos.BlockObservatory;
 import io.github.miguelsilvaporto.sccport.cosmos.BlockPlanetarium;
 import io.github.miguelsilvaporto.sccport.cosmos.BlockSkySensor;
-import io.github.miguelsilvaporto.sccport.cosmos.CosmosContent;
-import io.github.miguelsilvaporto.sccport.cosmos.OrbitRole;
 import io.github.miguelsilvaporto.sccport.cosmos.SkySensorMode;
 import io.github.miguelsilvaporto.sccport.cosmos.TileEntityChronoDial;
-import io.github.miguelsilvaporto.sccport.cosmos.TileEntityConstellationPedestal;
 import io.github.miguelsilvaporto.sccport.cosmos.TileEntityObservatory;
 import io.github.miguelsilvaporto.sccport.cosmos.TileEntityPlanetarium;
 import io.github.miguelsilvaporto.sccport.cosmos.TileEntitySkySensor;
@@ -59,6 +55,8 @@ import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.facade.FacadeLook;
 import io.github.miguelsilvaporto.sccport.gravity.TileEntityGravityLift;
 import io.github.miguelsilvaporto.sccport.logic.TileEntityLogicCalculator;
+import io.github.miguelsilvaporto.sccport.orbit.ConstellationPedestalBlock;
+import io.github.miguelsilvaporto.sccport.orbit.TileEntityConstellationPedestal;
 import io.github.miguelsilvaporto.sccport.processing.RecipeIngredient;
 import io.github.miguelsilvaporto.sccport.processing.TaughtRecipe;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
@@ -778,22 +776,16 @@ class BlockSettingsRoundTripTest {
             @Override
             public void accept(Block block, TileEntity tile) {
                 TileEntityConstellationPedestal pedestalTile = (TileEntityConstellationPedestal) tile;
-                pedestalTile.setSlots(6);
-                ItemStack formation = new ItemStack(CosmosContent.ORBIT_FORMATION);
-                io.github.miguelsilvaporto.sccport.cosmos.ItemOrbitFormation
-                    .addSatellite(formation, OrbitRole.COLLECT.ordinal(), 6);
-                pedestalTile.setInventorySlotContents(0, formation);
+                pedestalTile.setInventorySlotContents(0, WrenchTestSupport.sampleStack(1));
             }
         }, new java.util.function.Function<TileEntity, NBTTagCompound>() {
 
             @Override
             public NBTTagCompound apply(TileEntity tile) {
-                NBTTagCompound out = new NBTTagCompound();
-                out.setInteger("PedestalSlots", ((TileEntityConstellationPedestal) tile).slots());
-                return out;
+                return new NBTTagCompound();
             }
         }, null, false);
-        CASES.put(BlockConstellationPedestal.class, pedestal);
+        CASES.put(ConstellationPedestalBlock.class, pedestal);
 
         Case vault = new Case("vault", new java.util.function.BiConsumer<Block, TileEntity>() {
 

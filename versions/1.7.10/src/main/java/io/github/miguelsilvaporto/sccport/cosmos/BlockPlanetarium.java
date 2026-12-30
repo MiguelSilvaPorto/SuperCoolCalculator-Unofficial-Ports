@@ -14,7 +14,9 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
@@ -107,20 +109,18 @@ public class BlockPlanetarium extends SettingsBlockContainer implements CosmosTo
         }
         if (!planetarium.mayUse(player)) {
             player.addChatMessage(
-                ItemOrbitFormation.Chat.line(
-                    CosmosText
-                        .trf("scc.planetarium.notyours", "This Planetarium belongs to %s.", planetarium.ownerText()),
-                    EnumChatFormatting.GRAY));
+                chat(
+                    "scc.planetarium.notyours",
+                    EnumChatFormatting.GRAY,
+                    planetarium.ownerText()));
             return true;
         }
         if (player.isSneaking()) {
             boolean next = !planetarium.projection();
             planetarium.setProjection(next);
             player.addChatMessage(
-                ItemOrbitFormation.Chat.line(
-                    CosmosText.tr(
-                        next ? "scc.planetarium.projection.on" : "scc.planetarium.projection.off",
-                        next ? "Sky projection on" : "Sky projection off"),
+                chat(
+                    next ? "scc.planetarium.projection.on" : "scc.planetarium.projection.off",
                     EnumChatFormatting.GOLD));
             ServerSounds.playAt(
                 world,
@@ -136,6 +136,13 @@ public class BlockPlanetarium extends SettingsBlockContainer implements CosmosTo
             player.openGui(CosmosMod.instance, CosmosMod.GUI_PLANETARIUM, world, x, y, z);
         }
         return true;
+    }
+
+    private static IChatComponent chat(String key, EnumChatFormatting colour, Object... args) {
+        IChatComponent message = new ChatComponentTranslation(key, args);
+        message.getChatStyle()
+            .setColor(colour);
+        return message;
     }
 
     @Override

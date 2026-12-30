@@ -34,9 +34,8 @@ public final class CosmosMod {
     public static final String MODID = "scc_cosmos";
     public static final int GUI_SKY_SENSOR = 0;
     public static final int GUI_CHRONO_DIAL = 1;
-    public static final int GUI_PEDESTAL = 2;
-    public static final int GUI_PLANETARIUM = 3;
-    public static final int GUI_OBSERVATORY = 4;
+    public static final int GUI_PLANETARIUM = 2;
+    public static final int GUI_OBSERVATORY = 3;
 
     @Mod.Instance(MODID)
     public static CosmosMod instance;

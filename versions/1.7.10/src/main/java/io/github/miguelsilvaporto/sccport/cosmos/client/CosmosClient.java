@@ -5,8 +5,6 @@
  */
 package io.github.miguelsilvaporto.sccport.cosmos.client;
 
-import net.minecraftforge.common.MinecraftForge;
-
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -18,6 +16,5 @@ public final class CosmosClient {
     public static void init() {
         ShootingStars.register();
         StarLogToast.register();
-        MinecraftForge.EVENT_BUS.register(new OrbitRenderer());
     }
 }

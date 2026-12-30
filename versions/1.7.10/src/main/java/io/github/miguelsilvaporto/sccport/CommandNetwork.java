@@ -11,6 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
@@ -23,6 +24,7 @@ import io.github.miguelsilvaporto.sccport.cosmos.CosmosCommands;
 import io.github.miguelsilvaporto.sccport.guide.Guide;
 import io.github.miguelsilvaporto.sccport.guide.GuideNetwork;
 import io.github.miguelsilvaporto.sccport.load.WorkLoad;
+import io.github.miguelsilvaporto.sccport.orbit.OrbitNetwork;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeCatalog;
 import io.github.miguelsilvaporto.sccport.processing.MachineRecipeStats;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
@@ -41,7 +43,7 @@ public class CommandNetwork extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/scc help [command] | guide [chapter] [heading] | network [x y z] | trust <player> [rights] | untrust <player> | rights | list | status | power [on|off] | <setting> [value]";
+        return "/scc help [command] | guide [chapter] [heading] | network [x y z] | trust <player> [rights] | untrust <player> | rights | orbitvisuals [on|off|status] | list | status | power [on|off] | <setting> [value]";
     }
 
     @SuppressWarnings("unchecked")
@@ -51,6 +53,8 @@ public class CommandNetwork extends CommandBase {
         String[] words;
         if (args.length >= 2 && "guide".equalsIgnoreCase(args[0])) {
             words = guideSuggestions(args);
+        } else if (args.length == 2 && "orbitvisuals".equalsIgnoreCase(args[0])) {
+            words = new String[] { "on", "off", "status" };
         } else if (args.length == 2 && "help".equalsIgnoreCase(args[0])) {
             words = SccHelp.suggestions(operator);
         } else if (args.length == 2 && ("trust".equalsIgnoreCase(args[0]) || "untrust".equalsIgnoreCase(args[0]))) {
@@ -60,7 +64,9 @@ public class CommandNetwork extends CommandBase {
         } else {
             words = ControllerCommandLogic.suggestions(args, operator);
             if (args.length == 1) {
-                String[] extras = { "trust", "untrust", "rights", "meteor", "sky", "orbitvisuals" };
+                String[] extras = operator
+                    ? new String[] { "trust", "untrust", "rights", "meteor", "sky", "orbitvisuals" }
+                    : new String[] { "trust", "untrust", "rights" };
                 String[] withExtras = new String[words.length + extras.length + 1];
                 System.arraycopy(words, 0, withExtras, 0, words.length);
                 int index = words.length;
@@ -115,6 +121,10 @@ public class CommandNetwork extends CommandBase {
                 return;
             }
             sendStatus(sender);
+            return;
+        }
+        if ("orbitvisuals".equalsIgnoreCase(args[0])) {
+            orbitVisuals(sender, args, operator);
             return;
         }
         if ("guide".equalsIgnoreCase(args[0])) {
@@ -458,4 +468,34 @@ public class CommandNetwork extends CommandBase {
                     Integer.valueOf(slowed.factor())));
         }
     }
+
+    private static void orbitVisuals(ICommandSender sender, String[] args, boolean operator) {
+        if (!operator) {
+            sender.addChatMessage(new ChatComponentTranslation("scc.cmd.orbitvisuals.noperm"));
+            return;
+        }
+        if (args.length > 2) {
+            sender.addChatMessage(new ChatComponentTranslation("scc.cmd.orbitvisuals.usage"));
+            return;
+        }
+        ControllerConfig config = ControllerConfig.get();
+        if (args.length == 2) {
+            String mode = args[1];
+            if ("on".equalsIgnoreCase(mode) || "off".equalsIgnoreCase(mode)) {
+                config.setOrbitVisualsEnabled("on".equalsIgnoreCase(mode));
+                SccPort.saveControllerConfig();
+                OrbitNetwork.sendConfigToAll();
+            } else if (!"status".equalsIgnoreCase(mode)) {
+                sender.addChatMessage(new ChatComponentTranslation("scc.cmd.orbitvisuals.usage"));
+                return;
+            }
+        }
+        boolean on = config.orbitVisualsEnabled();
+        IChatComponent message = new ChatComponentTranslation(
+            on ? "scc.cmd.orbitvisuals.on" : "scc.cmd.orbitvisuals.off");
+        message.getChatStyle()
+            .setColor(on ? EnumChatFormatting.GREEN : EnumChatFormatting.YELLOW);
+        sender.addChatMessage(message);
+    }
+
 }

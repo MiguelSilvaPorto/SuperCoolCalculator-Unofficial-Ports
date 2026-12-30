@@ -60,22 +60,6 @@ public class CosmosClientProxy extends CosmosCommonProxy {
             return new GuiObservatory(
                 new io.github.miguelsilvaporto.sccport.cosmos.ContainerObservatory(player.inventory, world, x, y, z));
         }
-        if (id == CosmosMod.GUI_PEDESTAL) {
-            if (world == null || !world.blockExists(x, y, z)
-                || !(world.getBlock(
-                    x,
-                    y,
-                    z) instanceof io.github.miguelsilvaporto.sccport.cosmos.BlockConstellationPedestal)) {
-                return null;
-            }
-            return new GuiConstellationPedestal(
-                new io.github.miguelsilvaporto.sccport.cosmos.ContainerConstellationPedestal(
-                    player.inventory,
-                    world,
-                    x,
-                    y,
-                    z));
-        }
         if (id == CosmosMod.GUI_PLANETARIUM) {
             if (world == null || !world.blockExists(x, y, z)
                 || !(world.getBlock(x, y, z) instanceof io.github.miguelsilvaporto.sccport.cosmos.BlockPlanetarium)) {
@@ -95,11 +79,6 @@ public class CosmosClientProxy extends CosmosCommonProxy {
     @Override
     public void receiveObservatory(int x, int y, int z, int window, NBTTagCompound data) {
         ObservatoryClient.receive(x, y, z, window, data);
-    }
-
-    @Override
-    public void receiveOrbit(int entityId, int packed) {
-        OrbitClient.receive(entityId, packed);
     }
 
     @Override

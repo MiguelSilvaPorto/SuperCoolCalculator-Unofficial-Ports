@@ -38,12 +38,6 @@ public class CosmosGuiHandler implements IGuiHandler {
             }
             return null;
         }
-        if (id == CosmosMod.GUI_PEDESTAL) {
-            if (world.blockExists(x, y, z) && world.getBlock(x, y, z) instanceof BlockConstellationPedestal) {
-                return new ContainerConstellationPedestal(player.inventory, world, x, y, z);
-            }
-            return null;
-        }
         if (id == CosmosMod.GUI_PLANETARIUM) {
             if (world.blockExists(x, y, z) && world.getBlock(x, y, z) instanceof BlockPlanetarium) {
                 return new ContainerPlanetarium(player.inventory, world, x, y, z);

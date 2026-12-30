@@ -632,14 +632,14 @@ public final class Meteors {
         return names[index];
     }
 
-    /** Used by the OP command; also helpful for tests. */
-    public static String describeMode(byte mode) {
+    /** Translation key of the result reported by the OP command. */
+    public static String modeKey(byte mode) {
         if (mode == 1) {
-            return "caught by a Sky Harvester";
+            return "scc.meteor.command.mode.catch";
         }
         if (mode == 2) {
-            return "will burn up (protected or no room)";
+            return "scc.meteor.command.mode.burn";
         }
-        return "will strike";
+        return "scc.meteor.command.mode.impact";
     }
 }

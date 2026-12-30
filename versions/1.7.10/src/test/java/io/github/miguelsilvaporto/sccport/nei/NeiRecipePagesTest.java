@@ -604,6 +604,10 @@ class NeiRecipePagesTest {
             .definitions(io.github.miguelsilvaporto.sccport.gravity.GravityRecipes.GameItems.dummy())) {
             covered.add(definition.id());
         }
+        for (ForgeCrafting.Definition definition : io.github.miguelsilvaporto.sccport.orbit.OrbitRecipes
+            .definitions(io.github.miguelsilvaporto.sccport.orbit.OrbitRecipes.GameItems.dummy())) {
+            covered.add(definition.id());
+        }
         for (PartsRecipes.Definition definition : PartsRecipes.definitions()) {
             covered.add(definition.id());
         }

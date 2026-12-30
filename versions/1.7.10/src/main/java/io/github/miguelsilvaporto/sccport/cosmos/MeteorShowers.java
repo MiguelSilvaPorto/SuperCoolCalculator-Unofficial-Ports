@@ -155,27 +155,26 @@ public final class MeteorShowers {
         }
     }
 
-    public static String report() {
+    public static net.minecraft.util.IChatComponent report() {
         if (!enabled()) {
-            return CosmosText.tr("scc.msg.meteor_shower.off", "Meteor showers are switched off on this server.");
+            return new ChatComponentTranslation("scc.msg.meteor_shower.off");
         }
         MinecraftServer server = MinecraftServer.getServer();
         if (server == null || server.worldServers == null
             || server.worldServers.length == 0
             || server.worldServers[0] == null) {
-            return CosmosText.tr("scc.msg.meteor_shower.off", "Meteor showers are switched off on this server.");
+            return new ChatComponentTranslation("scc.msg.meteor_shower.off");
         }
         long dayTime = server.worldServers[0].getWorldTime();
         if (active(dayTime)) {
-            return CosmosText.tr("scc.msg.meteor_shower.now", "A meteor shower is under way right now.");
+            return new ChatComponentTranslation("scc.msg.meteor_shower.now");
         }
         long day = nextShowerDay(dayTime);
         if (day < 0L) {
-            return CosmosText.tr("scc.msg.meteor_shower.off", "Meteor showers are switched off on this server.");
+            return new ChatComponentTranslation("scc.msg.meteor_shower.off");
         }
-        return CosmosText.trf(
+        return new ChatComponentTranslation(
             "scc.msg.meteor_shower.next",
-            "Next meteor shower in %s",
             Conjunctions.clock(day * 24000L + 13000L - dayTime));
     }
 

@@ -12,13 +12,12 @@ import java.util.List;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.ChatComponentText;
+
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
-import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.sky.Conjunctions;
 
 /** Additional /scc children; null means the word belongs to another handler. */
@@ -27,19 +26,16 @@ public final class CosmosCommands {
     private CosmosCommands() {}
 
     public static boolean owns(String word) {
-        return "meteor".equalsIgnoreCase(word) || "sky".equalsIgnoreCase(word) || "orbitvisuals".equalsIgnoreCase(word);
+        return "meteor".equalsIgnoreCase(word) || "sky".equalsIgnoreCase(word);
     }
 
     public static String[] suggestions(String[] args) {
         if (args == null || args.length == 0) {
-            return new String[] { "meteor", "sky", "orbitvisuals" };
+            return new String[] { "meteor", "sky" };
         }
         String root = args[0];
         if ("meteor".equalsIgnoreCase(root)) {
             return new String[0];
-        }
-        if ("orbitvisuals".equalsIgnoreCase(root)) {
-            return args.length == 2 ? new String[] { "status", "on", "off" } : new String[0];
         }
         if ("sky".equalsIgnoreCase(root)) {
             if (args.length == 2) {
@@ -59,10 +55,6 @@ public final class CosmosCommands {
         }
         if ("meteor".equalsIgnoreCase(args[0])) {
             meteor(sender, args, operator);
-            return Boolean.TRUE;
-        }
-        if ("orbitvisuals".equalsIgnoreCase(args[0])) {
-            orbitVisuals(sender, args, operator);
             return Boolean.TRUE;
         }
         if ("sky".equalsIgnoreCase(args[0])) {
@@ -87,15 +79,11 @@ public final class CosmosCommands {
                 int z = parseInt(args[3]);
                 target = new int[] { x, y, z };
             } catch (NumberFormatException exception) {
-                sender.addChatMessage(
-                    new ChatComponentText(
-                        CosmosText.tr("scc.meteor.command.usage", "Give a target position: /scc meteor <x y z>")));
+                sender.addChatMessage(new ChatComponentTranslation("scc.meteor.command.usage"));
                 return;
             }
         } else if (args.length != 1) {
-            sender.addChatMessage(
-                new ChatComponentText(
-                    CosmosText.tr("scc.meteor.command.usage", "Give a target position: /scc meteor <x y z>")));
+            sender.addChatMessage(new ChatComponentTranslation("scc.meteor.command.usage"));
             return;
         }
         if (player != null) {
@@ -105,59 +93,26 @@ public final class CosmosCommands {
             if (server == null || server.worldServers == null
                 || server.worldServers.length == 0
                 || server.worldServers[0] == null) {
-                sender.addChatMessage(
-                    new ChatComponentText(CosmosText.tr("scc.meteor.command.noworld", "No world loaded.")));
+                sender.addChatMessage(new ChatComponentTranslation("scc.meteor.command.noworld"));
                 return;
             }
             world = server.worldServers[0];
         }
         if (player == null && target == null) {
-            sender.addChatMessage(
-                new ChatComponentText(
-                    CosmosText.tr("scc.meteor.command.usage", "Give a target position: /scc meteor <x y z>")));
+            sender.addChatMessage(new ChatComponentTranslation("scc.meteor.command.usage"));
             return;
         }
         if (target != null && !Crater.chunkLoaded(world, target[0], target[2])) {
-            sender.addChatMessage(
-                new ChatComponentText(CosmosText.tr("scc.meteor.command.unloaded", "That chunk is not loaded.")));
+            sender.addChatMessage(new ChatComponentTranslation("scc.meteor.command.unloaded"));
             return;
         }
         byte mode = Meteors.launch(world, player, target);
-        String message = CosmosText
-            .trf("scc.meteor.command.launched", "Meteor launched - %s.", Meteors.describeMode(mode));
-        sender.addChatMessage(
-            new ChatComponentText(message)
-                .setChatStyle(new net.minecraft.util.ChatStyle().setColor(EnumChatFormatting.GREEN)));
-    }
-
-    private static void orbitVisuals(ICommandSender sender, String[] args, boolean operator) {
-        if (!operator) {
-            sender.addChatMessage(new ChatComponentTranslation("scc.cmd.controller.nopermission"));
-            return;
-        }
-        ControllerConfig config = ControllerConfig.get();
-        if (args.length >= 2) {
-            String value = args[1];
-            if ("on".equalsIgnoreCase(value)) {
-                config.setOrbitVisualsEnabled(true);
-            } else if ("off".equalsIgnoreCase(value)) {
-                config.setOrbitVisualsEnabled(false);
-            } else if (!"status".equalsIgnoreCase(value)) {
-                sender.addChatMessage(
-                    new ChatComponentText(
-                        CosmosText.tr("scc.cmd.orbitvisuals.usage", "Usage: /scc orbitvisuals [status|on|off]")));
-                return;
-            }
-        }
-        if (args.length >= 2 && !"status".equalsIgnoreCase(args[1])) {
-            io.github.miguelsilvaporto.sccport.SccPort.saveControllerConfig();
-            OrbitTicker.broadcastAll(MinecraftServer.getServer());
-        }
-        boolean value = config.orbitVisualsEnabled();
-        sender.addChatMessage(
-            new ChatComponentTranslation(value ? "scc.cmd.orbitvisuals.on" : "scc.cmd.orbitvisuals.off").setChatStyle(
-                new net.minecraft.util.ChatStyle()
-                    .setColor(value ? EnumChatFormatting.GREEN : EnumChatFormatting.YELLOW)));
+        ChatComponentTranslation message = new ChatComponentTranslation(
+            "scc.meteor.command.launched",
+            new ChatComponentTranslation(Meteors.modeKey(mode)));
+        message.getChatStyle()
+            .setColor(EnumChatFormatting.GREEN);
+        sender.addChatMessage(message);
     }
 
     private static void sky(ICommandSender sender, String[] args, boolean operator) {
@@ -239,26 +194,21 @@ public final class CosmosCommands {
                 }
                 return;
             }
-            sender.addChatMessage(new ChatComponentText(MeteorShowers.report()));
+            sender.addChatMessage(MeteorShowers.report());
             return;
         }
-        sender.addChatMessage(
-            new ChatComponentText(
-                CosmosText.tr("scc.sky.command.usage", "Usage: /scc sky [conjunction] | /scc sky shower [jump]")));
+        sender.addChatMessage(new ChatComponentTranslation("scc.sky.command.usage"));
     }
 
-    private static String label(Conjunctions.Event event) {
-        String a = CosmosText.tr(
-            event.a()
-                .nameKey(),
-            event.a()
-                .id());
-        String b = CosmosText.tr(
-            event.b()
-                .nameKey(),
-            event.b()
-                .id());
-        return a + " & " + b;
+    private static net.minecraft.util.IChatComponent label(Conjunctions.Event event) {
+        return new ChatComponentTranslation(
+            "scc.msg.conjunction.pair",
+            new ChatComponentTranslation(
+                event.a()
+                    .nameKey()),
+            new ChatComponentTranslation(
+                event.b()
+                    .nameKey()));
     }
 
     private static int parseInt(String text) {

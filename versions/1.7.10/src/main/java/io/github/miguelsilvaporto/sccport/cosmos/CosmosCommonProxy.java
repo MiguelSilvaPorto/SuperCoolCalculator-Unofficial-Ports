@@ -22,7 +22,5 @@ public class CosmosCommonProxy {
 
     public void receiveObservatory(int x, int y, int z, int window, NBTTagCompound data) {}
 
-    public void receiveOrbit(int entityId, int packed) {}
-
     public void openStarLog() {}
 }

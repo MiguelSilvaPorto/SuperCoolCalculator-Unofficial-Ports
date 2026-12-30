@@ -5,9 +5,6 @@
  */
 package io.github.miguelsilvaporto.sccport.cosmos;
 
-import java.util.HashSet;
-import java.util.Set;
-
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 
@@ -16,10 +13,8 @@ import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.gameevent.TickEvent.Phase;
 
-/** Server ticks, player ticks and login for meteors, Star Logbook and the orbit ticker. */
+/** Server ticks, player ticks and login for meteors, Star Logbook and the observatory. */
 public final class CosmosEvents {
-
-    private static final Set<String> LOGGED_IN = new HashSet<String>();
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
@@ -33,7 +28,6 @@ public final class CosmosEvents {
         try {
             MeteorShowers.tick(server);
             Meteors.tick(server);
-            OrbitTicker.tickServer(server);
         } catch (Throwable error) {
             io.github.miguelsilvaporto.sccport.SccPort.LOG.warn("Cosmos server tick failed: {}", error.toString());
         }
@@ -47,8 +41,6 @@ public final class CosmosEvents {
         EntityPlayerMP player = (EntityPlayerMP) event.player;
         try {
             StarLog.tickPlayer(player);
-            OrbitTicker.tickPlayer(player);
-            OrbitLights.tickPlayer(player);
         } catch (Throwable error) {
             io.github.miguelsilvaporto.sccport.SccPort.LOG.warn("Cosmos player tick failed: {}", error.toString());
         }
@@ -60,54 +52,17 @@ public final class CosmosEvents {
             return;
         }
         EntityPlayerMP player = (EntityPlayerMP) event.player;
-        LOGGED_IN.add(
-            player.getUniqueID()
-                .toString());
         try {
             StarLog.onLogin(player);
-            OrbitTicker.onLogin(player);
         } catch (Throwable error) {
             io.github.miguelsilvaporto.sccport.SccPort.LOG.warn("Cosmos login failed: {}", error.toString());
         }
     }
 
-    @SubscribeEvent
-    public void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event != null && event.player instanceof EntityPlayerMP) {
-            OrbitTicker.onRespawn((EntityPlayerMP) event.player);
-        }
-    }
-
-    @SubscribeEvent
-    public void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event != null && event.player instanceof EntityPlayerMP) {
-            OrbitTicker.onChangedDimension((EntityPlayerMP) event.player);
-        }
-    }
-
-    @SubscribeEvent
-    public void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event != null && event.player instanceof EntityPlayerMP) {
-            LOGGED_IN.remove(
-                event.player.getUniqueID()
-                    .toString());
-            OrbitTicker.onLogout((EntityPlayerMP) event.player);
-        }
-    }
-
     public static void clear() {
-        LOGGED_IN.clear();
         MeteorShowers.clear();
         Meteors.clear();
-        OrbitTicker.clear();
         ObservatoryServer.clear();
         TileEntityChronoDial.clearLeaders();
-        OrbitLights.clear();
-    }
-
-    public static boolean seen(EntityPlayerMP player) {
-        return player != null && LOGGED_IN.contains(
-            player.getUniqueID()
-                .toString());
     }
 }

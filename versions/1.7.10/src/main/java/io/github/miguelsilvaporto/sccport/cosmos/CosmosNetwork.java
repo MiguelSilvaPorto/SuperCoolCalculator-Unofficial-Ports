@@ -40,7 +40,6 @@ public final class CosmosNetwork {
         channel.registerMessage(RequestMessage.Handler.class, RequestMessage.class, 1, Side.SERVER);
         channel.registerMessage(StarSyncMessage.Handler.class, StarSyncMessage.class, 2, Side.CLIENT);
         channel.registerMessage(ObservatoryMessage.Handler.class, ObservatoryMessage.class, 3, Side.CLIENT);
-        channel.registerMessage(OrbitSyncMessage.Handler.class, OrbitSyncMessage.class, 4, Side.CLIENT);
     }
 
     public static void sendAction(int x, int y, int z, int action, int arg) {
@@ -77,35 +76,6 @@ public final class CosmosNetwork {
         if (channel != null && player instanceof EntityPlayerMP) {
             channel.sendTo(new ObservatoryMessage(x, y, z, window, data), (EntityPlayerMP) player);
         }
-    }
-
-    public static void sendOrbit(EntityPlayer player, int entityId, int packed) {
-        if (channel != null && player instanceof EntityPlayerMP) {
-            channel.sendTo(new OrbitSyncMessage(entityId, packed), (EntityPlayerMP) player);
-        }
-    }
-
-    /** Pack up to six roles (0..7, -1 empty) into one int. */
-    public static int packRing(int[] roles) {
-        int packed = 0;
-        int count = roles == null ? 0 : Math.min(6, roles.length);
-        for (int i = 0; i < 6; i++) {
-            int value = i < count && roles[i] >= 0 && roles[i] < 8 ? roles[i] : 15;
-            packed |= (value & 0xF) << (i * 4);
-        }
-        packed |= (count & 0xF) << 24;
-        return packed;
-    }
-
-    public static int[] unpackRing(int packed) {
-        int count = (packed >>> 24) & 0xF;
-        count = Math.max(0, Math.min(6, count));
-        int[] roles = new int[count];
-        for (int i = 0; i < count; i++) {
-            int value = (packed >>> (i * 4)) & 0xF;
-            roles[i] = value < 8 ? value : -1;
-        }
-        return roles;
     }
 
     public static final class ActionMessage implements IMessage {
@@ -324,45 +294,6 @@ public final class CosmosNetwork {
             public IMessage onMessage(ObservatoryMessage message, MessageContext ctx) {
                 if (message != null && ctx != null && ctx.side == Side.CLIENT) {
                     CosmosMod.proxy.receiveObservatory(message.x, message.y, message.z, message.window, message.data);
-                }
-                return null;
-            }
-        }
-    }
-
-    public static final class OrbitSyncMessage implements IMessage {
-
-        public int entityId;
-        public int packed;
-
-        public OrbitSyncMessage() {}
-
-        public OrbitSyncMessage(int entityId, int packed) {
-            this.entityId = entityId;
-            this.packed = packed;
-        }
-
-        @Override
-        public void fromBytes(ByteBuf buf) {
-            if (buf == null || buf.readableBytes() < 8) {
-                return;
-            }
-            entityId = buf.readInt();
-            packed = buf.readInt();
-        }
-
-        @Override
-        public void toBytes(ByteBuf buf) {
-            buf.writeInt(entityId);
-            buf.writeInt(packed);
-        }
-
-        public static final class Handler implements IMessageHandler<OrbitSyncMessage, IMessage> {
-
-            @Override
-            public IMessage onMessage(OrbitSyncMessage message, MessageContext ctx) {
-                if (message != null && ctx != null && ctx.side == Side.CLIENT) {
-                    CosmosMod.proxy.receiveOrbit(message.entityId, message.packed);
                 }
                 return null;
             }

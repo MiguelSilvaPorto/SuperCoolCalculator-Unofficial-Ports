@@ -132,7 +132,8 @@ public final class GearLink {
             return false;
         }
         Item item = stack.getItem();
-        if (!(item instanceof StellarBladeItem) && !(item instanceof StellarDrillItem)) {
+        if (!(item instanceof StellarBladeItem) && !(item instanceof StellarDrillItem)
+            && !(item instanceof io.github.miguelsilvaporto.sccport.orbit.OrbitFormationItem)) {
             return false;
         }
         return isLinkBlock(world.getBlock(x, y, z));

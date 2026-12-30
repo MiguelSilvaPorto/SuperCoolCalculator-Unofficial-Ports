@@ -88,7 +88,9 @@ public class BlockChronoDial extends SettingsBlockContainer {
             ChatComponentTranslation message = new ChatComponentTranslation(
                 "scc.chrono.other.placed",
                 leader.ownerText(),
-                leader.xCoord + ", " + leader.yCoord + ", " + leader.zCoord);
+                Integer.valueOf(leader.xCoord),
+                Integer.valueOf(leader.yCoord),
+                Integer.valueOf(leader.zCoord));
             message.getChatStyle()
                 .setColor(EnumChatFormatting.GOLD);
             player.addChatMessage(message);
