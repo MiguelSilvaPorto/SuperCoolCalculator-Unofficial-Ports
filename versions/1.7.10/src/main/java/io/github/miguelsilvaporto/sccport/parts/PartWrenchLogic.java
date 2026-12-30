@@ -342,6 +342,32 @@ public final class PartWrenchLogic {
         }
         int metadata = world.getBlockMetadata(x, y, z);
         ItemStack tool = player.getCurrentEquippedItem();
+        if (block instanceof io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate) {
+            TileEntity gateTile = null;
+            try {
+                if (world.blockExists(x, y, z)) {
+                    gateTile = world.getTileEntity(x, y, z);
+                }
+            } catch (Throwable ignored) {
+                gateTile = null;
+            }
+            if (gateTile instanceof io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate
+                && ((io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate) gateTile).hasFacade()) {
+                if (!PartProtection.canBreak(world, x, y, z, block, metadata, player, tool)) {
+                    return false;
+                }
+                io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate gate = (io.github.miguelsilvaporto.sccport.wormhole.TileEntityWormholeGate) gateTile;
+                Block facadeBlock = gate.facadeBlock();
+                int facadeMeta = gate.facadeMeta();
+                gate.clearFacade();
+                if (facadeBlock != null) {
+                    PlayerItems.give(player, FacadeItem.of(facadeBlock, facadeMeta));
+                }
+                world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.click", 0.8F, 1.0F);
+                say(player, "scc.msg.wrench.facade");
+                return true;
+            }
+        }
         if (block instanceof BlockCable) {
             TileEntityCable cable = BlockCable.cableAt(world, x, y, z);
             if (cable != null && cable.hasFacade()) {

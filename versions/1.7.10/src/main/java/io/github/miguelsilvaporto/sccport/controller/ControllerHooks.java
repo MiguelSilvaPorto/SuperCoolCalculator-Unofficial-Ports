@@ -198,6 +198,9 @@ public final class ControllerHooks {
         if (block instanceof BlockJobAccelerator) {
             return JobAccelerators.RAW_COST_HUNDREDTHS;
         }
+        if (block instanceof io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate) {
+            return 300;
+        }
         return 0;
     }
 

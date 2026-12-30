@@ -1,0 +1,71 @@
+tile.wormhole_gate.name=Wormhole Gate
+item.wormhole_remote.name=Wormhole Remote
+entity.scc_wormhole.wormhole_portal.name=Pocket Rift
+
+scc.tip.wormhole_gate=Teleports you to any other Wormhole Gate on the same network. Right-click for the list of gates; every jump costs FE.
+scc.tip.wormhole_remote=A Wormhole Gate for your pocket. Right-click a Network Antenna or Wormhole Gate to link it, then right-click into the air: pick a gate and a rift opens in front of you - walk in.
+scc.tip.wormhole_remote.unlinked=Not linked - right-click a Network Antenna or Wormhole Gate.
+
+scc.gui.wormhole.title=Wormhole Gate
+scc.gui.wormhole.rename=Rename gate
+scc.gui.wormhole.rename.tip=Every other gate of this network lists this gate under its name. Click the name field, type, press Enter.
+scc.gui.wormhole.name.hint=Click to name this gate
+scc.gui.wormhole.sort=Order
+scc.gui.wormhole.sort.name=By name
+scc.gui.wormhole.sort.near=Nearest first
+scc.gui.wormhole.sort.tip=Gates in other dimensions come last when sorted by distance.
+scc.gui.wormhole.color=Portal color
+scc.gui.wormhole.color.tip=Colors the tunnel, its glow and particles. A Wormhole Remote's rift takes the color of the gate it leads to.
+scc.gui.wormhole.color.classic=Classic
+scc.gui.wormhole.color.violet=Violet
+scc.gui.wormhole.color.blue=Blue
+scc.gui.wormhole.color.cyan=Cyan
+scc.gui.wormhole.color.green=Green
+scc.gui.wormhole.color.gold=Gold
+scc.gui.wormhole.color.orange=Orange
+scc.gui.wormhole.color.red=Red
+scc.gui.wormhole.color.pink=Pink
+scc.gui.wormhole.color.white=White
+scc.gui.wormhole.cooldown=Wait %s s
+scc.gui.wormhole.ready=Ready
+scc.gui.wormhole.power=Available: %s FE
+scc.gui.wormhole.cost=%s FE
+scc.gui.wormhole.free=free
+scc.gui.wormhole.empty=No other gate on this network. Place a second Wormhole Gate on the same network - in this dimension, or in another one behind a wireless bridge with a Dimensional Upgrade.
+scc.gui.wormhole.distance=%s · %s blocks
+scc.gui.wormhole.other_dim=%s · other dimension
+scc.gui.wormhole.short=The network is %s FE short
+scc.gui.wormhole.jump=Click to jump
+scc.gui.wormhole.dim.overworld=Overworld
+scc.gui.wormhole.dim.the_nether=The Nether
+scc.gui.wormhole.dim.the_end=The End
+
+scc.gui.wormhole_remote.title=Wormhole Remote
+scc.gui.wormhole_remote.hint=Pick a gate - a rift opens ahead.
+scc.gui.wormhole_remote.open=Click to open a rift, then walk in
+
+scc.msg.wormhole.blocked=%s is blocked - no safe spot to arrive on.
+scc.msg.wormhole.cooldown=The wormhole is still settling - wait %s s.
+scc.msg.wormhole.gone=That gate is no longer on this network.
+scc.msg.wormhole.jumped=Arrived at %s (%s FE).
+scc.msg.wormhole.nopower=Not enough power: the jump costs %s FE, the network can spare %s FE.
+scc.msg.wormhole.offline=The network of this gate is offline - no jump.
+scc.msg.wormhole.refused=The jump was refused by this world - no power was used.
+scc.msg.wormhole.renamed=Gate is now called %s.
+scc.msg.wormhole.forbidden=Travel to or from %s is blocked by the server.
+
+scc.msg.wormhole_remote.arrived=Arrived at %s through the rift.
+scc.msg.wormhole_remote.cooldown=The remote is recharging - wait %s s.
+scc.msg.wormhole_remote.linked=Wormhole Remote linked to %s %s %s.
+scc.msg.wormhole_remote.nolink=The antenna or gate this remote is linked to is gone.
+scc.msg.wormhole_remote.noroom=No room for a rift in front of you - face open ground.
+scc.msg.wormhole_remote.offline=The rift collapsed: the network went offline.
+scc.msg.wormhole_remote.opened=A rift to %s is open (%s FE) - walk in within %s s.
+scc.msg.wormhole_remote.private=This rift belongs to someone else.
+scc.msg.wormhole_remote.protected=You cannot open a rift here - this spot is protected.
+scc.msg.wormhole_remote.range=Out of range. Linked to a gate, the remote follows the network's antennas - without one it only reaches %s blocks around the gate.
+scc.msg.wormhole_remote.refund=%s FE went back to the network.
+scc.msg.wormhole_remote.target_gone=The rift collapsed: %s is gone.
+scc.msg.wormhole_remote.unlinked=This Wormhole Remote is not linked - right-click a Network Antenna or Wormhole Gate with it.
+
+subtitles.scc.wormhole_jump=Wormhole opens

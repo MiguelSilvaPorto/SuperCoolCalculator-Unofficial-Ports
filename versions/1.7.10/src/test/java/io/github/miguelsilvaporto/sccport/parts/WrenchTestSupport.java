@@ -133,6 +133,8 @@ import io.github.miguelsilvaporto.sccport.vault.TileEntityEnergyVault;
 import io.github.miguelsilvaporto.sccport.vault.TileEntityFluidVault;
 import io.github.miguelsilvaporto.sccport.vault.TileEntityItemVault;
 import io.github.miguelsilvaporto.sccport.vault.VaultStorage;
+import io.github.miguelsilvaporto.sccport.wormhole.BlockWormholeGate;
+import io.github.miguelsilvaporto.sccport.wormhole.WormholeMod;
 import sun.misc.Unsafe;
 
 final class WrenchTestSupport {
@@ -335,6 +337,9 @@ final class WrenchTestSupport {
 
         add(new BlockLogicCalculator());
         add(new BlockJobAccelerator());
+        BlockWormholeGate wormholeGate = new BlockWormholeGate();
+        add(wormholeGate);
+        WormholeMod.wormholeGate = wormholeGate;
 
         for (BlockVaultStorage vault : VaultStorage.blocks()) {
             add(vault);
@@ -495,6 +500,10 @@ final class WrenchTestSupport {
         saveStatic("ForgeBlocks.FOCUS_PYLON", () -> ForgeBlocks.FOCUS_PYLON, v -> ForgeBlocks.FOCUS_PYLON = (Block) v);
         saveStatic("ForgeBlocks.STAR_ANVIL", () -> ForgeBlocks.STAR_ANVIL, v -> ForgeBlocks.STAR_ANVIL = (Block) v);
         saveStatic("Gear.STARLIGHT", () -> Gear.STARLIGHT, v -> Gear.STARLIGHT = (Block) v);
+        saveStatic(
+            "WormholeMod.wormholeGate",
+            () -> WormholeMod.wormholeGate,
+            v -> WormholeMod.wormholeGate = (BlockWormholeGate) v);
         saveStatic(
             "ToolsItems.ENERGIZING_SOCKET",
             () -> ToolsItems.ENERGIZING_SOCKET,
