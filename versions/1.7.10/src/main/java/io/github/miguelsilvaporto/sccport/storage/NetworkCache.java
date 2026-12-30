@@ -9,6 +9,8 @@ import java.util.Set;
 
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+
 /**
  * Caches the topology of a network (nodes and connectors), never the contents of containers.
  * Dropped whenever a block or neighbour of the network changes, a chunk loads or unloads, or a
@@ -31,10 +33,12 @@ public final class NetworkCache {
         NetworkView cached = VIEWS.get(site);
         if (cached != null) {
             hits++;
+            cached.focus(x, y, z);
             return cached;
         }
         misses++;
         NetworkView view = NetworkScanner.scan(new WorldStorageWorld(world), x, y, z);
+        view.focus(x, y, z);
         cache(view, site);
         return view;
     }
@@ -68,10 +72,12 @@ public final class NetworkCache {
         NetworkView cached = VIEWS.get(site);
         if (cached != null) {
             hits++;
+            cached.focus(x, y, z);
             return cached;
         }
         misses++;
         NetworkView view = NetworkScanner.scan(world, x, y, z);
+        view.focus(x, y, z);
         cache(view, site);
         return view;
     }
@@ -159,6 +165,77 @@ public final class NetworkCache {
 
     private static boolean touchesChunk(NetworkView view, int chunkX, int chunkZ) {
         return view.touchesChunk(chunkX, chunkZ);
+    }
+
+    /** A tile that has just saved changes tells the connector beside it; nothing is read here. */
+    public static void noticeChanged(World world, int x, int y, int z, int tileX, int tileY, int tileZ) {
+        if (world == null || world.isRemote) {
+            return;
+        }
+        NetworkView view = VIEWS.get(new NetworkView.Site(world, x, y, z));
+        if (view != null) {
+            view.noticeAt(tileX, tileY, tileZ);
+        }
+    }
+
+    /** One shared turn for every cached network in a server tick. */
+    public static void tickServer() {
+        if (VIEWS.isEmpty()) {
+            return;
+        }
+        Set<NetworkView> views = Collections.newSetFromMap(new IdentityHashMap<NetworkView, Boolean>());
+        for (NetworkView view : VIEWS.values()) {
+            if (view != null) {
+                views.add(view);
+            }
+        }
+        for (NetworkView view : views) {
+            view.tickServer();
+        }
+    }
+
+    /**
+     * Reacts to a neighbour change of a network block. A redstone pulse beside a cable changes no
+     * network node and no storage, so the cached view is kept and no machine has to scan again.
+     */
+    public static void neighborChanged(World world, int x, int y, int z, net.minecraft.block.Block neighbour) {
+        if (world == null || world.isRemote) {
+            return;
+        }
+        if (neighbour != null && (NetworkBlocks.isNetworkBlock(neighbour) || neighbour.hasTileEntity())) {
+            invalidate(world);
+            return;
+        }
+        NetworkView view = VIEWS.get(new NetworkView.Site(world, x, y, z));
+        if (view == null) {
+            return;
+        }
+        Object worldKey = world;
+        for (net.minecraftforge.common.util.ForgeDirection direction : net.minecraftforge.common.util.ForgeDirection.VALID_DIRECTIONS) {
+            int nx = x + direction.offsetX;
+            int ny = y + direction.offsetY;
+            int nz = z + direction.offsetZ;
+            boolean wasSite = view.hasSite(worldKey, nx, ny, nz);
+            boolean isSite = false;
+            try {
+                if (world.blockExists(nx, ny, nz)) {
+                    net.minecraft.block.Block block = world.getBlock(nx, ny, nz);
+                    isSite = NetworkBlocks.isNetworkBlock(block)
+                        && !(block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCrafterLattice
+                            && !io.github.miguelsilvaporto.sccport.crafter.CrafterMeta
+                                .formed(world.getBlockMetadata(nx, ny, nz)))
+                        && !(block instanceof io.github.miguelsilvaporto.sccport.crafter.BlockCrafterSpire
+                            && !io.github.miguelsilvaporto.sccport.crafter.CrafterMeta
+                                .formed(world.getBlockMetadata(nx, ny, nz)));
+                }
+            } catch (RuntimeException ignored) {
+                isSite = wasSite;
+            }
+            if (wasSite != isSite) {
+                invalidate(world);
+                return;
+            }
+        }
     }
 
     public static void clear() {

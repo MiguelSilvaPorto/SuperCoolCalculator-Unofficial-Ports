@@ -4,6 +4,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+
 /**
  * Inventory rules for Stellar Modules, adapted from Super Cool Calculator 1.7.3 (MIT,
  * XxRonaldxX), ModuleActionPayload.java and ModuleSlots.java: one module item is consumed on
@@ -101,15 +103,14 @@ public final class GearInventory {
         if (player == null || player.inventory == null) {
             return stack;
         }
-        ItemStack leftover = giveToMain(player.inventory.mainInventory, stack);
-        if (leftover == null || leftover.stackSize <= 0) {
-            return null;
-        }
         if (player.worldObj != null) {
-            player.entityDropItem(leftover, 0.5F);
-            return null;
+            if (PlayerItems.give(player, stack)) {
+                return null;
+            }
+        } else {
+            PlayerItems.give(player, stack, false);
         }
-        return leftover;
+        return stack.stackSize > 0 ? stack : null;
     }
 
     private static boolean canStack(ItemStack a, ItemStack b) {

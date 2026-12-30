@@ -27,14 +27,30 @@ public final class OrderExecution {
         ExecutionResult result = CraftExecutor.execute(plan, storage, fluids);
         OrderDelivery.deliver(inventory, result.getHomeless(), drop);
         if (result.isSuccess() && drop instanceof OrderDelivery.PlayerDropSink) {
-            EntityPlayer player = ((OrderDelivery.PlayerDropSink) drop).player();
-            if (player != null && player.worldObj != null
-                && !player.worldObj.isRemote
-                && player.openContainer instanceof ContainerTerminal) {
-                ContainerTerminal terminal = (ContainerTerminal) player.openContainer;
-                SccSparks.done(player.worldObj, terminal.getX(), terminal.getY(), terminal.getZ());
-            }
+            sparkDone(result, ((OrderDelivery.PlayerDropSink) drop).player());
         }
         return result;
+    }
+
+    /** Executes one plan and hands every homeless item to the player through PlayerItems. */
+    public static ExecutionResult executeToPlayer(CraftPlan plan, ItemStore storage, FluidStore fluids,
+        EntityPlayer player) {
+        ExecutionResult result = CraftExecutor.execute(plan, storage, fluids);
+        OrderDelivery.deliverToPlayer(player, result.getHomeless());
+        if (result.isSuccess()) {
+            sparkDone(result, player);
+        }
+        return result;
+    }
+
+    private static void sparkDone(ExecutionResult result, EntityPlayer player) {
+        if (!result.isSuccess() || player == null
+            || player.worldObj == null
+            || player.worldObj.isRemote
+            || !(player.openContainer instanceof ContainerTerminal)) {
+            return;
+        }
+        ContainerTerminal terminal = (ContainerTerminal) player.openContainer;
+        SccSparks.done(player.worldObj, terminal.getX(), terminal.getY(), terminal.getZ());
     }
 }

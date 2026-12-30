@@ -119,8 +119,8 @@ class StorageAccessForeignTest {
         assertEquals(2, side0.getSlotCount());
         List<BulkStorage> side0List = Collections.singletonList(side0);
         Map<ItemKey, Long> totals0 = StorageLogic.list(side0List);
-        assertEquals(2, totals0.size());
-        assertEquals(Long.valueOf(10L), totals0.get(ItemKey.of(stack(a, 1))));
+        assertEquals(1, totals0.size());
+        assertNull(totals0.get(ItemKey.of(stack(a, 1))));
         assertEquals(Long.valueOf(10L), totals0.get(ItemKey.of(stack(c, 1))));
         assertNull(totals0.get(ItemKey.of(stack(b, 1))));
         assertNull(totals0.get(ItemKey.of(stack(d, 1))));
@@ -146,8 +146,8 @@ class StorageAccessForeignTest {
         assertEquals(2, side1.getSlotCount());
         List<BulkStorage> side1List = Collections.singletonList(side1);
         Map<ItemKey, Long> totals1 = StorageLogic.list(side1List);
-        assertEquals(2, totals1.size());
-        assertEquals(Long.valueOf(10L), totals1.get(ItemKey.of(stack(b, 1))));
+        assertEquals(1, totals1.size());
+        assertNull(totals1.get(ItemKey.of(stack(b, 1))));
         assertEquals(Long.valueOf(10L), totals1.get(ItemKey.of(stack(d, 1))));
         assertNull(totals1.get(ItemKey.of(stack(a, 1))));
         assertNull(StorageLogic.insert(side1List, stack(b, 5), false));
@@ -294,7 +294,9 @@ class StorageAccessForeignTest {
         machine.put(1, stack(b, 2));
         machine.put(2, stack(c, 3));
         machine.accessible(0, 0, 1)
-            .accessible(1, 1, 2);
+            .canExtract(0, 0, 1)
+            .accessible(1, 1, 2)
+            .canExtract(1, 1, 2);
         FakeStorageWorld world = new FakeStorageWorld().tile(0, 0, 0, machine);
         java.util.Set<Object> seen = StorageAccess.newSeen();
         Map<ItemKey, Long> below = StorageAccess.inspect(world, 0, 0, 0, 0, seen)

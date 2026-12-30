@@ -5,6 +5,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.netty.buffer.ByteBuf;
 
 /** Client-to-server action for the Sky Harvester and Star Quarry windows. */
@@ -92,6 +93,9 @@ public class SkyActionMessage implements IMessage {
                 return null;
             }
             if (player.getDistanceSq(message.x + 0.5D, message.y + 0.5D, message.z + 0.5D) > 64.0D) {
+                return null;
+            }
+            if (!SccSecurity.check(player, player.worldObj, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                 return null;
             }
             if (player.openContainer instanceof ContainerSkyHarvester) {

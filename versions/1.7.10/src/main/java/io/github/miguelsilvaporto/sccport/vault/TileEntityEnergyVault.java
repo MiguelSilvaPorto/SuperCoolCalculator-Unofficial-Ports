@@ -1,5 +1,7 @@
 package io.github.miguelsilvaporto.sccport.vault;
 
+import java.util.List;
+
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -38,6 +40,7 @@ public class TileEntityEnergyVault extends TileEntityVaultStorage {
             });
         }
         syncTier();
+        retryWaiting();
         return store;
     }
 
@@ -67,13 +70,18 @@ public class TileEntityEnergyVault extends TileEntityVaultStorage {
         long total = tier().total(StorageTier.Kind.ENERGY);
         fillTotal = total < 0L ? 0L : total;
         // the store is only made when it is first used; until then the size of the tier is known already
-        if (store != null) {
+        if (waiting != null) {
+            fillUsed = waitingFillUsed();
+        } else if (store != null) {
             fillUsed = store.storedExact();
         }
     }
 
     @Override
     public boolean emptyStore() {
+        if (pendingReference() || store != null && store.isDamaged()) {
+            return false;
+        }
         return store == null || store.storedExact() <= 0L;
     }
 
@@ -83,9 +91,48 @@ public class TileEntityEnergyVault extends TileEntityVaultStorage {
     }
 
     @Override
-    protected void loadStoreFrom(NBTTagCompound source) {
+    protected void applyStoreTag(NBTTagCompound source) {
         energyStore().load(source);
         syncTier();
+    }
+
+    @Override
+    protected VaultStoreSnapshot snapshot() {
+        return energyStore().snapshot();
+    }
+
+    @Override
+    protected long storeContentVersion() {
+        return energyStore().contentVersion();
+    }
+
+    @Override
+    protected int storeKinds() {
+        return energyStore().kinds();
+    }
+
+    @Override
+    protected long storedAmount() {
+        return energyStore().storedExact();
+    }
+
+    @Override
+    protected List<NBTTagCompound> splitStore(int maxCompressedBytes) {
+        NBTTagCompound store = new NBTTagCompound();
+        energyStore().save(store);
+        java.util.List<NBTTagCompound> parts = new java.util.ArrayList<NBTTagCompound>(1);
+        parts.add(store);
+        return parts;
+    }
+
+    @Override
+    protected void markStoreDamaged() {
+        energyStore().markDamaged();
+    }
+
+    @Override
+    protected boolean storeIsDamaged() {
+        return energyStore().isDamaged();
     }
 
     // ---------------------------------------------------------------------------------------

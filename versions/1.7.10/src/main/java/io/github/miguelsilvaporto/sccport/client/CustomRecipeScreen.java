@@ -21,7 +21,6 @@ import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.Fluid;
-import net.minecraftforge.fluids.FluidContainerRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import org.lwjgl.input.Mouse;
@@ -31,11 +30,13 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.craft.FluidKey;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeDraft;
+import io.github.miguelsilvaporto.sccport.processing.CustomRecipeFluids;
 import io.github.miguelsilvaporto.sccport.processing.CustomRecipeMenu;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingClientState;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingNetwork;
 import io.github.miguelsilvaporto.sccport.processing.RecipeBook;
 import io.github.miguelsilvaporto.sccport.processing.RecipeByproduct;
+import io.github.miguelsilvaporto.sccport.processing.RecipeFluid;
 import io.github.miguelsilvaporto.sccport.processing.TaughtRecipe;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
@@ -452,8 +453,8 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
         if (carried == null || carried.getItem() == null || carried.stackSize <= 0) {
             return;
         }
-        FluidStack fluid = FluidContainerRegistry.getFluidForFilledItem(carried);
-        if (fluid == null || fluid.getFluid() == null) {
+        FluidStack fluid = CustomRecipeFluids.resolve(carried);
+        if (fluid == null || fluid.getFluid() == null || fluid.amount <= 0) {
             return;
         }
         FluidKey key = FluidKey.of(fluid.getFluid(), fluid.tag);
@@ -738,6 +739,13 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
                 lines
                     .add("\u00a77" + tr("scc_processing.gui.custom.tooltip_count", Integer.valueOf(draft.mainCount())));
             }
+            for (RecipeFluid fluid : draft.fluidOutputs()) {
+                lines.add(
+                    "\u00a7b+ " + fluid.fluid()
+                        .getName()
+                        + " "
+                        + tr("scc_processing.gui.custom.tooltip_fluid", Integer.valueOf(fluid.amount())));
+            }
             lines.add("\u00a77" + tr("scc_processing.gui.custom.main.tip"));
             lines.add("\u00a78" + tr("scc_processing.gui.custom.clearfield"));
             return lines;
@@ -791,10 +799,13 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
     // Hooks used by the NEI bridge (client only)
     // ---------------------------------------------------------------------------------------------
 
-    public void applyViewerRecipe(List<ItemStack> outputs, List<ItemStack> inputs, List<FluidStack> fluids) {
-        draft.applyViewer(outputs, inputs, fluids);
+    public boolean applyViewerRecipe(Object recipe, int recipeIndex) {
+        if (!NeiCustomRecipeAdapter.fill(draft, recipe, recipeIndex)) {
+            return false;
+        }
         dirty = true;
         feedback = tr("scc_processing.gui.custom.unsaved");
+        return true;
     }
 
     /** Handles a dragged item/fluid from NEI at screen coordinates; true when it landed on a field. */
@@ -832,12 +843,12 @@ public final class CustomRecipeScreen extends SccContainerScreen<CustomRecipeMen
         if (stack.getItem() == null || stack.stackSize <= 0) {
             return;
         }
-        ItemKey key = ItemKey.of(stack);
-        if (key == null) {
-            return;
-        }
         if (field >= 120) {
             putFluidFromCarried(field - 120, stack);
+            return;
+        }
+        ItemKey key = ItemKey.of(stack);
+        if (key == null) {
             return;
         }
         if (field < 9) {

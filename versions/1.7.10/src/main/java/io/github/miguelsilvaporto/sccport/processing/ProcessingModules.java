@@ -145,6 +145,7 @@ public final class ProcessingModules {
         if (carried != null && carried.getItem() == wanted && carried.stackSize > 0) {
             carried.stackSize--;
             player.inventory.setItemStack(carried.stackSize <= 0 ? null : carried);
+            PlayerItems.changed(player);
             return true;
         }
         ItemStack[] main = player.inventory.mainInventory;
@@ -155,7 +156,7 @@ public final class ProcessingModules {
                 if (stack.stackSize <= 0) {
                     main[i] = null;
                 }
-                player.inventory.markDirty();
+                PlayerItems.changed(player);
                 return true;
             }
         }

@@ -66,6 +66,7 @@ public class InventoryMachineTarget implements MachineTarget {
     private ToolsCheck toolsCheck;
     protected final ForgeDirection fluidSide;
     private int fuelSlot = -1;
+    private boolean recognised = true;
     private ISidedInventory sidedInventory;
     private int[] inputFaces;
     private int[] outputFaces;
@@ -112,6 +113,17 @@ public class InventoryMachineTarget implements MachineTarget {
     public InventoryMachineTarget strictSlots(boolean value) {
         this.checkSlotValidity = value;
         return this;
+    }
+
+    /** Marks a chest or a machine this mod knows nothing about. */
+    public InventoryMachineTarget unrecognised() {
+        this.recognised = false;
+        return this;
+    }
+
+    @Override
+    public boolean recognised() {
+        return recognised;
     }
 
     public InventoryMachineTarget fuelSlot(int slot) {
@@ -237,6 +249,29 @@ public class InventoryMachineTarget implements MachineTarget {
     protected IInventory inventory() {
         return inventory;
     }
+
+    /** Whether something in one of the input slots is shown as content of the machine. */
+    protected boolean isContent(int slot, ItemStack stack) {
+        return true;
+    }
+
+    /** Whether the machine takes this item in this input slot; only that may be taken back out of it. */
+    protected boolean isInput(int slot, ItemStack stack) {
+        return true;
+    }
+
+    /** Whether what lies in one of the output slots may be taken as a result. */
+    protected boolean isOutput(int slot, ItemStack stack) {
+        return true;
+    }
+
+    /** Whether the machine takes these items in this input slot. */
+    protected boolean acceptsInput(int slot, ItemKey key, int count) {
+        return true;
+    }
+
+    /** Called after items were put into an input slot. */
+    protected void putIn(int slot, ItemKey key) {}
 
     @Override
     public String id() {
@@ -426,7 +461,7 @@ public class InventoryMachineTarget implements MachineTarget {
         int count = 0;
         for (int slot : inputSlots) {
             ItemStack stack = stack(slot);
-            if (valid(stack) && key.matches(stack)) {
+            if (valid(stack) && key.matches(stack) && isContent(slot, stack)) {
                 count += stack.stackSize;
             }
         }
@@ -469,12 +504,13 @@ public class InventoryMachineTarget implements MachineTarget {
                 offered = current.copy();
                 offered.stackSize = have + put;
             }
-            if (!canInsertOnFaces(slot, offered, inputFaces)) {
+            if (!canInsertOnFaces(slot, offered, inputFaces) || !acceptsInput(slot, key, put)) {
                 continue;
             }
             if (!set(slot, offered)) {
                 continue;
             }
+            putIn(slot, key);
             accepted += put;
             remaining -= put;
         }
@@ -490,7 +526,10 @@ public class InventoryMachineTarget implements MachineTarget {
     public Map<ItemKey, Integer> inputContents() {
         Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         for (int slot : inputSlots) {
-            addSlotContent(result, slot);
+            ItemStack stack = stack(slot);
+            if (valid(stack) && isContent(slot, stack)) {
+                addSlotContent(result, stack);
+            }
         }
         return result;
     }
@@ -500,23 +539,21 @@ public class InventoryMachineTarget implements MachineTarget {
         Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         Set<Integer> seen = new java.util.HashSet<Integer>();
         for (int slot : inputSlots) {
-            if (seen.add(Integer.valueOf(slot))) {
-                addSlotContent(result, slot);
+            ItemStack stack = stack(slot);
+            if (seen.add(Integer.valueOf(slot)) && valid(stack) && isInput(slot, stack)) {
+                addSlotContent(result, stack);
             }
         }
         for (int slot : toolSlots) {
-            if (seen.add(Integer.valueOf(slot))) {
-                addSlotContent(result, slot);
+            ItemStack stack = stack(slot);
+            if (seen.add(Integer.valueOf(slot)) && valid(stack) && isInput(slot, stack)) {
+                addSlotContent(result, stack);
             }
         }
         return result;
     }
 
-    private void addSlotContent(Map<ItemKey, Integer> result, int slot) {
-        ItemStack stack = stack(slot);
-        if (!valid(stack)) {
-            return;
-        }
+    private static void addSlotContent(Map<ItemKey, Integer> result, ItemStack stack) {
         ItemKey key = ItemKey.of(stack);
         if (key == null) {
             return;
@@ -560,7 +597,9 @@ public class InventoryMachineTarget implements MachineTarget {
         Map<ItemKey, Integer> result = new LinkedHashMap<ItemKey, Integer>();
         for (int slot : outputSlots) {
             ItemStack stack = stack(slot);
-            if (!valid(stack) || !accessibleFrom(slot, outputFaces) || !canExtractOnFaces(slot, stack)) {
+            if (!valid(stack) || !accessibleFrom(slot, outputFaces)
+                || !canExtractOnFaces(slot, stack)
+                || !isOutput(slot, stack)) {
                 continue;
             }
             ItemKey key = ItemKey.of(stack);
@@ -587,7 +626,8 @@ public class InventoryMachineTarget implements MachineTarget {
             ItemStack current = stack(slot);
             if (!valid(current) || !key.matches(current)
                 || !accessibleFrom(slot, outputFaces)
-                || !canExtractOnFaces(slot, current)) {
+                || !canExtractOnFaces(slot, current)
+                || !isOutput(slot, current)) {
                 continue;
             }
             int take = Math.min(remaining, current.stackSize);
@@ -612,7 +652,7 @@ public class InventoryMachineTarget implements MachineTarget {
                 break;
             }
             ItemStack current = stack(slot);
-            if (!valid(current) || !key.matches(current)) {
+            if (!valid(current) || !key.matches(current) || !isInput(slot, current)) {
                 continue;
             }
             int take = Math.min(remaining, current.stackSize);
@@ -937,7 +977,10 @@ public class InventoryMachineTarget implements MachineTarget {
     }
 
     protected FluidStack fluidStack(FluidKey key, int amount) {
-        return key.toFluidStack(amount);
+        if (key == null || amount <= 0) {
+            return null;
+        }
+        return FluidStacks.create(key, amount);
     }
 
     private static boolean sameTag(FluidStack stack, FluidKey key) {
@@ -946,6 +989,11 @@ public class InventoryMachineTarget implements MachineTarget {
         }
         return key.getTag()
             .equals(stack.tag);
+    }
+
+    @Override
+    public Object machineObject() {
+        return host;
     }
 
     @Override

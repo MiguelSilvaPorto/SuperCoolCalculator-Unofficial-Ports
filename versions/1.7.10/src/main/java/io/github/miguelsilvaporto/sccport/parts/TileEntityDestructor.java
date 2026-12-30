@@ -8,6 +8,7 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -38,6 +39,8 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
     private long broken;
     private String status = "";
     private ItemStack tool;
+    private UUID owner;
+    private String ownerName = "";
     private transient long nextAttempt;
 
     public ItemFilter filter() {
@@ -91,6 +94,27 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
 
     public String status() {
         return status == null ? "" : status;
+    }
+
+    public UUID owner() {
+        return owner;
+    }
+
+    public String ownerName() {
+        return ownerName == null ? "" : ownerName;
+    }
+
+    /** Remembers who placed this machine so protection events act as the owner, not "[SCC]". */
+    public void setOwner(UUID owner, String ownerName) {
+        this.owner = owner;
+        this.ownerName = ownerName == null ? "" : ownerName;
+        markSync();
+    }
+
+    public void setOwner(EntityPlayer player) {
+        if (player != null) {
+            setOwner(player.getUniqueID(), player.getCommandSenderName());
+        }
     }
 
     public ItemStack tool() {
@@ -238,6 +262,10 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
             setStatus("offline");
             return false;
         }
+        view.keepFresh(this);
+        if (view.isDiscovering() && !view.readMissing()) {
+            return false;
+        }
         if (PartMachineLogic.holdsItems(targetTile)) {
             setStatus("inventory");
             return false;
@@ -247,7 +275,7 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
             setStatus("spent");
             return false;
         }
-        if (!PartProtection.canBreak(world, tx, ty, tz, block, metadata, null, toolCopy)) {
+        if (!PartProtection.canBreak(world, tx, ty, tz, block, metadata, null, toolCopy, owner, ownerName)) {
             setStatus("protected");
             return false;
         }
@@ -311,6 +339,10 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
         tag.setInteger("every", every);
         tag.setLong("broken", broken);
         tag.setString("state", status == null ? "" : status);
+        if (owner != null) {
+            tag.setString("owner", owner.toString());
+            tag.setString("ownerName", ownerName == null ? "" : ownerName);
+        }
         if (tool != null && tool.stackSize > 0 && tool.getItem() != null) {
             NBTTagCompound toolTag = new NBTTagCompound();
             tool.writeToNBT(toolTag);
@@ -326,6 +358,17 @@ public class TileEntityDestructor extends TileEntity implements IInventory, Sett
         every = tag.hasKey("every") ? Math.max(MIN_EVERY, Math.min(MAX_EVERY, tag.getInteger("every"))) : DEFAULT_EVERY;
         broken = Math.max(0L, tag.getLong("broken"));
         status = tag.getString("state");
+        owner = null;
+        ownerName = "";
+        if (tag.hasKey("owner")) {
+            try {
+                owner = UUID.fromString(tag.getString("owner"));
+                ownerName = tag.getString("ownerName");
+            } catch (Throwable ignored) {
+                owner = null;
+                ownerName = "";
+            }
+        }
         tool = null;
         if (tag.hasKey("tool", 10)) {
             try {

@@ -45,10 +45,15 @@ public class TileEntityCalculationCrafter extends TileEntity {
     protected final List<CrafterJob> jobs = new ArrayList<CrafterJob>();
     private long completed;
     private transient double pace;
+    /** Shortest time between two messages about the progress. */
+    static final int SYNC_TICKS = 10;
+
+    private transient long nextSync;
     private transient long horizonTick = -1L;
     private transient int horizonUsed;
     private transient boolean active;
     private transient long lastSignature = Long.MIN_VALUE;
+    private transient long syncedCompleted;
     private final List<CrafterJobView> clientViews = new ArrayList<CrafterJobView>();
     private final List<CrafterJobView> clientViewsView = Collections.unmodifiableList(clientViews);
 
@@ -357,6 +362,13 @@ public class TileEntityCalculationCrafter extends TileEntity {
             syncIfChanged();
             return false;
         }
+        if (items instanceof NetworkView) {
+            NetworkView network = (NetworkView) items;
+            network.keepFresh(this);
+            if (network.isDiscovering() && !network.readMissing()) {
+                return false;
+            }
+        }
         boolean changed = false;
 
         // Retry jobs that are waiting for storage room / missing ingredients.
@@ -493,10 +505,26 @@ public class TileEntityCalculationCrafter extends TileEntity {
 
     private void syncIfChanged() {
         long now = signature();
-        if (now != lastSignature) {
-            lastSignature = now;
-            sync();
+        if (now == lastSignature) {
+            return;
         }
+        // The progress of a fast crafter changes in every tick; the players see it twice a second.
+        // A job that finished must be shown at once, even while another job goes on.
+        long time = clock();
+        boolean finished = completed != syncedCompleted;
+        if (time >= 0L && !finished && !jobs.isEmpty() && time < nextSync && nextSync - time <= SYNC_TICKS) {
+            markDirty();
+            return;
+        }
+        nextSync = time + SYNC_TICKS;
+        lastSignature = now;
+        syncedCompleted = completed;
+        sync();
+    }
+
+    /** World time, or -1 without a world. */
+    long clock() {
+        return worldObj == null ? -1L : worldObj.getTotalWorldTime();
     }
 
     protected void sync() {

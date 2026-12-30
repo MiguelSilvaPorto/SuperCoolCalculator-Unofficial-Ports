@@ -6,7 +6,10 @@
  */
 package io.github.miguelsilvaporto.sccport.parts;
 
+import java.util.Collections;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
@@ -32,10 +35,15 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
     public static final long MAX_AMOUNT = RequesterRow.MAX_AMOUNT;
     public static final int MAX_ORDER = RequesterOrders.MAX_ORDER;
 
+    private static final long CHECK_BUDGET_NANOS = 1_000_000L;
+    private static final Map<NetworkView, Boolean> TERMINAL_CACHE = Collections
+        .synchronizedMap(new WeakHashMap<NetworkView, Boolean>());
+
     private final RequesterRow[] rows = new RequesterRow[ROWS];
     private UUID owner;
     private boolean quiet;
     private long nextCheck;
+    private transient int rowTurn;
 
     public TileEntityRequester() {
         for (int i = 0; i < ROWS; i++) {
@@ -266,6 +274,13 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
         if (view == null) {
             return false;
         }
+        synchronized (TERMINAL_CACHE) {
+            Boolean cached = TERMINAL_CACHE.get(view);
+            if (cached != null) {
+                return cached.booleanValue();
+            }
+        }
+        boolean found = false;
         for (NetworkView.Site site : view.sites()) {
             try {
                 if (!view.world()
@@ -276,13 +291,21 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                     .getTileEntity(site.x(), site.y(), site.z());
                 if (tile instanceof TileEntityStorageTerminal || tile instanceof TileEntityCraftingTerminal
                     || tile instanceof TileEntityTerminalPanel) {
-                    return true;
+                    found = true;
+                    break;
                 }
             } catch (Throwable ignored) {
                 // An unreadable site is not a terminal.
             }
         }
-        return false;
+        synchronized (TERMINAL_CACHE) {
+            Boolean cached = TERMINAL_CACHE.get(view);
+            if (cached != null) {
+                return cached.booleanValue();
+            }
+            TERMINAL_CACHE.put(view, Boolean.valueOf(found));
+        }
+        return found;
     }
 
     @Override
@@ -312,10 +335,29 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
         }
         NetworkView view = orderView();
         boolean terminal = view != null && hasTerminal(view);
+        Map<ItemKey, Long> stock = null;
+        if (view != null) {
+            view.keepFresh(this);
+            try {
+                stock = view.list();
+            } catch (Throwable ignored) {
+                stock = null;
+            }
+        }
+        long deadline = System.nanoTime() + CHECK_BUDGET_NANOS;
+        int start = Math.floorMod(rowTurn, ROWS);
+        int processed = 0;
+        boolean moreRows = false;
         boolean changed = false;
         try {
             for (int index = 0; index < ROWS; index++) {
-                RequesterRow row = rows[index];
+                if (processed > 0 && System.nanoTime() >= deadline) {
+                    moreRows = true;
+                    break;
+                }
+                int rowIndex = (start + index) % ROWS;
+                processed++;
+                RequesterRow row = rows[rowIndex];
                 if (row.item == null) {
                     if (row.have != 0L) {
                         row.have = 0L;
@@ -328,12 +370,9 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                     continue;
                 }
                 long have = 0L;
-                if (view != null) {
-                    try {
-                        have = view.count(row.item);
-                    } catch (Throwable ignored) {
-                        have = 0L;
-                    }
+                if (stock != null) {
+                    Long value = stock.get(row.item);
+                    have = value == null ? 0L : value.longValue();
                 }
                 if (have != row.have) {
                     row.have = have;
@@ -385,7 +424,7 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
                     continue;
                 }
                 String beforeState = row.state;
-                boolean submitted = RequesterOrders.request(this, index, row, missing, quiet);
+                boolean submitted = RequesterOrders.request(this, rowIndex, row, missing, quiet);
                 if (submitted) {
                     row.state = "order";
                     int ticks = Math.max(1, row.intervalSeconds()) * 20;
@@ -398,6 +437,10 @@ public class TileEntityRequester extends TileEntity implements SettingsCardHost 
             }
         } catch (Throwable ignored) {
             // A broken row or inventory never stops the server tick.
+        }
+        rowTurn = (start + processed) % ROWS;
+        if (moreRows) {
+            nextCheck = now + 1L;
         }
         if (changed) {
             markSync();

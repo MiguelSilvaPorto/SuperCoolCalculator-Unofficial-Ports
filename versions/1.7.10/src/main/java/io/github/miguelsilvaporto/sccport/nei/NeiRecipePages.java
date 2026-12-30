@@ -22,7 +22,12 @@ import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.facade.FacadeBlocks;
+import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
+import io.github.miguelsilvaporto.sccport.facade.FacadeRecipe;
 import io.github.miguelsilvaporto.sccport.forge.ForgeBlocks;
 import io.github.miguelsilvaporto.sccport.forge.ForgeCompatibility;
 import io.github.miguelsilvaporto.sccport.forge.ForgeMaterials;
@@ -56,6 +61,9 @@ public final class NeiRecipePages {
     public static final String HANDLER_STAR_FORGING = "scc_star_forging";
     public static final String HANDLER_STAR_ANVIL = "scc_star_anvil";
     public static final String HANDLER_HARVESTER = "scc_harvester";
+    public static final String HANDLER_FACADE = "scc_facade";
+
+    private static final String[] FACADE_SAMPLES = { "stone", "planks", "glass", "stonebrick" };
 
     /** Named items of SccTab that have no obtainable way in this port (see docs/research/nei-pages.md). */
     public static final Set<String> NO_WAY_EXCEPTIONS = Collections
@@ -73,28 +81,36 @@ public final class NeiRecipePages {
     private static final Item[] MODULE_FALLBACK = new Item[StellarModule.values().length];
     private static final Map<Block, Item> FALLBACK_BLOCKS = new IdentityHashMap<Block, Item>();
     private static Item pocketFallback;
+    private static Item facadeFallback;
     private static volatile NeiRecipePages shared;
 
     private final List<NeiPage> forging;
     private final List<NeiPage> anvil;
     private final List<NeiPage> harvester;
+    private final List<NeiPage> facade;
     private final List<NeiPage> all;
+    private final Item facadeItem;
     private final ItemStack catalystForge;
     private final ItemStack catalystAnvil;
     private final ItemStack catalystHarvester;
+    private final ItemStack catalystFacade;
 
     public NeiRecipePages() {
+        facadeItem = resolveFacadeItem();
         forging = Collections.unmodifiableList(buildForging());
         anvil = Collections.unmodifiableList(buildAnvil());
         harvester = Collections.unmodifiableList(buildHarvester());
-        List<NeiPage> pages = new ArrayList<NeiPage>(forging.size() + anvil.size() + harvester.size());
+        facade = Collections.unmodifiableList(buildFacade(facadeItem));
+        List<NeiPage> pages = new ArrayList<NeiPage>(forging.size() + anvil.size() + harvester.size() + facade.size());
         pages.addAll(forging);
         pages.addAll(anvil);
         pages.addAll(harvester);
+        pages.addAll(facade);
         all = Collections.unmodifiableList(pages);
         catalystForge = blockStack(ForgeBlocks.STAR_FORGE);
         catalystAnvil = blockStack(ForgeBlocks.STAR_ANVIL);
         catalystHarvester = skyBlockStack();
+        catalystFacade = facadeItem == null ? null : new ItemStack(facadeItem, 1, 0);
     }
 
     /** Shared index, built once after post-initialisation. */
@@ -128,6 +144,9 @@ public final class NeiRecipePages {
         if (kind == NeiPage.Kind.STAR_ANVIL) {
             return anvil;
         }
+        if (kind == NeiPage.Kind.FACADE) {
+            return facade;
+        }
         return harvester;
     }
 
@@ -143,6 +162,10 @@ public final class NeiRecipePages {
         return harvester;
     }
 
+    public List<NeiPage> facade() {
+        return facade;
+    }
+
     public String handlerId(NeiPage.Kind kind) {
         if (kind == NeiPage.Kind.STAR_FORGING) {
             return HANDLER_STAR_FORGING;
@@ -150,19 +173,24 @@ public final class NeiRecipePages {
         if (kind == NeiPage.Kind.STAR_ANVIL) {
             return HANDLER_STAR_ANVIL;
         }
+        if (kind == NeiPage.Kind.FACADE) {
+            return HANDLER_FACADE;
+        }
         return HANDLER_HARVESTER;
     }
 
     /** Copy of the machine item that opens every page of this kind, or null in headless tests. */
     public ItemStack catalyst(NeiPage.Kind kind) {
         ItemStack value = kind == NeiPage.Kind.STAR_FORGING ? catalystForge
-            : kind == NeiPage.Kind.STAR_ANVIL ? catalystAnvil : catalystHarvester;
+            : kind == NeiPage.Kind.STAR_ANVIL ? catalystAnvil
+                : kind == NeiPage.Kind.FACADE ? catalystFacade : catalystHarvester;
         return value == null ? null : value.copy();
     }
 
     public boolean isCatalyst(NeiPage.Kind kind, ItemStack target) {
         ItemStack value = kind == NeiPage.Kind.STAR_FORGING ? catalystForge
-            : kind == NeiPage.Kind.STAR_ANVIL ? catalystAnvil : catalystHarvester;
+            : kind == NeiPage.Kind.STAR_ANVIL ? catalystAnvil
+                : kind == NeiPage.Kind.FACADE ? catalystFacade : catalystHarvester;
         return value != null && target != null && value.getItem() != null && value.getItem() == target.getItem();
     }
 
@@ -409,6 +437,122 @@ public final class NeiRecipePages {
             }
         }
         return pages;
+    }
+
+    private static List<NeiPage> buildFacade(Item facade) {
+        List<NeiPage> pages = new ArrayList<NeiPage>();
+        if (facade == null) {
+            return pages;
+        }
+        ItemStack nugget = FacadeRecipe.nuggetDisplay();
+        NeiPage.Slot nuggetSlot = new NeiPage.Slot(
+            FacadeRecipe.NUGGET_ORE,
+            nugget == null ? null : nugget.getItem(),
+            null,
+            nugget == null ? Collections.<ItemStack>emptyList() : Collections.singletonList(nugget),
+            1);
+        ItemStack blank = new ItemStack(facade, 4, 0);
+        pages.add(
+            new NeiPage(
+                NeiPage.Kind.FACADE,
+                "facade:cross:blank",
+                "facade",
+                Arrays.asList(nuggetSlot, nuggetSlot, nuggetSlot, nuggetSlot),
+                blank,
+                0L,
+                TIERS[0],
+                ForgeRecipe.Event.NORMAL,
+                null,
+                null,
+                null,
+                null));
+        for (String id : FACADE_SAMPLES) {
+            Block block = Block.getBlockFromName("minecraft:" + id);
+            if (block == null) {
+                block = Block.getBlockFromName(id);
+            }
+            if (block != null && !FacadeBlocks.canCover(block, 0)) {
+                continue;
+            }
+            String label = block == null ? "minecraft:" + id : FacadeBlocks.nameOf(block);
+            if (label == null) {
+                label = "minecraft:" + id;
+            }
+            NeiPage.Slot center = facadeBlockSlot(label, block);
+            ItemStack crossResult = stampedFacade(facade, block, label, 4);
+            ItemStack stampResult = stampedFacade(facade, block, label, 1);
+            NeiPage.Slot blankSlot = new NeiPage.Slot(
+                "scc:facade",
+                facade,
+                null,
+                Collections.singletonList(new ItemStack(facade, 1, 0)),
+                1);
+            pages.add(
+                new NeiPage(
+                    NeiPage.Kind.FACADE,
+                    "facade:cross:" + id,
+                    "facade",
+                    Arrays.asList(nuggetSlot, nuggetSlot, nuggetSlot, nuggetSlot, center),
+                    crossResult,
+                    0L,
+                    TIERS[0],
+                    ForgeRecipe.Event.NORMAL,
+                    null,
+                    null,
+                    null,
+                    null));
+            pages.add(
+                new NeiPage(
+                    NeiPage.Kind.FACADE,
+                    "facade:stamp:" + id,
+                    "facade",
+                    Arrays.asList(blankSlot, center),
+                    stampResult,
+                    0L,
+                    TIERS[0],
+                    ForgeRecipe.Event.NORMAL,
+                    null,
+                    null,
+                    null,
+                    null));
+        }
+        return pages;
+    }
+
+    private static NeiPage.Slot facadeBlockSlot(String label, Block block) {
+        if (block == null) {
+            return new NeiPage.Slot(label, null, null, Collections.<ItemStack>emptyList(), 1);
+        }
+        Item item = Item.getItemFromBlock(block);
+        if (item == null) {
+            item = new ItemBlock(block);
+        }
+        return new NeiPage.Slot(label, item, null, Collections.singletonList(new ItemStack(item, 1, 0)), 1);
+    }
+
+    private static ItemStack stampedFacade(Item facade, Block block, String label, int count) {
+        ItemStack stack = new ItemStack(facade, count, 0);
+        if (block != null) {
+            FacadeItem.stamp(stack, block, 0);
+        } else {
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setString(FacadeItem.TAG_BLOCK, label);
+            tag.setInteger(FacadeItem.TAG_META, 0);
+            stack.setTagCompound(tag);
+        }
+        return stack;
+    }
+
+    private static Item resolveFacadeItem() {
+        if (SccPort.facade != null) {
+            return SccPort.facade;
+        }
+        synchronized (NeiRecipePages.class) {
+            if (facadeFallback == null) {
+                facadeFallback = new FacadeItem();
+            }
+            return facadeFallback;
+        }
     }
 
     private static List<NeiPage> buildHarvester() {

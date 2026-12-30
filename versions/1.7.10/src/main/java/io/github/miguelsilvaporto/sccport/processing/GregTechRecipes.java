@@ -16,6 +16,9 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
@@ -205,10 +208,275 @@ public final class GregTechRecipes {
             || lower.contains("cast"));
     }
 
-    /** All item-output recipes of one map that the port can plan and run. */
+    /** True for the visual recipe map used by both assembly line machines. */
+    public static boolean isAssemblyLineMap(Object map) {
+        if (map == null) {
+            return false;
+        }
+        Object name = field(map, "unlocalizedName");
+        return isAssemblyLineType(name == null ? null : String.valueOf(name));
+    }
+
+    /**
+     * True for the map of the two machines that read {@code RecipeAssemblyLine}. The component and
+     * circuit assembly lines have names alike, but ordinary recipe maps of their own.
+     */
+    public static boolean isAssemblyLineType(String machineType) {
+        String suffix = "gt.recipe.fakeassemblylineprocess";
+        if (machineType == null) {
+            return false;
+        }
+        int offset = machineType.length() - suffix.length();
+        return offset >= 0 && machineType.regionMatches(true, offset, suffix, 0, suffix.length());
+    }
+
+    /** All real assembly line recipes from GT's static list, with order and alternatives. */
+    public static List<TaughtRecipe> assemblyLineRecipes(String machineType) {
+        List<TaughtRecipe> result = new ArrayList<TaughtRecipe>();
+        try {
+            Class<?> type = Class.forName("gregtech.api.util.GTRecipe$RecipeAssemblyLine");
+            Field listField = type.getField("sAssemblylineRecipes");
+            Object value = listField.get(null);
+            if (!(value instanceof Collection)) {
+                return result;
+            }
+            String typeKey = machineType == null || machineType.isEmpty() ? "gregtech:gt.recipe.fakeAssemblylineProcess"
+                : machineType;
+            for (Object recipe : (Collection<?>) value) {
+                TaughtRecipe taught = convertAssemblyLine(recipe, typeKey, "assemblyline");
+                if (taught != null) {
+                    result.add(taught);
+                }
+            }
+        } catch (Throwable ignored) {
+            // GregTech is optional
+        }
+        return result;
+    }
+
+    /**
+     * Converts a {@code GTRecipe.RecipeAssemblyLine}. Input order is the input bus order and is
+     * never sorted or merged: slot i goes to input bus i. Alternatives come from {@code mOreDictAlt}.
+     */
+    public static TaughtRecipe convertAssemblyLine(Object recipe, String machineType, String mapName) {
+        if (recipe == null) {
+            return null;
+        }
+        try {
+            Object outputValue = field(recipe, "mOutput");
+            if (!(outputValue instanceof ItemStack)) {
+                return null;
+            }
+            ItemStack output = (ItemStack) outputValue;
+            if (output.getItem() == null || output.stackSize <= 0) {
+                return null;
+            }
+            ItemKey outputKey = ItemKey.of(output);
+            if (outputKey == null) {
+                return null;
+            }
+            Object inputsValue = field(recipe, "mInputs");
+            if (inputsValue == null || !inputsValue.getClass()
+                .isArray()) {
+                return null;
+            }
+            int inputCount = Array.getLength(inputsValue);
+            Object altValue = field(recipe, "mOreDictAlt");
+            List<RecipeIngredient> ingredients = new ArrayList<RecipeIngredient>(inputCount);
+            for (int i = 0; i < inputCount; i++) {
+                Object inputValue = Array.get(inputsValue, i);
+                List<ItemStack> choices = new ArrayList<ItemStack>();
+                if (inputValue instanceof ItemStack) {
+                    ItemStack stack = (ItemStack) inputValue;
+                    if (stack.getItem() != null && stack.stackSize > 0) {
+                        choices.add(stack);
+                    }
+                }
+                if (altValue != null && altValue.getClass()
+                    .isArray() && i < Array.getLength(altValue)) {
+                    Object row = Array.get(altValue, i);
+                    if (row != null && row.getClass()
+                        .isArray()) {
+                        for (int a = 0; a < Array.getLength(row); a++) {
+                            Object alt = Array.get(row, a);
+                            if (alt instanceof ItemStack) {
+                                ItemStack stack = (ItemStack) alt;
+                                if (stack.getItem() != null && stack.stackSize > 0) {
+                                    ItemKey altKey = ItemKey.of(stack);
+                                    boolean duplicate = false;
+                                    for (ItemStack existing : choices) {
+                                        if (altKey != null && altKey.equals(ItemKey.of(existing))) {
+                                            duplicate = true;
+                                            break;
+                                        }
+                                    }
+                                    if (!duplicate) {
+                                        choices.add(stack);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (choices.isEmpty()) {
+                    return null;
+                }
+                ItemStack primary = choices.get(0);
+                ItemKey primaryKey = ItemKey.of(primary);
+                if (primaryKey == null) {
+                    return null;
+                }
+                List<RecipeIngredient> alternatives = new ArrayList<RecipeIngredient>();
+                for (int a = 1; a < choices.size(); a++) {
+                    ItemStack alt = choices.get(a);
+                    ItemKey altKey = ItemKey.of(alt);
+                    if (altKey != null && alt.stackSize > 0) {
+                        alternatives.add(new RecipeIngredient(altKey, alt.stackSize, false));
+                    }
+                }
+                ingredients.add(new RecipeIngredient(primaryKey, primary.stackSize, false, alternatives));
+            }
+            List<RecipeFluid> fluidInputs = readFluidInputs(recipe);
+            if (fluidInputs == null) {
+                return null;
+            }
+            if (ingredients.isEmpty() && fluidInputs.isEmpty()) {
+                return null;
+            }
+            String typeKey = machineType == null || machineType.trim()
+                .isEmpty() ? "gregtech:gt.recipe.fakeAssemblylineProcess" : machineType.trim();
+            String map = mapName == null || mapName.trim()
+                .isEmpty() ? "assemblyline" : mapName;
+            String id = "gtal:" + map + ":" + Integer.toHexString(System.identityHashCode(recipe)) + ":" + outputKey;
+            return new TaughtRecipe(
+                id,
+                typeKey,
+                outputKey,
+                output.stackSize,
+                ingredients,
+                fluidInputs,
+                null,
+                null,
+                false,
+                null,
+                null,
+                intField(recipe, "mEUt", -1),
+                intField(recipe, "mDuration", -1),
+                intField(recipe, "mSpecialValue", 0));
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** Structural equality for assembly line recipes: ordered slots and alternatives matter. */
+    public static boolean sameAssemblyLineRecipe(TaughtRecipe first, TaughtRecipe second) {
+        if (first == null || second == null) {
+            return false;
+        }
+        if (!Objects.equals(first.output(), second.output()) || first.outputCount() != second.outputCount()) {
+            return false;
+        }
+        List<RecipeIngredient> firstInputs = first.consumedIngredients();
+        List<RecipeIngredient> secondInputs = second.consumedIngredients();
+        if (firstInputs.size() != secondInputs.size()) {
+            return false;
+        }
+        for (int i = 0; i < firstInputs.size(); i++) {
+            if (!sameIngredient(firstInputs.get(i), secondInputs.get(i))) {
+                return false;
+            }
+        }
+        List<RecipeFluid> firstFluids = first.fluidIngredients();
+        List<RecipeFluid> secondFluids = second.fluidIngredients();
+        if (firstFluids.size() != secondFluids.size()) {
+            return false;
+        }
+        for (int i = 0; i < firstFluids.size(); i++) {
+            RecipeFluid a = firstFluids.get(i);
+            RecipeFluid b = secondFluids.get(i);
+            if (a.amount() != b.amount() || !a.fluid()
+                .equals(b.fluid())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean sameIngredient(RecipeIngredient first, RecipeIngredient second) {
+        if (first == null || second == null) {
+            return first == second;
+        }
+        if (!first.item()
+            .equals(second.item()) || first.count() != second.count() || first.isTool() != second.isTool()) {
+            return false;
+        }
+        List<RecipeIngredient> firstAlts = first.alternatives();
+        List<RecipeIngredient> secondAlts = second.alternatives();
+        if (firstAlts.size() != secondAlts.size()) {
+            return false;
+        }
+        for (int i = 0; i < firstAlts.size(); i++) {
+            if (!firstAlts.get(i)
+                .item()
+                .equals(
+                    secondAlts.get(i)
+                        .item())
+                || firstAlts.get(i)
+                    .count()
+                    != secondAlts.get(i)
+                        .count()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean isDataStick(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return false;
+        }
+        try {
+            Class<?> utils = Class.forName("gregtech.api.util.AssemblyLineUtils");
+            Method method = utils.getMethod("isItemDataStick", ItemStack.class);
+            Object result = method.invoke(null, stack);
+            if (result instanceof Boolean) {
+                return ((Boolean) result).booleanValue();
+            }
+        } catch (Throwable ignored) {
+            // fall through to the name check for fakes and unpaged test setups
+        }
+        String name = stack.getItem()
+            .getUnlocalizedName();
+        if (name == null) {
+            return false;
+        }
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.contains("data_stick") || lower.contains("datastick");
+    }
+
+    public static List<Object> dataStickRecipes(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return Collections.emptyList();
+        }
+        try {
+            Class<?> utils = Class.forName("gregtech.api.util.AssemblyLineUtils");
+            Method method = utils.getMethod("findALRecipeFromDataStick", ItemStack.class);
+            Object result = method.invoke(null, stack);
+            if (result instanceof Collection) {
+                return new ArrayList<Object>((Collection<?>) result);
+            }
+        } catch (Throwable ignored) {
+            // fall through for fakes
+        }
+        return Collections.emptyList();
+    }
+
     public static List<TaughtRecipe> recipes(Object map) {
         if (map == null) {
             return Collections.emptyList();
+        }
+        if (isAssemblyLineMap(map)) {
+            return assemblyLineRecipes(machineType(map));
         }
         Collection<?> all;
         try {
@@ -243,7 +511,9 @@ public final class GregTechRecipes {
                 return null;
             }
             int special = intField(recipe, "mSpecialValue", 0);
-            if (special == -100 || special == -200 || special == -300) {
+            // Low gravity (-100) and low gravity + cleanroom (-300) need a machine this port
+            // cannot check. Cleanroom alone (-200) is kept and checked before an order starts.
+            if (special == -100 || special == -300) {
                 return null;
             }
             if (hasAlternativeFluidInputs(recipe)) {
@@ -369,7 +639,8 @@ public final class GregTechRecipes {
                 circuit,
                 specialItem,
                 intField(recipe, "mEUt", -1),
-                intField(recipe, "mDuration", -1));
+                intField(recipe, "mDuration", -1),
+                special);
         } catch (Throwable ignored) {
             return null;
         }
@@ -505,23 +776,90 @@ public final class GregTechRecipes {
         return false;
     }
 
-    static Object field(Object target, String name) {
-        if (target == null) {
+    /**
+     * Fields and methods found by name, also those that do not exist: a failed lookup throws an
+     * exception for each class of the hierarchy, and the machines are asked many times per tick.
+     */
+    private static final ClassValue<ConcurrentHashMap<String, Optional<Field>>> FIELDS = new ClassValue<ConcurrentHashMap<String, Optional<Field>>>() {
+
+        @Override
+        protected ConcurrentHashMap<String, Optional<Field>> computeValue(Class<?> type) {
+            return new ConcurrentHashMap<String, Optional<Field>>();
+        }
+    };
+    private static final ClassValue<ConcurrentHashMap<String, Optional<Method>>> METHODS = new ClassValue<ConcurrentHashMap<String, Optional<Method>>>() {
+
+        @Override
+        protected ConcurrentHashMap<String, Optional<Method>> computeValue(Class<?> type) {
+            return new ConcurrentHashMap<String, Optional<Method>>();
+        }
+    };
+
+    static Field findField(Object target, String name) {
+        return target == null ? null : findField(target.getClass(), name);
+    }
+
+    static Field findField(Class<?> type, String name) {
+        if (type == null) {
             return null;
         }
-        Class<?> type = target.getClass();
-        while (type != null && type != Object.class) {
+        ConcurrentHashMap<String, Optional<Field>> map = FIELDS.get(type);
+        Optional<Field> optional = map.get(name);
+        if (optional == null) {
+            optional = Optional.ofNullable(searchField(type, name));
+            Optional<Field> raced = map.putIfAbsent(name, optional);
+            if (raced != null) {
+                optional = raced;
+            }
+        }
+        return optional.orElse(null);
+    }
+
+    private static Field searchField(Class<?> start, String name) {
+        for (Class<?> type = start; type != null && type != Object.class; type = type.getSuperclass()) {
             try {
                 Field field = type.getDeclaredField(name);
                 field.setAccessible(true);
-                return field.get(target);
+                return field;
             } catch (NoSuchFieldException ignored) {
-                type = type.getSuperclass();
+                // look in the class above
             } catch (Throwable ignored) {
                 return null;
             }
         }
         return null;
+    }
+
+    private static Method searchMethod(Class<?> type, String name) {
+        try {
+            Method method = type.getMethod(name);
+            method.setAccessible(true);
+            return method;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    static Object field(Object target, String name) {
+        Field field = findField(target, name);
+        try {
+            return field == null ? null : field.get(target);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    static boolean setField(Object target, String name, Object value) {
+        Field field = findField(target, name);
+        try {
+            if (field != null) {
+                field.set(target, value);
+                return true;
+            }
+        } catch (Throwable ignored) {
+            // final or of another type
+        }
+        return false;
     }
 
     static boolean boolField(Object target, String name) {
@@ -543,14 +881,19 @@ public final class GregTechRecipes {
         if (target == null) {
             return null;
         }
-        try {
-            Method method = target.getClass()
-                .getMethod(name);
-            if (method.getParameterTypes().length != 0) {
-                return null;
+        Class<?> type = target.getClass();
+        ConcurrentHashMap<String, Optional<Method>> map = METHODS.get(type);
+        Optional<Method> optional = map.get(name);
+        if (optional == null) {
+            optional = Optional.ofNullable(searchMethod(type, name));
+            Optional<Method> raced = map.putIfAbsent(name, optional);
+            if (raced != null) {
+                optional = raced;
             }
-            method.setAccessible(true);
-            return method.invoke(target);
+        }
+        Method method = optional.orElse(null);
+        try {
+            return method == null ? null : method.invoke(target);
         } catch (Throwable ignored) {
             return null;
         }

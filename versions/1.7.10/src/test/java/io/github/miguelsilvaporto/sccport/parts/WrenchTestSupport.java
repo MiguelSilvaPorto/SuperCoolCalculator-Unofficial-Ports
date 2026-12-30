@@ -62,6 +62,7 @@ import com.mojang.authlib.GameProfile;
 import cpw.mods.fml.common.registry.RegistryDelegate;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.BlockCable;
+import io.github.miguelsilvaporto.sccport.block.BlockCableCovered;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageConnector;
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
@@ -82,6 +83,7 @@ import io.github.miguelsilvaporto.sccport.crafter.TileEntityGreatCrafter;
 import io.github.miguelsilvaporto.sccport.deco.DecoBlocks;
 import io.github.miguelsilvaporto.sccport.deco.Starlight;
 import io.github.miguelsilvaporto.sccport.distributor.DistributorBlocks;
+import io.github.miguelsilvaporto.sccport.facade.FacadeItem;
 import io.github.miguelsilvaporto.sccport.fluid.FluidKey;
 import io.github.miguelsilvaporto.sccport.fluid.FluidStackFactory;
 import io.github.miguelsilvaporto.sccport.forge.BlockFocusPylon;
@@ -91,9 +93,14 @@ import io.github.miguelsilvaporto.sccport.forge.BlockStarForgeFrame;
 import io.github.miguelsilvaporto.sccport.forge.ForgeBlocks;
 import io.github.miguelsilvaporto.sccport.gear.BlockStarlight;
 import io.github.miguelsilvaporto.sccport.gear.Gear;
+import io.github.miguelsilvaporto.sccport.gravity.BlockGravityLift;
+import io.github.miguelsilvaporto.sccport.gravity.TileEntityGravityLift;
+import io.github.miguelsilvaporto.sccport.logic.BlockLogicCalculator;
+import io.github.miguelsilvaporto.sccport.logic.TileEntityLogicCalculator;
 import io.github.miguelsilvaporto.sccport.processing.BlockProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.BlockWallProcessingCalculator;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.security.BlockSecurityTerminal;
 import io.github.miguelsilvaporto.sccport.sky.BlockStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
 import io.github.miguelsilvaporto.sccport.sky.TileEntitySkyHarvester;
@@ -166,6 +173,8 @@ final class WrenchTestSupport {
     private static Object[] savedItemRegistry;
     static Item SAMPLE;
     static Fluid FLUID;
+    static Block FACADE_BLOCK;
+    static final int FACADE_META = 3;
     private static int nextId = 1500;
 
     private WrenchTestSupport() {}
@@ -190,18 +199,30 @@ final class WrenchTestSupport {
         saveStatics();
 
         BlockCable cable = new BlockCable();
+        BlockCableCovered cableCovered = new BlockCableCovered();
+        BlockSecurityTerminal securityTerminal = new BlockSecurityTerminal();
         BlockStorageConnector connector = new BlockStorageConnector();
         BlockStorageTerminal storageTerminal = new BlockStorageTerminal();
         BlockCalculatorController controller = new BlockCalculatorController();
         add(cable);
+        add(cableCovered);
+        add(securityTerminal);
         add(connector);
         add(storageTerminal);
         add(controller);
 
         SccPort.cable = cable;
+        SccPort.cableCovered = cableCovered;
+        SccPort.securityTerminal = securityTerminal;
         SccPort.storageConnector = connector;
         SccPort.storageTerminal = storageTerminal;
         SccPort.calculatorController = controller;
+
+        SccPort.facade = new FacadeItem();
+        registerItem(SccPort.facade, "scc_wrench_test:facade", nextFreeId());
+        FACADE_BLOCK = new Block(Material.rock) {};
+        FACADE_BLOCK.setBlockName("wrench_test_facade");
+        registerBlock(FACADE_BLOCK, "scc_wrench_test:facade_block", nextFreeId());
 
         for (SccTier tier : SccTier.values()) {
             BlockTransferCalculator fullTransfer = new BlockTransferCalculator(tier);
@@ -252,6 +273,7 @@ final class WrenchTestSupport {
         BlockStarlight starlight = new BlockStarlight();
         add(starlight);
         Gear.STARLIGHT = starlight;
+        add(new BlockGravityLift());
 
         BlockInterface iface = new BlockInterface();
         BlockRequester requester = new BlockRequester();
@@ -310,6 +332,8 @@ final class WrenchTestSupport {
         add(socket);
         ToolsItems.ENERGIZING_SOCKET = socket;
 
+        add(new BlockLogicCalculator());
+
         for (BlockVaultStorage vault : VaultStorage.blocks()) {
             add(vault);
         }
@@ -346,6 +370,18 @@ final class WrenchTestSupport {
         // Restore after the single class that uses this fixture has finished.
         saveStatic("SccPort.cable", () -> SccPort.cable, v -> SccPort.cable = (BlockCable) v);
         saveStatic(
+            "SccPort.cableCovered",
+            () -> SccPort.cableCovered,
+            v -> SccPort.cableCovered = (BlockCableCovered) v);
+        saveStatic(
+            "SccPort.cableCoveredClear",
+            () -> SccPort.cableCoveredClear,
+            v -> SccPort.cableCoveredClear = (BlockCableCovered) v);
+        saveStatic(
+            "SccPort.securityTerminal",
+            () -> SccPort.securityTerminal,
+            v -> SccPort.securityTerminal = (BlockSecurityTerminal) v);
+        saveStatic(
             "SccPort.storageConnector",
             () -> SccPort.storageConnector,
             v -> SccPort.storageConnector = (BlockStorageConnector) v);
@@ -357,6 +393,7 @@ final class WrenchTestSupport {
             "SccPort.calculatorController",
             () -> SccPort.calculatorController,
             v -> SccPort.calculatorController = (BlockCalculatorController) v);
+        saveStatic("SccPort.facade", () -> SccPort.facade, v -> SccPort.facade = (FacadeItem) v);
         saveStatic(
             "SccPort.transferCalculator",
             () -> SccPort.transferCalculator,
@@ -957,6 +994,16 @@ final class WrenchTestSupport {
             ((TileEntityCalculatorController) tile).receiveEnergy(4321, false);
             return;
         }
+        if (tile instanceof TileEntityGravityLift) {
+            ((TileEntityGravityLift) tile).receiveEnergy(ForgeDirection.UP, 1234, false);
+            return;
+        }
+        if (tile instanceof TileEntityLogicCalculator) {
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setString("plan", "SCCLOGIC1\nN 1 const 0 0 value=1\n");
+            tile.readFromNBT(tag);
+            return;
+        }
         if (tile instanceof TileEntityGreatCrafter) {
             return;
         }
@@ -1407,6 +1454,11 @@ final class WrenchTestSupport {
 
         @Override
         public void markBlockForUpdate(int x, int y, int z) {}
+
+        @Override
+        public boolean func_147451_t(int x, int y, int z) {
+            return false;
+        }
 
         @Override
         public void markBlockRangeForRenderUpdate(int x1, int y1, int z1, int x2, int y2, int z2) {}

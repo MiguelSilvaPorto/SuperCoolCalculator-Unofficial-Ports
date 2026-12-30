@@ -22,6 +22,7 @@ import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
 import io.github.miguelsilvaporto.sccport.container.SccContainer;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.load.WorkLoad;
 import io.github.miguelsilvaporto.sccport.order.OrderServer;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -34,6 +35,7 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalDeltaMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalLayoutSyncMessage;
 import io.github.miguelsilvaporto.sccport.terminal.network.TerminalListMessage;
+import io.github.miguelsilvaporto.sccport.terminal.network.TerminalReadingMessage;
 
 /** Container of the storage terminal; owns the server side list snapshot and polling. */
 public class ContainerTerminal extends SccContainer {
@@ -52,11 +54,17 @@ public class ContainerTerminal extends SccContainer {
     /** At most two network checks per second while the screen is open. */
     public static final long POLL_INTERVAL_TICKS = 10L;
 
+    private static final long LONGEST_POLL_TICKS = POLL_INTERVAL_TICKS * WorkLoad.MAX_FACTOR;
+
     /** Shortest time between two full lists a client asks for. */
     public static final long FULL_LIST_INTERVAL_TICKS = 20L;
 
     private long nextFullListTime;
     private boolean fullListWanted;
+    private boolean listCheckWanted = true;
+    /** This window's click changed the network and waits for its comparison even during a pause. */
+    private boolean clickTouched;
+    private final RequestLimit requests = new RequestLimit();
 
     protected final EntityPlayer player;
     private final World world;
@@ -65,8 +73,9 @@ public class ContainerTerminal extends SccContainer {
     private final int z;
     private final boolean serverSide;
     private final PlayerMainInventory playerMain;
-    private final TerminalDeltaTracker tracker = new TerminalDeltaTracker();
-    private final Set<ItemKey> unencodable = new HashSet<ItemKey>();
+    private final TerminalFeed feed = new TerminalFeed();
+    /** The network whose state the window shows. */
+    private NetworkView shown;
 
     private final TerminalFluidListTracker fluidTracker = new TerminalFluidListTracker();
     private final Set<TerminalFluidKey> unencodableFluids = new HashSet<TerminalFluidKey>();
@@ -75,8 +84,14 @@ public class ContainerTerminal extends SccContainer {
 
     private boolean lastHasNetwork;
     private boolean lastLimitReached;
-    private boolean initialized;
-    private long lastPollWorldTime;
+    private boolean wasDiscovering;
+    private int lastReadingPercent = -1;
+    private boolean lastReadingSent;
+    private long lastReadingSentAt = Long.MIN_VALUE;
+    private int readingTicks;
+    private boolean readingTimedOut;
+    private boolean headChanged = true;
+    private long nextPoll;
     private int columns = TerminalLayout.DEFAULT_COLUMNS;
     private int rows = TerminalLayout.DEFAULT_ROWS;
     private boolean layoutSent;
@@ -293,6 +308,19 @@ public class ContainerTerminal extends SccContainer {
     @Override
     public void onContainerClosed(EntityPlayer p) {
         super.onContainerClosed(p);
+        if (serverSide && world != null) {
+            endReading();
+            readingTicks = 0;
+            readingTimedOut = false;
+            wasDiscovering = false;
+            NetworkView view = NetworkCache.peek(world, x, y, z);
+            if (view == null) {
+                view = shown;
+            }
+            if (view != null) {
+                view.windowClosed(this);
+            }
+        }
         if (serverSide && p instanceof EntityPlayerMP && world != null) {
             OrderServer.playerClosedTerminal((EntityPlayerMP) p, world, x, y, z);
         }
@@ -308,44 +336,116 @@ public class ContainerTerminal extends SccContainer {
             sendLayoutSync();
         }
         long now = world.getTotalWorldTime();
-        if (!initialized) {
-            initialized = true;
-            lastPollWorldTime = now;
-            syncFrom(NetworkCache.view(world, x, y, z), true);
-        } else if (fullListWanted && now >= nextFullListTime) {
-            sendFullList();
-        } else if (now - lastPollWorldTime >= POLL_INTERVAL_TICKS) {
-            lastPollWorldTime = now;
-            syncFrom(NetworkCache.view(world, x, y, z), false);
+        if (fullListWanted && now >= nextFullListTime) {
+            fullListWanted = false;
+            nextFullListTime = now + FULL_LIST_INTERVAL_TICKS;
+            feed.restart();
+            listCheckWanted = true;
+        }
+        NetworkView active = NetworkCache.peek(world, x, y, z);
+        boolean due = listCheckWanted || now >= nextPoll || nextPoll > now + LONGEST_POLL_TICKS || fullListWanted;
+        if (active == null && due) {
+            active = NetworkCache.view(world, x, y, z);
+        }
+        if (active != null) {
+            active.focus(x, y, z);
+            active.windowOpened(this);
+            long start = System.nanoTime();
+            if (active.advanceRefresh(now)) {
+                WorkLoad.spent(
+                    WorkLoad.Kind.TERMINALS,
+                    active,
+                    world.provider == null ? 0 : world.provider.dimensionId,
+                    x,
+                    y,
+                    z,
+                    System.nanoTime() - start);
+            }
+            if (active.isDiscovering()) {
+                showReading(active, now);
+                return;
+            }
+            readingTicks = 0;
+            readingTimedOut = false;
+            if (wasDiscovering) {
+                endReading();
+                wasDiscovering = false;
+                feed.restart();
+                listCheckWanted = true;
+                nextPoll = now;
+            }
+            StockLog log = StockLog.of(active);
+            if (active.version() != log.version()) {
+                listCheckWanted = true;
+            }
+        }
+        if (listCheckWanted || now >= nextPoll || nextPoll > now + LONGEST_POLL_TICKS) {
+            checkNetwork();
+        }
+        if (headChanged || feed.hasOpen()) {
+            sendPart();
         }
     }
 
-    /** Called by the click handler after it already searched the network and applied a click. */
-    public void onNetworkChanged(NetworkView network) {
-        if (!serverSide || world == null) {
+    private void showReading(NetworkView network, long now) {
+        shown = network;
+        wasDiscovering = true;
+        readingTicks++;
+        if (!readingTimedOut && network.discoveryOverdue(readingTicks)) {
+            readingTimedOut = true;
+            endReading();
+        }
+        if (!readingTimedOut) {
+            sendReading(network, now);
+        }
+        listCheckWanted = true;
+    }
+
+    private void sendReading(NetworkView network, long now) {
+        if (!(player instanceof EntityPlayerMP)) {
             return;
         }
-        initialized = true;
-        lastPollWorldTime = world.getTotalWorldTime();
-        syncFrom(network, false);
+        int percent = network.discoveryPercent();
+        if (!lastReadingSent || percent != lastReadingPercent || now - lastReadingSentAt >= 10L) {
+            lastReadingSent = true;
+            lastReadingPercent = percent;
+            lastReadingSentAt = now;
+            SccPort.network.sendTo(new TerminalReadingMessage(x, y, z, true, percent), (EntityPlayerMP) player);
+        }
     }
 
-    /** Forces a compressed full list, e.g. because the client noticed a gap. */
+    /** Explicitly ends the client's reading line when a reading message was shown. */
+    private void endReading() {
+        if (player instanceof EntityPlayerMP && lastReadingSent) {
+            SccPort.network.sendTo(new TerminalReadingMessage(x, y, z, false, 0), (EntityPlayerMP) player);
+        }
+        lastReadingSent = false;
+        lastReadingPercent = -1;
+        lastReadingSentAt = Long.MIN_VALUE;
+    }
+
+    /** A click changed the network; the list goes out with the next tick, once for all clicks. */
+    public void networkTouched() {
+        listCheckWanted = true;
+        clickTouched = true;
+    }
+
+    /**
+     * Counts a request of this player's window. Beyond the limit the request is dropped: a held key,
+     * an automatic clicker or a changed client can neither fill the tick nor a queue.
+     */
+    public boolean allowRequest() {
+        return world != null && requests.allow(world.getTotalWorldTime());
+    }
+
+    /**
+     * The whole list again, because the client noticed a gap. A client may ask as often as it
+     * likes; the list starts again at most once a second.
+     */
     public void sendFullList() {
-        if (!serverSide || world == null || world.isRemote) {
-            return;
-        }
-        long now = world.getTotalWorldTime();
-        if (now < nextFullListTime) {
-            // A client may ask as often as it likes; the full list goes out at most once a second.
+        if (serverSide && world != null && !world.isRemote) {
             fullListWanted = true;
-            return;
         }
-        nextFullListTime = now + FULL_LIST_INTERVAL_TICKS;
-        fullListWanted = false;
-        initialized = true;
-        lastPollWorldTime = now;
-        syncFrom(NetworkCache.view(world, x, y, z), true);
     }
 
     /** Sends the fluid list only when the network's fluid snapshot changed. */
@@ -417,86 +517,123 @@ public class ContainerTerminal extends SccContainer {
         SccPort.LOG.warn("Could not read terminal fluids", error);
     }
 
-    private void syncFrom(NetworkView network, boolean forceFull) {
+    /** Looks for changes of the network, once for all windows that show it. */
+    private void checkNetwork() {
         if (!(player instanceof EntityPlayerMP)) {
             return;
         }
-        syncFluidList(new NetworkFluids(network));
-        Map<ItemKey, Long> current = network.list();
-        OrderServer.terminalPolled((EntityPlayerMP) player, world, x, y, z, network, current);
-        for (ItemKey key : unencodable) {
-            current.remove(key);
+        long start = System.nanoTime();
+        NetworkView network = NetworkCache.view(world, x, y, z);
+        if (network == null) {
+            endReading();
+            wasDiscovering = false;
+            readingTicks = 0;
+            readingTimedOut = false;
+            spent(start);
+            return;
         }
+        network.focus(x, y, z);
+        network.windowOpened(this);
+        long now = world.getTotalWorldTime();
+        if (network.isDiscovering()) {
+            showReading(network, now);
+            spent(start);
+            return;
+        }
+        readingTicks = 0;
+        readingTimedOut = false;
+        if (wasDiscovering) {
+            endReading();
+            wasDiscovering = false;
+            feed.restart();
+            listCheckWanted = true;
+            nextPoll = now;
+        }
+        StockLog log = StockLog.of(network);
+        boolean touched = clickTouched;
+        clickTouched = false;
+        boolean looked = log.look(network, now, touched);
+        listCheckWanted = false;
+        if (!looked) {
+            nextPoll = Math.min(log.resumeTick(), now + LONGEST_POLL_TICKS);
+            if (nextPoll <= now) {
+                nextPoll = now + 1L;
+            }
+            return;
+        }
+        nextPoll = now + WorkLoad.pause(network, POLL_INTERVAL_TICKS);
+        syncFluidList(new NetworkFluids(network));
+        OrderServer.terminalPolled((EntityPlayerMP) player, world, x, y, z, network, log.version(), log.stock());
+        feed.follow(log);
         boolean hasNetwork = !network.storages()
             .isEmpty();
         boolean limitReached = network.truncated();
-        boolean flagsChanged = hasNetwork != lastHasNetwork || limitReached != lastLimitReached;
-        if (tracker.isStarted() && !forceFull && !flagsChanged && tracker.matches(current)) {
-            return;
-        }
-        TerminalDeltaTracker.Update update = tracker.next(current, forceFull || flagsChanged);
-        if (update.getKind() == TerminalDeltaTracker.Kind.NONE) {
+        if (hasNetwork != lastHasNetwork || limitReached != lastLimitReached) {
             lastHasNetwork = hasNetwork;
             lastLimitReached = limitReached;
-            return;
+            headChanged = true;
         }
-        if (update.getKind() == TerminalDeltaTracker.Kind.FULL) {
-            Map<ItemKey, Long> full = update.getEntries();
-            sendFull(update.getVersion(), full, hasNetwork, limitReached);
-            return;
-        }
-        Map<ItemKey, Long> changes = update.getEntries();
-        if (changes.size() > Math.max(
-            64,
-            tracker.snapshot()
-                .size() / 2)) {
-            sendFull(update.getVersion(), tracker.snapshot(), hasNetwork, limitReached);
-            return;
-        }
-        TerminalItemCodec.EncodeResult encoded = TerminalItemCodec
-            .encodeResult(changes, TerminalItemCodec.REGISTRY, true, unencodable);
-        logEncodingFailures(encoded);
-        excludeFailed(encoded);
-        lastHasNetwork = hasNetwork;
-        lastLimitReached = limitReached;
-        if (encoded.getData().length > TerminalDeltaMessage.MAX_DATA_BYTES) {
-            sendFull(update.getVersion(), tracker.snapshot(), hasNetwork, limitReached);
-            return;
-        }
-        SccPort.network.sendTo(
-            new TerminalDeltaMessage(
-                x,
-                y,
-                z,
-                update.getBaseVersion(),
-                update.getVersion(),
-                hasNetwork,
-                limitReached,
-                encoded.getData()),
-            (EntityPlayerMP) player);
+        shown = network;
+        spent(start);
     }
 
-    private void sendFull(int version, Map<ItemKey, Long> items, boolean hasNetwork, boolean limitReached) {
-        TerminalItemCodec.EncodeResult encoded = TerminalItemCodec
-            .encodeResult(items, TerminalItemCodec.REGISTRY, false, unencodable);
-        logEncodingFailures(encoded);
-        excludeFailed(encoded);
-        lastHasNetwork = hasNetwork;
-        lastLimitReached = limitReached;
-        byte[] compressed;
-        try {
-            compressed = TerminalItemCodec.compress(encoded.getData());
-        } catch (RuntimeException e) {
-            SccPort.LOG.warn("Could not compress terminal item list", e);
+    private void spent(long start) {
+        WorkLoad.spent(
+            WorkLoad.Kind.TERMINALS,
+            shown,
+            world.provider == null ? 0 : world.provider.dimensionId,
+            x,
+            y,
+            z,
+            System.nanoTime() - start);
+    }
+
+    /** Sends one part of what this window does not know yet. */
+    private void sendPart() {
+        if (!(player instanceof EntityPlayerMP)) {
             return;
         }
-        List<byte[]> chunks = TerminalItemCodec.split(compressed, TerminalItemCodec.MAX_CHUNK_BYTES);
-        EntityPlayerMP playerMP = (EntityPlayerMP) player;
-        for (int i = 0; i < chunks.size(); i++) {
-            SccPort.network.sendTo(
-                new TerminalListMessage(x, y, z, version, i, chunks.size(), hasNetwork, limitReached, chunks.get(i)),
-                playerMP);
+        long start = System.nanoTime();
+        TerminalFeed.Part part = feed.next(start + WorkLoad.slice(WorkLoad.Kind.TERMINALS), headChanged);
+        headChanged = false;
+        if (part != null) {
+            logEncodingFailures(part.encoded());
+            byte[] data = TerminalItemCodec.pack(
+                part.encoded()
+                    .getData());
+            EntityPlayerMP playerMP = (EntityPlayerMP) player;
+            if (part.first()) {
+                List<byte[]> chunks = TerminalItemCodec.split(data, TerminalItemCodec.MAX_CHUNK_BYTES);
+                for (int i = 0; i < chunks.size(); i++) {
+                    SccPort.network.sendTo(
+                        new TerminalListMessage(
+                            x,
+                            y,
+                            z,
+                            part.version(),
+                            i,
+                            chunks.size(),
+                            lastHasNetwork,
+                            lastLimitReached,
+                            chunks.get(i)),
+                        playerMP);
+                }
+            } else {
+                SccPort.network.sendTo(
+                    new TerminalDeltaMessage(
+                        x,
+                        y,
+                        z,
+                        part.baseVersion(),
+                        part.version(),
+                        lastHasNetwork,
+                        lastLimitReached,
+                        part.loading(),
+                        data),
+                    playerMP);
+            }
         }
+        spent(start);
     }
 
     private void logEncodingFailures(TerminalItemCodec.EncodeResult encoded) {
@@ -511,18 +648,6 @@ public class ContainerTerminal extends SccContainer {
                 failure.getError()
                     .toString());
         }
-    }
-
-    private void excludeFailed(TerminalItemCodec.EncodeResult encoded) {
-        if (encoded.getFailures()
-            .isEmpty()) {
-            return;
-        }
-        Set<ItemKey> failed = new HashSet<ItemKey>();
-        for (TerminalItemCodec.FailedEntry failure : encoded.getFailures()) {
-            failed.add(failure.getKey());
-        }
-        tracker.exclude(failed);
     }
 
     public boolean isServerSide() {

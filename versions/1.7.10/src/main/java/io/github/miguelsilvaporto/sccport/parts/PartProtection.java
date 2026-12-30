@@ -33,6 +33,15 @@ public final class PartProtection {
 
     private PartProtection() {}
 
+    /** The placeholder profile used for protection events: the owner's when known. */
+    public static GameProfile profileFor(UUID owner, String ownerName) {
+        if (owner == null) {
+            return FAKE_PROFILE;
+        }
+        String name = ownerName == null ? "" : ownerName.trim();
+        return new GameProfile(owner, name.isEmpty() ? "[SCC]" : name);
+    }
+
     private static Unsafe unsafe() {
         try {
             java.lang.reflect.Field field = Unsafe.class.getDeclaredField("theUnsafe");
@@ -46,6 +55,12 @@ public final class PartProtection {
     /** True when no protection mod forbids breaking the block. */
     public static boolean canBreak(World world, int x, int y, int z, Block block, int metadata, EntityPlayer player,
         ItemStack tool) {
+        return canBreak(world, x, y, z, block, metadata, player, tool, null, null);
+    }
+
+    /** Same, acting as the machine owner when no real player is driving it. */
+    public static boolean canBreak(World world, int x, int y, int z, Block block, int metadata, EntityPlayer player,
+        ItemStack tool, UUID owner, String ownerName) {
         if (!(world instanceof WorldServer) || block == null) {
             return true;
         }
@@ -53,7 +68,7 @@ public final class PartProtection {
         EntityPlayer actor = player;
         try {
             if (actor == null) {
-                fake = FakePlayerFactory.get((WorldServer) world, FAKE_PROFILE);
+                fake = FakePlayerFactory.get((WorldServer) world, profileFor(owner, ownerName));
                 actor = fake;
             }
             // Only the stand-in gets the tool into its hand; a real player holds it and slot 0 is his own.
@@ -164,6 +179,12 @@ public final class PartProtection {
     /** True when no protection mod forbids placing a block at the position. */
     public static boolean canPlace(World world, int x, int y, int z, Block placedAgainst, EntityPlayer player,
         ItemStack itemInHand) {
+        return canPlace(world, x, y, z, placedAgainst, player, itemInHand, null, null);
+    }
+
+    /** Same, acting as the machine owner when no real player is placing it. */
+    public static boolean canPlace(World world, int x, int y, int z, Block placedAgainst, EntityPlayer player,
+        ItemStack itemInHand, UUID owner, String ownerName) {
         if (!(world instanceof WorldServer)) {
             return true;
         }
@@ -171,7 +192,7 @@ public final class PartProtection {
         EntityPlayer actor = player;
         try {
             if (actor == null) {
-                fake = FakePlayerFactory.get((WorldServer) world, FAKE_PROFILE);
+                fake = FakePlayerFactory.get((WorldServer) world, profileFor(owner, ownerName));
                 actor = fake;
             }
             if (itemInHand != null && fake != null) {

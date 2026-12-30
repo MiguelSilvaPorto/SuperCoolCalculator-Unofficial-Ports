@@ -9,6 +9,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 /**
  * Generic Star Forge material item with a fixed rarity and optional one-line tooltip.
@@ -49,7 +50,7 @@ public class ForgeItem extends Item {
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> tooltip, boolean advanced) {
         if (tooltipKey != null) {
-            tooltip.add(EnumChatFormatting.GRAY + ForgeText.tr(tooltipKey, tooltipKey));
+            TooltipLines.add(tooltip, EnumChatFormatting.GRAY + ForgeText.tr(tooltipKey, tooltipKey));
         }
     }
 }

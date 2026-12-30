@@ -366,6 +366,38 @@ class TransferEngineTest {
     }
 
     @Test
+    void nonExactFilterMatchesDamageOnlyForItemsWithSubtypes() {
+        Item variant = stackable();
+        variant.setHasSubtypes(true);
+        Item plain = stackable();
+        TransferSettings settings = new TransferSettings();
+        settings.setMode(TransferMode.EXPORT);
+        settings.exportList()
+            .setFilter(0, stack(variant, 1, 2));
+        TransferTestInventory container = new TransferTestInventory(6);
+        TransferTestInventory net = new TransferTestInventory(6);
+        net.put(0, stack(variant, 3, 1));
+        net.put(1, stack(variant, 4, 2));
+        net.put(2, stack(variant, 5, 3));
+        new TransferEngine(settings).work(network(net), container, 0, false);
+        assertStackEquals(stack(variant, 4, 2), container.snapshot()[0]);
+        assertStackEquals(stack(variant, 3, 1), net.snapshot()[0]);
+        assertStackEquals(stack(variant, 5, 3), net.snapshot()[2]);
+        assertEquals(4, items(container));
+
+        // Items without sub types keep the loose item match.
+        settings.exportList()
+            .clear();
+        settings.exportList()
+            .setFilter(0, stack(plain, 1, 2));
+        container = new TransferTestInventory(6);
+        net = new TransferTestInventory(6);
+        net.put(0, stack(plain, 7, 5));
+        new TransferEngine(settings).work(network(net), container, 0, false);
+        assertEquals(7, items(container));
+    }
+
+    @Test
     void exportDenyExactAndOreDictionaryRules() {
         Item a = stackable();
         Item b = stackable();
@@ -575,6 +607,53 @@ class TransferEngineTest {
         assertNull(sidedTarget.snapshot()[0]);
         assertNull(sidedTarget.snapshot()[1]);
         assertStackEquals(stack(item, 9), sidedTarget.snapshot()[2]);
+    }
+
+    @Test
+    void exportFallsBackToAnotherFaceOnlyWhenTheTouchedFaceNeverAcceptsTheItem() {
+        Item item = stackable();
+        TransferSettings settings = new TransferSettings();
+        settings.setMode(TransferMode.EXPORT);
+        settings.exportList()
+            .setFilter(0, stack(item, 1));
+        SidedTestInventory target = new SidedTestInventory(3);
+        target.setAccessible(0, 0, 1, 2);
+        target.blockInsert(0, 0);
+        target.blockInsert(0, 1);
+        target.blockInsert(0, 2);
+        target.blockInsert(1, 0);
+        target.blockInsert(1, 1);
+        TransferTestInventory source = new TransferTestInventory(3);
+        source.put(0, stack(item, 9));
+        assertEquals(9, TransferEngine.roomInContainer(target, 0, stack(item, 1), 9));
+
+        MoveResult moved = new TransferEngine(settings).work(network(source), target, 0, false);
+        assertEquals(9, moved.getMoved());
+        assertEquals(TransferStatus.WORKING, moved.getStatus());
+        assertNull(source.snapshot()[0]);
+        assertStackEquals(stack(item, 9), target.snapshot()[2]);
+
+        SidedTestInventory closed = new SidedTestInventory(2);
+        for (int side = 0; side < 6; side++) {
+            closed.setAccessible(side, 0, 1);
+            closed.blockInsert(side, 0);
+            closed.blockInsert(side, 1);
+        }
+        TransferTestInventory kept = new TransferTestInventory(2);
+        kept.put(0, stack(item, 5));
+        MoveResult refused = new TransferEngine(settings).work(network(kept), closed, 0, false);
+        assertEquals(0, refused.getMoved());
+        assertEquals(TransferStatus.TARGET_FULL, refused.getStatus());
+        assertEquals(5, items(kept));
+        assertEquals(0, items(closed));
+        assertEquals(0, TransferEngine.roomInContainer(closed, 0, stack(item, 1), 64));
+
+        // A touched side that accepts the item but is full does not silently use another face.
+        SidedTestInventory fullTouched = new SidedTestInventory(2);
+        fullTouched.setAccessible(0, 0);
+        fullTouched.put(0, stack(item, 64));
+        fullTouched.setAccessible(1, 1);
+        assertEquals(0, TransferEngine.roomInContainer(fullTouched, 0, stack(item, 1), 64));
     }
 
     @Test

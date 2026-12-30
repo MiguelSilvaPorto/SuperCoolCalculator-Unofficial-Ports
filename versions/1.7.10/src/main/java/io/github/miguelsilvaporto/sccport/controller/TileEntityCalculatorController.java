@@ -1,8 +1,10 @@
 package io.github.miguelsilvaporto.sccport.controller;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -10,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.item.EntityItem;
@@ -50,10 +53,21 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     public static final int BILL_EVERY = 20;
     public static final long RESULT_TICKS = 12000L;
 
+    private static final Map<NetworkView, List<TileEntityCalculatorController>> CONTROLLERS = Collections
+        .synchronizedMap(new WeakHashMap<NetworkView, List<TileEntityCalculatorController>>());
+    private static final Map<NetworkView, Map<Integer, CountHolder>> RECOUNTS = Collections
+        .synchronizedMap(new WeakHashMap<NetworkView, Map<Integer, CountHolder>>());
+    private static final Map<NetworkView, String> SURVEYS = Collections
+        .synchronizedMap(new WeakHashMap<NetworkView, String>());
+
     private final ControllerEnergy energy = new ControllerEnergy();
     private final RecipeRules recipeRules = new RecipeRules();
     private final StandingOrders standingOrders = new StandingOrders();
     private final Set<UUID> viewers = new LinkedHashSet<UUID>();
+    private UUID owner;
+    private String ownerName = "";
+    private final Map<UUID, Integer> rights = new LinkedHashMap<UUID, Integer>();
+    private final Map<UUID, String> names = new LinkedHashMap<UUID, String>();
     private ControllerSyncData.NetworkViewBase cachedNetworkBase;
     private long cachedNetworkBaseAt = Long.MIN_VALUE;
     private int compressMode;
@@ -263,6 +277,95 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
     }
 
     // ---------------------------------------------------------------------------------------
+    // Owner and rights (Security Terminal)
+    // ---------------------------------------------------------------------------------------
+
+    public UUID owner() {
+        return owner;
+    }
+
+    public String ownerName() {
+        return ownerName == null ? "" : ownerName;
+    }
+
+    public void setOwner(UUID id, String name) {
+        owner = id;
+        ownerName = name == null ? "" : name;
+        if (owner != null) {
+            rights.remove(owner);
+            names.remove(owner);
+        }
+        markDirty();
+    }
+
+    public int rightsOf(UUID playerId) {
+        if (playerId == null) {
+            return 0;
+        }
+        Integer bits = rights.get(playerId);
+        return bits == null ? 0 : bits.intValue() & io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.ALL;
+    }
+
+    /** No FTB Teams on 1.7.10/GTNH: effective rights are the player's own bits. */
+    public int effectiveRights(UUID playerId) {
+        return rightsOf(playerId);
+    }
+
+    public void trust(UUID playerId, String name, int bits) {
+        if (playerId == null || playerId.equals(owner)) {
+            return;
+        }
+        rights.put(playerId, Integer.valueOf(bits & io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.ALL));
+        names.put(playerId, name == null ? "" : name);
+        markDirty();
+        syncViewersNow();
+    }
+
+    public void untrust(UUID playerId) {
+        if (playerId == null || playerId.equals(owner)) {
+            return;
+        }
+        rights.remove(playerId);
+        names.remove(playerId);
+        markDirty();
+        syncViewersNow();
+    }
+
+    public boolean trusts(UUID playerId) {
+        return playerId != null && rights.containsKey(playerId);
+    }
+
+    public List<io.github.miguelsilvaporto.sccport.security.SccSecurity.Trusted> trusted() {
+        List<io.github.miguelsilvaporto.sccport.security.SccSecurity.Trusted> list = new ArrayList<io.github.miguelsilvaporto.sccport.security.SccSecurity.Trusted>(
+            rights.size());
+        for (Map.Entry<UUID, Integer> entry : rights.entrySet()) {
+            String name = names.get(entry.getKey());
+            list.add(
+                new io.github.miguelsilvaporto.sccport.security.SccSecurity.Trusted(
+                    entry.getKey(),
+                    name == null ? "" : name,
+                    entry.getValue()
+                        .intValue()));
+        }
+        return list;
+    }
+
+    public List<String> trustList() {
+        List<String> lines = new ArrayList<String>(rights.size());
+        for (Map.Entry<UUID, Integer> entry : rights.entrySet()) {
+            String name = names.get(entry.getKey());
+            lines.add(
+                (name == null || name.isEmpty() ? entry.getKey()
+                    .toString() : name)
+                    + ": "
+                    + io.github.miguelsilvaporto.sccport.security.SccSecurity.show(
+                        entry.getValue()
+                            .intValue()));
+        }
+        return lines;
+    }
+
+    // ---------------------------------------------------------------------------------------
     // Energy input, same shape as CoFH 1.7.10 IEnergyReceiver (1 RF = 1 FE)
     // ---------------------------------------------------------------------------------------
 
@@ -342,15 +445,11 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         List<ControllerRef> controllers = new ArrayList<ControllerRef>();
         Map<String, TileEntityCalculatorController> byLabel = new LinkedHashMap<String, TileEntityCalculatorController>();
         addController(controllers, byLabel, this);
-        for (NetworkView.Site site : view.sites()) {
-            TileEntity tile;
-            try {
-                tile = worldObj.getTileEntity(site.x(), site.y(), site.z());
-            } catch (Throwable ignored) {
-                tile = null;
-            }
-            if (tile instanceof TileEntityCalculatorController && tile != this) {
-                addController(controllers, byLabel, (TileEntityCalculatorController) tile);
+        List<TileEntityCalculatorController> otherControllers = controllersIn(view);
+        for (int i = 0; i < otherControllers.size(); i++) {
+            TileEntityCalculatorController other = otherControllers.get(i);
+            if (other != this) {
+                addController(controllers, byLabel, other);
             }
         }
         List<ControllerElection.Node> nodes = new ArrayList<ControllerElection.Node>(controllers.size());
@@ -371,11 +470,11 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         }
 
         // Costs, breakdown, groups and the survey of every tier.
-        CountHolder costs = recount(view, config);
+        CountHolder costs = recountCached(view, config);
         this.nodeCount = costs.nodes;
         this.breakdown = costs.breakdown;
         this.groupBreakdown = costs.groupBreakdown;
-        this.survey = buildSurvey(view, config);
+        this.survey = surveyCached(view, config);
 
         List<BatteryPool.Entry> entries = ControllerHooks.batteries(worldObj, view);
         long batteryStoredNow = 0L;
@@ -471,6 +570,9 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         this.transfer = energy.transfer();
         if (leader == this) {
             try {
+                if (compressMode > 0 || !standingOrders.isEmpty()) {
+                    view.keepFresh(this);
+                }
                 standingOrders.tick(worldObj, view, this, worldObj.getTotalWorldTime(), recipeRules);
                 RecipePreparer preparer = RecipePreparer.current();
                 if (compressMode > 0 && preparer != null && preparer.isReady()) {
@@ -536,6 +638,83 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
 
     public long fedLastSecond() {
         return fedReport;
+    }
+
+    private List<TileEntityCalculatorController> controllersIn(NetworkView view) {
+        synchronized (CONTROLLERS) {
+            List<TileEntityCalculatorController> cached = CONTROLLERS.get(view);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        List<TileEntityCalculatorController> found = new ArrayList<TileEntityCalculatorController>();
+        IdentityHashMap<TileEntityCalculatorController, Boolean> seen = new IdentityHashMap<TileEntityCalculatorController, Boolean>();
+        for (NetworkView.Site site : view.sites()) {
+            TileEntity tile;
+            try {
+                tile = worldObj.getTileEntity(site.x(), site.y(), site.z());
+            } catch (Throwable ignored) {
+                tile = null;
+            }
+            if (tile instanceof TileEntityCalculatorController
+                && seen.put((TileEntityCalculatorController) tile, Boolean.TRUE) == null) {
+                found.add((TileEntityCalculatorController) tile);
+            }
+        }
+        List<TileEntityCalculatorController> result = Collections.unmodifiableList(found);
+        synchronized (CONTROLLERS) {
+            List<TileEntityCalculatorController> existing = CONTROLLERS.get(view);
+            if (existing != null) {
+                return existing;
+            }
+            CONTROLLERS.put(view, result);
+        }
+        return result;
+    }
+
+    private CountHolder recountCached(NetworkView view, ControllerConfig config) {
+        Integer key = Integer.valueOf(config.powerFactor());
+        synchronized (RECOUNTS) {
+            Map<Integer, CountHolder> forView = RECOUNTS.get(view);
+            if (forView != null) {
+                CountHolder cached = forView.get(key);
+                if (cached != null) {
+                    return cached;
+                }
+            }
+        }
+        CountHolder computed = recount(view, config);
+        synchronized (RECOUNTS) {
+            Map<Integer, CountHolder> forView = RECOUNTS.get(view);
+            if (forView == null) {
+                forView = new LinkedHashMap<Integer, CountHolder>();
+                RECOUNTS.put(view, forView);
+            }
+            CountHolder existing = forView.get(key);
+            if (existing != null) {
+                return existing;
+            }
+            forView.put(key, computed);
+        }
+        return computed;
+    }
+
+    private String surveyCached(NetworkView view, ControllerConfig config) {
+        synchronized (SURVEYS) {
+            String cached = SURVEYS.get(view);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        String computed = buildSurvey(view, config);
+        synchronized (SURVEYS) {
+            String existing = SURVEYS.get(view);
+            if (existing != null) {
+                return existing;
+            }
+            SURVEYS.put(view, computed);
+        }
+        return computed;
     }
 
     private void addController(List<ControllerRef> refs, Map<String, TileEntityCalculatorController> byLabel,
@@ -731,6 +910,16 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
         if (view == null) {
             return false;
         }
+        if ("unwatch".equals(action)) {
+            viewers.remove(player.getUniqueID());
+            return true;
+        }
+        io.github.miguelsilvaporto.sccport.security.SccSecurity.Right required = action.startsWith("rule:")
+            ? io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.ORDER
+            : io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.BUILD;
+        if (!io.github.miguelsilvaporto.sccport.security.SccSecurity.check(player, view, required)) {
+            return false;
+        }
         ControllerConfig config = ControllerConfig.get();
         energy.applyConfig(config);
         if ("watch".equals(action)) {
@@ -912,6 +1101,11 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                 continue;
             }
             if (target instanceof EntityPlayerMP) {
+                if (!io.github.miguelsilvaporto.sccport.security.SccSecurity
+                    .may(target, view, io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.BUILD)) {
+                    iterator.remove();
+                    continue;
+                }
                 ControllerNetwork.sendSync((EntityPlayerMP) target, xCoord, yCoord, zCoord, data);
             }
         }
@@ -1294,6 +1488,28 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
             run.save(runTag, RegistryItemCodec.INSTANCE);
             tag.setTag("UpgradeRun", runTag);
         }
+        if (owner != null) {
+            tag.setString("owner", owner.toString());
+            tag.setString("ownerName", ownerName);
+        }
+        if (!rights.isEmpty()) {
+            net.minecraft.nbt.NBTTagList list = new net.minecraft.nbt.NBTTagList();
+            for (Map.Entry<UUID, Integer> entry : rights.entrySet()) {
+                NBTTagCompound entryTag = new NBTTagCompound();
+                entryTag.setString(
+                    "id",
+                    entry.getKey()
+                        .toString());
+                String name = names.get(entry.getKey());
+                entryTag.setString("name", name == null ? "" : name);
+                entryTag.setInteger(
+                    "bits",
+                    entry.getValue()
+                        .intValue());
+                list.appendTag(entryTag);
+            }
+            tag.setTag("trusted", list);
+        }
     }
 
     @Override
@@ -1319,6 +1535,39 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                 new ControllerDynamicStorage(this),
                 new ControllerCraftingAdapter(this),
                 ControllerHooks.stones());
+        }
+        owner = null;
+        ownerName = "";
+        if (tag.hasKey("owner")) {
+            try {
+                owner = UUID.fromString(tag.getString("owner"));
+            } catch (IllegalArgumentException ignored) {
+                owner = null;
+            }
+            ownerName = tag.getString("ownerName");
+        }
+        rights.clear();
+        names.clear();
+        net.minecraft.nbt.NBTTagList trusted = tag.getTagList("trusted", 10);
+        for (int i = 0; i < trusted.tagCount(); i++) {
+            NBTTagCompound entryTag = trusted.getCompoundTagAt(i);
+            if (!entryTag.hasKey("id")) {
+                continue;
+            }
+            try {
+                UUID id = UUID.fromString(entryTag.getString("id"));
+                if (owner != null && owner.equals(id)) {
+                    continue;
+                }
+                rights.put(
+                    id,
+                    Integer.valueOf(
+                        entryTag.getInteger("bits")
+                            & io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.ALL));
+                names.put(id, entryTag.getString("name"));
+            } catch (IllegalArgumentException ignored) {
+                // A broken entry must not keep the rest of the trusted list from loading.
+            }
         }
     }
 

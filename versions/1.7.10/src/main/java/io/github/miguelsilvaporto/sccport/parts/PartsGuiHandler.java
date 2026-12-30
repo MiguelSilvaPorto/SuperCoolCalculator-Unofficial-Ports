@@ -10,6 +10,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.network.IGuiHandler;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 
 public final class PartsGuiHandler implements IGuiHandler {
 
@@ -19,6 +20,9 @@ public final class PartsGuiHandler implements IGuiHandler {
             return null;
         }
         if (player instanceof EntityPlayerMP && player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > 64.0D) {
+            return null;
+        }
+        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
             return null;
         }
         if (id == PartsMod.GUI_INTERFACE) {

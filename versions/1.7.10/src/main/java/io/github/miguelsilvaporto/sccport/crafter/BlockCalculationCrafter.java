@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 import io.github.miguelsilvaporto.sccport.tier.Upgradable;
@@ -116,6 +117,9 @@ public class BlockCalculationCrafter extends SettingsBlockContainer implements U
             return false;
         }
         if (!world.isRemote) {
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return true;
+            }
             TileEntity tile = world.getTileEntity(x, y, z);
             if (tile instanceof TileEntityCalculationCrafter) {
                 announce(world, x, y, z, (TileEntityCalculationCrafter) tile, player);

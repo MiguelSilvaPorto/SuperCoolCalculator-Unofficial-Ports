@@ -68,12 +68,12 @@ public final class ControllerCommandLogic {
         }
     }
 
-    private static final String[] NAMES = { "power", "requireController", "controllerCapacity", "controllerTransfer",
-        "powerFactor", "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax", "overdriveRampSeconds",
-        "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4", "breakBlocksBasic",
-        "breakBlocksRedDwarf", "breakBlocksYellowStar", "breakBlocksBlueGiant", "breakBlocksNeutronStar",
-        "breakBlocksSingularity", "breakTicksBasic", "breakTicksRedDwarf", "breakTicksYellowStar",
-        "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity" };
+    private static final String[] NAMES = { "power", "requireController", "security", "controllerCapacity",
+        "controllerTransfer", "powerFactor", "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax",
+        "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
+        "breakBlocksBasic", "breakBlocksRedDwarf", "breakBlocksYellowStar", "breakBlocksBlueGiant",
+        "breakBlocksNeutronStar", "breakBlocksSingularity", "breakTicksBasic", "breakTicksRedDwarf",
+        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity" };
 
     private ControllerCommandLogic() {}
 
@@ -189,7 +189,9 @@ public final class ControllerCommandLogic {
     }
 
     private static boolean isBool(String name) {
-        return "power".equals(name) || "requireController".equals(name) || "overdrive".equals(name);
+        return "power".equals(name) || "requireController".equals(name)
+            || "security".equals(name)
+            || "overdrive".equals(name);
     }
 
     private static String match(String word) {

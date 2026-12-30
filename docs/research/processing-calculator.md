@@ -183,28 +183,43 @@ the differences instead of pretending the missing 1.7.3 APIs exist:
   tile entity/settings/network group and the `scc_processing.tip.wall_processing_calculator`
   tooltip. 1.7.10 has no cable-bus panel parts in this port, so the wall form is a standalone
   block, not a cable part.
-- **GregTech multiblocks** are driven through reflection behind the optional GT guard
-  (`GregTechMultiTarget`). Ingredients go only into input bus slots, fluids into input hatches,
-  programmed circuits into an input bus's circuit slot (controller slot fallback) and other
-  tools into input bus slots; outputs are read only from output buses and output hatches.
-  Progress fields gate insertion/collection; the programmed circuit and other tools are kept,
-  never consumed or pulled as ingredients. Recipes with deterministic item main outputs,
-  deterministic item/fluid inputs and optional fluid outputs are converted by
-  `GregTechRecipes`; deterministic extra item outputs and chance item outputs are recorded as
-  by-products, and expected fluid outputs are collected best-effort up to the recipe amount.
+- **GregTech multiblocks** are driven as one machine through reflection behind the optional GT
+  guard (`GregTechMultiTarget`, `HatchlessMultiblockTarget`, `MultiblockStructure`; study in
+  `docs/research/multiblocks.md`). A calculator facing the controller or any hatch/bus resolves
+  the single shared structure (shared/orphan hatches are refused, never treated as a chest).
+  Normal machines place all items in one fitting input bus (tools/circuits first, each fluid in
+  its own hatch); ordered assembly lines keep raw slot order, equal slots separate, each
+  alternative's own count, and require the exact recipe in a data stick/controller slot or data
+  access hatch; hatchless GT bricked blast furnace/coke oven and Railcraft coke oven/blast furnace
+  use controller slots, tanks and the blast furnace fuel slot. Outputs are read from every
+  usable output bus/hatch (main output, chance byproducts, fluid outputs); ME/void/crafting
+  hatches are ignored and reported. Probing the structure checks formed/disabled/maintenance/
+  energy hatch (including exotic), cleanroom (`-200`), coil heat, voltage, mode and all input/
+  output capacity before moving anything; real placement is all-or-nothing with rollback and
+  an exact per-part ledger persisted in engine NBT. The programmed circuit and other tools are
+  kept according to the Lock setting, never consumed, and ghost circuit and machine mode are
+  restored on release/cancel. A Repeat button repeats the same recipe up to the machine's real
+  parallel (`getTrueParallel`/`getMaxParallelRecipes`) in one round (default off: one run).
 - **Refusals and the window**: before an order is accepted, `MachineTarget.refusal(recipe)`
-  checks the multiblock (present, formed, enabled, maintenance complete when checks are on, and
-  buses/hatches/energy hatch/space for the outputs). `ProcessingEngine` also checks it when
-  picking a machine, so an order that becomes impossible fails without consuming ingredients.
-  The window shows `FAILED_IMPOSSIBLE` with the reason text; hover the status line to see a
-  long reason in full. `ProcessingOrderJob` fails with the same reason instead of waiting.
-- **Resource safety**: pending returned items, returned fluid, placed fluid and placed tools are
-  saved in engine NBT (`ProcessingEngine.writeToNBT`), flushed on restart/reload, and all
-  machine outputs/fluids are returned when a formed multiblock breaks (structure unformed
-  while the controller exists). A destroyed controller does not pull from still-placed
-  buses/hatches (that would duplicate items); their contents stay in the world. Fuel top-up and
-  each engine transfer move only amounts the destination accepted. The calculator never touches
-  machine EU.
+  checks the multiblock (present, formed, enabled, maintenance, mode, cleanroom, heat, voltage,
+  energy hatch, ordered data stick/data hatch, input bus/hatch room/filter and combined output
+  room). `ProcessingEngine` also checks it when picking a machine, so an order that becomes
+  impossible fails without consuming ingredients. The window shows `FAILED_IMPOSSIBLE` with the
+  localized reason (new refusal keys live in both `en_US.lang` and `pt_BR.lang`); hover the
+  status line to see a long reason in full. The always-visible Info tab shows the controller
+  block, structure state and every resolved part with role, number, coordinates and flags
+  (wheel to scroll). Looking at a bus/hatch/controller with a Processing Calculator item or
+  Network Tool shows its role/number in a crosshair HUD via a throttled server probe.
+  `ProcessingOrderJob` fails with the same reason instead of waiting.
+- **Resource safety**: pending returned items, returned fluid, placed fluid, tools, ghost/mode
+  restoration and the exact per-part structured ledger are saved in engine NBT
+  (`ProcessingEngine.writeToNBT`), flushed on restart/reload and reconciled with what remains in
+  each bus/hatch. A broken formed structure or unloaded chunk pauses the order without losing
+  loaded inputs and resumes when repaired/reloaded; cancelling while unloaded waits with the
+  ledger intact and returns exact items/fluids after reload. When the controller is destroyed the
+  order ends and what lies in buses and hatches that still stand is taken back once; the content
+  of a destroyed bus was dropped with its block and is not returned. Fuel top-up and each engine transfer move only amounts the destination accepted. The
+  calculator never touches machine EU.
 
 ### 6.1 Impossible or unsupported parts (what the player sees)
 
@@ -215,17 +230,18 @@ the differences instead of pretending the missing 1.7.3 APIs exist:
 - **GT recipe shapes that are skipped by the converter** (they are not offered as plans and so
   cannot be ordered): recipes with no deterministic item main output (including fluid-only or
   chance-only outputs), alternative fluid inputs (`mAltFluidInputs`), chancy fluid inputs,
-  disabled/hidden/fake recipes, amounts above the 1,000,000 mB recipe limit, and recipes with
-  cleanroom/low-gravity special values `-100`, `-200` or `-300`. The special-value skip is the
-  same conservative rule used for single-block GT recipes.
-- **Not provided**: EU supply or voltage-tier enforcement (GT's own cables/energy hatches must
-  power the machine; only the presence of an energy hatch is checked), exact output-bus slot
-  reservation when several outputs share one bus, chance fluid collection beyond the expected
-  amount, mixed-recipe safety when external players/AE2 put a second recipe into the same
-  buses/hatches (input separation is not toggled and no recipe lock is written), special
-  handling of GT ME/stocking hatches beyond their normal `IInventory`/`IFluidHandler` exposure,
-  and single-block GT fluid-output tank separation. The engine waits for the GT machine's own
-  progress; it does not reimplement GT recipe matching.
+  disabled/hidden/fake recipes, amounts above the 1,000,000 mB recipe limit, and low-gravity
+  special values `-100`/`-300`. Cleanroom `-200` recipes are converted and refused unless a
+  valid cleanroom is attached; positive special values are checked as coil heat minimums.
+- **Not provided**: the calculator does not generate its own GT hatch or replace GT's structure
+  validation (see `docs/research/multiblocks.md` §8), does not supply EU itself (it checks
+  voltage and stored power and relies on GT's own energy hatches/cables to run the recipe),
+  does not emulate ME/void/crafting input or output hatches (they are ignored and reported
+  instead of being fed), does not prevent external players/AE2 from sharing the same
+  buses/hatches (input separation/recipe lock are not toggled), and does not separate
+  single-block GT fluid-output tanks. Chance fluid collection beyond the expected amount is
+  still best-effort. The engine waits for the GT machine's own progress; it does not
+  reimplement GT recipe matching or parallel processing.
 - **Single-block / other machines**: beside the GT multiblock adapter, `GregTechMachineTarget`
   keeps the existing single-block slot layout (special slot, circuit slot, input/output
   slots); custom recipes on GT machines still rely on the machine's own recipe map to consume

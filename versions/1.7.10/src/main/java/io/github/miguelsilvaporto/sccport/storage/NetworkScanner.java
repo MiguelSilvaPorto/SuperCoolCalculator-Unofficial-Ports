@@ -34,6 +34,7 @@ public final class NetworkScanner {
 
     public static NetworkView scan(StorageWorld world, int x, int y, int z) {
         NetworkView view = new NetworkView(world);
+        view.setOrigin(x, y, z);
         if (world == null) {
             return view;
         }

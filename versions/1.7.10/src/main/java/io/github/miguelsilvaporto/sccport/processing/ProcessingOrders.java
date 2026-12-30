@@ -7,24 +7,30 @@ package io.github.miguelsilvaporto.sccport.processing;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
 
+import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
 import io.github.miguelsilvaporto.sccport.controller.ControllerRules;
 import io.github.miguelsilvaporto.sccport.craft.CraftPlan;
 import io.github.miguelsilvaporto.sccport.craft.OrderTimeouts;
 import io.github.miguelsilvaporto.sccport.lang.Localized;
+import io.github.miguelsilvaporto.sccport.load.WorkLoad;
+import io.github.miguelsilvaporto.sccport.logic.LogicJobLog;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundRules;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
@@ -35,6 +41,8 @@ public final class ProcessingOrders {
 
     private static final String DATA_NAME = "scc_processing_orders";
     private static final Map<World, Integer> MODIFY_COUNTERS = new WeakHashMap<World, Integer>();
+    private static final Map<World, OrderTurns> TURNS = new WeakHashMap<World, OrderTurns>();
+    private static final Set<Long> BROKEN = new HashSet<Long>();
     private static volatile long nextId = System.currentTimeMillis();
     private static volatile boolean gateChecked;
     private static volatile boolean hasWork = true;
@@ -152,6 +160,8 @@ public final class ProcessingOrders {
     }
 
     public static void serverStopping() {
+        TURNS.clear();
+        BROKEN.clear();
         gateChecked = false;
         hasWork = false;
         MachineRecipeCatalog.clear();
@@ -172,18 +182,40 @@ public final class ProcessingOrders {
             return 0;
         }
         boolean removed = false;
-        Map<NetworkView, List<ProcessingOrderHost.MachineSlot>> slotCache = new IdentityHashMap<NetworkView, List<ProcessingOrderHost.MachineSlot>>();
-        for (ProcessingOrderJob job : current) {
-            ProcessingOrderHost jobHost = new WorldOrderHost(
-                world,
-                job.anchorX(),
-                job.anchorY(),
-                job.anchorZ(),
-                slotCache);
-            job.tick(jobHost);
+        long now = world.getTotalWorldTime();
+        int dimension = world.provider == null ? 0 : world.provider.dimensionId;
+        Map<NetworkView, List<ProcessingOrderHost.MachineSlot>> machines = new IdentityHashMap<NetworkView, List<ProcessingOrderHost.MachineSlot>>();
+        OrderTurns turns = TURNS.get(world);
+        if (turns == null) {
+            turns = new OrderTurns();
+            TURNS.put(world, turns);
+        }
+        for (ProcessingOrderJob job : turns.due(current, now)) {
+            long start = System.nanoTime();
+            WorldOrderHost jobHost = new WorldOrderHost(world, job.anchorX(), job.anchorY(), job.anchorZ(), machines);
+            try {
+                job.tick(jobHost);
+            } catch (RuntimeException e) {
+                logBroken(job, e);
+            } catch (LinkageError e) {
+                logBroken(job, e);
+            }
+            long spent = System.nanoTime() - start;
+            NetworkView network = jobHost.view();
+            WorkLoad
+                .spent(WorkLoad.Kind.ORDERS, network, dimension, job.anchorX(), job.anchorY(), job.anchorZ(), spent);
+            turns.done(job, now, WorkLoad.pause(network, 1L), spent);
             if (job.isFinished()) {
                 data.store.remove(job);
                 removed = true;
+                LogicJobLog.note(
+                    world,
+                    job.anchorX(),
+                    job.anchorY(),
+                    job.anchorZ(),
+                    job.target(),
+                    job.state() == ProcessingOrderJob.State.DONE,
+                    job.state() == ProcessingOrderJob.State.CANCELLED);
                 tellFailure(job);
                 tellSound(world, job);
             }
@@ -197,6 +229,13 @@ public final class ProcessingOrders {
         MODIFY_COUNTERS.put(world, Integer.valueOf(count));
         return data.store.jobs()
             .size();
+    }
+
+    /** One order that fails must not stop the others, and must not fill the log either. */
+    private static void logBroken(ProcessingOrderJob job, Throwable error) {
+        if (BROKEN.add(Long.valueOf(job.id()))) {
+            SccPort.LOG.warn("Autocrafting order " + job.id() + " failed in this tick and is tried again", error);
+        }
     }
 
     /** Original JobSounds: job_done on success, job_stuck on failure, silent on cancel. */
@@ -294,6 +333,59 @@ public final class ProcessingOrders {
             data.markDirty();
         }
         return changed;
+    }
+
+    /**
+     * True when an order has its work in the machine at this place, also when it has not been there again
+     * since the restart. Loads no chunk: a calculator that is not loaded counts as still facing the machine.
+     */
+    public static boolean holdsMachine(World world, int x, int y, int z) {
+        for (ProcessingOrderJob job : jobs(world)) {
+            List<ProcessingOrderJob.MachineUseView> uses = job.machineUses();
+            if (uses != null) {
+                for (ProcessingOrderJob.MachineUseView use : uses) {
+                    if (use != null && facesMachine(world, calculatorOf(use.machineId), x, y, z)) {
+                        return true;
+                    }
+                }
+            }
+            if (facesMachine(
+                world,
+                calculatorOf(
+                    job.engine()
+                        .reservedMachineId()),
+                x,
+                y,
+                z)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean facesMachine(World world, int[] at, int x, int y, int z) {
+        if (at == null || Math.abs(at[0] - x) + Math.abs(at[1] - y) + Math.abs(at[2] - z) != 1) {
+            return false;
+        }
+        if (!world.blockExists(at[0], at[1], at[2])) {
+            return true;
+        }
+        TileEntity tile = world.getTileEntity(at[0], at[1], at[2]);
+        return tile instanceof TileEntityProcessingCalculator && ((TileEntityProcessingCalculator) tile).faces(x, y, z);
+    }
+
+    /** Reads the place out of "calculator:x,y,z:block", the id a calculator gives to the machine it faces. */
+    private static int[] calculatorOf(String machineId) {
+        String[] parts = machineId.split(":", 3);
+        String[] place = parts.length < 2 || !"calculator".equals(parts[0]) ? new String[0] : parts[1].split(",");
+        if (place.length != 3) {
+            return null;
+        }
+        try {
+            return new int[] { Integer.parseInt(place[0]), Integer.parseInt(place[1]), Integer.parseInt(place[2]) };
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     public static List<ProcessingOrderJob> jobs(World world) {

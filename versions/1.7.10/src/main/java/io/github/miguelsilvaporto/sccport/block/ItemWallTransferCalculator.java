@@ -12,6 +12,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+
 /** Item form of the six wall panel blocks; keeps the item tooltip of the original panel. */
 public class ItemWallTransferCalculator extends ItemTransferCalculator {
 
@@ -21,6 +23,6 @@ public class ItemWallTransferCalculator extends ItemTransferCalculator {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(StatCollector.translateToLocal("scc.tip.wall_transfer_calculator"));
+        TooltipLines.add(tooltip, StatCollector.translateToLocal("scc.tip.wall_transfer_calculator"));
     }
 }

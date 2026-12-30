@@ -18,6 +18,9 @@ import io.github.miguelsilvaporto.sccport.forge.TileEntityStarAnvil;
 import io.github.miguelsilvaporto.sccport.forge.TileEntityStarForge;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingCalculatorMenu;
 import io.github.miguelsilvaporto.sccport.processing.TileEntityProcessingCalculator;
+import io.github.miguelsilvaporto.sccport.security.ContainerSecurity;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
+import io.github.miguelsilvaporto.sccport.security.SecurityServer;
 import io.github.miguelsilvaporto.sccport.sky.ContainerSkyHarvester;
 import io.github.miguelsilvaporto.sccport.sky.ContainerStarQuarry;
 import io.github.miguelsilvaporto.sccport.sky.Sky;
@@ -29,8 +32,9 @@ import io.github.miguelsilvaporto.sccport.transfer.TransferCalculatorMenu;
 
 /**
  * Opens the windows of the mod. GUI ids 0..5 are connector parts on the sides of a cable,
- * id 6 is a standalone connector block, {@link SccPort#GUI_TERMINAL} is the terminal and
- * {@link SccPort#GUI_TRANSFER} is the Transfer Calculator.
+ * id 6 is a standalone connector block, {@link SccPort#GUI_TERMINAL} is the terminal,
+ * {@link SccPort#GUI_TRANSFER} is the Transfer Calculator and {@link SccPort#GUI_SECURITY}
+ * (plus {@link SccPort#GUI_SECURITY_BASE} + side for cable panels) is the Security Terminal.
  */
 public class GuiHandler implements IGuiHandler {
 
@@ -45,13 +49,23 @@ public class GuiHandler implements IGuiHandler {
                 || !(world.getTileEntity(x, y, z) instanceof TileEntityStorageTerminal)) {
                 return null;
             }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.TAKE)) {
+                return null;
+            }
             return new ContainerTerminal(player, world, x, y, z, true);
+        }
+        if (id == SccPort.GUI_SECURITY || (id >= SccPort.GUI_SECURITY_BASE && id < SccPort.GUI_SECURITY_BASE + 6)) {
+            int side = id == SccPort.GUI_SECURITY ? -1 : id - SccPort.GUI_SECURITY_BASE;
+            return SecurityServer.openTerminal(player, world, x, y, z, side);
         }
         if (id == SccPort.GUI_TRANSFER) {
             if (player == null || world == null || world.isRemote) {
                 return null;
             }
             if (!(world.getTileEntity(x, y, z) instanceof TileEntityTransferCalculator)) {
+                return null;
+            }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
                 return null;
             }
             return new TransferCalculatorMenu(player, world, x, y, z);
@@ -64,6 +78,9 @@ public class GuiHandler implements IGuiHandler {
             if (!(tile instanceof TileEntityStarAnvil)) {
                 return null;
             }
+            if (!SccSecurity.checkNear(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return null;
+            }
             return new ContainerStarAnvil(player.inventory, (TileEntityStarAnvil) tile, world, x, y, z);
         }
         if (id == SccPort.GUI_STAR_FORGE) {
@@ -74,6 +91,9 @@ public class GuiHandler implements IGuiHandler {
             if (!(tile instanceof TileEntityStarForge)) {
                 return null;
             }
+            if (!SccSecurity.checkNear(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return null;
+            }
             return new ContainerStarForge(player.inventory, (TileEntityStarForge) tile, world, x, y, z);
         }
         if (id == SccPort.GUI_PROCESSING) {
@@ -81,6 +101,9 @@ public class GuiHandler implements IGuiHandler {
                 return null;
             }
             if (!(world.getTileEntity(x, y, z) instanceof TileEntityProcessingCalculator)) {
+                return null;
+            }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
                 return null;
             }
             return new ProcessingCalculatorMenu(player, world, x, y, z);
@@ -93,6 +116,9 @@ public class GuiHandler implements IGuiHandler {
             if (!(tile instanceof TileEntitySkyHarvester)) {
                 return null;
             }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return null;
+            }
             return new ContainerSkyHarvester(player, (TileEntitySkyHarvester) tile);
         }
         if (id == Sky.GUI_STAR_QUARRY) {
@@ -103,6 +129,9 @@ public class GuiHandler implements IGuiHandler {
             if (!(tile instanceof TileEntityStarQuarry)) {
                 return null;
             }
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return null;
+            }
             return new ContainerStarQuarry(player, (TileEntityStarQuarry) tile);
         }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
@@ -111,6 +140,9 @@ public class GuiHandler implements IGuiHandler {
         int encodedSide = id - BASE;
         ConnectorRef ref = ConnectorLookup.find(world, x, y, z, encodedSide);
         if (ref == null) {
+            return null;
+        }
+        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
             return null;
         }
         return new ContainerConnector(player.inventory, world, x, y, z, encodedSide);
@@ -139,6 +171,14 @@ public class GuiHandler implements IGuiHandler {
             }
             ProcessingCalculatorMenu menu = new ProcessingCalculatorMenu(player, world, x, y, z);
             return new ProcessingCalculatorScreen(menu, player.inventory);
+        }
+        if (id == SccPort.GUI_SECURITY || (id >= SccPort.GUI_SECURITY_BASE && id < SccPort.GUI_SECURITY_BASE + 6)) {
+            if (player == null || world == null) {
+                return null;
+            }
+            int side = id == SccPort.GUI_SECURITY ? -1 : id - SccPort.GUI_SECURITY_BASE;
+            return new io.github.miguelsilvaporto.sccport.security.client.GuiSecurityTerminal(
+                new ContainerSecurity(player, world, x, y, z, side, false));
         }
         if (player == null || world == null || id < BASE || id > MAX_ID) {
             return null;

@@ -13,6 +13,10 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
+
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 public class ItemPartsBlock extends ItemBlock {
 
@@ -22,6 +26,16 @@ public class ItemPartsBlock extends ItemBlock {
 
     protected String[] tips() {
         return new String[0];
+    }
+
+    @Override
+    public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
+        boolean placed = super.onItemUse(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
+        if (placed && world != null && !world.isRemote) {
+            PlayerItems.changed(player);
+        }
+        return placed;
     }
 
     @Override
@@ -35,7 +49,7 @@ public class ItemPartsBlock extends ItemBlock {
             }
             String line = StatCollector.translateToLocal(key);
             if (line != null && !line.isEmpty() && !line.equals(key)) {
-                tooltip.add(line);
+                TooltipLines.add(tooltip, line);
             }
         }
     }

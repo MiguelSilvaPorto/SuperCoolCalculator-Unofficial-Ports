@@ -98,11 +98,14 @@ every settings field listed below, while keeping default items plain.
 | Wireless Receiver (`BlockWirelessReceiver`, 1) | Item carries `scc_link`/`scc_link_dim` in custom_data (loot table copies custom_data). | Root `scc_link`/`scc_link_dim` item NBT. | Same root format preserved; default unlinked item is plain. | Not turnable. |
 | Monitors (`BlockMonitor`: storage/crafting/calculator, 3) | Plain block item + custom name; monitor watched/report/display settings stayed in tile NBT. | Plain item; watched/report/display settings lost. | `BlockEntityTag.settings`: storage watched item/fluid + Display3d; calculator Report + Slot + Display3d; crafting monitor has no item settings (job lines are runtime). Counts/rates excluded; default plain. | Turns all six faces; `MonitorWalls.changed()`. |
 | Energizing Socket (`BlockEnergizingSocket`, 1) | Plain block item + custom name; `drainRods` drops rods and releases buffered energy to the network (unaccepted remainder lost as original). | Plain item; rods drained; no item settings. | Plain item; rods still drop as items; no settings. | Not turnable. |
+| Gravity Lift (`BlockGravityLift`, 1) | Plain block item + custom name; energy and beam distance stayed in tile NBT. | Plain item; beam and energy lost. | `BlockEntityTag.settings` (`LiftUp` when non-zero) plus `BlockEntityTag.energy`; default item plain. Creative pick-block is settings only, no energy. | Hand/wrench/explosion drop settings and energy; placement restores both. Not turnable. |
+| Logic Calculator (`BlockLogicCalculator`, 1) | Plain block item + custom name; plan stayed in tile NBT. | Plain item; plan lost. | `BlockEntityTag.settings` (`plan` text); default item plain. Creative pick-block is settings only. | Hand/wrench/explosion drop settings; placement restores the plan, facing and owner. Not turnable. |
 | Vaults (`BlockVaultStorage`, 3 kinds × 6 tiers = 18) | Item carries `BlockEntityTag.store` with contents (split when compressed NBT exceeds 28,000 bytes); original connector settings stayed in tile NBT. | Item carried store only; connector settings lost; creative pick-block copied store. | `BlockEntityTag.store` kept (conserve contents exactly once, split as before) plus `BlockEntityTag.settings` (connector flow/priority/extraction priority/filter-reads/filter); default empty vault item plain. Creative pick-block is settings only and never copies or empties store. | Hand/wrench/explosion drop store+settings; creative breaking a non-empty vault still drops its store item. Not turnable. |
 
 Counts: 4 base network blocks + 12 transfer (full/wall) + 12 processing (full/wall) + 6 breaking +
-20 crafters + 6 distributors + 20 deco + 4 forge + 1 Starlight + 8 parts + 11 sky + 9 terminals +
-1 socket + 18 vaults = 132 registered block instances (including the hidden double paths and all tiers).
+20 crafters + 6 distributors + 20 deco + 4 forge + 1 Starlight + 1 Gravity Lift + 1 Logic Calculator +
+8 parts + 11 sky + 9 terminals + 1 socket + 18 vaults = 134 registered block instances (including the
+hidden double paths and all tiers).
 
 ### Direct drop capture sites
 

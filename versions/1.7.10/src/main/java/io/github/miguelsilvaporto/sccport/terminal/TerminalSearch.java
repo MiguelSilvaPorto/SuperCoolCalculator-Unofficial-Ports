@@ -81,35 +81,62 @@ public final class TerminalSearch {
     }
 
     /** Small letters without accents, so that "agua" finds "\u00C1gua". */
-    private static String fold(String text) {
+    static String fold(String text) {
         return text == null ? ""
             : ACCENTS.matcher(Normalizer.normalize(text, Normalizer.Form.NFD))
                 .replaceAll("")
                 .toLowerCase(Locale.ROOT);
     }
 
-    public static boolean matches(String name, String modId, String query) {
-        if (query == null) {
-            return true;
-        }
-        String trimmed = query.trim();
-        if (trimmed.isEmpty()) {
-            return true;
-        }
-        String lowerName = fold(name);
-        String lowerModId = (modId == null ? "" : modId).toLowerCase(Locale.ROOT);
-        String[] words = trimmed.split("\\s+");
-        for (String word : words) {
-            String lowerWord = fold(word);
-            if (lowerWord.startsWith("@")) {
-                if (!lowerModId.contains(lowerWord.substring(1))) {
-                    return false;
+    /** The words of a search, prepared once for all lines. */
+    static final class Query {
+
+        private final List<String> names = new ArrayList<String>();
+        private final List<String> mods = new ArrayList<String>();
+
+        Query(String text) {
+            String trimmed = text == null ? "" : text.trim();
+            if (trimmed.isEmpty()) {
+                return;
+            }
+            for (String word : trimmed.split("\\s+")) {
+                String folded = fold(word);
+                if (folded.startsWith("@")) {
+                    mods.add(folded.substring(1));
+                } else {
+                    names.add(folded);
                 }
-            } else if (!lowerName.contains(lowerWord)) {
-                return false;
             }
         }
-        return true;
+
+        boolean matches(String foldedName, String modId) {
+            if (!mods.isEmpty()) {
+                String lower = (modId == null ? "" : modId).toLowerCase(Locale.ROOT);
+                for (String mod : mods) {
+                    if (!lower.contains(mod)) {
+                        return false;
+                    }
+                }
+            }
+            for (String name : names) {
+                if (!foldedName.contains(name)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** A line whose name is not known yet is found later, when it is. */
+        boolean matches(TerminalEntry entry) {
+            if (names.isEmpty()) {
+                return matches("", entry.getModId());
+            }
+            return entry.isNamed() && matches(entry.foldedName(), entry.getModId());
+        }
+    }
+
+    public static boolean matches(String name, String modId, String query) {
+        return query == null || new Query(query).matches(fold(name), modId);
     }
 
     public static boolean matches(ItemStack stack, String query) {
@@ -142,12 +169,13 @@ public final class TerminalSearch {
     }
 
     public static List<TerminalEntry> filter(List<TerminalEntry> entries, String query) {
+        Query words = new Query(query);
         List<TerminalEntry> result = new ArrayList<TerminalEntry>();
         if (entries == null) {
             return result;
         }
         for (TerminalEntry entry : entries) {
-            if (entry != null && matches(entry.getName(), entry.getModId(), query)) {
+            if (entry != null && words.matches(fold(entry.getName()), entry.getModId())) {
                 result.add(entry);
             }
         }
@@ -159,13 +187,14 @@ public final class TerminalSearch {
         if (selected == TerminalCategory.ALL) {
             return filter(entries, query);
         }
+        Query words = new Query(query);
         List<TerminalEntry> result = new ArrayList<TerminalEntry>();
         if (entries == null) {
             return result;
         }
         for (TerminalEntry entry : entries) {
             if (entry != null && selected.matches(entry.getKey())
-                && matches(entry.getName(), entry.getModId(), query)) {
+                && words.matches(fold(entry.getName()), entry.getModId())) {
                 result.add(entry);
             }
         }
@@ -180,8 +209,19 @@ public final class TerminalSearch {
         final TerminalRecency recency) {
         List<TerminalEntry> result = new ArrayList<TerminalEntry>(
             entries == null ? Collections.<TerminalEntry>emptyList() : entries);
+        Collections.sort(result, order(mode, recency, true));
+        return result;
+    }
+
+    /** The order of a mode for a list that is kept sorted: it only looks at what never changes in a line. */
+    static Comparator<TerminalEntry> order(SortMode mode) {
+        return order(mode, null, false);
+    }
+
+    private static Comparator<TerminalEntry> order(SortMode mode, final TerminalRecency recency,
+        final boolean askNames) {
         final SortMode selected = mode == null ? SortMode.COUNT : mode;
-        Collections.sort(result, new Comparator<TerminalEntry>() {
+        return new Comparator<TerminalEntry>() {
 
             @Override
             public int compare(TerminalEntry a, TerminalEntry b) {
@@ -190,7 +230,7 @@ public final class TerminalSearch {
                     if (byCount != 0) {
                         return byCount;
                     }
-                    int byName = compareNames(a, b);
+                    int byName = compareNames(a, b, askNames);
                     if (byName != 0) {
                         return byName;
                     }
@@ -199,7 +239,7 @@ public final class TerminalSearch {
                     if (byMod != 0) {
                         return byMod;
                     }
-                    int byName = compareNames(a, b);
+                    int byName = compareNames(a, b, askNames);
                     if (byName != 0) {
                         return byName;
                     }
@@ -218,7 +258,7 @@ public final class TerminalSearch {
                     if (byItem != 0) {
                         return byItem;
                     }
-                    int byName = compareNames(a, b);
+                    int byName = compareNames(a, b, askNames);
                     if (byName != 0) {
                         return byName;
                     }
@@ -227,8 +267,8 @@ public final class TerminalSearch {
                         return byCount;
                     }
                 } else if (selected == SortMode.RECENT) {
-                    long recentA = recency == null ? 0L : recency.of(a.getKey());
-                    long recentB = recency == null ? 0L : recency.of(b.getKey());
+                    long recentA = recency == null ? a.recent() : recency.of(a.getKey());
+                    long recentB = recency == null ? b.recent() : recency.of(b.getKey());
                     int byRecent = Long.compare(recentB, recentA);
                     if (byRecent != 0) {
                         return byRecent;
@@ -237,12 +277,12 @@ public final class TerminalSearch {
                     if (byCount != 0) {
                         return byCount;
                     }
-                    int byName = compareNames(a, b);
+                    int byName = compareNames(a, b, askNames);
                     if (byName != 0) {
                         return byName;
                     }
                 } else {
-                    int byName = compareNames(a, b);
+                    int byName = compareNames(a, b, askNames);
                     if (byName != 0) {
                         return byName;
                     }
@@ -267,8 +307,7 @@ public final class TerminalSearch {
                     b.getKey()
                         .getDamage());
             }
-        });
-        return result;
+        };
     }
 
     private static int compareModIds(TerminalEntry a, TerminalEntry b) {
@@ -281,14 +320,15 @@ public final class TerminalSearch {
         return modA.compareTo(modB);
     }
 
-    private static int compareNames(TerminalEntry a, TerminalEntry b) {
-        int ignoredCase = a.getName()
-            .compareToIgnoreCase(b.getName());
-        if (ignoredCase != 0) {
-            return ignoredCase;
+    private static int compareNames(TerminalEntry a, TerminalEntry b, boolean ask) {
+        String first = ask ? a.getName() : a.sortName();
+        String second = ask ? b.getName() : b.sortName();
+        if (first.isEmpty() != second.isEmpty()) {
+            // Names that are still being asked for come last.
+            return first.isEmpty() ? 1 : -1;
         }
-        return a.getName()
-            .compareTo(b.getName());
+        int ignoredCase = first.compareToIgnoreCase(second);
+        return ignoredCase != 0 ? ignoredCase : first.compareTo(second);
     }
 
     public static List<TerminalEntry> view(Map<ItemKey, Long> totals, String query, SortMode mode) {

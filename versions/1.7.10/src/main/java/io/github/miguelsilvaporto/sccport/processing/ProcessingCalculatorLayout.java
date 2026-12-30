@@ -12,11 +12,11 @@ import io.github.miguelsilvaporto.sccport.window.WindowLayout;
 /** Window geometry and testable main-tab labels of the Processing Calculator. */
 public final class ProcessingCalculatorLayout {
 
-    public static final int WIDTH = 176;
+    public static final int WIDTH = 220;
     public static final int HEIGHT = 230;
     public static final int TAB_X = 8;
     public static final int TAB_Y = 18;
-    public static final int TAB_W = 160;
+    public static final int TAB_W = WIDTH - 16;
     public static final int TAB_H = 14;
     public static final int TAB_GAP = 2;
     public static final int TITLE_X = 8;
@@ -24,7 +24,7 @@ public final class ProcessingCalculatorLayout {
 
     public static final int MACHINE_X = 8;
     public static final int MACHINE_Y = 35;
-    public static final int MACHINE_W = 160;
+    public static final int MACHINE_W = WIDTH - 16;
     public static final int STATUS_X = 8;
     public static final int STATUS_Y = 46;
     public static final int STATUS_W = 104;
@@ -65,6 +65,9 @@ public final class ProcessingCalculatorLayout {
     public static final int LOCK_W = 32;
     public static final int REVERSE_X = 118;
     public static final int REVERSE_W = 50;
+    public static final int REPEAT_X = 170;
+    public static final int REPEAT_W = 44;
+    public static final int SLOT_X = (WIDTH - 162) / 2;
 
     public static final int CONTROL_Y = 126;
     public static final int CONTROL_BTN = 12;
@@ -81,7 +84,8 @@ public final class ProcessingCalculatorLayout {
 
     public static final int MESSAGE_X = 8;
     public static final int MESSAGE_Y = 138;
-    public static final int MESSAGE_W = 160;
+    public static final int MESSAGE_W = WIDTH - 16;
+    public static final int INFO_SCROLL_Y = 136;
 
     public static final int PATTERN_TITLE_Y = 35;
     public static final int PATTERN_ROWS = 3;
@@ -119,7 +123,7 @@ public final class ProcessingCalculatorLayout {
     public static final int SUPPLY_HINT_Y = 116;
 
     public static final String[] TAB_KEYS = { "scc_processing.tab.main", "scc_processing.tab.routing",
-        "scc_processing.tab.supply", "scc_processing.tab.pattern" };
+        "scc_processing.tab.supply", "scc_processing.tab.pattern", "scc_processing.tab.info" };
 
     private ProcessingCalculatorLayout() {}
 
@@ -152,7 +156,7 @@ public final class ProcessingCalculatorLayout {
         public String priority = "";
         public String message = "";
         public String[] actions = new String[3];
-        public String[] toggles = new String[4];
+        public String[] toggles = new String[5];
         public String routingTitle = "";
         public String routingItems = "";
         public String routingFluids = "";
@@ -192,6 +196,8 @@ public final class ProcessingCalculatorLayout {
         layout.button("drain", state.toggles[1], DRAIN_X, TOGGLE_Y, DRAIN_W, TOGGLE_H);
         layout.button("lock", state.toggles[2], LOCK_X, TOGGLE_Y, LOCK_W, TOGGLE_H);
         layout.button("reverse", state.toggles[3], REVERSE_X, TOGGLE_Y, REVERSE_W, TOGGLE_H);
+        String repeat = state.toggles.length > 4 ? state.toggles[4] : text.text("scc_processing.gui.repeat");
+        layout.button("repeat", repeat, REPEAT_X, TOGGLE_Y, REPEAT_W, TOGGLE_H);
         layout.label(state.batch, BATCH_LABEL_X, BATCH_LABEL_Y, BATCH_LABEL_W, true);
         layout.button("batch-", "-", BATCH_MINUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);
         layout.button("batch+", "+", BATCH_PLUS_X, CONTROL_Y, CONTROL_BTN, CONTROL_BTN);

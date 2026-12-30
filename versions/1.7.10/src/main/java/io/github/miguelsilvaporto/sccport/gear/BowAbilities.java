@@ -17,6 +17,7 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.sound.ServerSounds;
 import io.github.miguelsilvaporto.sccport.sound.SoundCues;
 import io.github.miguelsilvaporto.sccport.sparks.SparkKind;
@@ -90,6 +91,7 @@ public final class BowAbilities {
             GRAVITY_READY.put(player.getUniqueID(), world.getTotalWorldTime() + cooldown);
         }
         ServerSounds.playAtEntity(world, player, bolt ? SoundCues.BOW_FIRE_BOLT : SoundCues.BOW_FIRE_NORMAL);
+        PlayerItems.changed(player);
     }
 
     private static void shoot(World world, EntityPlayer player, ItemStack bow, int tier, int mode, float yawOffset,

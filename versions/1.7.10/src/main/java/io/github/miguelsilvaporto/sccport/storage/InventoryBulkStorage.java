@@ -40,6 +40,9 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
 
     /** Slots whose stack was counted through another connector; null when nothing is left out. */
     private boolean[] countedElsewhere;
+    private boolean[] countedChecked;
+    private Set<Object> countedSeen;
+    private StorageAccess.ItemVisibility countedVisibility;
 
     InventoryBulkStorage(IInventory inventory) {
         this(inventory, inventory, null, 0);
@@ -152,23 +155,19 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
      * the visible ones to {@code seen} so another connector cannot count them twice.
      */
     void countOnce(Set<Object> seen, StorageAccess.ItemVisibility visibility) {
-        boolean[] hidden = new boolean[getSlotCount()];
-        for (int slot = 0; slot < hidden.length; slot++) {
-            int real = realSlot(slot);
-            ItemStack stack = readRaw(real);
-            if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
-                hidden[slot] = !seen.add(new SlotKey(identity, real));
-                continue;
-            }
-            if (visibility != null && visibility.hidden(stack)) {
-                hidden[slot] = true;
-                continue;
-            }
-            boolean newSlot = seen.add(new SlotKey(identity, real));
-            boolean newStack = seen.add(stack);
-            hidden[slot] = !newSlot || !newStack;
-        }
-        countedElsewhere = hidden;
+        countedSeen = seen;
+        countedVisibility = visibility;
+        int size = getSlotCount();
+        countedElsewhere = new boolean[size];
+        countedChecked = new boolean[size];
+    }
+
+    /** Frees the shared counting state once the reading of the network has finished. */
+    void releaseCountOnce() {
+        countedSeen = null;
+        countedVisibility = null;
+        countedElsewhere = null;
+        countedChecked = null;
     }
 
     private static final class SlotKey {
@@ -198,7 +197,17 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
 
     @Override
     public boolean isSlotHidden(int slot) {
-        return countedElsewhere != null && slot >= 0 && slot < countedElsewhere.length && countedElsewhere[slot];
+        if (countedElsewhere == null || slot < 0 || slot >= countedElsewhere.length) {
+            return false;
+        }
+        int real = realSlot(slot);
+        if (real < 0) {
+            return false;
+        }
+        if (!countedChecked[slot]) {
+            readCounted(slot, real);
+        }
+        return countedElsewhere[slot];
     }
 
     private int realSlot(int slot) {
@@ -239,8 +248,52 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
     }
 
     private ItemStack readCounted(int slot, int realSlot) {
-        boolean hidden = countedElsewhere != null && slot < countedElsewhere.length && countedElsewhere[slot];
-        return hidden ? null : readRaw(realSlot);
+        if (countedElsewhere == null) {
+            ItemStack stack = readRaw(realSlot);
+            return isNonEmpty(stack) && !canExtract(realSlot, stack) ? null : stack;
+        }
+        if (slot < 0 || slot >= countedElsewhere.length) {
+            return null;
+        }
+        if (countedChecked[slot]) {
+            return countedElsewhere[slot] ? null : readRaw(realSlot);
+        }
+        // Decide this slot's dedupe/visibility state the first time it is reached; huge plain
+        // inventories therefore never scan all slots just to prepare a read-only view.
+        countedChecked[slot] = true;
+        ItemStack stack = readRaw(realSlot);
+        if (stack == null || stack.stackSize <= 0 || stack.getItem() == null) {
+            countedElsewhere[slot] = countedSeen != null && !countedSeen.add(new SlotKey(identity, realSlot));
+            return null;
+        }
+        if (countedVisibility != null && countedVisibility.hidden(stack)) {
+            countedElsewhere[slot] = true;
+            return null;
+        }
+        if (!canExtract(realSlot, stack)) {
+            countedElsewhere[slot] = true;
+            return null;
+        }
+        boolean newSlot = countedSeen == null || countedSeen.add(new SlotKey(identity, realSlot));
+        boolean newStack = countedSeen == null || countedSeen.add(stack);
+        boolean hidden = !newSlot || !newStack;
+        countedElsewhere[slot] = hidden;
+        return hidden ? null : stack;
+    }
+
+    private boolean canExtract(int realSlot, ItemStack stack) {
+        if (sided == null || !isNonEmpty(stack)) {
+            return true;
+        }
+        try {
+            return sided.canExtractItem(realSlot, stack.copy(), side);
+        } catch (RuntimeException e) {
+            fail(e);
+            return false;
+        } catch (LinkageError e) {
+            fail(e);
+            return false;
+        }
     }
 
     private ItemStack readRaw(int realSlot) {
@@ -275,7 +328,7 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
                 fail(e);
                 return Long.MIN_VALUE;
             }
-            if (!isNonEmpty(stack) || !key.matches(stack)) {
+            if (!isNonEmpty(stack) || !key.matches(stack) || !canExtract(real, stack)) {
                 continue;
             }
             total += stack.stackSize;
@@ -306,6 +359,55 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
         return ensureSlots() ? slotCount : 0;
     }
 
+    /** One read for the snapshot: the raw stack and whether readers may see it right now. */
+    SnapshotRead readForSnapshot(int slot) {
+        int real = realSlot(slot);
+        if (real < 0) {
+            return new SnapshotRead(null, false);
+        }
+        if (countedElsewhere == null) {
+            ItemStack stack = readRaw(real);
+            return new SnapshotRead(stack, isNonEmpty(stack) && canExtract(real, stack));
+        }
+        if (slot < 0 || slot >= countedElsewhere.length) {
+            return new SnapshotRead(null, false);
+        }
+        if (countedChecked[slot]) {
+            ItemStack stack = readRaw(real);
+            return new SnapshotRead(stack, !countedElsewhere[slot] && isNonEmpty(stack));
+        }
+        countedChecked[slot] = true;
+        ItemStack stack = readRaw(real);
+        if (!isNonEmpty(stack)) {
+            countedElsewhere[slot] = countedSeen != null && !countedSeen.add(new SlotKey(identity, real));
+            return new SnapshotRead(stack, false);
+        }
+        if (countedVisibility != null && countedVisibility.hidden(stack)) {
+            countedElsewhere[slot] = true;
+            return new SnapshotRead(stack, false);
+        }
+        if (!canExtract(real, stack)) {
+            countedElsewhere[slot] = true;
+            return new SnapshotRead(stack, false);
+        }
+        boolean newSlot = countedSeen == null || countedSeen.add(new SlotKey(identity, real));
+        boolean newStack = countedSeen == null || countedSeen.add(stack);
+        boolean hidden = !newSlot || !newStack;
+        countedElsewhere[slot] = hidden;
+        return new SnapshotRead(stack, !hidden);
+    }
+
+    static final class SnapshotRead {
+
+        final ItemStack raw;
+        final boolean offered;
+
+        SnapshotRead(ItemStack raw, boolean offered) {
+            this.raw = raw;
+            this.offered = offered;
+        }
+    }
+
     @Override
     public ItemStack getPrototype(int slot) {
         int real = realSlot(slot);
@@ -327,6 +429,29 @@ final class InventoryBulkStorage extends BulkInventory implements GuardedStorage
         }
         ItemStack stack = readCounted(slot, real);
         return isNonEmpty(stack) ? stack.stackSize : 0L;
+    }
+
+    @Override
+    public long getRawCount(int slot) {
+        int real = realSlot(slot);
+        if (real < 0) {
+            return 0L;
+        }
+        ItemStack stack = readRaw(real);
+        return isNonEmpty(stack) ? stack.stackSize : 0L;
+    }
+
+    @Override
+    public ItemStack getRawPrototype(int slot) {
+        int real = realSlot(slot);
+        if (real < 0) {
+            return null;
+        }
+        ItemStack stack = readRaw(real);
+        if (!isNonEmpty(stack)) {
+            return null;
+        }
+        return stack.copy();
     }
 
     @Override

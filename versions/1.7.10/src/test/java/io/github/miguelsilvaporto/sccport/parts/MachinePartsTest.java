@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -119,6 +120,46 @@ public class MachinePartsTest {
         assertNotNull(ItemFilter.stackOfEntry("i:" + registryName(a)));
         assertNull(ItemFilter.stackOfEntry("not-an-item"));
         assertNull(ItemFilter.itemOfEntry("i:missing:item"));
+    }
+
+    @Test
+    public void itemFilterRespectsDamageOfSubtypeItemsAndOldEntriesStillMatch() {
+        Item variant = item();
+        variant.setHasSubtypes(true);
+        String legacy = "i:" + registryName(variant);
+        ItemFilter filter = new ItemFilter();
+        filter.set(0, legacy);
+        assertTrue(filter.accepts(new ItemStack(variant, 1, 0)));
+        assertTrue(filter.accepts(new ItemStack(variant, 1, 7)), "old damage-less entries keep matching all sub types");
+        assertEquals(
+            0,
+            ItemFilter.stackOfEntry(legacy)
+                .getItemDamage());
+
+        String entry = ItemFilter.entryFor(new ItemStack(variant, 1, 7));
+        assertEquals(legacy + "|7", entry);
+        assertEquals(
+            7,
+            ItemFilter.stackOfEntry(entry)
+                .getItemDamage());
+        assertEquals(
+            7,
+            ItemFilter.keyOfEntry(entry)
+                .getDamage());
+        filter.set(0, entry);
+        assertFalse(filter.accepts(new ItemStack(variant, 1, 3)));
+        assertTrue(filter.accepts(new ItemStack(variant, 1, 7)));
+        filter.set(0, null);
+        filter.set(1, "!" + entry);
+        assertFalse(filter.accepts(new ItemStack(variant, 1, 7)));
+        assertTrue(filter.accepts(new ItemStack(variant, 1, 3)), "a denied sub type does not veto other variants");
+
+        NBTTagCompound tag = new NBTTagCompound();
+        filter.save(tag);
+        ItemFilter loaded = new ItemFilter();
+        loaded.load(tag);
+        assertEquals("!" + entry, loaded.entry(1));
+        assertTrue(loaded.accepts(new ItemStack(variant, 1, 3)));
     }
 
     @Test
@@ -384,6 +425,44 @@ public class MachinePartsTest {
         assertNotNull(cut);
         assertNull(loaded.tool());
         assertNull(tile.decrStackSize(1, 1));
+    }
+
+    @Test
+    public void destructorAndConstructorRememberTheirOwnerForProtection() {
+        UUID owner = UUID.fromString("12345678-1234-5678-9abc-def012345678");
+        TileEntityDestructor destructor = new TileEntityDestructor();
+        destructor.setOwner(owner, "Alice");
+        NBTTagCompound saved = new NBTTagCompound();
+        destructor.writeToNBT(saved);
+        TileEntityDestructor loadedDestructor = new TileEntityDestructor();
+        loadedDestructor.readFromNBT(saved);
+        assertEquals(owner, loadedDestructor.owner());
+        assertEquals("Alice", loadedDestructor.ownerName());
+
+        TileEntityConstructor constructor = new TileEntityConstructor();
+        constructor.setOwner(owner, "Bob");
+        NBTTagCompound savedConstructor = new NBTTagCompound();
+        constructor.writeToNBT(savedConstructor);
+        TileEntityConstructor loadedConstructor = new TileEntityConstructor();
+        loadedConstructor.readFromNBT(savedConstructor);
+        assertEquals(owner, loadedConstructor.owner());
+        assertEquals("Bob", loadedConstructor.ownerName());
+
+        assertEquals(
+            owner,
+            PartProtection.profileFor(owner, "Bob")
+                .getId());
+        assertEquals(
+            "Bob",
+            PartProtection.profileFor(owner, "Bob")
+                .getName());
+        assertEquals(
+            "[SCC]",
+            PartProtection.profileFor(owner, "")
+                .getName());
+        assertNotNull(
+            PartProtection.profileFor(null, null)
+                .getId());
     }
 
     @Test

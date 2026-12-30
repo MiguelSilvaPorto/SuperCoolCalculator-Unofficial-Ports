@@ -78,14 +78,20 @@ public final class ProcessingSettings {
 
     private boolean autoPull = true;
     private boolean autoDrain = false;
+    /**
+     * Pull and Drain did nothing when idle in earlier versions, and Pull was on in every calculator. Chests and
+     * unknown machines are therefore only emptied after the player switched the button on himself.
+     */
+    private boolean pullAny = false;
+    private boolean drainAny = false;
     private int batchMultiplier = 1;
     private int priority = 0;
     private LockMode lockMode = LockMode.RESULT;
     private boolean reverseInsert = false;
+    private boolean repeatSame = false;
     private int fuelKeep = 8;
     private int fuelFluidKeep = 1000;
     private int modules = 0;
-    private boolean ownBook = false;
     private boolean alsoJei = false;
     private boolean fuelItem = true;
     private boolean fuelFluid = false;
@@ -97,6 +103,12 @@ public final class ProcessingSettings {
 
     public void setAutoPull(boolean value) {
         autoPull = value;
+        pullAny = value;
+    }
+
+    /** True when an idle calculator also empties inventories that are no machine it knows. */
+    public boolean pullsFromAny() {
+        return autoPull && pullAny;
     }
 
     public boolean autoDrain() {
@@ -105,6 +117,12 @@ public final class ProcessingSettings {
 
     public void setAutoDrain(boolean value) {
         autoDrain = value;
+        drainAny = value;
+    }
+
+    /** The same as {@link #pullsFromAny()} for the tanks. */
+    public boolean drainsFromAny() {
+        return autoDrain && drainAny;
     }
 
     public int batchMultiplier() {
@@ -142,6 +160,15 @@ public final class ProcessingSettings {
 
     public void setReverseInsert(boolean value) {
         reverseInsert = value;
+    }
+
+    /** Repeat the same recipe up to the machine's real parallel in one round (default off). */
+    public boolean repeatSame() {
+        return repeatSame;
+    }
+
+    public void setRepeatSame(boolean value) {
+        repeatSame = value;
     }
 
     public int fuelKeep() {
@@ -202,14 +229,6 @@ public final class ProcessingSettings {
         return hasModule(MODULE_SUPPLY);
     }
 
-    public boolean ownBook() {
-        return ownBook;
-    }
-
-    public void setOwnBook(boolean value) {
-        ownBook = value;
-    }
-
     public boolean alsoJei() {
         return alsoJei;
     }
@@ -249,15 +268,17 @@ public final class ProcessingSettings {
 
     public void reset() {
         autoPull = true;
+        pullAny = false;
         autoDrain = false;
+        drainAny = false;
         batchMultiplier = 1;
         priority = 0;
         lockMode = LockMode.RESULT;
         reverseInsert = false;
+        repeatSame = false;
         fuelKeep = 8;
         fuelFluidKeep = 1000;
         modules = 0;
-        ownBook = false;
         alsoJei = false;
         fuelItem = true;
         fuelFluid = false;
@@ -271,15 +292,16 @@ public final class ProcessingSettings {
     }
 
     public boolean isDefault() {
-        return autoPull && !autoDrain
+        return autoPull && !pullAny
+            && !autoDrain
             && batchMultiplier == 1
             && priority == 0
             && lockMode == LockMode.RESULT
             && !reverseInsert
+            && !repeatSame
             && fuelKeep == 8
             && fuelFluidKeep == 1000
             && modules == 0
-            && !ownBook
             && !alsoJei
             && fuelItem
             && !fuelFluid
@@ -298,14 +320,16 @@ public final class ProcessingSettings {
         }
         tag.setBoolean("autoPull", autoPull);
         tag.setBoolean("autoDrain", autoDrain);
+        tag.setBoolean("pullAny", pullsFromAny());
+        tag.setBoolean("drainAny", drainsFromAny());
         tag.setInteger("batch", batchMultiplier);
         tag.setInteger("priority", priority);
         tag.setString("lockMode", lockMode.id());
         tag.setBoolean("reverseInsert", reverseInsert);
+        tag.setBoolean("repeatSame", repeatSame);
         tag.setInteger("fuelKeep", fuelKeep);
         tag.setInteger("fuelFluidKeep", fuelFluidKeep);
         tag.setInteger("modules", modules);
-        tag.setBoolean("ownBook", ownBook);
         tag.setBoolean("alsoJei", alsoJei);
         tag.setBoolean("fuelItem", fuelItem);
         tag.setBoolean("fuelFluid", fuelFluid);
@@ -323,6 +347,8 @@ public final class ProcessingSettings {
         if (tag.hasKey("autoDrain")) {
             autoDrain = tag.getBoolean("autoDrain");
         }
+        pullAny = tag.getBoolean("pullAny");
+        drainAny = tag.getBoolean("drainAny");
         if (tag.hasKey("batch")) {
             setBatchMultiplier(tag.getInteger("batch"));
         }
@@ -335,6 +361,9 @@ public final class ProcessingSettings {
         if (tag.hasKey("reverseInsert")) {
             reverseInsert = tag.getBoolean("reverseInsert");
         }
+        if (tag.hasKey("repeatSame")) {
+            repeatSame = tag.getBoolean("repeatSame");
+        }
         if (tag.hasKey("fuelKeep")) {
             setFuelKeep(tag.getInteger("fuelKeep"));
         }
@@ -343,9 +372,6 @@ public final class ProcessingSettings {
         }
         if (tag.hasKey("modules")) {
             setModules(tag.getInteger("modules"));
-        }
-        if (tag.hasKey("ownBook")) {
-            ownBook = tag.getBoolean("ownBook");
         }
         if (tag.hasKey("alsoJei")) {
             alsoJei = tag.getBoolean("alsoJei");

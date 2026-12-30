@@ -13,6 +13,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
+
 /**
  * Stellar Gear values and item data adapted from Super Cool Calculator 1.7.3
  * (MIT, XxRonaldxX), StellarGear.java and GearEnergy.java.
@@ -468,12 +470,15 @@ public final class StellarGear {
 
     public static void tooltip(ItemStack stack, GearEffect.Kind kind, List<String> lines) {
         int tier = tier(stack);
-        lines.add(tierFormat(tier) + StatCollector.translateToLocalFormatted("scc.gear.tip.tier", tierName(tier)));
-        lines.add(
+        TooltipLines.add(
+            lines,
+            tierFormat(tier) + StatCollector.translateToLocalFormatted("scc.gear.tip.tier", tierName(tier)));
+        TooltipLines.add(
+            lines,
             (energy(stack) > 0 ? EnumChatFormatting.AQUA : EnumChatFormatting.RED) + StatCollector
                 .translateToLocalFormatted("scc.gear.tip.energy", fe(energy(stack)), fe(capacity(stack))));
         if (energy(stack) <= 0) {
-            lines.add(EnumChatFormatting.RED + StatCollector.translateToLocal("scc.gear.tip.empty"));
+            TooltipLines.add(lines, EnumChatFormatting.RED + StatCollector.translateToLocal("scc.gear.tip.empty"));
         }
         for (GearEffect effect : GearEffect.of(kind)) {
             boolean unlocked = tier >= effect.tier;
@@ -487,27 +492,31 @@ public final class StellarGear {
             } else if (effect.toggleable) {
                 line.append(StatCollector.translateToLocal(on ? "scc.gear.tip.on" : "scc.gear.tip.off"));
             }
-            lines.add(
+            TooltipLines.add(
+                lines,
                 (unlocked ? (on ? EnumChatFormatting.GOLD : EnumChatFormatting.GRAY) : EnumChatFormatting.DARK_GRAY)
                     + line.toString());
             if (unlocked && SHIFT.getAsBoolean()) {
-                lines.add("    " + EnumChatFormatting.DARK_GRAY + effect.description());
+                TooltipLines.add(lines, "    " + EnumChatFormatting.DARK_GRAY + effect.description());
             }
         }
         if (kind.exo()) {
-            lines.add(
+            TooltipLines.add(
+                lines,
                 (energy(stack) > 0 ? EnumChatFormatting.AQUA : EnumChatFormatting.DARK_GRAY)
                     + StatCollector.translateToLocalFormatted("scc.gear.tip.hull", HULL[tier], fe(FE_HULL[tier])));
         }
         if (kind == GearEffect.Kind.BLADE && resonance(stack) > 0) {
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocalFormatted(
                     "scc.gear.tip.resonance",
                     resonance(stack),
                     trim(resonance(stack) * RESONANCE_DAMAGE)));
         }
         if (GearModules.modular(stack)) {
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.DARK_AQUA + StatCollector.translateToLocalFormatted(
                     "scc.module.tip.gear",
                     GearModules.usedSlots(stack),
@@ -517,7 +526,8 @@ public final class StellarGear {
             for (StellarModule module : GearModules.installed(stack)) {
                 boolean on = GearModules.on(stack, module);
                 int setting = GearModules.setting(stack, module);
-                lines.add(
+                TooltipLines.add(
+                    lines,
                     tierFormat(module.forgeTier) + (on ? "  \u25a3 " : "  \u25a2 ")
                         + module.title()
                         + " "
@@ -529,33 +539,39 @@ public final class StellarGear {
             }
             int upkeep = ModuleInfo.upkeep(stack);
             if (upkeep > 0) {
-                lines.add(
+                TooltipLines.add(
+                    lines,
                     EnumChatFormatting.DARK_AQUA
                         + StatCollector.translateToLocalFormatted("scc.module.tip.upkeep", fe(upkeep)));
             }
         }
         if (kind == GearEffect.Kind.EXO_CHEST && tier >= GearEffect.PLASMA_SHIELD.tier) {
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.AQUA
                     + StatCollector.translateToLocalFormatted("scc.gear.tip.shield", shield(stack), SHIELD_MAX));
         }
         if (kind == GearEffect.Kind.EXO_CHEST && hasWings(stack)) {
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocalFormatted(
                     "scc.gear.tip.wings",
                     StatCollector.translateToLocal(
                         wingsElytra(stack) ? "scc.gear.ui.wings.elytra" : "scc.gear.ui.wings.creative"),
                     StatCollector.translateToLocal("scc.gear.ui.wings.boost." + wingsBoost(stack))));
         } else if (kind == GearEffect.Kind.EXO_CHEST && tier >= 5) {
-            lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.wings.how"));
+            TooltipLines
+                .add(lines, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.wings.how"));
         }
         if (kind.exo()) {
-            lines.add(
+            TooltipLines.add(
+                lines,
                 (tier >= 5 ? EnumChatFormatting.LIGHT_PURPLE : EnumChatFormatting.DARK_GRAY)
                     + StatCollector.translateToLocal("scc.gear.tip.setbonus"));
         }
         if (kind == GearEffect.Kind.DRILL && tier >= GearEffect.HAMMER.tier) {
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                     "scc.gear.tip.area",
                     areaSize(stack) + "\u00d7" + areaSize(stack),
@@ -573,28 +589,33 @@ public final class StellarGear {
             } else {
                 text = StatCollector.translateToLocal("scc.gear.tip.silk");
             }
-            lines.add(EnumChatFormatting.GRAY + text);
+            TooltipLines.add(lines, EnumChatFormatting.GRAY + text);
         }
         if (kind == GearEffect.Kind.DRILL && hasOmni(stack)) {
-            lines.add(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("scc.gear.tip.omni"));
+            TooltipLines
+                .add(lines, EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("scc.gear.tip.omni"));
         } else if (kind == GearEffect.Kind.DRILL && SHIFT.getAsBoolean()) {
-            lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.omni.how"));
+            TooltipLines
+                .add(lines, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.omni.how"));
         }
         GearLink.Link link = GearLink.link(stack);
         if (link != null) {
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.DARK_AQUA
                     + StatCollector.translateToLocalFormatted("scc.gear.tip.linked", link.x, link.y, link.z));
         }
         String design = GearDesign.design(stack);
         if (design != null) {
-            lines.add(
+            TooltipLines.add(
+                lines,
                 EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                     "scc.gear.tip.design",
                     StatCollector.translateToLocal("scc.design." + design)));
         }
         if (!SHIFT.getAsBoolean()) {
-            lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.shift"));
+            TooltipLines
+                .add(lines, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("scc.gear.tip.shift"));
         }
         String useKey;
         switch (kind) {
@@ -614,7 +635,7 @@ public final class StellarGear {
                 useKey = "scc.gear.tip.use.exo";
                 break;
         }
-        lines.add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal(useKey));
+        TooltipLines.add(lines, EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal(useKey));
     }
 
     /** Adds one empty and one full stack for each tier 0..5. */

@@ -11,14 +11,21 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.fluids.Fluid;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.miguelsilvaporto.sccport.craft.FluidKey;
+import io.github.miguelsilvaporto.sccport.craft.FluidStore;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.FakeMachine;
+import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestFluidStore;
 import io.github.miguelsilvaporto.sccport.processing.ProcessingTestSupport.TestStore;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
 
@@ -30,6 +37,206 @@ class ProcessingEngineTest {
 
     private static void advance(ProcessingEngine engine, FakeMachine... machines) {
         engine.tick(Arrays.asList(machines));
+    }
+
+    @Test
+    void idlePullAndDrainReadTheSettingsAndNeverTouchABusyRunningOrOwnedMachine() {
+        Item out = item("idle_out");
+        Fluid fluid = new Fluid("scc_idle_fluid");
+        FluidKey fluidKey = FluidKey.of(fluid, null);
+        TestStore store = new TestStore();
+        TestFluidStore fluids = new TestFluidStore();
+        FakeMachine machine = new FakeMachine("idle", "test:press");
+        ProcessingSettings settings = new ProcessingSettings();
+        ProcessingEngine engine = new ProcessingEngine(store);
+        engine.setFluidStore(fluids);
+        engine.applySettings(settings);
+
+        machine.putOutput(stack(out, 5));
+        machine.outputFluids.put(fluidKey, 1000);
+        machine.fluids.put(fluidKey, 500);
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(5L, store.count(key(out)), "default auto pull pulls finished output items");
+        assertTrue(
+            machine.outputContents()
+                .isEmpty());
+        assertEquals(
+            1000,
+            machine.outputFluids.get(fluidKey)
+                .intValue(),
+            "auto drain is off by default");
+        assertEquals(
+            500,
+            machine.fluids.get(fluidKey)
+                .intValue());
+
+        settings.setAutoPull(false);
+        settings.setAutoDrain(true);
+        machine.putOutput(stack(out, 2));
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(5L, store.count(key(out)), "auto pull off leaves finished output in the machine");
+        assertEquals(
+            2,
+            machine.outputContents()
+                .get(key(out))
+                .intValue());
+        assertEquals(1500L, fluids.getAmount(fluidKey), "auto drain takes output and unused input fluids");
+        assertTrue(machine.outputFluids.isEmpty());
+        assertTrue(
+            machine.inputFluids()
+                .isEmpty());
+
+        machine.busy = true;
+        machine.takeOutput(key(out), 100);
+        machine.putOutput(stack(out, 3));
+        machine.outputFluids.put(fluidKey, 200);
+        machine.fluids.put(fluidKey, 100);
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(
+            3,
+            machine.outputContents()
+                .get(key(out))
+                .intValue(),
+            "busy machine is not touched");
+        assertEquals(
+            200,
+            machine.outputFluids.get(fluidKey)
+                .intValue());
+        assertEquals(
+            100,
+            machine.fluids.get(fluidKey)
+                .intValue());
+        machine.busy = false;
+        machine.running = true;
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(
+            3,
+            machine.outputContents()
+                .get(key(out))
+                .intValue(),
+            "running machine is not touched");
+        assertEquals(
+            200,
+            machine.outputFluids.get(fluidKey)
+                .intValue());
+        assertEquals(
+            100,
+            machine.fluids.get(fluidKey)
+                .intValue());
+        machine.running = false;
+
+        CappedFluidStore capped = new CappedFluidStore(300L);
+        ProcessingEngine cappedEngine = new ProcessingEngine(new TestStore());
+        cappedEngine.setFluidStore(capped);
+        cappedEngine.applySettings(settings);
+        FakeMachine cappedMachine = new FakeMachine("capped", "test:press");
+        cappedMachine.outputFluids.put(fluidKey, 1000);
+        cappedMachine.fluids.put(fluidKey, 500);
+        cappedEngine.tick(Collections.singletonList(cappedMachine));
+        assertEquals(300L, capped.getAmount(fluidKey), "only the room in the network is drained");
+        assertEquals(
+            700,
+            cappedMachine.outputFluids.get(fluidKey)
+                .intValue());
+        assertEquals(
+            500,
+            cappedMachine.fluids.get(fluidKey)
+                .intValue());
+    }
+
+    private static final class CappedFluidStore implements FluidStore {
+
+        private final long capacity;
+        private final Map<FluidKey, Long> amounts = new LinkedHashMap<FluidKey, Long>();
+
+        CappedFluidStore(long capacity) {
+            this.capacity = capacity;
+        }
+
+        @Override
+        public long getAmount(FluidKey fluid) {
+            Long value = amounts.get(fluid);
+            return value == null ? 0L : value.longValue();
+        }
+
+        @Override
+        public long drain(FluidKey fluid, long amount, boolean simulate) {
+            long have = getAmount(fluid);
+            long taken = Math.min(have, Math.max(0L, amount));
+            if (taken > 0L && !simulate) {
+                amounts.put(fluid, Long.valueOf(have - taken));
+            }
+            return taken;
+        }
+
+        @Override
+        public long fill(FluidKey fluid, long amount, boolean simulate) {
+            long room = Math.max(0L, capacity - total());
+            long accepted = Math.min(Math.max(0L, amount), room);
+            if (accepted > 0L && !simulate) {
+                amounts.put(fluid, Long.valueOf(getAmount(fluid) + accepted));
+            }
+            return accepted;
+        }
+
+        private long total() {
+            long total = 0L;
+            for (Long value : amounts.values()) {
+                total += value == null ? 0L : value.longValue();
+            }
+            return total;
+        }
+    }
+
+    @Test
+    void higherPriorityOffersWinAndAreOnlySkippedWhenUnavailable() {
+        Item input = item("priority_in");
+        Item output = item("priority_out");
+        TaughtRecipe recipe = recipe(
+            "priority",
+            "test:press",
+            stack(output, 1),
+            RecipeIngredient.of(stack(input, 1), 1));
+        ProcessingSettings lowSettings = new ProcessingSettings();
+        lowSettings.setPriority(-11);
+        ProcessingSettings highSettings = new ProcessingSettings();
+        highSettings.setPriority(64);
+
+        FakeMachine low = new FakeMachine("low", "test:press").attach(recipe, 1);
+        FakeMachine high = new FakeMachine("high", "test:press").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(new TestStore().put(input, 4));
+        assertTrue(engine.start(recipe, 1));
+        // Low-priority calculator first in network scan order must not beat the high one.
+        engine.tickOffers(
+            Arrays.asList(
+                new ProcessingEngine.Offer(low, lowSettings, false),
+                new ProcessingEngine.Offer(high, highSettings, false)));
+        assertEquals("high", engine.machineId());
+        assertEquals(1, high.countIngredient(key(input)));
+        assertEquals(0, low.countIngredient(key(input)));
+
+        // A busy high-priority machine lets the lower one help.
+        high.busy = true;
+        ProcessingEngine fallback = new ProcessingEngine(new TestStore().put(input, 4));
+        assertTrue(fallback.start(recipe, 1));
+        fallback.tickOffers(
+            Arrays.asList(
+                new ProcessingEngine.Offer(high, highSettings, false),
+                new ProcessingEngine.Offer(low, lowSettings, false)));
+        assertEquals("low", fallback.machineId());
+        assertEquals(1, low.countIngredient(key(input)));
+
+        // Equal priorities keep the network scan order (stable sort).
+        FakeMachine first = new FakeMachine("first", "test:press").attach(recipe, 1);
+        FakeMachine second = new FakeMachine("second", "test:press").attach(recipe, 1);
+        ProcessingEngine equal = new ProcessingEngine(new TestStore().put(input, 4));
+        assertTrue(equal.start(recipe, 1));
+        equal.tickOffers(
+            Arrays.asList(
+                new ProcessingEngine.Offer(first, new ProcessingSettings(), false),
+                new ProcessingEngine.Offer(second, new ProcessingSettings(), false)));
+        assertEquals("first", equal.machineId());
+        assertEquals(0, second.countIngredient(key(input)));
     }
 
     private static void runToEnd(ProcessingEngine engine, FakeMachine machine) {
@@ -211,6 +418,176 @@ class ProcessingEngineTest {
         assertEquals(1, machine.countTool(pressKey), "the borrowed press stays in the machine");
         assertEquals(0L, store.count(pressKey), "the borrowed press is not taken as ours");
         assertEquals(1L, store.count(key(plate)));
+    }
+
+    @Test
+    void reverseInsertAndTheRecipeReversedFlagReverseIngredientInsertionOrder() {
+        Item a = item("reverse_a");
+        Item b = item("reverse_b");
+        Item out = item("reverse_out");
+        TaughtRecipe recipe = new TaughtRecipe(
+            "reverse",
+            "test:press",
+            key(out),
+            1,
+            Arrays.asList(new RecipeIngredient(key(a), 1, false), new RecipeIngredient(key(b), 1, false)));
+
+        ProcessingSettings settings = new ProcessingSettings();
+        settings.setReverseInsert(true);
+        FakeMachine machine = new FakeMachine("reverse", "test:press").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(
+            new TestStore().put(a, 1)
+                .put(b, 1));
+        engine.applySettings(settings);
+        assertTrue(engine.start(recipe, 1));
+        advance(engine, machine);
+        int insertA = indexOfPrefix(machine.events, "insertIngredient:" + key(a));
+        int insertB = indexOfPrefix(machine.events, "insertIngredient:" + key(b));
+        assertTrue(insertB >= 0 && insertA > insertB, "Reverse inserts B before A: " + machine.events);
+
+        TaughtRecipe reversedRecipe = new TaughtRecipe(
+            "reverse_flag",
+            "test:press",
+            key(out),
+            1,
+            Arrays.asList(new RecipeIngredient(key(a), 1, false), new RecipeIngredient(key(b), 1, false)),
+            Collections.<RecipeFluid>emptyList(),
+            Collections.<RecipeByproduct>emptyList(),
+            true);
+        FakeMachine flagMachine = new FakeMachine("reverse_flag", "test:press").attach(reversedRecipe, 1);
+        ProcessingEngine flagEngine = new ProcessingEngine(
+            new TestStore().put(a, 1)
+                .put(b, 1));
+        assertTrue(flagEngine.start(reversedRecipe, 1));
+        advance(flagEngine, flagMachine);
+        int flagA = indexOfPrefix(flagMachine.events, "insertIngredient:" + key(a));
+        int flagB = indexOfPrefix(flagMachine.events, "insertIngredient:" + key(b));
+        assertTrue(flagB >= 0 && flagA > flagB, "recipe reversed flag inserts B before A: " + flagMachine.events);
+
+        FakeMachine normalMachine = new FakeMachine("normal", "test:press").attach(recipe, 1);
+        ProcessingEngine normalEngine = new ProcessingEngine(
+            new TestStore().put(a, 1)
+                .put(b, 1));
+        assertTrue(normalEngine.start(recipe, 1));
+        advance(normalEngine, normalMachine);
+        int normalA = indexOfPrefix(normalMachine.events, "insertIngredient:" + key(a));
+        int normalB = indexOfPrefix(normalMachine.events, "insertIngredient:" + key(b));
+        assertTrue(normalA >= 0 && normalB > normalA, "default order inserts A before B: " + normalMachine.events);
+    }
+
+    @Test
+    void resetReturnsLingeringToolsSoASeparateOrderEngineDoesNotSeeThemAsForeign() {
+        Item toolA = tool("separate_tool_a");
+        Item iron = item("separate_iron");
+        Item outA = item("separate_out_a");
+        Item outB = item("separate_out_b");
+        ItemKey keyA = key(toolA);
+        TaughtRecipe needingTool = recipe(
+            "a",
+            "test:machine",
+            stack(outA, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(keyA));
+        TaughtRecipe noTool = recipe("b", "test:machine", stack(outB, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        TestStore store = new TestStore().put(toolA, 1)
+            .put(iron, 2);
+        FakeMachine machine = new FakeMachine("only", "test:machine");
+
+        ProcessingEngine first = new ProcessingEngine(store);
+        machine.attach(needingTool, 1);
+        assertTrue(first.start(needingTool, 1));
+        runToEnd(first, machine);
+        assertEquals(ProcessingEngine.Status.DONE, first.status());
+        assertEquals(1, machine.countTool(keyA), "the tool stays in the machine during the task");
+        assertEquals(0L, store.count(keyA));
+
+        // A new order job gets a new engine and calls reset after success; the old tool must be
+        // returned to storage instead of staying in the machine as a foreign tool.
+        first.reset();
+        assertEquals(0, machine.countTool(keyA), "reset takes the lingering tool back out");
+        assertEquals(1L, store.count(keyA), "and puts it back into storage");
+
+        ProcessingEngine second = new ProcessingEngine(store);
+        machine.attach(noTool, 1);
+        assertTrue(second.start(noTool, 1));
+        runToEnd(second, machine);
+        assertEquals(ProcessingEngine.Status.DONE, second.status(), "the next order is not blocked by a foreign tool");
+        assertEquals(1L, store.count(key(outB)));
+
+        // A full storage leaves the tool in the machine and keeps ownership for a later reset.
+        ToggleStore toggle = new ToggleStore();
+        toggle.put(toolA, 1);
+        toggle.put(iron, 1);
+        FakeMachine fullMachine = new FakeMachine("full", "test:machine");
+        fullMachine.attach(needingTool, 1);
+        ProcessingEngine fullEngine = new ProcessingEngine(toggle);
+        assertTrue(fullEngine.start(needingTool, 1));
+        runToEnd(fullEngine, fullMachine);
+        assertEquals(ProcessingEngine.Status.DONE, fullEngine.status());
+        assertEquals(1, fullMachine.countTool(keyA));
+        toggle.refuseInserts = true;
+        fullEngine.reset();
+        assertEquals(1, fullMachine.countTool(keyA), "a refusing network leaves the tool in the machine");
+    }
+
+    private static final class ToggleStore implements io.github.miguelsilvaporto.sccport.storage.ItemStore {
+
+        private final Map<ItemKey, Long> items = new LinkedHashMap<ItemKey, Long>();
+        boolean refuseInserts;
+
+        void put(Item item, int amount) {
+            ItemKey key = key(item);
+            Long current = items.get(key);
+            items.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + amount));
+        }
+
+        @Override
+        public Map<ItemKey, Long> list() {
+            return new LinkedHashMap<ItemKey, Long>(items);
+        }
+
+        @Override
+        public long count(ItemKey key) {
+            Long value = items.get(key);
+            return value == null ? 0L : value.longValue();
+        }
+
+        @Override
+        public ItemStack insert(ItemStack input, boolean simulate) {
+            if (input == null || input.stackSize <= 0 || input.getItem() == null) {
+                return input;
+            }
+            if (refuseInserts) {
+                return input.copy();
+            }
+            if (!simulate) {
+                ItemKey key = ItemKey.of(input);
+                Long current = items.get(key);
+                items.put(key, Long.valueOf((current == null ? 0L : current.longValue()) + input.stackSize));
+            }
+            return null;
+        }
+
+        @Override
+        public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+            if (key == null || amount <= 0) {
+                return null;
+            }
+            long have = count(key);
+            int taken = (int) Math.min(have, (long) amount);
+            if (taken <= 0) {
+                return null;
+            }
+            if (!simulate) {
+                long left = have - taken;
+                if (left > 0L) {
+                    items.put(key, Long.valueOf(left));
+                } else {
+                    items.remove(key);
+                }
+            }
+            return key.toStack(taken);
+        }
     }
 
     @Test
@@ -705,5 +1082,118 @@ class ProcessingEngineTest {
         assertEquals(1L, store.count(key(gear)), "output came back once storage had room");
         assertEquals(0L, store.count(key(iron)));
         assertTrue(machine.inputs.isEmpty() && machine.outputs.isEmpty());
+    }
+
+    private static FakeMachine reloaded(FakeMachine old) {
+        FakeMachine fresh = new FakeMachine(old.id, old.type).attach(old.activeRecipe, old.cookTicks);
+        fresh.tools.putAll(old.tools);
+        fresh.inputs.putAll(old.inputs);
+        fresh.outputs.putAll(old.outputs);
+        return fresh;
+    }
+
+    @Test
+    void aToolIsNeverTakenOutOfAMachineThatIsNoLongerInTheWorld() {
+        Item press = tool("stale_press");
+        Item iron = item("stale_iron");
+        Item plate = item("stale_plate");
+        TaughtRecipe recipe = recipe(
+            "stale",
+            "test:machine",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(key(press)));
+
+        // Broken: the block has dropped the press already, the object still shows it.
+        TestStore store = new TestStore().put(press, 1)
+            .put(iron, 1);
+        FakeMachine broken = new FakeMachine("m", "test:machine").attach(recipe, 1);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        runToEnd(engine, broken);
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        broken.available = false;
+        engine.reset();
+        assertEquals(0L, store.count(key(press)), "the press lies on the ground, not in the network as well");
+
+        // Reloaded: another object stands at the same place and holds the press now.
+        store = new TestStore().put(press, 1)
+            .put(iron, 1);
+        FakeMachine before = new FakeMachine("m", "test:machine").attach(recipe, 1);
+        engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 1));
+        runToEnd(engine, before);
+        FakeMachine after = reloaded(before);
+        engine.tick(Collections.singletonList(after));
+        engine.reset();
+        assertEquals(1L, store.count(key(press)));
+        assertEquals(0, after.countTool(key(press)), "taken out of the machine that exists");
+    }
+
+    @Test
+    void aRunningOrderGoesOnInTheReloadedMachineAndNotInTheOldObject() {
+        Item press = tool("reload_press");
+        Item iron = item("reload_iron");
+        Item plate = item("reload_plate");
+        TaughtRecipe recipe = recipe(
+            "reload",
+            "test:machine",
+            stack(plate, 1),
+            RecipeIngredient.of(stack(iron, 1), 1),
+            RecipeIngredient.tool(key(press)));
+        TestStore store = new TestStore().put(press, 1)
+            .put(iron, 3);
+        FakeMachine before = new FakeMachine("m", "test:machine").attach(recipe, 2);
+        ProcessingEngine engine = new ProcessingEngine(store);
+        assertTrue(engine.start(recipe, 3));
+        engine.tick(Collections.singletonList(before));
+        assertEquals(1, before.countIngredient(key(iron)));
+        FakeMachine after = reloaded(before);
+        for (int i = 0; i < 60 && engine.isActive(); i++) {
+            after.tick();
+            engine.tick(Collections.singletonList(after));
+        }
+        assertEquals(ProcessingEngine.Status.DONE, engine.status());
+        engine.reset();
+        assertEquals(3L, store.count(key(plate)));
+        assertEquals(1L, store.count(key(press)));
+        assertEquals(4L, store.total());
+        assertTrue(after.tools.isEmpty() && after.inputs.isEmpty() && after.outputs.isEmpty());
+    }
+
+    /** A network may say there is room and then have none, for example when its last chest was just broken. */
+    @Test
+    void whatPullTookButCouldNotStoreIsKeptThroughResetSaveAndTheNextTask() {
+        Item out = item("kept_out");
+        Item iron = item("kept_iron");
+        Item plate = item("kept_plate");
+        final boolean[] broken = { true };
+        TestStore store = new TestStore() {
+
+            @Override
+            public ItemStack insert(ItemStack input, boolean simulate) {
+                return broken[0] && !simulate ? input : super.insert(input, simulate);
+            }
+        };
+        store.put(iron, 1);
+        FakeMachine machine = new FakeMachine("m", "test:machine");
+        machine.putOutput(stack(out, 5));
+        ProcessingEngine engine = new ProcessingEngine(store);
+        engine.tick(Collections.singletonList(machine));
+        assertEquals(
+            Long.valueOf(5L),
+            engine.pendingItems()
+                .get(key(out)));
+        engine.reset();
+        ProcessingEngine loaded = new ProcessingEngine(store);
+        loaded.readFromNBT(engine.writeToNBT());
+        TaughtRecipe recipe = recipe("kept", "test:machine", stack(plate, 1), RecipeIngredient.of(stack(iron, 1), 1));
+        machine.attach(recipe, 1);
+        assertTrue(loaded.start(recipe, 1));
+        broken[0] = false;
+        runToEnd(loaded, machine);
+        assertEquals(5L, store.count(key(out)));
+        assertEquals(1L, store.count(key(plate)));
+        assertEquals(6L, store.total());
     }
 }

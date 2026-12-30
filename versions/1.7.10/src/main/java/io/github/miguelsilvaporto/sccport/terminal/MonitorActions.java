@@ -17,10 +17,13 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterJobView;
 import io.github.miguelsilvaporto.sccport.crafter.CrafterNetwork;
 import io.github.miguelsilvaporto.sccport.fluid.NetworkFluids;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemKey;
+import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 import io.github.miguelsilvaporto.sccport.terminal.fluid.ForgeFluidContainerAccess;
@@ -30,6 +33,51 @@ import io.github.miguelsilvaporto.sccport.terminal.fluid.TerminalFluids;
 public final class MonitorActions {
 
     private MonitorActions() {}
+
+    private static final class FreshItemStore implements ItemStore {
+
+        private final NetworkView view;
+
+        FreshItemStore(NetworkView view) {
+            this.view = view;
+        }
+
+        @Override
+        public Map<ItemKey, Long> list() {
+            return view.list();
+        }
+
+        @Override
+        public long count(ItemKey key) {
+            return view.count(key);
+        }
+
+        @Override
+        public ItemStack insert(ItemStack input, boolean simulate) {
+            return view.insert(input, simulate);
+        }
+
+        @Override
+        public ItemStack extract(ItemKey key, int amount, boolean simulate) {
+            return view.extractFresh(key, amount, simulate);
+        }
+    }
+
+    private static ItemStore fresh(NetworkView view) {
+        return view == null ? null : new FreshItemStore(view);
+    }
+
+    private static boolean ready(NetworkView view, EntityPlayer player, Object owner) {
+        if (view == null) {
+            return false;
+        }
+        view.keepFresh(owner == null ? player : owner);
+        if (view.isDiscovering() && !view.readMissing()) {
+            tell(player, "scc.craft.msg.network_reading");
+            return false;
+        }
+        return true;
+    }
 
     // ---------------------------------------------------------------------------------------
     // Storage Monitor
@@ -74,29 +122,44 @@ public final class MonitorActions {
             return true;
         }
         NetworkView view = NetworkCache.view(world, x, y, z);
+        if (view != null && !ready(view, player, state)) {
+            return true;
+        }
+        ItemStore store = fresh(view);
         IInventory inventory = new PlayerMainInventory(player.inventory);
         int heldSlot = player.inventory.currentItem;
         ItemStack held = heldSlot >= 0 && heldSlot < inventory.getSizeInventory() ? inventory.getStackInSlot(heldSlot)
             : null;
+        SccSecurity.Right right = SccSecurity.Right.TAKE;
+        if (held != null && held.getItem() != null) {
+            io.github.miguelsilvaporto.sccport.terminal.fluid.FluidContainerAccess.ItemFluid in = ForgeFluidContainerAccess.INSTANCE
+                .fluidOf(held);
+            if (in == null || in.getAmount() > 0L) {
+                right = SccSecurity.Right.PUT;
+            }
+        }
+        if (!SccSecurity.check(player, world, x, y, z, right)) {
+            return false;
+        }
         TerminalFluids fluids = view == null ? TerminalFluids.EMPTY : new NetworkFluids(view);
         MonitorClicks.Result outcome;
         if (held != null && held.getItem() != null) {
             MonitorClicks.Result fluid = MonitorFluidActions
                 .useHeldContainer(ForgeFluidContainerAccess.INSTANCE, fluids, state, inventory, heldSlot);
             outcome = fluid != null ? fluid
-                : MonitorClicks.withItem(view, state, inventory, heldSlot, player.isSneaking());
+                : MonitorClicks.withItem(store, state, inventory, heldSlot, player.isSneaking());
         } else if (player.isSneaking()) {
-            outcome = MonitorClicks.emptyHand(view, state, inventory, true);
+            outcome = MonitorClicks.emptyHand(store, state, inventory, true);
         } else if (state.fluidMode()) {
             outcome = MonitorFluidActions.fillBucketFromStorage(
                 ForgeFluidContainerAccess.INSTANCE,
                 fluids,
-                view,
+                store,
                 state,
                 inventory,
                 new ItemStack(Items.bucket));
         } else {
-            outcome = MonitorClicks.emptyHand(view, state, inventory, false);
+            outcome = MonitorClicks.emptyHand(store, state, inventory, false);
         }
         applyResult(world, player, outcome, state, x, y, z, side, changed);
         return true;
@@ -109,10 +172,10 @@ public final class MonitorActions {
         }
         if (outcome.getOverflow() != null && outcome.getOverflow()
             .getItem() != null && outcome.getOverflow().stackSize > 0) {
-            player.dropPlayerItemWithRandomChoice(outcome.getOverflow(), false);
+            PlayerItems.give(player, outcome.getOverflow());
         }
         if (outcome.isChanged()) {
-            player.inventory.markDirty();
+            PlayerItems.changed(player);
             updateHeld(player);
         }
         if (outcome.getMessageKey() != null) {
@@ -148,16 +211,23 @@ public final class MonitorActions {
         if (state == null || !state.hasWatch()) {
             return false;
         }
+        if (!SccSecurity.check(player, world, master.x(), master.y(), master.z(), SccSecurity.Right.TAKE)) {
+            return false;
+        }
         NetworkView view = NetworkCache.view(world, master.x(), master.y(), master.z());
+        if (view != null && !ready(view, player, state)) {
+            return true;
+        }
+        ItemStore store = fresh(view);
         IInventory inventory = new PlayerMainInventory(player.inventory);
         TerminalFluids fluids = view == null ? TerminalFluids.EMPTY : new NetworkFluids(view);
         MonitorClicks.Result outcome = state.fluidMode() ? MonitorFluidActions.fillBucketFromStorage(
             ForgeFluidContainerAccess.INSTANCE,
             fluids,
-            view,
+            store,
             state,
             inventory,
-            new ItemStack(Items.bucket)) : MonitorClicks.leftClick(view, state, inventory);
+            new ItemStack(Items.bucket)) : MonitorClicks.leftClick(store, state, inventory);
         applyResult(world, player, outcome, state, master.x(), master.y(), master.z(), master.side(), null);
         return true;
     }
@@ -187,6 +257,9 @@ public final class MonitorActions {
         }
         CalculatorMonitorState state = MonitorAccess.calculatorState(world, master);
         if (state == null) {
+            return false;
+        }
+        if (!SccSecurity.check(player, world, master.x(), master.y(), master.z(), SccSecurity.Right.TAKE)) {
             return false;
         }
         if (player.isSneaking()) {
@@ -221,6 +294,9 @@ public final class MonitorActions {
         }
         CalculatorMonitorState state = MonitorAccess.calculatorState(world, master);
         if (state == null) {
+            return false;
+        }
+        if (!SccSecurity.check(player, world, master.x(), master.y(), master.z(), SccSecurity.Right.TAKE)) {
             return false;
         }
         NetworkView view = NetworkCache.view(world, master.x(), master.y(), master.z());
@@ -261,9 +337,15 @@ public final class MonitorActions {
         if (world.isRemote) {
             return true;
         }
+        if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.TAKE)) {
+            return false;
+        }
         NetworkView view = NetworkCache.view(world, x, y, z);
         if (view == null) {
             tell(player, "scc.msg.monitor.no_network");
+            return true;
+        }
+        if (!ready(view, player, player)) {
             return true;
         }
         player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("scc.gui.craftmon.title"));

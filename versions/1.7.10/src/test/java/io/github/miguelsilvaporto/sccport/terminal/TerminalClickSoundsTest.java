@@ -3,6 +3,7 @@ package io.github.miguelsilvaporto.sccport.terminal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.Collections;
 
@@ -31,6 +32,46 @@ class TerminalClickSoundsTest {
 
     private static InventoryStore storage(IInventory inventory) {
         return new InventoryStore(Collections.singletonList(inventory));
+    }
+
+    @Test
+    void protectedOpenTerminalCannotBeStoredFromCursorOrShiftClick() {
+        Item terminal = item();
+        Item extra = item();
+        TestInventory storage = new TestInventory(2);
+        TestInventory player = new TestInventory(36);
+        ItemStack open = stack(terminal, 1);
+        TerminalClicks.Result blocked = TerminalClicks.applyWithSound(
+            storage(storage),
+            player,
+            open,
+            TerminalClick.storage(TerminalClick.BUTTON_LEFT, false, null),
+            open);
+        assertEquals(TerminalClicks.Sound.NONE, blocked.getSound());
+        assertSame(open, blocked.getCursor());
+        assertNull(storage.getStackInSlot(0));
+
+        ItemStack storedExtra = TerminalClicks
+            .applyWithSound(
+                storage(storage),
+                player,
+                stack(extra, 1),
+                TerminalClick.storage(TerminalClick.BUTTON_LEFT, false, null),
+                open)
+            .getCursor();
+        assertNull(storedExtra);
+        assertNotNull(storage.getStackInSlot(0));
+
+        player.put(0, open);
+        TerminalClicks.Result shiftBlocked = TerminalClicks.applyWithSound(
+            storage(storage),
+            player,
+            null,
+            TerminalClick.player(0, TerminalClick.BUTTON_LEFT, true),
+            open);
+        assertEquals(TerminalClicks.Sound.NONE, shiftBlocked.getSound());
+        assertSame(open, player.getStackInSlot(0));
+        assertEquals(1, storage.getStackInSlot(0).stackSize);
     }
 
     @Test

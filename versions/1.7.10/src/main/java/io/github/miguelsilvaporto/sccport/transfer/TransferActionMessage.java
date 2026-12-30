@@ -17,6 +17,7 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.github.miguelsilvaporto.sccport.NetworkMessageGuard;
 import io.github.miguelsilvaporto.sccport.block.BlockTransferCalculator;
 import io.github.miguelsilvaporto.sccport.block.TileEntityTransferCalculator;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.netty.buffer.ByteBuf;
 
 /**
@@ -315,6 +316,9 @@ public final class TransferActionMessage implements IMessage {
                 }
                 TileEntity tile = world.getTileEntity(message.x, message.y, message.z);
                 if (!(tile instanceof TileEntityTransferCalculator)) {
+                    return null;
+                }
+                if (!SccSecurity.check(player, world, message.x, message.y, message.z, SccSecurity.Right.BUILD)) {
                     return null;
                 }
                 TileEntityTransferCalculator calculator = (TileEntityTransferCalculator) tile;

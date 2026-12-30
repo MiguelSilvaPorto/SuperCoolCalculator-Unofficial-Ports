@@ -20,6 +20,7 @@ import io.github.miguelsilvaporto.sccport.GuiHandler;
 import io.github.miguelsilvaporto.sccport.SccPort;
 import io.github.miguelsilvaporto.sccport.block.ConnectorLookup;
 import io.github.miguelsilvaporto.sccport.block.NetworkBlocks;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.settings.SettingsBlockContainer;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
@@ -180,6 +181,9 @@ public class BlockVaultStorage extends SettingsBlockContainer implements Upgrada
             return false;
         }
         if (!world.isRemote) {
+            if (!SccSecurity.check(player, world, x, y, z, SccSecurity.Right.BUILD)) {
+                return true;
+            }
             player.openGui(SccPort.instance, GuiHandler.BASE + ConnectorLookup.STANDALONE, world, x, y, z);
         }
         return true;
@@ -240,7 +244,7 @@ public class BlockVaultStorage extends SettingsBlockContainer implements Upgrada
         if (world.isRemote) {
             world.markBlockRangeForRenderUpdate(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
         } else {
-            NetworkCache.invalidate(world);
+            NetworkCache.neighborChanged(world, x, y, z, neighbour);
         }
     }
 

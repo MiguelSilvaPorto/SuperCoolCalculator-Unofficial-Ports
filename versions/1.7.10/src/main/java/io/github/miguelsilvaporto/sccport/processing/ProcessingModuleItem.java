@@ -15,6 +15,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 /** One installable module of the Processing Calculator (Routing, Supply or Pattern). */
 public final class ProcessingModuleItem extends Item {
@@ -43,6 +44,7 @@ public final class ProcessingModuleItem extends Item {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc_processing.tip." + moduleId));
+        TooltipLines
+            .add(tooltip, EnumChatFormatting.GRAY + StatCollector.translateToLocal("scc_processing.tip." + moduleId));
     }
 }

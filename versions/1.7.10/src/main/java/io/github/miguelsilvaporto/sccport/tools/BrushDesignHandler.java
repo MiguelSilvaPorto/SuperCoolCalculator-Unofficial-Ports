@@ -11,6 +11,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 
 /** Updates the held brush design with server validation. */
 public final class BrushDesignHandler implements IMessageHandler<BrushDesignMessage, IMessage> {
@@ -39,7 +40,7 @@ public final class BrushDesignHandler implements IMessageHandler<BrushDesignMess
         if (!DesignBrushItem.setDesign(brush, design)) {
             return false;
         }
-        player.inventory.markDirty();
+        PlayerItems.changed(player);
         return true;
     }
 

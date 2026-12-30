@@ -9,15 +9,29 @@ package io.github.miguelsilvaporto.sccport.terminal;
 import java.util.List;
 
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.parts.WrenchDrops;
 
 /** Drops crafting grid stacks into the world once, never in two places. */
 public final class CraftingDrops {
 
     private CraftingDrops() {}
+
+    /**
+     * Puts a stack into the player's inventory and drops what does not fit. The game's own method
+     * answers true as soon as one piece fitted, so the rest has to be looked at.
+     */
+    public static void giveOrDrop(EntityPlayer player, ItemStack stack) {
+        ItemStack clean = CraftingGridState.normalize(stack);
+        if (player == null || clean == null) {
+            return;
+        }
+        PlayerItems.give(player, clean.copy());
+    }
 
     public static void drop(World world, int x, int y, int z, List<ItemStack> stacks) {
         if (world == null || world.isRemote || stacks == null) {

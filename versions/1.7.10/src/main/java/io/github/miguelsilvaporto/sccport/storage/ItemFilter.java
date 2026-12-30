@@ -197,6 +197,88 @@ public final class ItemFilter {
         return cached.booleanValue();
     }
 
+    /** Same decision as {@link #accepts(ItemStack)} without building or copying an ItemStack. */
+    public boolean acceptsKey(ItemKey key) {
+        if (key == null || key.getItem() == null) {
+            return false;
+        }
+        if (isEmpty()) {
+            return true;
+        }
+        Item item = key.getItem();
+        if (exactFor(item) || oreRulesPresent()) {
+            return decideKey(item, key);
+        }
+        Boolean cached = cache.get(item);
+        if (cached == null) {
+            cached = Boolean.valueOf(decideKey(item, key));
+            cache.put(item, cached);
+        }
+        return cached.booleanValue();
+    }
+
+    private boolean decideKey(Item item, ItemKey key) {
+        if (rules == null) {
+            rules = compile();
+        }
+        boolean hasPositive = false;
+        boolean matchedPositive = false;
+        for (Rule rule : rules) {
+            if (!rule.forItems()) {
+                continue;
+            }
+            if (!rule.deny) {
+                hasPositive = true;
+            }
+            if (hitsKey(rule, item, key)) {
+                if (rule.deny) {
+                    return blacklist;
+                }
+                matchedPositive = true;
+            }
+        }
+        boolean allowed = matchedPositive || !hasPositive;
+        return blacklist != allowed;
+    }
+
+    private boolean hitsKey(Rule rule, Item item, ItemKey key) {
+        if (rule.item != null) {
+            if (rule.item != item) {
+                return false;
+            }
+            if (!rule.exact) {
+                return true;
+            }
+            if (key.getDamage() != rule.exactDamage) {
+                return false;
+            }
+            NBTTagCompound tag = key.rawTag();
+            if (rule.exactTag == null) {
+                return tag == null;
+            }
+            return rule.exactTag.equals(tag);
+        }
+        if (rule.orePattern == null) {
+            return false;
+        }
+        List<String> names;
+        try {
+            names = ores.namesOf(key.toStack(1));
+        } catch (Throwable ignored) {
+            return false;
+        }
+        if (names == null) {
+            return false;
+        }
+        for (String name : names) {
+            if (name != null && rule.orePattern.matcher(name)
+                .matches()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean exactFor(Item item) {
         if (exactItems == null) {
             if (rules == null) {

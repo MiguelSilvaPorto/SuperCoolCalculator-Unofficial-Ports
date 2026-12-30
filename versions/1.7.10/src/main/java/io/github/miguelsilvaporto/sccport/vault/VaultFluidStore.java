@@ -50,6 +50,36 @@ public final class VaultFluidStore implements IFluidHandler {
     private final FluidStackFactory stacks;
     private final List<Entry> content = new ArrayList<Entry>();
     private final List<NBTTagCompound> unreadable = new ArrayList<NBTTagCompound>();
+    private long version;
+    private boolean damaged;
+
+    /** The contents at one moment, made in one short pass; may be read by any thread. */
+    static final class Snapshot implements VaultStoreSnapshot {
+
+        private final List<Entry> content;
+        private final List<NBTTagCompound> unreadable;
+        private final long total;
+
+        Snapshot(List<Entry> content, List<NBTTagCompound> unreadable, long total) {
+            this.content = content;
+            this.unreadable = unreadable;
+            this.total = total;
+        }
+
+        @Override
+        public long stored() {
+            return total;
+        }
+
+        @Override
+        public NBTTagCompound toTag() {
+            NBTTagCompound target = new NBTTagCompound();
+            NBTTagList list = new NBTTagList();
+            appendRows(list, content, unreadable);
+            target.setTag("tanks", list);
+            return target;
+        }
+    }
 
     public VaultFluidStore(int tanks, int perTank, Runnable changed) {
         this(tanks, perTank, changed, FluidStackFactory.FORGE);
@@ -130,6 +160,38 @@ public final class VaultFluidStore implements IFluidHandler {
         return !unreadable.isEmpty();
     }
 
+    public boolean isDamaged() {
+        return damaged;
+    }
+
+    /** Puts the store into the damaged state: every read and write refuses work from now on. */
+    public void markDamaged() {
+        damaged = true;
+        content.clear();
+        unreadable.clear();
+        version++;
+    }
+
+    public long contentVersion() {
+        return version;
+    }
+
+    public int kinds() {
+        return content.size() + unreadable.size();
+    }
+
+    public Snapshot snapshot() {
+        List<Entry> entries = new ArrayList<Entry>(content.size());
+        for (Entry entry : content) {
+            entries.add(new Entry(entry.key, entry.amount));
+        }
+        List<NBTTagCompound> raw = new ArrayList<NBTTagCompound>(unreadable.size());
+        for (NBTTagCompound each : unreadable) {
+            raw.add((NBTTagCompound) each.copy());
+        }
+        return new Snapshot(entries, raw, totalAmount());
+    }
+
     public List<Entry> entries() {
         List<Entry> copy = new ArrayList<Entry>(content.size());
         for (Entry entry : content) {
@@ -161,7 +223,7 @@ public final class VaultFluidStore implements IFluidHandler {
 
     /** Long form used by the network/drain code; returns the accepted mB (long). */
     public long fillKey(FluidKey key, long amount, boolean simulate) {
-        if (key == null || amount <= 0L) {
+        if (key == null || amount <= 0L || damaged) {
             return 0L;
         }
         int capacity = capacity();
@@ -200,6 +262,7 @@ public final class VaultFluidStore implements IFluidHandler {
             remaining -= moved;
         }
         if (!simulate && accepted > 0L) {
+            version++;
             changed.run();
         }
         return accepted;
@@ -207,7 +270,7 @@ public final class VaultFluidStore implements IFluidHandler {
 
     /** Long form used by the network/drain code; drains matching entries from the end. */
     public long drainKey(FluidKey key, long amount, boolean simulate) {
-        if (key == null || amount <= 0L) {
+        if (key == null || amount <= 0L || damaged) {
             return 0L;
         }
         long remaining = amount;
@@ -231,6 +294,7 @@ public final class VaultFluidStore implements IFluidHandler {
             remaining -= take;
         }
         if (!simulate && removed > 0L) {
+            version++;
             changed.run();
         }
         return removed;
@@ -239,6 +303,7 @@ public final class VaultFluidStore implements IFluidHandler {
     public void clear() {
         content.clear();
         unreadable.clear();
+        version++;
     }
 
     @Override
@@ -314,8 +379,7 @@ public final class VaultFluidStore implements IFluidHandler {
     // NBT: tanks:[FluidStack NBT, ...]; unknown fluids kept verbatim in the same list
     // ---------------------------------------------------------------------------------------
 
-    public void save(NBTTagCompound target) {
-        NBTTagList list = new NBTTagList();
+    private static void appendRows(NBTTagList list, List<Entry> content, List<NBTTagCompound> unreadable) {
         for (Entry entry : content) {
             if (entry.amount <= 0) {
                 continue;
@@ -332,12 +396,19 @@ public final class VaultFluidStore implements IFluidHandler {
         for (NBTTagCompound raw : unreadable) {
             list.appendTag(raw.copy());
         }
+    }
+
+    public void save(NBTTagCompound target) {
+        NBTTagList list = new NBTTagList();
+        appendRows(list, content, unreadable);
         target.setTag("tanks", list);
     }
 
     public void load(NBTTagCompound source) {
         content.clear();
         unreadable.clear();
+        damaged = false;
+        version++;
         if (source == null) {
             return;
         }

@@ -1377,3 +1377,160 @@ Recipes adapted from x/data/scc/recipe/{stellar_pocket,portable_scanner,design_b
 stellar_pocket_upgrade_18,stellar_pocket_upgrade_27}.json into ToolsRecipes.java and NeiRecipePages.java;
 stellar_pocket tags have no 1.7.10 item-tag equivalent and are documented in docs/research/pocket-scanner.md.
 The energizing_socket recipe is a documented GTNH substitute because Powah is absent.
+
+Gravity Lift, Gravity Gauntlet, Gravity Grenade, Star Lasso, Star Bubble and Little Star:
+- de/scc/calculator/cosmos/GravityLift.java, GravityLiftBlock.java, GravityLiftBlockEntity.java, Cosmos.java,
+  client/cosmos/GravityLiftRenderer.java, client/cosmos/LiftClient.java, gear/Gauntlet.java,
+  gear/GravityGauntletItem.java, gear/GravityGrenadeEntity.java, gear/GravityGrenadeItem.java,
+  gear/StarLassoItem.java, gear/StarBubbleItem.java, gear/LittleStarEntity.java, gear/LittleStarItem.java,
+  gear/StarGadgets.java, gear/GadgetEvents.java, network/SccProtection.java, client/gear/GadgetClient.java,
+  client/gear/LittleStarRenderer.java, client/gear/LittleStarLight.java, client/gear/StarVoxels.java,
+  client/gear/VoxelMesh.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gravity/
+- x/data/scc/recipe/gravity_lift.json, gravity_gauntlet.json, gravity_grenade.json, star_lasso.json,
+  star_bubble.json, little_star.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gravity/GravityRecipes.java
+- x/assets/scc/textures/block/gravity_lift_top.png (and .mcmeta), gravity_lift_side.png, gravity_lift_bottom.png,
+  textures/item/gravity_gauntlet.png, gravity_grenade.png, star_lasso.png, star_bubble.png, star_bubble_passive.png,
+  star_bubble_small.png, star_bubble_hostile.png, little_star.png, textures/entity/voxel.png
+  -> versions/1.7.10/src/main/resources/assets/scc_gravity/textures/
+- x/assets/scc/sounds/gravity_lift.ogg -> versions/1.7.10/src/main/resources/assets/scc_unofficial/sounds/gravity_lift.ogg
+- Their texts from x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/resources/assets/scc_gravity/lang/
+
+Logic Calculator (node editor; 1.7.10 port):
+- de/scc/calculator/network/LogicCalculatorBlock.java, LogicCalculatorBlockEntity.java,
+  LogicPlan.java, LogicPayload.java, LogicEditPayload.java, LogicRadio.java, LogicTemplates.java,
+  client/screen/LogicEditorScreen.java, LogicPreview.java, client/LogicLibrary.java,
+  client/screen/ItemPickerScreen.java (picker behaviour and texts), client/guide/Guide.java and
+  GuideScreen.java (logic guide/template entries), compat/jade/LogicCalculatorProvider.java
+  (node/action counts), SccPower.java (logic upkeep 100), SccRegistry.java (registration order,
+  recipe lookups), x/data/scc/recipe/logic_calculator.json (GCG/PRP/GQG),
+  x/assets/scc/models/block/logic_calculator.json (13 boxes, UVs, fullbright faces)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/logic/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/logic/client/
+  Actual port files: logic/TileEntityLogicCalculator.java, BlockLogicCalculator.java,
+  ItemLogicCalculator.java, LogicBlocks.java, LogicMod.java, LogicPlan.java, LogicPayload.java,
+  LogicEditPayload.java, LogicPayloadHandler.java, LogicEditHandler.java, LogicNetwork.java,
+  LogicCommonProxy.java, LogicAccess.java, LogicItemKey.java, LogicRadio.java, LogicTemplates.java,
+  LogicLibrary.java, LogicRoute.java, LogicRouteInfo.java, LogicOrders.java, LogicJobLog.java,
+  LogicRendererIds.java; logic/client/LogicEditorRules.java, LogicEditorScreen.java,
+  LogicPreview.java, LogicItemPickerScreen.java, LogicRouteEditor.java, LogicClientBridge.java,
+  LogicClientProxy.java, LogicCalculatorRenderer.java, LogicHud.java.
+  Shared registration/integration edits: SccPort.java, SccTab.java, block/NetworkBlocks.java,
+  controller/ControllerHooks.java, controller/ControllerJoin.java, tier/SccRecipes.java,
+  processing/ProcessingEngine.java, processing/ProcessingOrders.java,
+  processing/TileEntityProcessingCalculator.java (raw upkeep 100, tab order after requester,
+  recipe GCG/PRP/GQG, network membership, calc hold hook and finished-order log hook).
+- x/assets/scc/textures/block/logic_calculator_front.png, logic_calculator_back.png,
+  logic_calculator_side.png, logic_calculator_top.png
+  -> versions/1.7.10/src/main/resources/assets/scc_logic/textures/blocks/
+- Logic Calculator, node, template, library, route, error, guide, Jade, picker and message texts
+  adapted from x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/resources/assets/scc_logic/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_logic/lang/pt_BR.lang
+  -> docs/research/logic-calculator.md (complete study, texts and port decisions)
+
+Cable facades and Security Terminal (adapted for the 1.7.10 port)
+================================================================
+Textures copied from x/assets/scc/textures/:
+- x/assets/scc/textures/item/facade.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/facade.png
+- x/assets/scc/textures/item/facade_frame.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/items/facade_frame.png
+- x/assets/scc/models/item/facade_frame.json
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/facade_frame.json
+- x/assets/scc/textures/block/security_terminal_front.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/security_terminal_front.png
+- x/assets/scc/textures/block/security_terminal_back.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/security_terminal_back.png
+- x/assets/scc/textures/block/security_terminal_side_l.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/security_terminal_side_l.png
+- x/assets/scc/textures/block/security_terminal_side_r.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/security_terminal_side_r.png
+- x/assets/scc/textures/block/security_terminal_top.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/security_terminal_top.png
+- x/assets/scc/textures/block/security_terminal_bottom.png
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/textures/blocks/security_terminal_bottom.png
+Java (adapted code, layout, colours, messages or rules):
+- de/scc/calculator/network/FacadeItem.java, Facades.java, FacadeRecipe.java,
+  FacadeDisplayRecipes.java, FacadeShell.java, FacadeFaces.java,
+  client/CableFacadeRenderer.java, client/FacadeItemRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/itemmodel/ItemModelRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/itemmodel/FacadeCube.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadeItem.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadeBlocks.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadeLook.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadeRecipe.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadeRecipes.java
+- de/scc/calculator/network/FacadeShell.java, CableBlock.java, CableBusBlock.java,
+  CableBusBlockEntity.java (covered state, part/panel drops and swapping)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/BlockCableCovered.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/BlockCable.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/block/TileEntityCable.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/CableRenderer.java
+- de/scc/calculator/client/FacadeLevelView.java, FacadeTracker.java, FacadeBakedModel.java,
+  CableFacadeRenderer.java (facade view, position tracking, wrench view and outline)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadeBlockAccess.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/facade/FacadePositions.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/FacadeXray.java
+- de/scc/calculator/network/SccSecurity.java, SccCommands.java, SecurityTerminalBlock.java,
+  SecurityTerminalBlockEntity.java, SecurityEditPayload.java, SecurityViewPayload.java,
+  PanelPlacement.java, WallPanel.java, SccParts.java,
+  client/screen/SecurityScreen.java (rights, checks, owner, terminal/panel placement,
+  global interact/place/break and wrench rules)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/SccSecurity.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/TileEntitySecurityTerminal.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/BlockSecurityTerminal.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/ItemSecurityTerminal.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/ContainerSecurity.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/SecurityView.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/SecurityActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/SecurityViewMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/SecurityNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/SecurityServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/SecurityRecipes.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/security/client/GuiSecurityTerminal.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/SccHelp.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/CommandNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/TileEntityCalculatorController.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerConfig.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerCommandLogic.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/GuiHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/NetworkEvents.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/PartWrenchLogic.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalGuiHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/MonitorActions.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/network/TerminalClickHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/fluid/TerminalFluidClickHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/network/CraftingActionHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/network/CraftingTransferHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/network/CraftingGridRequestHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/network/TerminalResyncHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/network/TerminalLayoutHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/network/MonitorReportRequestHandler.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/OrderServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/RecentOrders.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/order/AvailableServer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/ConnectorActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/breaking/BreakingActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/distributor/DistributorActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/forge/ForgeActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/parts/PartActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/ProcessingActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/processing/CustomRecipeMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/sky/SkyActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/transfer/TransferActionMessage.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/gear/GearLink.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/wireless/WirelessAccess.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/tools/ScannerServer.java
+- data/scc/recipe/security_terminal.json, x/data/scc/recipe/facade.json and
+  x/assets/scc/lang/en_us.json, pt_br.json (facade/security names, tooltips, messages, GUI,
+  commands and help texts)
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_terminals/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_terminals/lang/pt_BR.lang
+- de/scc/calculator/compat/jei/FacadeJeiRecipes.java (sample blocks and page data)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiRecipePages.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/nei/NeiRecipeAdapter.java

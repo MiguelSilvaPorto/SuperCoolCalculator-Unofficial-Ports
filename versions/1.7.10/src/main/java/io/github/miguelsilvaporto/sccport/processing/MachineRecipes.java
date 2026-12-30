@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import net.minecraft.item.ItemStack;
 
@@ -43,11 +44,9 @@ public final class MachineRecipes {
                 continue;
             }
             int count = Math.max(1, Math.min(64 * 4, ingredient.count()));
+            List<ItemStack> accepted = acceptedStacks(ingredient);
             for (int i = 0; i < count; i++) {
-                ingredients.add(
-                    Ingredient.of(
-                        ingredient.item()
-                            .toStack(1)));
+                ingredients.add(Ingredient.of(accepted));
             }
         }
         java.util.Map<FluidKey, Long> fluids = new LinkedHashMap<FluidKey, Long>();
@@ -101,6 +100,10 @@ public final class MachineRecipes {
     public static TaughtRecipe fromCraftRecipe(CraftRecipe recipe) {
         if (recipe == null || !recipe.isMachineRecipe()) {
             return null;
+        }
+        TaughtRecipe original = originalRecipe(recipe);
+        if (original != null) {
+            return original;
         }
         Map<ItemKey, Long> consumed = new LinkedHashMap<ItemKey, Long>();
         for (Ingredient ingredient : recipe.getIngredients()) {
@@ -212,6 +215,128 @@ public final class MachineRecipes {
             special,
             recipe.getGtEut(),
             recipe.getGtDuration());
+    }
+
+    /**
+     * Recovers the original machine recipe with its slot order, alternatives and special value
+     * when it came from the machine recipe catalog. Plans only carry CraftRecipe, which merges
+     * equal unit ingredients; looking the original up keeps assembly line slots separate.
+     */
+    private static TaughtRecipe originalRecipe(CraftRecipe recipe) {
+        String machineType = recipe.getMachineType();
+        if (machineType == null || machineType.isEmpty()) {
+            return null;
+        }
+        try {
+            List<TaughtRecipe> originals = MachineRecipeCatalog.taughtRecipesFor(machineType);
+            if (originals == null || originals.isEmpty()) {
+                return null;
+            }
+            ItemKey output = ItemKey.of(recipe.getOutput());
+            for (TaughtRecipe candidate : originals) {
+                // The cheap comparison first: a map has thousands of recipes to convert.
+                if (candidate == null || !Objects.equals(candidate.output(), output) || !candidate.usable()) {
+                    continue;
+                }
+                CraftRecipe converted = toCraftRecipe(candidate);
+                if (converted != null && samePlanRecipe(converted, recipe)) {
+                    return candidate;
+                }
+            }
+        } catch (Throwable ignored) {
+            // fall back to the merged recipe below
+        }
+        return null;
+    }
+
+    private static boolean samePlanRecipe(CraftRecipe first, CraftRecipe second) {
+        if (first == null || second == null) {
+            return false;
+        }
+        if (!Objects.equals(ItemKey.of(first.getOutput()), ItemKey.of(second.getOutput()))
+            || first.getOutputCount() != second.getOutputCount()) {
+            return false;
+        }
+        if (!Objects.equals(first.getMachineType(), second.getMachineType())) {
+            return false;
+        }
+        if (!first.getFluidInputs()
+            .equals(second.getFluidInputs())
+            || !first.getFluidOutputs()
+                .equals(second.getFluidOutputs())) {
+            return false;
+        }
+        if (first.getGtEut() != second.getGtEut() || first.getGtDuration() != second.getGtDuration()) {
+            return false;
+        }
+        if (!sameStack(first.getCircuit(), second.getCircuit())
+            || !sameStack(first.getSpecialItem(), second.getSpecialItem())
+            || first.isCircuitFree() != second.isCircuitFree()) {
+            return false;
+        }
+        if (!sameIngredients(first.getIngredients(), second.getIngredients())) {
+            return false;
+        }
+        return sameIngredients(first.getTools(), second.getTools());
+    }
+
+    private static boolean sameIngredients(List<Ingredient> first, List<Ingredient> second) {
+        if (first == null || second == null) {
+            return first == second;
+        }
+        if (first.size() != second.size()) {
+            return false;
+        }
+        for (int i = 0; i < first.size(); i++) {
+            List<ItemStack> aAccepted = first.get(i)
+                .getAccepted();
+            List<ItemStack> bAccepted = second.get(i)
+                .getAccepted();
+            if (aAccepted.size() != bAccepted.size()) {
+                return false;
+            }
+            for (int j = 0; j < aAccepted.size(); j++) {
+                if (!Objects.equals(ItemKey.of(aAccepted.get(j)), ItemKey.of(bAccepted.get(j)))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean sameStack(ItemStack first, ItemStack second) {
+        if (first == null || second == null) {
+            return first == second;
+        }
+        return Objects.equals(ItemKey.of(first), ItemKey.of(second));
+    }
+
+    private static List<ItemStack> acceptedStacks(RecipeIngredient ingredient) {
+        List<ItemStack> accepted = new ArrayList<ItemStack>();
+        ItemStack primary = ingredient.item()
+            .toStack(1);
+        if (primary != null) {
+            accepted.add(primary);
+        }
+        for (RecipeIngredient alternative : ingredient.alternatives()) {
+            ItemStack stack = alternative.item()
+                .toStack(1);
+            if (stack == null) {
+                continue;
+            }
+            boolean duplicate = false;
+            for (ItemStack existing : accepted) {
+                if (ItemKey.of(existing)
+                    .equals(ItemKey.of(stack))) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                accepted.add(stack);
+            }
+        }
+        return accepted;
     }
 
     /** Converts an optional ItemStack into an ItemKey. */

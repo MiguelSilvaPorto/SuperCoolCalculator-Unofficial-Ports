@@ -12,9 +12,11 @@ variants and animates them follows the 1.7.3 client classes listed at the end.
 | `wireless_terminal`, `wireless_crafting_terminal` | `wireless_terminal*.json`, `wireless_crafting_terminal*.json` | 3D in GUI, hand and ground; open frames `open1..4` |
 | `wrench` | `wrench.json`, `wrench_spin1..3.json` | 3D everywhere; spin frames while used |
 | `network_tool`, `settings_card` | `network_tool.json`, `settings_card.json` | 3D everywhere |
+| `guide`, `design_brush`, `portable_scanner` | `guide*.json`, `design_brush.json`, `portable_scanner.json` | 3D everywhere; guide open frames |
 | `stellar_drill`, `stellar_blade`, `stellar_bow` | `stellar_*.json` and `gear3d/*.json` | flat 16x16 icon in GUI; 3D in hand and ground |
+| `facade` | `facade.json` (`builtin/entity`) and `facade_frame.json` | 3D frame plus stamped block cube in every context; see §8 |
 
-The 395 model JSONs are stored under
+The 401 model JSONs are stored under
 `versions/1.7.10/src/main/resources/assets/scc_unofficial/models/item/` and the 60 new
 textures (plus their 30 `.mcmeta` files) under `textures/items/gear3d/`. The 150 existing
 item/design textures already in the port are reused by icon name. Model JSONs are copied
@@ -255,6 +257,10 @@ orientation is the 1.7.10 one; the model itself uses the original `fixed` transf
 - Item frame rotation has 4 steps (1.7.10 limit), not 8.
 - The drill/blade/bow GUI uses the existing flat icon, as required; the 3D model is for
   hand and ground.
+- The facade frame (`facade_frame.json`) is drawn with the same `ModelLibrary` and display
+  transforms as the other copied item models; the stamped block cube is drawn with the
+  block's own 1.7.10 icons and `getRenderColor` tint. A missing, throwing or incomplete
+  block icon set leaves the frame alone (no cube). See §8.
 
 ## 7. Original files read/adapted
 
@@ -263,4 +269,111 @@ Code: `client/SccClientSetup.java`, `client/SccClientEvents.java` (tickFlip/ease
 igniteStage, held keys), `client/cosmos/CosmosClient.java` (designed property),
 `network/WrenchItem.java` (spinTick), `network/WirelessTerminalItem.java` (flip fields).
 Java ports: `itemmodel/*`, `client/itemmodel/*`, `ItemWrench.java` (spinTick), small
-registration calls in `GearClient`, `PartsClientProxy`, `TerminalClientProxy`.
+registration calls in `GearClient`, `PartsClientProxy`, `TerminalClientProxy`, `ClientProxy`
+(facade), `FacadeItemRenderer.java` -> `FacadeCube.java` and `ItemModelRenderer.java`.
+
+## 8. Audit: `builtin/entity` and multi-box models (items and blocks)
+
+Every port item and block whose original model is `builtin/entity` or has more than one
+element is listed here. "Port" says how the port draws it and whether it still shows a flat
+sheet of parts. Only one was wrong before this task: the facade item drew
+`facade_frame.png` as a flat icon off the middle of the slot and ignored the stamped block.
+It now draws the original frame boxes and the stamped block cube (see §8.1). All other
+entries already drew in 3D; blocks marked *full cube* use the original per-face icons with
+the original display transform, but the port draws a solid 1.7.10 block cube instead of the
+original inset box frame (no flat sheet and no missing colour; a documented simplification,
+not a flat-sheet bug).
+
+### Items
+
+| Item (port) | Original model | Port |
+|---|---|---|
+| `design_brush` | `item/design_brush.json` (5 boxes, tintindex 0) | 3D in GUI, hand and ground (`ItemModelRenderer`); brush design tint |
+| `guide` | `item/guide.json`, `guide_open1.json`, `guide_open2.json` (8 boxes) | 3D everywhere; open animation frames |
+| `network_tool` | `item/network_tool.json` (4 boxes) | 3D everywhere |
+| `portable_scanner` | `item/portable_scanner.json` (4 boxes) | 3D everywhere |
+| `settings_card` | `item/settings_card.json` (4 boxes) | 3D everywhere |
+| `wireless_terminal` | `wireless_terminal.json`, `_open1..4` (7/6 boxes) | 3D everywhere; open animation |
+| `wireless_crafting_terminal` | `wireless_crafting_terminal.json`, `_open1..4` (7/6 boxes) | 3D everywhere; open animation |
+| `wrench` | `wrench.json`, `wrench_spin1..3.json` (9 boxes) | 3D everywhere; spin frames |
+| `stellar_drill` | `stellar_drill.json` + `gear3d/drill_*` (`separate_transforms`, multi-box base) | 3D in hand, ground and item frame; GUI flat icon as original; design tint |
+| `stellar_blade` | `stellar_blade.json` + `gear3d/blade_*` (`separate_transforms`, multi-box base) | 3D in hand, ground and frame; GUI flat icon as original; design tint |
+| `stellar_bow` | `stellar_bow.json` + `gear3d/bow_*` (`separate_transforms`, multi-box base) | 3D in hand, ground and frame; GUI flat icon as original; design tint |
+| `star_shield`, blocking variant | `star_shield.json`, `star_shield_blocking.json` (`builtin/entity`, 2-box ShieldModel) | 3D in hand, first person, ground and item frame (`StarShieldRenderer`); GUI flat `star_shield_icon` as original |
+| `facade` | `facade.json` (`builtin/entity`, 5-box `facade_frame.json` + 0.3125 block cube) | **repaired**: 3D frame + stamped cube in slot, hand, ground and frame; tint and alpha; blank = frame alone; see §8.1 |
+| `chrono_dial` | `chrono_dial.json` (`builtin/entity`) | Not ported (Chrono Dial block/item absent) |
+| `substance` | `substance.json` (`builtin/entity`) | Not ported (fluid/chemical pseudo-item absent) |
+| `wormhole_remote` | `wormhole_remote.json` (4 boxes) | Not ported (Wormhole Gate/Remote absent) |
+
+### Blocks
+
+| Block (port registry) | Original model | Port |
+|---|---|---|
+| `cable` (and internal `cable_covered`) | `block/cable_item.json` (3 boxes), `cable_core/arm`, `cable_port_*` | `CableRenderer`: core + arms in the slot, core/arms/connectors/panels in world (3D) |
+| `calculator_controller` | `block/calculator_controller(_active).json` (7 boxes) | full 3D cube with per-face active textures (`BlockCalculatorController.getIcon`); inset frame simplified |
+| `item_storage`, `fluid_storage`, `energy_storage` (6 tiers each = 18 blocks) | `block/<kind>[_<tier>].json` (+ `_fill1..4`, `_top`, `_bottom`; 7 boxes) | full 3D cube with base/fill/top/bottom icons (`BlockVaultStorage.getIcon`); inset frame simplified. Chemical/source/soul storage and their models are not ported |
+| `breaking_calculator` + 5 tiers | `block/breaking_calculator*.json` (13 boxes + active) | `BreakingCalculatorRenderer` 13 boxes with active textures |
+| `interface` | `block/interface.json` (13 boxes) | full 3D cube with per-face icons; inset frame simplified |
+| `requester` | `block/requester.json` (13 boxes) | full 3D cube with per-face icons; inset frame simplified |
+| `constructor` | `block/constructor.json` (8 boxes) | full 3D cube with per-face icons; inset frame simplified |
+| `destructor` | `block/destructor.json` (8 boxes) | full 3D cube with per-face icons; inset frame simplified |
+| `redstone_emitter` | `block/redstone_emitter(_lit).json` (13 boxes) | `PartsBlockRenderer` 13 boxes |
+| `toggle_bus` | `block/toggle_bus(_open).json` (13 boxes) | `PartsBlockRenderer` 13 boxes + cable arms |
+| `item_collector` | `block/item_collector.json` (13 boxes) | `PartsBlockRenderer` 13 boxes |
+| `storage_terminal` | `block/terminal.json` (13 boxes) | `TerminalBlockRenderer` 13 boxes |
+| `crafting_terminal` | `block/crafting_terminal.json` (12 boxes) | `TerminalBlockRenderer` 12 boxes |
+| `transfer_calculator` + 5 tiers | `block/transfer_calculator*.json` (13 boxes + active) | `TransferCalculatorRenderer` 13 boxes with active textures |
+| `processing_calculator` + 5 tiers | `block/processing_calculator*.json` (22 boxes + active) | full 3D cube with per-face `getIcon` active textures; 22-box frame simplified |
+| `network_antenna` | `block/network_antenna.json` (7 boxes) | `WirelessBlockRenderer` 7 boxes |
+| `wireless_transmitter`, `wireless_receiver` | `block/wireless_*.json` (2 boxes + active) | `WirelessBlockRenderer` 2 boxes with active textures |
+| `sky_harvester`, `big_sky_harvester`, `huge_sky_harvester` | `block/sky_harvester*.json` (12/13/13 boxes) | `SkyBlockRenderer` + `StarModel` original boxes; formed state hidden, TESR tower |
+| `harvester_mast` | `block/harvester_mast.json` (21 boxes) | `SkyBlockRenderer` + `StarModel` 21 boxes; formed state TESR |
+| `harvester_mirror` | `block/harvester_mirror.json` (10 boxes) | `SkyBlockRenderer` + `StarModel` 10 boxes; formed deck + frame ports |
+| `star_anvil` | `block/star_anvil.json` (6 boxes) | `ForgeRenderer` 6 boxes |
+| `star_forge` | `block/star_forge.json` (15 boxes) | `ForgeRenderer` + `StarModel` 15 boxes; formed state TESR |
+| `star_forge_frame` | `block/star_forge_frame.json` (11 boxes) | `ForgeRenderer` + `StarModel` 11 boxes; formed frame ports |
+| `focus_pylon` | `block/focus_pylon.json` (8 boxes) | `ForgeRenderer` + `StarModel` 8 boxes |
+| `energizing_socket` | `block/energizing_socket.json` (9 boxes) | `SocketBlockRenderer` 9 boxes |
+| `stellar_distributor` + 5 tiers | `block/stellar_distributor*.json` (9 boxes + active) | `DistributorRenderer` 9 boxes with active textures |
+| `calculation_crafter` + 5 tiers | `block/calculation_crafter*.json` (7 boxes + active) | `CrafterRenderer` 7 boxes with active textures |
+| `big_calculation_crafter` + 5 tiers, `huge_calculation_crafter` + 5 tiers | `block/great_crafter_*.json` (8 boxes; `_formed` 4 boxes) | `CrafterRenderer` 8/4 boxes + `GreatCrafterRenderer` effects |
+| `crafter_lattice` | `block/crafter_lattice*.json` (3 boxes; formed 2) | `CrafterRenderer` 3/2 boxes |
+| `crafter_spire` | `block/crafter_spire*.json` (5 boxes; formed 7) | `CrafterRenderer` 5/7 boxes |
+
+Single-box models are outside the multi-box list and are also drawn as 3D boxes by
+`PanelItemRenderer` / their ISBRH: `storage_connector`, `storage_monitor`,
+`crafting_monitor`, `calculator_monitor`, `security_terminal`, `wall_terminal`,
+`wall_crafting_terminal`, `wall_redstone_emitter`, `wall_transfer_calculator*`,
+`wall_processing_calculator*`, and the single-box `starlight_lamp*` / `starlight_glass*` /
+`starlight_path*` deco blocks. `star_quarry*` uses the vanilla full-cube
+`orientable_with_bottom` model (plus its TESR); `starlight` is an invisible light block.
+Unported original multi-box block families (planetarium, stellar cradle, wormhole gate,
+EMC/matter/job links, chisel/reconstructor/gooey/transformation/logic calculators,
+confinement coil, constellation pedestal, meteors, etc.) are not in the port.
+
+### 8.1 Facade item renderer (`FacadeItemRenderer` in the original)
+
+- **Frame**: the five boxes of `item/facade_frame.json` (top/bottom bars y 2.5..4 and
+  12..13.5, side bars x 2.5..4 and 12..13.5 for y 4..12, all z 7.3..8.7; inner plate
+  3.9..12.1 x 3.9..12.1 x 7.4..8.0), normalized /16 and loaded through `ModelLibrary` so
+  UVs and display transforms are the original ones. Its 16x16 sheet uses only the two
+  8x8 parts in the left half: side faces `[0,0,8,8]`, top/bottom and inner plate
+  `[0,8,8,16]`.
+- **Stamped block cube** (`FacadeCube`): from the original `FacadeItemRenderer.cube`
+  transform `translate(0.34375, 0.34375, 0.3125)` and `scale(0.3125, 0.3125, 0.3125)`, i.e.
+  normalized x/y `0.34375..0.65625`, z `0.3125..0.625`. All six faces are drawn, in block
+  side order down/up/north/south/west/east, with `Block.getIcon(side, meta)` (so grass,
+  leaves, glass, logs, furnaces, etc. use their own per-face icon), `Block.getRenderColor(meta)`
+  tint (grass/leaves), alpha test for glass holes, no culling, and the block face shade
+  factors `0.5/1/0.8/0.8/0.6/0.6`. Blank facades and blocks whose icon is null, incomplete
+  or throws draw the frame alone.
+- **Contexts**: the original `facade.json` display entries (`gui` 22/-28/-8, `ground`
+  0/0/0 translation 0/3/0 scale 0.5, `fixed` 0/180/0, `thirdperson_righthand` 0/-90/25
+  translation 0/4/2 scale 0.75, `firstperson_righthand` 0/-90/25 translation 1.13/3.2/1.13
+  scale 0.68) come from `facade_frame.json` (identical to `facade.json`). `ModelNode`
+  converts them to the 1.7.10 matrices used by the other catalog models for slot, first
+  person, third person, ground and item frame.
+- **Geometry checks** (`FacadeItemModelTest`): frame bounds and 120 vertices, every UV
+  rectangle inside one of the two painted 8x8 sheet parts, combined frame + cube inside
+  the 16x16 slot and centered within one pixel, cube bounds/placement and all six normals
+  present; `FacadeIconTest` covers missing/throwing icons.

@@ -10,6 +10,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 
 /** Star Chart item: right-click opens the sky map window (client side only). */
 public class StarChartItem extends Item {
@@ -35,6 +36,6 @@ public class StarChartItem extends Item {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(EnumChatFormatting.GRAY + SkyText.tr("scc.tip.star_chart", ""));
+        TooltipLines.add(tooltip, EnumChatFormatting.GRAY + SkyText.tr("scc.tip.star_chart", ""));
     }
 }

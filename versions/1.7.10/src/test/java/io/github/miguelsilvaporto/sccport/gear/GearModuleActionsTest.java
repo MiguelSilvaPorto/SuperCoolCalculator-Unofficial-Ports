@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -121,6 +122,8 @@ class GearModuleActionsTest {
 
     private static final class FakeWorld extends World {
 
+        private int drops;
+
         private FakeWorld() {
             super(null, "", (WorldSettings) null, (WorldProvider) null, null);
         }
@@ -129,8 +132,18 @@ class GearModuleActionsTest {
             try {
                 FakeWorld world = (FakeWorld) UNSAFE.allocateInstance(FakeWorld.class);
                 world.isRemote = false;
+                world.rand = new java.util.Random(7L);
+                Field providerField = World.class.getDeclaredField("provider");
+                providerField.setAccessible(true);
+                providerField.set(world, new WorldProvider() {
+
+                    @Override
+                    public String getDimensionName() {
+                        return "GearTest";
+                    }
+                });
                 return world;
-            } catch (InstantiationException e) {
+            } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }
         }
@@ -148,6 +161,15 @@ class GearModuleActionsTest {
         @Override
         public net.minecraft.entity.Entity getEntityByID(int id) {
             return null;
+        }
+
+        @Override
+        public boolean spawnEntityInWorld(Entity entity) {
+            if (entity instanceof EntityItem && ((EntityItem) entity).getEntityItem() != null
+                && ((EntityItem) entity).getEntityItem().stackSize > 0) {
+                drops++;
+            }
+            return true;
         }
     }
 
@@ -183,7 +205,8 @@ class GearModuleActionsTest {
 
     @Test
     void serverActionInstallsAndRemovesWithoutLossOrDouble() {
-        TestPlayer player = player(FakeWorld.create());
+        FakeWorld world = FakeWorld.create();
+        TestPlayer player = player(world);
         ItemStack tool = drill(5);
         player.inventory.mainInventory[0] = tool;
         player.inventory.mainInventory[1] = new ItemStack(GearModules.item(StellarModule.EFFICIENCY), 2);
@@ -215,12 +238,13 @@ class GearModuleActionsTest {
                 .apply(player, where, ModuleActionMessage.REMOVE, StellarModule.EFFICIENCY.ordinal(), 0));
         assertEquals(0, GearModules.count(tool, StellarModule.EFFICIENCY));
         assertEquals(2, moduleCount(player.inventory, StellarModule.EFFICIENCY));
-        assertEquals(0, player.drops);
+        assertEquals(0, world.drops);
     }
 
     @Test
     void fullInventoryDropsRemovedModuleInsteadOfLosingIt() {
-        TestPlayer player = player(FakeWorld.create());
+        FakeWorld world = FakeWorld.create();
+        TestPlayer player = player(world);
         ItemStack tool = blade(5);
         assertTrue(GearModules.install(tool, StellarModule.LOOTING));
         assertTrue(GearModules.install(tool, StellarModule.LOOTING));
@@ -235,12 +259,13 @@ class GearModuleActionsTest {
             ModuleActionMessage.apply(player, where, ModuleActionMessage.REMOVE, StellarModule.LOOTING.ordinal(), 0));
         assertEquals(0, GearModules.count(tool, StellarModule.LOOTING));
         assertEquals(0, moduleCount(player.inventory, StellarModule.LOOTING));
-        assertEquals(2, player.drops, "both removed modules were dropped, not deleted");
+        assertEquals(2, world.drops, "both removed modules were dropped, not deleted");
     }
 
     @Test
     void removingIntoPartialStackMergesUpToTheItemLimitAndDropsOnlyOverflow() {
-        TestPlayer player = player(FakeWorld.create());
+        FakeWorld world = FakeWorld.create();
+        TestPlayer player = player(world);
         ItemStack tool = blade(5);
         for (int i = 0; i < 3; i++) {
             assertTrue(GearModules.install(tool, StellarModule.LOOTING));
@@ -267,7 +292,7 @@ class GearModuleActionsTest {
                 StellarModule.LOOTING.ordinal(),
                 0));
         assertEquals(16, player.inventory.mainInventory[1].stackSize);
-        assertEquals(1, player.drops);
+        assertEquals(1, world.drops);
         assertEquals(1, GearModules.count(tool, StellarModule.LOOTING));
     }
 

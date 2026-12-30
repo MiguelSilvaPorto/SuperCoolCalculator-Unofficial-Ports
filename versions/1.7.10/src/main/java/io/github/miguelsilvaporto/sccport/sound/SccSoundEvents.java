@@ -38,6 +38,7 @@ public final class SccSoundEvents {
     public static final String JOB_STUCK = event("job_stuck");
     public static final String WIRELESS_LINK = event("wireless_link");
     public static final String DRILL_WHIR = event("drill_whir");
+    public static final String GRAVITY_LIFT = event("gravity_lift");
 
     // Sky Harvester events of the original (assets/scc_sky).
     public static final String SKY_HARVESTER_BEAM = "scc_sky:harvester_beam";
@@ -71,6 +72,7 @@ public final class SccSoundEvents {
     public static final String VANILLA_DRAGON_WINGS = "mob.enderdragon.wings";
     public static final String VANILLA_IRONGOLEM_HIT = "mob.irongolem.hit";
     public static final String VANILLA_HORSE_ARMOR = "mob.horse.armor";
+    public static final String VANILLA_PORTAL_TRIGGER = "portal.trigger";
     public static final String VANILLA_NOTE_BASS = "note.bass";
     public static final String VANILLA_FIREWORKS_TWINKLE = "fireworks.twinkle";
     public static final String VANILLA_FIREWORKS_LAUNCH = "fireworks.launch";
@@ -86,6 +88,11 @@ public final class SccSoundEvents {
         map.put("AMETHYST_BLOCK_RESONATE", AMETHYST_RESONATE);
         map.put("AMETHYST_BLOCK_HIT", AMETHYST_HIT);
         map.put("AMETHYST_CLUSTER_BREAK", AMETHYST_CLUSTER_BREAK);
+        map.put("AMETHYST_BLOCK_BREAK", AMETHYST_CLUSTER_BREAK);
+        map.put("RESPAWN_ANCHOR_CHARGE", ANCHOR_DEPLETE);
+        map.put("PORTAL_TRIGGER", VANILLA_PORTAL_TRIGGER);
+        map.put("ENDER_PEARL_THROW", VANILLA_BOW);
+        map.put("ENDER_DRAGON_FLAP", VANILLA_DRAGON_WINGS);
         map.put("BEACON_POWER_SELECT", BEACON_SELECT);
         map.put("BEACON_ACTIVATE", BEACON_ACTIVATE);
         map.put("BEACON_DEACTIVATE", BEACON_DEACTIVATE);
@@ -127,6 +134,7 @@ public final class SccSoundEvents {
                 JOB_STUCK,
                 WIRELESS_LINK,
                 DRILL_WHIR,
+                GRAVITY_LIFT,
                 SKY_HARVESTER_BEAM,
                 SKY_HARVESTER_PULSE,
                 SKY_HARVESTER_COLLECT,

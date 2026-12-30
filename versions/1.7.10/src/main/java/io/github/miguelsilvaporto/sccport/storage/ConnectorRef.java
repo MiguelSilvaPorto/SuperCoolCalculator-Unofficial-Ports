@@ -1,6 +1,7 @@
 package io.github.miguelsilvaporto.sccport.storage;
 
 import java.util.AbstractMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -160,7 +161,9 @@ public final class ConnectorRef {
     }
 
     public boolean hidden(ItemKey key) {
-        return key != null && hidden(key.toStack(1));
+        return key != null && state.hidesFiltered()
+            && !state.filter()
+                .acceptsKey(key);
     }
 
     private StorageAccess.ItemVisibility visibility() {
@@ -180,6 +183,14 @@ public final class ConnectorRef {
     private StorageAccess.Storage unseen(Set<Object> seen) {
         return StorageAccess.inspect(world, targetX(), targetY(), targetZ(), targetSide(), seen, visibility())
             .storage();
+    }
+
+    /** Read-side storage with the shared dedup set, or null when this connector does not read. */
+    StorageAccess.Storage readStorage(Set<Object> seen) {
+        if (!alive() || !reads()) {
+            return null;
+        }
+        return unseen(seen);
     }
 
     /**
@@ -252,6 +263,24 @@ public final class ConnectorRef {
         return storage.insert(input, simulate);
     }
 
+    ItemStack insertTracked(ItemStack input, boolean simulate, List<StorageLogic.SlotChange> changes) {
+        if (input == null || input.stackSize <= 0) {
+            return input;
+        }
+        if (!alive() || !writes()) {
+            return input;
+        }
+        if (!state.filter()
+            .accepts(input)) {
+            return input;
+        }
+        StorageAccess.Storage storage = storage();
+        if (storage == null) {
+            return input;
+        }
+        return storage.insertTracked(input, simulate, changes);
+    }
+
     public ItemStack extract(ItemKey key, int amount, boolean simulate) {
         if (key == null || amount <= 0 || !alive() || !reads() || hidden(key)) {
             return null;
@@ -261,6 +290,17 @@ public final class ConnectorRef {
             return null;
         }
         return storage.extract(key, amount, simulate);
+    }
+
+    ItemStack extractTracked(ItemKey key, int amount, boolean simulate, List<StorageLogic.SlotChange> changes) {
+        if (key == null || amount <= 0 || !alive() || !reads() || hidden(key)) {
+            return null;
+        }
+        StorageAccess.Storage storage = storage();
+        if (storage == null) {
+            return null;
+        }
+        return storage.extractTracked(key, amount, simulate, changes);
     }
 
     /**

@@ -16,6 +16,9 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
+import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.load.WorkLoad;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
@@ -28,17 +31,37 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
 
     private final CraftingGridAccess access;
     private final CraftingGridLogic.RecipeFinder finder;
+    private final CraftingGridLogic.CraftListener craftListener;
+    private ShiftCraftSession pendingShift;
+    private final List<ItemStack> pendingHomeless = new ArrayList<ItemStack>();
     private long lastSentRevision = Long.MIN_VALUE;
+    private long lastShiftTick = Long.MIN_VALUE;
+    private boolean gridSyncWanted;
     private boolean closed;
 
     public ContainerCraftingTerminal(EntityPlayer player, World world, int x, int y, int z, CraftingGridAccess access,
         boolean serverSide) {
+        this(
+            player,
+            world,
+            x,
+            y,
+            z,
+            access,
+            serverSide,
+            serverSide && world != null ? new VanillaCraftingRecipes(world) : null,
+            serverSide ? new PlayerCraftListener(player, world) : null);
+    }
+
+    ContainerCraftingTerminal(EntityPlayer player, World world, int x, int y, int z, CraftingGridAccess access,
+        boolean serverSide, CraftingGridLogic.RecipeFinder finder, CraftingGridLogic.CraftListener craftListener) {
         super(player, world, x, y, z, serverSide);
         if (!isServerSide()) {
             applyLayout(getColumns(), CraftingTerminalLayout.DEFAULT_ROWS);
         }
         this.access = serverSide ? access : null;
-        this.finder = serverSide && world != null ? new VanillaCraftingRecipes(world) : null;
+        this.finder = serverSide ? finder : null;
+        this.craftListener = serverSide ? craftListener : null;
     }
 
     /** Factory for the standalone Crafting Terminal block. */
@@ -96,6 +119,11 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         return access == null ? null : access.gridState();
     }
 
+    /** True when this container belongs to a Wireless Crafting Terminal item. */
+    public boolean wirelessCrafting() {
+        return access instanceof WirelessCraftingGridAccess;
+    }
+
     @Override
     public boolean canInteractWith(EntityPlayer p) {
         if (!isServerSide()) {
@@ -122,17 +150,99 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
 
     @Override
     public void detectAndSendChanges() {
+        if (isServerSide() && !closed && pendingShift != null) {
+            continueShiftCraft();
+        }
         super.detectAndSendChanges();
         if (!isServerSide() || closed || access == null) {
             return;
         }
         CraftingGridState state = access.gridState();
-        if (state == null) {
-            return;
-        }
-        if (state.revision() != lastSentRevision) {
+        if (state != null && (gridSyncWanted || state.revision() != lastSentRevision)) {
             sendGridSync(true);
         }
+    }
+
+    /** The rest of a shift click that did not fit into the time of one tick. */
+    private void continueShiftCraft() {
+        try {
+            if (canInteractWith(terminalPlayer())) {
+                stepShiftCraft();
+            } else {
+                cancelPendingShift();
+            }
+        } catch (RuntimeException e) {
+            cancelPendingShift();
+            SccPort.LOG.warn("A shift click in a crafting terminal was stopped by an error", e);
+        }
+        deliverHomeless();
+    }
+
+    private void stepShiftCraft() {
+        World world = terminalWorld();
+        CraftingGridState state = gridState();
+        if (world == null || state == null || !pendingShift.worksOn(state)) {
+            cancelPendingShift();
+            return;
+        }
+        ShiftCraftSession session = pendingShift;
+        NetworkView network = NetworkCache.view(world, getX(), getY(), getZ());
+        if (!SccSecurity.may(terminalPlayer(), network, SccSecurity.Right.TAKE)) {
+            cancelPendingShift();
+            return;
+        }
+        lastShiftTick = world.getTotalWorldTime();
+        boolean crafted;
+        long start = System.nanoTime();
+        try {
+            crafted = session.step(network, start + WorkLoad.slice(WorkLoad.Kind.CRAFTING));
+        } finally {
+            markTerminalDirty();
+            WorkLoad.spent(
+                WorkLoad.Kind.CRAFTING,
+                network,
+                world.provider == null ? 0 : world.provider.dimensionId,
+                getX(),
+                getY(),
+                getZ(),
+                System.nanoTime() - start);
+        }
+        if (session.isDone()) {
+            pendingShift = null;
+        }
+        if (crafted) {
+            gridSyncWanted = true;
+            networkTouched();
+        }
+    }
+
+    private void cancelPendingShift() {
+        if (pendingShift != null) {
+            pendingShift.cancel();
+            pendingShift = null;
+        }
+    }
+
+    /** Gives the player what found no place in inventory, network and grid; it falls down at worst. */
+    private void deliverHomeless() {
+        if (pendingHomeless.isEmpty()) {
+            return;
+        }
+        List<ItemStack> stacks = new ArrayList<ItemStack>(pendingHomeless);
+        pendingHomeless.clear();
+        for (ItemStack stack : stacks) {
+            CraftingDrops.giveOrDrop(terminalPlayer(), stack);
+        }
+    }
+
+    /** True while a shift click still has crafts for later ticks. */
+    public boolean hasPendingShiftCraft() {
+        return pendingShift != null;
+    }
+
+    /** The grid goes out once with the next tick, no matter how many clicks ask for it. */
+    public void requestGridSync() {
+        gridSyncWanted = true;
     }
 
     public void sendGridSync(boolean force) {
@@ -148,6 +258,7 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
         if (!force && state.revision() == lastSentRevision) {
             return;
         }
+        gridSyncWanted = false;
         ItemStack[] grid = state.snapshotGrid();
         ItemStack result = finder == null ? null : finder.result(state.snapshotGrid());
         lastSentRevision = state.revision();
@@ -158,50 +269,73 @@ public class ContainerCraftingTerminal extends ContainerTerminal {
     public List<ItemStack> handleCraftingAction(int action, int slot, int button, boolean shift) {
         List<ItemStack> homeless = new ArrayList<ItemStack>();
         CraftingGridState state = gridState();
-        if (!isServerSide() || state == null) {
+        World world = terminalWorld();
+        if (!isServerSide() || closed || world == null || state == null) {
             return homeless;
         }
-        World world = terminalWorld();
-        ItemStore network = world == null ? null : NetworkCache.view(world, getX(), getY(), getZ());
+        if (action == CraftingActionMessage.ACTION_RESULT && shift) {
+            // One shift click at a time and one step in a tick: more clicks are dropped, not kept.
+            if (pendingShift == null && lastShiftTick != world.getTotalWorldTime()) {
+                pendingShift = CraftingGridLogic
+                    .startShiftCraft(state, finder, getPlayerMainInventory(), pendingHomeless, craftListener);
+                try {
+                    stepShiftCraft();
+                } catch (RuntimeException e) {
+                    cancelPendingShift();
+                    SccPort.LOG.warn("A shift click in a crafting terminal was stopped by an error", e);
+                }
+                homeless.addAll(pendingHomeless);
+                pendingHomeless.clear();
+            }
+            gridSyncWanted = true;
+            return homeless;
+        }
+        cancelPendingShift();
+        ItemStore network = NetworkCache.view(world, getX(), getY(), getZ());
         IInventory playerMain = getPlayerMainInventory();
         InventoryPlayer inventory = terminalPlayer().inventory;
         ItemStack cursor = inventory.getItemStack();
         if (action == CraftingActionMessage.ACTION_GRID) {
             cursor = CraftingGridLogic.clickGridSlot(state, cursor, slot, button, shift, playerMain, network);
         } else if (action == CraftingActionMessage.ACTION_RESULT) {
-            cursor = CraftingGridLogic.clickResult(state, finder, cursor, shift, playerMain, network, homeless);
+            cursor = CraftingGridLogic
+                .clickResult(state, finder, cursor, false, playerMain, network, homeless, craftListener);
         } else if (action == CraftingActionMessage.ACTION_CLEAR) {
             CraftingGridLogic.clearToNetwork(state, network, playerMain, homeless);
         }
         inventory.setItemStack(cursor);
-        if (network instanceof NetworkView) {
-            onNetworkChanged((NetworkView) network);
-        }
+        networkTouched();
         markTerminalDirty();
-        sendGridSync(true);
+        gridSyncWanted = true;
         return homeless;
     }
 
     public List<ItemStack> handleRecipeTransfer(ItemStack[] targets) {
         List<ItemStack> homeless = new ArrayList<ItemStack>();
         CraftingGridState state = gridState();
-        if (!isServerSide() || state == null) {
+        World world = terminalWorld();
+        if (!isServerSide() || closed || world == null || state == null) {
             return homeless;
         }
-        World world = terminalWorld();
-        ItemStore network = world == null ? null : NetworkCache.view(world, getX(), getY(), getZ());
-        IInventory playerMain = getPlayerMainInventory();
-        CraftingGridLogic.applyRecipeTransfer(state, targets, network, playerMain, homeless);
-        if (network instanceof NetworkView) {
-            onNetworkChanged((NetworkView) network);
-        }
+        cancelPendingShift();
+        CraftingGridLogic.applyRecipeTransfer(
+            state,
+            targets,
+            NetworkCache.view(world, getX(), getY(), getZ()),
+            getPlayerMainInventory(),
+            homeless);
+        networkTouched();
         markTerminalDirty();
-        sendGridSync(true);
+        gridSyncWanted = true;
         return homeless;
     }
 
     @Override
     public void onContainerClosed(EntityPlayer player) {
+        cancelPendingShift();
+        if (isServerSide()) {
+            deliverHomeless();
+        }
         super.onContainerClosed(player);
         closed = true;
         if (isServerSide() && access != null) {

@@ -2,6 +2,7 @@ package io.github.miguelsilvaporto.sccport.gear;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
@@ -10,8 +11,10 @@ import net.minecraft.world.World;
 
 import io.github.miguelsilvaporto.sccport.block.BlockStorageTerminal;
 import io.github.miguelsilvaporto.sccport.block.TileEntityStorageTerminal;
+import io.github.miguelsilvaporto.sccport.container.PlayerItems;
 import io.github.miguelsilvaporto.sccport.controller.BlockCalculatorController;
 import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
@@ -123,18 +126,34 @@ public final class GearLink {
         return dx * dx + dy * dy + dz * dz <= RANGE * RANGE;
     }
 
+    /** True when the held tool is about to link this block, so the client must not open a window for it. */
+    public static boolean attemptsLink(EntityPlayer player, ItemStack stack, World world, int x, int y, int z) {
+        if (player == null || world == null || player.isSneaking() || stack == null) {
+            return false;
+        }
+        Item item = stack.getItem();
+        if (!(item instanceof StellarBladeItem) && !(item instanceof StellarDrillItem)) {
+            return false;
+        }
+        return isLinkBlock(world.getBlock(x, y, z));
+    }
+
     public static boolean tryLink(ItemStack stack, World world, int x, int y, int z, EntityPlayer player) {
         if (stack == null || world == null || !StellarGear.isGear(stack)) {
+            return false;
+        }
+        if (world.isRemote) {
             return false;
         }
         if (!isLinkBlock(world.getBlock(x, y, z))) {
             return false;
         }
-        int dimension = world.provider == null ? 0 : world.provider.dimensionId;
-        setLink(stack, dimension, x, y, z);
-        if (world.isRemote) {
+        if (player != null && !SccSecurity.check(player, world, x, y, z, SccSecurity.Right.PUT)) {
             return true;
         }
+        int dimension = world.provider == null ? 0 : world.provider.dimensionId;
+        setLink(stack, dimension, x, y, z);
+        PlayerItems.changed(player);
         if (player != null) {
             player.addChatMessage(new ChatComponentTranslation("scc.gear.msg.linked", x, y, z));
         }
@@ -142,6 +161,10 @@ public final class GearLink {
     }
 
     public static NetworkView view(EntityPlayer player, ItemStack stack) {
+        return view(player, stack, SccSecurity.Right.TAKE);
+    }
+
+    public static NetworkView view(EntityPlayer player, ItemStack stack, SccSecurity.Right right) {
         if (player == null || stack == null || player.worldObj == null || player.worldObj.isRemote) {
             return null;
         }
@@ -169,7 +192,11 @@ public final class GearLink {
             return null;
         }
         try {
-            return NetworkCache.view(world, link.x, link.y, link.z);
+            NetworkView view = NetworkCache.view(world, link.x, link.y, link.z);
+            if (view == null || !SccSecurity.may(player, view, right)) {
+                return null;
+            }
+            return view;
         } catch (Throwable ignored) {
             return null;
         }

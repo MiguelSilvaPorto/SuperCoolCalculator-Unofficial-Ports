@@ -89,6 +89,27 @@ class SettingsItemBehaviorTest {
             }
             String label = block.getClass()
                 .getName();
+            if (block instanceof io.github.miguelsilvaporto.sccport.block.BlockCableCovered) {
+                ItemStack plainCable = null;
+                Item cableItem = Item.getItemFromBlock(SccPort.cable);
+                for (ItemStack stack : drops) {
+                    if (stack != null && stack.getItem() != null && stack.getItem() == cableItem) {
+                        plainCable = stack;
+                        break;
+                    }
+                }
+                assertNotNull(plainCable, label + " must drop the plain cable item");
+                assertNull(plainCable.getTagCompound(), label + " default item must be plain NBT-free");
+                assertFalse(
+                    BlockSettings.hasSavedSettings(plainCable),
+                    label + " default item must not show saved settings");
+                assertTrue(
+                    plainCable.getItem()
+                        .getItemStackLimit() >= 2,
+                    label + " default item must stay stackable");
+                checked++;
+                continue;
+            }
             assertNotNull(own, label + " must drop its own item");
             assertNull(own.getTagCompound(), label + " default item must be plain NBT-free");
             assertFalse(BlockSettings.hasSavedSettings(own), label + " default item must not show saved settings");

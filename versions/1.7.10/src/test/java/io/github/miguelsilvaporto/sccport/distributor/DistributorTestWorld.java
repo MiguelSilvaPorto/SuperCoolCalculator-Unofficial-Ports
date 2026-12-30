@@ -23,7 +23,7 @@ import foreign.test.DistributorTestBlocks;
 import sun.misc.Unsafe;
 
 /** Minimal world for distributor scan, tick and drop tests: loaded chunks never load new ones. */
-final class DistributorTestWorld extends World {
+public final class DistributorTestWorld extends World {
 
     private static final Unsafe UNSAFE;
 
@@ -51,7 +51,7 @@ final class DistributorTestWorld extends World {
         super(null, "", (WorldSettings) null, (WorldProvider) null, null);
     }
 
-    static DistributorTestWorld create() {
+    public static DistributorTestWorld create() {
         try {
             DistributorTestWorld world = (DistributorTestWorld) UNSAFE.allocateInstance(DistributorTestWorld.class);
             init(world);
@@ -95,6 +95,16 @@ final class DistributorTestWorld extends World {
         }
     }
 
+    /** Saved data of this dimension, empty as in a new world. */
+    public void emptySavedData() {
+        try {
+            Field field = World.class.getDeclaredField("perWorldStorage");
+            UNSAFE.putObject(this, UNSAFE.objectFieldOffset(field), new net.minecraft.world.storage.MapStorage(null));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static long key(int x, int y, int z) {
         return ((long) x & 0x3FFFFFFL) << 38 | ((long) y & 0xFFFL) << 26 | (z & 0x3FFFFFFL);
     }
@@ -107,7 +117,7 @@ final class DistributorTestWorld extends World {
         return chunkProvider;
     }
 
-    void loadChunk(int cx, int cz) {
+    public void loadChunk(int cx, int cz) {
         long key = chunkKey(cx, cz);
         if (chunks.containsKey(Long.valueOf(key))) {
             return;
@@ -120,13 +130,13 @@ final class DistributorTestWorld extends World {
         }
     }
 
-    void putBlock(int x, int y, int z, Block block, int meta) {
+    public void putBlock(int x, int y, int z, Block block, int meta) {
         loadChunk(x >> 4, z >> 4);
         blocks.put(Long.valueOf(key(x, y, z)), block);
         metadata.put(Long.valueOf(key(x, y, z)), Integer.valueOf(meta));
     }
 
-    void putTile(int x, int y, int z, Block block, int meta, TileEntity tile) {
+    public void putTile(int x, int y, int z, Block block, int meta, TileEntity tile) {
         putBlock(x, y, z, block, meta);
         if (tile == null) {
             return;

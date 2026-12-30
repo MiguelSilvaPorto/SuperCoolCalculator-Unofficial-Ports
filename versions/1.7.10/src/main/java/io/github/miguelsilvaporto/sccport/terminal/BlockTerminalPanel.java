@@ -38,7 +38,7 @@ import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
  * the side of a Network Cable. The block is also a network node, so a panel placed next to a
  * cable joins that network without any chunk loading.
  */
-public class BlockTerminalPanel extends SettingsBlockContainer {
+public class BlockTerminalPanel extends SettingsBlockContainer implements PanelModel {
 
     /** Render id assigned by the client proxy before the game renders blocks. */
     public static int renderId = 0;
@@ -75,6 +75,21 @@ public class BlockTerminalPanel extends SettingsBlockContainer {
 
     public static int facingOf(int metadata) {
         return ConnectorState.normalizeFacing(metadata);
+    }
+
+    @Override
+    public int panelFacing(int metadata) {
+        return facingOf(metadata);
+    }
+
+    @Override
+    public int modelSide(int worldSide, int facing) {
+        return BlockTerminalPanel.modelSideOf(worldSide, facing);
+    }
+
+    @Override
+    public int modelRotation(int facing) {
+        return BlockTerminalPanel.rotationOf(facing);
     }
 
     @Override
@@ -160,7 +175,8 @@ public class BlockTerminalPanel extends SettingsBlockContainer {
 
     /** Icon of one wall panel model face: 0 front, 1 back, 2 side_l, 3 side_r, 4 top, 5 bottom. */
     @SideOnly(Side.CLIENT)
-    public IIcon modelIcon(int texture) {
+    @Override
+    public IIcon panelIcon(int texture) {
         switch (texture) {
             case 0:
                 return iconFront;

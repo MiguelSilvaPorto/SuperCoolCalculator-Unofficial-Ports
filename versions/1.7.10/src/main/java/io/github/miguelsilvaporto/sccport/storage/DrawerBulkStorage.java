@@ -28,9 +28,10 @@ final class DrawerBulkStorage extends BulkInventory implements GuardedStorage {
     private final int[] originalSlots;
     private final int[] localByOriginal;
     private final boolean[] creative;
+    private final boolean[] hidden;
 
     private DrawerBulkStorage(IDrawerGroup group, List<IDrawer> drawerList, List<Integer> slotList,
-        List<Boolean> creativeList, int groupCount) {
+        List<Boolean> creativeList, List<Boolean> hiddenList, int groupCount) {
         this.group = group;
         this.failures = new FailureTracker(
             group == null ? "drawer"
@@ -43,11 +44,14 @@ final class DrawerBulkStorage extends BulkInventory implements GuardedStorage {
             localByOriginal[i] = -1;
         }
         this.creative = new boolean[creativeList.size()];
+        this.hidden = new boolean[hiddenList.size()];
         for (int i = 0; i < slotList.size(); i++) {
             originalSlots[i] = slotList.get(i)
                 .intValue();
             localByOriginal[originalSlots[i]] = i;
             creative[i] = creativeList.get(i)
+                .booleanValue();
+            hidden[i] = hiddenList.get(i)
                 .booleanValue();
         }
     }
@@ -65,6 +69,7 @@ final class DrawerBulkStorage extends BulkInventory implements GuardedStorage {
         List<IDrawer> drawers = new ArrayList<IDrawer>();
         List<Integer> slots = new ArrayList<Integer>();
         List<Boolean> creative = new ArrayList<Boolean>();
+        List<Boolean> hidden = new ArrayList<Boolean>();
         for (int i = 0; i < count; i++) {
             IDrawer drawer = group.getDrawer(i);
             if (drawer == null) {
@@ -73,21 +78,23 @@ final class DrawerBulkStorage extends BulkInventory implements GuardedStorage {
             if (seenDrawers.contains(drawer)) {
                 continue;
             }
+            boolean hide = false;
             if (visibility != null) {
                 ItemStack prototype = drawer.getStoredItemPrototype();
-                if (prototype != null && prototype.getItem() != null && visibility.hidden(prototype)) {
-                    continue;
-                }
+                hide = prototype != null && prototype.getItem() != null && visibility.hidden(prototype);
             }
-            seenDrawers.add(drawer);
+            if (!hide) {
+                seenDrawers.add(drawer);
+            }
             drawers.add(drawer);
             slots.add(Integer.valueOf(i));
             creative.add(Boolean.valueOf(isCreativeDrawer(drawer)));
+            hidden.add(Boolean.valueOf(hide));
         }
         if (drawers.isEmpty()) {
             return null;
         }
-        return new DrawerBulkStorage(group, drawers, slots, creative, count);
+        return new DrawerBulkStorage(group, drawers, slots, creative, hidden, count);
     }
 
     boolean hasNonCreativeSlot() {
@@ -138,6 +145,14 @@ final class DrawerBulkStorage extends BulkInventory implements GuardedStorage {
 
     @Override
     public ItemStack getPrototype(int slot) {
+        if (slot < 0 || slot >= hidden.length || hidden[slot]) {
+            return null;
+        }
+        return getRawPrototype(slot);
+    }
+
+    @Override
+    public ItemStack getRawPrototype(int slot) {
         if (!isEnabled(slot) || creative[slot] || failures.hasFailure()) {
             return null;
         }
@@ -163,6 +178,14 @@ final class DrawerBulkStorage extends BulkInventory implements GuardedStorage {
 
     @Override
     public long getCount(int slot) {
+        if (slot < 0 || slot >= hidden.length || hidden[slot]) {
+            return 0L;
+        }
+        return getRawCount(slot);
+    }
+
+    @Override
+    public long getRawCount(int slot) {
         if (!isEnabled(slot) || creative[slot] || failures.hasFailure()) {
             return 0L;
         }
@@ -182,6 +205,11 @@ final class DrawerBulkStorage extends BulkInventory implements GuardedStorage {
             failures.fail(e);
             return 0L;
         }
+    }
+
+    @Override
+    public boolean isSlotHidden(int slot) {
+        return slot >= 0 && slot < hidden.length && hidden[slot];
     }
 
     @Override

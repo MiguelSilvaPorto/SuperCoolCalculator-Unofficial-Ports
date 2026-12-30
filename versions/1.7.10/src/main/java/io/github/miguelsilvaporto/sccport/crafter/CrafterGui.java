@@ -15,6 +15,10 @@ public final class CrafterGui {
         if (CrafterMod.instance == null) {
             return;
         }
+        if (!io.github.miguelsilvaporto.sccport.security.SccSecurity
+            .check(player, world, x, y, z, io.github.miguelsilvaporto.sccport.security.SccSecurity.Right.BUILD)) {
+            return;
+        }
         player.openGui(CrafterMod.instance, CrafterMod.GUI_GREAT_CRAFTER, world, x, y, z);
     }
 }

@@ -45,6 +45,7 @@ class ChannelNameTest {
             while (matcher.find()) {
                 String name = resolve(matcher.group(1), source);
                 found++;
+                assertTrue(name.length() <= 20, "channel name has more than 20 letters: " + name);
                 assertTrue(names.add(name), "two channels with the name " + name);
                 sendBothWays(name);
             }

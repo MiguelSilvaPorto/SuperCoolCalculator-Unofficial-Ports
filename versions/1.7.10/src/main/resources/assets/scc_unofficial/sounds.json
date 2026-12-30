@@ -100,5 +100,11 @@
         "stream": false
       }
     ]
+  },
+  "gravity_lift": {
+    "subtitle": "subtitles.scc.gravity_lift",
+    "sounds": [
+      "scc_unofficial:gravity_lift"
+    ]
   }
 }

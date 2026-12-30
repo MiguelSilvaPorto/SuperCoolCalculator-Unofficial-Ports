@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.item.ItemStack;
 
 import io.github.miguelsilvaporto.sccport.storage.ItemStore;
+import io.github.miguelsilvaporto.sccport.storage.NetworkView;
 
 /**
  * Network Link module of the drill, adapted from Super Cool Calculator 1.7.3 (MIT, XxRonaldxX),
@@ -20,6 +21,13 @@ public final class GearNetworkDrops {
     public static int insertInto(ItemStore store, List<ItemStack> drops) {
         if (store == null || drops == null || drops.isEmpty()) {
             return 0;
+        }
+        if (store instanceof NetworkView) {
+            NetworkView view = (NetworkView) store;
+            view.keepFresh(store);
+            if (view.isDiscovering() && !view.readMissing()) {
+                return 0;
+            }
         }
         int moved = 0;
         Iterator<ItemStack> iterator = drops.iterator();

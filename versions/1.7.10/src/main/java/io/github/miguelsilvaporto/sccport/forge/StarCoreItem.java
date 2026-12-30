@@ -9,6 +9,7 @@ import net.minecraft.util.EnumChatFormatting;
 
 import io.github.miguelsilvaporto.sccport.gear.GearEffect;
 import io.github.miguelsilvaporto.sccport.gear.StellarGear;
+import io.github.miguelsilvaporto.sccport.lang.TooltipLines;
 import io.github.miguelsilvaporto.sccport.tier.SccTier;
 
 /**
@@ -38,7 +39,8 @@ public class StarCoreItem extends ForgeItem {
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> tooltip, boolean advanced) {
         int index = tier.ordinal();
-        tooltip.add(
+        TooltipLines.add(
+            tooltip,
             EnumChatFormatting.GRAY + ForgeText.trf(
                 "scc.gear.core.tip",
                 "Star Anvil: %s -> %s",
@@ -46,7 +48,8 @@ public class StarCoreItem extends ForgeItem {
                 StellarGear.tierName(index)));
         for (GearEffect effect : GearEffect.values()) {
             if (effect.tier == index) {
-                tooltip.add(
+                TooltipLines.add(
+                    tooltip,
                     EnumChatFormatting.DARK_GRAY + " \u25c6 "
                         + ForgeText.tr("scc.gear.core." + effect.kind.key(), effect.kind.key())
                         + ": "

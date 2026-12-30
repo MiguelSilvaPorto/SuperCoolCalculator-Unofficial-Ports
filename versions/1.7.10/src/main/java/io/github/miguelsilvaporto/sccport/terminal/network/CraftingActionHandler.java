@@ -10,7 +10,9 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import io.github.miguelsilvaporto.sccport.SccPort;
+import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.terminal.ContainerCraftingTerminal;
+import io.github.miguelsilvaporto.sccport.terminal.CraftingDrops;
 import io.github.miguelsilvaporto.sccport.terminal.TerminalSounds;
 
 /** Server side handler for crafting grid clicks; all fields are validated again here. */
@@ -30,7 +32,7 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
             if (!container.isServerSide() || !container.matches(message.getX(), message.getY(), message.getZ())) {
                 return null;
             }
-            if (!container.canInteractWith(player)) {
+            if (!container.allowRequest() || !container.canInteractWith(player)) {
                 return null;
             }
             int action = message.getAction();
@@ -46,8 +48,17 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
             if (action == CraftingActionMessage.ACTION_GRID && (slot < 0 || slot >= 9)) {
                 return null;
             }
+            SccSecurity.Right right = action == CraftingActionMessage.ACTION_CLEAR ? SccSecurity.Right.PUT
+                : SccSecurity.Right.TAKE;
+            if (!SccSecurity
+                .check(player, container.getWorld(), container.getX(), container.getY(), container.getZ(), right)) {
+                return null;
+            }
             List<ItemStack> dropped = container.handleCraftingAction(action, slot, button, message.isShift());
-            drop(player, dropped);
+            for (ItemStack stack : dropped) {
+                CraftingDrops.giveOrDrop(player, stack);
+            }
+            container.detectAndSendChanges();
             player.updateHeldItem();
             if (action == CraftingActionMessage.ACTION_RESULT) {
                 TerminalSounds.itemTaken(player);
@@ -58,18 +69,5 @@ public final class CraftingActionHandler implements IMessageHandler<CraftingActi
             SccPort.LOG.warn("Ignoring invalid crafting grid action", e);
         }
         return null;
-    }
-
-    private static void drop(EntityPlayerMP player, List<ItemStack> stacks) {
-        if (player == null || stacks == null || stacks.isEmpty()) {
-            return;
-        }
-        for (ItemStack stack : stacks) {
-            if (stack != null && stack.getItem() != null && stack.stackSize > 0) {
-                if (!player.inventory.addItemStackToInventory(stack.copy())) {
-                    player.dropPlayerItemWithRandomChoice(stack.copy(), false);
-                }
-            }
-        }
     }
 }
