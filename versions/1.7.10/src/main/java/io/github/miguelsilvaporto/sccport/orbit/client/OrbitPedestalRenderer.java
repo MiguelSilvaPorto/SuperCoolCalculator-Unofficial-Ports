@@ -64,14 +64,16 @@ final class OrbitPedestalRenderer implements ISimpleBlockRenderingHandler {
             GL11.glEnable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_BLEND);
             Tessellator tessellator = Tessellator.instance;
-            tessellator.setBrightness(0xF000F0);
+            tessellator.startDrawingQuads();
             draw(tessellator, side, top, bottom, 0.0D, 0.0D, 0.0D, 1.0D, 1.0D);
+            tessellator.draw();
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
         }
     }
 
+    /** The chunk has begun to draw already when a block in the world is asked: this must not begin again. */
     private static void draw(Tessellator tessellator, IIcon side, IIcon top, IIcon bottom, double ox, double oy,
         double oz, double scale, double shade) {
         for (double[] box : BOXES) {
@@ -233,27 +235,23 @@ final class OrbitPedestalRenderer implements ISimpleBlockRenderingHandler {
     private static void vertical(Tessellator tessellator, IIcon icon, double x0, double y0, double z0, double x1,
         double y1, double z1, double x2, double y2, double z2, double x3, double y3, double z3, float nx, float ny,
         float nz, double u0, double v0, double u1, double v1, double shade) {
-        tessellator.startDrawingQuads();
         tessellator.setNormal(nx, ny, nz);
         tessellator.setColorOpaque_F((float) shade, (float) shade, (float) shade);
         tessellator.addVertexWithUV(x0, y0, z0, icon.getInterpolatedU(u0), icon.getInterpolatedV(v1));
         tessellator.addVertexWithUV(x1, y1, z1, icon.getInterpolatedU(u1), icon.getInterpolatedV(v1));
         tessellator.addVertexWithUV(x2, y2, z2, icon.getInterpolatedU(u1), icon.getInterpolatedV(v0));
         tessellator.addVertexWithUV(x3, y3, z3, icon.getInterpolatedU(u0), icon.getInterpolatedV(v0));
-        tessellator.draw();
     }
 
     private static void horizontal(Tessellator tessellator, IIcon icon, double x0, double y0, double z0, double x1,
         double y1, double z1, double x2, double y2, double z2, double x3, double y3, double z3, float nx, float ny,
         float nz, double u0, double v0, double u1, double v1, double shade) {
-        tessellator.startDrawingQuads();
         tessellator.setNormal(nx, ny, nz);
         tessellator.setColorOpaque_F((float) shade, (float) shade, (float) shade);
         tessellator.addVertexWithUV(x0, y0, z0, icon.getInterpolatedU(u0), icon.getInterpolatedV(v1));
         tessellator.addVertexWithUV(x1, y1, z1, icon.getInterpolatedU(u1), icon.getInterpolatedV(v1));
         tessellator.addVertexWithUV(x2, y2, z2, icon.getInterpolatedU(u1), icon.getInterpolatedV(v0));
         tessellator.addVertexWithUV(x3, y3, z3, icon.getInterpolatedU(u0), icon.getInterpolatedV(v0));
-        tessellator.draw();
     }
 
     @Override
