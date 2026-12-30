@@ -47,6 +47,12 @@ public final class ControllerConfig {
     public static final int[] DEFAULT_OVERDRIVE_COSTS = { 1, 2, 4, 8 };
     public static final String[] BREAKING_TIERS = { "Basic", "RedDwarf", "YellowStar", "BlueGiant", "NeutronStar",
         "Singularity" };
+    public static final int DEFAULT_ORBIT_MAGIC_PER_STRENGTH = 15;
+    public static final int DEFAULT_ORBIT_MAGIC_CAP = 60;
+    public static final boolean DEFAULT_ORBIT_VISUALS = true;
+    public static final boolean DEFAULT_LITTLE_STAR_LIGHT_BLOCKS = false;
+    public static final int MIN_ORBIT_MAGIC = 0;
+    public static final int MAX_ORBIT_MAGIC = 100;
 
     private static ControllerConfig global = new ControllerConfig();
 
@@ -64,6 +70,10 @@ public final class ControllerConfig {
     private int overdriveMax = DEFAULT_OVERDRIVE_MAX;
     private int overdriveRampSeconds = DEFAULT_OVERDRIVE_RAMP_SECONDS;
     private int[] overdriveCosts = DEFAULT_OVERDRIVE_COSTS.clone();
+    private int orbitMagicResistPerStrength = DEFAULT_ORBIT_MAGIC_PER_STRENGTH;
+    private int orbitMagicResistCap = DEFAULT_ORBIT_MAGIC_CAP;
+    private boolean orbitVisualsEnabled = DEFAULT_ORBIT_VISUALS;
+    private boolean littleStarLightBlocks = DEFAULT_LITTLE_STAR_LIGHT_BLOCKS;
 
     public static ControllerConfig get() {
         return global;
@@ -89,6 +99,10 @@ public final class ControllerConfig {
         copy.overdriveMax = overdriveMax;
         copy.overdriveRampSeconds = overdriveRampSeconds;
         copy.overdriveCosts = overdriveCosts.clone();
+        copy.orbitMagicResistPerStrength = orbitMagicResistPerStrength;
+        copy.orbitMagicResistCap = orbitMagicResistCap;
+        copy.orbitVisualsEnabled = orbitVisualsEnabled;
+        copy.littleStarLightBlocks = littleStarLightBlocks;
         return copy;
     }
 
@@ -180,6 +194,38 @@ public final class ControllerConfig {
         breakTicks[clampTier(tier)] = Math.max(MIN_BREAK_TICKS, Math.min(MAX_BREAK_TICKS, value));
     }
 
+    public int orbitMagicResistPerStrength() {
+        return orbitMagicResistPerStrength;
+    }
+
+    public void setOrbitMagicResistPerStrength(int value) {
+        orbitMagicResistPerStrength = Math.max(MIN_ORBIT_MAGIC, Math.min(MAX_ORBIT_MAGIC, value));
+    }
+
+    public int orbitMagicResistCap() {
+        return orbitMagicResistCap;
+    }
+
+    public void setOrbitMagicResistCap(int value) {
+        orbitMagicResistCap = Math.max(MIN_ORBIT_MAGIC, Math.min(MAX_ORBIT_MAGIC, value));
+    }
+
+    public boolean orbitVisualsEnabled() {
+        return orbitVisualsEnabled;
+    }
+
+    public void setOrbitVisualsEnabled(boolean value) {
+        orbitVisualsEnabled = value;
+    }
+
+    public boolean littleStarLightBlocks() {
+        return littleStarLightBlocks;
+    }
+
+    public void setLittleStarLightBlocks(boolean value) {
+        littleStarLightBlocks = value;
+    }
+
     public boolean overdrive() {
         return overdrive;
     }
@@ -256,6 +302,38 @@ public final class ControllerConfig {
                 return false;
             }
             overdrive = bool.booleanValue();
+            return true;
+        }
+        if ("orbitVisualsEnabled".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            orbitVisualsEnabled = bool.booleanValue();
+            return true;
+        }
+        if ("littleStarLightBlocks".equalsIgnoreCase(key)) {
+            Boolean bool = bool(text);
+            if (bool == null) {
+                return false;
+            }
+            littleStarLightBlocks = bool.booleanValue();
+            return true;
+        }
+        if ("orbitMagicResistPerStrength".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_ORBIT_MAGIC || number > MAX_ORBIT_MAGIC) {
+                return false;
+            }
+            orbitMagicResistPerStrength = number;
+            return true;
+        }
+        if ("orbitMagicResistCap".equalsIgnoreCase(key)) {
+            int number = parseInt(text);
+            if (number < MIN_ORBIT_MAGIC || number > MAX_ORBIT_MAGIC) {
+                return false;
+            }
+            orbitMagicResistCap = number;
             return true;
         }
         int tier = breakingTierOf(key, "breakBlocks");
@@ -409,6 +487,18 @@ public final class ControllerConfig {
         if ("overdrive".equalsIgnoreCase(name)) {
             return "overdrive = " + (overdrive ? "on" : "off");
         }
+        if ("orbitVisualsEnabled".equalsIgnoreCase(name)) {
+            return "orbitVisualsEnabled = " + (orbitVisualsEnabled ? "on" : "off");
+        }
+        if ("littleStarLightBlocks".equalsIgnoreCase(name)) {
+            return "littleStarLightBlocks = " + (littleStarLightBlocks ? "on" : "off");
+        }
+        if ("orbitMagicResistPerStrength".equalsIgnoreCase(name)) {
+            return "orbitMagicResistPerStrength = " + orbitMagicResistPerStrength;
+        }
+        if ("orbitMagicResistCap".equalsIgnoreCase(name)) {
+            return "orbitMagicResistCap = " + orbitMagicResistCap;
+        }
         int tier = breakingTierOf(name, "breakBlocks");
         if (tier >= 0) {
             return "breakBlocks" + BREAKING_TIERS[tier] + " = " + breakBlocks[tier];
@@ -455,6 +545,10 @@ public final class ControllerConfig {
         properties.setProperty("overdrive", Boolean.toString(overdrive));
         properties.setProperty("overdriveMax", Integer.toString(overdriveMax));
         properties.setProperty("overdriveRampSeconds", Integer.toString(overdriveRampSeconds));
+        properties.setProperty("orbitMagicResistPerStrength", Integer.toString(orbitMagicResistPerStrength));
+        properties.setProperty("orbitMagicResistCap", Integer.toString(orbitMagicResistCap));
+        properties.setProperty("orbitVisualsEnabled", Boolean.toString(orbitVisualsEnabled));
+        properties.setProperty("littleStarLightBlocks", Boolean.toString(littleStarLightBlocks));
         for (int step = 1; step <= 4; step++) {
             properties.setProperty("overdriveCost" + step, Integer.toString(overdriveCost(step)));
         }
@@ -478,7 +572,8 @@ public final class ControllerConfig {
         }
         String[] names = { "power", "requireController", "security", "controllerCapacity", "controllerTransfer",
             "powerFactor", "orderTimeout", "orderTimeoutMax", "overdrive", "overdriveMax", "overdriveRampSeconds",
-            "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4" };
+            "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4", "orbitMagicResistPerStrength",
+            "orbitMagicResistCap", "orbitVisualsEnabled", "littleStarLightBlocks" };
         for (String name : names) {
             String value = properties.getProperty(name);
             if (value != null) {

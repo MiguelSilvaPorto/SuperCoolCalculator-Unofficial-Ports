@@ -35,9 +35,14 @@ class SccTabTest {
             assertTrue(SccTab.place(breaking[i - 1]) < SccTab.place(breaking[i]), breaking[i]);
         }
         String[] gravity = { "scc_unofficial:star_anvil", "scc_gravity:gravity_gauntlet", "scc_gravity:star_lasso",
-            "scc_gravity:star_bubble", "scc_gravity:gravity_grenade", "scc_unofficial:star_shield",
-            "scc_gravity:little_star", "scc_unofficial:star_shard", "scc_gravity:gravity_lift",
-            "scc_unofficial:starlight" };
+            "scc_gravity:star_bubble", "scc_gravity:gravity_grenade", "scc_unofficial:orbit_formation",
+            "scc_unofficial:orbit_satellite_collect", "scc_unofficial:orbit_satellite_shoot",
+            "scc_unofficial:orbit_satellite_heal", "scc_unofficial:orbit_satellite_light",
+            "scc_unofficial:orbit_satellite_shield", "scc_unofficial:orbit_satellite_repair",
+            "scc_unofficial:orbit_satellite_comet", "scc_unofficial:orbit_satellite_magic",
+            "scc_unofficial:constellation_expansion_i", "scc_unofficial:constellation_expansion_ii",
+            "scc_unofficial:constellation_pedestal", "scc_unofficial:star_shield", "scc_gravity:little_star",
+            "scc_unofficial:star_shard", "scc_gravity:gravity_lift", "scc_unofficial:starlight" };
         for (int i = 1; i < gravity.length; i++) {
             assertTrue(SccTab.place(gravity[i - 1]) < SccTab.place(gravity[i]), gravity[i]);
         }

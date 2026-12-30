@@ -73,7 +73,8 @@ public final class ControllerCommandLogic {
         "overdriveRampSeconds", "overdriveCost1", "overdriveCost2", "overdriveCost3", "overdriveCost4",
         "breakBlocksBasic", "breakBlocksRedDwarf", "breakBlocksYellowStar", "breakBlocksBlueGiant",
         "breakBlocksNeutronStar", "breakBlocksSingularity", "breakTicksBasic", "breakTicksRedDwarf",
-        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity" };
+        "breakTicksYellowStar", "breakTicksBlueGiant", "breakTicksNeutronStar", "breakTicksSingularity",
+        "orbitMagicResistPerStrength", "orbitMagicResistCap", "orbitVisualsEnabled", "littleStarLightBlocks" };
 
     private ControllerCommandLogic() {}
 
@@ -173,6 +174,9 @@ public final class ControllerCommandLogic {
             case "overdriveCost3":
             case "overdriveCost4":
                 return ControllerConfig.MIN_OVERDRIVE_COST + "-" + ControllerConfig.MAX_OVERDRIVE_COST;
+            case "orbitMagicResistPerStrength":
+            case "orbitMagicResistCap":
+                return ControllerConfig.MIN_ORBIT_MAGIC + "-" + ControllerConfig.MAX_ORBIT_MAGIC;
             default:
                 if (name.startsWith("breakBlocks")) {
                     return ControllerConfig.MIN_BREAK_BLOCKS + "-" + ControllerConfig.MAX_BREAK_BLOCKS;
@@ -191,7 +195,9 @@ public final class ControllerCommandLogic {
     private static boolean isBool(String name) {
         return "power".equals(name) || "requireController".equals(name)
             || "security".equals(name)
-            || "overdrive".equals(name);
+            || "overdrive".equals(name)
+            || "orbitVisualsEnabled".equals(name)
+            || "littleStarLightBlocks".equals(name);
     }
 
     private static String match(String word) {

@@ -29,6 +29,7 @@ final class SccHelp {
         { "trust", "/scc trust <player> [rights]", "/scc trust Steve take,order", "owner" },
         { "untrust", "/scc untrust <player>", "/scc untrust Steve", "owner" },
         { "rights", "/scc rights", "/scc rights", "owner" },
+        { "orbitvisuals", "/scc orbitvisuals [on|off|status]", "/scc orbitvisuals off", "op" },
         { "guide", "/scc guide [chapter] [head]", "/scc guide quarry", "all" } };
 
     private SccHelp() {}

@@ -1534,3 +1534,54 @@ Java (adapted code, layout, colours, messages or rules):
 - de/scc/calculator/compat/jei/FacadeJeiRecipes.java (sample blocks and page data)
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/nei/NeiRecipePages.java
   -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/client/nei/NeiRecipeAdapter.java
+
+Orbit Formation, satellites, Orbit Light, Constellation Pedestal and Constellation Expansions
+(orbit-satellites task; 1.7.10 port):
+- de/scc/calculator/gear/OrbitRole.java, OrbitFormationItem.java, OrbitSatelliteItem.java,
+  ConstellationExpansionItem.java, ConstellationPedestalBlock.java, ConstellationPedestalMenu.java,
+  OrbitLightBlock.java, OrbitTicker.java, OrbitSyncPayload.java, OrbitTogglePayload.java, OrbitHide.java,
+  StarBoltEntity.java, GadgetLights.java, LittleStarEntity.java and LittleStarLight.java (light),
+  StarGadgets.java (orbit item/block registration, payment and shared energy), and
+  compat/magic/MagicMods.java (magic mod detection)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/OrbitTicker.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/OrbitLightSupport.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/TileEntityConstellationPedestal.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/ContainerConstellationPedestal.java
+- de/scc/calculator/client/gear/ConstellationPedestalScreen.java, OrbitLook.java, GadgetClient.java,
+  LittleStarRenderer.java, LittleStarLight.java and client/screen/SccContainerScreen.java chrome
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/client/
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/client/OrbitClientEvents.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/client/OrbitPedestalRenderer.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/client/StarBoltRenderer.java
+- de/scc/calculator/network/CuriosCompat.java (replaced by optional Baubles reflection),
+  network/SccProtection.java (port as orbit/OrbitProtection.java), network/SccServerConfig.java
+  (orbitMagicResistPerStrength, orbitMagicResistCap, orbitVisualsEnabled, littleStarLightBlocks),
+  SccConfig.java (orbitHideFromOthers, orbitOwn, orbitStyle, orbitSize, orbitTrail, littleStarGlow),
+  CommandNetwork.java (/scc orbitvisuals) and SccHelp.java (help topics/settings)
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/OrbitLink.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerConfig.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/controller/ControllerCommandLogic.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/CommandNetwork.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/SccHelp.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/terminal/TerminalPreferences.java
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/client/OrbitSettingsScreen.java
+- x/data/scc/recipe/orbit_formation.json, orbit_satellite_{collect,shoot,heal,light,shield,repair,comet,magic}.json,
+  constellation_expansion_i.json, constellation_expansion_ii.json, constellation_pedestal.json
+  -> versions/1.7.10/src/main/java/io/github/miguelsilvaporto/sccport/orbit/OrbitRecipes.java
+- x/assets/scc/textures/item/: orbit_formation.png, orbit_satellite_collect.png, orbit_satellite_shoot.png,
+  orbit_satellite_heal.png, orbit_satellite_light.png, orbit_satellite_shield.png, orbit_satellite_repair.png,
+  orbit_satellite_comet.png, orbit_satellite_magic.png, constellation_expansion_i.png,
+  constellation_expansion_ii.png
+  -> versions/1.7.10/src/main/resources/assets/scc_orbit/textures/items/
+- x/assets/scc/textures/block/: constellation_pedestal_top.png, constellation_pedestal_side.png,
+  constellation_pedestal_bottom.png
+  -> versions/1.7.10/src/main/resources/assets/scc_orbit/textures/blocks/
+- x/assets/scc/models/block/constellation_pedestal.json (box/UV values copied into OrbitPedestalRenderer)
+- Orbit Formation, satellite, expansion, pedestal, settings, command and help texts adapted from
+  x/assets/scc/lang/en_us.json and pt_br.json
+  -> versions/1.7.10/src/main/resources/assets/scc_orbit/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_orbit/lang/pt_BR.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/en_US.lang
+  -> versions/1.7.10/src/main/resources/assets/scc_unofficial/lang/pt_BR.lang
+- docs/research/orbit-satellites.md (study, 1.7.10 replacements, tests and reviewer checklist)
