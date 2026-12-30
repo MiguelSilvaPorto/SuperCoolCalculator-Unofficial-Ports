@@ -3,7 +3,7 @@
 The owner knows that the mod has commands that switch the need for energy off, raise energy use and change other things. Find and
 explain ALL of them, so that the 1.7.10 port can offer what makes sense. No code in this task.
 
-Material, read only, in `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc`:
+Material, read only, in `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc`:
 - `fonte-1.7.3/de/scc/calculator/`: the mod decompiled to Java. Look for `Commands.literal`, `RegisterCommandsEvent`,
   `RegisterClientCommandsEvent`, `SccServerConfig`, `SccConfig`, `data/SccBalance` and what they call.
 - `x/assets/scc/lang/en_us.json` (texts, for example `scc.cmd.*`) and `x/data` (balance files)

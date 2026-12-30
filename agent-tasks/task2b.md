@@ -2,8 +2,8 @@
 
 The terminal of commit 4987970 was checked in a real client: every click rule, search, a list of 1,109 entries and forged packets work and conserve
 items. Keep that behaviour and its tests. The user now wants the port to look and play **like the original 1.7.3**. Read only, for comparison:
-`C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/` (`client/screen/NetworkTerminalScreen.java`, `TerminalList.java`, `TerminalScreen.java`, `TerminalFilters.java`,
-`network/TerminalMenu.java`, `TerminalDeltaPayload.java`, `TerminalItemPayload.java`, `TerminalResyncPayload.java`) and `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x/assets/scc/`
+`C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/` (`client/screen/NetworkTerminalScreen.java`, `TerminalList.java`, `TerminalScreen.java`, `TerminalFilters.java`,
+`network/TerminalMenu.java`, `TerminalDeltaPayload.java`, `TerminalItemPayload.java`, `TerminalResyncPayload.java`) and `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x/assets/scc/`
 (`textures/gui/network.png`, `textures/block/terminal_*.png`, `lang`).
 
 1. **Send only what changed.** Today the whole list goes out at each change, up to twice a second plus once per click: 65 KB for 1,109 entries. The server

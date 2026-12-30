@@ -3,7 +3,7 @@
 The owner loves the sky of the original mod (singularity, black hole, blue, yellow and dwarf stars) and how stars are
 collected. Find out exactly how it works, so that it can be brought to Minecraft 1.7.10 and improved later. No code in this task.
 
-Material, read only, in `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc`:
+Material, read only, in `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc`:
 - `fonte-1.7.3/de/scc/calculator/`: the whole mod decompiled to Java. Start with `star/`, `client/star/`, `cosmos/`, `client/cosmos/`, then follow
   what they use. Comments and some local names are lost. If a method looks wrong, compare with `estrelas/javap/` (bytecode).
 - `estrelas/assets/shaders/`: the two shaders; `estrelas/texturas/`: related textures; `estrelas/textos-en.txt`: the texts of the mod

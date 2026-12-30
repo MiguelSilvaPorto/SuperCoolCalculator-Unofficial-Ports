@@ -2,8 +2,8 @@
 
 A mod for Minecraft 1.7.10 (GT New Horizons). The player put on the Stellar Exo suit and it looks like flat vanilla armour. The original has an own 3D model for it. Read only:
 
-- `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator\client\gear\ExoArmorModel.java`, `ExoModelClient.java`, `StarWingsClient.java` in the same folder, and whatever they call
-- textures `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc\textures\models\armor` (`stellar_exo3d_<tier>.png`, `stellar_exo3d_<tier>_design.png`) and `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc\textures\entity` (star wings)
+- `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator\client\gear\ExoArmorModel.java`, `ExoModelClient.java`, `StarWingsClient.java` in the same folder, and whatever they call
+- textures `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc\textures\models\armor` (`stellar_exo3d_<tier>.png`, `stellar_exo3d_<tier>_design.png`) and `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc\textures\entity` (star wings)
 
 1. Study first: `docs/research/worn-armour.md` with every part (parent, box, texture offset, size, inflation, pivot, rotation), which parts show for which piece, tier, design colour, glow, energy and animation, and how 1.7.10 differs (axes, `ModelRenderer`, texture size, mirrored parts, `ModelBiped` fields, sneaking, riding, held item and bow poses).
 2. Build it as a `ModelBiped` given by `getArmorModel`, texture through `getArmorTexture` (type `overlay` for the design colour). One shared model instance per piece, no allocation per frame, all pose fields copied for every entity, also on zombies and armour stands of other mods. Glowing parts at full brightness; GL state is restored. Dedicated servers must not load client classes.

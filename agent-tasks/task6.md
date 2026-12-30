@@ -7,7 +7,7 @@
 - **Counted twice:** two Ender Storage chests of the same colours and owner are ONE storage. The network would list the
   items twice and promise space that does not exist.
 
-The jars are in `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/gtnh/test/mods` (read only; look at them with `javap`). Use `compileOnly` dependencies from the GTNH maven where they exist, else
+The jars are in `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/gtnh/test/mods` (read only; look at them with `javap`). Use `compileOnly` dependencies from the GTNH maven where they exist, else
 their public API interfaces. Our mod must start and work without any of them (no class of another mod is loaded then).
 
 ## Behaviour

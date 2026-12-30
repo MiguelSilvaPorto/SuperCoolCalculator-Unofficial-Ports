@@ -3,7 +3,7 @@
 The project is a Minecraft 1.7.10 Forge mod for GT New Horizons 2.9.3, code in `versions/1.7.10`. Your worktree holds the finished Map, Rules and Recipes tabs of the controller window (`docs/research/controller-rules.md`).
 
 1. Merge `agent/claude/machine-items` (the present version). Expected conflicts: licence, `AvailableServer`, `ProcessingOrderJob`, `ProcessingOrders`. Keep both intentions; the present version hands finished pieces to the network as they are made and has many safety repairs of orders: none of its tests may go missing. Build, commit.
-2. A robot opened every tab in the real client, in Portuguese; the pictures are in `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/fotos-controlador` (`ct-3-*` large, `ct-2-*` small; look at them). What is wrong:
+2. A robot opened every tab in the real client, in Portuguese; the pictures are in `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/fotos-controlador` (`ct-3-*` large, `ct-2-*` small; look at them). What is wrong:
    a. the energy line at the top ("Controlador: 159.480 / 4.000.000 FE") lies in a bar too low for it: letters are cut at top and bottom, in all tabs;
    b. Recipes: the headline "Ainda não há regras de receitas - a rede planeja co..." is squeezed to unreadable height and cut: wrap it;
    c. Rules: the arrow in "Pedregulho -> Pedra" is missing (the font of 1.7.10 has no such sign), and the placeholder "tag, item ou *" shows a wrong sign: use signs the font has, in both languages, and search all texts of the mod for others that it lacks (write a test over all lang files with the characters of the game's font);

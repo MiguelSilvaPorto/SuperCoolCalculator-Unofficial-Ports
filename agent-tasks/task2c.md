@@ -1,7 +1,7 @@
 # Task: third round of the storage terminal, the buttons at its left side (Minecraft 1.7.10, Forge)
 
 The terminal of commit 5d5c3bf was checked in the real game and looks almost like the original. What is missing is the rail of buttons at the left of the
-window. Read `docs/research/terminal-differences.md` and, only for comparison, `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/client/screen/`:
+window. Read `docs/research/terminal-differences.md` and, only for comparison, `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/client/screen/`:
 `TerminalScreen.java`, `NetworkTerminalScreen.java`, `TerminalBar.java`, `TerminalFilters.java`, `TerminalCategory.java`, `TerminalList.java`.
 
 Order and place in the original at GUI scale 2 (window 194x228): buttons of 14x14 at x = -13 from the window, y = 32, 47, 62, 77, 92, 107, 122.

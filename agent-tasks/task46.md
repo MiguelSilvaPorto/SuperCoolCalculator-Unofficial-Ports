@@ -1,6 +1,6 @@
 # Task: the order planner must find the good way, fast, for any amount
 
-A Minecraft 1.7.10 mod (GT New Horizons, about 60000 recipes). Original, read only: `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3` (`CraftSim.java` and what it uses). Reported by the player: ordering 8 sticks said "Missing: 2x Saw", although no saw breaks after one use, other saws can be made, and sticks can be made without a saw. It happened after changing the amount while the first plan was still being computed. Very large orders (over 256000 items) were never tried.
+A Minecraft 1.7.10 mod (GT New Horizons, about 60000 recipes). Original, read only: `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3` (`CraftSim.java` and what it uses). Reported by the player: ordering 8 sticks said "Missing: 2x Saw", although no saw breaks after one use, other saws can be made, and sticks can be made without a saw. It happened after changing the amount while the first plan was still being computed. Very large orders (over 256000 items) were never tried.
 
 Found so far in the code (check it yourself):
 

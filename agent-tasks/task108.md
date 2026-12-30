@@ -2,7 +2,7 @@
 
 The project is a Minecraft 1.7.10 Forge mod for GT New Horizons 2.9.3, code in `versions/1.7.10`. Your worktree is the joined version.
 
-Measured by a robot in the real client (`C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/ProvaBaus128.java`, not part of the mod): 128 vanilla chests, each with its own Storage Connector on about 170 cables, 20 different items in each (2560 kinds) and 10 logs in each. ONE shift click for 2304 planks took 6.4 seconds until the player had them; with one chest holding all logs it took 1 second. Nothing was lost. The user has bases like that and wants it at once.
+Measured by a robot in the real client (`C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/ProvaBaus128.java`, not part of the mod): 128 vanilla chests, each with its own Storage Connector on about 170 cables, 20 different items in each (2560 kinds) and 10 logs in each. ONE shift click for 2304 planks took 6.4 seconds until the player had them; with one chest holding all logs it took 1 second. Nothing was lost. The user has bases like that and wants it at once.
 
 Measured again without monsters, same robot, both versions (computer busy, so compare the ratio):
 | Version | 2304 planks | server work | worst tick | until the player sees it |

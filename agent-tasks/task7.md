@@ -4,8 +4,8 @@ Read `docs/research/star-system.md` on this branch, above all chapters 1.1, 2.1,
 the five sky objects (red dwarf, yellow star, blue giant, neutron star, singularity) with their glow, corona, spikes, pulsar beams, nebula, twinkle,
 horizon tint and the 8-frame singularity, at the same places and with the same movement as in 1.7.3. No blocks, no gameplay, no shaders, no server part.
 
-Original code and textures, read only: `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/client/star/StarSkyRenderer.java`, `star/SkyObject.java`, and
-`C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x/assets/scc/textures/environment/`.
+Original code and textures, read only: `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/client/star/StarSkyRenderer.java`, `star/SkyObject.java`, and
+`C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x/assets/scc/textures/environment/`.
 
 1. **The normal sky stays**: sun, moon, stars, clouds. `IRenderHandler` replaces the vanilla sky, so the handler first draws the vanilla sky (take
    the handler off the provider, call `mc.renderGlobal.renderSky(partialTicks)`, put it back in `finally`) and then adds the objects. It must not call

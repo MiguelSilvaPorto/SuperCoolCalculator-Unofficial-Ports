@@ -1,7 +1,7 @@
 # Task: the last differences between our terminal window and the original (Minecraft 1.7.10, Forge)
 
 The user compared both windows and saw that ours looks dead: lights and details of the original are missing. Original, read only:
-`C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/client/screen/` (`SccContainerScreen`, `NetworkTerminalScreen`, `TerminalBar`, `WindowFade`, `SccGui`) and `StarFx`.
+`C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/client/screen/` (`SccContainerScreen`, `NetworkTerminalScreen`, `TerminalBar`, `WindowFade`, `SccGui`) and `StarFx`.
 
 1. **Opening animation** `WindowFade`: the window fades in from the top in 160 ms in 8 bands and a bright line sweeps over its upper edge in 420 ms. Same numbers.
    Also for the rail of buttons. A client setting switches it off.

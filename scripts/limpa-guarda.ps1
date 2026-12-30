@@ -8,7 +8,7 @@ function Testes { $t=0;$f=0;$k=0;$n=@(); Get-ChildItem "$p\build\test-results\te
 if($LASTEXITCODE -ne 0){ Get-Content "$p\..\..\revisao.log" -Tail 40; exit 1 }
 Get-ChildItem build\libs\*.jar | %{ "$($_.Name) $($_.Length)" }
 
-[void][IO.Directory]::CreateDirectory('C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\port\pronto'); Get-ChildItem build\libs\*.jar | ?{ $_.Name -notmatch 'dev|sources|api' } | %{ [IO.File]::Copy($_.FullName,'C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\port\pronto\'+$_.Name,$true); 'guardado '+$_.Name+' '+(Get-FileHash $_.FullName).Hash.Substring(0,16) }
+[void][IO.Directory]::CreateDirectory('C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\port\pronto'); Get-ChildItem build\libs\*.jar | ?{ $_.Name -notmatch 'dev|sources|api' } | %{ [IO.File]::Copy($_.FullName,'C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\port\pronto\'+$_.Name,$true); 'guardado '+$_.Name+' '+(Get-FileHash $_.FullName).Hash.Substring(0,16) }
 # apaga a propria copia quando tudo passou; o commit fica no git
 Set-Location $Repo; if(-not (git -C $rv status --porcelain)){ try{ [IO.Directory]::Delete("\\?\$rv",$true); git -C $Repo worktree prune; 'copia apagada' }catch{ "copia ficou: $($_.Exception.Message)" } }
 'LIMPA TERMINOU'

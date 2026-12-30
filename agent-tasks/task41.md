@@ -1,6 +1,6 @@
 # Task: the missing Stellar modules of Super Cool Calculator 1.7.3 on 1.7.10
 
-A mod for Minecraft 1.7.10 (GT New Horizons). The player wants tools and armour exactly like the original. The package `gear` has the tools, the armour, tiers, energy, effects and the Star Anvil. The original source is in `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3` and its assets in `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x` (read only).
+A mod for Minecraft 1.7.10 (GT New Horizons). The player wants tools and armour exactly like the original. The package `gear` has the tools, the armour, tiers, energy, effects and the Star Anvil. The original source is in `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3` and its assets in `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x` (read only).
 
 Missing items: `stellar_module_critical`, `_fortune`, `_jump`, `_light`, `_looting`, `_quick_draw`, `_regeneration`, `_sharpness`, `_speed`, `_trash_filter`, `_vitality`, and `charging_module`, `fe_module`, `emc_link` only as far as they make sense here (say so when not). Study which of them the port already has under another name, which gear accepts which module, how many fit, how they are put in and taken out, their values per tier and their energy, their window and tooltips. Write `docs/research/stellar-modules.md` (short, English) with a table original value against port value, then build them in small steps:
 

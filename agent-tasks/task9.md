@@ -1,7 +1,7 @@
 # Task: Network Cable and Storage Connector instead of the hub (Minecraft 1.7.10, Forge)
 
 Read `docs/research/network-blocks.md` on this branch first, above all chapters 1, 2.1, 5, 6 and 8. The original has no hub. Do part **A, steps 1, 2, 3
-and 5** of chapter 8.3, without energy and without the controller. Original source, read only: `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/` and `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x`.
+and 5** of chapter 8.3, without energy and without the controller. Original source, read only: `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/` and `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x`.
 
 1. **Network Cable**: joins cables and every block of this mod, never a chest. Core and arms with the shape, texture and animation of the original, right
    collision and selection boxes, correct in the inventory. Joins and gaps appear at once when a neighbour is placed or removed, also for other players and

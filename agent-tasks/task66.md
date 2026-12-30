@@ -1,6 +1,6 @@
 # Task: Guide book of the mod
 
-A Minecraft 1.7.10 mod for GT New Horizons 2.9.3, a port of Super Cool Calculator 1.7.3. This part of the original is not ported yet. Source, decompiled, read only: `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator`; look at: `client/guide/*`, texts `scc.guide.*` (all languages files have them), item `guide`. Textures, models, texts, recipes: `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x`.
+A Minecraft 1.7.10 mod for GT New Horizons 2.9.3, a port of Super Cool Calculator 1.7.3. This part of the original is not ported yet. Source, decompiled, read only: `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator`; look at: `client/guide/*`, texts `scc.guide.*` (all languages files have them), item `guide`. Textures, models, texts, recipes: `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x`.
 
 1. Study it completely and write `docs/research/guide-book.md`: every block, item, window, number, recipe, text, effect, message, setting; what cannot exist in 1.7.10 or in GTNH and what takes its place. Look whether parts exist in this port already (`git grep`) and build on them.
 2. Port it so that it looks and works like the original: same sizes, colours, pictures, sounds, positions, numbers.

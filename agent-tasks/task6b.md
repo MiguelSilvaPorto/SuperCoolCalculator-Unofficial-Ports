@@ -1,7 +1,7 @@
 # Task: findings from the real modpack (Minecraft 1.7.10, Forge)
 
 You continue on branch `1.7.10/mod-storages`. The reviewer ran the hub on a server with all of GregTech: New Horizons 2.9.3 against every chest,
-barrel, drawer and crate. Full output: `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/gtnh-storages.txt` (CERTO = right, IGNORADO = not part of the network, ERRADO = wrong).
+barrel, drawer and crate. Full output: `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/gtnh-storages.txt` (CERTO = right, IGNORADO = not part of the network, ERRADO = wrong).
 
 1. A storage of another mod may throw: `avaritiaddons` Infinity Chest says it has 244 slots, but `setInventorySlotContents(243, null)` throws
    `ArrayIndexOutOfBoundsException` (its slot 243 is a virtual "add to a matching slot" slot, and its set MERGES into another slot or swaps sizes).

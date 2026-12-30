@@ -1,6 +1,6 @@
 # Task: Every sound of tools, armour and network as in the original
 
-A Minecraft 1.7.10 mod for GT New Horizons 2.9.3, a port of Super Cool Calculator 1.7.3 (Minecraft 1.21.1). Source of the original, decompiled, read only: `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator`; its assets (`sounds.json`, `.ogg`, MIT): `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc`.
+A Minecraft 1.7.10 mod for GT New Horizons 2.9.3, a port of Super Cool Calculator 1.7.3 (Minecraft 1.21.1). Source of the original, decompiled, read only: `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator`; its assets (`sounds.json`, `.ogg`, MIT): `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc`.
 
 A comparison found: 10 of the 25 sound events of the original are not in this port, and many places that play a Minecraft 1.21 sound play a poor stand-in or nothing here.
 

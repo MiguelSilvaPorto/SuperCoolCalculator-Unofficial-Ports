@@ -3,7 +3,7 @@
 The network of commit e1c0251 works in the real game. The reviewer then fixed two things: `BlockIcons.register` must take new icons **every** time (the texture sheet is rebuilt, the cable showed lava), and
 the parts are drawn with the original models and UVs; and aiming at the cable breaks the cable even when a connector is behind it. Keep both.
 
-Original, read only: `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/client/screen/StorageConnectorScreen.java`, `SccContainerScreen.java`, `StarFx.java`, `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x`. A picture of the original window:
+Original, read only: `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/client/screen/StorageConnectorScreen.java`, `SccContainerScreen.java`, `StarFx.java`, `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x`. A picture of the original window:
 `C:/Users/USER/Documents/Projetos/SCC-original-estudo/fotos-telas/bloco-storage_connector.png`.
 
 1. **Panel at the top** (`stage`): stars, the vessel with its glow, both lanes with moving arrows for import and export, what is blocked is crossed out. Ours has only a line of text. Same positions, colours, speeds.

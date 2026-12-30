@@ -1,6 +1,6 @@
 # Task: the Processing Calculator must set the right circuit for every GregTech recipe
 
-A Minecraft 1.7.10 mod for GT New Horizons 2.9.3 (GregTech 5.09.54.279). Original for the general behaviour, read only: `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3` (`ProcessingCalculatorBlockEntity.java`). The player reports that the Processing Calculator cannot choose the right programmed circuit for each recipe. Look for this and every other fault in how it runs GregTech recipes, then repair.
+A Minecraft 1.7.10 mod for GT New Horizons 2.9.3 (GregTech 5.09.54.279). Original for the general behaviour, read only: `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3` (`ProcessingCalculatorBlockEntity.java`). The player reports that the Processing Calculator cannot choose the right programmed circuit for each recipe. Look for this and every other fault in how it runs GregTech recipes, then repair.
 
 Found so far (check it yourself, in `processing/GregTechMachineTarget`, `GregTechMultiTarget`, `GregTechRecipes`, `ProcessingEngine`, `NetworkMachines`, `CraftPlanner.toolAvailable`):
 

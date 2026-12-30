@@ -1,6 +1,6 @@
 # Task: the Wrench works on every block of the mod, as in the original
 
-The project is a Minecraft 1.7.10 Forge mod for GT New Horizons 2.9.3, a port of Super Cool Calculator 1.7.3, code in `versions/1.7.10`. The original source, read only: `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/network/WrenchItem.java` with `FrontTurn`, `CableBusBlock.takePart`, `WrenchModes`.
+The project is a Minecraft 1.7.10 Forge mod for GT New Horizons 2.9.3, a port of Super Cool Calculator 1.7.3, code in `versions/1.7.10`. The original source, read only: `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/network/WrenchItem.java` with `FrontTurn`, `CableBusBlock.takePart`, `WrenchModes`.
 
 Today `parts/PartWrenchLogic` takes down only seven kinds of blocks (Interface, Requester, Redstone Emitter, Toggle Bus, Item Collector, Constructor, Destructor) and turns five. The user wants it as in the original:
 1. Shift + right click takes down ANY block of this mod: cable, connector, terminals, monitors, antennas, controller, crafters and their parts, Processing, Breaking and Transfer Calculators, distributor, harvesters, quarry, forge, anvil, vaults of every kind and tier, socket, decoration. A part or panel fixed to a cable comes off alone and the cable stays, as in the original.

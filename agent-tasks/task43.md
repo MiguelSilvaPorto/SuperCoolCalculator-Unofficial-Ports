@@ -2,7 +2,7 @@
 
 A Minecraft 1.7.10 mod, an unofficial port of Super Cool Calculator 1.7.3. The player uses pt_BR and wants every text of the mod in Brazilian Portuguese.
 
-The original's own translation, read only: `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc\lang\pt_br.json` with `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc\lang\en_us.json`. Where the original has a Portuguese text for the same thing, use exactly that wording, also for the names of items and blocks, so that one thing has one name everywhere.
+The original's own translation, read only: `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc\lang\pt_br.json` with `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc\lang\en_us.json`. Where the original has a Portuguese text for the same thing, use exactly that wording, also for the names of items and blocks, so that one thing has one name everywhere.
 
 1. Compare every `en_US.lang` with its `pt_BR.lang` in `versions/1.7.10/src/main/resources/assets` (also `gear_lang`): missing keys, values still in English, wrong or stiff wording, missing accents, different names for one thing, different placeholders (`%s`, `%d`, order).
 2. Find text shown to the player that is written in the Java code (windows, buttons, tooltips, chat, errors, NEI, Waila, config comments shown in game) and move it into the language files with keys in both languages. Log messages and internal names stay as they are.

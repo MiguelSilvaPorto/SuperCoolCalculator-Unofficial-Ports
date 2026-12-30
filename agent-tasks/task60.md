@@ -1,6 +1,6 @@
 # Task: the planner must be right with the REAL recipes of the pack
 
-A Minecraft 1.7.10 mod. The planner passes all its tests with invented recipes, yet with the recipes of the real pack it got WORSE than before. All recipes the server sees were written out (read only): `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\port\receitas-reais`
+A Minecraft 1.7.10 mod. The planner passes all its tests with invented recipes, yet with the recipes of the real pack it got WORSE than before. All recipes the server sees were written out (read only): `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\port\receitas-reais`
 - `itens.tsv`: number, item id, damage, NBT, name, maxDamage/isDamageable/maxStack, container item left behind, item class.
 - `receitas.tsv.gz` (UTF-8, 60,134 table and 119,871 machine recipes): machine type or `mesa` (table), output number*count, ingredients (`;` between slots, `|` between accepted items, number*count), kept tools (moulds, circuits; same form), fluids in, fluids out.
 - `redes.tsv`: test networks G1 (basic crafter only), G2 (all LV machines), G3 (some machines and tools missing on purpose), G4 (big factory with tools), C2, C3, C5: machine types, tools in machines, stored items.

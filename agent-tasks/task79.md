@@ -1,6 +1,6 @@
 # Task: A storage that cannot bring a server down
 
-A Minecraft 1.7.10 mod for GT New Horizons 2.9.3 (item, fluid and energy network storage with autocrafting), a port of Super Cool Calculator 1.7.3. Source of the original, decompiled, read only: `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator` (`network/SccItemStore`, `network/NetworkView`: indexes `byItem`, `exact`, cached stock with a version). Benchmarks of today's code to reuse: `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\peso\src`.
+A Minecraft 1.7.10 mod for GT New Horizons 2.9.3 (item, fluid and energy network storage with autocrafting), a port of Super Cool Calculator 1.7.3. Source of the original, decompiled, read only: `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator` (`network/SccItemStore`, `network/NetworkView`: indexes `byItem`, `exact`, cached stock with a version). Benchmarks of today's code to reuse: `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\peso\src`.
 
 The owner's wish: it must be almost impossible that our storage brings a server down. The usual player puts a mob trap on it: tens of thousands of swords, bows and armour pieces, each with its own damage and enchantments, so nearly every item is a kind of its own; and billions of plain items beside them. A server tick has 50 ms for everything.
 

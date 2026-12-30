@@ -1,7 +1,7 @@
 # Task: fifth round of the terminal: pinned items, search history, window position, sounds (Minecraft 1.7.10, Forge)
 
-`docs/research/terminal-differences.md` lists what the original 1.7.3 has and ours lacks. The user asked for these now. Original, read only: `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/client/screen/` (`NetworkTerminalScreen`, `TerminalBar`,
-`SearchBox`, `SccContainerScreen`), `client/` and `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x` for texts and textures. Same look, keys, limits and defaults as there.
+`docs/research/terminal-differences.md` lists what the original 1.7.3 has and ours lacks. The user asked for these now. Original, read only: `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/client/screen/` (`NetworkTerminalScreen`, `TerminalBar`,
+`SearchBox`, `SccContainerScreen`), `client/` and `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x` for texts and textures. Same look, keys, limits and defaults as there.
 
 1. **Pinned items row** (table row 30): how an item is pinned and unpinned, order, amount shown also when it is 0, clicks work like in the list. Kept per player as in the original, kept after a restart.
 2. **Search history** (row 17): up and down keys, the 1500 ms settle time, limit, no doubles, kept as in the original.

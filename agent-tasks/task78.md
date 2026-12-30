@@ -1,6 +1,6 @@
 # Task: What moves and glows on tools, weapons and armour
 
-A Minecraft 1.7.10 mod for GT New Horizons 2.9.3, a port of Super Cool Calculator 1.7.3. Source of the original, decompiled, read only: `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator`, folder `client/gear`; assets `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc`.
+A Minecraft 1.7.10 mod for GT New Horizons 2.9.3, a port of Super Cool Calculator 1.7.3. Source of the original, decompiled, read only: `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator`, folder `client/gear`; assets `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\x\assets\scc`.
 
 Here already (check them against the original, number by number, own hand, other players, frames and ground): turning and glowing drill bit, blade that lights up, bow being drawn (`client/itemmodel`), armour models, wings, sickle, star arrow. Not here, found by comparison:
 

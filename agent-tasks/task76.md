@@ -1,6 +1,6 @@
 # Task: The bright sparks of the original
 
-A Minecraft 1.7.10 mod for GT New Horizons 2.9.3, a port of Super Cool Calculator 1.7.3. Source of the original, decompiled, read only: `C:\Users\MIGUEL~1\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator`.
+A Minecraft 1.7.10 mod for GT New Horizons 2.9.3, a port of Super Cool Calculator 1.7.3. Source of the original, decompiled, read only: `C:\Users\USER\AppData\Local\Temp\claude\s\983406654098\scratchpad\scc\fonte-1.7.3\de\scc\calculator`.
 
 Films of both games side by side showed it: when a Star Forge or a Sky Harvester assembles, the original throws many big bright white sparks that float slowly and fade; ours shows small dark dots, because `ForgeSounds.burst` uses `enchantmenttable` and `portal`. 1.7.10 has no `END_ROD`, `ELECTRIC_SPARK`, `REVERSE_PORTAL`, `FLASH` particle.
 

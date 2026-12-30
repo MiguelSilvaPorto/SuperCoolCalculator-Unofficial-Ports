@@ -1,6 +1,6 @@
 # Task: close the five holes a second reader found in the vault files
 
-The project is a Minecraft 1.7.10 Forge mod for GT New Horizons 2.9.3, code in `versions/1.7.10`. Your worktree holds the vault files (`docs/research/storage-speed.md`; the wishes are in `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/task86.md`). Read `git show agent/omp/hunt-vaults:docs/research/hunt-vaults.md`: five findings, each shown by a probe that failed on your present commit.
+The project is a Minecraft 1.7.10 Forge mod for GT New Horizons 2.9.3, code in `versions/1.7.10`. Your worktree holds the vault files (`docs/research/storage-speed.md`; the wishes are in `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/port/task86.md`). Read `git show agent/omp/hunt-vaults:docs/research/hunt-vaults.md`: five findings, each shown by a probe that failed on your present commit.
 
 For each finding, in the order of the report: write the probe again as a permanent test, see it fail, repair, see it pass, commit.
 1. An item of a broken vault must never name a file that is not on the disk. Breaking a vault may write synchronously. When the write fails, the contents go into items in the old way and nothing is lost.

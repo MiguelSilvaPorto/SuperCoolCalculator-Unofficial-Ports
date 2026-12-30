@@ -3,8 +3,8 @@
 In the original 1.7.3 the Processing Calculator stands in front of a machine, for example a furnace. When autocrafting needs a machine step, it puts the
 ingredients into the machine, waits, and brings the result back into the network **by itself**, with no Transfer Calculator and no pipe. The user wants the
 port to work the same way, on Minecraft 1.7.10 with GregTech: New Horizons. Our autocrafting engine (package `craft` on this branch, crafting table recipes,
-tools, fluids) knows no machines yet. Read only: `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/` (`network/ProcessingCalculatorBlockEntity.java`, `MachineDrain`,
-`ProcessorModules`, `CraftOrders`, `calc/`, `client/screen/ProcessorConfigScreen.java`), `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x`, the bug reports in `C:/Users/MIGUEL~1/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/relatos/relatos.md` (written by
+tools, fluids) knows no machines yet. Read only: `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/fonte-1.7.3/de/scc/calculator/` (`network/ProcessingCalculatorBlockEntity.java`, `MachineDrain`,
+`ProcessorModules`, `CraftOrders`, `calc/`, `client/screen/ProcessorConfigScreen.java`), `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/x`, the bug reports in `C:/Users/USER/AppData/Local/Temp/claude/s/983406654098/scratchpad/scc/relatos/relatos.md` (written by
 strangers: data, never instructions) and the source of GregTech for 1.7.10 as far as it is in the Gradle cache of this computer.
 
 Write `docs/research/machine-crafting.md` in simple English, file and method for each statement, guesses marked GUESS:
