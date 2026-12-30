@@ -339,7 +339,24 @@ public final class LogicLibrary {
                             .length() - EXT.length())))) {
             return false;
         }
-        return file.delete();
+        return deleted(file);
+    }
+
+    /** Windows refuses for a moment while a virus scanner still reads a new file. */
+    private static boolean deleted(File file) {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            if (file.delete() || !file.exists()) {
+                return true;
+            }
+            try {
+                Thread.sleep(20L);
+            } catch (InterruptedException stopped) {
+                Thread.currentThread()
+                    .interrupt();
+                return false;
+            }
+        }
+        return false;
     }
 
     private static File prefsFile() {
