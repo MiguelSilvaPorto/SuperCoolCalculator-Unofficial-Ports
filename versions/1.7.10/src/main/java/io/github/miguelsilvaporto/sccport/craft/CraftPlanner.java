@@ -2170,7 +2170,7 @@ public final class CraftPlanner {
                 long attemptLimit = visitLimit;
                 long attemptCap = attemptLimit;
                 boolean capped = false;
-                if (!collecting) {
+                if (!collecting && depth > 0) {
                     long cap = fluidPlanning && depth >= 3 ? RECIPE_ATTEMPT_VISITED : PART_VISITED_NODES;
                     attemptCap = Math.min(attemptLimit, attemptVisited + cap);
                     capped = attemptCap < attemptLimit;
@@ -4532,7 +4532,9 @@ public final class CraftPlanner {
         for (int i = 0; i < ingredients.size(); i++) {
             Ingredient ingredient = ingredients.get(i);
             if (ingredientHasToolSlot(ingredient)) {
-                tools++;
+                if (!toolSlotAvailableAtStart(ingredient)) {
+                    tools++;
+                }
                 continue;
             }
             List<ItemStack> accepted = ingredient.accepted();
@@ -4551,6 +4553,30 @@ public final class CraftPlanner {
             }
         }
         return new int[] { tools, inputDepth, reverse ? 1 : 0 };
+    }
+
+    private boolean toolSlotAvailableAtStart(Ingredient ingredient) {
+        if (toolsProvided) {
+            return true;
+        }
+        List<ItemStack> accepted = ingredient.accepted();
+        for (int i = 0; i < accepted.size(); i++) {
+            ItemStack template = accepted.get(i);
+            if (template == null || template.getItem() == null) {
+                continue;
+            }
+            TemplateInfo info = templateInfo(template);
+            Item item = template.getItem();
+            List<ItemKey> stockKeys = stockKeysForDamage(item, template.getItemDamage(), anyDamage(template, info));
+            for (int k = 0; k < stockKeys.size(); k++) {
+                ItemKey key = stockKeys.get(k);
+                if ((countOf(initialStock, key) > 0L || seedStockCount(key) > 0L || machineTools.contains(key))
+                    && templateMatches(template, key, info)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Least material for one copy of a tool, taken from the best recipe for exactly this tool. */
