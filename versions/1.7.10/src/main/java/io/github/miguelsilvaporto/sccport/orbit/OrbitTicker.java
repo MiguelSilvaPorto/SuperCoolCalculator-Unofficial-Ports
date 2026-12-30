@@ -519,8 +519,8 @@ public final class OrbitTicker {
             int z = MathHelper.floor_double(player.posZ);
             net.minecraft.block.Block block = world.getBlock(x, y, z);
             boolean isLight = block != null && (block == OrbitContent.ORBIT_LIGHT || block instanceof OrbitLightBlock);
-            boolean canPlace = block != null
-                && (block.isAir(world, x, y, z) && world.getBlockLightValue(x, y, z) < level);
+            boolean canPlace = block != null && (block.isAir(world, x, y, z)
+                && world.getSavedLightValue(net.minecraft.world.EnumSkyBlock.Block, x, y, z) < level);
             if (isLight || canPlace) {
                 if (!pay(player, formation, FE_LIGHT)) {
                     LIGHTING.remove(player.getUniqueID());

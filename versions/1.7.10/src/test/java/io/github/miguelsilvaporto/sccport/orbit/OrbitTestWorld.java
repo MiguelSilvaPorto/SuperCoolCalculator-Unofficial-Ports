@@ -673,6 +673,11 @@ public final class OrbitTestWorld extends World {
     public void scheduleBlockUpdate(int x, int y, int z, Block block, int delay) {}
 
     @Override
+    public int getSavedLightValue(net.minecraft.world.EnumSkyBlock type, int x, int y, int z) {
+        return type == net.minecraft.world.EnumSkyBlock.Block ? getBlockLightValue(x, y, z) : 15;
+    }
+
+    @Override
     public int getBlockLightValue(int x, int y, int z) {
         return blockLight;
     }
