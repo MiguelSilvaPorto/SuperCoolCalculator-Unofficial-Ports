@@ -26,9 +26,7 @@ import io.github.miguelsilvaporto.sccport.cradle.TileEntityMiniSun;
 @SideOnly(Side.CLIENT)
 public final class MiniSunRenderer extends TileEntitySpecialRenderer {
 
-    private static final ResourceLocation VOXEL = new ResourceLocation(
-        "scc_gravity",
-        "textures/entity/voxel.png");
+    private static final ResourceLocation VOXEL = new ResourceLocation("scc_gravity", "textures/entity/voxel.png");
     private static final int[][][] CORNERS = { { { 0, 0, 0 }, { 1, 0, 0 }, { 1, 0, 1 }, { 0, 0, 1 } },
         { { 0, 1, 1 }, { 1, 1, 1 }, { 1, 1, 0 }, { 0, 1, 0 } }, { { 1, 0, 0 }, { 0, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 } },
         { { 0, 0, 1 }, { 1, 0, 1 }, { 1, 1, 1 }, { 0, 1, 1 } }, { { 0, 0, 0 }, { 0, 0, 1 }, { 0, 1, 1 }, { 0, 1, 0 } },
@@ -118,10 +116,7 @@ public final class MiniSunRenderer extends TileEntitySpecialRenderer {
             GL11.glPushMatrix();
             GL11.glRotated(MiniSunFx.ringTiltZDegrees(), 0.0D, 0.0D, 1.0D);
             GL11.glRotated(MiniSunFx.ringYawDegrees(time), 0.0D, 1.0D, 0.0D);
-            GL11.glTranslated(
-                MiniSunFx.ringOffset(),
-                MiniSunFx.ringOffset(),
-                MiniSunFx.ringOffset());
+            GL11.glTranslated(MiniSunFx.ringOffset(), MiniSunFx.ringOffset(), MiniSunFx.ringOffset());
             drawFaces(MiniSunFx.ringFaces(), MiniSunFx.ringUnit());
             GL11.glPopMatrix();
         } finally {

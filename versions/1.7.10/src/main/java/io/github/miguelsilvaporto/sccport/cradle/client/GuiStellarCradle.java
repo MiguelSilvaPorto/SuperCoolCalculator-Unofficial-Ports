@@ -260,6 +260,7 @@ public class GuiStellarCradle extends SccContainerScreen<ContainerStellarCradle>
         int vy = guiTop + VIEW_Y;
         int cx = vx + 22;
         int cy = vy + 24;
+        long now = System.currentTimeMillis();
         boolean formed = c.isFormed();
         boolean live = formed && c.stage() != Stage.EMPTY;
         int[][] corners = { { 4, 4 }, { 37, 4 }, { 4, 41 }, { 37, 41 } };
@@ -276,7 +277,7 @@ public class GuiStellarCradle extends SccContainerScreen<ContainerStellarCradle>
             SccGui.rect(px - 1, py - 1, px + 2, py + 2, marker);
         }
         Stage stage = c.stage();
-        double pulse = Math.sin(System.currentTimeMillis() / 300.0D);
+        double pulse = Math.sin(now / 300.0D);
         if (stage == Stage.EMPTY) {
             StarFx.discExact(cx, cy, CradleFx.windowEmptyRadius(pulse), CradleFx.windowEmptyColour());
         } else if (stage == Stage.BLACK_HOLE || stage == Stage.COLLAPSE) {
@@ -288,8 +289,10 @@ public class GuiStellarCradle extends SccContainerScreen<ContainerStellarCradle>
         } else if (stage == Stage.PULSAR) {
             TileEntityStellarCradle tile = tile();
             boolean burst = tile != null && tile.getWorldObj() != null
-                && CradleFx.windowPulsarBurst(tile.getWorldObj().getTotalWorldTime());
-            double angle = System.currentTimeMillis() / 400.0D;
+                && CradleFx.windowPulsarBurst(
+                    tile.getWorldObj()
+                        .getTotalWorldTime());
+            double angle = now / 400.0D;
             for (int r = 3; r < 20; r++) {
                 int dx = (int) Math.round(Math.cos(angle) * r);
                 int dy = (int) Math.round(Math.sin(angle) * r * 0.7D);

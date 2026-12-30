@@ -194,12 +194,7 @@ public final class StarFx {
                 }
                 int px = x1 + Math.round((x2 - x1) * at);
                 int py = y1 + Math.round((y2 - y1) * at);
-                px(
-                    px,
-                    py,
-                    argb(
-                        blend(0xFF000000 | rgb, -1, 0.4F),
-                        alpha * (1.0F - Math.abs(tail) / 4.0F)));
+                px(px, py, argb(blend(0xFF000000 | rgb, -1, 0.4F), alpha * (1.0F - Math.abs(tail) / 4.0F)));
             }
         }
     }

@@ -1,7 +1,6 @@
 package io.github.miguelsilvaporto.sccport.cradle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -79,10 +78,8 @@ class MiniSunFxTest {
 
     @Test
     void blockParticleUsesTheMiniSunTextureLikeTheOriginal() {
-        try (InputStream block = getClass()
-            .getResourceAsStream("/assets/scc_unofficial/textures/blocks/mini_sun.png");
-            InputStream item = getClass()
-                .getResourceAsStream("/assets/scc_unofficial/textures/items/mini_sun.png")) {
+        try (InputStream block = getClass().getResourceAsStream("/assets/scc_unofficial/textures/blocks/mini_sun.png");
+            InputStream item = getClass().getResourceAsStream("/assets/scc_unofficial/textures/items/mini_sun.png")) {
             assertNotNull(item, "item texture must exist");
             assertNotNull(block, "block particle texture (original particle: scc:item/mini_sun) must exist");
             int a;

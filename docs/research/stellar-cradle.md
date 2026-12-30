@@ -517,7 +517,8 @@ Client sync tag `Cfg` carries derived numbers so the window does not need server
   ticks, blue giant one in 3), ignition end rods pulled from the four coil/obelisk tips,
   supernova end rods at the focus, pulsar six end rods every 40 ticks at the focus, collapse 4
   and black hole 1 or 3 `REVERSE_PORTAL` particles spiralling in.
-* Renderer (`StellarCradleRenderer`, `CradleShow`):
+* Renderer (`StellarCradleRenderer`, `CradleShow`), exact method-by-method comparison in
+  section 9:
   * star focus height `2.55 + (buildSize - 3) × 0.35` (small 2.55, big 3.25, huge 3.95);
   * scale `1.0` (size 3), `1.7` (size 5), `2.3` (size 7);
   * class radii: COLLAPSE/BLACK_HOLE 0.7, PULSAR 0.22, RED_DWARF 0.36, YELLOW_STAR 0.55,
@@ -526,24 +527,26 @@ Client sync tag `Cfg` carries derived numbers so the window does not need server
     200 ticks and spikes ×2.2 in the last 14 ticks; colour blends blue giant→white over the
     supernova;
   * small formed: base model `star_forge/base`, four coils (`stellar_cradle/coil`) at
-    `(±0.75, 0.6875, ±0.75)` rising with ease over 24 ticks and rotating, three `stellar_cradle/ring`
-    models at the focus (yaw speeds depending on stage), beams from coil tips to the focus,
-    coil glow billboards, ring/spin/pulsar/hole/afterglow effects;
-  * great formed: flat shockwave rings on the deck (`SHOCKWAVE`, alternating colours), `CradleShow`
-    shockwave rings (3 or 5, radius reach+1.1 or reach+1.3, tilt 24..50°, alpha pulse), plasma
-    discs (2), four corner crystals at tip + crystal lift (2.2 small / 3.2 huge) with octahedron
-    meshes, orbiting star dust (44 or 90 particles), constellation lines (12 or 22 nodes),
-    laser rays, crystal beams to focus and sky beam 220 blocks up when live (not collapse), two
-    pulsar jets, companions (`mult()-1` = 2 or 5 small stars orbiting at `reach + 0.9`);
-  * black hole: billboard glow + voxel black hole sprite (32 frames, `StarFx.BLACK_HOLE`), radius
-    `(1.55 + 0.45 × lifePermille) × (merged ? 1.2 : 1.0) × (1 + (scale - 1) × 0.75)`;
+    `(-0.75 or 1.75, 0.6875, -0.75 or 1.75)` rising with formation ease over 24 ticks and
+    rotating, three `stellar_cradle/ring` models at the focus (yaw speeds depending on stage),
+    beams from coil tips to the focus, coil glow billboards, ring/spin/pulsar/hole/afterglow
+    effects;
+  * great formed: flat formation shockwave and deck rings (`SHOCKWAVE`, alternating colours),
+    `CradleShow` shockwave rings (3 or 5, radius reach+1.1 or reach+1.3, tilt 24..50°, alpha
+    pulse), plasma discs (2), four corner crystals at tip + crystal lift (2.2 small / 3.2 huge)
+    with octahedron meshes, orbiting star dust (near 44/90, far 18/36 within 70 blocks),
+    constellation lines/stars (12/22 nodes within 60 blocks), 16/26 laser rays, crystal beams
+    to focus and sky beam 220 blocks up when live (not collapse), two pulsar jets, companions
+    (`mult()-1` = 2 or 5 small stars orbiting at `reach + 0.9`);
+  * black hole: billboard glow + animated black hole sprite (32 frames, `StarFx.BLACK_HOLE`),
+    radius `(1.55 + 0.45 × lifePermille / 1000) × (merged ? 1.2 : 1.0) × (1 + (scale - 1) × 0.75)`;
   * afterglow: 40 ticks after an event, colour depends on event kind (white/blue for supernova,
     dark purple for collapse/black hole/merge), disk shockwave 5 or 9 blocks.
   * render bounding box: reach + 7 horizontal, ±2 vertical, +230 up for great cradles; render
-    distance squared 128²? (original `getViewDistance` 128, port uses 256 blocks for sky).
-* The port uses fixed-function GL, `StarModel` JSON geometry and the shared `StarFx` primitives
-  instead of shaders; the same colours, sizes, speeds, positions and pulse functions are used.
-  The optional shader black hole is replaced by the voxel hole / sprite.
+    distance squared 128² (original `getViewDistance` 128, port matches it).
+* The port uses fixed-function GL, `CradleModel`/`StarModel` JSON geometry and the shared `StarFx`
+  primitives instead of shaders; the same colours, sizes, speeds, positions and pulse functions
+  are used. The optional shader black hole is replaced by the animated sprite.
 
 ## 5. Network connection and power
 
@@ -773,7 +776,145 @@ shared classes:
   the documented 1.7.10 ingredient fallbacks for two crafting recipes (amethyst block, lodestone,
   copper block, lightning rod, amethyst shard).
 
-## 9. Reviewer guide (in-game, step by step)
+## 9. Renderer comparison: Super Cool Calculator 1.7.3 against the 1.7.10 port
+
+The original renderers are `client/star/{StellarCradleRenderer,CradleShow,StarForgeRenderer,StarFx}.java`
+and `client/screen/{StellarCradleScreen,StarForgeScreen,StarFx}.java`; these tables were checked
+against the decompiled 1.7.3 sources and the values are now used by the port. `Port` describes
+`cradle/client/StellarCradleRenderer.java` (with `CradleFx`), `cradle/CradleModel.java`,
+`cradle/client/CradleBlockRenderer.java`, `cradle/client/MiniSunRenderer.java`,
+`cradle/client/MiniSunEntityRenderer.java`, `CradleFx`/`MiniSunFx` and `GuiStellarCradle.java`.
+Everything here is fixed-function GL on 1.7.10; the original `RenderType` blend/texture pairs map to
+`StarFx.beginGlow` (`SRC_ALPHA, ONE`) and `StarFx.beginDark` (`SRC_ALPHA, ONE_MINUS_SRC_ALPHA`),
+depth mask off for effects and on for block models, no cull, fullbright effects.
+
+### 9.1 Common `render()` values, order, textures and state
+
+| Item | Original 1.7.3 | Port | Notes |
+|---|---|---|---|
+| Focus | `(0.5, 2.55 + (size-3)*0.35, 0.5)` | `CradleFx.focusY` = 2.55 / 3.25 / 3.95 | sizes 3/5/7 |
+| Scale | `1.0` / `1.7` / `2.3` | `CradleFx.scaleOf` | sizes 3/5/7 |
+| Class radii | COLLAPSE/BLACK_HOLE 0.7, PULSAR 0.22, RED_DWARF 0.36, YELLOW_STAR 0.55, BLUE_GIANT/SUPERNOVA 0.85, default 0.3 | `CradleFx.classRadius` | |
+| Radius | IGNITING `0.04 + classRadius(target)*0.8*ease(min(since/60, ignitePermille/1000+0.05))`; SUPERNOVA `0.85*(1+0.35*min(1,since/200))` then `× (1+1.2*f²)`, `f=1-max(0,200-since)/14` in last 14 ticks; other class radius | `CradleFx.radius` | ease = `1-(1-x)^3` with clamp |
+| Colour | IGNITING target colour; SUPERNOVA `mix(BLUE_GIANT, white, min(1,since/200)²)` (truncating `StarFx.mix`); other stage colour | `CradleFx.colour` | `AssemblyMath.mix` |
+| Opacity | formed 1.0, unformed 0.45 | `CradleFx.stageOpacity` | |
+| Order | preview (if unformed) → formed models/show → stage effect → companions (great, formed) → afterglow; beams/rings are inside formed before the stage effect, after the formation shockwave / CradleShow | same | fixed in this task (previous port drew beams/rings after afterglow) |
+| Formation timeline | `renderFormed` uses `game - formedAt()` for coil ease, formation shockwave, deck ring fade, CradleShow's ease and the `ease ≥ 0.99` beams/rings gate; stage effects, companions and afterglow use `game - stageStart()` | `CradleFx.formationSince/formationEase` with `core.formedAt()` in `renderSmallFormed`/`renderGreatFormed`; `since` from `core.stageStart()` for stage effects | fixed in this task; previous port passed the stage timeline into the formation animation |
+| `anim()` off | no rotation/pulse/bob/spin/flicker/afterglow; formation shockwave hidden; coil fully raised; rings fixed at 20° turn; still picture; bolt seeds frozen in port | `StarRender.anim` branches in every timeline; `CradleFx.showBoltSeedBase` returns 0 offline | `StarRender.anim()` comes from `TerminalClientConfig.starAnimations` |
+| View distance | `getViewDistance() == 128` blocks | `TileEntityStellarCradle.getMaxRenderDistanceSquared() = 128²` | 1.7.10 default is 64² |
+| Render bounds | inflate `(reach+7, 2, reach+7)` of block AABB; expand up `230` great, `5 + size/2` (int) small | same in `getRenderBoundingBox` | includes 220-block sky beam |
+| Textures | `effect/glow`, `plasma`, `laser`, `shockwave`, `beam`, `voxel`; `environment/sky_black_hole` (256×4096, 32 frames); block atlas for models | `scc_unofficial:textures/environment/star_effect_*`, `star_black_hole` (identical copies), block atlas; `scc_gravity:textures/entity/voxel.png` for Mini Sun (identical) | namespaced copies |
+| GL state | original RenderTypes save nothing themselves; port saves attribs | `glPushAttrib(ENABLE\|COLOR_BUFFER\|DEPTH_BUFFER\|LIGHTING\|FOG\|TEXTURE\|CURRENT)`, matrix, lightmap X/Y, shade model, texture binding; restores all in `finally` | Stellar Cradle and Mini Sun use the same pattern |
+| Batching | original buffers by `RenderType` (one draw per texture/state) | `StarFx.beginBatch/endBatch`: all fullbright quads of one texture section in one Tessellator draw; models still per model | many cradles in sight |
+
+### 9.2 `renderFormed` (small cradle) and `renderGreatFormed`
+
+| Item | Original 1.7.3 | Port | Notes |
+|---|---|---|---|
+| Model light | `getLightColor(level, pos.above())` (y+1) | `getLightBrightnessForSkyBlocks(x, y+1, z, 0)` | was y+2 |
+| Base tint | live `scale(stage not BLACK_HOLE/COLLAPSE ? colour(core,since) : 16756312, 0.85 + 0.15 sin(game*0.2))`, empty `scale(6539504, 0.6 + 0.15 sin(game*0.05))` | `CradleFx.smallBaseTint` | IGNITING uses target, SUPERNOVA the white-blended colour |
+| Coils | four at `(±0.75 or 1.75, 0.6875, ±0.75 or 1.75)` (corner coords -1→-0.75, +1→1.75); `scale(1, ease, 1)`, `ease = 1-(1-clamp((game-formedAt)/24))³`; spin `(game*(live?2.5:0.4)+corner*90)%360` | `CradleFx.coilFootX/Z`, `formationEase`, `coilSpinDegrees`; `CradleModel.drawLit` | 3143fa04 fixed foot/height; this task fixed formedAt timeline/lighting |
+| Small formation shockwave | anim && `0 ≤ game-formedAt < 18`: 2 rings `t=(since-k*5)/13`, flat at `(0.5,0.25,0.5)`, radius `0.4+2.4*ease(t)`, colour 9429247, alpha `0.9*(1-t)` | `CradleFx.smallShockwave*` | batches both flats |
+| Great formation shockwave | anim && `0 ≤ game-formedAt < 30`: 2 rings `t=(since-k*7)/18`, y 0.45, radius `0.4+(reach+0.9)*ease(t)`, colour 9429247, alpha `0.9*(1-t)` | `CradleFx.greatShockwave*` | |
+| Deck rings | `reach` flat SHOCKWAVE rings at y `0.415+0.012*i`, radius `1 + (reach-0.2)*(i+1)/reach*0.92`; alpha `(live?0.5:0.3)*ease` (formation ease from `formedAt`); alternate 16762414 / base tint; yaw radians `game*speed*(i even?1:-1.3)+i*40`; speed EMPTY .25, COLLAPSE/BLACK_HOLE 1.5, PULSAR/SUPERNOVA/IGNITING 2.4, other .7 | `renderGreatFormed` | batched |
+| Great base tint | live `colour(core,since)` (or 16756312 hole/collapse), empty 6539504 (no scaling) | `CradleFx.greatBaseTint` | |
+| Great show | `CradleShow.render(tile, time, stage, focus, light, max(0.3, radiusScaled), ease)` where `ease` is the formation ease from `formedAt` | `renderShow` | next table |
+| Beams/rings condition | only after formation ease ≥ 0.99 (`!(var17 < 0.99)`) | same | |
+| Model rendering | `StarForgeRenderer.drawPart` (`StarParts`, entityCutoutNoCull, tint only `tintindex`, `neoforge_data` fullbright) | `CradleModel.drawLit` with GL lighting/colour material, tint only `tintindex`, fullbright pass 0xF000F0 | ring light 0xF000F0, white tint |
+
+### 9.3 `CradleShow` (great cradle show)
+
+| Effect | Original 1.7.3 | Port | Notes |
+|---|---|---|---|
+| `var21` show colour | hole/collapse 16756312; pulsar 12576511; live `colour(core,since)`; empty 6539504 | `CradleFx.showColour` | |
+| `var22` glow colour | BLACK_HOLE 11563263 else `mix(var21, white, 0.2)` | `CradleFx.showGlowColour` | |
+| LOD | camera distance to block centre; near `<40`; dust if near or `<70`; constellation if near or `<60` | `CradleFx.showLodNear/Dust/Constellation`, `cameraDistanceToCenter` | 1.7.10 camera local to tile origin |
+| Shockwave rings | 3 (size 5) / 5 (size 7); base radius `reach+1.1` / `reach+1.3`; ring i radius `base*(1-0.12i)+(i%2)*0.3`; direction `+1/-1.4`; speed `(live ? (PULSAR/SUPERNOVA ? 0.045 : 0.014) : 0.004)*(1+0.25i)`; pose yaw degrees `360i/n` + anim `wrap(game)*0.1*dir`; flat yaw radians `anim ? wrap(game)*speed*dir+i : i` (second flat `-1.6×`); tilt `24+(26i)%70` + anim&&live `4 sin(game*0.02+i)`; colours SHOCKWAVE 16762414 / `var22`; alpha `0.55*liveFactor*ease`; near second flat at local y 0.03, radius ×0.93, alpha `0.3*liveFactor*ease`, where `liveFactor = live?1:0.35` | `CradleFx.showShock*`, `renderShow` | GL translates/rotates focus then Java flat yaw; exact order |
+| Plasma discs | live && (size 7 or BLACK_HOLE): 2 PLASMA flats at focus; radius 3.3 small / 4.4 big / 5.2 big hole; colour 16751164 hole/collapse else `var22`; alpha `(hole?0.75:0.4)*ease`; layer 0/1 tiltX `12` hole or `6+3i`; tiltZ `8` hole; y layer ×0.04, radius ×0.75; yaw radians `anim ? wrap(game)*(0.08+0.05i)*(i==0?1:-1):0` | `CradleFx.showPlasma*`, `renderShow` | |
+| Crystal positions | `tipOf` + lift 2.2 (size 5) / 3.2 (size 7): great tip `(corner*reach+0.5, pillarHeight(size)+1.02, ...)` | `CradleFx.crystalX/Y/Z` | |
+| Crystal flats | 4 corners × 2 SHOCKWAVE flats; layer 0 tilt 0°, layer 1 tilt 70°; radius `0.75/0.55` - 0.1 layer; colour 16762414; alpha `0.55*liveFactor*ease`; yaw radians `(anim ? game*0.04*(corner even?1:-1) : 0)*(layer==0?1:-1.5)` | `CradleFx.showCrystal*`, `renderShow` | batched |
+| Crystal glow/octahedron | GLOW billboard at `y + anim*0.12 sin(game*0.06+corner*1.6)`, radius 1.0/0.75, colour `var22`, alpha `(live?0.45:0.2)*ease`; octahedron size 0.34/0.26, y radius 1.6×, Y rotation `anim ? wrap(game)*0.07+corner : corner` rad, colour live `var22` / empty 9429247, alpha `(live?0.95:0.6)*ease`, all 8 triangles UV 0.5 | `CradleFx.showOcta*`, `octahedron` | vertices rotated in Java to allow one batch |
+| Focus glow | live && not hole: two GLOW billboards at focus, radii `showRadius*3.6*pulse` and `*5.8*pulse`, pulse `anim ? 1+0.07 sin(game*.11)+0.04 sin(game*.37) : 1`, colour `var21`, alpha `0.22*ease` / `0.1*ease`; empty: radius 1.4/1.0, colour 6539504, alpha `0.18*ease*(0.7+0.3*pulse)` | `CradleFx.showCrystalPulse`, `renderShow` | `showRadius = max(0.3, radiusScaled)` |
+| Star dust | live & (near or <70): count near 90/44, far 36/18; speed 0.0045 PULSAR else 0.0022; `frac = ((anim ? game*speed : 0.3)+i/count)%1`; orbit `(reach+1.2+0.6(i%3))*(1-frac²)+showRadius*0.6*frac²`; angle `i*2.399963+frac*7.5+(i%2)*π`; y `0.7+(focusY-0.7)*frac^0.65+sin(i*3.7)*0.35*(1-frac)`; alpha `sin(π min(1,frac*1.05))*0.9*ease` (×0.7 hole); half `0.07+0.05(i%3)`; colour white if i%4==0 else `var22` | `CradleFx.showDust*`, `renderShow` | batched with GLOW |
+| Constellation | near or <60 (drawn even when stage is not live; alpha uses `liveFactor`): 12/22 nodes, seed 3331/7771, radius reach+0.35, unit square x/z, push node x by ±1 when both abs(x),abs(z) < 0.7; y 0.45; segments width 0.03, pulse `sin(game*0.06-i*0.7)*0.5+0.5` (anim), alpha `(0.28+0.45pulse)*(liveFactor*ease)`, colour `var21`; stars half `0.1+0.08(i%3)+0.05*starPulse`, alpha `(0.6+0.4*starPulse)*(liveFactor*ease)`, white every 4th, y 0.46 | `CradleFx.showConstellation*` (`nodes` cached per size), `constellation` | |
+| Solar rays | live && not hole: 16/26 LASER ribbons from `focus+dir*showRadius*0.9` to `focus+dir*(showRadius+length)`; dir sphere Fibonacci `tilt=1-2(i+0.5)/n`, `angle=i*2.399963+(anim?game*.012:0)`; factor RED 1.4, YELLOW 2.0, SUPERNOVA 3.6, PULSAR 1.2, else 2.8; flicker `anim ? .55+.45 sin(game*.15+i*1.9) : .8`; length `showRadius*(1+factor*(.5+.5*flicker)*(i%3==0?1:.6))`; width start `0.3*showRadius+0.15`, end 0.02; colours `var21`/`var22`, alpha `0.9*ease` → 0 | `CradleFx.showRay*`, `renderShow` | batched LASER |
+| Crystal beams | 4 LASER ribbons tip→crystal, width 0.2→0.1, alpha `(live?.75:.35)*ease` → `(live?.9:.5)*ease`, colour `var22`, scroll `anim ? -wrap(game)*.05 : 0`, V 0→3; live second ribbon crystal→`y + (5/3)+2`, width .14→.02, alpha `.55*ease`→0, scroll `-wrap*.06`, V 0→2 | `renderShow` | first ribbon drawn even when stage not live |
+| Bolts | live: (2 size 7 / 1 size 5) LASER jagged `bolt` from crystal toward focus, 7 segments, wobble `0.07*length*sin(πk/7)*2`, end at `0.8*showRadius`, seed `(long)(game/2)+corner*7+sub*13`, width .09, colour `var22`, alpha `0.9*ease`, random seed `seed*1103515245+12345`; visible when `time==0` (anim off) or `sin(t*.31+s)+sin(t*.13+2s) >= -0.2` or SUPERNOVA; near neighbour bolt crystal→next crystal when near and (size 7 or `(seedBase+corner)%2==0`), seed `base+corner*31`, width .06, colour 16767088, alpha `0.6*ease`, V .3→.7 | `CradleFx.showBolt*`, `bolt`, `boltTo` | anim off freezes `seedBase=0` (still image) |
+| Sky beam | live && not COLLAPSE: start `focus + (0, 0.6*showRadius)`, end y `focus+220`; width `(2.4 size7 / 1.5 size5) * (SUPERNOVA?1.6:1)`; 3 LASER/GLOW ribbons: LASER width w→.55w alpha `.5*ease`→.05 V scroll `-wrap*.04`→+40; LASER .35w→.2w white `.7*ease`→`var22` 0 V 2×; GLOW start→y focus+120, width 3.2w→2w alpha `.12*ease`→0 | `CradleFx.showSkyBeam*`, `skyBeam`, `renderShow` | 1.7.10 view bounds +230 |
+| Pulsar jets (prominences) | stage PULSAR && anim: 2 LASER ribbons focus→`dir * ±(12 size7 / 8 size5)`, `dir=(cos(game*.25)*.55+.15, .83, sin(game*.25)*.55)` normalized; width 0.5→0.06, white alpha `.5*ease`→`var22` 0, V scroll `-wrap(game)*.1`→+3 | `CradleFx.showPulsarJet*`, `renderShow` | |
+
+### 9.4 `renderStar`, `renderPulsar`, `renderHole`, collapse, companions and afterglow
+
+| Method | Original 1.7.3 | Port | Notes |
+|---|---|---|---|
+| `renderStar` billboards | GLOW radius `r*3.0`, alpha `.35*alpha`; PLASMA `r*1.4`, `.95*alpha`, rotation `wrap(game)*.03`; PLASMA `r*1.15`, mix 40 % white, `.8*alpha`, rotation `-1.7×`; GLOW white `r*0.9`, `.9*alpha`; `r = radiusScaled * (anim ? 1+.04 sin(game*.07) : 1)`; dying && not supernova && anim alpha `×(.75+.25\|sin(.9g) sin(.37g)\|)` | same in `renderStar`, 4 batches | |
+| `renderStar` supernova barrier | low if `barrier/1000 < min(1, since/160)`; ring colour 16738906 low else 9429247; pulse `anim ? .8+.2 sin(1.3g) : 1`; SHOCKWAVE billboard radius 2.1 alpha `(.15+.5b)*pulse`, yaw rad `wrap(game)*.05`; flat radius 2.0 alpha `.3*b*pulse`, yaw `wrap*.08`, tilt .35 | `CradleFx.supernova*` | `b=barrierPermille/1000` |
+| `renderPulsar` | `wave = anim ? (phase<.5 ? (1-2phase)^1.5 : 0) : .5`, phase `game%40/40`; r=`0.22*scale`; GLOW `r*3 + wave*1.6*scale` alpha `(.3+.5wave)*opacity`; PLASMA `r*1.3` colour 15135999 alpha `.95*opacity` rotation `wrap*.2`; GLOW white `r` alpha opacity; axis `angle=anim?game*.25:.8`, tilt 35°, `(cos angle sin tilt + .15, cos tilt, sin angle sin tilt)` normalized; 2 LASER ribbons focus→±axis*2.6scale width .22→.05 white alpha `(.8+.2wave)*opacity`→colour 0 V `-wrap*.1`→+1; 2 GLOW ribbons width .6→.2 colour `.35*opacity`→0 | same in `renderPulsar` | |
+| `renderHole` | radius `(1.55+.45 lifePermille/1000)*(merged?1.2:1)*(1+(scale-1)*.75)`; GLOW billboard `1.9r` colour 16756312 alpha `(feedRate>0?.45:.2)*spriteOpacity`; dull alpha `spriteOpacity * (dying&&anim ? .7+.3\|sin(.6g)\| : 1)`; frame rotation `anim ? game*.35 : 0`, 32-frame sprite `StarFx.BLACK_HOLE` halfWidth `r`, halfHeight `r/2`, rotation .14 rad, UV `frame/32..(frame+1)/32`, plus next frame alpha×fraction if >.01, dark alpha blend; no extra discs | same in `renderHole`/`drawHoleSprite`; shader mesh path not ported (uses original sprite fallback) | frame 0 still when anim off |
+| Collapse | `remaining = max(0,1-since/72)`, `played=1-remaining`; GLOW flash `0.9*flash+0.1` colour PULSAR, alpha `.6*flash`, `flash=max(0,1-1.4*played)`; GLOW `0.9+0.5*played` HOLE_DARK alpha `.35*played`; sprite radius `played<.85 ? .35+.75*played : .99*(1-(played-.85)/.15)`, skip `<.02`; `animTime = anim ? (played*32)*.1 + (played*32)²/32 : 0`; frame=floor mod 32; alpha `min(1,2.5*played)`; frame blend next frame | uses shared `ForgeAssembly.collapse*` helpers + `drawHoleSprite` | same formulas as original `StarForgeRenderer.renderCollapse` |
+| Companions | great & formed: `mult()-1` (2/5) at `focus + (cos a * orbit, sin(a+i)*.35, sin a * orbit)`, orbit `reach+.9` (COLLAPSE `×(.35+.65 max(0,1-since/72))`), `a = anim ? game*(PULSAR?.05:.022) : .5` + `i*2π/count`; not live GLOW 0.14 colour 9429247 alpha .45; BLACK_HOLE GLOW `0.32*3.2` alpha `.5*opacity` + dark GLOW `0.32*1.5` colour 328458 alpha `.95*opacity`; other base `max(0.2, classRadius(stage)*.5)` (unscaled), colour PULSAR/COLLAPSE/`colour(core,since)`, GLOW `r*3` `.35*opacity`, PLASMA `r*1.5` `.95*opacity` rotation `anim?wrap*.04+i:0`, GLOW white `r*.8` `.9*opacity` | `CradleFx.companion*`, `renderCompanions` | fixed unscaled radius and 0.45 alpha |
+| Afterglow | active `anim && 0 ≤ elapsed ≤ 40`; colour: kind 1 `mix(stage.colour, white, .5)`, 4 16742986, 5/6/7 16756312, other 15135999; flash `elapsed<12`: radius `(big?5:1.8)*(.6+.4*(1-elapsed/12))`, alpha `1-elapsed/12` (no formed-opacity factor); shock `frac=elapsed/40`, radius `.5+(big?9:5)*sqrt(frac)`, alpha `(1-frac)^1.5`; big (kind 3/4): SHOCKWAVE flat y `focusY-.5` alpha, colour, billboard `0.6*radius` white `.5*alpha`; kind 5/6/7: dark SHOCKWAVE flat y-.5 radius colour 656658 alpha `.8*alpha`, glow SHOCKWAVE flat y-.48 `1.02*radius` HOLE_DARK `.5*alpha` | `CradleFx.afterglow*`, `renderAfterglow` | no opacity multiply (fixed) |
+
+### 9.5 `renderBeams`, `renderRings`, `renderPreview`
+
+| Method | Original 1.7.3 | Port | Notes |
+|---|---|---|---|
+| Beam tips | small `coilFoot + (0,1.84375,0)` = y 2.53125; great `(corner*reach+0.5, pillarHeight(size)+1.02, ...)` | `CradleFx.tip*` | |
+| Beam colour | BLACK_HOLE 11563263 else `mix(colour(core,since), white, .35)` | `CradleFx.beamColour` | SUPERNOVA uses blended colour; IGNITING target |
+| Beam scroll/width | active (IGNITING/SUPERNOVA/COLLAPSE) `-wrap(game)*.3` else `-.08`, anim only; width .12 active else .05 | `CradleFx.beamScroll/Width` | |
+| Beam ribbons | anim && live: all 4 LASER ribbons tip→`max(.1, len - radiusScaled*.8)` first, width w→.7w, colour alpha `.85*pulse`→white `.7*pulse`, V scroll→+2; then per corner GLOW ribbon w*5→w*4 colour `.18*pulse`→`.25*pulse` V 0→1 and GLOW billboard radius `.34/.2` alpha `.8*pulse` | `renderBeams` two batches preserve order | pulse `anim ? .8+.2 sin(1.7g+2.1i) : 1` |
+| Beam unformed/anim off | not live: GLOW billboard .16 colour 9429247 alpha `.4*pulse`; live & anim off: billboard only, no ribbons | same | still picture |
+| Rings | radius live `max(.55s, min(1.1s, radiusScaled+.3))`; PULSAR `.7s`; hole/collapse `1.8*(1+(s-1)*.3)`; empty .4; speed .3 / 1.2 / 2.5 / 4.0 by stage; turn `anim ? game*speed%360 : 20`; 3 `stellar_cradle/ring` models scale `radius/.75 * {1,.92,.84}`, y focusY, i=2 Z 45°, Y `turn*{1,-1.35,.8}+i*60`, X `{18,72}+anim 5 sin(.03g+i)`, light 0xF000F0 white | `CradleFx.ring*`, `renderRings` | fixed radius for IGNITING/SUPERNOVA uses actual radiusScaled |
+| Preview small | held StarForge Frame or Confinement Coil, distance² ≤ 256 (16 blocks); frames at ring `(dx,dz) != (0,0)` where block not frame & replaceable; coil at corners where frame below & above replaceable; alpha `0.32+0.14 sin(game*.15)`, coil ×0.8; `StarRender.ghost` RGB (0.6,0.95,1.0), scale .96, fullbright, line box inflate .002 alpha `min(1, α*2.2)` | `StructureGhosts` + `StructureKind.CRADLE` | same items/distance/support |
+| Preview great | held Cradle Deck or Cradle Obelisk, distance² ≤ 576 (24 blocks); decks on ring where not deck & replaceable; obelisks at corners dy 1..2 where not obelisk & replaceable (no deck-below requirement), alpha ×0.9; no ghosts when formed; no unloaded chunk queries | same, `StructureKind` obelisk support removed | fixed support rule |
+
+### 9.6 `CradleBlockRenderer` and `CradleModel`
+
+| Item | Original 1.7.3 | Port | Notes |
+|---|---|---|---|
+| Blockstates | small core unformed `stellar_cradle`, formed hidden; great core unformed `core_big_off`/`core_huge_off`, formed `core_big`+`_glow` / `core_huge`+`_glow`; coil unformed `confinement_coil`, formed hidden; deck unformed `deck_unformed`, formed spot model + `_glow` + link ports; obelisk unformed `obelisk_unformed`, formed part model + `_glow` (single has no grand/glow suffix beyond single) | `CradleBlockRenderer` emits same model names, `CradleModel` splits `neoforge_data` fullbright quads | |
+| Rotation | blockstate `y` 0/90/180/270 clockwise around Y | `CradleDeckRules.rotateX/Z/rotateNormal*`, clockwise; `CradleBlockRenderer` link quarters 0/1/2/3 N/E/S/W | was counter-clockwise and links inverted |
+| Icons | `stellar_cradle/winding`, `stellar_cradle/top_c`, `cradle/*`, `star_forge/*` | `CradleModel.iconFor` checks `stellar_cradle/` before `cradle/`; icons cached per `CradleBlockIcons.generation` | winding/top_c faces were dropped before |
+| Shading | world model face shade up 1.0, down .5, z .8, x .6; TESR assembled parts directional via entity lighting | `CradleModel.emitWorld` same shade; `CradleModel.drawLit` GL two lights + colour material for base/coil/ring, `draw` for ghosts | TESR base/coils/rings were flat before |
+| Links | deck multipart link_north/east/south/west/up toward network node not core (`withLinks` for formed deck) | `emitLinks` checks formed deck, `BlockStarForgeFrame.hasPortTo` (network blocks, not core/sky/crafter) and emits `frame_port`/`frame_port_up` | no chunk load (`blockExists`) |
+| Inventory | item models: stellar_cradle, core_big_off, core_huge_off, confinement_coil, deck_unformed, obelisk_unformed | `renderInventoryBlock` same model names, no AO, fullbright/white | |
+
+### 9.7 Mini Sun block, entity and item
+
+| Item | Original 1.7.3 | Port | Notes |
+|---|---|---|---|
+| Time | `(level.getGameTime() % 24000) + partialTicks` | `MiniSunFx.timeOfDay(totalWorldTime, partial)` | was missing `% 24000` |
+| Sun voxels | sphere radius 3.1, unit 0.08; `mix(16770138,16742928,(.5-y/6)*1.1)`, hash >.9 → 16774856, hash <.12 → 15751692; off mix to 5913122 60 %; 136 cubes / 192 faces; shade .55/1/.82/.82/.68/.68; texture `entity/voxel.png`, entityCutoutNoCull fullbright | `MiniSunFx.sunColour/sunFaces`, `MiniSunRenderer.drawFaces` | exact builder/hash/mix/face order |
+| Ring voxels | 56 points radius 7.2, unit 0.064; colours i%7==0 16775382, i even 16762414, else 12087820; translate `(-0.032,-0.032,-0.032)`; 40 cubes / 192 faces | `MiniSunFx.ringColour/ringFaces` | |
+| Transforms/glow | sun Y `time*.8`°, X 12°; ring Z 22°, Y `-time*1.6`°; bob `sin(time*.05)*.03`; lit GLOW billboards radius `.95+.08p` alpha `.55+.15p` rotation `time*.01` rad and radius .5 alpha .9 rotation `-time*.015`; block bbox inflate .5; default view distance 64 | same in `MiniSunRenderer`; `TileEntityMiniSun.getRenderBoundingBox` inflate .5 | GL state restored |
+| Entity | `ThrownItemRenderer(item, 1.2F, true)`: item sprite, camera-facing, scale 1.2, fullbright 15728880 | `MiniSunEntityRenderer`: same item stack icon, camera-facing, scale 0.6 (0.5 × 1.2), fullbright 0xF000F0, alpha cutout, flat shade | was `RenderSnowball` world-lit |
+| Item | stack 1, rare, generated flat sprite `scc:item/mini_sun`, energy bar colour 16762414 | `MiniSunItem` icon `scc_unofficial:textures/items/mini_sun.png` (identical original), same bar/rarity | |
+| Block form | invisible (`RenderShape.INVISIBLE`), shape 4..12, no collision, particle texture `scc:item/mini_sun` | `BlockMiniSun` renderType -1, bounds .25..75, no collision, block icon/particle `textures/blocks/mini_sun.png` identical to item | particle texture was gl_altar |
+
+### 9.8 Window star (`GuiStellarCradle.drawStar`)
+
+| Item | Original 1.7.3 | Port | Notes |
+|---|---|---|---|
+| Viewport | `StarFx.stage(...,44,48,frameRgb,pos.asLong())`; background gradient `blend(0xFF05070D, tint, .05)`→`blend(0xFF0B1220, tint, .16)`; starfield `max(6, w*h/160)` with seed `BlockPos.asLong` (x<<38 \| y<<26 \| z) | `CradleFx.blockSeed`, corrected stage constants | present-day port used XOR seed and wrong dark colours |
+| Markers | formed marker `-7347969` (`0xFF8FE0FF`), unformed `-14012096` (`0xFF2A3140`), 3×3 at `(4,4),(37,4),(4,41),(37,41)+1`; glow radius 4 colour 9429247 `.8` when formed; beam 9429247 `.55` speed `.02` when formed & non-empty | `CradleFx.windowCornerColour`, `StarFx.beam` | port had 0xFF8F9FB0/0xFF2A303C and a different dashed beam |
+| EMPTY | `StarForgeScreen.disc` radius `1.5 + sin(ms/300)*.3`, colour 1620041983 | `windowEmptyRadius`, `windowEmptyColour`, `discExact` | disc function was floor-sqrt `StarFx.disc` before |
+| BLACK_HOLE/COLLAPSE | discs 13 `1090498136`, 10.5 `-1056985512`, 8 `-16448758`; band `(cx-17,cy-1)-(cx+18,cy+1)` `-520108416`; disc 6.5 `-16448758` | `windowHole*Colour`, `discExact` | port colours/radii were wrong |
+| PULSAR | burst `level.getGameTime()%40<20`; spiral r=3..19 angle `ms/400`, `dx=round(cos*r)`, `dy=round(sin*r*.7)`, pixels at ± with `-1058605825`; disc 7/4.5 `1356393206`; white disc 3 | `windowPulsarBurst`, `windowSpiralColour`, `windowPulsarColour` | burst used wall clock, colours wrong |
+| Other stages | shown colour (IGNITING target), radius 6/9/13; IGNITING `1.5+radius*ignitePermille/1000`; SUPERNOVA colour 15135999 radius `15+pulse*1.5` + disc 19 alpha `(int)(32+96*barrier/1000)<<24\|9429247`; glow radius `round(radius)+8` `.8`; two arcs radius `round(radius)+3` turn `time*.01%1` spans `.3/.5` alpha `.8/.5`; discs `radius+4`/`radius+2`/`radius+pulse*.5` with `0x30/0x70/0xFF` tint; white `radius*.45` | `windowStarColour/Radius/BarrierColour/GlowRadius/RingRadius/DiscColour` | exact `StarForgeScreen.disc` shape |
+
+### 9.9 Tests of the numbers
+
+`CradleFxTest` checks focus/scale/class radius, IGNITING growth with `ignitePermille`, SUPERNOVA white mix
+and spike, barrier low/colours, pulsar wave/axis, hole radius/frame/alpha, collapse remaining, every
+afterglow kind, formedAt `formationSince/formationEase` versus coil ease/foot/spin, base tints, beam colour/scroll/pulse/width/stop, ring radius/speed/turn,
+companions, all CradleShow shockwave/plasma/crystal/dust/constellation/ray/sky/jet formulas and LOD
+thresholds, window star radii/colours and `BlockPos.asLong` seed. `MiniSunFxTest` checks voxel counts/face counts, hash,
+gradient/highlight/low/sun-off colours, ring colours, time `% 24000`, bob/rotations, glow values and the
+block particle texture. `CradleRenderRulesTest` checks clockwise blockstate quarter turns, preview support,
+render bounds and view distances; `CradleStructureTest` checks the shared structure definition and
+reviewer notes.
+
+## 10. Reviewer guide (in-game, step by step)
 
 Build a flat test world (creative or survival with cheats) with GTNH + this port and no optional
 mods required; run on a dedicated server once to confirm it starts.

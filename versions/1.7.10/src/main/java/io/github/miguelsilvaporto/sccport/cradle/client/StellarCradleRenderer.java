@@ -86,6 +86,7 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
             double game = world.getTotalWorldTime() + partialTicks;
             Stage stage = core.stage();
             double since = game - core.stageStart();
+            double formedSince = CradleFx.formationSince(game, core.formedAt());
             double focusY = CradleFx.focusY(size);
             double scale = CradleFx.scaleOf(size);
             double radius = CradleFx.radius(stage, core.igniteTarget(), since, core.ignitePermille());
@@ -96,9 +97,33 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
 
             if (formed) {
                 if (size > 3) {
-                    renderGreatFormed(core, world, tile, game, since, stage, focusY, scale, radiusScaled, colour, anim);
+                    renderGreatFormed(
+                        core,
+                        world,
+                        tile,
+                        game,
+                        since,
+                        formedSince,
+                        stage,
+                        focusY,
+                        scale,
+                        radiusScaled,
+                        colour,
+                        anim);
                 } else {
-                    renderSmallFormed(core, world, tile, game, since, stage, focusY, scale, radiusScaled, colour, anim);
+                    renderSmallFormed(
+                        core,
+                        world,
+                        tile,
+                        game,
+                        since,
+                        formedSince,
+                        stage,
+                        focusY,
+                        scale,
+                        radiusScaled,
+                        colour,
+                        anim);
                 }
             } else {
                 Block coreBlock = size >= 7 ? Cradle.HUGE_STELLAR_CRADLE
@@ -141,11 +166,12 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
     // ------------------------------------------------------------------ small cradle
 
     private static void renderSmallFormed(CradleCore core, World world, TileEntityStellarCradle tile, double game,
-        double since, Stage stage, double focusY, double scale, double radiusScaled, int colour, boolean anim) {
+        double since, double formedSince, Stage stage, double focusY, double scale, double radiusScaled, int colour,
+        boolean anim) {
         boolean live = stage.live();
         int light = world.getLightBrightnessForSkyBlocks(tile.xCoord, tile.yCoord + 1, tile.zCoord, 0);
         int tint = CradleFx.smallBaseTint(stage, core.igniteTarget(), since, live, game, anim);
-        double ease = CradleFx.coilEase(since, anim);
+        double ease = CradleFx.formationEase(formedSince, anim);
 
         beginModels();
         drawModel("star_forge/base", tint, light);
@@ -163,11 +189,11 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
             GL11.glPopMatrix();
         }
 
-        if (CradleFx.smallShockwaveActive(since, anim)) {
+        if (CradleFx.smallShockwaveActive(formedSince, anim)) {
             beginGlow(StarFx.SHOCKWAVE);
             StarFx.beginBatch();
             for (int k = 0; k < 2; k++) {
-                double t = CradleFx.smallShockwaveT(since, k);
+                double t = CradleFx.smallShockwaveT(formedSince, k);
                 if (t >= 0.0D && t <= 1.0D) {
                     StarFx.flat(
                         0.5D,
@@ -192,19 +218,20 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
     // ------------------------------------------------------------------ great cradle
 
     private static void renderGreatFormed(CradleCore core, World world, TileEntityStellarCradle tile, double game,
-        double since, Stage stage, double focusY, double scale, double radiusScaled, int colour, boolean anim) {
+        double since, double formedSince, Stage stage, double focusY, double scale, double radiusScaled, int colour,
+        boolean anim) {
         int size = core.buildSize();
         int reach = core.reach();
         boolean live = stage.live();
         boolean big = size >= 7;
         int tint = CradleFx.greatBaseTint(stage, core.igniteTarget(), since, live);
-        double ease = anim ? AssemblyMath.ease(Math.max(0.0D, Math.min(1.0D, since / 24.0D))) : 1.0D;
+        double ease = CradleFx.formationEase(formedSince, anim);
 
-        if (CradleFx.greatShockwaveActive(since, anim)) {
+        if (CradleFx.greatShockwaveActive(formedSince, anim)) {
             beginGlow(StarFx.SHOCKWAVE);
             StarFx.beginBatch();
             for (int k = 0; k < 2; k++) {
-                double t = CradleFx.greatShockwaveT(since, k);
+                double t = CradleFx.greatShockwaveT(formedSince, k);
                 if (t >= 0.0D && t <= 1.0D) {
                     StarFx.flat(
                         0.5D,
@@ -228,19 +255,11 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
             int rgb = i % 2 == 0 ? 16762414 : tint;
             double speed = deckRingSpeed(stage);
             double yaw = anim ? game * speed * (i % 2 == 0 ? 1.0D : -1.3D) + i * 40.0D : i * 40.0D;
-            StarFx.flat(
-                0.5D,
-                0.415D + 0.012D * i,
-                0.5D,
-                (float) ringRadius,
-                rgb,
-                alpha,
-                (float) yaw,
-                0.0F);
+            StarFx.flat(0.5D, 0.415D + 0.012D * i, 0.5D, (float) ringRadius, rgb, alpha, (float) yaw, 0.0F);
         }
         StarFx.endBatch();
 
-        renderShow(core, game, since, stage, focusY, reach, big, live, radiusScaled, colour, ease, anim);
+        renderShow(core, game, stage, focusY, reach, big, live, radiusScaled, colour, ease, anim);
 
         if (ease >= 0.99D) {
             renderBeams(core, game, since, stage, radiusScaled, anim, live);
@@ -266,8 +285,8 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
 
     // ------------------------------------------------------------------ CradleShow
 
-    private static void renderShow(CradleCore core, double game, double since, Stage stage, double focusY, int reach,
-        boolean big, boolean live, double radiusScaled, int colour, double ease, boolean anim) {
+    private static void renderShow(CradleCore core, double game, Stage stage, double focusY, int reach, boolean big,
+        boolean live, double radiusScaled, int colour, double ease, boolean anim) {
         int size = big ? 7 : 5;
         double showRadius = Math.max(0.3D, radiusScaled);
         double camX = StarFx.cameraX();
@@ -607,8 +626,8 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
         }
     }
 
-    private static void skyBeam(double game, double focusY, double radiusScaled, boolean big, Stage stage, int showColour,
-        int glowColour, double formationAlpha, boolean anim) {
+    private static void skyBeam(double game, double focusY, double radiusScaled, boolean big, Stage stage,
+        int showColour, int glowColour, double formationAlpha, boolean anim) {
         double startY = CradleFx.showSkyBeamStartY(focusY, radiusScaled);
         double topY = CradleFx.showSkyBeamTop(focusY);
         double width = CradleFx.showSkyBeamWidth(big ? 7 : 5, stage);
@@ -703,8 +722,8 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
         }
     }
 
-    private static void boltTo(double x1, double y1, double z1, double x2, double y2, double z2, long seed,
-        float width, int rgb, float alpha) {
+    private static void boltTo(double x1, double y1, double z1, double x2, double y2, double z2, long seed, float width,
+        int rgb, float alpha) {
         Random random = new Random(seed * 1103515245L + 12345L);
         int steps = 7;
         double dx = x2 - x1;
@@ -763,8 +782,8 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
         }
     }
 
-    private static void bolt(double x1, double y1, double z1, double x2, double y2, double z2, double reach,
-        long seed, float width, int rgb, float alpha, double timeValue, Stage stage) {
+    private static void bolt(double x1, double y1, double z1, double x2, double y2, double z2, double reach, long seed,
+        float width, int rgb, float alpha, double timeValue, Stage stage) {
         double dx = x1 - x2;
         double dy = y1 - y2;
         double dz = z1 - z2;
@@ -875,11 +894,12 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
 
         CradleFx.pulsarAxis(game, anim, AXIS_SCRATCH);
         float scroll = anim ? (float) -AssemblyMath.wrap(game) * 0.1F : 0.0F;
+        beginGlow(StarFx.LASER);
+        StarFx.beginBatch();
         for (int sign = -1; sign <= 1; sign += 2) {
             double endX = 0.5D + AXIS_SCRATCH[0] * 2.6D * scale * sign;
             double endY = focusY + AXIS_SCRATCH[1] * 2.6D * scale * sign;
             double endZ = 0.5D + AXIS_SCRATCH[2] * 2.6D * scale * sign;
-            beginGlow(StarFx.LASER);
             StarFx.ribbon(
                 0.5D,
                 focusY,
@@ -895,7 +915,14 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
                 0.0F,
                 scroll,
                 scroll + 1.0D);
-            beginGlow(StarFx.GLOW);
+        }
+        StarFx.endBatch();
+        beginGlow(StarFx.GLOW);
+        StarFx.beginBatch();
+        for (int sign = -1; sign <= 1; sign += 2) {
+            double endX = 0.5D + AXIS_SCRATCH[0] * 2.6D * scale * sign;
+            double endY = focusY + AXIS_SCRATCH[1] * 2.6D * scale * sign;
+            double endZ = 0.5D + AXIS_SCRATCH[2] * 2.6D * scale * sign;
             StarFx.ribbon(
                 0.5D,
                 focusY,
@@ -912,6 +939,7 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
                 0.0D,
                 1.0D);
         }
+        StarFx.endBatch();
     }
 
     private static void renderHole(CradleCore core, double game, double focusY, double scale, boolean anim,
@@ -963,14 +991,7 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
         float flash = (float) Math.max(0.0D, 1.0D - played * 1.4D);
         beginGlow(StarFx.GLOW);
         StarFx.beginBatch();
-        StarFx.billboard(
-            0.5D,
-            focusY,
-            0.5D,
-            (float) (0.9D * flash + 0.1D),
-            Stage.PULSAR.colour(),
-            0.6F * flash,
-            0.0F);
+        StarFx.billboard(0.5D, focusY, 0.5D, (float) (0.9D * flash + 0.1D), Stage.PULSAR.colour(), 0.6F * flash, 0.0F);
         StarFx.billboard(
             0.5D,
             focusY,
@@ -1005,41 +1026,81 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
         boolean live = stage.live();
         double orbit = CradleFx.companionOrbitRadius(core.reach(), stage, since);
         int companionColour = CradleFx.companionColour(stage, core.igniteTarget(), since, colour);
+        if (!live) {
+            beginGlow(StarFx.GLOW);
+            StarFx.beginBatch();
+            for (int i = 0; i < count; i++) {
+                double angle = CradleFx.companionAngle(game, stage, anim, i, count);
+                StarFx.billboard(
+                    CradleFx.companionX(0.5D, angle, orbit),
+                    CradleFx.companionY(focusY, angle, i),
+                    CradleFx.companionZ(0.5D, angle, orbit),
+                    0.14F,
+                    CradleFx.BUILD_GLOW,
+                    0.45F,
+                    0.0F);
+            }
+            StarFx.endBatch();
+            return;
+        }
+        if (stage == Stage.BLACK_HOLE) {
+            double r = CradleFx.companionBaseRadius(stage);
+            beginGlow(StarFx.GLOW);
+            StarFx.beginBatch();
+            for (int i = 0; i < count; i++) {
+                double angle = CradleFx.companionAngle(game, stage, anim, i, count);
+                StarFx.billboard(
+                    CradleFx.companionX(0.5D, angle, orbit),
+                    CradleFx.companionY(focusY, angle, i),
+                    CradleFx.companionZ(0.5D, angle, orbit),
+                    (float) (r * 3.2D),
+                    CradleFx.HOLE_DARK,
+                    0.5F * opacity,
+                    0.0F);
+            }
+            StarFx.endBatch();
+            beginDark(StarFx.GLOW);
+            StarFx.beginBatch();
+            for (int i = 0; i < count; i++) {
+                double angle = CradleFx.companionAngle(game, stage, anim, i, count);
+                StarFx.billboard(
+                    CradleFx.companionX(0.5D, angle, orbit),
+                    CradleFx.companionY(focusY, angle, i),
+                    CradleFx.companionZ(0.5D, angle, orbit),
+                    (float) (r * 1.5D),
+                    328458,
+                    0.95F * opacity,
+                    0.0F);
+            }
+            StarFx.endBatch();
+            return;
+        }
+        double r = CradleFx.companionBaseRadius(stage);
+        beginGlow(StarFx.GLOW);
+        StarFx.beginBatch();
         for (int i = 0; i < count; i++) {
             double angle = CradleFx.companionAngle(game, stage, anim, i, count);
             double y = CradleFx.companionY(focusY, angle, i);
             double px = CradleFx.companionX(0.5D, angle, orbit);
             double pz = CradleFx.companionZ(0.5D, angle, orbit);
-            if (!live) {
-                beginGlow(StarFx.GLOW);
-                StarFx.billboard(px, y, pz, 0.14F, CradleFx.BUILD_GLOW, 0.45F, 0.0F);
-                continue;
-            }
-            if (stage == Stage.BLACK_HOLE) {
-                double r = CradleFx.companionBaseRadius(stage);
-                beginGlow(StarFx.GLOW);
-                StarFx.beginBatch();
-                StarFx.billboard(px, y, pz, (float) (r * 3.2D), CradleFx.HOLE_DARK, 0.5F * opacity, 0.0F);
-                StarFx.endBatch();
-                beginDark(StarFx.GLOW);
-                StarFx.billboard(px, y, pz, (float) (r * 1.5D), 328458, 0.95F * opacity, 0.0F);
-                continue;
-            }
-            double r = CradleFx.companionBaseRadius(stage);
-            beginGlow(StarFx.GLOW);
             StarFx.billboard(px, y, pz, (float) (r * 3.0D), companionColour, 0.35F * opacity, 0.0F);
-            beginGlow(StarFx.PLASMA);
+            StarFx.billboard(px, y, pz, (float) (r * 0.8D), CradleFx.WHITE, 0.9F * opacity, 0.0F);
+        }
+        StarFx.endBatch();
+        beginGlow(StarFx.PLASMA);
+        StarFx.beginBatch();
+        for (int i = 0; i < count; i++) {
+            double angle = CradleFx.companionAngle(game, stage, anim, i, count);
             StarFx.billboard(
-                px,
-                y,
-                pz,
+                CradleFx.companionX(0.5D, angle, orbit),
+                CradleFx.companionY(focusY, angle, i),
+                CradleFx.companionZ(0.5D, angle, orbit),
                 (float) (r * 1.5D),
                 companionColour,
                 0.95F * opacity,
                 CradleFx.companionRotation(game, i, anim));
-            beginGlow(StarFx.GLOW);
-            StarFx.billboard(px, y, pz, (float) (r * 0.8D), CradleFx.WHITE, 0.9F * opacity, 0.0F);
         }
+        StarFx.endBatch();
     }
 
     private static void renderAfterglow(CradleCore core, double game, double focusY, boolean anim) {
@@ -1048,7 +1109,10 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
             return;
         }
         int kind = core.eventKind();
-        int colour = CradleFx.afterglowColour(kind, core.stage().colour());
+        int colour = CradleFx.afterglowColour(
+            kind,
+            core.stage()
+                .colour());
         boolean big = CradleFx.afterglowBig(kind);
         if (elapsed < 12.0D) {
             float alpha = CradleFx.afterglowFlashAlpha(elapsed);
@@ -1073,7 +1137,8 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
             StarFx.endBatch();
             beginGlow(StarFx.SHOCKWAVE);
             StarFx.beginBatch();
-            StarFx.flat(0.5D, focusY - 0.48D, 0.5D, (float) radius * 1.02F, CradleFx.HOLE_DARK, alpha * 0.5F, 0.0F, 0.0F);
+            StarFx
+                .flat(0.5D, focusY - 0.48D, 0.5D, (float) radius * 1.02F, CradleFx.HOLE_DARK, alpha * 0.5F, 0.0F, 0.0F);
             StarFx.endBatch();
         }
     }
@@ -1158,14 +1223,7 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
                     0.25F * pulse,
                     0.0D,
                     1.0D);
-                StarFx.billboard(
-                    tx,
-                    ty,
-                    tz,
-                    CradleFx.beamBillboardRadius(stage),
-                    beamColour,
-                    0.8F * pulse,
-                    0.0F);
+                StarFx.billboard(tx, ty, tz, CradleFx.beamBillboardRadius(stage), beamColour, 0.8F * pulse, 0.0F);
             }
             StarFx.endBatch();
         } else if (!live) {

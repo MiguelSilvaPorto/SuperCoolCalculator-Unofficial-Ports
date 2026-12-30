@@ -183,8 +183,7 @@ public final class CradleFx {
     // ------------------------------------------------------------------ hole, collapse, afterglow
 
     public static double holeRadius(int lifePermille, boolean merged, double scale) {
-        return (1.55D + 0.45D * (lifePermille / 1000.0D)) * (merged ? 1.2D : 1.0D)
-            * (1.0D + (scale - 1.0D) * 0.75D);
+        return (1.55D + 0.45D * (lifePermille / 1000.0D)) * (merged ? 1.2D : 1.0D) * (1.0D + (scale - 1.0D) * 0.75D);
     }
 
     public static double holeRotation(double game, boolean anim) {
@@ -322,8 +321,18 @@ public final class CradleFx {
         return tipZ(size, corner);
     }
 
-    public static double coilEase(double since, boolean anim) {
-        return anim ? AssemblyMath.ease(since / 24.0D) : 1.0D;
+    /** Original formedAt timeline, separate from the stage timeline used by the star. */
+    public static double formationSince(double game, long formedAt) {
+        return game - formedAt;
+    }
+
+    /** Ease of the coil raise, formation shockwave and deck ring fade (from formedAt). */
+    public static double formationEase(double formedSince, boolean anim) {
+        return anim ? AssemblyMath.ease(Math.max(0.0D, Math.min(1.0D, formedSince / 24.0D))) : 1.0D;
+    }
+
+    public static double coilEase(double formedSince, boolean anim) {
+        return formationEase(formedSince, anim);
     }
 
     public static double coilSpinDegrees(double game, int corner, boolean live, boolean anim) {
@@ -654,8 +663,7 @@ public final class CradleFx {
     }
 
     public static double showDustY(double focusY, double frac, int index) {
-        return 0.7D + (focusY - 0.7D) * Math.pow(frac, 0.65D)
-            + Math.sin(index * 3.7D) * 0.35D * (1.0D - frac);
+        return 0.7D + (focusY - 0.7D) * Math.pow(frac, 0.65D) + Math.sin(index * 3.7D) * 0.35D * (1.0D - frac);
     }
 
     public static float showDustAlpha(double frac, Stage stage) {
@@ -863,7 +871,8 @@ public final class CradleFx {
     // ------------------------------------------------------------------ window star
 
     public static long blockSeed(int x, int y, int z) {
-        return ((long) x & 0x3FFFFFFL) << 38 | ((long) z & 0x3FFFFFFL) << 12 | ((long) y & 0xFFFL);
+        // Vanilla BlockPos.asLong: 26 bits of x, 12 bits of y, 26 bits of z.
+        return ((long) x & 0x3FFFFFFL) << 38 | ((long) y & 0xFFFL) << 26 | (long) z & 0x3FFFFFFL;
     }
 
     public static int windowStarColour(Stage stage, Stage igniteTarget) {

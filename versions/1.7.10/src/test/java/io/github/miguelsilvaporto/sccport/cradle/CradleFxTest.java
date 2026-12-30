@@ -95,7 +95,8 @@ class CradleFxTest {
         // Radius: +35 % over 200 ticks, spikes x2.2 in the last 14 ticks.
         close(0.85D, CradleFx.radius(Stage.SUPERNOVA, Stage.EMPTY, 0.0D, 0), "supernova start");
         close((0.85D * 1.35D) * 2.2D, CradleFx.radius(Stage.SUPERNOVA, Stage.EMPTY, 200.0D, 0), "supernova end");
-        close(0.85D * (1.0D + 0.35D * 0.95D) * (1.0D + 1.2D * (2.0D / 7.0D) * (2.0D / 7.0D)),
+        close(
+            0.85D * (1.0D + 0.35D * 0.95D) * (1.0D + 1.2D * (2.0D / 7.0D) * (2.0D / 7.0D)),
             CradleFx.radius(Stage.SUPERNOVA, Stage.EMPTY, 190.0D, 0),
             "supernova spike");
         close(Stage.RED_DWARF.colour(), CradleFx.colour(Stage.RED_DWARF, Stage.BLUE_GIANT, 50.0D));
@@ -197,6 +198,11 @@ class CradleFxTest {
 
     @Test
     void smallFormedBeamsRingsAndCompanionsMatchTheOriginal() {
+        close(42.0D, CradleFx.formationSince(1050.0D, 1008L), "formation since");
+        close(0.0D, CradleFx.formationEase(-5.0D, true), "formation start");
+        close(refEase(0.5D), CradleFx.formationEase(12.0D, true), "formation half");
+        close(1.0D, CradleFx.formationEase(24.0D, true), "formation end");
+        close(1.0D, CradleFx.formationEase(5.0D, false), "formation still");
         close(0.0D, CradleFx.coilEase(0.0D, true), "coil start");
         close(refEase(0.5D), CradleFx.coilEase(12.0D, true), "coil half");
         close(1.0D, CradleFx.coilEase(24.0D, true), "coil end");
@@ -225,10 +231,16 @@ class CradleFxTest {
         assertEquals(3.02D + 2.2D, CradleFx.crystalY(5, 0), 0.0D);
 
         int red = Stage.RED_DWARF.colour();
-        assertEquals(AssemblyMath.scale(red, 0.85F), CradleFx.smallBaseTint(Stage.RED_DWARF, Stage.EMPTY, 0.0D, true, 0.0D, false));
-        assertEquals(AssemblyMath.scale(6539504, 0.6F), CradleFx.smallBaseTint(Stage.EMPTY, Stage.EMPTY, 0.0D, false, 0.0D, false));
+        assertEquals(
+            AssemblyMath.scale(red, 0.85F),
+            CradleFx.smallBaseTint(Stage.RED_DWARF, Stage.EMPTY, 0.0D, true, 0.0D, false));
+        assertEquals(
+            AssemblyMath.scale(6539504, 0.6F),
+            CradleFx.smallBaseTint(Stage.EMPTY, Stage.EMPTY, 0.0D, false, 0.0D, false));
         int superMid = CradleFx.colour(Stage.SUPERNOVA, Stage.EMPTY, 100.0D);
-        assertEquals(AssemblyMath.scale(superMid, 0.85F), CradleFx.smallBaseTint(Stage.SUPERNOVA, Stage.EMPTY, 100.0D, true, 0.0D, false));
+        assertEquals(
+            AssemblyMath.scale(superMid, 0.85F),
+            CradleFx.smallBaseTint(Stage.SUPERNOVA, Stage.EMPTY, 100.0D, true, 0.0D, false));
         assertEquals(Stage.YELLOW_STAR.colour(), CradleFx.greatBaseTint(Stage.IGNITING, Stage.YELLOW_STAR, 0.0D, true));
         assertEquals(16756312, CradleFx.greatBaseTint(Stage.BLACK_HOLE, Stage.BLACK_HOLE, 0.0D, true));
         assertEquals(6539504, CradleFx.greatBaseTint(Stage.RED_DWARF, Stage.EMPTY, 0.0D, false));
@@ -243,8 +255,14 @@ class CradleFxTest {
         assertTrue(CradleFx.beamActive(Stage.SUPERNOVA));
         assertTrue(CradleFx.beamActive(Stage.COLLAPSE));
         assertFalse(CradleFx.beamActive(Stage.RED_DWARF));
-        close((float) (-AssemblyMath.wrap(10.0D) * 0.3D), CradleFx.beamScroll(10.0D, true, Stage.SUPERNOVA), "beam scroll active");
-        close((float) (-AssemblyMath.wrap(10.0D) * 0.08D), CradleFx.beamScroll(10.0D, true, Stage.RED_DWARF), "beam scroll");
+        close(
+            (float) (-AssemblyMath.wrap(10.0D) * 0.3D),
+            CradleFx.beamScroll(10.0D, true, Stage.SUPERNOVA),
+            "beam scroll active");
+        close(
+            (float) (-AssemblyMath.wrap(10.0D) * 0.08D),
+            CradleFx.beamScroll(10.0D, true, Stage.RED_DWARF),
+            "beam scroll");
         close(0.0D, CradleFx.beamScroll(10.0D, false, Stage.RED_DWARF), "beam scroll still");
         close(0.8F + 0.2F * (float) Math.sin(10.0D * 1.7D + 2 * 2.1D), CradleFx.beamPulse(10.0D, 2, true), 1.0E-6F);
         close(1.0F, CradleFx.beamPulse(10.0D, 2, false), 0.0F);
@@ -257,7 +275,10 @@ class CradleFxTest {
         close(0.66D, CradleFx.ringRadius(Stage.RED_DWARF, 0.36D, 1.0D), "ring red");
         close(0.4D, CradleFx.ringRadius(Stage.EMPTY, 0.3D, 1.0D), "ring empty");
         close(0.7D * 1.7D, CradleFx.ringRadius(Stage.PULSAR, 0.22D * 1.7D, 1.7D), "ring pulsar");
-        close(1.8D * (1.0D + (2.3D - 1.0D) * 0.3D), CradleFx.ringRadius(Stage.BLACK_HOLE, 0.7D * 2.3D, 2.3D), "ring hole");
+        close(
+            1.8D * (1.0D + (2.3D - 1.0D) * 0.3D),
+            CradleFx.ringRadius(Stage.BLACK_HOLE, 0.7D * 2.3D, 2.3D),
+            "ring hole");
         assertEquals(0.3D, CradleFx.ringSpeed(Stage.EMPTY), 0.0D);
         assertEquals(2.5D, CradleFx.ringSpeed(Stage.BLACK_HOLE), 0.0D);
         assertEquals(4.0D, CradleFx.ringSpeed(Stage.SUPERNOVA), 0.0D);
@@ -278,11 +299,17 @@ class CradleFxTest {
         assertEquals(2, CradleFx.companionCount(3));
         assertEquals(5, CradleFx.companionCount(6));
         close(2.0D + 0.9D, CradleFx.companionOrbitRadius(2, Stage.RED_DWARF, 10.0D), "orbit");
-        close((3.0D + 0.9D) * (0.35D + 0.65D * 0.25D), CradleFx.companionOrbitRadius(3, Stage.COLLAPSE, 54.0D), "collapse orbit");
+        close(
+            (3.0D + 0.9D) * (0.35D + 0.65D * 0.25D),
+            CradleFx.companionOrbitRadius(3, Stage.COLLAPSE, 54.0D),
+            "collapse orbit");
         int count = 2;
         double angle = 10.0D * 0.022D + 1 * (Math.PI * 2.0D / count);
         close(angle, CradleFx.companionAngle(10.0D, Stage.RED_DWARF, true, 1, count), "companion angle");
-        close(0.5D + 1 * (Math.PI * 2.0D / count), CradleFx.companionAngle(10.0D, Stage.RED_DWARF, false, 1, count), "companion still angle");
+        close(
+            0.5D + 1 * (Math.PI * 2.0D / count),
+            CradleFx.companionAngle(10.0D, Stage.RED_DWARF, false, 1, count),
+            "companion still angle");
         close(3.25D + Math.sin(angle + 1) * 0.35D, CradleFx.companionY(3.25D, angle, 1), "companion y");
         close(0.5D + Math.cos(angle) * 3.0D, CradleFx.companionX(0.5D, angle, 3.0D), "companion x");
         close(0.5D + Math.sin(angle) * 3.0D, CradleFx.companionZ(0.5D, angle, 3.0D), "companion z");
@@ -311,7 +338,10 @@ class CradleFxTest {
         assertEquals(-1.4D, CradleFx.showShockDirection(1), 0.0D);
         close(360.0D * 2 / 5.0D, CradleFx.showShockYawDegrees(2, 5), "shock yaw");
         close(10.0D * 0.1D * -1.4D, CradleFx.showShockSpinDegrees(10.0D, true, 1), "shock spin");
-        close(24.0D + (26.0D * 3) % 70.0D + 4.0D * Math.sin(10.0D * 0.02D + 3), CradleFx.showShockTiltDegrees(3, 10.0D, true, true), "shock tilt");
+        close(
+            24.0D + (26.0D * 3) % 70.0D + 4.0D * Math.sin(10.0D * 0.02D + 3),
+            CradleFx.showShockTiltDegrees(3, 10.0D, true, true),
+            "shock tilt");
         close(24.0D + (26.0D * 3) % 70.0D, CradleFx.showShockTiltDegrees(3, 10.0D, false, true), "shock tilt still");
         close(
             AssemblyMath.wrap(10.0D) * 0.014D * (1.0D + 2 * 0.25D) + 2.0D,
@@ -352,7 +382,10 @@ class CradleFxTest {
         close(0.0D, CradleFx.showCrystalYawRadians(10.0D, false, 1, 1), "crystal yaw still");
         close(70.0D, CradleFx.showCrystalTiltDegrees(1), 0.0D);
         close(0.0D, CradleFx.showCrystalTiltDegrees(0), 0.0D);
-        close(1.0D + 0.07D * Math.sin(10.0D * 0.11D) + 0.04D * Math.sin(10.0D * 0.37D), CradleFx.showCrystalPulse(10.0D, true), "crystal pulse");
+        close(
+            1.0D + 0.07D * Math.sin(10.0D * 0.11D) + 0.04D * Math.sin(10.0D * 0.37D),
+            CradleFx.showCrystalPulse(10.0D, true),
+            "crystal pulse");
         close(1.0D, CradleFx.showCrystalPulse(10.0D, false), 0.0D);
         close(1.0D, CradleFx.showCrystalGlowRadius(true), 0.0D);
         close(0.75D, CradleFx.showCrystalGlowRadius(false), 0.0D);
@@ -369,20 +402,29 @@ class CradleFxTest {
         assertEquals(36, CradleFx.showDustCount(false, true));
         close(0.0022D, CradleFx.showDustSpeed(Stage.RED_DWARF), 0.0D);
         close(0.0045D, CradleFx.showDustSpeed(Stage.PULSAR), 0.0D);
-        close((10.0D * 0.0022D + 4.0D / 44.0D) % 1.0D, CradleFx.showDustFrac(10.0D, true, 4, 44, Stage.RED_DWARF), "dust frac");
-        close((0.3D + 4.0D / 44.0D) % 1.0D, CradleFx.showDustFrac(10.0D, false, 4, 44, Stage.RED_DWARF), "dust frac still");
+        close(
+            (10.0D * 0.0022D + 4.0D / 44.0D) % 1.0D,
+            CradleFx.showDustFrac(10.0D, true, 4, 44, Stage.RED_DWARF),
+            "dust frac");
+        close(
+            (0.3D + 4.0D / 44.0D) % 1.0D,
+            CradleFx.showDustFrac(10.0D, false, 4, 44, Stage.RED_DWARF),
+            "dust frac still");
         double frac = 0.4D;
         double sq = frac * frac;
         double orbit = (2.0D + 1.2D + 0.6D * (4 % 3)) * (1.0D - sq) + 0.6D * 0.9D * sq;
         close(orbit, CradleFx.showDustOrbitRadius(2, 0.9D, 4, frac), "dust orbit");
         close(4 * 2.399963D + frac * 7.5D + 0.0D, CradleFx.showDustAngle(4, frac), "dust angle");
-        close(0.7D + (3.25D - 0.7D) * Math.pow(frac, 0.65D) + Math.sin(4 * 3.7D) * 0.35D * (1.0D - frac),
+        close(
+            0.7D + (3.25D - 0.7D) * Math.pow(frac, 0.65D) + Math.sin(4 * 3.7D) * 0.35D * (1.0D - frac),
             CradleFx.showDustY(3.25D, frac, 4),
             "dust y");
-        close((float) Math.sin(Math.PI * Math.min(1.0D, frac * 1.05D)) * 0.9F,
+        close(
+            (float) Math.sin(Math.PI * Math.min(1.0D, frac * 1.05D)) * 0.9F,
             CradleFx.showDustAlpha(frac, Stage.RED_DWARF),
             1.0E-6F);
-        close((float) Math.sin(Math.PI * Math.min(1.0D, frac * 1.05D)) * 0.9F * 0.7F,
+        close(
+            (float) Math.sin(Math.PI * Math.min(1.0D, frac * 1.05D)) * 0.9F * 0.7F,
             CradleFx.showDustAlpha(frac, Stage.BLACK_HOLE),
             1.0E-6F);
         close(0.07D + 0.05D * (4 % 3), CradleFx.showDustHalf(4), 0.0F);
@@ -401,7 +443,10 @@ class CradleFxTest {
         close(-2.419828283549026D, big[0][0], "constellation huge node 0 x");
         close(0.7301056744021525D, big[21][1], "constellation huge last z");
         close(0.5D, CradleFx.showConstellationPulse(10.0D, false, 2), 0.0D);
-        close(Math.sin(10.0D * 0.06D - 2 * 0.7D) * 0.5D + 0.5D, CradleFx.showConstellationPulse(10.0D, true, 2), "constellation pulse");
+        close(
+            Math.sin(10.0D * 0.06D - 2 * 0.7D) * 0.5D + 0.5D,
+            CradleFx.showConstellationPulse(10.0D, true, 2),
+            "constellation pulse");
         close((0.28F + 0.45F * 0.5F) * 0.9F, CradleFx.showConstellationLineAlpha(10.0D, false, 2, 0.9F), 1.0E-6F);
         close((0.1F + 0.08F * (2 % 3) + 0.05F * 0.5F), CradleFx.showConstellationStarHalf(2, 0.5F), 1.0E-6F);
         close(0.6F + 0.4F * 0.5F, CradleFx.showConstellationStarAlpha(0.5F), 1.0E-6F);
@@ -419,10 +464,19 @@ class CradleFxTest {
         double rayTilt = CradleFx.showRayTilt(3, 16);
         close(Math.sqrt(1.0D - rayTilt * rayTilt), CradleFx.showRayRing(3, 16), "ray ring");
         close(3 * 2.399963D + 10.0D * 0.012D, CradleFx.showRayAngle(10.0D, true, 3), "ray angle");
-        close(0.55D + 0.45D * Math.sin(10.0D * 0.15D + 3 * 1.9D), CradleFx.showRayFlicker(10.0D, true, 3), "ray flicker");
+        close(
+            0.55D + 0.45D * Math.sin(10.0D * 0.15D + 3 * 1.9D),
+            CradleFx.showRayFlicker(10.0D, true, 3),
+            "ray flicker");
         close(0.8D, CradleFx.showRayFlicker(10.0D, false, 3), 0.0D);
-        close(0.9D * (1.0D + 1.4D * (0.5D + 0.5D * 0.8D) * 1.0D), CradleFx.showRayLength(0.9D, 1.4D, 0.8D, 3), "ray length");
-        close(0.9D * (1.0D + 1.4D * (0.5D + 0.5D * 0.8D) * 0.6D), CradleFx.showRayLength(0.9D, 1.4D, 0.8D, 4), "ray length short");
+        close(
+            0.9D * (1.0D + 1.4D * (0.5D + 0.5D * 0.8D) * 1.0D),
+            CradleFx.showRayLength(0.9D, 1.4D, 0.8D, 3),
+            "ray length");
+        close(
+            0.9D * (1.0D + 1.4D * (0.5D + 0.5D * 0.8D) * 0.6D),
+            CradleFx.showRayLength(0.9D, 1.4D, 0.8D, 4),
+            "ray length short");
         close(0.9D * 0.9D, CradleFx.showRayStartRadius(0.9D), "ray start");
         close(0.3D * 0.9D + 0.15D, CradleFx.showRayWidthStart(0.9D), "ray width");
 
@@ -467,7 +521,8 @@ class CradleFxTest {
 
     @Test
     void windowStarAndBlockSeedMatchTheOriginal() {
-        assertEquals(3023656955968L, CradleFx.blockSeed(10, 64, -5));
+        assertEquals(2753141145595L, CradleFx.blockSeed(10, 64, -5));
+        assertEquals(-274743689213L, CradleFx.blockSeed(-1, 2, 3));
         assertEquals(-7347969, CradleFx.windowCornerColour(true));
         assertEquals(-14012096, CradleFx.windowCornerColour(false));
         close(1.5D + Math.sin(2.0D) * 0.3D, CradleFx.windowEmptyRadius(Math.sin(2.0D)), "empty radius");
@@ -494,15 +549,27 @@ class CradleFxTest {
         close(6.0D, CradleFx.windowStarRadius(Stage.RED_DWARF, Stage.EMPTY, 0, 0.0D), "window red");
         close(9.0D, CradleFx.windowStarRadius(Stage.YELLOW_STAR, Stage.EMPTY, 0, 0.0D), "window yellow");
         close(13.0D, CradleFx.windowStarRadius(Stage.BLUE_GIANT, Stage.EMPTY, 0, 0.0D), "window blue");
-        close(1.5D + 9.0D * 250.0D / 1000.0D, CradleFx.windowStarRadius(Stage.IGNITING, Stage.YELLOW_STAR, 250, 0.0D), "window igniting");
-        close(15.0D + Math.sin(7.0D) * 1.5D, CradleFx.windowStarRadius(Stage.SUPERNOVA, Stage.EMPTY, 0, Math.sin(7.0D)), "window supernova");
+        close(
+            1.5D + 9.0D * 250.0D / 1000.0D,
+            CradleFx.windowStarRadius(Stage.IGNITING, Stage.YELLOW_STAR, 250, 0.0D),
+            "window igniting");
+        close(
+            15.0D + Math.sin(7.0D) * 1.5D,
+            CradleFx.windowStarRadius(Stage.SUPERNOVA, Stage.EMPTY, 0, Math.sin(7.0D)),
+            "window supernova");
         assertEquals((int) (32.0D + 96.0D * 500.0D / 1000.0D) << 24 | 9429247, CradleFx.windowBarrierColour(500));
         assertEquals(0x208FE0FF, CradleFx.windowBarrierColour(0));
         assertEquals(0x808FE0FF, CradleFx.windowBarrierColour(1000));
         assertEquals(14, CradleFx.windowGlowRadius(6.0D));
         assertEquals(9, CradleFx.windowRingRadius(6.0D));
-        assertEquals(0x30000000 | (Stage.RED_DWARF.colour() & 0xFFFFFF), CradleFx.windowOuterDiscColour(Stage.RED_DWARF.colour()));
-        assertEquals(0x70000000 | (Stage.RED_DWARF.colour() & 0xFFFFFF), CradleFx.windowMidDiscColour(Stage.RED_DWARF.colour()));
-        assertEquals(0xFF000000 | (Stage.RED_DWARF.colour() & 0xFFFFFF), CradleFx.windowCoreDiscColour(Stage.RED_DWARF.colour()));
+        assertEquals(
+            0x30000000 | (Stage.RED_DWARF.colour() & 0xFFFFFF),
+            CradleFx.windowOuterDiscColour(Stage.RED_DWARF.colour()));
+        assertEquals(
+            0x70000000 | (Stage.RED_DWARF.colour() & 0xFFFFFF),
+            CradleFx.windowMidDiscColour(Stage.RED_DWARF.colour()));
+        assertEquals(
+            0xFF000000 | (Stage.RED_DWARF.colour() & 0xFFFFFF),
+            CradleFx.windowCoreDiscColour(Stage.RED_DWARF.colour()));
     }
 }
