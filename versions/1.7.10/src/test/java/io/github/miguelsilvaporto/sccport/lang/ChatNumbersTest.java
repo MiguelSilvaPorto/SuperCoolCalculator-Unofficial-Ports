@@ -25,19 +25,27 @@ class ChatNumbersTest {
     @Test
     void numberMarkerBecomesTheClientText() {
         IChatComponent marker = ChatNumbers.number(1400L);
-        assertEquals("1.400", ChatNumbers.localize(marker, "pt_BR")
-            .getUnformattedText());
-        assertEquals("1,400", ChatNumbers.localize(marker, "en_US")
-            .getUnformattedText());
+        assertEquals(
+            "1.400",
+            ChatNumbers.localize(marker, "pt_BR")
+                .getUnformattedText());
+        assertEquals(
+            "1,400",
+            ChatNumbers.localize(marker, "en_US")
+                .getUnformattedText());
     }
 
     @Test
     void oneDecimalMarkerUsesTheClientDecimalSeparator() {
         IChatComponent marker = ChatNumbers.oneDecimal(15L);
-        assertEquals("1,5", ChatNumbers.localize(marker, "pt_BR")
-            .getUnformattedText());
-        assertEquals("1.5", ChatNumbers.localize(marker, "en_US")
-            .getUnformattedText());
+        assertEquals(
+            "1,5",
+            ChatNumbers.localize(marker, "pt_BR")
+                .getUnformattedText());
+        assertEquals(
+            "1.5",
+            ChatNumbers.localize(marker, "en_US")
+                .getUnformattedText());
     }
 
     @Test
@@ -53,12 +61,8 @@ class ChatNumbersTest {
             localized.getChatStyle()
                 .getColor());
         ChatComponentTranslation converted = (ChatComponentTranslation) localized;
-        assertEquals(
-            "1.400",
-            ((IChatComponent) converted.getFormatArgs()[0]).getUnformattedText());
-        assertEquals(
-            "7",
-            ((IChatComponent) converted.getFormatArgs()[1]).getUnformattedText());
+        assertEquals("1.400", ((IChatComponent) converted.getFormatArgs()[0]).getUnformattedText());
+        assertEquals("7", ((IChatComponent) converted.getFormatArgs()[1]).getUnformattedText());
     }
 
     @Test

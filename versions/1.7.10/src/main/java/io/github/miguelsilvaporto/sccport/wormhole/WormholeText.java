@@ -14,6 +14,7 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
+
 import io.github.miguelsilvaporto.sccport.lang.ChatNumbers;
 
 /** Chat notices, formatted numbers, gate names and dimension labels of the wormhole feature. */

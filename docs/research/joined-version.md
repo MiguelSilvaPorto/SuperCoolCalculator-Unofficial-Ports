@@ -974,7 +974,9 @@ carries a numeric flag per argument on the wire and localizes it in `GravityClie
 `FourthVersionWormholeTest.wormholeChatSendsTheNumberInsteadOfEnglishGrouping` (written before
 the repair and seen failing on the merged-unrepaired tree), `ChatNumbersTest` and
 `GravityNoticeNumbersTest` prove the raw-number wire format and the `1.400`/`1,400` client
-formats.
+formats. `StatusCommandTest` and `VaultContentCleanerTest`, which inspect the server-side
+arguments of status messages, now read the raw number out of the `scc.chat.number` marker and
+keep asserting the same values (no test name or check was weakened).
 
 ### `closeContainer()` and `closeScreen()`
 

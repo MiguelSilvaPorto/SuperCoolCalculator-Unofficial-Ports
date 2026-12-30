@@ -1,7 +1,6 @@
 package io.github.miguelsilvaporto.sccport;
 
 import java.util.List;
-import java.util.Locale;
 
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
@@ -202,8 +201,8 @@ public class CommandNetwork extends CommandBase {
             Integer.valueOf(y),
             Integer.valueOf(z),
             io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(view.nodeCount()),
-            io.github.miguelsilvaporto.sccport.lang.ChatNumbers
-                .number(view.storages()
+            io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(
+                view.storages()
                     .size()));
         if (view.truncated()) {
             message.appendSibling(
@@ -396,9 +395,8 @@ public class CommandNetwork extends CommandBase {
         sender.addChatMessage(
             new ChatComponentTranslation(
                 "scc.cmd.status.lists",
-                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
-                    Long.valueOf(summary.knownLists()),
-                    Long.valueOf(summary.readLists()))));
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers
+                    .args(Long.valueOf(summary.knownLists()), Long.valueOf(summary.readLists()))));
         sender.addChatMessage(
             new ChatComponentTranslation(
                 "scc.cmd.status.recipes",
@@ -432,9 +430,8 @@ public class CommandNetwork extends CommandBase {
         sender.addChatMessage(
             new ChatComponentTranslation(
                 "scc.cmd.status.assembly",
-                io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
-                    Long.valueOf(totals.assemblyLineRecipes()),
-                    Long.valueOf(totals.assemblyLineSupported()))));
+                io.github.miguelsilvaporto.sccport.lang.ChatNumbers
+                    .args(Long.valueOf(totals.assemblyLineRecipes()), Long.valueOf(totals.assemblyLineSupported()))));
         sender.addChatMessage(VaultStorage.status(DimensionManager.getWorld(0)));
         int shown = 0;
         for (WorkLoad.Slowed slowed : WorkLoad.slowed()) {

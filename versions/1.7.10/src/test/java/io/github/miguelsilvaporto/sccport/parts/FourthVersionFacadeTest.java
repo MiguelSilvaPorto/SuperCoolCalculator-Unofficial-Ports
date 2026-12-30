@@ -5,7 +5,6 @@
 package io.github.miguelsilvaporto.sccport.parts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,7 +13,6 @@ import java.util.List;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -69,8 +67,14 @@ class FourthVersionFacadeTest {
 
     private static List<ItemStack> dropsOf(WrenchTestSupport.Scenario scenario) {
         List<ItemStack> drops = new ArrayList<ItemStack>();
-        drops.addAll(scenario.block.getDrops(scenario.world, WrenchTestSupport.X, WrenchTestSupport.Y,
-            WrenchTestSupport.Z, scenario.meta, 0));
+        drops.addAll(
+            scenario.block.getDrops(
+                scenario.world,
+                WrenchTestSupport.X,
+                WrenchTestSupport.Y,
+                WrenchTestSupport.Z,
+                scenario.meta,
+                0));
         return drops;
     }
 

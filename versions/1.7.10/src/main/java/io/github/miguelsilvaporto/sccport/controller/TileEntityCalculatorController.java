@@ -1004,10 +1004,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                     player,
                     new ChatComponentTranslation(
                         "scc.msg.upgrade.net.started",
-                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
-                            tierName,
-                            Integer.valueOf(plan.chosenBlocks()),
-                            Long.valueOf(plan.totalStones()))));
+                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers
+                            .args(tierName, Integer.valueOf(plan.chosenBlocks()), Long.valueOf(plan.totalStones()))));
             } else {
                 notify(
                     player,
@@ -1260,8 +1258,8 @@ public class TileEntityCalculatorController extends TileEntity implements IEnerg
                             missing.appendSibling(new ChatComponentText(", "));
                         }
                         missing.appendSibling(
-                            io.github.miguelsilvaporto.sccport.lang.ChatNumbers
-                                .number(entry.getValue()
+                            io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(
+                                entry.getValue()
                                     .longValue()));
                         missing.appendSibling(
                             new ChatComponentText(

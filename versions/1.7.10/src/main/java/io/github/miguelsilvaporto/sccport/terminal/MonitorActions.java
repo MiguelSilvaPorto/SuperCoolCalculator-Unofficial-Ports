@@ -377,8 +377,9 @@ public final class MonitorActions {
             tell(player, "scc.craftmon.none");
         } else {
             for (CrafterJobView job : jobs) {
-                String name = job.result() == null ? "?" : job.result()
-                    .getDisplayName();
+                String name = job.result() == null ? "?"
+                    : job.result()
+                        .getDisplayName();
                 player.addChatMessage(
                     new ChatComponentTranslation(
                         "scc.craftmon.line",

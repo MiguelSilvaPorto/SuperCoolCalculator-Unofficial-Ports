@@ -215,15 +215,7 @@ public class BlockJobAccelerator extends SettingsBlockContainer {
                 list.add(worldBox);
             }
         }
-        CableWires.addWireBoxes(
-            list,
-            mask,
-            this,
-            world == null ? 0 : world.getBlockMetadata(x, y, z),
-            world,
-            x,
-            y,
-            z);
+        CableWires.addWireBoxes(list, mask, this, world == null ? 0 : world.getBlockMetadata(x, y, z), world, x, y, z);
     }
 
     @Override

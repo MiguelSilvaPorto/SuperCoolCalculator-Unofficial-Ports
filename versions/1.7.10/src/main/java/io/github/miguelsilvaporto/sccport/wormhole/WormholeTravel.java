@@ -491,11 +491,8 @@ public final class WormholeTravel {
         }
         gate.rememberTarget(targetDim, targetX, targetY, targetZ);
         gate.pulse();
-        WormholeText.say(
-            player,
-            "scc.msg.wormhole.jumped",
-            WormholeText.gateComponent(arrival.label()),
-            Long.valueOf(cost));
+        WormholeText
+            .say(player, "scc.msg.wormhole.jumped", WormholeText.gateComponent(arrival.label()), Long.valueOf(cost));
         return true;
     }
 

@@ -64,8 +64,7 @@ public final class ChatNumbers {
             Object[] args = translation.getFormatArgs();
             if (KEY.equals(translation.getKey()) && args != null && args.length == 1 && numberOf(args[0]) != null) {
                 result = new ChatComponentText(grouped(numberOf(args[0]).longValue(), languageCode));
-            } else if (ONE_DECIMAL_KEY.equals(translation.getKey())
-                && args != null
+            } else if (ONE_DECIMAL_KEY.equals(translation.getKey()) && args != null
                 && args.length == 1
                 && numberOf(args[0]) != null) {
                     result = new ChatComponentText(
@@ -74,13 +73,14 @@ public final class ChatNumbers {
                             "%.1f",
                             numberOf(args[0]).longValue() / 10.0D));
                 } else {
-                Object[] converted = args == null ? new Object[0] : new Object[args.length];
-                for (int i = 0; args != null && i < args.length; i++) {
-                    Object arg = args[i];
-                    converted[i] = arg instanceof IChatComponent ? localize((IChatComponent) arg, languageCode) : arg;
+                    Object[] converted = args == null ? new Object[0] : new Object[args.length];
+                    for (int i = 0; args != null && i < args.length; i++) {
+                        Object arg = args[i];
+                        converted[i] = arg instanceof IChatComponent ? localize((IChatComponent) arg, languageCode)
+                            : arg;
+                    }
+                    result = new ChatComponentTranslation(translation.getKey(), converted);
                 }
-                result = new ChatComponentTranslation(translation.getKey(), converted);
-            }
         } else if (component instanceof ChatComponentText) {
             result = new ChatComponentText(((ChatComponentText) component).getChatComponentText_TextValue());
         } else {
@@ -88,7 +88,9 @@ public final class ChatNumbers {
         }
         if (result != component) {
             if (component.getChatStyle() != null) {
-                result.setChatStyle(component.getChatStyle().createShallowCopy());
+                result.setChatStyle(
+                    component.getChatStyle()
+                        .createShallowCopy());
             }
             List<IChatComponent> siblings = component.getSiblings();
             for (int i = 0; siblings != null && i < siblings.size(); i++) {
@@ -113,7 +115,8 @@ public final class ChatNumbers {
         if (arg == null) {
             return null;
         }
-        String text = String.valueOf(arg).trim();
+        String text = String.valueOf(arg)
+            .trim();
         if (text.isEmpty()) {
             return null;
         }

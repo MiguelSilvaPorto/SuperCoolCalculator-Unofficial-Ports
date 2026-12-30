@@ -20,7 +20,6 @@ import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.github.miguelsilvaporto.sccport.accelerator.BlockJobAccelerator;
-import io.github.miguelsilvaporto.sccport.block.CableWires;
 import io.github.miguelsilvaporto.sccport.client.CableRenderer;
 import io.github.miguelsilvaporto.sccport.client.CableWireRenderer;
 import io.github.miguelsilvaporto.sccport.client.FacadeXray;

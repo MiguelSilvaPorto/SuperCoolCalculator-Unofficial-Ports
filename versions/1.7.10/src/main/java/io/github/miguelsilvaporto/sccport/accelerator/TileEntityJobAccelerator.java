@@ -115,7 +115,8 @@ public class TileEntityJobAccelerator extends TileEntity implements FacadeHost {
         facadeMeta = Math.max(0, tag.getInteger("FacadeMeta"));
         FacadePositions.set(xCoord, yCoord, zCoord, hasFacade());
         if (worldObj != null && worldObj.isRemote) {
-            worldObj.markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
+            worldObj
+                .markBlockRangeForRenderUpdate(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 1, yCoord + 1, zCoord + 1);
         }
     }
 

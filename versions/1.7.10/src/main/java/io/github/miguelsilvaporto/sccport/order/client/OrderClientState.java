@@ -108,11 +108,10 @@ public final class OrderClientState {
                 String name = target == null ? "?"
                     : target.toStack(1)
                         .getDisplayName();
-                text = StatCollector
-                    .translateToLocalFormatted(
-                        result.getTextKey(),
-                        io.github.miguelsilvaporto.sccport.window.client.ClientLanguage.grouped(result.getAmount()),
-                        name);
+                text = StatCollector.translateToLocalFormatted(
+                    result.getTextKey(),
+                    io.github.miguelsilvaporto.sccport.window.client.ClientLanguage.grouped(result.getAmount()),
+                    name);
             } else {
                 String reason = StatCollector.translateToLocal(result.getReasonKey());
                 text = StatCollector.translateToLocalFormatted(result.getTextKey(), reason);

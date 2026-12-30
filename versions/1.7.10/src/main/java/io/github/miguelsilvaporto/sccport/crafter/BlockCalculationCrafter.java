@@ -149,8 +149,7 @@ public class BlockCalculationCrafter extends SettingsBlockContainer implements U
                     .getDisplayName();
             String status = "scc.job.status." + view.statusKeySuffix();
             net.minecraft.util.IChatComponent jobName = new net.minecraft.util.ChatComponentText(name + " x")
-                .appendSibling(
-                    io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(view.amount()));
+                .appendSibling(io.github.miguelsilvaporto.sccport.lang.ChatNumbers.number(view.amount()));
             player.addChatMessage(
                 new ChatComponentTranslation(
                     "scc.msg.crafter.job",

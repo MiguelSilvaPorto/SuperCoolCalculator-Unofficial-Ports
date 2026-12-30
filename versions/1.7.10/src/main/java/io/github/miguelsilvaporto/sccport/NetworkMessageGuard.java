@@ -57,9 +57,8 @@ public final class NetworkMessageGuard {
                 player.addChatMessage(
                     new ChatComponentTranslation(
                         TOO_LARGE_KEY,
-                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers.args(
-                            Integer.valueOf(size),
-                            Integer.valueOf(MAX_BYTES))));
+                        io.github.miguelsilvaporto.sccport.lang.ChatNumbers
+                            .args(Integer.valueOf(size), Integer.valueOf(MAX_BYTES))));
             }
             return false;
         }

@@ -14,7 +14,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import io.github.miguelsilvaporto.sccport.controller.ControllerConfig;
-import io.github.miguelsilvaporto.sccport.controller.TileEntityCalculatorController;
 import io.github.miguelsilvaporto.sccport.security.SccSecurity;
 import io.github.miguelsilvaporto.sccport.storage.NetworkCache;
 
@@ -50,8 +49,7 @@ class FourthVersionWormholeTest extends WormholeTestBase {
 
         fixture.controller.trust(stranger.id, "Stranger", SccSecurity.Right.BUILD.bit());
         stranger.messages.clear();
-        assertTrue(
-            WormholeTestWorld.GATE.onBlockActivated(world, 0, GATE_Y, 0, stranger, 1, 0.5F, 0.5F, 0.5F));
+        assertTrue(WormholeTestWorld.GATE.onBlockActivated(world, 0, GATE_Y, 0, stranger, 1, 0.5F, 0.5F, 0.5F));
         assertEquals(WormholeMod.GUI_GATE, stranger.openedGui);
         assertFalse(stranger.messages.contains("scc.msg.security.denied"));
     }
@@ -86,9 +84,9 @@ class FourthVersionWormholeTest extends WormholeTestBase {
         Fixture fixture = networkFixture(world, 100_000);
         fixture.controller.setOwner(OWNER, "Owner");
         WormholeTestWorld.PlayerMP stranger = world.playerMP("Stranger", 0.5D, GATE_Y + 1, 0.5D);
-        net.minecraft.item.ItemStack remote = new net.minecraft.item.ItemStack(WormholeMod.wormholeRemote == null
-            ? new ItemWormholeRemote()
-            : WormholeMod.wormholeRemote, 1);
+        net.minecraft.item.ItemStack remote = new net.minecraft.item.ItemStack(
+            WormholeMod.wormholeRemote == null ? new ItemWormholeRemote() : WormholeMod.wormholeRemote,
+            1);
         io.github.miguelsilvaporto.sccport.wireless.WirelessLink.write(remote, 0, GATE_Y, 0, 0);
         stranger.hold(remote);
         NetworkCache.clear();

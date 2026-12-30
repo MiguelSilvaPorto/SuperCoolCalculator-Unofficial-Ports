@@ -315,8 +315,7 @@ class CableGapsTest {
     @Test
     void fullCubeSelectionAndCollisionStayAFullBlock() {
         Block[] full = { new BlockConstructor(), new BlockInterface(), new BlockCalculatorController(),
-            new BlockVaultStorage(StorageTier.BASIC, VaultKind.ITEM), new BlockGravityLift(),
-            new BlockWormholeGate() };
+            new BlockVaultStorage(StorageTier.BASIC, VaultKind.ITEM), new BlockGravityLift(), new BlockWormholeGate() };
         for (Block block : full) {
             FakeWorld world = worldWithTarget(block, 0);
             putCable(world, 1, 64, 0);
@@ -361,7 +360,8 @@ class CableGapsTest {
         FakeWorld gateWorld = worldWithTarget(gate, 0);
         putCable(gateWorld, 1, 64, 0);
         assertTrue(
-            CableWires.plan(gate, 0, gateWorld, 0, 64, 0).boxes()
+            CableWires.plan(gate, 0, gateWorld, 0, 64, 0)
+                .boxes()
                 .isEmpty(),
             "the full-cube gate needs no extra wire");
         for (int side = 0; side < 6; side++) {

@@ -205,13 +205,8 @@ public class BlockWormholeGate extends SettingsBlockContainer {
         if (player == null || gate == null || gate.getWorldObj() == null || gate.getWorldObj().isRemote) {
             return;
         }
-        if (!SccSecurity.check(
-            player,
-            gate.getWorldObj(),
-            gate.xCoord,
-            gate.yCoord,
-            gate.zCoord,
-            SccSecurity.Right.BUILD)) {
+        if (!SccSecurity
+            .check(player, gate.getWorldObj(), gate.xCoord, gate.yCoord, gate.zCoord, SccSecurity.Right.BUILD)) {
             return;
         }
         gate.refresh();
@@ -227,7 +222,6 @@ public class BlockWormholeGate extends SettingsBlockContainer {
             gate.yCoord,
             gate.zCoord);
     }
-
 
     @Override
     public void onBlockAdded(World world, int x, int y, int z) {
