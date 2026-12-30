@@ -78,6 +78,7 @@ class WormholeTravelTest extends WormholeTestBase {
         assertEquals(1020L, cost);
 
         assertTrue(WormholeTravel.jump(player, 0, 0, GATE_Y, 0, 0, 2, GATE_Y, 0));
+        assertEquals(1, player.closedScreens, "the window closes on the player's screen too");
         assertSame(world, player.worldObj);
         assertEquals(1, mover.playerMoves);
         assertEquals(4, mover.entityMoves); // carrier root, passenger child, leashed animal, tunnel item

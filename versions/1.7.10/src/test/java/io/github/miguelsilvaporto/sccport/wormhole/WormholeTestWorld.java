@@ -619,6 +619,13 @@ final class WormholeTestWorld extends World {
         public void closeContainer() {}
 
         @Override
+        public void closeScreen() {
+            closedScreens++;
+        }
+
+        public int closedScreens;
+
+        @Override
         public void openGui(Object mod, int modGuiId, net.minecraft.world.World world, int x, int y, int z) {
             openedGui = modGuiId;
             openedX = x;
