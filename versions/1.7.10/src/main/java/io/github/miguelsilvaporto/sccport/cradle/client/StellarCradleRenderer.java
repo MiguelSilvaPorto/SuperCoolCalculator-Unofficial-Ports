@@ -120,6 +120,11 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
 
     // ------------------------------------------------------------------ formed base
 
+    /** The coils stand a quarter block outside the middle of their corner, on the feet of the base. */
+    private static double coilFoot(int corner) {
+        return corner < 0 ? -0.75D : 1.75D;
+    }
+
     private static void renderSmallFormed(CradleCore core, World world, TileEntityStellarCradle tile, double game,
         double since, Stage stage, boolean anim, int light) {
         boolean live = stage.live();
@@ -138,19 +143,19 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
         double ease = anim ? ease(clamp(since / 24.0D)) : 1.0D;
 
         beginModels();
-        drawModel("star_forge/base", tint, light, true);
+        drawModel("star_forge/base", tint, light, false);
         int[][] corners = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
         for (int i = 0; i < corners.length; i++) {
-            double dx = corners[i][0] + 0.5D;
-            double dz = corners[i][1] + 0.5D;
+            double dx = coilFoot(corners[i][0]);
+            double dz = coilFoot(corners[i][1]);
             GL11.glPushMatrix();
-            GL11.glTranslated(dx, 1.0D, dz);
+            GL11.glTranslated(dx, FOOT_TOP, dz);
             GL11.glScaled(1.0D, Math.max(0.02D, ease), 1.0D);
             if (anim) {
                 GL11.glRotated((game * (live ? 2.5D : 0.4D) + i * 90.0D) % 360.0D, 0.0D, 1.0D, 0.0D);
             }
             GL11.glTranslated(-0.5D, 0.0D, -0.5D);
-            drawModel("stellar_cradle/coil", tint, light, true);
+            drawModel("stellar_cradle/coil", tint, light, false);
             GL11.glPopMatrix();
         }
 
@@ -599,9 +604,9 @@ public final class StellarCradleRenderer extends TileEntitySpecialRenderer {
         if (size <= 3) {
             int[][] corners = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
             for (int i = 0; i < 4; i++) {
-                tips[i][0] = corners[i][0] + 0.5D;
+                tips[i][0] = coilFoot(corners[i][0]);
                 tips[i][1] = FOOT_TOP + 1.84375D;
-                tips[i][2] = corners[i][1] + 0.5D;
+                tips[i][2] = coilFoot(corners[i][1]);
             }
         } else {
             int reach = core.reach();
